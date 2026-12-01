@@ -5,7 +5,7 @@ info:
   summary: Consommation des invitations servie par board-service (T1) et charges de son outbox
   description: |
     **Non public.** Jamais routé par l'écoute publique de nginx (port 80 : `/internal/**` → 404). Réseau Docker interne `backend`.
-    **U13 (01/12/2026)** : identity n'appelle plus `board:8080` directement. Il appelle l'adresse fixe `http://web:8088`, que nginx relaie vers board-service quand `BOARD_T1_UPSTREAM=board:8080` et vers Symfony sinon. On ne commute donc plus `INVITATION_CLAIM_URL`. Contrat et sécurité de board-service inchangés.
+    **U14 (01/12/2026)** : identity n'appelle plus `board:8080` directement. Il appelle l'adresse fixe `http://web:8088`, que nginx relaie vers board-service quand `BOARD_T1_UPSTREAM=board:8080` et vers Symfony sinon. On ne commute donc plus `INVITATION_CLAIM_URL`. Contrat et sécurité de board-service inchangés.
     - `POST /internal/invitations/claim` : **même contrat**, champ pour champ, que
       `identity-service.internal.yaml` (servi aujourd'hui par Symfony). À la bascule de T1, identity-service pointe
       `INVITATION_CLAIM_URL` vers board-service ; au retour arrière, vers Symfony. Les deux implémentations sont
@@ -20,7 +20,7 @@ info:
     ou égal à `INTERNAL_SECRET_BOARD_TO_SYMFONY` → board-service refuse de démarrer. Jamais de JWT sur `/internal/**`. Architecture : docs/architecture/backend-hexagonal.md B-ADR-5.
 servers:
   - url: http://board:8080
-    description: board-service sur le réseau Docker (cible relayée par `web:8088` quand T1 est basculée, U13)
+    description: board-service sur le réseau Docker (cible relayée par `web:8088` quand T1 est basculée, U14)
 paths:
   /internal/invitations/claim:
     post:

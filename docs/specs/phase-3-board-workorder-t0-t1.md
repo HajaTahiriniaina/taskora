@@ -53,7 +53,7 @@ Détail : board-migration.md §1 et ADR B-ADR-1 à 12.
 8. `PATCH /api/boards/{id}` répond avec `listCount`/`cardCount` à 0 (reproduit, FA11).
 9. Ordres : accueil `created_at DESC, id ASC`, membres par `user_id`, étiquettes par `id`, listes `position, id`, corbeille `deleted_at DESC, id ASC` (corrigés au §13 d'après le miroir SC-BOARD-029 ; si Symfony diffère sur des données sans égalité, c'est le miroir qui a raison et BackAli corrige le contrat).
 10. Notifications : messages composés par board-service, livrés par l'outbox à `POST /internal/notifications` (Symfony).
-11. **U12** : secrets internes par appelant (B-ADR-5 §6) : board-service vérifie `INTERNAL_SECRET_IDENTITY_TO_BOARD` et envoie `INTERNAL_SECRET_BOARD_TO_SYMFONY` ; Symfony vérifie `INTERNAL_API_SECRET` sur le claim seulement et `INTERNAL_SECRET_BOARD_TO_SYMFONY` sur ses nouveaux endpoints ; identity envoie `INVITATION_CLAIM_SECRET`. **Modifié par le §14 (U13 du 01/12)** : identity envoie toujours `INTERNAL_SECRET_IDENTITY_TO_BOARD` à l'adresse fixe `http://web:8088` ; Symfony l'accepte aussi sur le claim.
+11. **U12** : secrets internes par appelant (B-ADR-5 §6) : board-service vérifie `INTERNAL_SECRET_IDENTITY_TO_BOARD` et envoie `INTERNAL_SECRET_BOARD_TO_SYMFONY` ; Symfony vérifie `INTERNAL_API_SECRET` sur le claim seulement et `INTERNAL_SECRET_BOARD_TO_SYMFONY` sur ses nouveaux endpoints ; identity envoie `INVITATION_CLAIM_SECRET`. **Modifié par le §14 (U14)** : identity envoie toujours `INTERNAL_SECRET_IDENTITY_TO_BOARD` à l'adresse fixe `http://web:8088` ; Symfony l'accepte aussi sur le claim.
 12. **U10** : 503 de B-ADR-6 accepté (T4, hors de cet ordre de travail) ; SC-COMMENT-013 à ajuster par Paul avant T4.
 13. **U11** : `board-facts.sql` lancé par Manuel seulement, sur accord explicite de l'utilisateur au moment de l'exécution, après la démo, avant RB0 de T1 puis avant T2.
 
@@ -383,8 +383,8 @@ Les trois commits du §13.1 (auteur BackTesteur) : `test(board): normalisation s
 ### 13.5 Pour le front (FrontTesteur, via Paul)
 Ordre des `members` : par identifiant d'utilisateur, des deux côtés (Symfony constaté, board-service après C2-C). Les e2e ne doivent pas supposer d'ordre entre deux tableaux créés dans la même seconde au-delà de `id` croissant.
 
-## 14. Avenant U13 (01/12/2026) : adresse fixe du claim des invitations (BackAli, avec Manuel pour l'infra)
-Contexte : la répétition du 01/12 ([compte rendu](../reviews/2026-12-01-board-t1-rollback-rehearsal.md)) a échoué sur **B1**. Commuter `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` oblige à recréer identity : 156 × 502 sur `GET /api/me`, pour 6,9 à 7,6 s de coupure à chaque commutation, alors que L5 exige 0 × 5xx. Décision de l'utilisateur **U13 du 01/12** (`decisions.md`, section « répétition du retour arrière de T1 ») : identity appelle une adresse fixe, que nginx achemine vers l'amont de T1. Ne pas la confondre avec la **U13 du 27/11** (E16 étendu à board-service), citée aux §1.3 et §1.4.
+## 14. Avenant U14 (01/12/2026) : adresse fixe du claim des invitations (BackAli, avec Manuel pour l'infra)
+Contexte : la répétition du 01/12 ([compte rendu](../reviews/2026-12-01-board-t1-rollback-rehearsal.md)) a échoué sur **B1**. Commuter `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` oblige à recréer identity : 156 × 502 sur `GET /api/me`, pour 6,9 à 7,6 s de coupure à chaque commutation, alors que L5 exige 0 × 5xx. Décision de l'utilisateur **U14** (`decisions.md`, section « répétition du retour arrière de T1 ») : identity appelle une adresse fixe, que nginx achemine vers l'amont de T1. Ne pas la confondre avec la **U14 du 27/11** (E16 étendu à board-service), citée aux §1.3 et §1.4.
 
 Branche : `feat/board-t1-claim-routing`. Pour T1, ce paragraphe **remplace** les passages du §1.3 point 11, du §5.2 (secret par défaut) et du §8 qui commutent `INVITATION_CLAIM_URL` ou `INVITATION_CLAIM_SECRET`.
 
@@ -435,7 +435,7 @@ Branche : `feat/board-t1-claim-routing`. Pour T1, ce paragraphe **remplace** les
 ### 14.3 BackTesteur : tests rouges d'abord (commits dans cet ordre)
 Valeurs de secret factices générées à l'exécution ; aucune valeur affichée ni journalisée.
 
-**U13-T1 — `test(backend): secret d'identity accepté par le claim de Symfony (U13)`** (`backend/tests/Support/ApiTestCase.php`, `backend/tests/Controller/InternalSecretPerCallerTest.php`)
+**U14-T1 — `test(backend): secret d'identity accepté par le claim de Symfony (U14)`** (`backend/tests/Support/ApiTestCase.php`, `backend/tests/Controller/InternalSecretPerCallerTest.php`)
 
 `ApiTestCase` : `INTERNAL_SECRET_IDENTITY_TO_BOARD` rejoint la liste des secrets posés, vidés et restaurés, comme les deux autres. Les tests existants restent verts avec cette variable vide par défaut.
 
@@ -455,9 +455,9 @@ Collisions entre valeurs non vides :
 - **S9** (rouge) : `INTERNAL_SECRET_IDENTITY_TO_BOARD` = `INTERNAL_SECRET_BOARD_TO_SYMFONY` → 401 sur **les deux** endpoints, comme la règle actuelle quand `INTERNAL_API_SECRET` = `INTERNAL_SECRET_BOARD_TO_SYMFONY`.
 - **S10** : aucune des trois valeurs dans les journaux capturés.
 
-`#[TestDox]` préfixés `U13 —`. Aucun test existant n'est modifié, en dehors de l'ajout de la variable dans `ApiTestCase`.
+`#[TestDox]` préfixés `U14 —`. Aucun test existant n'est modifié, en dehors de l'ajout de la variable dans `ApiTestCase`.
 
-**U13-T2 — `test(board): claim par l'adresse fixe de nginx (U13)`** (`services/board-service/src/test/java/com/taskora/board/…`)
+**U14-T2 — `test(board): claim par l'adresse fixe de nginx (U14)`** (`services/board-service/src/test/java/com/taskora/board/…`)
 
 *Test statique* `config/NginxClaimListenerStaticTest` (hors `compat`, lancé par `verify`). Il lit `../../frontend/nginx.conf` et reste rouge tant que le gabarit n'est pas modifié. Il exige :
 - un bloc `server` avec `listen 8088` ;
@@ -477,9 +477,9 @@ Collisions entre valeurs non vides :
 - **F5**, écoute 8088 : 404 avec le corps JSON de nginx, sans relais (donc sans marqueur), pour `GET /`, `POST /internal/notifications`, `GET /api/boards`, `POST /internal/invitations/claim/` et `GET /actuator/health`.
 - **F6**, écoute publique (`compat.web.url`) : `GET` et `POST /internal/invitations/claim`, et `POST /internal/notifications` → 404 JSON, jamais relayés (pas de marqueur, corps `Ressource introuvable.` de nginx). `POST /api/internal/invitations/claim` → 404.
 
-*Correction autorisée* de `compat/CrossClaimCompatTest.secretsPerCaller` : « Symfony refuse `INTERNAL_SECRET_IDENTITY_TO_BOARD` » devient « Symfony accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` (≠ 401) ». Le refus de `INTERNAL_API_SECRET` et de `INTERNAL_SECRET_BOARD_TO_SYMFONY` par board-service ne change pas. `@DisplayName` mis à jour (« U12/U13 »). C'est la seule assertion modifiée.
+*Correction autorisée* de `compat/CrossClaimCompatTest.secretsPerCaller` : « Symfony refuse `INTERNAL_SECRET_IDENTITY_TO_BOARD` » devient « Symfony accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` (≠ 401) ». Le refus de `INTERNAL_API_SECRET` et de `INTERNAL_SECRET_BOARD_TO_SYMFONY` par board-service ne change pas. `@DisplayName` mis à jour (« U12/U14 »). C'est la seule assertion modifiée.
 
-**U13-T3 — `test(board): verify et outbox-drain sans migration Flyway (N3)`**
+**U14-T3 — `test(board): verify et outbox-drain sans migration Flyway (N3)`**
 
 IT Testcontainers dans le module (pas `compat`). La base est au schéma courant, plus une migration de test `V999__pending_probe.sql`, ajoutée par `--spring.flyway.locations=classpath:db/migration,classpath:db/pending-probe` :
 - `--board.verify=check` → code de sortie **1** ; `board.flyway_schema_history` inchangé (même nombre de lignes, même `MAX(installed_rank)`) ; table de la sonde absente ;
@@ -492,8 +492,8 @@ Rouge aujourd'hui : Flyway applique la sonde. Le démarrage HTTP normal migre to
 
 Rapport : rouges et verts par test, avec la cause de chaque rouge.
 
-### 14.4 BackCodeur (après U13-T1 à T3, sans toucher aux tests)
-**U13-C1 — `feat(backend): le claim accepte le secret d'identity partagé avec board-service (U13)`**
+### 14.4 BackCodeur (après U14-T1 à T3, sans toucher aux tests)
+**U14-C1 — `feat(backend): le claim accepte le secret d'identity partagé avec board-service (U14)`**
 
 `backend/src/Service/InternalCaller.php` reçoit un troisième paramètre : `#[Autowire('%env(default::INTERNAL_SECRET_IDENTITY_TO_BOARD)%')] ?string $identityClaimSecret = null`.
 
@@ -506,12 +506,12 @@ Rapport : rouges et verts par test, avec la cause de chaque rouge.
 `requireBoard()` : refuse aussi si `INTERNAL_SECRET_BOARD_TO_SYMFONY` = `INTERNAL_SECRET_IDENTITY_TO_BOARD`.
 
 À côté :
-- PHPDoc de `InternalCaller` et de `InternalInvitationController` mis à jour (U13, renvoi au §14) ;
+- PHPDoc de `InternalCaller` et de `InternalInvitationController` mis à jour (U14, renvoi au §14) ;
 - `backend/.env.dist` : `INTERNAL_SECRET_IDENTITY_TO_BOARD=`, vide et commenté.
 
 Rien d'autre : pas d'autre fichier, pas de voter, pas de refus de démarrer. Symfony garde son comportement actuel : 401 à l'appel.
 
-**U13-C2 — `fix(board): verify et outbox-drain valident le schéma sans le migrer (N3)`**
+**U14-C2 — `fix(board): verify et outbox-drain valident le schéma sans le migrer (N3)`**
 
 Un bean `FlywayMigrationStrategy`, actif seulement en mode ligne de commande (`--board.verify`, `--board.outbox-drain` ; même détection que `BoardServiceApplication`), appelle `flyway.validate()` au lieu de `migrate()`. Si la validation échoue (migration en attente, somme de contrôle différente), le code de sortie est 1, avec un message sans valeur. Le mode HTTP ne change pas. Rien d'autre.
 
@@ -519,7 +519,7 @@ Un bean `FlywayMigrationStrategy`, actif seulement en mode ligne de commande (`-
 - board-service côté sécurité : `InternalSecretFilter`, chaîne `/internal/**`, `ROLE_INTERNAL_IDENTITY`, refus de démarrer ;
 - identity-service.
 
-### 14.5 Manuel (en parallèle de U13-T, avant le rejeu), commit `chore(infra): adresse fixe du claim dans nginx et compose (U13)`
+### 14.5 Manuel (en parallèle de U14-T, avant le rejeu), commit `chore(infra): adresse fixe du claim dans nginx et compose (U14)`
 1. **`frontend/nginx.conf`** : A1 et A2.
    - `resolver 127.0.0.11 valid=10s ipv6=off;` remonte au niveau `http` du gabarit : une seule définition pour les deux `server`.
    - `log_format claim_internal '$remote_addr [$time_local] "$request" $status $body_bytes_sent upstream=$upstream_addr/$upstream_status $request_time';` : ni en-tête ni corps.
@@ -564,7 +564,7 @@ Un bean `FlywayMigrationStrategy`, actif seulement en mode ligne de commande (`-
      - `api` : `INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}` ;
      - `identity` : A4 (URL et secret), avec le commentaire « adresse fixe, jamais commutée » ;
      - `web` : pas de `ports:` pour 8088, commentaire sur l'écoute interne ;
-     - en-tête : secrets (U12/U13).
+     - en-tête : secrets (U12/U14).
    - `docker-compose.board-dev.yml` : `web` publie `${WEB_INTERNAL_BIND:-127.0.0.1}:${WEB_INTERNAL_PORT:-8088}:8088`.
    - `.env.example` : retirer les consignes de commutation de `INVITATION_CLAIM_*` (à laisser vides) ; ajouter `WEB_INTERNAL_PORT`.
 4. **`.github/workflows/board-compat.yml`** :
@@ -591,14 +591,14 @@ Un bean `FlywayMigrationStrategy`, actif seulement en mode ligne de commande (`-
 |---|---|
 | N1 | **Proposition**, à trancher par Paul (bloque-t-elle T1 ?) : en `when@prod`, dans le gestionnaire `main` (`fingers_crossed`), ajouter `"!security"` à `channels` et `400, 401, 403, 409, 422` à `excluded_http_codes`. Comportement préexistant, pas une régression de board-service. Hors de ce lot, sauf décision contraire. |
 | N2 | Toléré pour T1 (A7). Rechargement sans recréation : reporté à un lot Manuel avant T2, si Paul le demande. |
-| N3 | **Dans ce lot** (U13-T3, U13-C2) : ferme l'écart « lecture seule » du §8 de board-migration.md avant le rejeu. |
+| N3 | **Dans ce lot** (U14-T3, U14-C2) : ferme l'écart « lecture seule » du §8 de board-migration.md avant le rejeu. |
 | N4 | **Reporté** à la fin de la cohabitation (board-migration.md §10), qui supprime de toute façon le claim transitoire. Pour un simple libellé, renommer `symfony-invitations` coûterait une migration de données, du code, des tests et une recréation d'identity. En attendant, §9 de board-migration.md : cette destination désigne « le claim par l'adresse fixe, servi par l'amont de T1 ». |
 
 ### 14.7 BackReviewer : commits de tests autorisés en plus des §11.6, §12.5 et §13.4
 Commits autorisés :
-- **U13-T1** : ajout de la variable dans `ApiTestCase` et cas S1–S10, rien d'autre.
-- **U13-T2** : `NginxClaimListenerStaticTest` et `ClaimFixedAddressCompatTest` (nouveaux), et la **seule** assertion modifiée de `CrossClaimCompatTest.secretsPerCaller` (§14.3).
-- **U13-T3** : nouvelle IT et ressource `db/pending-probe/V999__pending_probe.sql` sous `src/test/resources`.
+- **U14-T1** : ajout de la variable dans `ApiTestCase` et cas S1–S10, rien d'autre.
+- **U14-T2** : `NginxClaimListenerStaticTest` et `ClaimFixedAddressCompatTest` (nouveaux), et la **seule** assertion modifiée de `CrossClaimCompatTest.secretsPerCaller` (§14.3).
+- **U14-T3** : nouvelle IT et ressource `db/pending-probe/V999__pending_probe.sql` sous `src/test/resources`.
 
 Contrôles ciblés :
 - aucun secret dans `nginx.conf`, ni dans un `log_format` ou un journal ;
@@ -608,8 +608,8 @@ Contrôles ciblés :
 - stratégie Flyway limitée aux modes ligne de commande.
 
 ### 14.8 Ordre d'exécution
-1. BackTesteur U13-T1, T2, T3 ; en parallèle, Manuel §14.5 points 1 à 5.
-2. BackCodeur U13-C1 et C2.
+1. BackTesteur U14-T1, T2, T3 ; en parallèle, Manuel §14.5 points 1 à 5.
+2. BackCodeur U14-C1 et C2.
 3. BackReviewer (§14.7), au plus 3 boucles.
 4. CI verte, dont `board-compat` avec identity démarré.
 5. Rejeu RB0–RB9 (Manuel, BackAli), compte rendu `docs/reviews/<date>-board-t1-rollback-rehearsal-2.md`.

@@ -327,7 +327,7 @@ docker exec -i taskora-database-1 sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mari
 - La session est en lecture seule (en tête du fichier SQL) et ne renvoie que des agrégats.
 - Les nombres sont ensuite recopiés dans board-migration.md §1.4, puis le `.tsv` est supprimé.
 
-## B7. Avenant U13 du 01/12 : adresse fixe du claim (BackAli → Manuel)
+## B7. Avenant U14 : adresse fixe du claim (BackAli → Manuel)
 Le détail exact est dans l'ordre de travail T0–T1, §14.5, point 4. Résumé des changements de `board-compat` :
 - **Démarrage** :
   - ajouter `--profile identity` à `COMPOSE` ;

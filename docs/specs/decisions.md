@@ -58,7 +58,7 @@ Toutes les recommandations sont validées par l'utilisateur : « Comme recommand
 
 | Réf. | Décision |
 |---|---|
-| U13 | **Adresse fixe pour le claim des invitations.** identity-service appelle toujours la même adresse interne ; nginx l'achemine vers Symfony ou board-service et la commute **en même temps** que les autres routes de T1. identity n'est plus jamais redémarré lors d'une bascule ou d'un retour arrière de T1 (L5 : 0 × 5xx). Symfony et board-service acceptent tous deux le **secret d'identity** pour cet endpoint : U12 reste respecté (un secret par appelant ; ici l'appelant est le même, deux destinataires le connaissent). Source : [répétition du 01/12](../reviews/2026-12-01-board-t1-rollback-rehearsal.md), écart B1. |
+| U14 | **Adresse fixe pour le claim des invitations.** identity-service appelle toujours la même adresse interne ; nginx l'achemine vers Symfony ou board-service et la commute **en même temps** que les autres routes de T1. identity n'est plus jamais redémarré lors d'une bascule ou d'un retour arrière de T1 (L5 : 0 × 5xx). Symfony et board-service acceptent tous deux le **secret d'identity** pour cet endpoint : U12 reste respecté (un secret par appelant ; ici l'appelant est le même, deux destinataires le connaissent). Source : [répétition du 01/12](../reviews/2026-12-01-board-t1-rollback-rehearsal.md), écart B1. |
 
 ## 2026-11-26 : écarts corrigés dans identity-service (au lieu d'être reproduits)
 Décision de l'utilisateur : **corriger** ces écarts dans identity-service. Le backend Symfony n'est pas modifié. Les tests `compat` excluent ces cas, qui sont des divergences voulues.

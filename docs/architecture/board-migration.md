@@ -178,10 +178,10 @@ Restent **toujours** sur Symfony (aucune expression ne doit les capturer, test d
 - Commutation : changer la variable dans `.env`, puis `docker compose up -d web` (nouveau conteneur, sans reconstruction, comme `IDENTITY_UPSTREAM`). Les requêtes en cours se terminent sur l'ancien conteneur (arrêt gracieux de nginx).
 - Marqueur de routage pour les tests (SC-BOARD-022) : board-service ajoute `X-Taskora-Backend: board` **seulement** si `BOARD_ROUTING_MARKER=on` (CI et recette ; absent en exploitation).
 - Avant toute recréation du conteneur `web` : export du journal d'accès (constat N2 de la phase 1).
-- Écoute publique (port 80) : `location ^~ /internal/` → 404 JSON `Ressource introuvable.` ; `/internal/**` n'est jamais relayé (U13 du 01/12).
+- Écoute publique (port 80) : `location ^~ /internal/` → 404 JSON `Ressource introuvable.` ; `/internal/**` n'est jamais relayé (U14).
 - **Écoute interne (port 8088 du conteneur `web`, jamais publiée par `docker-compose.yml`)** : relaie uniquement `POST /internal/invitations/claim` vers `http://${BOARD_T1_UPSTREAM}` ; tout autre chemin → 404. Elle sert d'adresse fixe du claim (§5.3). Format de journal sans en-tête ni corps : le secret n'est jamais journalisé. Configuration exacte : ordre de travail T0–T1, §14.5.
 
-### 5.3 Consommation des invitations (T1) : adresse fixe (U13 du 01/12)
+### 5.3 Consommation des invitations (T1) : adresse fixe (U14)
 identity appelle **toujours** `http://web:8088/internal/invitations/claim` : `INVITATION_CLAIM_URL` a cette valeur par défaut dans compose, et aucune procédure ne la change. nginx achemine l'appel vers l'amont de T1 (`BOARD_T1_UPSTREAM`), avec la **même** variable et la **même** recréation de `web` que les routes de T1. Le claim bascule donc en même temps qu'elles, et **identity n'est jamais redémarré** lors d'une bascule ou d'un retour arrière.
 
 Les deux implémentations de `/internal/invitations/claim` sont équivalentes et idempotentes : un message d'outbox en attente peut être livré à l'une ou à l'autre (SC-BOARD-030).
