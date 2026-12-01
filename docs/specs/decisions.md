@@ -63,6 +63,12 @@ Toutes les recommandations sont validées par l'utilisateur : « Comme recommand
 | U16 | **Écart E1 accepté pour T1** (option a, [avis de Paul](../reviews/2026-12-01-board-t1-exit-paul.md)) : micro-coupure de `web` de 1 à 3 s sans réponse et sans 5xx à chaque commutation de T1 (3,0 s mesurées une fois en RB2 pour un seuil de 2,0 s). Le seuil de 2,0 s reste inchangé pour la suite. Conditions de la bascule réelle : sondes mesurant la coupure ; au-delà de 5 s ou dès une 5xx, aucune nouvelle commutation sans analyse. Le lot « rechargement nginx sans recréation » (N2 + m1) est fait après la bascule de T1 et ses 48 h, avant la répétition de T2. |
 | U17 | **Une seule fenêtre annoncée** pour le déploiement du lot U14 en exploitation (ordre `api`, `web`, puis identity, coupure unique U15) **et** la bascule de T1 ; la bascule n'a lieu que si les contrôles du déploiement sont verts. Date et environnement cible : à fixer. |
 
+## 2026-12-01 : validateur e-mail (correctif A1)
+
+| Réf. | Décision |
+|---|---|
+| U18 | **Écart M1 accepté** (divergence voulue, ADR A16 bis) : identity-service et board-service acceptent les adresses entre guillemets répétés que Symfony refuse à cause de la limite `pcre.backtrack_limit` de PCRE (ex. `"a"."a"."a"."a"."a"."a"."a"."a"@exemple.test`), au lieu de réintroduire un calcul exponentiel (faille A1). Aucun risque de sécurité ; réversible. Source : [relecture de fa493a2](../reviews/2026-12-01-board-post-review-fa493a2.md), [revue A1](../reviews/2026-12-01-identity-a1-redos.md). |
+
 ## 2026-11-26 : écarts corrigés dans identity-service (au lieu d'être reproduits)
 Décision de l'utilisateur : **corriger** ces écarts dans identity-service. Le backend Symfony n'est pas modifié. Les tests `compat` excluent ces cas, qui sont des divergences voulues.
 
