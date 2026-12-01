@@ -1,6 +1,7 @@
 package com.taskora.board.domain.model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -12,8 +13,9 @@ import java.util.stream.IntStream;
  * fichiers.
  *
  * <p>Les résultats attendus des vecteurs directs ont été obtenus avec filter_var de PHP 8.4.28
- * (PCRE 10.44). Les entrées « mots entre guillemets répétés » ({@code "a"."a"…@}, écart M1 lié à
- * {@code pcre.backtrack_limit}) sont volontairement absentes tant que la décision n'est pas prise.
+ * (PCRE 10.44), sauf les vecteurs de l'écart M1 (mots entre guillemets répétés, décision U18, ADR
+ * A16 bis) : Symfony les refuse par la limite {@code pcre.backtrack_limit}, Java les accepte selon
+ * la grammaire (divergence voulue).
  */
 final class EmailValidatorVectors {
   /** Borne de filter_var, en octets UTF-8. */
@@ -125,6 +127,17 @@ final class EmailValidatorVectors {
     out.add(new Direct("deux points consécutifs", "a..b@exemple.test", false));
     out.add(new Direct("mot vide en fin de chaîne", "a.", false));
     out.add(new Direct("partie locale absente", "@exemple.test", false));
+    // Écart M1 accepté (décision U18, ADR A16 bis) : mots entre guillemets répétés,
+    // ("a".)×k + "a"@exemple.test. Symfony les refuse (filter_var renvoie false dès k = 7, car
+    // PCRE atteint pcre.backtrack_limit) ; identity et board les acceptent : attendu valide.
+    out.add(new Direct("M1 : 8 mots entre guillemets", quotedWords(8) + "@exemple.test", true));
+    out.add(new Direct("M1 : 16 mots entre guillemets", quotedWords(16) + "@exemple.test", true));
+    out.add(new Direct("M1 : 32 mots entre guillemets", quotedWords(32) + "@exemple.test", true));
     return out;
+  }
+
+  /** Partie locale de l'écart M1 : {@code n} mots {@code "a"} séparés par des points. */
+  private static String quotedWords(int n) {
+    return String.join(".", Collections.nCopies(n, "\"a\""));
   }
 }
