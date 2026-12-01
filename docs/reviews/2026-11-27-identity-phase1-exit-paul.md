@@ -105,3 +105,4 @@ Points d'attention pour la surveillance, issus de la répétition :
 | 5 | Résumé chiffré OWASP dans `docs/ci/requests/backend.md` (N7) | Manuel | non |
 | 6 | Suites front m1, m5bis, m6 (validation front §5) ; si m6 est fusionné avant la bascule, CI front verte sur les deux amonts avant la bascule | FrontTesteur, FrontCodeur | non |
 | 7 | Scénarios front restants SC-IDENT-005, 014, 015, 016 | FrontTesteur, puis validation Paul | non |
+| 8 | **A1 (ajout du 01/12/2026, revue `2026-12-01-board-post-review-fa493a2.md`)** : déni de service par retour arrière exponentiel dans `PhpEmailValidator` (atteint sans authentification par `POST /api/auth/register`). Correction : implémentation linéaire de board (`fa493a2`) ; tests de référence `PhpEmailValidatorBoundedTimeTest` et `RegisterEmailBoundedTimeIT` (`bac62ea`) ; ADR A16 révisée (S5998, sort de `e3`) et écart M1 accepté (A16 bis) | BackCodeur, puis BackReviewer | **oui** (faille de sécurité non authentifiée) |

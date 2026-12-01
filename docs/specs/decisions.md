@@ -54,6 +54,13 @@ Toutes les recommandations sont validées par l'utilisateur : « Comme recommand
 | U12 | **Secrets internes séparés par appelant dès la phase 3** (pas de secret unique partagé) : chaque endpoint interne n'accepte que le secret de son appelant. |
 | U13 | **E16 étendu à board-service** : un corps JSON qui n'est pas un objet (ex. `[]`) → 400, comme dans identity. |
 
+## 2026-12-01 : validateur e-mail (correctif A1)
+Numérotation : U14 à U17 sont décidées sur la branche `feat/board-t1-claim-routing`.
+
+| Réf. | Décision |
+|---|---|
+| U18 | **Écart M1 accepté** (divergence voulue, ADR A16 bis) : identity-service et board-service acceptent les adresses entre guillemets répétés que Symfony refuse à cause de la limite `pcre.backtrack_limit` de PCRE (ex. `"a"."a"."a"."a"."a"."a"."a"."a"@exemple.test`), au lieu de réintroduire un calcul exponentiel (faille A1). Aucun risque de sécurité ; réversible. Source : [relecture de fa493a2](../reviews/2026-12-01-board-post-review-fa493a2.md), [revue A1](../reviews/2026-12-01-identity-a1-redos.md). |
+
 ## 2026-11-26 : écarts corrigés dans identity-service (au lieu d'être reproduits)
 Décision de l'utilisateur : **corriger** ces écarts dans identity-service. Le backend Symfony n'est pas modifié. Les tests `compat` excluent ces cas, qui sont des divergences voulues.
 
