@@ -24,9 +24,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * U14 (phase-3-board-workorder-t0-t1.md §14.1, §14.3 U14-T2, F1–F6) — adresse fixe du claim des
  * invitations : identity appelle toujours {@code http://web:8088} ; nginx relaie {@code POST
- * /internal/invitations/claim}, et lui seul, vers l'amont de T1 ({@code -Dcompat.board.t1=api|board}).
- * Le secret d'identity est {@code INTERNAL_SECRET_IDENTITY_TO_BOARD} quelle que soit la
- * destination. Écoute publique : {@code /internal/**} → 404 JSON de nginx.
+ * /internal/invitations/claim}, et lui seul, vers l'amont de T1 ({@code
+ * -Dcompat.board.t1=api|board}). Le secret d'identity est {@code INTERNAL_SECRET_IDENTITY_TO_BOARD}
+ * quelle que soit la destination. Écoute publique : {@code /internal/**} → 404 JSON de nginx.
  *
  * <p>Propriétés : {@code compat.claim.url} (écoute 8088 publiée sur 127.0.0.1 par {@code
  * docker-compose.board-dev.yml}), {@code compat.board.t1}, {@code compat.web.url}. Stack jetable
@@ -116,14 +116,13 @@ class ClaimFixedAddressCompatTest {
     await()
         .atMost(Duration.ofSeconds(15))
         .pollInterval(Duration.ofMillis(500))
-        .untilAsserted(
-            () -> {
-              JsonNode members =
-                  json(send(WEB, alice, "GET", "/api/boards/" + board, null)).get("members");
-              assertThat(members).isNotNull();
-              assertThat(members.valueStream().map(m -> m.get("email").asString()).toList())
-                  .contains(email);
-            });
+        .untilAsserted(() -> {
+          JsonNode members =
+              json(send(WEB, alice, "GET", "/api/boards/" + board, null)).get("members");
+          assertThat(members).isNotNull();
+          assertThat(members.valueStream().map(m -> m.get("email").asString()).toList())
+              .contains(email);
+        });
   }
 
   @Test
@@ -157,7 +156,10 @@ class ClaimFixedAddressCompatTest {
     String body = body(alice);
     for (String[] c :
         new String[][] {
-          {"INTERNAL_SECRET_BOARD_TO_SYMFONY", CompatStack.secret("INTERNAL_SECRET_BOARD_TO_SYMFONY")},
+          {
+            "INTERNAL_SECRET_BOARD_TO_SYMFONY",
+            CompatStack.secret("INTERNAL_SECRET_BOARD_TO_SYMFONY")
+          },
           {"aléatoire", randomSecret()},
           {"absent", null}
         }) {
@@ -209,7 +211,7 @@ class ClaimFixedAddressCompatTest {
               .urlEncodingEnabled(false)
               .contentType("application/json")
               .header("X-Internal-Secret", secret)
-              .body(r[0].equals("GET") ? "" : body(alice))
+              .body("GET".equals(r[0]) ? "" : body(alice))
               .request(r[0], r[1]);
       assertNginx404(resp, r[0] + " " + r[1]);
     }

@@ -175,7 +175,9 @@ class NginxClaimListenerStaticTest {
     return out.toString();
   }
 
-  /** Durée nginx ({@code 500ms}, {@code 1s}, {@code 1m}, nombre seul = secondes) en millisecondes. */
+  /**
+   * Durée nginx ({@code 500ms}, {@code 1s}, {@code 1m}, nombre seul = secondes) en millisecondes.
+   */
   private static long millis(String value) {
     Matcher m = Pattern.compile("(\\d+)(ms|s|m)?").matcher(value);
     assertThat(m.matches()).as("durée nginx lisible : %s", value).isTrue();
@@ -204,9 +206,7 @@ class NginxClaimListenerStaticTest {
   private static Optional<Block> server(String port) {
     return servers().stream()
         .filter(
-            s ->
-                s.directives("listen").stream()
-                    .anyMatch(l -> l.args().getFirst().equals(port)))
+            s -> s.directives("listen").stream().anyMatch(l -> l.args().getFirst().equals(port)))
         .findFirst();
   }
 
@@ -225,7 +225,7 @@ class NginxClaimListenerStaticTest {
   private static Block claimLocation() {
     List<Block> claim =
         internalServer().blocks("location").stream()
-            .filter(l -> l.headerText().equals(CLAIM_LOCATION))
+            .filter(l -> CLAIM_LOCATION.equals(l.headerText()))
             .toList();
     assertThat(claim).as("« %s » dans l'écoute 8088", CLAIM_LOCATION).hasSize(1);
     return claim.getFirst();
@@ -244,7 +244,7 @@ class NginxClaimListenerStaticTest {
 
   private static boolean returns404(Block location) {
     return location.directives("return").stream()
-        .anyMatch(r -> !r.args().isEmpty() && r.args().getFirst().equals("404"));
+        .anyMatch(r -> !r.args().isEmpty() && "404".equals(r.args().getFirst()));
   }
 
   // ------------------------------------------------------------------ écoute interne 8088
@@ -274,16 +274,17 @@ class NginxClaimListenerStaticTest {
     List<Directive> pass = claim.directives("proxy_pass");
     assertThat(pass).as("un proxy_pass dans la location du claim").hasSize(1);
     String target = pass.getFirst().args().getFirst();
-    assertThat(target).as("proxy_pass vers une variable (résolution à la requête)").matches("\\$\\w+");
+    assertThat(target)
+        .as("proxy_pass vers une variable (résolution à la requête)")
+        .matches("\\$\\w+");
     List<Directive> set = new ArrayList<>(claim.directives("set"));
     set.addAll(internalServer().directives("set"));
     assertThat(set)
         .as("set %s \"http://%s\"", target, T1_VARIABLE)
-        .anyMatch(
-            d ->
-                d.args().size() == 2
-                    && d.args().get(0).equals(target)
-                    && d.args().get(1).equals("http://" + T1_VARIABLE));
+        .anyMatch(d ->
+            d.args().size() == 2
+                && d.args().getFirst().equals(target)
+                && d.args().get(1).equals("http://" + T1_VARIABLE));
   }
 
   @Test
@@ -291,7 +292,7 @@ class NginxClaimListenerStaticTest {
   void everythingElseIs404() {
     List<Block> fallback =
         internalServer().blocks("location").stream()
-            .filter(l -> l.headerText().equals("location /"))
+            .filter(l -> "location /".equals(l.headerText()))
             .toList();
     assertThat(fallback).as("« location / » dans l'écoute 8088").hasSize(1);
     assertThat(returns404(fallback.getFirst())).as("return 404 …").isTrue();
@@ -335,7 +336,7 @@ class NginxClaimListenerStaticTest {
     }
     assertThat(headers)
         .as("aucun proxy_set_header X-Internal-Secret")
-        .noneMatch(h -> h.args().getFirst().equalsIgnoreCase("X-Internal-Secret"));
+        .noneMatch(h -> "X-Internal-Secret".equalsIgnoreCase(h.args().getFirst()));
   }
 
   @Test
@@ -347,7 +348,7 @@ class NginxClaimListenerStaticTest {
     int firstRegex = -1;
     for (int i = 0; i < locations.size(); i++) {
       String h = locations.get(i).headerText();
-      if (h.equals("location ^~ /internal/")) {
+      if ("location ^~ /internal/".equals(h)) {
         internal = i;
       }
       if (firstRegex < 0 && (h.startsWith("location ~ ") || h.startsWith("location ~* "))) {
@@ -362,12 +363,13 @@ class NginxClaimListenerStaticTest {
   }
 
   @Test
-  @DisplayName(
-      "U14-T2 / A3 — ${BOARD_T1_UPSTREAM} référencé exactement 2 fois (route T1 et claim)")
+  @DisplayName("U14-T2 / A3 — ${BOARD_T1_UPSTREAM} référencé exactement 2 fois (route T1 et claim)")
   void t1UpstreamReferencedTwice() {
     String effective = withoutComments(source);
     int count = 0;
-    for (int i = effective.indexOf(T1_VARIABLE); i >= 0; i = effective.indexOf(T1_VARIABLE, i + 1)) {
+    for (int i = effective.indexOf(T1_VARIABLE);
+        i >= 0;
+        i = effective.indexOf(T1_VARIABLE, i + 1)) {
       count++;
     }
     assertThat(count).isEqualTo(2);

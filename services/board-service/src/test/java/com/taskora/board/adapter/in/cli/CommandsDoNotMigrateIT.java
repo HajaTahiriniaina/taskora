@@ -54,7 +54,9 @@ class CommandsDoNotMigrateIT {
     // Schéma board au niveau courant (V1, V2), comme après un démarrage HTTP normal.
     Flyway.configure()
         .dataSource(
-            BoardDatabase.jdbcUrl("taskora"), BoardDatabase.BOARD_USER, BoardDatabase.BOARD_PASSWORD)
+            BoardDatabase.jdbcUrl("taskora"),
+            BoardDatabase.BOARD_USER,
+            BoardDatabase.BOARD_PASSWORD)
         .schemas("board")
         .defaultSchema("board")
         .createSchemas(false)
@@ -136,7 +138,9 @@ class CommandsDoNotMigrateIT {
     Map<String, Object> before = history();
     int code =
         command(PROBE_LOCATIONS, "--board.verify=check", "--board.verify.baseline-file=" + file);
-    assertThat(history()).as("flyway_schema_history (lignes, MAX(installed_rank))").isEqualTo(before);
+    assertThat(history())
+        .as("flyway_schema_history (lignes, MAX(installed_rank))")
+        .isEqualTo(before);
     assertThat(probeTableExists()).as("table de la sonde").isFalse();
     assertThat(code).as("code de sortie").isEqualTo(1);
   }
@@ -147,14 +151,15 @@ class CommandsDoNotMigrateIT {
   void outboxDrainDoesNotMigrate() {
     Map<String, Object> before = history();
     int code = command(PROBE_LOCATIONS, "--board.outbox-drain");
-    assertThat(history()).as("flyway_schema_history (lignes, MAX(installed_rank))").isEqualTo(before);
+    assertThat(history())
+        .as("flyway_schema_history (lignes, MAX(installed_rank))")
+        .isEqualTo(before);
     assertThat(probeTableExists()).as("table de la sonde").isFalse();
     assertThat(code).as("code de sortie").isEqualTo(1);
   }
 
   @Test
-  @DisplayName(
-      "U14-T3 / N3 — sans sonde, verify=baseline → 0 et flyway_schema_history inchangée")
+  @DisplayName("U14-T3 / N3 — sans sonde, verify=baseline → 0 et flyway_schema_history inchangée")
   void verifyWithoutProbe() {
     Map<String, Object> before = history();
     baseline();
