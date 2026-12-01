@@ -42,27 +42,27 @@ Contrainte de l'utilisateur : la base de travail `taskora` contient des données
 - **Comment** : commande en tête du fichier (session `READ ONLY`, compte applicatif, mot de passe lu dans l'environnement du conteneur). Sortie : nombres et noms de colonnes uniquement.
 - **Restitution** : recopier les nombres dans le tableau §1.4 (commit `docs(board): faits mesurés`), sans la sortie brute.
 
-### 1.4 Résultats mesurés (à remplir)
+### 1.4 Résultats mesurés
 Mesure 1 (avant RB0 de T1) et mesure 2 (avant T2) : par Manuel, sur accord explicite de l'utilisateur au moment de chaque exécution (U11). Date et accord consignés ici (date seulement, aucune donnée).
 | Mesure | Date | Accord de l'utilisateur consigné |
 |---|---|---|
-| 1 — avant RB0 de T1 | _à faire_ | _à faire_ |
+| 1 — avant RB0 de T1 | 2026-12-01 | Oui : « Oui, lance-la » (exécution par le lead, session en lecture seule, 0,7 s, sortie brute supprimée) |
 | 2 — avant T2 | _à faire_ | _à faire_ |
 
 | Réf. | Mesure | Valeur | Attendu / décision liée |
 |---|---|---|---|
-| F0 | version, `sql_mode`, `time_zone` | _à mesurer_ | identiques à FA5, sinon revoir B-ADR-1 |
-| F1, F2 | volumes, tailles max | _à mesurer_ | dimensionne les IT N+1 (B-ADR-8) et SC-TRASH-014 |
-| F3, F4 | positions des cartes (doublons, trous, ≠ −1) | _à mesurer_ | « état initial » de `verify` (V1, V2) ; si > 0 : écarts hérités tolérés, jamais augmentés |
-| F5 | doublons de positions (listes, checklist, champs) | _à mesurer_ | E25 / E29 : tri `position, id` |
-| F6 | `card_seq` en retard / en avance, doublons de numéros | _à mesurer_ | retard attendu = 0 (E14 corrigé) ; > 0 → correction par Symfony avant T2 |
-| F7 | invariants V4–V7 | _à mesurer_ | 0 attendu ; sinon état initial |
-| F8 | rôles, invitations d'un compte existant | _à mesurer_ | > 0 = invitations non consommées (rattrapage par la consommation) |
-| F9 | échéances : heures stockées, minutes rondes | _à mesurer_ | pics décalés de −1 h (hiver) / −2 h (été) par rapport aux heures choisies = E31 confirmé sur les données |
-| F10 | collations différentes de `utf8mb4_unicode_ci` | _à mesurer_ | seulement les 4 colonnes JSON en `utf8mb4_bin` |
-| F11 | types JSON, non-ASCII brut, `/` non échappé | _à mesurer_ | 0 non-ASCII brut et 0 `/` non échappé = encodage PHP (R5) |
-| F12 | corbeille et archives, purge en retard | _à mesurer_ | 0 élément en retard de purge |
-| F13 | historique dans l'heure ambiguë d'octobre | _à mesurer_ | > 0 → cas de test SC-BOARD-028 |
+| F0 | version, `sql_mode`, `time_zone` | 11.8.9 ; `sql_mode`, `time_zone` (`SYSTEM` = UTC), `utf8mb4_unicode_ci`, `REPEATABLE-READ`, 50 s : **identiques à FA5** | identiques à FA5, sinon revoir B-ADR-1 |
+| F1, F2 | volumes, tailles max | user 4, board 7, board_member 8, invitation 0, board_list 348, card 15 075, card_assignee 7 502, card_label 8 154, label 50, custom_field 6, custom_field_value 3 904, checklist_item 2, comment 681, activity 1 038, attachment 22, notification 12, trello_import_file 243. Max : 6 tableaux/utilisateur, 2 membres/tableau, 300 listes/tableau, **9 000 cartes/tableau**, 501 cartes/liste, 48 activités/carte, 0 invitation/tableau | dimensionne les IT N+1 (B-ADR-8) et SC-TRASH-014 |
+| F3, F4 | positions des cartes (doublons, trous, ≠ −1) | 0 / 0 / 0 ; 0 / 0 : **état initial propre** | « état initial » de `verify` (V1, V2) ; si > 0 : écarts hérités tolérés, jamais augmentés |
+| F5 | doublons de positions (listes, checklist, champs) | 0 / 0 / 0 | E25 / E29 : tri `position, id` |
+| F6 | `card_seq` en retard / en avance, doublons de numéros | 0 / 0 (écart max 0) / 0 | retard attendu = 0 (E14 corrigé) ; > 0 → correction par Symfony avant T2 |
+| F7 | invariants V4–V7 | 0 sur les 8 contrôles | 0 attendu ; sinon état initial |
+| F8 | rôles, invitations d'un compte existant | owner 7, member 1 (aucun admin) ; 0 invitation (donc 0 à consommer, 0 sans invitant) | > 0 = invitations non consommées (rattrapage par la consommation) |
+| F9 | échéances : heures stockées, minutes rondes | 3 931 échéances, dont 3 902 à 08 h stockée avec secondes (lot importé de Trello, heure non choisie à la main) ; 29 restantes réparties de 10 h à 20 h, toutes l'hiver (F9c). **Non concluant** pour E31 (aucune échéance d'été, trop peu de saisies manuelles) ; E31 reste établi par FA1 | pics décalés de −1 h (hiver) / −2 h (été) par rapport aux heures choisies = E31 confirmé sur les données |
+| F10 | collations différentes de `utf8mb4_unicode_ci` | seulement `activity.data`, `custom_field.options`, `custom_field_value.value`, `user.roles` en `utf8mb4_bin` ; F10b vide (toutes les tables InnoDB, `utf8mb4_unicode_ci`) : **conforme** | seulement les 4 colonnes JSON en `utf8mb4_bin` |
+| F11 | types JSON, non-ASCII brut, `/` non échappé | valeurs : INTEGER 3 900, STRING 3, DOUBLE 1 ; 0 / 0 / 0 non-ASCII brut, 0 `/` non échappé : **encodage PHP confirmé (R5)** ; 22 types d'activité présents | 0 non-ASCII brut et 0 `/` non échappé = encodage PHP (R5) |
+| F12 | corbeille et archives, purge en retard | 1 tableau et 1 carte dans la corbeille, 0 liste ; 0 en retard de purge ; 0 archive | 0 élément en retard de purge |
+| F13 | historique dans l'heure ambiguë d'octobre | 0 : SC-BOARD-028 reste un cas synthétique | > 0 → cas de test SC-BOARD-028 |
 
 ## 2. Schéma `board` (Flyway, `services/board-service/src/main/resources/db/migration`)
 
