@@ -87,16 +87,18 @@ jobs:
           cfg="$($COMPOSE config --format json)"
           [ "$(jq -r '.services.identity.environment.INVITATION_CLAIM_URL' <<<"$cfg")" = "http://web:8088" ] \
             || fail "INVITATION_CLAIM_URL d'identity différente de http://web:8088."
-          [ -n "$INTERNAL_SECRET_IDENTITY_TO_BOARD" ] \
-            && [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" = "$(fp "$INTERNAL_SECRET_IDENTITY_TO_BOARD")" ] \
-            || fail "INVITATION_CLAIM_SECRET d'identity n'est pas INTERNAL_SECRET_IDENTITY_TO_BOARD."
+          if [ -z "$INTERNAL_SECRET_IDENTITY_TO_BOARD" ] \
+            || [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" != "$(fp "$INTERNAL_SECRET_IDENTITY_TO_BOARD")" ]; then
+            fail "INVITATION_CLAIM_SECRET d'identity n'est pas INTERNAL_SECRET_IDENTITY_TO_BOARD."
+          fi
           [ "$(jfp '.services.api.environment.INTERNAL_SECRET_IDENTITY_TO_BOARD' "$cfg")" = "$(fp "$INTERNAL_SECRET_IDENTITY_TO_BOARD")" ] \
             || fail "api ne reçoit pas INTERNAL_SECRET_IDENTITY_TO_BOARD."
           # Repli : INTERNAL_SECRET_IDENTITY_TO_BOARD vide → INTERNAL_API_SECRET.
           cfg="$(INTERNAL_SECRET_IDENTITY_TO_BOARD='' $COMPOSE config --format json)"
-          [ -n "$INTERNAL_API_SECRET" ] \
-            && [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" = "$(fp "$INTERNAL_API_SECRET")" ] \
-            || fail "Sans INTERNAL_SECRET_IDENTITY_TO_BOARD, INVITATION_CLAIM_SECRET ne retombe pas sur INTERNAL_API_SECRET."
+          if [ -z "$INTERNAL_API_SECRET" ] \
+            || [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" != "$(fp "$INTERNAL_API_SECRET")" ]; then
+            fail "Sans INTERNAL_SECRET_IDENTITY_TO_BOARD, INVITATION_CLAIM_SECRET ne retombe pas sur INTERNAL_API_SECRET."
+          fi
 
           # 3. 8088 jamais publié par docker-compose.yml seul ; publié sur 127.0.0.1 par board-dev.
           cfg="$(docker compose -p taskora-ci-board -f docker-compose.yml --profile board --profile identity config --format json)"
