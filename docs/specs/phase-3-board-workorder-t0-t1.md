@@ -53,7 +53,7 @@ Détail : board-migration.md §1 et ADR B-ADR-1 à 12.
 8. `PATCH /api/boards/{id}` répond avec `listCount`/`cardCount` à 0 (reproduit, FA11).
 9. Ordres : accueil `created_at DESC, id ASC`, membres par `user_id`, étiquettes par `id`, listes `position, id`, corbeille `deleted_at DESC, id ASC` (corrigés au §13 d'après le miroir SC-BOARD-029 ; si Symfony diffère sur des données sans égalité, c'est le miroir qui a raison et BackAli corrige le contrat).
 10. Notifications : messages composés par board-service, livrés par l'outbox à `POST /internal/notifications` (Symfony).
-11. **U12** : secrets internes par appelant (B-ADR-5 §6) : board-service vérifie `INTERNAL_SECRET_IDENTITY_TO_BOARD` et envoie `INTERNAL_SECRET_BOARD_TO_SYMFONY` ; Symfony vérifie `INTERNAL_API_SECRET` sur le claim seulement et `INTERNAL_SECRET_BOARD_TO_SYMFONY` sur ses nouveaux endpoints ; identity envoie `INVITATION_CLAIM_SECRET`.
+11. **U12** : secrets internes par appelant (B-ADR-5 §6) : board-service vérifie `INTERNAL_SECRET_IDENTITY_TO_BOARD` et envoie `INTERNAL_SECRET_BOARD_TO_SYMFONY` ; Symfony vérifie `INTERNAL_API_SECRET` sur le claim seulement et `INTERNAL_SECRET_BOARD_TO_SYMFONY` sur ses nouveaux endpoints ; identity envoie `INVITATION_CLAIM_SECRET`. **Modifié par le §14 (U13 du 01/12)** : identity envoie toujours `INTERNAL_SECRET_IDENTITY_TO_BOARD` à l'adresse fixe `http://web:8088` ; Symfony l'accepte aussi sur le claim.
 12. **U10** : 503 de B-ADR-6 accepté (T4, hors de cet ordre de travail) ; SC-COMMENT-013 à ajuster par Paul avant T4.
 13. **U11** : `board-facts.sql` lancé par Manuel seulement, sur accord explicite de l'utilisateur au moment de l'exécution, après la démo, avant RB0 de T1 puis avant T2.
 
@@ -382,3 +382,235 @@ Les trois commits du §13.1 (auteur BackTesteur) : `test(board): normalisation s
 
 ### 13.5 Pour le front (FrontTesteur, via Paul)
 Ordre des `members` : par identifiant d'utilisateur, des deux côtés (Symfony constaté, board-service après C2-C). Les e2e ne doivent pas supposer d'ordre entre deux tableaux créés dans la même seconde au-delà de `id` croissant.
+
+## 14. Avenant U13 (01/12/2026) : adresse fixe du claim des invitations (BackAli, avec Manuel pour l'infra)
+Contexte : la répétition du 01/12 ([compte rendu](../reviews/2026-12-01-board-t1-rollback-rehearsal.md)) a échoué sur **B1**. Commuter `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` oblige à recréer identity : 156 × 502 sur `GET /api/me`, pour 6,9 à 7,6 s de coupure à chaque commutation, alors que L5 exige 0 × 5xx. Décision de l'utilisateur **U13 du 01/12** (`decisions.md`, section « répétition du retour arrière de T1 ») : identity appelle une adresse fixe, que nginx achemine vers l'amont de T1. Ne pas la confondre avec la **U13 du 27/11** (E16 étendu à board-service), citée aux §1.3 et §1.4.
+
+Branche : `feat/board-t1-claim-routing`. Pour T1, ce paragraphe **remplace** les passages du §1.3 point 11, du §5.2 (secret par défaut) et du §8 qui commutent `INVITATION_CLAIM_URL` ou `INVITATION_CLAIM_SECRET`.
+
+### 14.1 Décisions
+| # | Sujet | Décision |
+|---|---|---|
+| A1 | Adresse fixe | **`http://web:8088`** : second bloc `server` de nginx, dans le conteneur `web` existant. Il écoute sur le port 8088 du conteneur et n'a **aucune** entrée `ports:` dans `docker-compose.yml`. Seuls les réseaux Docker de `web` y accèdent (`backend` pour identity). Seul `POST /internal/invitations/claim` est relayé ; tout autre chemin reçoit 404. Le port n'est publié, sur `127.0.0.1:${WEB_INTERNAL_PORT:-8088}`, **que** dans `docker-compose.board-dev.yml` (développement et CI), comme le 8083 de board. |
+| A2 | Écoute publique (port 80) | `location ^~ /internal/ { default_type application/json; return 404 '{"error":"Ressource introuvable."}'; }`, placée **avant** les `location ~`. Aujourd'hui, `/internal/**` tombe sur l'application Angular (405 en POST, `index.html` en GET) ; le refus devient explicite. `/api/internal/**` passe toujours par `location /api/` vers Symfony, qui n'a pas de route à ce chemin : 404. |
+| A3 | Commutation | Le relais interne utilise la **même** variable `BOARD_T1_UPSTREAM` que les routes de T1 (`set $claim_upstream "http://${BOARD_T1_UPSTREAM}"`). Il n'y a pas de seconde variable. Les deux écoutes viennent du même gabarit et donc de la même recréation de `web` : elles basculent ensemble, de façon atomique. |
+| A4 | identity | Défauts compose : `INVITATION_CLAIM_URL` = `${INVITATION_CLAIM_URL:-http://web:8088}` ; `INVITATION_CLAIM_SECRET` = `${INVITATION_CLAIM_SECRET:-${INTERNAL_SECRET_IDENTITY_TO_BOARD:-${INTERNAL_API_SECRET:-}}}`. On peut toujours les surcharger (développement hors Docker), mais **aucune procédure ne les modifie**. Règle de compose : le service `identity` ne référence **aucune** variable modifiée par une bascule (`BOARD_Tn_UPSTREAM`, `IDENTITY_UPSTREAM`…), si bien qu'un `docker compose up -d` sans nom de service ne le recrée pas non plus. **Code d'identity inchangé** (`application.yml`, `IdentityProperties`, `SymfonyInvitationClaimClient`) : les défauts Spring restent `SYMFONY_INTERNAL_URL` et `INTERNAL_API_SECRET` pour le développement hors compose. |
+| A5 | Secret | Le secret d'identity pour le claim est **`INTERNAL_SECRET_IDENTITY_TO_BOARD`**, quelle que soit la destination. **board-service ne change pas** : il n'accepte que ce secret, refuse `INTERNAL_API_SECRET` (RB3) et refuse de démarrer si le secret est vide ou égal à `INTERNAL_SECRET_BOARD_TO_SYMFONY`. **Symfony** reçoit la variable (service `api`) et l'accepte sur le claim **en plus** de `INTERNAL_API_SECRET`, qui reste le secret historique d'identity pendant la transition (§14.2). Ces deux secrets appartiennent à identity : U12 est respecté. `/internal/notifications` et les endpoints suivants n'acceptent toujours que `INTERNAL_SECRET_BOARD_TO_SYMFONY`. Détail au §14.4. |
+| A6 | Attendus chiffrés (RB2, RB4, RB7, RB8) | **0 × 5xx** sur toutes les sondes, `/api/me` et `/api/auth/**` compris. identity garde le même `Id` et le même `State.StartedAt` de RB0 à RB9, avec `RestartCount` = 0. Commutation de T1 (commande + premier appel servi par le nouvel amont) ≤ 5 s. Outbox d'identity : `FAILED` = 0, et `PENDING` = 0 au plus tard 120 s après chaque commutation. Micro-coupure : voir A7. |
+| A7 | N2 : micro-coupure à la recréation de `web` | **Tolérée pour T1** : 1,5 à 1,7 s sans réponse sur **toutes** les routes de `web` (pas seulement T1), sans aucune 5xx. Seuil de recette : ≤ 2,0 s par commutation, soit ≤ 20 sondes sans réponse à 10 requêtes/s. Elle respecte L5 (0 × 5xx) et U9-a (bascule annoncée, hors heures de pointe), et la phase 1 l'avait déjà acceptée. Un claim d'identity qui tombe dans cette fenêtre échoue sur le réseau : c'est rejouable, et l'outbox le livre au rattrapage suivant. La supprimer avec `nginx -s reload` exigerait une source de configuration **persistante** (fichier monté au lieu de l'environnement du conteneur). Régénérer le gabarit par `exec -e …` serait perdu au prochain redémarrage de `web` (`restart: unless-stopped`), qui reviendrait sans bruit à l'ancien amont. Ce changement de mécanisme touche `IDENTITY_UPSTREAM` et `BOARD_T1…T5_UPSTREAM` : **reporté** à un lot Manuel distinct, avant T2, si Paul le demande. |
+| A8 | Alternative écartée : alias réseau Docker | Tableau ci-dessous. |
+
+| Critère | Écoute interne nginx (retenue) | Alias réseau Docker (`invitations-claim` porté par `api` ou par `board`) |
+|---|---|---|
+| Commutation | Même variable et même recréation de `web` que T1 : atomique, déjà mesurée (≤ 2,1 s) | Déplacer l'alias d'un conteneur à l'autre impose de **recréer `api` ou `board`** ; recréer `api` coupe tout Symfony au lieu de la seule identity |
+| Cohérence avec T1 | Garantie par construction (un seul gabarit) | Deux opérations distinctes ; entre les deux, l'alias peut exister sur les deux conteneurs (DNS à tour de rôle) |
+| Cache DNS | nginx résout à chaque requête (`resolver 127.0.0.11 valid=10s`) | Cache DNS de la JVM d'identity (30 s par défaut) et connexions maintenues : l'ancienne cible reste servie après la commutation |
+| Retour arrière | La même commande, en sens inverse | Nouvelle recréation de `api` ou `board` |
+| Coût | Un bloc `server` et un port interne | Aucun code, mais aucune des garanties ci-dessus |
+
+### 14.2 Procédure révisée (remplace les passages correspondants de board-migration.md §6 et §7)
+- **Déploiement du lot (une seule fois, en dehors de toute bascule)**, dans cet ordre obligatoire :
+  1. `api` : Symfony accepte les deux secrets d'identity et reçoit la nouvelle variable ;
+  2. `web` : écoute 8088 ;
+  3. **identity**, pour prendre les nouveaux défauts compose de l'URL et du secret.
+
+  Pour identity, un 401 est **définitif** (`FAILED`). Symfony doit donc accepter le nouveau secret **avant** qu'identity ne l'envoie, et continuer d'accepter l'ancien tant qu'identity n'a pas été recréé.
+  - En recette (stack neuve) : rien de particulier.
+  - En exploitation : identity est recréé **en dernier**, dans le même déploiement que l'image d'identity qui porte déjà le §5.2 (pas encore en exploitation), annoncé et hors heures de pointe. Voir la question Q2 du rapport.
+- **§6.1 étape 3, T1** : `BOARD_T1_UPSTREAM=board:8080`, puis `docker compose up -d --no-deps --no-build web`. On ne touche plus à identity.
+  - Contrôles avant T0 (empreintes calculées dans les conteneurs, aucune valeur affichée) :
+    - `INVITATION_CLAIM_URL` d'identity = `http://web:8088` ;
+    - empreinte SHA-256 de `INVITATION_CLAIM_SECRET` (identity) = celle de `INTERNAL_SECRET_IDENTITY_TO_BOARD` (api, board) ;
+    - `Id` et `StartedAt` d'identity relevés.
+- **§6.2, T1** : `BOARD_T1_UPSTREAM=api:80`, puis la même commande. Rien à remettre côté identity. Les claims `PENDING` d'identity sont livrés à l'amont du moment ; les deux implémentations sont idempotentes (SC-BOARD-030).
+- **RB2, RB4 et RB7** : on ne commute que `web`. Contrôles :
+  - gabarit rendu : `board:8080` y figure **2** fois après une bascule (route T1 et claim), **0** fois après le retour arrière ;
+  - identity : même `Id`, même `StartedAt`, `RestartCount` = 0 ;
+  - sondes de la répétition du 01/12, plus `POST http://web:8088/internal/invitations/claim` envoyé depuis le conteneur `api` avec le secret d'identity et un `userId` inconnu : attendu 404 `Utilisateur introuvable.` de l'amont courant, jamais de 5xx hors de la fenêtre N2.
+  - Avant chaque recréation, l'export des journaux de `web` est **maintenu** ; celui d'identity n'est plus nécessaire.
+- **RB3** : inchangé. Le claim de board-service avec `INTERNAL_API_SECRET` répond 401, en direct (`board:8080`) **et** par `web:8088` quand T1 est sur board.
+- **RB8** : inchangé (0 × 5xx). Les journaux de l'écoute 8088 sont analysés avec ceux de `web`.
+- **Rejeu exigé** sur une stack `taskora-rehearsal` neuve : au minimum RB2, RB4, RB7 et RB8 (§9 du compte rendu). BackAli recommande RB0–RB9 en entier, puisque le déploiement du lot change la stack.
+
+### 14.3 BackTesteur : tests rouges d'abord (commits dans cet ordre)
+Valeurs de secret factices générées à l'exécution ; aucune valeur affichée ni journalisée.
+
+**U13-T1 — `test(backend): secret d'identity accepté par le claim de Symfony (U13)`** (`backend/tests/Support/ApiTestCase.php`, `backend/tests/Controller/InternalSecretPerCallerTest.php`)
+
+`ApiTestCase` : `INTERNAL_SECRET_IDENTITY_TO_BOARD` rejoint la liste des secrets posés, vidés et restaurés, comme les deux autres. Les tests existants restent verts avec cette variable vide par défaut.
+
+Nouveaux cas, avec les trois secrets distincts et non vides :
+- **S1** (rouge) : le claim accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` (200, ou 404 `Utilisateur introuvable.` avec un `userId` inconnu ; jamais 401).
+- **S2** : le claim accepte toujours `INTERNAL_API_SECRET`.
+- **S3** : le claim refuse `INTERNAL_SECRET_BOARD_TO_SYMFONY`, un secret aléatoire et l'absence d'en-tête (401 `Accès interne refusé.`, aucune écriture).
+- **S4** : `/internal/notifications` refuse `INTERNAL_SECRET_IDENTITY_TO_BOARD` et `INTERNAL_API_SECRET`, et accepte `INTERNAL_SECRET_BOARD_TO_SYMFONY`. Vert aujourd'hui ; il protège d'une implémentation naïve.
+
+Configurations particulières :
+- **S5** : `INTERNAL_SECRET_IDENTITY_TO_BOARD` vide → claim exactement comme aujourd'hui (seul `INTERNAL_API_SECRET` est accepté).
+- **S6** (rouge) : `INTERNAL_API_SECRET` vide → le claim accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` et refuse un en-tête vide.
+- **S7** : les deux secrets d'identity vides → 401 sur le claim, journal `ERROR` qui nomme les deux variables ; `/internal/notifications` reste servi.
+
+Collisions entre valeurs non vides :
+- **S8** (rouge) : `INTERNAL_SECRET_IDENTITY_TO_BOARD` = `INTERNAL_API_SECRET` → 401 sur le claim quelle que soit la valeur envoyée, journal `ERROR` sans valeur ; `/internal/notifications` reste servi. Sans ce refus, board-service accepterait la valeur d'`INTERNAL_API_SECRET`, ce qui casse RB3.
+- **S9** (rouge) : `INTERNAL_SECRET_IDENTITY_TO_BOARD` = `INTERNAL_SECRET_BOARD_TO_SYMFONY` → 401 sur **les deux** endpoints, comme la règle actuelle quand `INTERNAL_API_SECRET` = `INTERNAL_SECRET_BOARD_TO_SYMFONY`.
+- **S10** : aucune des trois valeurs dans les journaux capturés.
+
+`#[TestDox]` préfixés `U13 —`. Aucun test existant n'est modifié, en dehors de l'ajout de la variable dans `ApiTestCase`.
+
+**U13-T2 — `test(board): claim par l'adresse fixe de nginx (U13)`** (`services/board-service/src/test/java/com/taskora/board/…`)
+
+*Test statique* `config/NginxClaimListenerStaticTest` (hors `compat`, lancé par `verify`). Il lit `../../frontend/nginx.conf` et reste rouge tant que le gabarit n'est pas modifié. Il exige :
+- un bloc `server` avec `listen 8088` ;
+- dans ce bloc :
+  - une seule `location` relayée, exactement `location = /internal/invitations/claim`, dont le `proxy_pass` est une variable construite sur `${BOARD_T1_UPSTREAM}` ;
+  - une `location /` qui répond 404 ;
+  - `proxy_connect_timeout` ≤ 1 s et `proxy_read_timeout` ≥ 4 s ;
+- dans tout le fichier, aucune occurrence de `$http_x_internal_secret`, de `$request_body`, de `$http_` dans un `log_format`, ni de `proxy_set_header X-Internal-Secret` ;
+- `location ^~ /internal/` → 404 dans le bloc `listen 80` ;
+- `BOARD_T1_UPSTREAM` référencé exactement 2 fois.
+
+*Nouveau test* `compat/ClaimFixedAddressCompatTest` (`@Tag("compat")`), lancé à chaque passe. Propriétés : `compat.claim.url` (défaut `http://localhost:8088`) et `compat.board.t1` (`api` ou `board`).
+- **F1**, inscription réelle par identity : un propriétaire crée un tableau et invite `uniqueEmail`. L'invité s'inscrit par `WEB` `POST /api/auth/register`, routé vers identity (`IDENTITY_UPSTREAM=identity:8080` dans le job). Il doit apparaître dans les `members` du tableau en ≤ 15 s (sondage toutes les 500 ms). Ce test prouve, à chaque passe, qu'identity passe bien par l'adresse fixe.
+- **F2**, routage du claim : `POST {compat.claim.url}/internal/invitations/claim` avec `INTERNAL_SECRET_IDENTITY_TO_BOARD`, un corps valide et le `userId` d'un compte existant sans invitation → 200 `{"claimed":0,"boardIds":[]}`. `X-Taskora-Backend: board` est présent **si et seulement si** `compat.board.t1=board`.
+- **F3**, discriminant RB3 : même appel avec `INTERNAL_API_SECRET` → 401 si `compat.board.t1=board` ; si `compat.board.t1=api`, autre chose que 401 (200).
+- **F4** : `INTERNAL_SECRET_BOARD_TO_SYMFONY`, un secret aléatoire ou l'absence de secret → 401, quelle que soit la passe.
+- **F5**, écoute 8088 : 404 avec le corps JSON de nginx, sans relais (donc sans marqueur), pour `GET /`, `POST /internal/notifications`, `GET /api/boards`, `POST /internal/invitations/claim/` et `GET /actuator/health`.
+- **F6**, écoute publique (`compat.web.url`) : `GET` et `POST /internal/invitations/claim`, et `POST /internal/notifications` → 404 JSON, jamais relayés (pas de marqueur, corps `Ressource introuvable.` de nginx). `POST /api/internal/invitations/claim` → 404.
+
+*Correction autorisée* de `compat/CrossClaimCompatTest.secretsPerCaller` : « Symfony refuse `INTERNAL_SECRET_IDENTITY_TO_BOARD` » devient « Symfony accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` (≠ 401) ». Le refus de `INTERNAL_API_SECRET` et de `INTERNAL_SECRET_BOARD_TO_SYMFONY` par board-service ne change pas. `@DisplayName` mis à jour (« U12/U13 »). C'est la seule assertion modifiée.
+
+**U13-T3 — `test(board): verify et outbox-drain sans migration Flyway (N3)`**
+
+IT Testcontainers dans le module (pas `compat`). La base est au schéma courant, plus une migration de test `V999__pending_probe.sql`, ajoutée par `--spring.flyway.locations=classpath:db/migration,classpath:db/pending-probe` :
+- `--board.verify=check` → code de sortie **1** ; `board.flyway_schema_history` inchangé (même nombre de lignes, même `MAX(installed_rank)`) ; table de la sonde absente ;
+- même attendu pour `--board.outbox-drain` ;
+- sans la sonde, `--board.verify=baseline` → 0, et `flyway_schema_history` reste inchangé.
+
+Rouge aujourd'hui : Flyway applique la sonde. Le démarrage HTTP normal migre toujours (test existant vert).
+
+**Rien pour identity** : code inchangé, `InvitationClaimUrlConfigTest` inchangé et vert. Le défaut compose (A4) est vérifié par le contrôle de configuration de Manuel (§14.5 point 4).
+
+Rapport : rouges et verts par test, avec la cause de chaque rouge.
+
+### 14.4 BackCodeur (après U13-T1 à T3, sans toucher aux tests)
+**U13-C1 — `feat(backend): le claim accepte le secret d'identity partagé avec board-service (U13)`**
+
+`backend/src/Service/InternalCaller.php` reçoit un troisième paramètre : `#[Autowire('%env(default::INTERNAL_SECRET_IDENTITY_TO_BOARD)%')] ?string $identityClaimSecret = null`.
+
+`requireIdentity()` :
+- candidats : les valeurs non vides parmi `INTERNAL_SECRET_IDENTITY_TO_BOARD` et `INTERNAL_API_SECRET` ;
+- aucun candidat → `ERROR` qui nomme les deux variables, puis 401 ;
+- un candidat égal à `INTERNAL_SECRET_BOARD_TO_SYMFONY`, ou deux candidats égaux → `ERROR` sans valeur, puis 401 ;
+- sinon, `hash_equals` contre **chaque** candidat, sans sortie anticipée ; l'appel est accepté si l'un correspond.
+
+`requireBoard()` : refuse aussi si `INTERNAL_SECRET_BOARD_TO_SYMFONY` = `INTERNAL_SECRET_IDENTITY_TO_BOARD`.
+
+À côté :
+- PHPDoc de `InternalCaller` et de `InternalInvitationController` mis à jour (U13, renvoi au §14) ;
+- `backend/.env.dist` : `INTERNAL_SECRET_IDENTITY_TO_BOARD=`, vide et commenté.
+
+Rien d'autre : pas d'autre fichier, pas de voter, pas de refus de démarrer. Symfony garde son comportement actuel : 401 à l'appel.
+
+**U13-C2 — `fix(board): verify et outbox-drain valident le schéma sans le migrer (N3)`**
+
+Un bean `FlywayMigrationStrategy`, actif seulement en mode ligne de commande (`--board.verify`, `--board.outbox-drain` ; même détection que `BoardServiceApplication`), appelle `flyway.validate()` au lieu de `migrate()`. Si la validation échoue (migration en attente, somme de contrôle différente), le code de sortie est 1, avec un message sans valeur. Le mode HTTP ne change pas. Rien d'autre.
+
+**Inchangés** :
+- board-service côté sécurité : `InternalSecretFilter`, chaîne `/internal/**`, `ROLE_INTERNAL_IDENTITY`, refus de démarrer ;
+- identity-service.
+
+### 14.5 Manuel (en parallèle de U13-T, avant le rejeu), commit `chore(infra): adresse fixe du claim dans nginx et compose (U13)`
+1. **`frontend/nginx.conf`** : A1 et A2.
+   - `resolver 127.0.0.11 valid=10s ipv6=off;` remonte au niveau `http` du gabarit : une seule définition pour les deux `server`.
+   - `log_format claim_internal '$remote_addr [$time_local] "$request" $status $body_bytes_sent upstream=$upstream_addr/$upstream_status $request_time';` : ni en-tête ni corps.
+   - Bloc :
+     ```
+     server {
+         listen 8088;
+         server_name _;
+         access_log /var/log/nginx/access.log claim_internal;
+         client_max_body_size 16k;
+         client_body_buffer_size 16k;
+         client_body_timeout 5s;
+         send_timeout 5s;
+         keepalive_timeout 15s;
+
+         location = /internal/invitations/claim {
+             set $claim_upstream "http://${BOARD_T1_UPSTREAM}";
+             proxy_pass $claim_upstream;
+             proxy_http_version 1.1;
+             proxy_set_header Connection "";
+             proxy_connect_timeout 1s;
+             proxy_send_timeout 5s;
+             proxy_read_timeout 5s;
+             proxy_next_upstream off;
+             proxy_intercept_errors off;
+             proxy_max_temp_file_size 0;
+         }
+
+         location / {
+             default_type application/json;
+             return 404 '{"error":"Ressource introuvable."}';
+         }
+     }
+     ```
+   - En-têtes : comportement par défaut de nginx, qui transmet `X-Internal-Secret` tel quel. Aucun `proxy_set_header` ne le touche, pas de `proxy_pass_request_headers off`, pas de variable `$http_x_internal_secret`.
+   - Le corps (≤ 16 Kio) reste en mémoire, jamais dans un fichier temporaire. Les erreurs de l'amont (401, 404, 409) sont relayées telles quelles : contrat préservé.
+   - Délais : identity se connecte en 1 s et lit en 3 s ; nginx lit en 5 s. C'est donc identity qui décide du rejeu ; un 502 de nginx est rejouable pour identity.
+   - Commentaires d'en-tête mis à jour.
+2. **`frontend/Dockerfile`** : `EXPOSE 80 8088` (documentaire) ; `ENV` inchangé.
+3. **Compose et variables** :
+   - `docker-compose.yml` :
+     - `api` : `INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}` ;
+     - `identity` : A4 (URL et secret), avec le commentaire « adresse fixe, jamais commutée » ;
+     - `web` : pas de `ports:` pour 8088, commentaire sur l'écoute interne ;
+     - en-tête : secrets (U12/U13).
+   - `docker-compose.board-dev.yml` : `web` publie `${WEB_INTERNAL_BIND:-127.0.0.1}:${WEB_INTERNAL_PORT:-8088}:8088`.
+   - `.env.example` : retirer les consignes de commutation de `INVITATION_CLAIM_*` (à laisser vides) ; ajouter `WEB_INTERNAL_PORT`.
+4. **`.github/workflows/board-compat.yml`** :
+   - Démarrage : `--profile identity` ajouté à `COMPOSE` ; `IDENTITY_UPSTREAM: identity:8080` ; attente d'identity `healthy`.
+   - Contrôle de configuration avant le démarrage, rouge tant que compose n'est pas modifié, sans afficher de valeur :
+     - `docker compose config --hash identity` identique pour `BOARD_T1_UPSTREAM=api:80` et `board:8080` ;
+     - dans `config --format json`, `INVITATION_CLAIM_URL` d'identity = `http://web:8088` ;
+     - empreinte SHA-256 de `INVITATION_CLAIM_SECRET` = celle de `INTERNAL_SECRET_IDENTITY_TO_BOARD` ; = celle de `INTERNAL_API_SECRET` si `INTERNAL_SECRET_IDENTITY_TO_BOARD` est vidé ;
+     - `api` reçoit `INTERNAL_SECRET_IDENTITY_TO_BOARD` ;
+     - `web` ne publie pas 8088 (`docker-compose.yml` seul).
+   - `Id`, `State.StartedAt` et `RestartCount` d'identity relevés après le démarrage, puis après les passes 2 et 3 : ils doivent être **égaux**, avec `RestartCount` = 0, sinon échec.
+   - Passes :
+     - passe 1 : toute la suite `compat`, avec `-Dcompat.claim.url=http://127.0.0.1:8088` ;
+     - passes 2 et 3 : commutation de `web` **seulement** (`up -d --no-build --no-deps web`), puis `-Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest` avec la même propriété.
+   - Gabarit rendu de `web` après chaque commutation : `board:8080` présent 2 ou 0 fois.
+   - Les trois secrets éphémères restent distincts (contrôle existant).
+5. **Autres workflows qui démarrent identity** (`identity-compat.yml`, `frontend.yml`) : `web` y est démarré, et sans `INTERNAL_SECRET_IDENTITY_TO_BOARD` le secret retombe sur `INTERNAL_API_SECRET`, accepté par Symfony. Vérifier seulement qu'ils restent verts. Si le job e2e `@board` exporte `INTERNAL_SECRET_IDENTITY_TO_BOARD`, la variable atteint aussi `api` (même `.env`).
+6. **Rejeu** RB0–RB9 (§14.2) avec BackAli, après le vert de 14.3, de 14.4 et de la CI.
+
+**FrontCodeur et FrontTesteur : rien.** `nginx.conf` relève de Manuel (§1.1). Les e2e `board-invite-signup` passent par l'adresse fixe sans modification.
+
+### 14.6 Points relevés pendant la répétition
+| # | Décision |
+|---|---|
+| N1 | **Proposition**, à trancher par Paul (bloque-t-elle T1 ?) : en `when@prod`, dans le gestionnaire `main` (`fingers_crossed`), ajouter `"!security"` à `channels` et `400, 401, 403, 409, 422` à `excluded_http_codes`. Comportement préexistant, pas une régression de board-service. Hors de ce lot, sauf décision contraire. |
+| N2 | Toléré pour T1 (A7). Rechargement sans recréation : reporté à un lot Manuel avant T2, si Paul le demande. |
+| N3 | **Dans ce lot** (U13-T3, U13-C2) : ferme l'écart « lecture seule » du §8 de board-migration.md avant le rejeu. |
+| N4 | **Reporté** à la fin de la cohabitation (board-migration.md §10), qui supprime de toute façon le claim transitoire. Pour un simple libellé, renommer `symfony-invitations` coûterait une migration de données, du code, des tests et une recréation d'identity. En attendant, §9 de board-migration.md : cette destination désigne « le claim par l'adresse fixe, servi par l'amont de T1 ». |
+
+### 14.7 BackReviewer : commits de tests autorisés en plus des §11.6, §12.5 et §13.4
+Commits autorisés :
+- **U13-T1** : ajout de la variable dans `ApiTestCase` et cas S1–S10, rien d'autre.
+- **U13-T2** : `NginxClaimListenerStaticTest` et `ClaimFixedAddressCompatTest` (nouveaux), et la **seule** assertion modifiée de `CrossClaimCompatTest.secretsPerCaller` (§14.3).
+- **U13-T3** : nouvelle IT et ressource `db/pending-probe/V999__pending_probe.sql` sous `src/test/resources`.
+
+Contrôles ciblés :
+- aucun secret dans `nginx.conf`, ni dans un `log_format` ou un journal ;
+- 8088 publié seulement dans `docker-compose.board-dev.yml` ;
+- `requireIdentity` compare tous les candidats et ne journalise aucune valeur ;
+- board-service inchangé côté sécurité, identity inchangé ;
+- stratégie Flyway limitée aux modes ligne de commande.
+
+### 14.8 Ordre d'exécution
+1. BackTesteur U13-T1, T2, T3 ; en parallèle, Manuel §14.5 points 1 à 5.
+2. BackCodeur U13-C1 et C2.
+3. BackReviewer (§14.7), au plus 3 boucles.
+4. CI verte, dont `board-compat` avec identity démarré.
+5. Rejeu RB0–RB9 (Manuel, BackAli), compte rendu `docs/reviews/<date>-board-t1-rollback-rehearsal-2.md`.
+6. Recette (§9).

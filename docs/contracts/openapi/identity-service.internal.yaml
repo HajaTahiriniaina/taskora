@@ -4,7 +4,8 @@ info:
   version: 1.0.0
   summary: Endpoint Symfony transitoire de consommation des invitations (U2-a) et événements d'identity-service
   description: |
-    **Non public.** Jamais routé par nginx (seuls /api/ et /uploads/ le sont). Réseau Docker interne.
+    **Non public.** Jamais routé par l'écoute publique de nginx (port 80 : `/internal/**` → 404). Réseau Docker interne.
+    **U13 (01/12/2026)** : identity appelle toujours l'adresse fixe `http://web:8088`, une écoute interne de nginx non publiée. Elle relaie ce seul endpoint vers l'amont de T1 (`BOARD_T1_UPSTREAM` : Symfony ou board-service). Le secret envoyé est `INTERNAL_SECRET_IDENTITY_TO_BOARD`, qu'acceptent les deux implémentations. Le contrat (corps, statuts, messages) est inchangé. Ce point prime sur le paragraphe « Phase 3 » ci-dessous pour le choix de l'URL et du secret.
     - `POST /internal/invitations/claim` est servi par le **backend Symfony** et appelé par identity-service
       (adapter `SymfonyInvitationClaimClient`, livraison synchrone après l'inscription puis rejeu par l'outbox).
       **Phase 3 (27/11/2026)** : à la bascule de T1, le même contrat est servi par board-service (board-service.internal.yaml) ; identity choisit la cible par `INVITATION_CLAIM_URL` (défaut `SYMFONY_INTERNAL_URL`) et le secret par `INVITATION_CLAIM_SECRET` (défaut `INTERNAL_API_SECRET` ; `INTERNAL_SECRET_IDENTITY_TO_BOARD` après la bascule, U12). Symfony n'accepte sur cet endpoint que `INTERNAL_API_SECRET`. La consommation de `UserRegistered` par un broker reste pour plus tard (U7-a).
@@ -13,8 +14,10 @@ info:
       Ils sont destinés à board-service et notification-service.
     Architecture : docs/architecture/backend-hexagonal.md §9 (A10, A11).
 servers:
+  - url: http://web:8088
+    description: Adresse fixe appelée par identity (`INVITATION_CLAIM_URL` par défaut, U13). nginx relaie vers l'amont de T1
   - url: http://api:80
-    description: Symfony sur le réseau Docker (`SYMFONY_INTERNAL_URL`)
+    description: Symfony sur le réseau Docker (`SYMFONY_INTERNAL_URL`), cible relayée quand T1 est sur Symfony
 paths:
   /internal/invitations/claim:
     post:
@@ -31,14 +34,16 @@ paths:
         - dans tous les cas l'invitation est supprimée.
         Une seule transaction. Les tableaux dans la corbeille reçoivent quand même l'adhésion (comportement actuel).
         **Idempotent** : un second appel avec le même corps répond 200 avec `claimed: 0`.
-        Le secret est comparé en temps constant (`hash_equals`). Si `INTERNAL_API_SECRET` est vide ou absent
-        côté Symfony, l'endpoint refuse toujours (401).
+        Secret (U12, U13) : Symfony accepte `INTERNAL_SECRET_IDENTITY_TO_BOARD` ou `INTERNAL_API_SECRET` (secret
+        historique d'identity), comparés en temps constant (`hash_equals`). L'endpoint refuse toujours (401) dans
+        trois cas : les deux secrets sont vides ou absents côté Symfony, ils sont égaux entre eux, ou l'un d'eux est
+        égal à `INTERNAL_SECRET_BOARD_TO_SYMFONY`.
       x-scenarios: [SC-IDENT-005, SC-IDENT-006]
       parameters:
         - name: X-Internal-Secret
           in: header
           required: true
-          description: Secret partagé `INTERNAL_API_SECRET` (variable d'environnement des deux services, jamais commité)
+          description: Secret d'identity, `INTERNAL_SECRET_IDENTITY_TO_BOARD` (U13). `INTERNAL_API_SECRET` est encore accepté par Symfony, mais refusé par board-service. Variables d'environnement, jamais commitées
           schema: { type: string, minLength: 32 }
       requestBody:
         required: true
