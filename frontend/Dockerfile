@@ -18,4 +18,6 @@ ENV IDENTITY_UPSTREAM=api:80 \
     BOARD_T5_UPSTREAM=api:80
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
-EXPOSE 80
+# 80 : écoute publique ; 8088 : écoute interne du claim des invitations (U14), jamais publiée par
+# docker-compose.yml (documentaire).
+EXPOSE 80 8088
