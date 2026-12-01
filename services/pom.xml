@@ -73,7 +73,7 @@
       e2 java:S2077 (SQL dynamique) : seul le nom de schéma historique est concaténé, validé [a-z_]+ au démarrage
          (LegacySchema), plus des constantes ; toutes les valeurs passent en paramètres liés.
       Toute nouvelle occurrence dans un AUTRE fichier reste signalée. e2 couvre tout son fichier :
-      revue manuelle obligatoire de ces fichiers à chaque modification (A16).
+      revue manuelle obligatoire de ce fichier à chaque modification (A16).
     -->
     <sonar.issue.ignore.multicriteria>e1,e2</sonar.issue.ignore.multicriteria>
     <sonar.issue.ignore.multicriteria.e1.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.e1.ruleKey>
