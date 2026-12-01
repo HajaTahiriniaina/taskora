@@ -52,7 +52,7 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function setUp(): void
     {
-        foreach (['INTERNAL_API_SECRET', 'INTERNAL_SECRET_BOARD_TO_SYMFONY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'] as $name) {
+        foreach (['INTERNAL_API_SECRET', 'INTERNAL_SECRET_BOARD_TO_SYMFONY', 'INTERNAL_SECRET_IDENTITY_TO_BOARD', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'] as $name) {
             $this->previous[$name] = $_SERVER[$name] ?? null;
         }
         $this->setSecrets(self::IDENTITY_SECRET, self::BOARD_SECRET);
@@ -70,10 +70,16 @@ abstract class ApiTestCase extends WebTestCase
         parent::tearDown();
     }
 
-    protected function setSecrets(?string $identity, ?string $board): void
+    /**
+     * Secrets internes du processus. INTERNAL_SECRET_IDENTITY_TO_BOARD (U14 : secret d'identity
+     * accepté aussi par le claim de Symfony) est vide par défaut : les tests U12 gardent leur
+     * comportement.
+     */
+    protected function setSecrets(?string $identity, ?string $board, ?string $identityToBoard = ''): void
     {
         self::setEnv('INTERNAL_API_SECRET', $identity);
         self::setEnv('INTERNAL_SECRET_BOARD_TO_SYMFONY', $board);
+        self::setEnv('INTERNAL_SECRET_IDENTITY_TO_BOARD', $identityToBoard);
     }
 
     private static function setEnv(string $name, ?string $value): void
