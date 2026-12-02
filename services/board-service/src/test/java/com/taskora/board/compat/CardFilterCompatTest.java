@@ -34,13 +34,15 @@ import tools.jackson.databind.node.ObjectNode;
  * <ul>
  *   <li>E31 : les filtres {@code due=overdue|day|week|month} (maintenant et échéances en UTC chez
  *       board-service) et la valeur de {@code dueDate} des cartes (ordre de travail §1.4) ; {@code
- *       due=none} est comparé ;
- *   <li>divergence « E33 » (paramètres mal formés : {@code offset}, {@code limit} non entiers,
- *       tableaux à la place d'un scalaire, {@code cf} qui n'est pas un tableau) : décision non
- *       encore prise, ces requêtes ne sont PAS jouées ici.
+ *       due=none} est comparé.
  * </ul>
  *
- * Joué avec {@code -Dcompat.t2.enabled=true}.
+ * Les paramètres mal formés (tableaux, entiers et booléens invalides, {@code cf} scalaire) ne sont
+ * plus une exclusion : Symfony répond 400 avec le message de {@code InputBag}, board-service le
+ * reproduit (revue T2 B2) ; {@code mine=abc} figure dans les combinaisons ci-dessous et les autres
+ * cas sont dans {@link QueryParametersCompatTest}.
+ *
+ * <p>Joué avec {@code -Dcompat.t2.enabled=true}.
  */
 @Tag("compat")
 @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
@@ -191,9 +193,7 @@ class CardFilterCompatTest {
     assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
   }
 
-  /**
-   * Chaînes de requête, sans {@code due=overdue|day|week|month} (E31) ni paramètre mal formé (E33).
-   */
+  /** Chaînes de requête, sans {@code due=overdue|day|week|month} (E31). */
   private static List<String> buildFilters() {
     String emailPart = bob.email().substring(7, 20);
     List<String> f = new ArrayList<>();
@@ -336,7 +336,7 @@ class CardFilterCompatTest {
 
   @Test
   @DisplayName(
-      "SC-CARD-040 — GET /api/lists/{id}/cards : mêmes cartes, même ordre, mêmes total et hasMore sur les deux amonts pour chaque combinaison de SC-CARD-023 à 025 (hors E31 et E33)")
+      "SC-CARD-040 — GET /api/lists/{id}/cards : mêmes cartes, même ordre, mêmes total et hasMore sur les deux amonts pour chaque combinaison de SC-CARD-023 à 025 (hors E31 ; mine=abc : même 400 que Symfony)")
   void listEndpointParity() {
     for (String filter : filters) {
       sameFiltered(alice, "/api/lists/" + list1 + "/cards" + query(filter));

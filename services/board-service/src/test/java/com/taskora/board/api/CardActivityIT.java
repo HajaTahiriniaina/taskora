@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.LotBCards;
 import com.taskora.board.support.SqlCounter;
+import com.taskora.board.support.SymfonyQueryErrors;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import io.restassured.response.Response;
@@ -15,9 +16,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.Import;
 import tools.jackson.databind.JsonNode;
@@ -348,22 +352,26 @@ class CardActivityIT extends T2ApiTestBase {
     assertThat(LotBCards.idsOf(withCursor.get("items"))).doesNotContain(7013, 7101, 7175);
   }
 
+  static Stream<Arguments> malformedQueries() {
+    return Stream.of(
+        Arguments.of("limit=abc", SymfonyQueryErrors.notInt("limit")),
+        Arguments.of("before=abc", SymfonyQueryErrors.notInt("before")),
+        Arguments.of("limit=1.5", SymfonyQueryErrors.notInt("limit")),
+        Arguments.of("before=1.5", SymfonyQueryErrors.notInt("before")),
+        Arguments.of("limit=", SymfonyQueryErrors.notInt("limit")),
+        Arguments.of("before=", SymfonyQueryErrors.notInt("before")),
+        Arguments.of("limit[]=1", SymfonyQueryErrors.arrayGiven("limit")),
+        Arguments.of("before[]=7001", SymfonyQueryErrors.arrayGiven("before")));
+  }
+
   @ParameterizedTest(name = "{0}")
-  @ValueSource(
-      strings = {
-        "limit=abc",
-        "before=abc",
-        "limit=1.5",
-        "before=1.5",
-        "limit[]=1",
-        "before[]=7001"
-      })
+  @MethodSource("malformedQueries")
   @DisplayName(
-      "SC-ACTIVITY-003 — paramètre mal formé (non entier, tableau) → 400 « Paramètre invalide. » (QueryInvalid du contrat T2, divergence E33 proposée), jamais 500")
-  void malformedQuery(String pair) {
+      "SC-ACTIVITY-003 — paramètre mal formé (non entier, vide, tableau) : 400 et message exact de Symfony 8.1 (QueryInvalid révisé, B2), jamais 500")
+  void malformedQuery(String pair, String message) {
     Response r =
         send("GET", owner(), "/api/cards/3001/activity?" + pair.replace("[]", "%5B%5D"), null);
-    assertError(r, 400, "Paramètre invalide.");
+    assertError(r, 400, message);
   }
 
   // ------------------------------------------------------------------ SC-ACTIVITY-008 : deux

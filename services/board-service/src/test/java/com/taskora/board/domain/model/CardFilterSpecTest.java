@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.taskora.board.domain.exception.ValidationException;
 import com.taskora.board.domain.model.CardFilter.Due;
 import com.taskora.board.domain.model.CardFilter.Status;
+import com.taskora.board.support.SymfonyQueryErrors;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -28,8 +29,6 @@ import org.junit.jupiter.params.provider.ValueSource;
  * BoardController::filters}.
  */
 class CardFilterSpecTest {
-  private static final String INVALID = "Paramètre invalide.";
-
   /** Paramètres dans l'ordre de la requête : {@code params("q", "a", "cf[1]", "x,y")}. */
   private static Map<String, List<String>> params(String... pairs) {
     Map<String, List<String>> m = new LinkedHashMap<>();
@@ -185,7 +184,6 @@ class CardFilterSpecTest {
   @DisplayName(
       "SC-CARD-024 — booléens de getBoolean vrais : 1, true, on, yes (casse et espaces libres)")
   void booleansTrue(String raw) {
-    assertThat(CardFilter.toBoolean(raw)).isTrue();
     CardFilter f = parse("mine", raw, "noMember", raw, "noLabel", raw);
     assertThat(f.mine()).isTrue();
     assertThat(f.noMember()).isTrue();
@@ -193,18 +191,31 @@ class CardFilterSpecTest {
   }
 
   @ParameterizedTest(name = "[{index}] \"{0}\" -> faux")
-  @ValueSource(
-      strings = {
-        "0", "false", "FALSE", "off", "no", "", "2", "abc", "y", "t", "truee", "-1", "yes!"
-      })
-  @DisplayName("SC-CARD-024 — tout autre texte est faux, jamais une erreur")
+  @ValueSource(strings = {"0", "false", "FALSE", "off", "OFF", "no", "No", "", " "})
+  @DisplayName(
+      "SC-CARD-024 — booléens de getBoolean faux : 0, false, off, no, vide (casse et espaces libres)")
   void booleansFalse(String raw) {
-    assertThat(CardFilter.toBoolean(raw)).isFalse();
     CardFilter f = parse("mine", raw, "noMember", raw, "noLabel", raw);
     assertThat(f.mine()).isFalse();
     assertThat(f.noMember()).isFalse();
     assertThat(f.noLabel()).isFalse();
     assertThat(f.isEmpty()).isTrue();
+  }
+
+  @ParameterizedTest(name = "[{index}] \"{0}\" -> 400 comme Symfony")
+  @ValueSource(
+      strings = {
+        "2", "abc", "y", "t", "n", "N", "truee", "-1", "yes!", "+1", "1.0", "1.5", "null", "NULL"
+      })
+  @DisplayName(
+      "SC-CARD-040 — mine, noMember, noLabel non booléens (FILTER_VALIDATE_BOOL) : message exact de Symfony 8.1 (revue T2 B2)")
+  void booleansInvalid(String raw) {
+    for (String name : List.of("mine", "noMember", "noLabel")) {
+      assertThatThrownBy(() -> parse(name, raw))
+          .as("%s=%s", name, raw)
+          .isInstanceOf(ValidationException.class)
+          .hasMessage(SymfonyQueryErrors.notBool(name));
+    }
   }
 
   // ------------------------------------------------------------------ intval
@@ -423,34 +434,38 @@ class CardFilterSpecTest {
 
   // ------------------------------------------------------------------ paramètres mal formés
 
-  @ParameterizedTest(name = "[{index}] {0}")
-  @ValueSource(
-      strings = {
-        "q[]",
-        "q[a]",
-        "mine[]",
-        "noMember[]",
-        "members[]",
-        "noLabel[]",
-        "labels[]",
-        "status[]",
-        "due[]",
-        "members[0]"
-      })
+  @ParameterizedTest(name = "[{index}] {0} -> {1}")
+  @MethodSource("arraysForScalars")
   @DisplayName(
-      "SC-CARD-040 — paramètre scalaire envoyé en tableau : « Paramètre invalide. » (QueryInvalid)")
-  void arrayForScalarIsInvalid(String name) {
+      "SC-CARD-040 — paramètre scalaire envoyé en tableau : message exact de Symfony 8.1 (get : non-scalar ; getBoolean : array)")
+  void arrayForScalarIsInvalid(String name, String message) {
     assertThatThrownBy(() -> parse(name, "x"))
         .isInstanceOf(ValidationException.class)
-        .hasMessage(INVALID);
+        .hasMessage(message);
   }
 
-  @Test
-  @DisplayName("SC-CARD-040 — cf sans crochets (cf=x) : « Paramètre invalide. »")
-  void cfWithoutBracketsIsInvalid() {
-    assertThatThrownBy(() -> parse("cf", "x"))
+  static Stream<Arguments> arraysForScalars() {
+    return Stream.of(
+        Arguments.of("q[]", SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of("q[a]", SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of("mine[]", SymfonyQueryErrors.arrayGiven("mine")),
+        Arguments.of("noMember[]", SymfonyQueryErrors.arrayGiven("noMember")),
+        Arguments.of("members[]", SymfonyQueryErrors.nonScalar("members")),
+        Arguments.of("members[0]", SymfonyQueryErrors.nonScalar("members")),
+        Arguments.of("noLabel[]", SymfonyQueryErrors.arrayGiven("noLabel")),
+        Arguments.of("labels[]", SymfonyQueryErrors.nonScalar("labels")),
+        Arguments.of("status[]", SymfonyQueryErrors.nonScalar("status")),
+        Arguments.of("due[]", SymfonyQueryErrors.nonScalar("due")));
+  }
+
+  @ParameterizedTest(name = "[{index}] cf=\"{0}\"")
+  @ValueSource(strings = {"x", "abc", ""})
+  @DisplayName(
+      "SC-CARD-040 — cf sans crochets (cf=x, cf=) : message exact de Symfony 8.1 (ParameterBag::all)")
+  void cfWithoutBracketsIsInvalid(String raw) {
+    assertThatThrownBy(() -> parse("cf", raw))
         .isInstanceOf(ValidationException.class)
-        .hasMessage(INVALID);
+        .hasMessage(SymfonyQueryErrors.CF_NOT_ARRAY);
   }
 
   @Test
@@ -467,7 +482,7 @@ class CardFilterSpecTest {
   void invalidWinsOverValid() {
     assertThatThrownBy(() -> parse("q", "ok", "labels", "1,2", "status[]", "done"))
         .isInstanceOf(ValidationException.class)
-        .hasMessage(INVALID);
+        .hasMessage(SymfonyQueryErrors.nonScalar("status"));
   }
 
   // ------------------------------------------------------------------ combinaison

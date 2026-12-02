@@ -185,7 +185,7 @@ INSERT INTO custom_field_value (id, value, card_id, field_id) VALUES
   (2512, '"valeur B"', 3101, 2311);
 
 -- ---------------------------------------------------------------------------------------------- commentaires, checklist
--- Carte 3001 : 6001 et 6002 à la MÊME seconde (tri createdAt DESC puis id DESC), 6003 importé de Trello (external_author).
+-- Carte 3001 : 6001 et 6002 à la MÊME seconde (tri createdAt DESC puis id ASC à égalité, ordre de Symfony : 6001 avant 6002), 6003 importé de Trello (external_author).
 INSERT INTO comment (id, content, created_at, card_id, author_id, external_author) VALUES
   (6001, '<p>Premier commentaire</p>', '2026-11-21 15:00:00', 3001, 3, NULL),
   (6002, '<p>Deuxième commentaire</p>', '2026-11-21 15:00:00', 3001, 1, NULL),

@@ -13,12 +13,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -233,6 +236,29 @@ final class T2Compat {
       steps.add(new Step(label, r.statusCode(), normalized(body)));
       return r;
     }
+
+    /**
+     * Comme {@link #record}, pour {@code GET /boards/{id}/cards} dont les <b>clés</b> sont des
+     * identifiants de listes : chaque clé qui désigne l'une des listes du jumeau devient {@code
+     * "list#<rang>"} (rang de la liste dans le tableau), de sorte que les jumeaux, qui n'ont pas
+     * les mêmes identifiants, se comparent clé par clé et valeur par valeur ; une clé étrangère au
+     * tableau reste telle quelle (donc fait échouer la comparaison).
+     */
+    Response recordKeyedByList(String label, Response r, List<Integer> lists) {
+      JsonNode body = json(r);
+      if (body instanceof ObjectNode o) {
+        ObjectNode renamed = o.deepCopy();
+        renamed.removeAll();
+        for (String name : List.copyOf(o.propertyNames())) {
+          int rank =
+              name.chars().allMatch(Character::isDigit) ? lists.indexOf(Integer.valueOf(name)) : -1;
+          renamed.set(rank >= 0 ? "list#" + rank : name, o.get(name));
+        }
+        body = renamed;
+      }
+      steps.add(new Step(label, r.statusCode(), normalized(body)));
+      return r;
+    }
   }
 
   /** Un jumeau : amont, tableau, listes (par rang), membres. */
@@ -306,12 +332,20 @@ final class T2Compat {
   // l'API
 
   /**
-   * V1 et V3 observés par l'API de l'amont {@code base} : positions des cartes ouvertes de chaque
-   * liste = 0..n−1 ; numéros des cartes du tableau distincts. Si {@code
-   * -Dcompat.board.verify.command=…} est fourni par la CI (commande qui lance {@code
-   * --board.verify=check}), elle est exécutée et doit rendre 0.
+   * V1 et V3 observés par l'API de l'amont {@code base} sur UN tableau : positions des cartes
+   * ouvertes de chaque liste = 0..n−1 ; numéros des cartes du tableau distincts. À n'utiliser pour
+   * V1 que sur un tableau où seul board-service (qui verrouille) ou des écritures séquentielles ont
+   * écrit des positions : Symfony ne verrouille rien (B-ADR-14 point 12).
    */
   static void assertInvariants(String base, Account who, int board) {
+    assertInvariants(base, who, board, true);
+  }
+
+  /**
+   * Comme {@link #assertInvariants(String, Account, int)} ; {@code positions} faux : seul V3
+   * (numéros distincts) est exigé, pour un tableau où Symfony a écrit des positions en parallèle.
+   */
+  static void assertInvariants(String base, Account who, int board, boolean positions) {
     JsonNode b = getBoard(base, who, board);
     List<Integer> numbers = new ArrayList<>();
     for (int list : listIds(b)) {
@@ -319,31 +353,75 @@ final class T2Compat {
       assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
       JsonNode items = json(r).get("items");
       for (int i = 0; i < items.size(); i++) {
-        assertThat(items.get(i).get("position").asInt())
-            .as("V1 : position de la carte %d (liste %d)", items.get(i).get("id").asInt(), list)
-            .isEqualTo(i);
+        if (positions) {
+          assertThat(items.get(i).get("position").asInt())
+              .as("V1 : position de la carte %d (liste %d)", items.get(i).get("id").asInt(), list)
+              .isEqualTo(i);
+        }
         numbers.add(items.get(i).get("number").asInt());
       }
     }
     assertThat(numbers).as("V3 : numéros distincts").doesNotHaveDuplicates();
-    runVerifyCommandIfProvided();
   }
 
-  static void runVerifyCommandIfProvided() {
+  private static final Pattern VERIFY_COUNTER =
+      Pattern.compile("^(V[1-8][\\w.]*)=(\\d+)$", Pattern.MULTILINE);
+
+  /**
+   * Compteurs de {@code --board.verify=check} (commande de {@code -Dcompat.board.verify.command=…},
+   * fournie par la CI) ; vide si la commande n'est pas fournie. Le code de sortie 1 (erreur
+   * technique) échoue ; 0 et 2 sont acceptés : le code 2 signale aussi une hausse de V1 par rapport
+   * à l'état initial, que les écritures de Symfony sans verrou provoquent légitimement (B-ADR-14
+   * point 12). Ce sont les compteurs qui sont comparés, par {@link
+   * #assertNoNewViolationsExceptPositions}.
+   */
+  static Map<String, Long> verifyCounters() {
     String command = System.getProperty("compat.board.verify.command");
     if (command == null || command.isBlank()) {
-      return;
+      return Map.of();
     }
     try {
       Process p =
           new ProcessBuilder(command.trim().split("\\s+")).redirectErrorStream(true).start();
       String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-      assertThat(p.waitFor()).as("verify : %s", output).isZero();
+      assertThat(p.waitFor())
+          .as("verify (0 ou 2 attendu, pas d'erreur technique) : %s", output)
+          .isIn(0, 2);
+      Map<String, Long> counters = new TreeMap<>();
+      Matcher m = VERIFY_COUNTER.matcher(output);
+      while (m.find()) {
+        counters.put(m.group(1), Long.parseLong(m.group(2)));
+      }
+      assertThat(counters)
+          .as("verify : la sortie porte les compteurs V1 à V8 : %s", output)
+          .isNotEmpty();
+      return counters;
     } catch (IOException e) {
       throw new java.io.UncheckedIOException(e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * V3, V4, V5 et V7 ne doivent pas augmenter entre {@code before} et {@code after} ; V1 (positions
+   * en doublon écrites par Symfony sans verrou) et les autres compteurs ne sont pas comparés.
+   */
+  static void assertNoNewViolationsExceptPositions(
+      Map<String, Long> before, Map<String, Long> after) {
+    for (Map.Entry<String, Long> e : after.entrySet()) {
+      String key = e.getKey();
+      if (key.startsWith("V3")
+          || key.startsWith("V4")
+          || key.startsWith("V5")
+          || key.startsWith("V7")) {
+        assertThat(e.getValue())
+            .as(
+                "verify %s : après (%d) ne dépasse pas avant (%d)",
+                key, e.getValue(), before.getOrDefault(key, 0L))
+            .isLessThanOrEqualTo(before.getOrDefault(key, 0L));
+      }
     }
   }
 }

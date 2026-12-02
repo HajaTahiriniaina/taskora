@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.support.Fixture;
 import com.taskora.board.support.LotCReads;
+import com.taskora.board.support.SymfonyQueryErrors;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import com.taskora.board.support.T2Requests;
@@ -17,9 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
@@ -34,7 +38,6 @@ import tools.jackson.databind.JsonNode;
 class ListCardsPageIT extends T2ApiTestBase {
   private static final String NOT_FOUND = "Ressource introuvable.";
   private static final String BOARD_NOT_FOUND = "Tableau introuvable.";
-  private static final String INVALID = "Paramètre invalide.";
 
   private JsonNode page(String token, int listId, String... query) {
     Response r = t2.listCards(token, listId, params(query));
@@ -329,26 +332,53 @@ class ListCardsPageIT extends T2ApiTestBase {
   // ------------------------------------------------------------------ SC-LIST-005 : paramètres mal
   // formés
 
+  static Stream<Arguments> malformedPagingQueries() {
+    // route liste : offset puis limit (ListController) ; route groupée : limit seul (offset ignoré)
+    return Stream.of(
+        Arguments.of("offset=abc", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset=1.5", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset=", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset=01", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset=99999999999999999999", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset%5B%5D=1", SymfonyQueryErrors.arrayGiven("offset"), null),
+        Arguments.of(
+            "limit=abc", SymfonyQueryErrors.notInt("limit"), SymfonyQueryErrors.notInt("limit")),
+        Arguments.of(
+            "limit=1.5", SymfonyQueryErrors.notInt("limit"), SymfonyQueryErrors.notInt("limit")),
+        Arguments.of(
+            "limit=", SymfonyQueryErrors.notInt("limit"), SymfonyQueryErrors.notInt("limit")),
+        Arguments.of(
+            "limit=1,2", SymfonyQueryErrors.notInt("limit"), SymfonyQueryErrors.notInt("limit")),
+        Arguments.of(
+            "limit%5B%5D=1",
+            SymfonyQueryErrors.arrayGiven("limit"), SymfonyQueryErrors.arrayGiven("limit")));
+  }
+
   @ParameterizedTest(name = "[{index}] {0}")
-  @ValueSource(
-      strings = {
-        "offset=abc",
-        "limit=abc",
-        "offset=1.5",
-        "limit=1.5",
-        "offset%5B%5D=1",
-        "limit%5B%5D=1",
-        "limit=1,2"
-      })
+  @MethodSource("malformedPagingQueries")
   @DisplayName(
-      "SC-LIST-005 — offset ou limit non entier (ou tableau) : 400 « Paramètre invalide. », jamais 5xx")
-  void malformedPaging(String rawQuery) {
+      "SC-LIST-005 — offset ou limit non entier (ou tableau) : 400 et message exact de Symfony 8.1, jamais 5xx ; la route groupée ignore offset (200)")
+  void malformedPaging(String rawQuery, String listMessage, String groupedMessage) {
     Response r = get(owner(), Paths.listCards(T2Fixture.LIST_BIG) + "?" + rawQuery);
-    assertError(r, 400, INVALID);
+    assertError(r, 400, listMessage);
     Response grouped = get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=2201&" + rawQuery);
-    if (rawQuery.startsWith("limit")) {
-      assertError(grouped, 400, INVALID);
+    if (groupedMessage == null) {
+      assertStatus(grouped, 200);
+    } else {
+      assertError(grouped, 400, groupedMessage);
     }
+  }
+
+  @ParameterizedTest(name = "[{index}] limit={0}")
+  @ValueSource(strings = {"+1", " 2", "2 ", "-0"})
+  @DisplayName(
+      "SC-LIST-005 — entiers valides pour FILTER_VALIDATE_INT (signe +, espaces autour, -0) : 200, jamais 400")
+  void lenientIntegersAccepted(String limit) {
+    String encoded = limit.replace("+", "%2B").replace(" ", "%20");
+    assertStatus(get(owner(), Paths.listCards(T2Fixture.LIST_BIG) + "?limit=" + encoded), 200);
+    assertStatus(
+        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=2201&limit=" + encoded), 200);
+    assertStatus(get(owner(), Paths.listCards(T2Fixture.LIST_BIG) + "?offset=" + encoded), 200);
   }
 
   @Test
@@ -650,22 +680,27 @@ class ListCardsPageIT extends T2ApiTestBase {
     }
   }
 
+  static Stream<Arguments> groupedMalformedQueries() {
+    return Stream.of(
+        Arguments.of("lists%5B%5D=2201", SymfonyQueryErrors.nonScalar("lists")),
+        Arguments.of("q%5B%5D=a", SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of("limit=abc", SymfonyQueryErrors.notInt("limit")),
+        Arguments.of("members%5B%5D=1", SymfonyQueryErrors.nonScalar("members")),
+        Arguments.of("cf=x", SymfonyQueryErrors.CF_NOT_ARRAY),
+        Arguments.of("due%5B%5D=day", SymfonyQueryErrors.nonScalar("due")),
+        Arguments.of("status%5B%5D=done", SymfonyQueryErrors.nonScalar("status")),
+        Arguments.of("mine=abc", SymfonyQueryErrors.notBool("mine")),
+        Arguments.of("noMember=abc", SymfonyQueryErrors.notBool("noMember")),
+        Arguments.of("noLabel=abc", SymfonyQueryErrors.notBool("noLabel")));
+  }
+
   @ParameterizedTest(name = "[{index}] {0}")
-  @ValueSource(
-      strings = {
-        "lists%5B%5D=2201",
-        "q%5B%5D=a",
-        "limit=abc",
-        "members%5B%5D=1",
-        "cf=x",
-        "due%5B%5D=day",
-        "status%5B%5D=done"
-      })
+  @MethodSource("groupedMalformedQueries")
   @DisplayName(
-      "SC-LIST-006 — paramètre mal formé (tableau là où un scalaire est attendu, limit non entier) : 400 « Paramètre invalide. »")
-  void groupedMalformed(String rawQuery) {
+      "SC-LIST-006 — paramètre mal formé sur la route groupée (tableau, limit ou booléen invalide) : 400 et message exact de Symfony 8.1")
+  void groupedMalformed(String rawQuery, String message) {
     assertError(
-        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=2201&" + rawQuery), 400, INVALID);
+        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=2201&" + rawQuery), 400, message);
   }
 
   // ------------------------------------------------------------------ SC-LIST-009 (côté

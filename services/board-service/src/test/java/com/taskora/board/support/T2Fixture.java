@@ -273,7 +273,7 @@ public final class T2Fixture {
 
   public static final int COMMENT_1 = 6001;
 
-  /** Même seconde que 6001 (tri createdAt DESC puis id DESC : 6002 avant 6001). */
+  /** Même seconde que 6001 (tri createdAt DESC puis id ASC, ordre de Symfony : 6001 avant 6002). */
   public static final int COMMENT_2 = 6002;
 
   /** Commentaire importé de Trello (external_author = « Trello »). */

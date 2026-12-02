@@ -7,6 +7,8 @@ import static com.taskora.board.compat.CompatStack.send;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.compat.CompatStack.Account;
+import com.taskora.board.domain.model.PhpString;
+import com.taskora.board.domain.model.RichText;
 import io.restassured.response.Response;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -206,7 +208,7 @@ class HtmlSanitizerCompatTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("inputs")
   @DisplayName(
-      "SC-CARD-041 — même description enregistrée via Symfony puis via board-service : même statut, même arbre ; aucun on*, javascript:, url(, iframe, svg ; rel et target forcés")
+      "SC-CARD-041 — même description enregistrée via Symfony puis via board-service : même statut ; HTML (RichText.isHtml) : même arbre, aucun on*, javascript:, url(, iframe, svg, rel et target forcés ; texte hérité : stocké tel quel, chaîne identique à celle de Symfony")
   void sameTreeAsSymfony(String name, String input) {
     String body = "{\"description\":" + JSON.writeValueAsString(input) + "}";
     Response viaSymfony = send(SYMFONY, alice, "PATCH", "/api/cards/" + card, body);
@@ -224,11 +226,21 @@ class HtmlSanitizerCompatTest {
     assertThat(actual.isNull())
         .as("%s : null identique (Symfony : %s)", name, expected)
         .isEqualTo(expected.isNull());
-    if (!actual.isNull()) {
+    if (actual.isNull()) {
+      return;
+    }
+    if (RichText.isHtml(PhpString.trim(input))) {
       assertThat(signature(actual.asString()))
           .as("%s : arbre de board-service (%s) contre Symfony (%s)", name, actual, expected)
           .isEqualTo(signature(expected.asString()));
       assertNoActiveContent(name, actual.asString());
+    } else {
+      // Texte ou Markdown hérité (par exemple « <script>… » ou « <svg … » en tête) : Symfony le
+      // stocke tel quel, sans nettoyage ; le front le rend par DOMPurify. Aucun contenu actif n'est
+      // exigé ici : seule l'égalité stricte avec Symfony compte.
+      assertThat(actual.asString())
+          .as("%s : texte hérité stocké tel quel, comme Symfony", name)
+          .isEqualTo(expected.asString());
     }
   }
 

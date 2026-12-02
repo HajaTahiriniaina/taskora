@@ -91,7 +91,7 @@ class MirrorScopeTest {
 
   @Test
   @DisplayName(
-      "§1.4 — divergences voulues : celles de T1 inchangées plus U13, E12, E22 (title, description, color, cover, ids), E23, E8, E27, E28, E31 (valeur relue, filtres due), E32 ; rien d'autre (E1 comparé, U8-a ; « E33 » non décidée)")
+      "§1.4 — divergences voulues : celles de T1 inchangées plus U13, E12, E22 (title, description, color, cover, ids), E23, E8, E27, E28, E31 (valeur relue, filtres due), E32 ; rien d'autre (E1 comparé, U8-a ; « E33 » retirée : Symfony répond 400, board-service le reproduit, revue T2 B2)")
   void divergencesAreExactlyTheDecidedOnes() {
     Map<String, String> expected = new LinkedHashMap<>(T1_DIVERGENCES);
     expected.putAll(T2_DIVERGENCES);

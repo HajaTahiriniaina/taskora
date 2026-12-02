@@ -9,6 +9,7 @@ import com.taskora.board.support.T2Actor;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import io.restassured.response.Response;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,11 +40,11 @@ class GetCardIT extends T2ApiTestBase {
        "listTitle":"À faire","listArchived":false,
        "createdBy":{"id":1,"name":"Alice Martin","email":"alice@exemple.test","avatarColor":"#6366f1"},
        "comments":[
-         {"id":6002,"content":"<p>Deuxième commentaire</p>",
-          "author":{"id":1,"name":"Alice Martin","email":"alice@exemple.test","avatarColor":"#6366f1"},
-          "createdAt":"2026-11-21T15:00:00+01:00"},
          {"id":6001,"content":"<p>Premier commentaire</p>",
           "author":{"id":3,"name":"Carla Membre","email":"carla@exemple.test","avatarColor":"#14b8a6"},
+          "createdAt":"2026-11-21T15:00:00+01:00"},
+         {"id":6002,"content":"<p>Deuxième commentaire</p>",
+          "author":{"id":1,"name":"Alice Martin","email":"alice@exemple.test","avatarColor":"#6366f1"},
           "createdAt":"2026-11-21T15:00:00+01:00"},
          {"id":6003,"content":"<p>Commentaire importé</p>",
           "author":{"id":0,"name":"Trello","email":"","avatarColor":"#94a3b8","external":true},
@@ -150,7 +151,7 @@ class GetCardIT extends T2ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-CARD-004 — tris de la fiche : commentaires et pièces jointes createdAt puis id décroissants, checklist par position puis id")
+      "SC-CARD-004 — tris de la fiche : commentaires createdAt décroissant puis id CROISSANT à égalité (ordre de Symfony, revue T2 B1), pièces jointes createdAt puis id décroissants, checklist par position puis id")
   void orderingsOfTheContract() {
     BoardDatabase.rootExecute(
         "INSERT INTO taskora.comment (id, content, created_at, card_id, author_id, external_author)"
@@ -161,7 +162,7 @@ class GetCardIT extends T2ApiTestBase {
     LotBCards.insertAttachmentLikeSymfony(
         5010, 3001, "dernier.png", "t2/dernier.png", "image/png", 10, "2026-11-21 15:00:00");
     JsonNode card = detail(owner(), T2Fixture.CARD_DETAIL);
-    assertThat(LotBCards.idsOf(card.get("comments"))).containsExactly(6010, 6002, 6001, 6003);
+    assertThat(LotBCards.idsOf(card.get("comments"))).containsExactly(6001, 6002, 6010, 6003);
     assertThat(LotBCards.idsOf(card.get("checklist")))
         .containsExactly(6101, 6102, 6109, 6110, 6103, 6104);
     assertThat(LotBCards.idsOf(card.get("attachments")))
@@ -169,6 +170,34 @@ class GetCardIT extends T2ApiTestBase {
     assertThat(card.get("commentCount").asInt()).isEqualTo(4);
     assertThat(card.get("attachmentCount").asInt()).isEqualTo(5);
     assertThat(card.get("checklistTotal").asInt()).isEqualTo(6);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-CARD-004 — commentaires de la même seconde (6001 et 6002) : createdAt décroissant puis id croissant, 6001 avant 6002 ; le plus ancien (6003) en dernier")
+  void commentsTiedOnCreatedAtAreOrderedByAscendingId() {
+    JsonNode card = detail(owner(), T2Fixture.CARD_DETAIL);
+    JsonNode comments = card.get("comments");
+    assertThat(comments.get(0).get("createdAt").asString())
+        .isEqualTo(comments.get(1).get("createdAt").asString());
+    assertThat(LotBCards.idsOf(comments)).containsExactly(6001, 6002, 6003);
+    // le sens inverse (id décroissant) était celui du contrat avant la revue : il est interdit
+    assertThat(LotBCards.idsOf(comments)).isNotEqualTo(List.of(6002, 6001, 6003));
+  }
+
+  @Test
+  @DisplayName(
+      "SC-CARD-004 — départage de huit commentaires à la même seconde : id croissant, quel que soit l'ordre d'insertion")
+  void manyTiedCommentsAreOrderedByAscendingId() {
+    BoardDatabase.rootExecute(
+        "INSERT INTO taskora.comment (id, content, created_at, card_id, author_id, external_author)"
+            + " VALUES (6030, '<p>t30</p>', '2026-11-21 15:00:00', 3001, 2, NULL),"
+            + " (6020, '<p>t20</p>', '2026-11-21 15:00:00', 3001, 2, NULL),"
+            + " (6025, '<p>t25</p>', '2026-11-21 15:00:00', 3001, 2, NULL),"
+            + " (6010, '<p>t10</p>', '2026-11-21 15:00:00', 3001, 2, NULL),"
+            + " (6040, '<p>plus récent</p>', '2026-11-21 15:00:01', 3001, 2, NULL)");
+    assertThat(LotBCards.idsOf(detail(owner(), T2Fixture.CARD_DETAIL).get("comments")))
+        .containsExactly(6040, 6001, 6002, 6010, 6020, 6025, 6030, 6003);
   }
 
   @Test

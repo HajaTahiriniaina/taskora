@@ -6,16 +6,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.Fixture;
 import com.taskora.board.support.LotCReads;
+import com.taskora.board.support.SymfonyQueryErrors;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import com.taskora.board.support.T2Requests.Paths;
 import io.restassured.response.Response;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -29,7 +32,6 @@ import tools.jackson.databind.JsonNode;
  */
 class ArchivedSearchIT extends T2ApiTestBase {
   private static final String BOARD_NOT_FOUND = "Tableau introuvable.";
-  private static final String INVALID = "Paramètre invalide.";
   private static final int BOARD = T2Fixture.BOARD;
   private static final int SEVENTY = 2950;
 
@@ -325,12 +327,22 @@ class ArchivedSearchIT extends T2ApiTestBase {
     assertAuthError(get(null, Paths.archivedLists(BOARD)), "JWT Token not found");
   }
 
+  static Stream<Arguments> malformedQueries() {
+    return Stream.of(
+        Arguments.of("offset=abc", SymfonyQueryErrors.notInt("offset")),
+        Arguments.of("offset=1.5", SymfonyQueryErrors.notInt("offset")),
+        Arguments.of("offset=", SymfonyQueryErrors.notInt("offset")),
+        Arguments.of("offset%5B%5D=1", SymfonyQueryErrors.arrayGiven("offset")),
+        Arguments.of("q%5B%5D=a", SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of("q%5Bk%5D=a", SymfonyQueryErrors.nonScalar("q")));
+  }
+
   @ParameterizedTest(name = "[{index}] {0}")
-  @ValueSource(strings = {"offset=abc", "offset=1.5", "offset%5B%5D=1", "q%5B%5D=a", "q%5Bk%5D=a"})
+  @MethodSource("malformedQueries")
   @DisplayName(
-      "SC-ARCHIVE-006 — offset non entier ou q en tableau : 400 « Paramètre invalide. », jamais 5xx")
-  void malformed(String raw) {
-    assertError(get(owner(), Paths.archivedCards(BOARD) + "?" + raw), 400, INVALID);
+      "SC-ARCHIVE-006 — offset non entier ou q en tableau : 400 et message exact de Symfony 8.1, jamais 5xx")
+  void malformed(String raw, String message) {
+    assertError(get(owner(), Paths.archivedCards(BOARD) + "?" + raw), 400, message);
   }
 
   @Test

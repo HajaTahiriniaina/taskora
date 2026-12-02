@@ -131,13 +131,14 @@ class CrossWritesCompatTest {
   @Test
   @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
   @DisplayName(
-      "SC-BOARD-023 (T2) — carte créée par board-service (numéro 1), pièce jointe ajoutée par Symfony : compteurs et historique visibles des deux côtés, numéros suivants partagés, verify vert avant et après")
+      "SC-BOARD-023 (T2) — carte créée par board-service (numéro 1), pièce jointe ajoutée par Symfony : compteurs et historique visibles des deux côtés, numéros suivants partagés, verify avant et après : V3, V4, V5, V7 sans hausse (V1 non comparé : Symfony ne verrouille pas)")
   void cardByBoardServiceThenAttachmentBySymfony() {
     Response created = send(BOARD, alice, "POST", "/api/boards", "{\"title\":\"Croisé T2\"}");
     assertThat(created.statusCode()).isEqualTo(201);
     int board = json(created).get("id").asInt();
     int list = json(created).get("lists").get(0).get("id").asInt();
     T2Compat.assertInvariants(BOARD, alice, board); // avant
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
 
     JsonNode card = T2Compat.createCard(BOARD, alice, list, "Créée par board-service");
     assertThat(card.get("number").asInt()).isEqualTo(1);
@@ -178,17 +179,19 @@ class CrossWritesCompatTest {
         .isEqualTo(3);
     T2Compat.assertInvariants(BOARD, alice, board); // après
     T2Compat.assertInvariants(SYMFONY, alice, board);
+    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
   }
 
   @Test
   @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
   @DisplayName(
-      "SC-BOARD-023 (T2) — tableau importé par Symfony : compteurs à jour dans l'accueil de board-service, cartes éditables, déplaçables, archivables et numérotées à la suite par board-service, verify vert avant et après")
+      "SC-BOARD-023 (T2) — tableau importé par Symfony : compteurs à jour dans l'accueil de board-service, cartes éditables, déplaçables, archivables et numérotées à la suite par board-service, verify avant et après : V3, V4, V5, V7 sans hausse (V1 non comparé : Symfony ne verrouille pas)")
   void importedBoardIsEditableByBoardService() {
     int board =
         T2Compat.importTrello(
             alice, T2Compat.trelloExport("Importé croisé T2", 248, "Trello Externe"));
     T2Compat.assertInvariants(BOARD, alice, board); // avant
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
 
     JsonNode home = json(send(BOARD, alice, "GET", "/api/boards", null));
     JsonNode found = null;
@@ -245,5 +248,6 @@ class CrossWritesCompatTest {
     assertThat(external).as("l'entrée de l'acteur externe de l'import reste lisible").isTrue();
     T2Compat.assertInvariants(BOARD, alice, board); // après
     T2Compat.assertInvariants(SYMFONY, alice, board);
+    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
   }
 }

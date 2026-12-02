@@ -318,12 +318,13 @@ class T2MirrorCompatibilityTest {
           r.record("créer JSON invalide", post(s, alice, list0, "pas du json"));
           r.record("page", get(s, alice, list0));
           r.record("page filtrée par titre", get(s, alice, list0 + "?q=deux"));
-          r.record(
+          r.recordKeyedByList(
               "pages groupées",
               get(
                   s,
                   bob,
-                  "/api/boards/" + s.board() + "/cards?lists=" + l.getFirst() + "," + l.get(1)));
+                  "/api/boards/" + s.board() + "/cards?lists=" + l.getFirst() + "," + l.get(1)),
+              l);
 
           String card = "/api/cards/" + c1;
           r.record("fiche", get(s, alice, card));

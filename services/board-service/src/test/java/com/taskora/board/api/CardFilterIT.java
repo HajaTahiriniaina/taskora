@@ -8,6 +8,7 @@ import com.taskora.board.support.Fixture;
 import com.taskora.board.support.LotCReads;
 import com.taskora.board.support.LotCReads.CardRow;
 import com.taskora.board.support.LotCReads.FilterSpec;
+import com.taskora.board.support.SymfonyQueryErrors;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import com.taskora.board.support.T2Requests.Paths;
@@ -40,7 +41,6 @@ import tools.jackson.databind.JsonNode;
 class CardFilterIT extends T2ApiTestBase {
   private static final int LIST = T2Fixture.LIST_FILTERS;
   private static final int ALICE = Fixture.ALICE;
-  private static final String INVALID = "Paramètre invalide.";
 
   private static final List<Integer> ALL = T2Fixture.FILTER_CARDS;
 
@@ -312,8 +312,8 @@ class CardFilterIT extends T2ApiTestBase {
   }
 
   @ParameterizedTest(name = "[{index}] mine={0}")
-  @ValueSource(strings = {"0", "false", "FALSE", "off", "no", "", "2", "banana", "truee"})
-  @DisplayName("SC-CARD-024 — tout autre texte est faux : aucun filtre (jamais une erreur)")
+  @ValueSource(strings = {"0", "false", "FALSE", "off", "OFF", "no", "No", ""})
+  @DisplayName("SC-CARD-024 — booléens faux de getBoolean (0, false, off, no, vide) : aucun filtre")
   void falsyBooleans(String value) {
     assertThat(ids(owner(), "mine", value, "noMember", value, "noLabel", value))
         .containsExactlyElementsOf(ALL);
@@ -664,24 +664,75 @@ class CardFilterIT extends T2ApiTestBase {
   // ------------------------------------------------------------------ SC-CARD-040 : paramètres mal
   // formés
 
-  @ParameterizedTest(name = "[{index}] {0}")
-  @ValueSource(
-      strings = {
-        "q%5B%5D=a", "q%5Bk%5D=a", "mine%5B%5D=1", "noMember%5B%5D=1", "members%5B%5D=1",
+  /**
+   * Paramètre mal formé, message de Symfony 8.1 sur la liste, puis sur la route groupée ({@code
+   * null} : paramètre que la route groupée ne lit pas, Symfony l'ignore : 200).
+   */
+  static Stream<Arguments> malformedQueries() {
+    return Stream.of(
+        Arguments.of(
+            "q%5B%5D=a", SymfonyQueryErrors.nonScalar("q"), SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of(
+            "q%5Bk%5D=a", SymfonyQueryErrors.nonScalar("q"), SymfonyQueryErrors.nonScalar("q")),
+        Arguments.of(
+            "mine%5B%5D=1",
+            SymfonyQueryErrors.arrayGiven("mine"), SymfonyQueryErrors.arrayGiven("mine")),
+        Arguments.of(
+            "noMember%5B%5D=1",
+            SymfonyQueryErrors.arrayGiven("noMember"), SymfonyQueryErrors.arrayGiven("noMember")),
+        Arguments.of(
+            "members%5B%5D=1",
+            SymfonyQueryErrors.nonScalar("members"), SymfonyQueryErrors.nonScalar("members")),
+        Arguments.of(
             "members%5B0%5D=1",
-        "noLabel%5B%5D=1", "labels%5B%5D=1", "status%5B%5D=done", "due%5B%5D=day", "cf=x",
-            "offset%5B%5D=1",
-        "limit%5B%5D=1", "limit=abc", "offset=abc"
-      })
+            SymfonyQueryErrors.nonScalar("members"), SymfonyQueryErrors.nonScalar("members")),
+        Arguments.of(
+            "noLabel%5B%5D=1",
+            SymfonyQueryErrors.arrayGiven("noLabel"), SymfonyQueryErrors.arrayGiven("noLabel")),
+        Arguments.of(
+            "labels%5B%5D=1",
+            SymfonyQueryErrors.nonScalar("labels"), SymfonyQueryErrors.nonScalar("labels")),
+        Arguments.of(
+            "status%5B%5D=done",
+            SymfonyQueryErrors.nonScalar("status"), SymfonyQueryErrors.nonScalar("status")),
+        Arguments.of(
+            "due%5B%5D=day",
+            SymfonyQueryErrors.nonScalar("due"), SymfonyQueryErrors.nonScalar("due")),
+        Arguments.of("cf=x", SymfonyQueryErrors.CF_NOT_ARRAY, SymfonyQueryErrors.CF_NOT_ARRAY),
+        Arguments.of("cf=", SymfonyQueryErrors.CF_NOT_ARRAY, SymfonyQueryErrors.CF_NOT_ARRAY),
+        Arguments.of(
+            "mine=abc", SymfonyQueryErrors.notBool("mine"), SymfonyQueryErrors.notBool("mine")),
+        Arguments.of(
+            "noMember=2",
+            SymfonyQueryErrors.notBool("noMember"),
+            SymfonyQueryErrors.notBool("noMember")),
+        Arguments.of(
+            "noLabel=banana",
+            SymfonyQueryErrors.notBool("noLabel"),
+            SymfonyQueryErrors.notBool("noLabel")),
+        Arguments.of("offset%5B%5D=1", SymfonyQueryErrors.arrayGiven("offset"), null),
+        Arguments.of("offset=abc", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of("offset=", SymfonyQueryErrors.notInt("offset"), null),
+        Arguments.of(
+            "limit%5B%5D=1",
+            SymfonyQueryErrors.arrayGiven("limit"), SymfonyQueryErrors.arrayGiven("limit")),
+        Arguments.of(
+            "limit=abc", SymfonyQueryErrors.notInt("limit"), SymfonyQueryErrors.notInt("limit")));
+  }
+
+  @ParameterizedTest(name = "[{index}] {0}")
+  @MethodSource("malformedQueries")
   @DisplayName(
-      "SC-CARD-040 — paramètre mal formé (tableau là où un scalaire est attendu, cf scalaire, entier"
-          + " invalide) : 400 « Paramètre invalide. », jamais de 5xx")
-  void malformedParameters(String raw) {
-    assertError(get(owner(), Paths.listCards(LIST) + "?" + raw), 400, INVALID);
-    assertError(
-        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=" + LIST + "&" + raw),
-        400,
-        INVALID);
+      "SC-CARD-040 — paramètre mal formé : 400 et message exact de Symfony 8.1 (liste et route groupée), jamais de 5xx ; offset est ignoré par la route groupée (BoardController::cards)")
+  void malformedParameters(String raw, String listMessage, String groupedMessage) {
+    assertError(get(owner(), Paths.listCards(LIST) + "?" + raw), 400, listMessage);
+    Response grouped =
+        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=" + LIST + "&" + raw);
+    if (groupedMessage == null) {
+      assertStatus(grouped, 200);
+    } else {
+      assertError(grouped, 400, groupedMessage);
+    }
   }
 
   @Test
