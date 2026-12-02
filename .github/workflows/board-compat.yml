@@ -1,6 +1,9 @@
 # Compatibilité Symfony ↔ board-service sur la stack compose (docs/ci/requests/backend.md §B2, §B3 ;
 # ordre de travail phase 3 §6.2) : tests JUnit @Tag("compat") — miroir sur la MÊME base, matrice
 # d'accès, écritures croisées, claim croisé — puis routage nginx par tranche (SC-BOARD-022).
+# U14 (§B7 ; workorder T0–T1 §14.5 point 4) : identity démarré, claim par l'adresse fixe web:8088
+# (écoute interne de nginx, routée par BOARD_T1_UPSTREAM) ; les passes 2 et 3 ne recréent que web,
+# et identity n'est jamais recréé ni redémarré (contrôlé).
 name: board-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « board_compat » : services/board-service/**,
@@ -18,18 +21,22 @@ jobs:
     permissions:
       contents: read
     env:
-      # Projet dédié (jamais « taskora » ni « taskora-e2e ») ; profil board (database, api, db-init,
-      # board, web). identity n'est pas démarré : aucun test compat de board ne passe par lui
-      # (le claim croisé appelle directement les deux amonts ; identity est couvert par identity-compat).
-      COMPOSE: docker compose -p taskora-ci-board -f docker-compose.yml -f docker-compose.board-dev.yml --profile board
-      # Tous les ports publiés sur la boucle locale : Symfony 8081, board-service 8083, nginx 8080, base 3307.
+      # Projet dédié (jamais « taskora » ni « taskora-e2e ») ; profils board et identity (database, api,
+      # db-init, board, identity, web). identity est démarré (U14) : F1 prouve à chaque passe qu'il
+      # consomme les invitations par l'adresse fixe http://web:8088.
+      COMPOSE: docker compose -p taskora-ci-board -f docker-compose.yml -f docker-compose.board-dev.yml --profile board --profile identity
+      # Tous les ports publiés sur la boucle locale : Symfony 8081, board-service 8083, nginx 8080,
+      # écoute interne de nginx 8088 (docker-compose.board-dev.yml seulement), base 3307.
       API_BIND: 127.0.0.1
       BOARD_BIND: 127.0.0.1
       WEB_BIND: 127.0.0.1
+      WEB_INTERNAL_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
       # En-tête X-Taskora-Backend: board (test de routage) ; T2–T5 restent sur Symfony.
       BOARD_ROUTING_MARKER: "on"
       BOARD_T1_UPSTREAM: api:80
+      # /api/auth/ et /api/me → identity-service (inscription réelle de F1, U14).
+      IDENTITY_UPSTREAM: identity:8080
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,76 +65,169 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
+      # U14 (§14.5 point 4) : configuration compose contrôlée AVANT le démarrage, sans afficher de
+      # valeur. La sortie de « config » reste dans des variables du shell ; seules des empreintes
+      # SHA-256 sont comparées, jamais imprimées.
+      - name: Contrôle de configuration compose (U14)
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          fp() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
+          jfp() { jq -j "$1 // \"\"" <<<"$2" | sha256sum | cut -d' ' -f1; }
+
+          # 1. identity ne référence aucune variable de bascule : empreinte de service identique.
+          ref="$(BOARD_T1_UPSTREAM=api:80 $COMPOSE config --hash identity)"
+          [ -n "$ref" ] || fail "config --hash identity vide."
+          for variant in BOARD_T1_UPSTREAM=board:8080 IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
+            [ "$(export "${variant?}"; $COMPOSE config --hash identity)" = "$ref" ] \
+              || fail "La définition compose d'identity change avec $variant : elle ne doit référencer aucune variable de bascule."
+          done
+
+          # 2. Adresse fixe et secret d'identity (défauts compose, A4) ; api reçoit le secret d'identity.
+          cfg="$($COMPOSE config --format json)"
+          [ "$(jq -r '.services.identity.environment.INVITATION_CLAIM_URL' <<<"$cfg")" = "http://web:8088" ] \
+            || fail "INVITATION_CLAIM_URL d'identity différente de http://web:8088."
+          if [ -z "$INTERNAL_SECRET_IDENTITY_TO_BOARD" ] \
+            || [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" != "$(fp "$INTERNAL_SECRET_IDENTITY_TO_BOARD")" ]; then
+            fail "INVITATION_CLAIM_SECRET d'identity n'est pas INTERNAL_SECRET_IDENTITY_TO_BOARD."
+          fi
+          [ "$(jfp '.services.api.environment.INTERNAL_SECRET_IDENTITY_TO_BOARD' "$cfg")" = "$(fp "$INTERNAL_SECRET_IDENTITY_TO_BOARD")" ] \
+            || fail "api ne reçoit pas INTERNAL_SECRET_IDENTITY_TO_BOARD."
+          # Repli : INTERNAL_SECRET_IDENTITY_TO_BOARD vide → INTERNAL_API_SECRET.
+          cfg="$(INTERNAL_SECRET_IDENTITY_TO_BOARD='' $COMPOSE config --format json)"
+          if [ -z "$INTERNAL_API_SECRET" ] \
+            || [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" != "$(fp "$INTERNAL_API_SECRET")" ]; then
+            fail "Sans INTERNAL_SECRET_IDENTITY_TO_BOARD, INVITATION_CLAIM_SECRET ne retombe pas sur INTERNAL_API_SECRET."
+          fi
+
+          # 3. 8088 jamais publié par docker-compose.yml seul ; publié sur 127.0.0.1 par board-dev.
+          cfg="$(docker compose -p taskora-ci-board -f docker-compose.yml --profile board --profile identity config --format json)"
+          [ "$(jq '[.services.web.ports[]? | select(.target == 8088)] | length' <<<"$cfg")" = 0 ] \
+            || fail "docker-compose.yml publie l'écoute interne 8088 de web."
+          cfg="$($COMPOSE config --format json)"
+          [ "$(jq -r '[.services.web.ports[]? | select(.target == 8088) | .host_ip] | join(",")' <<<"$cfg")" = "127.0.0.1" ] \
+            || fail "docker-compose.board-dev.yml doit publier 8088 sur 127.0.0.1 uniquement."
+          unset cfg
+          echo "Configuration compose U14 conforme."
+
       # Rouge tant que services/board-service/Dockerfile n'existe pas (étape 2 de l'ordre de travail).
-      - name: Démarrer la stack (database, api, db-init, board, web)
+      - name: Démarrer la stack (database, api, db-init, board, identity, web)
         id: stack
         run: $COMPOSE up -d --build
 
-      - name: Attendre board et web
+      - name: Attendre board, identity et web
         run: |
+          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
           deadline=$((SECONDS + 600))
-          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q board)" 2>/dev/null)" = healthy ] \
-            && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+          until [ "$(health board)" = healthy ] && [ "$(health identity)" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/ \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               $COMPOSE ps
-              echo "::error::board ou web n'est pas prêt après 10 min"
+              echo "::error::board, identity ou web n'est pas prêt après 10 min"
               exit 1
             fi
             sleep 5
           done
           $COMPOSE ps
 
+      # Allocation des ids d'identity alignée sur la production : après la reprise de l'historique,
+      # AUTO_INCREMENT repart à MAX(id)+1 (docs/architecture/backend-hexagonal.md, ids), donc jamais
+      # sur un id déjà donné par Symfony. Sur une base neuve, identity commencerait à 1 ; sa
+      # projection (UPDATE par id dans taskora.user) écraserait alors le premier compte inscrit par
+      # Symfony (le compte « alice » de F1 : jeton 401, tableau jamais lisible). Ajustement de la
+      # table identity seulement (aucune valeur secrète affichée), avant tout test.
+      - name: Aligner l'allocation des ids d'identity (après reprise)
+        run: >-
+          $COMPOSE exec -T database sh -c
+          'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+
+      # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 et 3.
+      - name: Relever l'état d'identity
+        run: |
+          state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
+          echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
+          [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
+
       # Passe 1 : T1 servie par Symfony (BOARD_T1_UPSTREAM=api:80) — miroir, accès, écritures et
-      # claim croisés, routage « aucune route vers board ».
-      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 ; T1 → Symfony)
+      # claim croisés, adresse fixe du claim, routage « aucune route vers board ».
+      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 → Symfony)
         working-directory: services
         run: >-
           ./mvnw -B -ntp -pl board-service verify -Pcompat
           -Dcompat.symfony.url=http://127.0.0.1:8081
           -Dcompat.board.url=http://127.0.0.1:8083
           -Dcompat.web.url=http://127.0.0.1:8080
+          -Dcompat.claim.url=http://127.0.0.1:8088
           -Dcompat.board.t1=api
 
-      # Passe 2 : bascule de T1 vers board-service par « up -d web » (sans reconstruction), comme en
-      # exploitation (board-migration.md §5.2), puis routage seul. Exécutée même si la passe 1 échoue.
-      - name: Routage, T1 → board-service
+      # Passe 2 : bascule de T1 vers board-service par « up -d --no-deps web » (sans reconstruction),
+      # comme en exploitation (board-migration.md §5.2 ; workorder §14.2) : web SEUL est recréé.
+      # Puis routage et adresse fixe du claim. Exécutée même si la passe 1 échoue.
+      - name: Routage et claim, T1 → board-service
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         env:
           BOARD_T1_UPSTREAM: board:8080
         run: |
           $COMPOSE up -d --no-build --no-deps web
           deadline=$((SECONDS + 120))
-          until curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+          until curl -fsS -o /dev/null http://127.0.0.1:8080/ \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après la bascule"; exit 1; }
             sleep 2
           done
+          # Gabarit rendu : board:8080 présent 2 fois hors commentaires (route T1 et claim).
+          n="$($COMPOSE exec -T web cat /etc/nginx/conf.d/default.conf | grep -v '^[[:space:]]*#' | grep -o 'board:8080' | wc -l)"
+          [ "$n" -eq 2 ] || { echo "::error::gabarit rendu de web : board:8080 présent $n fois, attendu 2"; exit 1; }
           cd services
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
-            -Dtest=RoutingCompatTest -Dsurefire.reportNameSuffix=t1-board \
+            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1-board \
             -Dcompat.symfony.url=http://127.0.0.1:8081 \
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
+            -Dcompat.claim.url=http://127.0.0.1:8088 \
             -Dcompat.board.t1=board
 
-      # Passe 3 : retour arrière de T1 vers Symfony, routage seul.
-      - name: Routage, retour de T1 → Symfony
+      - name: identity inchangé après la passe 2
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
+          echo "$now"
+          [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
+            || { echo "::error::identity recréé ou redémarré pendant la passe 2 (Id, StartedAt ou RestartCount différent)"; exit 1; }
+
+      # Passe 3 : retour arrière de T1 vers Symfony (web seul), routage et adresse fixe du claim.
+      - name: Routage et claim, retour de T1 → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         env:
           BOARD_T1_UPSTREAM: api:80
         run: |
           $COMPOSE up -d --no-build --no-deps web
           deadline=$((SECONDS + 120))
-          until curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+          until curl -fsS -o /dev/null http://127.0.0.1:8080/ \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après le retour arrière"; exit 1; }
             sleep 2
           done
+          # Gabarit rendu : board:8080 absent hors commentaires.
+          n="$($COMPOSE exec -T web cat /etc/nginx/conf.d/default.conf | grep -v '^[[:space:]]*#' | grep -o 'board:8080' | wc -l)"
+          [ "$n" -eq 0 ] || { echo "::error::gabarit rendu de web : board:8080 présent $n fois, attendu 0"; exit 1; }
           cd services
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
-            -Dtest=RoutingCompatTest -Dsurefire.reportNameSuffix=t1-retour-api \
+            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1-retour-api \
             -Dcompat.symfony.url=http://127.0.0.1:8081 \
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
+            -Dcompat.claim.url=http://127.0.0.1:8088 \
             -Dcompat.board.t1=api
+
+      - name: identity inchangé après la passe 3
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
+          echo "$now"
+          [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
+            || { echo "::error::identity recréé ou redémarré pendant la passe 3 (Id, StartedAt ou RestartCount différent)"; exit 1; }
 
       - name: Rapports de tests
         if: always()
@@ -140,9 +240,9 @@ jobs:
             services/board-service/target/surefire-reports/
             services/board-service/target/failsafe-reports/
 
-      # Contrôle de fuite des journaux (§B3.7), toujours exécuté et bloquant : secrets éphémères,
-      # jeton JWT, e-mail dans une ligne INFO de board. Journaux publiés seulement s'ils sont propres
-      # et que le job a échoué.
+      # Contrôle de fuite des journaux (§B3.7), toujours exécuté et bloquant, identity et écoute 8088
+      # de web compris (§B7) : secrets éphémères, jeton JWT, e-mail dans une ligne INFO de board.
+      # Journaux (identity compris) publiés seulement s'ils sont propres et que le job a échoué.
       - name: Contrôle de fuite des journaux compose
         id: logs
         if: always()

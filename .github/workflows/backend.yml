@@ -33,13 +33,14 @@ jobs:
 
       # Volume neuf : /docker-entrypoint-initdb.d crée taskora_test et les droits de « taskora ».
       # DATABASE_URL (compose) vise /taskora : doctrine.yaml (when@test) ajoute « _test ».
-      # INTERNAL_API_SECRET et INTERNAL_SECRET_BOARD_TO_SYMFONY (U12) sont retirés : compose les définit
+      # INTERNAL_API_SECRET, INTERNAL_SECRET_BOARD_TO_SYMFONY (U12) et INTERNAL_SECRET_IDENTITY_TO_BOARD
+      # (U14) sont retirés : compose les définit
       # (vides ici) et une variable d'environnement, même vide, masquerait les valeurs factices
       # distinctes de backend/.env.test.
       - name: PHPUnit
         run: >-
           docker compose run --rm -e APP_ENV=test -v "$PWD/backend":/app --entrypoint sh api -c
-          'unset INTERNAL_API_SECRET INTERNAL_SECRET_BOARD_TO_SYMFONY
+          'unset INTERNAL_API_SECRET INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_IDENTITY_TO_BOARD
           && composer install --no-interaction --no-progress
           && php bin/console lexik:jwt:generate-keypair --skip-if-exists --env=test
           && php bin/console doctrine:database:create --if-not-exists --env=test

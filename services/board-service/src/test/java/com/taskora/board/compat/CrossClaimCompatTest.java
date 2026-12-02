@@ -92,7 +92,7 @@ class CrossClaimCompatTest {
 
   @Test
   @DisplayName(
-      "U12 — chaque claim refuse le secret de l'autre appelant (401 Accès interne refusé.)")
+      "U12/U14 — board-service refuse INTERNAL_API_SECRET et INTERNAL_SECRET_BOARD_TO_SYMFONY (401) ; Symfony accepte INTERNAL_SECRET_IDENTITY_TO_BOARD (≠ 401)")
   void secretsPerCaller() {
     String body =
         "{\"eventId\":\"" + UUID.randomUUID() + "\",\"userId\":1,\"email\":\"x@exemple.test\"}";
@@ -100,8 +100,9 @@ class CrossClaimCompatTest {
     Response symfony =
         claim(SYMFONY, CompatStack.secret("INTERNAL_SECRET_IDENTITY_TO_BOARD"), body);
     assertThat(board.statusCode()).isEqualTo(401);
-    assertThat(symfony.statusCode()).isEqualTo(401);
-    assertThat(json(board)).isEqualTo(json(symfony));
+    // U14 (§14.1 A5) : le secret d'identity est accepté par les deux destinataires du claim.
+    assertThat(symfony.statusCode()).isNotEqualTo(401);
+    assertThat(String.valueOf(json(board))).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
     assertThat(
             claim(BOARD, CompatStack.secret("INTERNAL_SECRET_BOARD_TO_SYMFONY"), body).statusCode())
         .isEqualTo(401);

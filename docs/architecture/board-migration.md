@@ -42,27 +42,27 @@ Contrainte de l'utilisateur : la base de travail `taskora` contient des données
 - **Comment** : commande en tête du fichier (session `READ ONLY`, compte applicatif, mot de passe lu dans l'environnement du conteneur). Sortie : nombres et noms de colonnes uniquement.
 - **Restitution** : recopier les nombres dans le tableau §1.4 (commit `docs(board): faits mesurés`), sans la sortie brute.
 
-### 1.4 Résultats mesurés (à remplir)
+### 1.4 Résultats mesurés
 Mesure 1 (avant RB0 de T1) et mesure 2 (avant T2) : par Manuel, sur accord explicite de l'utilisateur au moment de chaque exécution (U11). Date et accord consignés ici (date seulement, aucune donnée).
 | Mesure | Date | Accord de l'utilisateur consigné |
 |---|---|---|
-| 1 — avant RB0 de T1 | _à faire_ | _à faire_ |
+| 1 — avant RB0 de T1 | 2026-12-01 | Oui : « Oui, lance-la » (exécution par le lead, session en lecture seule, 0,7 s, sortie brute supprimée) |
 | 2 — avant T2 | _à faire_ | _à faire_ |
 
 | Réf. | Mesure | Valeur | Attendu / décision liée |
 |---|---|---|---|
-| F0 | version, `sql_mode`, `time_zone` | _à mesurer_ | identiques à FA5, sinon revoir B-ADR-1 |
-| F1, F2 | volumes, tailles max | _à mesurer_ | dimensionne les IT N+1 (B-ADR-8) et SC-TRASH-014 |
-| F3, F4 | positions des cartes (doublons, trous, ≠ −1) | _à mesurer_ | « état initial » de `verify` (V1, V2) ; si > 0 : écarts hérités tolérés, jamais augmentés |
-| F5 | doublons de positions (listes, checklist, champs) | _à mesurer_ | E25 / E29 : tri `position, id` |
-| F6 | `card_seq` en retard / en avance, doublons de numéros | _à mesurer_ | retard attendu = 0 (E14 corrigé) ; > 0 → correction par Symfony avant T2 |
-| F7 | invariants V4–V7 | _à mesurer_ | 0 attendu ; sinon état initial |
-| F8 | rôles, invitations d'un compte existant | _à mesurer_ | > 0 = invitations non consommées (rattrapage par la consommation) |
-| F9 | échéances : heures stockées, minutes rondes | _à mesurer_ | pics décalés de −1 h (hiver) / −2 h (été) par rapport aux heures choisies = E31 confirmé sur les données |
-| F10 | collations différentes de `utf8mb4_unicode_ci` | _à mesurer_ | seulement les 4 colonnes JSON en `utf8mb4_bin` |
-| F11 | types JSON, non-ASCII brut, `/` non échappé | _à mesurer_ | 0 non-ASCII brut et 0 `/` non échappé = encodage PHP (R5) |
-| F12 | corbeille et archives, purge en retard | _à mesurer_ | 0 élément en retard de purge |
-| F13 | historique dans l'heure ambiguë d'octobre | _à mesurer_ | > 0 → cas de test SC-BOARD-028 |
+| F0 | version, `sql_mode`, `time_zone` | 11.8.9 ; `sql_mode`, `time_zone` (`SYSTEM` = UTC), `utf8mb4_unicode_ci`, `REPEATABLE-READ`, 50 s : **identiques à FA5** | identiques à FA5, sinon revoir B-ADR-1 |
+| F1, F2 | volumes, tailles max | user 4, board 7, board_member 8, invitation 0, board_list 348, card 15 075, card_assignee 7 502, card_label 8 154, label 50, custom_field 6, custom_field_value 3 904, checklist_item 2, comment 681, activity 1 038, attachment 22, notification 12, trello_import_file 243. Max : 6 tableaux/utilisateur, 2 membres/tableau, 300 listes/tableau, **9 000 cartes/tableau**, 501 cartes/liste, 48 activités/carte, 0 invitation/tableau | dimensionne les IT N+1 (B-ADR-8) et SC-TRASH-014 |
+| F3, F4 | positions des cartes (doublons, trous, ≠ −1) | 0 / 0 / 0 ; 0 / 0 : **état initial propre** | « état initial » de `verify` (V1, V2) ; si > 0 : écarts hérités tolérés, jamais augmentés |
+| F5 | doublons de positions (listes, checklist, champs) | 0 / 0 / 0 | E25 / E29 : tri `position, id` |
+| F6 | `card_seq` en retard / en avance, doublons de numéros | 0 / 0 (écart max 0) / 0 | retard attendu = 0 (E14 corrigé) ; > 0 → correction par Symfony avant T2 |
+| F7 | invariants V4–V7 | 0 sur les 8 contrôles | 0 attendu ; sinon état initial |
+| F8 | rôles, invitations d'un compte existant | owner 7, member 1 (aucun admin) ; 0 invitation (donc 0 à consommer, 0 sans invitant) | > 0 = invitations non consommées (rattrapage par la consommation) |
+| F9 | échéances : heures stockées, minutes rondes | 3 931 échéances, dont 3 902 à 08 h stockée avec secondes (lot importé de Trello, heure non choisie à la main) ; 29 restantes réparties de 10 h à 20 h, toutes l'hiver (F9c). **Non concluant** pour E31 (aucune échéance d'été, trop peu de saisies manuelles) ; E31 reste établi par FA1 | pics décalés de −1 h (hiver) / −2 h (été) par rapport aux heures choisies = E31 confirmé sur les données |
+| F10 | collations différentes de `utf8mb4_unicode_ci` | seulement `activity.data`, `custom_field.options`, `custom_field_value.value`, `user.roles` en `utf8mb4_bin` ; F10b vide (toutes les tables InnoDB, `utf8mb4_unicode_ci`) : **conforme** | seulement les 4 colonnes JSON en `utf8mb4_bin` |
+| F11 | types JSON, non-ASCII brut, `/` non échappé | valeurs : INTEGER 3 900, STRING 3, DOUBLE 1 ; 0 / 0 / 0 non-ASCII brut, 0 `/` non échappé : **encodage PHP confirmé (R5)** ; 22 types d'activité présents | 0 non-ASCII brut et 0 `/` non échappé = encodage PHP (R5) |
+| F12 | corbeille et archives, purge en retard | 1 tableau et 1 carte dans la corbeille, 0 liste ; 0 en retard de purge ; 0 archive | 0 élément en retard de purge |
+| F13 | historique dans l'heure ambiguë d'octobre | 0 : SC-BOARD-028 reste un cas synthétique | > 0 → cas de test SC-BOARD-028 |
 
 ## 2. Schéma `board` (Flyway, `services/board-service/src/main/resources/db/migration`)
 
@@ -178,9 +178,20 @@ Restent **toujours** sur Symfony (aucune expression ne doit les capturer, test d
 - Commutation : changer la variable dans `.env`, puis `docker compose up -d web` (nouveau conteneur, sans reconstruction, comme `IDENTITY_UPSTREAM`). Les requêtes en cours se terminent sur l'ancien conteneur (arrêt gracieux de nginx).
 - Marqueur de routage pour les tests (SC-BOARD-022) : board-service ajoute `X-Taskora-Backend: board` **seulement** si `BOARD_ROUTING_MARKER=on` (CI et recette ; absent en exploitation).
 - Avant toute recréation du conteneur `web` : export du journal d'accès (constat N2 de la phase 1).
+- Écoute publique (port 80) : `location ^~ /internal/` → 404 JSON `Ressource introuvable.` ; `/internal/**` n'est jamais relayé (U14).
+- **Écoute interne (port 8088 du conteneur `web`, jamais publiée par `docker-compose.yml`)** : relaie uniquement `POST /internal/invitations/claim` vers `http://${BOARD_T1_UPSTREAM}` ; tout autre chemin → 404. Elle sert d'adresse fixe du claim (§5.3). Format de journal sans en-tête ni corps : le secret n'est jamais journalisé. Configuration exacte : ordre de travail T0–T1, §14.5.
 
-### 5.3 Consommation des invitations (T1)
-identity-service reçoit une nouvelle variable `INVITATION_CLAIM_URL` (défaut : `SYMFONY_INTERNAL_URL`, comportement actuel inchangé). Bascule T1 : `INVITATION_CLAIM_URL=http://board:8080` puis `docker compose up -d identity`. Les deux implémentations de `/internal/invitations/claim` sont équivalentes et idempotentes : un message d'outbox en attente peut être livré à l'une ou à l'autre (SC-BOARD-030). **Secrets par appelant (U12, B-ADR-5 §6)** : identity envoie `INVITATION_CLAIM_SECRET`, qui vaut `INTERNAL_API_SECRET` (accepté par Symfony seulement) avant la bascule et `INTERNAL_SECRET_IDENTITY_TO_BOARD` (accepté par board-service seulement) après ; URL et secret sont commutés **ensemble** (`docker compose up -d identity`).
+### 5.3 Consommation des invitations (T1) : adresse fixe (U14)
+identity appelle **toujours** `http://web:8088/internal/invitations/claim` : `INVITATION_CLAIM_URL` a cette valeur par défaut dans compose, et aucune procédure ne la change. nginx achemine l'appel vers l'amont de T1 (`BOARD_T1_UPSTREAM`), avec la **même** variable et la **même** recréation de `web` que les routes de T1. Le claim bascule donc en même temps qu'elles, et **identity n'est jamais redémarré** lors d'une bascule ou d'un retour arrière.
+
+Les deux implémentations de `/internal/invitations/claim` sont équivalentes et idempotentes : un message d'outbox en attente peut être livré à l'une ou à l'autre (SC-BOARD-030).
+
+**Secret (U12 respecté)** : identity envoie `INTERNAL_SECRET_IDENTITY_TO_BOARD`, valeur par défaut de `INVITATION_CLAIM_SECRET` ; à défaut de cette variable, `INTERNAL_API_SECRET` est envoyé.
+- board-service n'accepte que `INTERNAL_SECRET_IDENTITY_TO_BOARD` ; `INTERNAL_API_SECRET` → 401 (RB3).
+- Symfony accepte sur le claim `INTERNAL_SECRET_IDENTITY_TO_BOARD` et `INTERNAL_API_SECRET` (secret historique d'identity, gardé pour la transition). Il refuse le claim si l'un d'eux est égal à un autre secret interne.
+- `/internal/notifications` n'accepte toujours que `INTERNAL_SECRET_BOARD_TO_SYMFONY`.
+
+Comparaison avec un alias réseau Docker et procédure de déploiement initial (ordre `api` → `web` → identity) : ordre de travail T0–T1, §14.
 
 ## 6. Bascule et retour arrière par tranche (U9-a : sans gel)
 
@@ -188,7 +199,13 @@ identity-service reçoit une nouvelle variable `INVITATION_CLAIM_URL` (défaut :
 Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7) réussie et `verify` vert.
 1. **T-24 h** : annonce (aucune coupure attendue).
 2. **T-10 min** : board-service déployé, sain, **non routé** pour la tranche ; `java -jar board-service.jar --board.verify=baseline` → rapport « état initial » consigné.
-3. **T0** : commutation `BOARD_Tn_UPSTREAM=board:8080` (+ T1 : `INVITATION_CLAIM_URL` **et** `INVITATION_CLAIM_SECRET` d'identity ; + T5 : `TRASH_PURGE_ENABLED=off` côté Symfony et `BOARD_PURGE_ENABLED=on` côté board-service **dans la même opération**).
+3. **T0** : commutation `BOARD_Tn_UPSTREAM=board:8080`, puis `docker compose up -d --no-deps --no-build web`.
+   - T1 : le claim suit par l'adresse fixe (§5.3), sans aucune action sur identity. Contrôles préalables :
+     - `INVITATION_CLAIM_URL` d'identity = `http://web:8088` ;
+     - empreinte du secret d'identity = celle de `INTERNAL_SECRET_IDENTITY_TO_BOARD` ;
+     - `Id` et `StartedAt` d'identity relevés.
+   - T5 : `TRASH_PURGE_ENABLED=off` côté Symfony et `BOARD_PURGE_ENABLED=on` côté board-service, **dans la même opération**.
+   - Micro-coupure tolérée à la recréation de `web` : ≤ 2,0 s sans réponse, 0 × 5xx (N2).
 4. **T0+1** : contrôles à chaud : parcours de la tranche avec un compte de recette, requêtes marquées (routage), `--board.verify=check`.
 5. **T0+5 → T+48 h** : surveillance (§9).
 
@@ -200,7 +217,7 @@ Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7
 
 | Tranche | Spécificités du retour arrière |
 |---|---|
-| T1 | `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` d'identity remis à Symfony / `INTERNAL_API_SECRET`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
+| T1 | Rien côté identity : le claim revient vers Symfony avec `BOARD_T1_UPSTREAM` (§5.3) ; identity n'est pas redémarré, mêmes `Id` et `StartedAt`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
 | T2 | Les positions restent contiguës (board-service ne laisse jamais d'état intermédiaire) ; Symfony reprend sans verrou (risque d'avant la migration). Échéances : Symfony réaffiche avec son décalage actuel (E31, rien de pire qu'avant) |
 | T3 | Valeurs JSON écrites en encodage PHP (R5) : relues à l'identique |
 | T4 | Pièces jointes créées par board-service identiques à celles de Symfony (mêmes colonnes) |
@@ -213,18 +230,18 @@ Stack **neuve** `-p taskora-rehearsal` (ports libres sur 127.0.0.1, fichier de s
 |---|---|---|---|
 | RB0 | Stack neuve + jeu de référence (3 tableaux dont un dans la corbeille, 4 rôles, invitations dont une sur un tableau dans la corbeille, listes ouvertes/archivées/corbeille, fichiers Trello en attente) | Manuel (stack), BackAli (données via l'API) | stack saine |
 | RB1 | `--board.verify=baseline` | BackAli | rapport consigné |
-| RB2 | Bascule T1 (+ `INVITATION_CLAIM_URL`) | Manuel | table de routage conforme (marqueur) ; T2–T5 encore sur Symfony |
+| RB2 | Bascule T1 : `BOARD_T1_UPSTREAM` seul, recréation de `web` seule ; le claim suit par l'adresse fixe (§5.3) | Manuel | Table de routage conforme (marqueur). T2–T5 encore sur Symfony. Gabarit : 2 × `board:8080`. Claim par `web:8088` servi par board. identity : mêmes `Id` et `StartedAt`. Coupure ≤ 2,0 s sans réponse, 0 × 5xx |
 | RB3 | e2e `@board` T1 via board-service, avec écritures (création, membres, invitation puis inscription d'un invité via identity, favori, corbeille, restauration) | FrontTesteur (suite), BackAli (exécution) | verts |
-| RB4 | Retour arrière | Manuel | commutation ≤ 5 s ; outbox `PENDING = 0`, `FAILED = 0` |
+| RB4 | Retour arrière (recréation de `web` seule) | Manuel | Commutation ≤ 5 s. Outbox board : `PENDING = 0`, `FAILED = 0`. Outbox identity : `FAILED = 0`, `PENDING = 0` en ≤ 120 s. Gabarit : 0 × `board:8080`. identity : mêmes `Id` et `StartedAt`. 0 × 5xx |
 | RB5 | Via Symfony : lecture **et** écriture des tableaux créés en RB3 (carte créée dans un tableau neuf : numéro 1) ; inscription d'un invité (claim servi par Symfony) | BackAli | verts |
 | RB6 | `--board.verify=check` | BackAli | vert, aucun écart nouveau |
-| RB7 | Re-bascule, e2e `@board` T1, lecture des écritures de RB5 | Manuel, BackAli | verts |
-| RB8 | Journaux `board`, `api`, `web`, `identity` | BackAli | 0 jeton, secret, e-mail en `INFO` ; 0 × 5xx (L5) |
+| RB7 | Re-bascule (comme RB2), e2e `@board` T1, lecture des écritures de RB5 | Manuel, BackAli | verts ; mêmes contrôles qu'en RB2 |
+| RB8 | Journaux `board`, `api`, `web` (écoutes 80 et 8088), `identity` | BackAli | 0 jeton, secret, e-mail en `INFO` ; 0 × 5xx (L5), `/api/me` compris ; `StartedAt` d'identity identique de RB0 à RB9 |
 | RB9 | Nettoyage | Manuel | aucune ressource `taskora-rehearsal` |
 Compte rendu : `docs/reviews/<date>-board-t1-rollback-rehearsal.md` (nombres uniquement).
 
 ## 8. Commande `verify` (lecture seule, rapport chiffré)
-`java -jar board-service.jar --board.verify=baseline|check` (cas d'utilisation `VerifyBoardInvariantsUseCase`, adapter `adapter.in.cli`). Aucune écriture en base ; `baseline` écrit l'état initial dans un fichier JSON de nombres (`--board.verify.baseline-file`, monté hors image) ; `check` compare à ce fichier. Code de sortie : 0 = vert ; 2 = invariant violé ou écart en hausse ; 1 = erreur technique.
+`java -jar board-service.jar --board.verify=baseline|check` (cas d'utilisation `VerifyBoardInvariantsUseCase`, adapter `adapter.in.cli`). Aucune écriture en base. En mode ligne de commande (`verify`, `outbox-drain`), Flyway **valide** le schéma sans le migrer : une migration en attente donne le code 1 (N3, ordre de travail §14). `baseline` écrit l'état initial dans un fichier JSON de nombres (`--board.verify.baseline-file`, monté hors image) ; `check` compare à ce fichier. Code de sortie : 0 = vert ; 2 = invariant violé ou écart en hausse ; 1 = erreur technique.
 
 | # | Invariant | Forme SQL (identique à board-facts.sql) |
 |---|---|---|
@@ -244,6 +261,7 @@ Le rapport n'affiche que des nombres. Les écarts hérités (état initial) sont
 | 5xx de la tranche | journal nginx (amont `board`) | ≥ 1 | analyse ; retour arrière si répété |
 | 404 / 403 inhabituels | journal nginx, comparaison à la semaine précédente | × 2 | vérifier la politique d'accès (§5.3 de la spec) |
 | Outbox `PENDING` > 1 min, `FAILED` | métriques `board_outbox_pending_oldest_seconds`, `board_outbox_failed_total` (actuator, port de gestion) | > 60 s ; ≥ 1 | Symfony joignable ? secret ? |
+| Claims d'identity `PENDING` > 2 min, `FAILED` | `identity.outbox_message`, destination `symfony-invitations`. Ce libellé historique (N4) désigne **le claim par l'adresse fixe `web:8088`, servi par l'amont de T1** | > 120 s ; ≥ 1 | `web` joignable ? Amont de T1 sain ? Empreintes des secrets (§5.3) ? |
 | Interblocages rejoués / abandonnés | `board_tx_retry_total`, `board_tx_retry_exhausted_total` | abandonné ≥ 1 | analyse des verrous (B-ADR-4) |
 | `verify` | lancé à T+1 h, T+24 h, T+48 h | code ≠ 0 | retour arrière |
 | Latence p95 | journal nginx | suivi seulement (U5) | — |

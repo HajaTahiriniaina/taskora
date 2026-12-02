@@ -58,6 +58,13 @@ Validation : unitaire (domaine), API, sécurité, e2e page Tableau
 6. **Chef de pôle** : recette.
 7. **Paul** : validation contre les scénarios. Tout scénario non couvert renvoie au Testeur.
 
+### Codeurs en parallèle
+Quand un ordre de travail se découpe en lots indépendants, plusieurs instances d'un même Codeur (BackCodeur 1, 2, …, FrontCodeur 1, 2, …) travaillent en même temps, chacune dans sa propre worktree, avec le même rôle et les mêmes règles.
+- Le chef de pôle (ou le lead) attribue à chaque instance une **liste de fichiers disjointe** : deux instances ne modifient jamais le même fichier.
+- Pas de découpage pour un lot de quelques fichiers, ni quand un lot dépend du résultat d'un autre : ces lots restent à une seule instance, dans l'ordre.
+- Chaque instance committe sur sa branche ; le lead rassemble les branches (sans conflit, puisque les fichiers sont disjoints) avant le Reviewer, qui revoit l'ensemble.
+- Manuel suit la même règle pour ses fichiers d'infrastructure.
+
 ## Règle d'intégrité des tests
 
 - Les Codeurs n'écrivent pas dans les fichiers de test. Un hook (`.claude/hooks/protect-tests.sh`) bloque leurs écritures dans :

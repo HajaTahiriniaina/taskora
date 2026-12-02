@@ -326,3 +326,24 @@ docker exec -i taskora-database-1 sh -c 'MYSQL_PWD="$MARIADB_PASSWORD" exec mari
 - Le compte applicatif et son mot de passe sont lus dans l'environnement du conteneur ; ils ne sont jamais affichés.
 - La session est en lecture seule (en tête du fichier SQL) et ne renvoie que des agrégats.
 - Les nombres sont ensuite recopiés dans board-migration.md §1.4, puis le `.tsv` est supprimé.
+
+## B7. Avenant U14 : adresse fixe du claim (BackAli → Manuel)
+Le détail exact est dans l'ordre de travail T0–T1, §14.5, point 4. Résumé des changements de `board-compat` :
+- **Démarrage** :
+  - ajouter `--profile identity` à `COMPOSE` ;
+  - `IDENTITY_UPSTREAM: identity:8080` ;
+  - attendre qu'identity soit `healthy` ;
+  - publier `web:8088` sur `127.0.0.1:8088`, par `docker-compose.board-dev.yml` seulement.
+- **Contrôle de configuration**, avant le démarrage, sans afficher de valeur :
+  - `config --hash identity` identique pour `BOARD_T1_UPSTREAM` = `api:80` et `board:8080` ;
+  - `INVITATION_CLAIM_URL` d'identity = `http://web:8088` ;
+  - empreintes du secret par défaut : `INTERNAL_SECRET_IDENTITY_TO_BOARD`, ou `INTERNAL_API_SECRET` si la première est vide ;
+  - `api` reçoit `INTERNAL_SECRET_IDENTITY_TO_BOARD` ;
+  - 8088 non publié par `docker-compose.yml` seul.
+- **Passes** :
+  - toutes les passes reçoivent `-Dcompat.claim.url=http://127.0.0.1:8088` ;
+  - les passes 2 et 3 lancent `RoutingCompatTest,ClaimFixedAddressCompatTest` et commutent `web` seul ;
+  - après chaque commutation, le gabarit rendu de `web` contient `board:8080` 2 fois ou 0.
+- **identity jamais redémarré** : `Id`, `State.StartedAt` et `RestartCount` d'identity sont égaux après le démarrage, la passe 2 et la passe 3, avec `RestartCount` = 0 ; sinon le job échoue.
+- **Artefacts** : ceux d'aujourd'hui, plus les journaux d'identity dans `board-compat-compose-logs`.
+- **À vérifier sans les modifier** : `identity-compat` et `frontend` (e2e) doivent rester verts. Leur `web` démarre, et sans `INTERNAL_SECRET_IDENTITY_TO_BOARD` identity envoie `INTERNAL_API_SECRET`, qu'accepte Symfony.

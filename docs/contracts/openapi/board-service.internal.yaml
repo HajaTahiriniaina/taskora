@@ -4,10 +4,12 @@ info:
   version: 0.1.0
   summary: Consommation des invitations servie par board-service (T1) et charges de son outbox
   description: |
-    **Non public.** Jamais routé par nginx (seuls /api/ et /uploads/ le sont). Réseau Docker interne `backend`.
+    **Non public.** Jamais routé par l'écoute publique de nginx (port 80 : `/internal/**` → 404). Réseau Docker interne `backend`.
+    **U14 (01/12/2026)** : identity n'appelle plus `board:8080` directement. Il appelle l'adresse fixe `http://web:8088`, que nginx relaie vers board-service quand `BOARD_T1_UPSTREAM=board:8080` et vers Symfony sinon. On ne commute donc plus `INVITATION_CLAIM_URL`. Contrat et sécurité de board-service inchangés.
     - `POST /internal/invitations/claim` : **même contrat**, champ pour champ, que
-      `identity-service.internal.yaml` (servi aujourd'hui par Symfony). À la bascule de T1, identity-service pointe
-      `INVITATION_CLAIM_URL` vers board-service ; au retour arrière, vers Symfony. Les deux implémentations sont
+      `identity-service.internal.yaml` (servi par Symfony avant la bascule). identity-service appelle toujours
+      `http://web:8088` ; à la bascule de T1, nginx relaie l'appel vers board-service, au retour arrière vers Symfony,
+      par la seule recréation de `web` (identity n'est pas redémarré). Les deux implémentations sont
       idempotentes et équivalentes : un message d'outbox d'identity peut être livré à l'une ou à l'autre (SC-BOARD-030).
     - Les schémas `NotificationRequested` et les événements de domaine décrivent les charges écrites dans
       `board.outbox_message.payload` : `NotificationRequested` (destination `symfony-notifications`) est le corps de
@@ -19,7 +21,7 @@ info:
     ou égal à `INTERNAL_SECRET_BOARD_TO_SYMFONY` → board-service refuse de démarrer. Jamais de JWT sur `/internal/**`. Architecture : docs/architecture/backend-hexagonal.md B-ADR-5.
 servers:
   - url: http://board:8080
-    description: board-service sur le réseau Docker (`INVITATION_CLAIM_URL` d'identity après la bascule de T1)
+    description: board-service sur le réseau Docker (cible relayée par `web:8088` quand T1 est basculée, U14)
 paths:
   /internal/invitations/claim:
     post:

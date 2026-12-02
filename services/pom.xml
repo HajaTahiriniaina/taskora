@@ -96,6 +96,8 @@
     <!-- board-service publié par docker-compose.board-dev.yml (127.0.0.1:8083) ; amont attendu de T1 via nginx -->
     <compat.board.url>http://localhost:8083</compat.board.url>
     <compat.board.t1>api</compat.board.t1>
+    <!-- U14 : écoute interne de nginx (adresse fixe du claim), publiée par docker-compose.board-dev.yml -->
+    <compat.claim.url>http://localhost:8088</compat.claim.url>
   </properties>
 
   <dependencyManagement>
@@ -207,6 +209,7 @@
               <compat.web.url>${compat.web.url}</compat.web.url>
               <compat.board.url>${compat.board.url}</compat.board.url>
               <compat.board.t1>${compat.board.t1}</compat.board.t1>
+              <compat.claim.url>${compat.claim.url}</compat.claim.url>
             </systemPropertyVariables>
           </configuration>
         </plugin>
@@ -226,6 +229,7 @@
               <compat.web.url>${compat.web.url}</compat.web.url>
               <compat.board.url>${compat.board.url}</compat.board.url>
               <compat.board.t1>${compat.board.t1}</compat.board.t1>
+              <compat.claim.url>${compat.claim.url}</compat.claim.url>
             </systemPropertyVariables>
           </configuration>
           <executions>

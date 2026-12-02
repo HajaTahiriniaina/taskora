@@ -17,8 +17,11 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Endpoint transitoire appelé par identity-service après une inscription (U2-a, ADR A10),
  * contrat docs/contracts/openapi/identity-service.internal.yaml. Réseau interne seulement (nginx ne
- * route que /api/ et /uploads/), hors pare-feu /api : protégé par le secret de son appelant
- * INTERNAL_API_SECRET seul (U12, InternalCaller) ; secret vide ou absent, ou égal à
+ * route que /api/ et /uploads/ ; l'écoute interne web:8088 relaie ce seul chemin vers l'amont de T1),
+ * hors pare-feu /api : protégé par les secrets de son appelant identity-service (U12, InternalCaller) :
+ * INTERNAL_SECRET_IDENTITY_TO_BOARD, partagé avec board-service pour l'adresse fixe du claim (U14,
+ * phase-3-board-workorder-t0-t1.md §14), ou INTERNAL_API_SECRET, secret historique pendant la
+ * transition. Les deux vides ou absents, égaux entre eux, ou l'un égal à
  * INTERNAL_SECRET_BOARD_TO_SYMFONY → toujours refusé.
  * Supprimé à la migration de board-service.
  */
