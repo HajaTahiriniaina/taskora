@@ -68,9 +68,6 @@ public final class ErrorMessages {
   /** 5xx. */
   public static final String INTERNAL_ERROR = "Erreur interne du serveur.";
 
-  /** 400 : paramètre de requête mal formé (tableau, entier invalide). */
-  public static final String INVALID_PARAMETER = DomainMessages.INVALID_PARAMETER;
-
   /** 400 : couleur de plus de 20 caractères (E22). */
   public static final String INVALID_COLOR = DomainMessages.INVALID_COLOR;
 

@@ -258,8 +258,15 @@ public record CardFilter(
   /** {@code ^#?(\d{1,9})$} (chiffres ASCII seulement). */
   private static final Pattern NUMBER_QUERY = Pattern.compile("#?([0-9]{1,9})");
 
-  /** {@code cf[<clé>]} : une clé sans crochet imbriqué. */
-  private static final Pattern CUSTOM_FIELD_KEY = Pattern.compile("cf\\[([^\\]\\[]*)]");
+  /**
+   * {@code cf[<clé>]} suivi éventuellement de crochets imbriqués ({@code cf[1][a][]}) : tableau
+   * imbriqué pour PHP, quelle que soit la profondeur.
+   */
+  private static final Pattern CUSTOM_FIELD_KEY =
+      Pattern.compile("cf\\[([^\\]\\[]*)]((?:\\[[^\\]\\[]*])*)");
+
+  /** Conversion {@code (string)} d'un tableau en PHP. */
+  private static final String PHP_ARRAY = "Array";
 
   private static boolean isFilterSpace(char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0B || c == '\f';
@@ -329,8 +336,11 @@ public record CardFilter(
         continue;
       }
       long field = intval(group(key));
+      // cf[<id>][…] : le tableau imbriqué devient la chaîne « Array » (BoardController::filters)
+      String nested = key.group(2);
+      String last = nested == null || nested.isEmpty() ? entry.getValue().getLast() : PHP_ARRAY;
       List<String> values = new ArrayList<>();
-      for (String value : entry.getValue().getLast().split(",", -1)) {
+      for (String value : last.split(",", -1)) {
         if (!value.isEmpty()) {
           values.add(value);
         }

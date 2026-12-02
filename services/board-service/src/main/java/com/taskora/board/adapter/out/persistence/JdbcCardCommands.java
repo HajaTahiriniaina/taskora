@@ -30,9 +30,26 @@ public class JdbcCardCommands implements CardCommandPort {
 
   @Override
   public int nextNumber(BoardId board) {
-    // Même requête que CardRepository::nextNumber de Symfony : le verrou de la ligne board
-    // sérialise les créations, y compris contre Symfony ; un numéro n'est jamais réutilisé.
+    // Le verrou de la ligne board sérialise les créations, y compris contre Symfony. Tolérant : si
+    // card_seq est en retard sur MAX(number) (écriture hors séquence), on repart du plus grand.
+    // Deux instructions : une sous-requête sur card dans l'UPDATE poserait des verrous de
+    // lignes/intervalles sur card et provoquerait des interblocages (1213) avec les écritures de
+    // cartes. Le verrou board est déjà pris par le premier UPDATE (première instruction de la
+    // transaction) : la lecture cohérente qui suit voit donc toutes les créations validées.
     jdbc.sql("UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?")
+        .param(board.value())
+        .update();
+    int reserved = jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
+    int highest =
+        jdbc.sql("SELECT COALESCE(MAX(number), 0) FROM card WHERE board_id = ?")
+            .param(board.value())
+            .query(Integer.class)
+            .single();
+    if (highest < reserved) {
+      return reserved;
+    }
+    jdbc.sql("UPDATE board SET card_seq = LAST_INSERT_ID(? + 1) WHERE id = ?")
+        .param(highest)
         .param(board.value())
         .update();
     return jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
