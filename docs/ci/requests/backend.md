@@ -361,3 +361,7 @@ Références : ordre de travail `docs/specs/phase-3-board-workorder-t2.md` §6.1
 3. **Durée** : les IT de concurrence T2 (`@Tag("concurrency")`, 20 à 100 répétitions) restent dans `board-build (verify)`. Si le job dépasse 20 min, le signaler à BackAli (pas de retrait silencieux du tag).
 4. **Sonar sur les poussées vers `main`** : **seulement si l'utilisateur la retient** (déclaration « T1 prête », §2.1 et §7 point 3). Sans cette décision, rien n'est changé.
 5. **Commits de tests autorisés** pour le contrôle d'intégrité du BackReviewer (T2) : ceux de l'étape 1 (`test(board): tranche T2…`, `test(backend): miniature interne (T2)`), plus l'adaptation de `NginxClaimListenerStaticTest` du lot N2 (§6.2), qui ne peut que **durcir** le test. Les SHA sont consignés dans le rapport de recette de T2.
+6. **Précisions après l'étape 1 (lot D)** :
+   - passes 1 et 2 : `-Dcompat.t2.enabled=true` (obligatoire : sans elle, les classes `compat` de T2 sont ignorées ; le job doit échouer si le rapport Surefire de `board-compat` ne contient pas `T2MirrorCompatibilityTest`) ;
+   - passe 3 : `-Dcompat.t2.enabled=true -Dcompat.board.t2=api` (sinon `compat.board.t2` reprend `compat.board.t1`) ; passe 2 : `-Dcompat.board.t2=board` ;
+   - `-Dcompat.board.verify.command='docker compose -p taskora-ci-board run --rm --no-deps board --board.verify=check'` (code de sortie 0 exigé par `CrossWritesCompatTest` avant et après les écritures croisées).

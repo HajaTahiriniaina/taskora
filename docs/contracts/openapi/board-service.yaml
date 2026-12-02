@@ -674,7 +674,7 @@ paths:
         Accès : ChildNotFound. `archived_at` = maintenant (Paris) **si** elle n'est pas déjà archivée (E7 : répété → 200,
         sans changement). Positions inchangées. Corps ignoré. Réponse : la liste (`cardCount` = cartes ouvertes).
         Verrou : `board_list` FOR UPDATE.
-      x-scenarios: [SC-ARCHIVE-003, SC-ARCHIVE-004, SC-LIST-013, SC-LIST-008]
+      x-scenarios: [SC-ARCHIVE-005, SC-LIST-013, SC-LIST-008]
       responses:
         '200':
           description: Liste archivée
@@ -694,7 +694,7 @@ paths:
       description: |
         Accès : ChildNotFound. Si archivée : `archived_at = NULL`, position = `max(listes ouvertes) + 1` (FA8 ; 0 si aucune).
         Sinon : 200 sans changement (E7). Corps ignoré. Verrou `board` FOR UPDATE. Réponse : la liste.
-      x-scenarios: [SC-ARCHIVE-004, SC-LIST-008]
+      x-scenarios: [SC-ARCHIVE-005, SC-LIST-008]
       responses:
         '200':
           description: Liste restaurée
@@ -840,7 +840,7 @@ paths:
         **Requêtes SQL** : ≤ 10 pour le cas d'utilisation (+ 1 = 11), indépendantes du nombre de commentaires,
         pièces jointes, éléments de checklist, assignés et étiquettes.
       x-sql-queries: { useCase: 10, total: 11 }
-      x-scenarios: [SC-CARD-004, SC-CARD-030, SC-CARD-031, SC-CARD-039, SC-ARCHIVE-002]
+      x-scenarios: [SC-CARD-004, SC-CARD-028, SC-CARD-030, SC-CARD-031, SC-CARD-039, SC-ARCHIVE-007]
       responses:
         '200':
           description: Fiche
@@ -862,11 +862,12 @@ paths:
           commence pas par une balise reconnue (`p`, `h1`–`h6`, `ul`, `ol`, `blockquote`, `pre`, `div`, `hr`, `img`, `span`,
           `strong`, `em`, `a`, `br`) → stocké tel quel (Markdown hérité) ; sinon HTML nettoyé par la politique `app.rich_text`
           (B-ADR-7), puis styles filtrés (`color`, `background-color`, `text-align`), et `null` si le HTML ne contient
-          aucun texte ni `img`/`hr`/`input` (`<p></p>` → `null`). **Limite** : une entrée HTML de plus de 200 000 octets
-          est tronquée à 200 000 octets avant l'analyse (comportement de `HtmlSanitizer` de Symfony, `max_input_length`),
-          sans erreur — HYPOTHÈSE BackAli, à confirmer par `HtmlSanitizerCompatTest` ; si le miroir contredit, le miroir
-          a raison et ce paragraphe est corrigé.
-        - `dueDate` : valeur « falsy » de PHP (`null`, `""`, `"0"`, `0`, `false`) → échéance retirée ; chaîne ISO 8601
+          aucun texte ni `img`/`hr`/`input` (`<p></p>` → `null`). **Limite** (constatée sur `symfony/html-sanitizer`
+          8.1.12, corpus SC-CARD-041) : une entrée **HTML** de plus de 200 000 octets est tronquée à 200 000 octets
+          (recul à une frontière de caractère UTF-8) avant l'analyse, sans erreur ; le texte hérité ou Markdown n'est
+          jamais tronqué. Aucun refus (le « refusée » de SC-CARD-041 ne correspond pas au comportement réel).
+        - `dueDate` : valeur « falsy » de PHP (`null`, `""`, `"0"`, `0`, `0.0`, `false`, `[]`, `{}` — décodé en tableau
+          vide par PHP) → échéance retirée ; chaîne ISO 8601
           `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS[.fraction]]` avec `Z` ou `±HH:MM` (sans zone → UTC) → instant **écrit
           en heure murale UTC** (E31, B-ADR-11), fraction ignorée ; toute autre valeur → 400 `Date invalide.` (E8),
           sans modification.
@@ -947,7 +948,7 @@ paths:
         - archivée, même tableau → 400 `Impossible de déplacer une carte vers une liste archivée.`
         Positions (`position` converti comme `(int)`) : même liste → bornée à `[0, n−1]` ; autre liste → bornée à `[0, n]`.
         Une transaction, verrous `board_list` (source et cible) **par ids croissants**, puis au plus **2 `UPDATE` groupés**
-        de décalage ; contrôles de la cible refaits sous verrou (SC-LIST-013). Reprise sur 1213/1205/1020 (3 fois).
+        de décalage, plus l'`UPDATE` de la carte déplacée (3 `UPDATE` de `card` au plus) ; contrôles de la cible refaits sous verrou (SC-LIST-013). Reprise sur 1213/1205/1020 (3 fois).
         Si la liste change : activité `moved {from,to}` et notification `card_moved` aux assignés (jamais l'acteur), texte
         `<acteur> a déplacé « <titre> » vers « <liste> »`. Même liste : ni activité ni notification.
       x-scenarios: [SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-033, SC-CARD-034, SC-CARD-036, SC-CARD-038, SC-LIST-013, SC-ARCHIVE-002, U13]
@@ -1137,7 +1138,7 @@ paths:
         Accès : `member`. Listes archivées hors corbeille, tri `archivedAt` décroissant puis `position, id` (ordre de Symfony
         constaté par le miroir, R8). `cardCount` = cartes ni archivées ni dans la corbeille. Requêtes SQL ≤ 3 (+ 1).
       x-sql-queries: { useCase: 3, total: 4 }
-      x-scenarios: [SC-ARCHIVE-003, SC-ARCHIVE-004]
+      x-scenarios: [SC-ARCHIVE-005]
       responses:
         '200':
           description: Listes archivées
