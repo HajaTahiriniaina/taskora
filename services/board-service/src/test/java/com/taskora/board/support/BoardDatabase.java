@@ -178,6 +178,19 @@ public final class BoardDatabase {
     }
   }
 
+  /**
+   * Charge, PAR-DESSUS le jeu de référence déjà en place, le jeu de la tranche T2 ({@code
+   * fixtures/board-t2.sql}, voir son en-tête). Ne vide rien : à appeler après {@link
+   * #loadReference()} (c'est ce que fait {@code T2ApiTestBase}).
+   */
+  public static void loadT2() {
+    try (Connection c = rootConnection()) {
+      ScriptUtils.executeSqlScript(c, new ClassPathResource("fixtures/board-t2.sql"));
+    } catch (SQLException e) {
+      throw new IllegalStateException("chargement du jeu de la tranche T2 impossible", e);
+    }
+  }
+
   /** Vide toutes les tables de taskora (TRUNCATE sous root) et l'outbox de board-service. */
   public static void reset() {
     List<String> statements = new ArrayList<>();

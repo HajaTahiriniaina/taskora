@@ -130,6 +130,13 @@
       <artifactId>awaitility</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Comparaison d'arbres HTML (SC-CARD-041, B-ADR-7 §4) : tests seulement, jamais dans main -->
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>1.24.1</version>
+      <scope>test</scope>
+    </dependency>
     <!-- Paire de test chiffrée comme Lexik (TokenVectors) : jamais de clé privée dans le code livré -->
     <dependency>
       <groupId>org.bouncycastle</groupId>
