@@ -72,23 +72,24 @@ public final class LotBHtmlTrees {
   }
 
   private static void write(StringBuilder sb, Node node) {
-    if (node instanceof TextNode t) {
-      sb.append('"').append(escape(t.getWholeText())).append('"');
-    } else if (node instanceof Comment c) {
-      sb.append("<!--").append(escape(c.getData())).append("-->");
-    } else if (node instanceof Element el) {
-      sb.append('<').append(el.normalName());
-      Map<String, String> attributes = new TreeMap<>();
-      for (Attribute a : el.attributes()) {
-        attributes.put(a.getKey().toLowerCase(Locale.ROOT), a.getValue());
+    switch (node) {
+      case TextNode t -> sb.append('"').append(escape(t.getWholeText())).append('"');
+      case Comment c -> sb.append("<!--").append(escape(c.getData())).append("-->");
+      case Element el -> {
+        sb.append('<').append(el.normalName());
+        Map<String, String> attributes = new TreeMap<>();
+        for (Attribute a : el.attributes()) {
+          attributes.put(a.getKey().toLowerCase(Locale.ROOT), a.getValue());
+        }
+        attributes.forEach(
+            (k, v) -> sb.append(' ').append(k).append("=\"").append(escape(v)).append('"'));
+        sb.append('>');
+        for (Node child : el.childNodes()) {
+          write(sb, child);
+        }
+        sb.append("</").append(el.normalName()).append('>');
       }
-      attributes.forEach(
-          (k, v) -> sb.append(' ').append(k).append("=\"").append(escape(v)).append('"'));
-      sb.append('>');
-      for (Node child : el.childNodes()) {
-        write(sb, child);
-      }
-      sb.append("</").append(el.normalName()).append('>');
+      case null, default -> {}
     }
   }
 

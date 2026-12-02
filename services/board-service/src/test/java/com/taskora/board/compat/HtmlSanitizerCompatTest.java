@@ -144,11 +144,11 @@ class HtmlSanitizerCompatTest {
         if (lower.contains(".expected.") || lower.contains(".out.") || lower.startsWith("readme")) {
           continue;
         }
-        if (lower.equals("inputs.json") && Files.exists(CORPUS.resolve("corpus.json"))) {
+        if ("inputs.json".equals(lower) && Files.exists(CORPUS.resolve("corpus.json"))) {
           continue; // doublon des entrées de corpus.json
         }
         if (lower.endsWith(".json")) {
-          JsonNode root = JSON.readTree(Files.readString(f, StandardCharsets.UTF_8));
+          JsonNode root = JSON.readTree(Files.readString(f));
           JsonNode array = root.isArray() ? root : root.get("cases");
           if (array != null && array.isArray()) {
             int i = 0;
@@ -165,7 +165,7 @@ class HtmlSanitizerCompatTest {
             }
           }
         } else if (lower.endsWith(".html") || lower.endsWith(".md") || lower.endsWith(".txt")) {
-          out.add(new String[] {name, Files.readString(f, StandardCharsets.UTF_8)});
+          out.add(new String[] {name, Files.readString(f)});
         }
       }
     } catch (IOException e) {

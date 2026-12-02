@@ -53,7 +53,7 @@ class CardLabelsIT extends T2ApiTestBase {
     assertThat(LotBCards.labelIds(CARD)).containsExactly(PAIEMENT);
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(2);
-    LotBCards.assertEntry(entries.get(0), "label_added", PAIEMENT_DATA, 1);
+    LotBCards.assertEntry(entries.getFirst(), "label_added", PAIEMENT_DATA, 1);
     LotBCards.assertEntry(entries.get(1), "label_removed", URGENT_DATA, 1);
     assertInvariantsExceptBigList();
   }

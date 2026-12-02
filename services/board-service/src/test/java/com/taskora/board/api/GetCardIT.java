@@ -378,8 +378,17 @@ class GetCardIT extends T2ApiTestBase {
     assertThat(LotBCards.idsOf(b.get("attachments"))).containsExactly(5005);
     assertThat(b.get("comments")).isEmpty();
     JsonNode c = detail(owner(), T2Fixture.CARD_C);
-    assertThat(c.get("attachments")).isEmpty();
-    assertThat(c.get("attachmentCount").asInt()).isZero();
+    // La fixture place la seule pièce jointe 5006 sur la carte C (sans miniature, donc sans
+    // couverture).
+    assertThat(LotBCards.idsOf(c.get("attachments")))
+        .containsExactly(T2Fixture.ATT_IMAGE_NO_THUMB_CARD_C);
+    assertThat(c.get("attachmentCount").asInt()).isEqualTo(1);
     assertThat(c.get("coverImage").isNull()).isTrue();
+    assertThat(c.get("comments")).isEmpty();
+    assertThat(c.get("commentCount").asInt()).isZero();
+    assertThat(c.get("checklist")).isEmpty();
+    assertThat(c.get("checklistTotal").asInt()).isZero();
+    assertThat(c.get("assignees")).isEmpty();
+    assertThat(c.get("labelIds")).isEmpty();
   }
 }

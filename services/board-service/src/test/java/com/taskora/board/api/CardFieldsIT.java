@@ -55,7 +55,7 @@ class CardFieldsIT extends T2ApiTestBase {
 
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(2);
-    LotBCards.assertEntry(entries.get(0), "completed", "[]", 1);
+    LotBCards.assertEntry(entries.getFirst(), "completed", "[]", 1);
     LotBCards.assertEntry(entries.get(1), "reopened", "[]", 1);
   }
 
@@ -227,7 +227,7 @@ class CardFieldsIT extends T2ApiTestBase {
     assertStatus(patch(T2Fixture.CARD_B, "{\"coverAttachmentId\":null}"), 200);
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, T2Fixture.CARD_B);
     assertThat(entries).hasSize(2);
-    LotBCards.assertEntry(entries.get(0), "cover_set", "{\"image\":\"autre-carte.png\"}", 1);
+    LotBCards.assertEntry(entries.getFirst(), "cover_set", "{\"image\":\"autre-carte.png\"}", 1);
     LotBCards.assertEntry(entries.get(1), "cover_removed", "[]", 1);
   }
 
@@ -247,7 +247,7 @@ class CardFieldsIT extends T2ApiTestBase {
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(5);
     LotBCards.assertEntry(
-        entries.get(0), "renamed", "{\"from\":\"Carte T2-C\",\"to\":\"Titre T2-C\"}", 1);
+        entries.getFirst(), "renamed", "{\"from\":\"Carte T2-C\",\"to\":\"Titre T2-C\"}", 1);
     LotBCards.assertEntry(entries.get(1), "due_set", "{\"due\":\"2026-12-01T16:00:00+00:00\"}", 1);
     LotBCards.assertEntry(entries.get(2), "priority", "{\"to\":\"high\"}", 1);
     LotBCards.assertEntry(

@@ -24,12 +24,12 @@ class TrashedListIT extends LotATestBase {
   private Map<String, BiFunction<String, Integer, Response>> listRoutes() {
     Map<String, BiFunction<String, Integer, Response>> routes = new LinkedHashMap<>();
     routes.put("PATCH /lists/{id}", (t, id) -> t2.updateList(t, id, "{\"title\":\"x\"}"));
-    routes.put("DELETE /lists/{id}", (t, id) -> t2.trashList(t, id));
+    routes.put("DELETE /lists/{id}", t2::trashList);
     routes.put("GET /lists/{id}/cards", (t, id) -> t2.listCards(t, id));
     routes.put(
         "POST /lists/{id}/cards", (t, id) -> t2.createCard(t, id, T2Requests.body("title", "x")));
-    routes.put("POST /lists/{id}/archive", (t, id) -> t2.archiveList(t, id));
-    routes.put("POST /lists/{id}/restore", (t, id) -> t2.restoreArchivedList(t, id));
+    routes.put("POST /lists/{id}/archive", t2::archiveList);
+    routes.put("POST /lists/{id}/restore", t2::restoreArchivedList);
     return routes;
   }
 

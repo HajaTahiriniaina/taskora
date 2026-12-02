@@ -43,7 +43,7 @@ class RemoveVsRealAssignConcurrencyIT extends ApiTestBase {
                           alice(),
                           "/api/cards/" + card + "/assignees",
                           "{\"userId\":" + Fixture.CARLA + "}")));
-      RawResponse removal = results.get(0);
+      RawResponse removal = results.getFirst();
       RawResponse assignment = results.get(1);
       assertThat(removal.status()).as("exécution %d : retrait", run).isEqualTo(204);
       assertThat(assignment.status())

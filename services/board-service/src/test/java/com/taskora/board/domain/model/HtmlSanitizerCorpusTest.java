@@ -132,7 +132,7 @@ class HtmlSanitizerCorpusTest {
       return;
     }
     for (Element a : LotBHtmlTrees.elements(actual)) {
-      if (a.normalName().equals("a")) {
+      if ("a".equals(a.normalName())) {
         assertThat(a.attr("rel")).as("%s : rel", c.id()).isEqualTo("noopener noreferrer");
         assertThat(a.attr("target")).as("%s : target", c.id()).isEqualTo("_blank");
       }

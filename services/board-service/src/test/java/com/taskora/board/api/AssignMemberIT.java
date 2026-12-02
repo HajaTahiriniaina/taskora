@@ -52,7 +52,7 @@ class AssignMemberIT extends T2ApiTestBase {
 
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(2);
-    LotBCards.assertEntry(entries.get(0), "member_added", "{\"name\":\"Marc Membre\"}", 1);
+    LotBCards.assertEntry(entries.getFirst(), "member_added", "{\"name\":\"Marc Membre\"}", 1);
     LotBCards.assertEntry(entries.get(1), "member_removed", "{\"name\":\"Marc Membre\"}", 1);
   }
 

@@ -154,7 +154,7 @@ class DueDateCompatTest {
       json(viaBoard).get("items").forEach(i -> types.add(i.get("type").asString()));
       typesByUpstream.add(types);
     }
-    assertThat(typesByUpstream.get(1)).isEqualTo(typesByUpstream.get(0));
+    assertThat(typesByUpstream.get(1)).isEqualTo(typesByUpstream.getFirst());
     assertThat(typesByUpstream.get(1)).containsSubsequence("due_removed", "due_set");
   }
 

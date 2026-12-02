@@ -390,7 +390,7 @@ class CardActivityIT extends T2ApiTestBase {
     List<Integer> ids = LotBCards.idsOf(all.get("items"));
     assertThat(ids.get(1)).isEqualTo(8000);
     assertThat(ids.get(3)).isEqualTo(7900);
-    assertThat(ids.get(0)).as("écrit par board-service après 8000").isGreaterThan(8000);
+    assertThat(ids.getFirst()).as("écrit par board-service après 8000").isGreaterThan(8000);
     assertThat(ids.get(2))
         .as("écrit par board-service après 7900")
         .isGreaterThan(7900)

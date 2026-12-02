@@ -29,7 +29,7 @@ class T2FixtureIntegrityIT extends T2ApiTestBase {
   void invariants() {
     Map<String, Long> counters = verifyReport().counters();
     counters.forEach((name, value) -> {
-      if (!name.equals("V1.open_card_positions")) {
+      if (!"V1.open_card_positions".equals(name)) {
         assertThat(value).as(name).isZero();
       }
     });

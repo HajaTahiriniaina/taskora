@@ -101,7 +101,7 @@ class ListArchiveVsMoveConcurrencyIT extends LotATestBase {
                       archive
                           ? raw("POST", admin(), T2Requests.Paths.archiveList(TARGET), null)
                           : raw("DELETE", admin(), T2Requests.Paths.list(TARGET), null)));
-      checkRun(run, archive, results.get(0), results.get(1), sourceBefore);
+      checkRun(run, archive, results.getFirst(), results.get(1), sourceBefore);
     }
     assertThat(LotAPositions.retryExhausted(context)).as("reprises épuisées").isEqualTo(exhausted);
   }

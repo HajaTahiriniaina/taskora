@@ -677,7 +677,7 @@ class ListCardsPageIT extends T2ApiTestBase {
           + " visibles tient en UNE réponse, chaque colonne avec son total exact")
   void columnsRevealedTogether() {
     List<Integer> extra = addTwentyFiveLists();
-    LotCReads.insertOpenCards(T2Fixture.BOARD, extra.get(0), 6001, 700, 0, 12, "Colonne ");
+    LotCReads.insertOpenCards(T2Fixture.BOARD, extra.getFirst(), 6001, 700, 0, 12, "Colonne ");
     LotCReads.insertOpenCards(T2Fixture.BOARD, extra.get(1), 6101, 800, 0, 3, "Colonne ");
     LotCReads.syncCardSeq(T2Fixture.BOARD);
     String lists =
@@ -690,9 +690,9 @@ class ListCardsPageIT extends T2ApiTestBase {
     assertThat(body).hasSize(20);
     assertThat(body.get("2204").get("items")).hasSize(10);
     assertThat(body.get("2204").get("total").asInt()).isEqualTo(75);
-    assertThat(body.get(String.valueOf(extra.get(0))).get("total").asInt()).isEqualTo(12);
-    assertThat(body.get(String.valueOf(extra.get(0))).get("items")).hasSize(10);
-    assertThat(body.get(String.valueOf(extra.get(0))).get("hasMore").asBoolean()).isTrue();
+    assertThat(body.get(String.valueOf(extra.getFirst())).get("total").asInt()).isEqualTo(12);
+    assertThat(body.get(String.valueOf(extra.getFirst())).get("items")).hasSize(10);
+    assertThat(body.get(String.valueOf(extra.getFirst())).get("hasMore").asBoolean()).isTrue();
     assertThat(body.get(String.valueOf(extra.get(1))).get("total").asInt()).isEqualTo(3);
     assertThat(body.get(String.valueOf(extra.get(1))).get("hasMore").asBoolean()).isFalse();
     assertThat(body.get(String.valueOf(extra.get(2))).get("total").asInt()).isZero();

@@ -120,7 +120,7 @@ class T2MirrorCompatibilityTest {
     T2Compat.addMember(alice, sharedBoard, bob);
     sharedLists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, sharedBoard));
     for (int i = 1; i <= 5; i++) {
-      T2Compat.createCard(SYMFONY, alice, sharedLists.get(0), "Carte partagée " + i);
+      T2Compat.createCard(SYMFONY, alice, sharedLists.getFirst(), "Carte partagée " + i);
     }
     sharedCard =
         T2Compat.createCard(SYMFONY, alice, sharedLists.get(1), "Carte partagée détaillée")
@@ -157,9 +157,9 @@ class T2MirrorCompatibilityTest {
       "SC-LIST-005 / 006, SC-CARD-004, SC-ARCHIVE-005, SC-TRASH-001, SC-ACTIVITY-001 — lectures T2 identiques sur le tableau commun, pour le propriétaire et le membre")
   void reads() {
     for (Account who : new Account[] {alice, bob}) {
-      T2Compat.assertSame(who, "GET", "/api/lists/" + sharedLists.get(0) + "/cards", null);
+      T2Compat.assertSame(who, "GET", "/api/lists/" + sharedLists.getFirst() + "/cards", null);
       T2Compat.assertSame(
-          who, "GET", "/api/lists/" + sharedLists.get(0) + "/cards?limit=2&offset=1", null);
+          who, "GET", "/api/lists/" + sharedLists.getFirst() + "/cards?limit=2&offset=1", null);
       T2Compat.assertSame(who, "GET", "/api/lists/" + sharedArchivedList + "/cards", null);
       T2Compat.assertSame(
           who,
@@ -167,7 +167,7 @@ class T2MirrorCompatibilityTest {
           "/api/boards/"
               + sharedBoard
               + "/cards?lists="
-              + sharedLists.get(0)
+              + sharedLists.getFirst()
               + ","
               + sharedLists.get(1),
           null);
@@ -213,7 +213,7 @@ class T2MirrorCompatibilityTest {
       int existing =
           switch (r[3]) {
             case "board" -> sharedBoard;
-            case "list" -> sharedLists.get(0);
+            case "list" -> sharedLists.getFirst();
             default -> sharedCard;
           };
       int missing = "board".equals(r[3]) ? 99_999_999 : 88_888_888;
@@ -236,21 +236,22 @@ class T2MirrorCompatibilityTest {
         (s, r) -> {
           List<Integer> l = s.lists();
           String b = "/api/boards/" + s.board();
-          r.record("créer", post(s, alice, b + "/lists", MIRROR_BODIES.get(0)));
+          r.record("créer", post(s, alice, b + "/lists", MIRROR_BODIES.getFirst()));
           r.record("créer (trim)", post(s, bob, b + "/lists", MIRROR_BODIES.get(1)));
           r.record("créer sans titre", post(s, alice, b + "/lists", MIRROR_BODIES.get(2)));
           r.record("créer sans corps utile", post(s, alice, b + "/lists", MIRROR_BODIES.get(3)));
           r.record("créer JSON invalide", post(s, alice, b + "/lists", "pas du json"));
           r.record("tableau", get(s, alice, b));
-          r.record("renommer", patch(s, alice, "/api/lists/" + l.get(0), MIRROR_BODIES.get(4)));
-          r.record("couleur", patch(s, bob, "/api/lists/" + l.get(0), MIRROR_BODIES.get(5)));
+          r.record("renommer", patch(s, alice, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(4)));
+          r.record("couleur", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(5)));
           r.record(
-              "couleur effacée", patch(s, bob, "/api/lists/" + l.get(0), MIRROR_BODIES.get(6)));
-          r.record("rien", patch(s, bob, "/api/lists/" + l.get(0), MIRROR_BODIES.get(3)));
-          r.record("titre vide", patch(s, bob, "/api/lists/" + l.get(0), MIRROR_BODIES.get(2)));
+              "couleur effacée", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(6)));
+          r.record("rien", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(3)));
+          r.record("titre vide", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(2)));
           r.record(
               "réordonner",
-              post(s, alice, b + "/lists/reorder", ids(l.get(3), l.get(2), l.get(1), l.get(0))));
+              post(
+                  s, alice, b + "/lists/reorder", ids(l.get(3), l.get(2), l.get(1), l.getFirst())));
           r.record("tableau réordonné", get(s, alice, b));
           r.record(
               "réordonner première occurrence (E29)",
@@ -259,7 +260,7 @@ class T2MirrorCompatibilityTest {
           r.record("réordonner sans ids", post(s, alice, b + "/lists/reorder", "{}"));
           r.record(
               "réordonner ids inconnus",
-              post(s, alice, b + "/lists/reorder", ids(99_999_999, l.get(0))));
+              post(s, alice, b + "/lists/reorder", ids(99_999_999, l.getFirst())));
           r.record("tableau", get(s, alice, b));
           r.record("archiver", post(s, alice, "/api/lists/" + l.get(1) + "/archive", null));
           r.record(
@@ -296,7 +297,7 @@ class T2MirrorCompatibilityTest {
         bob,
         (s, r) -> {
           List<Integer> l = s.lists();
-          String list0 = "/api/lists/" + l.get(0) + "/cards";
+          String list0 = "/api/lists/" + l.getFirst() + "/cards";
           int c1 = id(r.record("créer 1", post(s, alice, list0, MIRROR_BODIES.get(8))));
           int c2 = id(r.record("créer 2 (trim)", post(s, bob, list0, "{\"title\":\"  Deux  \"}")));
           int c3 =
@@ -322,7 +323,7 @@ class T2MirrorCompatibilityTest {
               get(
                   s,
                   bob,
-                  "/api/boards/" + s.board() + "/cards?lists=" + l.get(0) + "," + l.get(1)));
+                  "/api/boards/" + s.board() + "/cards?lists=" + l.getFirst() + "," + l.get(1)));
 
           String card = "/api/cards/" + c1;
           r.record("fiche", get(s, alice, card));
@@ -361,7 +362,7 @@ class T2MirrorCompatibilityTest {
           String move = "/api/cards/" + c2 + "/move";
           r.record(
               "déplacer dans la liste",
-              post(s, alice, move, "{\"listId\":" + l.get(0) + ",\"position\":2}"));
+              post(s, alice, move, "{\"listId\":" + l.getFirst() + ",\"position\":2}"));
           r.record("page", get(s, alice, list0));
           r.record(
               "déplacer vers l'autre liste",
@@ -393,7 +394,7 @@ class T2MirrorCompatibilityTest {
         bob,
         (s, r) -> {
           List<Integer> l = s.lists();
-          String list0 = "/api/lists/" + l.get(0) + "/cards";
+          String list0 = "/api/lists/" + l.getFirst() + "/cards";
           int[] c = new int[6];
           for (int i = 0; i < c.length; i++) {
             c[i] = id(post(s, alice, list0, "{\"title\":\"Carte " + (i + 1) + " à archiver\"}"));
@@ -428,12 +429,13 @@ class T2MirrorCompatibilityTest {
 
           // Restauration d'une carte archivée dont la liste est archivée.
           r.record(
-              "archiver la liste", post(s, alice, "/api/lists/" + l.get(0) + "/archive", null));
+              "archiver la liste", post(s, alice, "/api/lists/" + l.getFirst() + "/archive", null));
           r.record(
               "restaurer 4 (liste archivée)",
               post(s, alice, "/api/cards/" + c[3] + "/restore", null));
           r.record(
-              "restaurer la liste", post(s, alice, "/api/lists/" + l.get(0) + "/restore", null));
+              "restaurer la liste",
+              post(s, alice, "/api/lists/" + l.getFirst() + "/restore", null));
           r.record("restaurer 4", post(s, alice, "/api/cards/" + c[3] + "/restore", null));
 
           // Corbeille de cartes
@@ -455,13 +457,13 @@ class T2MirrorCompatibilityTest {
           r.record("page après restauration", get(s, alice, list0));
 
           // Carte en corbeille dont la liste part aussi en corbeille
-          r.record("corbeille liste", delete(s, alice, "/api/lists/" + l.get(0)));
+          r.record("corbeille liste", delete(s, alice, "/api/lists/" + l.getFirst()));
           r.record(
               "restaurer 5 (liste en corbeille)",
               post(s, alice, "/api/trash/cards/" + c[4] + "/restore", null));
           r.record(
               "restaurer la liste",
-              post(s, alice, "/api/trash/lists/" + l.get(0) + "/restore", null));
+              post(s, alice, "/api/trash/lists/" + l.getFirst() + "/restore", null));
           r.record("restaurer 5", post(s, alice, "/api/trash/cards/" + c[4] + "/restore", null));
           r.record("page finale", get(s, alice, list0));
           r.record("corbeille finale", get(s, alice, "/api/boards/" + s.board() + "/trash"));
@@ -478,7 +480,8 @@ class T2MirrorCompatibilityTest {
         bob,
         (s, r) -> {
           List<Integer> l = s.lists();
-          int card = id(post(s, alice, "/api/lists/" + l.get(0) + "/cards", MIRROR_BODIES.get(8)));
+          int card =
+              id(post(s, alice, "/api/lists/" + l.getFirst() + "/cards", MIRROR_BODIES.get(8)));
           post(s, alice, "/api/lists/" + l.get(1) + "/archive", null);
           post(s, alice, "/api/lists/" + l.get(2) + "/archive", null);
           r.record(

@@ -59,7 +59,7 @@ class UpdateCardIT extends T2ApiTestBase {
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(2);
     LotBCards.assertEntry(
-        entries.get(0), "renamed", "{\"from\":\"Carte T2-A\",\"to\":\"Nouveau titre\"}", 1);
+        entries.getFirst(), "renamed", "{\"from\":\"Carte T2-A\",\"to\":\"Nouveau titre\"}", 1);
     LotBCards.assertEntry(entries.get(1), "description", "[]", 1);
     assertThat(card.get("id").asInt()).isEqualTo(CARD);
     assertThat(card.get("listTitle").asString()).isEqualTo("À faire");

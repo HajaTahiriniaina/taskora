@@ -50,8 +50,8 @@ class CrossMoveDeadlockIT extends LotATestBase {
       List<Integer> statuses =
           ConcurrentRequests.together(
               List.of(
-                  () -> move(CARDS_OF_A.get(0), toForA, position),
-                  () -> move(CARDS_OF_B.get(0), toForB, position),
+                  () -> move(CARDS_OF_A.getFirst(), toForA, position),
+                  () -> move(CARDS_OF_B.getFirst(), toForB, position),
                   () -> move(CARDS_OF_A.get(1), toForA, position + 1),
                   () -> move(CARDS_OF_B.get(1), toForB, position + 1)));
 

@@ -78,7 +78,7 @@ class CardFilterCompatTest {
     T2Compat.addMember(alice, board, bob);
     T2Compat.addMember(alice, board, carla);
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
-    list1 = lists.get(0);
+    list1 = lists.getFirst();
     list2 = lists.get(1);
     int other = T2Compat.createBoard(SYMFONY, alice, "Autre tableau d'Alice");
     otherBoardList = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, other)).getFirst();
