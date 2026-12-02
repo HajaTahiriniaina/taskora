@@ -68,7 +68,67 @@ public final class ErrorMessages {
   /** 5xx. */
   public static final String INTERNAL_ERROR = "Erreur interne du serveur.";
 
+  /** 400 : paramètre de requête mal formé (tableau, entier invalide). */
+  public static final String INVALID_PARAMETER = DomainMessages.INVALID_PARAMETER;
+
+  /** 400 : couleur de plus de 20 caractères (E22). */
+  public static final String INVALID_COLOR = DomainMessages.INVALID_COLOR;
+
+  /** 400 : échéance qui n'est pas une date (E8). */
+  public static final String INVALID_DATE = DomainMessages.INVALID_DATE;
+
+  /** 400 : priorité inconnue. */
+  public static final String INVALID_PRIORITY = DomainMessages.INVALID_PRIORITY;
+
+  /** 404 : ressource enfant dans la corbeille (directement, par sa liste ou son tableau). */
+  public static final String ELEMENT_IN_TRASH = DomainMessages.ELEMENT_IN_TRASH;
+
+  /** 404 : élément absent de la corbeille (apostrophe typographique U+2019). */
+  public static final String ELEMENT_NOT_IN_TRASH = DomainMessages.ELEMENT_NOT_IN_TRASH;
+
+  /** 400 : assignation d'un utilisateur inexistant ou non membre (E28). */
+  public static final String ASSIGNEE_NOT_MEMBER = DomainMessages.ASSIGNEE_NOT_MEMBER;
+
+  /** 400 : déplacement d'une carte archivée. */
+  public static final String RESTORE_CARD_FIRST = DomainMessages.RESTORE_CARD_FIRST;
+
+  /** 400 : déplacement vers une liste archivée. */
+  public static final String MOVE_TO_ARCHIVED_LIST = DomainMessages.MOVE_TO_ARCHIVED_LIST;
+
+  /** 400 : couverture par une pièce jointe qui n'est pas une image de la carte. */
+  public static final String COVER_MUST_BE_IMAGE = DomainMessages.COVER_MUST_BE_IMAGE;
+
   private ErrorMessages() {}
+
+  /**
+   * 400 : champ qui doit être un tableau (E22).
+   *
+   * @param field nom du champ
+   * @return message
+   */
+  public static String notArray(String field) {
+    return DomainMessages.notArray(field);
+  }
+
+  /**
+   * 400 : restauration d'une carte dont la liste est archivée.
+   *
+   * @param listTitle titre de la liste
+   * @return message
+   */
+  public static String listArchived(String listTitle) {
+    return DomainMessages.listArchived(listTitle);
+  }
+
+  /**
+   * 400 : restauration d'une carte dont la liste est dans la corbeille.
+   *
+   * @param listTitle titre de la liste
+   * @return message
+   */
+  public static String listInTrash(String listTitle) {
+    return DomainMessages.listInTrash(listTitle);
+  }
 
   /**
    * 400 : champ obligatoire vide après trim.

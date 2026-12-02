@@ -5,6 +5,7 @@ import com.taskora.board.domain.exception.BoardNotFoundException;
 import com.taskora.board.domain.exception.DomainMessages;
 import com.taskora.board.domain.exception.ForbiddenException;
 import com.taskora.board.domain.exception.NotInTrashException;
+import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.model.Role;
 
 /**
@@ -65,6 +66,96 @@ public final class BoardAccessPolicy {
     if (requireMember(view) != Role.OWNER) {
       throw new ForbiddenException(forbiddenMessage);
     }
+  }
+
+  /**
+   * Accès d'un membre à une ressource enfant (liste ou carte), B-ADR-3 points 2 et 7. Ordre
+   * identique à {@code ApiController::findForMember} de Symfony : inexistante ou tableau d'un
+   * non-membre → {@code Ressource introuvable.} (même chemin, mêmes en-têtes), puis, pour un
+   * membre, ressource dans la corbeille (elle-même, sa liste ou son tableau) → {@code Cet élément
+   * est dans la corbeille.}
+   *
+   * @param view données d'accès
+   * @return rôle de l'appelant
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException inexistante, non-membre ou
+   *     dans la corbeille
+   */
+  public Role requireMemberOfChild(ChildAccessView view) {
+    Role role = view.callerRole();
+    if (!view.exists() || role == null) {
+      throw new ResourceNotFoundException();
+    }
+    if (view.inTrash()) {
+      throw new ResourceNotFoundException(DomainMessages.ELEMENT_IN_TRASH);
+    }
+    return role;
+  }
+
+  /**
+   * Gestion d'une ressource enfant ({@code owner} ou {@code admin}) : {@link
+   * #requireMemberOfChild(ChildAccessView)} puis droit de gestion.
+   *
+   * @param view données d'accès
+   * @return rôle de l'appelant
+   * @throws com.taskora.board.domain.exception.ForbiddenException {@code Action réservée aux
+   *     administrateurs du tableau.}
+   */
+  public Role requireManagerOfChild(ChildAccessView view) {
+    Role role = requireMemberOfChild(view);
+    if (!role.canManage()) {
+      throw new ForbiddenException(DomainMessages.MANAGER_ONLY);
+    }
+    return role;
+  }
+
+  /**
+   * Accès d'un membre à une ressource rattachée directement au tableau (étiquette, champ
+   * personnalisé).
+   *
+   * <p>B-ADR-3 point 7 a : inexistante ou non-membre → {@code Ressource introuvable.} ; membre et
+   * tableau dans la corbeille → {@code Ce tableau est dans la corbeille.}
+   *
+   * @param view données d'accès (seuls l'existence, le rôle et {@code boardTrashed} comptent)
+   * @return rôle de l'appelant
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException inexistante ou non-membre
+   * @throws com.taskora.board.domain.exception.BoardInTrashException membre, tableau dans la
+   *     corbeille
+   */
+  public Role requireMemberOfBoardChild(ChildAccessView view) {
+    Role role = view.callerRole();
+    if (!view.exists() || role == null) {
+      throw new ResourceNotFoundException();
+    }
+    if (view.boardTrashed()) {
+      throw new BoardInTrashException();
+    }
+    return role;
+  }
+
+  /**
+   * Restauration d'une carte ou d'une liste de la corbeille.
+   *
+   * <p>Routes {@code /api/trash/cards/{id}/restore} et {@code /api/trash/lists/{id}/restore} :
+   * inexistante, pas elle-même dans la corbeille ou appelant non membre →{@code Cet élément n’est
+   * pas dans la corbeille.} (même chemin) ; membre et tableau dans la corbeille → {@code Ce tableau
+   * est dans la corbeille.}
+   *
+   * @param view données d'accès
+   * @return rôle de l'appelant (le droit de gestion éventuel est contrôlé par l'appelant)
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException {@code Cet élément n’est
+   *     pas dans la corbeille.}
+   * @throws com.taskora.board.domain.exception.BoardInTrashException membre, tableau dans la
+   *     corbeille
+   */
+  public Role requireTrashedChild(ChildAccessView view) {
+    Role role = view.callerRole();
+    if (!view.exists() || role == null || !view.trashed()) {
+      throw new ResourceNotFoundException(DomainMessages.ELEMENT_NOT_IN_TRASH);
+    }
+    if (view.boardTrashed()) {
+      throw new BoardInTrashException();
+    }
+    return role;
   }
 
   /**

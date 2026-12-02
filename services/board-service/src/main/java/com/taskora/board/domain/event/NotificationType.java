@@ -9,7 +9,13 @@ public enum NotificationType {
   /** Arrivée d'un membre, pour les autres membres. */
   MEMBER_JOINED,
   /** Retrait par un gestionnaire (sans tableau associé). */
-  MEMBER_REMOVED;
+  MEMBER_REMOVED,
+  /** Assignation d'une carte (T2), à l'assigné. */
+  CARD_ASSIGNED,
+  /** Déplacement d'une carte vers une autre liste (T2), aux assignés. */
+  CARD_MOVED,
+  /** Échéance fixée ou modifiée (T2), aux assignés. */
+  CARD_DUE;
 
   /**
    * Valeur du contrat ({@code board_invite}…).

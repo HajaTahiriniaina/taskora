@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -73,7 +74,28 @@ public class LegacyClock {
   }
 
   /**
-   * {@code purgeAt} = {@code deletedAt} + 30 jours calendaires dans le fuseau historique ({@code
+   * {@code card.due_date} lue (heure murale <b>UTC</b>, E31) → date exposée {@code …+00:00}.
+   *
+   * @param utcWall valeur lue
+   * @return date au décalage {@code +00:00}
+   */
+  public static OffsetDateTime fromUtcWall(LocalDateTime utcWall) {
+    return utcWall.truncatedTo(ChronoUnit.SECONDS).atOffset(ZoneOffset.UTC);
+  }
+
+  /**
+   * Instant → valeur à écrire dans {@code card.due_date} (heure murale <b>UTC</b>, E31), tronquée à
+   * la seconde.
+   *
+   * @param instant échéance reçue
+   * @return valeur à écrire
+   */
+  public static LocalDateTime toUtcWall(Instant instant) {
+    return LocalDateTime.ofInstant(instant.truncatedTo(ChronoUnit.SECONDS), ZoneOffset.UTC);
+  }
+
+  /**
+   * {@code purgeAt} ={@code deletedAt} + 30 jours calendaires dans le fuseau historique ({@code
    * modify('+30 days')}).
    *
    * @param deletedAtWall {@code deleted_at} lu

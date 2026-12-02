@@ -48,7 +48,79 @@ public final class DomainMessages {
   /** 409 interne : e-mail différent de celui du compte. */
   public static final String EMAIL_MISMATCH = "L'e-mail ne correspond pas à l'utilisateur.";
 
+  // ------------------------------------------------------------------ T2 (listes, cartes)
+
+  /**
+   * 400 : paramètre de requête mal formé (tableau là où un scalaire est attendu, entier invalide).
+   */
+  public static final String INVALID_PARAMETER = "Paramètre invalide.";
+
+  /** 400 : couleur de plus de 20 caractères (E22). */
+  public static final String INVALID_COLOR = "Couleur invalide.";
+
+  /** 400 : échéance qui n'est pas une date (E8). */
+  public static final String INVALID_DATE = "Date invalide.";
+
+  /**
+   * 400 : priorité hors {@code none}, {@code low}, {@code medium}, {@code high}, {@code urgent}.
+   */
+  public static final String INVALID_PRIORITY = "Priorité invalide.";
+
+  /**
+   * 404 : membre d'un tableau, ressource enfant dans la corbeille (directement ou par son parent).
+   */
+  public static final String ELEMENT_IN_TRASH = "Cet élément est dans la corbeille.";
+
+  /**
+   * 404 : élément absent de la corbeille, inexistant ou appelant non membre (apostrophe U+2019).
+   */
+  public static final String ELEMENT_NOT_IN_TRASH = "Cet élément n’est pas dans la corbeille.";
+
+  /** 400 : assignation d'un utilisateur inexistant ou non membre (E28). */
+  public static final String ASSIGNEE_NOT_MEMBER = "Cet utilisateur n'est pas membre du tableau.";
+
+  /** 400 : déplacement d'une carte archivée. */
+  public static final String RESTORE_CARD_FIRST = "Restaurez la carte avant de la déplacer.";
+
+  /** 400 : déplacement vers une liste archivée du même tableau. */
+  public static final String MOVE_TO_ARCHIVED_LIST =
+      "Impossible de déplacer une carte vers une liste archivée.";
+
+  /** 400 : couverture par une pièce jointe étrangère à la carte ou qui n'est pas une image. */
+  public static final String COVER_MUST_BE_IMAGE =
+      "Seule une image jointe à cette carte peut servir de couverture.";
+
   private DomainMessages() {}
+
+  /**
+   * 400 : champ qui doit être un tableau (E22).
+   *
+   * @param field nom du champ
+   * @return message
+   */
+  public static String notArray(String field) {
+    return "Le champ \"" + field + "\" doit être un tableau.";
+  }
+
+  /**
+   * 400 : restauration d'une carte dont la liste est archivée.
+   *
+   * @param listTitle titre de la liste
+   * @return message
+   */
+  public static String listArchived(String listTitle) {
+    return "La liste « " + listTitle + " » est archivée : restaurez-la d’abord.";
+  }
+
+  /**
+   * 400 : restauration d'une carte dont la liste est dans la corbeille.
+   *
+   * @param listTitle titre de la liste
+   * @return message
+   */
+  public static String listInTrash(String listTitle) {
+    return "La liste « " + listTitle + " » est dans la corbeille : restaurez-la d’abord.";
+  }
 
   /**
    * 400 : champ obligatoire vide après trim.
