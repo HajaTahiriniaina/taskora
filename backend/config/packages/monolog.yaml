@@ -36,13 +36,23 @@ when@prod:
                 type: fingers_crossed
                 action_level: error
                 handler: nested
-                excluded_http_codes: [404, 405]
-                channels: ["!deprecation"]
+                excluded_http_codes: [401, 403, 404, 405]
+                # N1 : l'absence d'e-mail dans les journaux vient de "!security" : le canal "security" est sorti du
+                # tampon "main" (les 401/403 y journalisent l'e-mail en INFO) et n'est plus rejoué par le niveau error.
+                # Les codes 400/409/422 restent journalisés pour le diagnostic des erreurs métier.
+                # 401/403 : bruit de sondes et d'abus, visibles dans le journal d'accès nginx.
+                channels: ["!deprecation", "!security"]
                 buffer_size: 50 # How many messages should be saved? Prevent memory leaks
             nested:
                 type: stream
                 path: php://stderr
                 level: debug
+                formatter: monolog.formatter.json
+            security:
+                type: stream
+                path: php://stderr
+                level: warning
+                channels: [security]
                 formatter: monolog.formatter.json
             console:
                 type: console
