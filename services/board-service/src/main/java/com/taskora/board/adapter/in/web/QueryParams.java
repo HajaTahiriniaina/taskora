@@ -12,9 +12,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 /**
  * Lecture des paramètres de requête (B-ADR-14 point 3, {@code QueryInvalid}) : chaque paramètre est
  * lu comme une <b>chaîne unique</b> (en cas de répétition, la dernière valeur l'emporte, comme
- * {@code parse_str}) ; un tableau là où un scalaire est attendu ({@code q[]=x}, {@code q[a]=x}) ou
- * un entier mal formé ({@code offset}, {@code limit}, {@code before}) donne 400 {@code Paramètre
- * invalide.} Jamais d'autre exception, jamais 5xx.
+ * {@code parse_str}) ; un tableau là où un scalaire est attendu ({@code q[]=x}) ou un entier mal
+ * formé ({@code offset}, {@code limit}, {@code before}) donne 400 avec le message exact de Symfony
+ * 8.1 ({@code InputBag::get} et {@code getInt}). Jamais d'autre exception, jamais 5xx.
  */
 public final class QueryParams {
   /** {@code FILTER_VALIDATE_INT} : signe facultatif, {@code 0} ou chiffres sans zéro initial. */
@@ -62,13 +62,12 @@ public final class QueryParams {
    *
    * @param name nom
    * @return dernière valeur envoyée, ou vide si le paramètre est absent
-   * @throws ValidationException {@code Paramètre invalide.} si le paramètre est envoyé en tableau
+   * @throws ValidationException message de Symfony ({@code non-scalar}) si le paramètre est un
+   *     tableau
    */
   public Optional<String> single(String name) {
-    for (String key : raw.keySet()) {
-      if (key.startsWith(name + "[")) {
-        throw invalid();
-      }
+    if (isArray(name)) {
+      throw new ValidationException(DomainMessages.queryNonScalar(name));
     }
     List<String> values = raw.get(name);
     if (values == null || values.isEmpty()) {
@@ -84,12 +83,12 @@ public final class QueryParams {
    * @param name nom
    * @param defaultValue valeur si le paramètre est absent
    * @return entier
-   * @throws ValidationException {@code Paramètre invalide.} si le paramètre est un tableau ou n'est
-   *     pas un entier
+   * @throws ValidationException message de Symfony 8.1 si le paramètre est un tableau ou n'est pas
+   *     un entier
    */
   public long integer(String name, long defaultValue) {
-    Optional<String> value = single(name);
-    return value.isEmpty() ? defaultValue : parseInteger(value.get());
+    Optional<String> value = last(name);
+    return value.isEmpty() ? defaultValue : parseInteger(name, value.get());
   }
 
   /**
@@ -97,22 +96,40 @@ public final class QueryParams {
    *
    * @param name nom
    * @return entier, ou vide si le paramètre est absent
-   * @throws ValidationException {@code Paramètre invalide.} si le paramètre est un tableau ou n'est
-   *     pas un entier
+   * @throws ValidationException message de Symfony 8.1 si le paramètre est un tableau ou n'est pas
+   *     un entier
    */
   public Optional<Long> optionalInteger(String name) {
-    return single(name).map(QueryParams::parseInteger);
+    return last(name).map(text -> parseInteger(name, text));
   }
 
-  private static long parseInteger(String text) {
+  private boolean isArray(String name) {
+    for (String key : raw.keySet()) {
+      if (key.startsWith(name + "[")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Dernière valeur d'un paramètre lu par {@code getInt} : un tableau n'est pas admis. */
+  private Optional<String> last(String name) {
+    if (isArray(name)) {
+      throw new ValidationException(DomainMessages.queryArrayGiven(name));
+    }
+    List<String> values = raw.get(name);
+    return values == null || values.isEmpty() ? Optional.empty() : Optional.of(values.getLast());
+  }
+
+  private static long parseInteger(String name, String text) {
     String trimmed = trimPhp(text);
     if (!INTEGER.matcher(trimmed).matches()) {
-      throw invalid();
+      throw notInt(name);
     }
     try {
       return Long.parseLong(trimmed.startsWith("+") ? trimmed.substring(1) : trimmed);
     } catch (NumberFormatException e) {
-      throw invalid();
+      throw notInt(name);
     }
   }
 
@@ -132,8 +149,8 @@ public final class QueryParams {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0B || c == '\f';
   }
 
-  private static ValidationException invalid() {
-    return new ValidationException(DomainMessages.INVALID_PARAMETER);
+  private static ValidationException notInt(String name) {
+    return new ValidationException(DomainMessages.queryNotInt(name));
   }
 
   /** Égalité de contenu des paramètres. */

@@ -46,9 +46,10 @@ public class CardListingController {
             PathIdConverter.list(id),
             () -> {
               QueryParams params = RequestQuery.of(request);
-              CardFilter filter = CardFilter.parse(params.raw());
+              // ordre de ListController : offset, limit, puis les filtres
               long offset = Math.max(0L, params.integer("offset", 0L));
-              return new CardPageRequest(offset, limit(params), filter);
+              int limit = limit(params);
+              return new CardPageRequest(offset, limit, CardFilter.parse(params.raw()));
             }));
   }
 
@@ -63,12 +64,11 @@ public class CardListingController {
             PathIdConverter.board(id),
             () -> {
               QueryParams params = RequestQuery.of(request);
-              CardFilter filter = CardFilter.parse(params.raw());
-              // le décalage n'a pas d'effet ici (première page de chaque liste), mais un offset
-              // mal formé reste un paramètre invalide
-              params.integer("offset", 0L);
-              int limit = limit(params);
+              // ordre de BoardController::cards : lists, limit, puis les filtres ; offset est
+              // ignoré
               String lists = params.single("lists").orElse("");
+              int limit = limit(params);
+              CardFilter filter = CardFilter.parse(params.raw());
               return new BoardCardsRequest(CardFilter.intList(lists), limit, filter);
             }));
   }

@@ -253,7 +253,7 @@ public class JdbcCardReadModel implements CardReadModelPort {
             "SELECT cm.id, cm.content, cm.created_at, cm.external_author, "
                 + USER_COLUMNS
                 + " FROM comment cm LEFT JOIN `user` u ON u.id = cm.author_id"
-                + " WHERE cm.card_id = ? ORDER BY cm.created_at DESC, cm.id DESC")
+                + " WHERE cm.card_id = ? ORDER BY cm.created_at DESC, cm.id ASC")
         .param(card)
         .query((rs, n) -> {
           String external = rs.getString("external_author");

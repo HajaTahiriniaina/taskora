@@ -51,9 +51,60 @@ public final class DomainMessages {
   // ------------------------------------------------------------------ T2 (listes, cartes)
 
   /**
-   * 400 : paramètre de requête mal formé (tableau là où un scalaire est attendu, entier invalide).
+   * 400 : repli {@code Paramètre invalide.}, réservé au cas sans équivalent Symfony : chaîne de
+   * requête que Tomcat ne sait pas décoder (pourcentage mal formé, UTF-8 invalide), que PHP lirait
+   * sans erreur. Les autres paramètres mal formés portent le message exact de Symfony 8.1 ({@link
+   * #queryNotInt}, {@link #queryNotBool}, {@link #queryArrayGiven}, {@link #queryNonScalar}, {@link
+   * #QUERY_CF_NOT_ARRAY}).
    */
   public static final String INVALID_PARAMETER = "Paramètre invalide.";
+
+  /** 400 : {@code cf} n'est pas un tableau ({@code ParameterBag::all}). */
+  public static final String QUERY_CF_NOT_ARRAY =
+      "Unexpected value for parameter \"cf\": expecting \"array\", got \"string\".";
+
+  /**
+   * 400 {@code InputBag::getInt} : valeur non convertible.
+   *
+   * @param name nom du paramètre
+   * @return message de Symfony
+   */
+  public static String queryNotInt(String name) {
+    return "Input value \"" + name + "\" cannot be converted to \"int\".";
+  }
+
+  /**
+   * 400 {@code InputBag::getBoolean} : valeur non booléenne.
+   *
+   * @param name nom du paramètre
+   * @return message de Symfony
+   */
+  public static String queryNotBool(String name) {
+    return "Input value \"" + name + "\" cannot be converted to \"bool\".";
+  }
+
+  /**
+   * 400 {@code getInt} ou {@code getBoolean} reçoivent un tableau.
+   *
+   * @param name nom du paramètre
+   * @return message de Symfony
+   */
+  public static String queryArrayGiven(String name) {
+    return "Input value \""
+        + name
+        + "\" contains an array, but \"FILTER_REQUIRE_ARRAY\" or \"FILTER_FORCE_ARRAY\" flags were"
+        + " not set.";
+  }
+
+  /**
+   * 400 {@code InputBag::get} reçoit un tableau.
+   *
+   * @param name nom du paramètre
+   * @return message de Symfony
+   */
+  public static String queryNonScalar(String name) {
+    return "Input value \"" + name + "\" contains a non-scalar value.";
+  }
 
   /** 400 : couleur de plus de 20 caractères (E22). */
   public static final String INVALID_COLOR = "Couleur invalide.";

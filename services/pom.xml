@@ -75,11 +75,41 @@
       Toute nouvelle occurrence dans un AUTRE fichier reste signalée. e2 couvre tout son fichier :
       revue manuelle obligatoire de ce fichier à chaque modification (A16).
     -->
-    <sonar.issue.ignore.multicriteria>e1,e2</sonar.issue.ignore.multicriteria>
+        <!--
+      Sonar board-service (B-ADR-14 point 11, revue T2 B3) : faux positifs revus, exclus par règle ET par fichier.
+      b1-b5 java:S2077 : SQL assemblé à partir de fragments constants (CardFilterSql, alias générés cv0, cv1…,
+         noms de colonnes tirés d'une énumération, nombre de marqueurs ?) ; toutes les valeurs sont liées
+         (FilterInjectionIT). b6-b10 java:S2259 : JdbcClient.single() sur COUNT(*) ou LAST_INSERT_ID() (jamais nul),
+         case null d'un switch à motifs. b11 java:S4502 : API sans état, jeton porteur, aucun cookie (comme e1).
+      Toute nouvelle occurrence dans un AUTRE fichier reste signalée.
+    -->
+    <sonar.issue.ignore.multicriteria>e1,e2,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11</sonar.issue.ignore.multicriteria>
     <sonar.issue.ignore.multicriteria.e1.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.e1.ruleKey>
     <sonar.issue.ignore.multicriteria.e1.resourceKey>**/com/taskora/identity/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.e1.resourceKey>
     <sonar.issue.ignore.multicriteria.e2.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.e2.ruleKey>
     <sonar.issue.ignore.multicriteria.e2.resourceKey>**/com/taskora/identity/adapter/out/legacy/JdbcLegacyUserSource.java</sonar.issue.ignore.multicriteria.e2.resourceKey>
+    <sonar.issue.ignore.multicriteria.b1.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.b1.ruleKey>
+    <sonar.issue.ignore.multicriteria.b1.resourceKey>**/com/taskora/board/adapter/out/persistence/JdbcCardEditor.java</sonar.issue.ignore.multicriteria.b1.resourceKey>
+    <sonar.issue.ignore.multicriteria.b2.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.b2.ruleKey>
+    <sonar.issue.ignore.multicriteria.b2.resourceKey>**/com/taskora/board/adapter/out/persistence/JdbcListCommands.java</sonar.issue.ignore.multicriteria.b2.resourceKey>
+    <sonar.issue.ignore.multicriteria.b3.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.b3.ruleKey>
+    <sonar.issue.ignore.multicriteria.b3.resourceKey>**/com/taskora/board/adapter/out/persistence/read/JdbcArchiveTrashReadModel.java</sonar.issue.ignore.multicriteria.b3.resourceKey>
+    <sonar.issue.ignore.multicriteria.b4.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.b4.ruleKey>
+    <sonar.issue.ignore.multicriteria.b4.resourceKey>**/com/taskora/board/adapter/out/persistence/read/JdbcCardSearch.java</sonar.issue.ignore.multicriteria.b4.resourceKey>
+    <sonar.issue.ignore.multicriteria.b5.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.b5.ruleKey>
+    <sonar.issue.ignore.multicriteria.b5.resourceKey>**/com/taskora/board/adapter/out/persistence/read/JdbcCardReadModel.java</sonar.issue.ignore.multicriteria.b5.resourceKey>
+    <sonar.issue.ignore.multicriteria.b6.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.b6.ruleKey>
+    <sonar.issue.ignore.multicriteria.b6.resourceKey>**/com/taskora/board/adapter/out/persistence/JdbcCardCommands.java</sonar.issue.ignore.multicriteria.b6.resourceKey>
+    <sonar.issue.ignore.multicriteria.b7.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.b7.ruleKey>
+    <sonar.issue.ignore.multicriteria.b7.resourceKey>**/com/taskora/board/adapter/out/persistence/read/JdbcArchiveTrashReadModel.java</sonar.issue.ignore.multicriteria.b7.resourceKey>
+    <sonar.issue.ignore.multicriteria.b8.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.b8.ruleKey>
+    <sonar.issue.ignore.multicriteria.b8.resourceKey>**/com/taskora/board/domain/model/PhpJsonEncoder.java</sonar.issue.ignore.multicriteria.b8.resourceKey>
+    <sonar.issue.ignore.multicriteria.b9.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.b9.ruleKey>
+    <sonar.issue.ignore.multicriteria.b9.resourceKey>**/com/taskora/board/adapter/out/persistence/JdbcUnitOfWork.java</sonar.issue.ignore.multicriteria.b9.resourceKey>
+    <sonar.issue.ignore.multicriteria.b10.ruleKey>java:S2259</sonar.issue.ignore.multicriteria.b10.ruleKey>
+    <sonar.issue.ignore.multicriteria.b10.resourceKey>**/com/taskora/board/adapter/out/persistence/JdbcMembershipRepository.java</sonar.issue.ignore.multicriteria.b10.resourceKey>
+    <sonar.issue.ignore.multicriteria.b11.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.b11.ruleKey>
+    <sonar.issue.ignore.multicriteria.b11.resourceKey>**/com/taskora/board/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.b11.resourceKey>
     <!-- Sélection des tests par tag JUnit (le profil compat inverse la sélection) -->
     <test.groups></test.groups>
     <test.excludedGroups>compat</test.excludedGroups>

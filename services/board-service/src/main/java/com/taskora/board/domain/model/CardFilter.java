@@ -102,45 +102,36 @@ public record CardFilter(
    * {@code lists}…) sont ignorés.
    *
    * <p>Règles : {@code q} = trim PHP puis 100 points de code ; booléens ({@code mine}, {@code
-   * noMember}, {@code noLabel}) = {@link #toBoolean(String)} ; {@code members} et {@code labels} =
-   * {@link #intList(String)} limitée à 100 ; {@code status} hors {@code done}/{@code open} → {@code
-   * null} ; {@code due} = éléments de la liste séparée par virgules appartenant à {@link Due} ;
-   * {@code cf[<clé>]=v1,v2} → clé {@code intval} &gt; 0, valeurs non vides (le texte tel quel, sans
-   * trim), 50 au plus, champ sans valeur ignoré.
+   * noMember}, {@code noLabel}) = {@link #toBoolean(String, String)} ; {@code members} et {@code
+   * labels} = {@link #intList(String)} limitée à 100 ; {@code status} hors {@code done}/{@code
+   * open} → {@code null} ; {@code due} = éléments de la liste séparée par virgules appartenant à
+   * {@link Due} ; {@code cf[<clé>]=v1,v2} → clé {@code intval} &gt; 0, valeurs non vides (le texte
+   * tel quel, sans trim), 50 au plus, champ sans valeur ignoré.
    *
    * @param rawParameters paramètres de requête par nom brut (liste vide ou absente = paramètre
    *     absent)
    * @return filtre normalisé
-   * @throws com.taskora.board.domain.exception.ValidationException {@code Paramètre invalide.}
-   *     (QueryInvalid) si {@code q}, {@code mine}, {@code noMember}, {@code members}, {@code
-   *     noLabel}, {@code labels}, {@code status} ou {@code due} est envoyé en tableau ({@code
-   *     q[]=x}, {@code q[a]=x}) ou si {@code cf} est envoyé sans crochets ({@code cf=x}) ; jamais
+   * @throws com.taskora.board.domain.exception.ValidationException (QueryInvalid) avec le message
+   *     exact de Symfony 8.1 si {@code q}, {@code members}, {@code labels}, {@code status} ou
+   *     {@code due} est envoyé en tableau, si {@code mine}, {@code noMember} ou {@code noLabel} est
+   *     un tableau ou n'est pas un booléen, ou si {@code cf} est envoyé sans crochets ; jamais
    *     d'autre exception
    */
   public static CardFilter parse(Map<String, List<String>> rawParameters) {
-    for (String scalar : SCALARS) {
-      for (String key : rawParameters.keySet()) {
-        if (key.startsWith(scalar + "[")) {
-          throw new ValidationException(DomainMessages.INVALID_PARAMETER);
-        }
-      }
-    }
+    // ordre d'évaluation de BoardController::filters : due, status, cf, puis le tableau littéral
+    List<Due> due = due(scalar(rawParameters, "due"));
+    Status status = status(scalar(rawParameters, "status"));
     if (rawParameters.containsKey("cf")) {
-      throw new ValidationException(DomainMessages.INVALID_PARAMETER);
+      throw new ValidationException(DomainMessages.QUERY_CF_NOT_ARRAY);
     }
-    String q = PhpString.truncate(PhpString.trim(last(rawParameters, "q")), MAX_Q_LENGTH);
-    List<Long> members = cap(intList(last(rawParameters, "members")), MAX_IDS);
-    List<Long> labels = cap(intList(last(rawParameters, "labels")), MAX_IDS);
-    return new CardFilter(
-        q,
-        toBoolean(last(rawParameters, "mine")),
-        toBoolean(last(rawParameters, "noMember")),
-        members,
-        toBoolean(last(rawParameters, "noLabel")),
-        labels,
-        status(last(rawParameters, "status")),
-        due(last(rawParameters, "due")),
-        customFields(rawParameters));
+    Map<Long, List<String>> customFields = customFields(rawParameters);
+    String q = PhpString.truncate(PhpString.trim(scalar(rawParameters, "q")), MAX_Q_LENGTH);
+    boolean mine = bool(rawParameters, "mine");
+    boolean noMember = bool(rawParameters, "noMember");
+    List<Long> members = cap(intList(scalar(rawParameters, "members")), MAX_IDS);
+    boolean noLabel = bool(rawParameters, "noLabel");
+    List<Long> labels = cap(intList(scalar(rawParameters, "labels")), MAX_IDS);
+    return new CardFilter(q, mine, noMember, members, noLabel, labels, status, due, customFields);
   }
 
   /**
@@ -176,14 +167,17 @@ public record CardFilter(
   }
 
   /**
-   * {@code InputBag::getBoolean} de Symfony ({@code filter_var(…, FILTER_VALIDATE_BOOL)}) : {@code
-   * 1}, {@code true}, {@code on}, {@code yes} sans distinction de casse, espaces autour ignorés →
-   * vrai ; toute autre valeur (vide, {@code 0}, {@code 2}, {@code abc}) → faux.
+   * {@code InputBag::getBoolean} de Symfony ({@code filter_var(…, FILTER_VALIDATE_BOOL,
+   * FILTER_NULL_ON_FAILURE)}) : {@code 1}, {@code true}, {@code on}, {@code yes} (sans distinction
+   * de casse, espaces autour ignorés) → vrai ; {@code 0}, {@code false}, {@code off}, {@code no} et
+   * la chaîne vide → faux ; toute autre valeur est refusée.
    *
+   * @param name nom du paramètre (pour le message)
    * @param raw valeur brute
    * @return booléen PHP
+   * @throws ValidationException message de Symfony si la valeur n'est pas un booléen
    */
-  public static boolean toBoolean(String raw) {
+  public static boolean toBoolean(String name, String raw) {
     int start = 0;
     int end = raw.length();
     while (start < end && isFilterSpace(raw.charAt(start))) {
@@ -193,10 +187,20 @@ public record CardFilter(
       end--;
     }
     String word = raw.substring(start, end);
-    return "1".equals(word)
+    if ("1".equals(word)
         || "true".equalsIgnoreCase(word)
         || "on".equalsIgnoreCase(word)
-        || "yes".equalsIgnoreCase(word);
+        || "yes".equalsIgnoreCase(word)) {
+      return true;
+    }
+    if (word.isEmpty()
+        || "0".equals(word)
+        || "false".equalsIgnoreCase(word)
+        || "off".equalsIgnoreCase(word)
+        || "no".equalsIgnoreCase(word)) {
+      return false;
+    }
+    throw new ValidationException(DomainMessages.queryNotBool(name));
   }
 
   /**
@@ -251,9 +255,6 @@ public record CardFilter(
         && customFields.isEmpty();
   }
 
-  private static final List<String> SCALARS =
-      List.of("q", "mine", "noMember", "members", "noLabel", "labels", "status", "due");
-
   /** {@code ^#?(\d{1,9})$} (chiffres ASCII seulement). */
   private static final Pattern NUMBER_QUERY = Pattern.compile("#?([0-9]{1,9})");
 
@@ -264,10 +265,31 @@ public record CardFilter(
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0B || c == '\f';
   }
 
-  /** Dernière valeur envoyée, chaîne vide si le paramètre est absent. */
-  private static String last(Map<String, List<String>> parameters, String name) {
+  private static boolean isArray(Map<String, List<String>> parameters, String name) {
+    for (String key : parameters.keySet()) {
+      if (key.startsWith(name + "[")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** {@code InputBag::get} : dernière valeur, chaîne vide si absent ; un tableau est refusé. */
+  private static String scalar(Map<String, List<String>> parameters, String name) {
+    if (isArray(parameters, name)) {
+      throw new ValidationException(DomainMessages.queryNonScalar(name));
+    }
     List<String> values = parameters.get(name);
     return values == null || values.isEmpty() ? "" : values.getLast();
+  }
+
+  /** {@code InputBag::getBoolean} : faux si absent ; un tableau ou un non-booléen est refusé. */
+  private static boolean bool(Map<String, List<String>> parameters, String name) {
+    if (isArray(parameters, name)) {
+      throw new ValidationException(DomainMessages.queryArrayGiven(name));
+    }
+    List<String> values = parameters.get(name);
+    return values != null && !values.isEmpty() && toBoolean(name, values.getLast());
   }
 
   private static <T> List<T> cap(List<T> values, int max) {
