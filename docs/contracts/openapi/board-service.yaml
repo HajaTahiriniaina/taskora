@@ -1446,7 +1446,7 @@ components:
       type: object
       required: [id, name, email, avatarColor]
       properties:
-        id: { type: integer }
+        id: { type: integer, minimum: 1, description: 'compte réel (≥ 1) ; l''acteur externe ou supprimé (id 0) relève de `ExternalOrDeletedActor`, ce qui rend les `oneOf` exclusifs' }
         name: { type: string }
         email: { type: string }
         avatarColor: { type: string }
