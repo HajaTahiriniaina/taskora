@@ -1,7 +1,14 @@
 package com.taskora.board.domain.model;
 
+import com.taskora.board.domain.exception.DomainMessages;
+import com.taskora.board.domain.exception.ValidationException;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -12,11 +19,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * suivie de {@code Z} ou {@code ±HH:MM} (sans zone : UTC) → instant. Toute autre valeur → {@link
  * com.taskora.board.domain.exception.ValidationException} {@code Date invalide.}
  *
- * <p>Squelette (BackTesteur) : corps à écrire par BackCodeur.
- *
  * @param instant instant demandé, ou {@code null} pour retirer l'échéance
  */
 public record DueDateInput(@Nullable Instant instant) {
+  private static final Pattern ISO =
+      Pattern.compile(
+          "([0-9]{4})-([0-9]{2})-([0-9]{2})"
+              + "(?:T([0-9]{2}):([0-9]{2})(?::([0-9]{2})(?:\\.[0-9]+)?)?"
+              + "(Z|[+-][0-9]{2}:[0-9]{2})?)?");
 
   /**
    * Analyse la valeur JSON décodée.
@@ -26,7 +36,39 @@ public record DueDateInput(@Nullable Instant instant) {
    * @throws com.taskora.board.domain.exception.ValidationException {@code Date invalide.}
    */
   public static DueDateInput parse(@Nullable Object raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (PhpValues.isFalsy(raw)) {
+      return new DueDateInput(null);
+    }
+    if (!(raw instanceof String text)) {
+      throw invalid();
+    }
+    Matcher m = ISO.matcher(text);
+    if (!m.matches()) {
+      throw invalid();
+    }
+    String zone = m.group(7);
+    if (m.group(4) == null && text.length() != 10) {
+      throw invalid();
+    }
+    try {
+      LocalDateTime wall =
+          LocalDateTime.of(
+              number(m, 1), number(m, 2), number(m, 3), number(m, 4), number(m, 5), number(m, 6));
+      ZoneOffset offset = zone == null ? ZoneOffset.UTC : ZoneOffset.of(zone);
+      return new DueDateInput(wall.toInstant(offset));
+    } catch (DateTimeException e) {
+      throw invalid();
+    }
+  }
+
+  /** Groupe numérique de l'expression, 0 s'il est absent (heure, minute, seconde). */
+  private static int number(Matcher m, int group) {
+    String digits = m.group(group);
+    return digits == null ? 0 : Integer.parseInt(digits);
+  }
+
+  private static ValidationException invalid() {
+    return new ValidationException(DomainMessages.INVALID_DATE);
   }
 
   /**
@@ -35,7 +77,7 @@ public record DueDateInput(@Nullable Instant instant) {
    * @return vrai pour une valeur « falsy »
    */
   public boolean isRemoval() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return instant == null;
   }
 
   /**
@@ -46,6 +88,10 @@ public record DueDateInput(@Nullable Instant instant) {
    * @throws IllegalStateException pour un retrait
    */
   public LocalDateTime utcWall() {
-    throw new UnsupportedOperationException("BackCodeur");
+    Instant value = instant;
+    if (value == null) {
+      throw new IllegalStateException("retrait d'échéance : aucune valeur à écrire");
+    }
+    return LocalDateTime.ofInstant(value.truncatedTo(ChronoUnit.SECONDS), ZoneOffset.UTC);
   }
 }

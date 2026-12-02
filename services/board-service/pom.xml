@@ -136,6 +136,12 @@
       <artifactId>jsoup</artifactId>
       <version>1.24.1</version>
     </dependency>
+    <!-- Politique de nettoyage HTML app.rich_text (B-ADR-7 points 1 et 6) : confinée à adapter.out.html -->
+    <dependency>
+      <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+      <artifactId>owasp-java-html-sanitizer</artifactId>
+      <version>20261110.1</version>
+    </dependency>
     <!-- Paire de test chiffrée comme Lexik (TokenVectors) : jamais de clé privée dans le code livré -->
     <dependency>
       <groupId>org.bouncycastle</groupId>
