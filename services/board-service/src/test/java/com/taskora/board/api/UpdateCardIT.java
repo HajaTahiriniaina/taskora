@@ -16,8 +16,6 @@ import io.restassured.response.Response;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -229,19 +227,39 @@ class UpdateCardIT extends T2ApiTestBase {
     });
   }
 
+  /**
+   * Clause SET (en minuscules) d'un {@code UPDATE <schéma>.card SET … WHERE …} ; {@code null} pour
+   * toute autre instruction.
+   */
+  private static String setClauseOfCardUpdate(String sql) {
+    String text = sql.strip().toLowerCase(java.util.Locale.ROOT);
+    if (!text.startsWith("update ")) {
+      return null;
+    }
+    int set = text.indexOf(" set ");
+    int where = text.indexOf(" where ", set + 1);
+    if (set < 0 || where < 0) {
+      return null;
+    }
+    String table =
+        text.substring("update ".length(), set).strip().replace("`", "").replace("\"", "");
+    if (!table.endsWith("card") || table.contains(" ")) {
+      return null;
+    }
+    return text.substring(set + " set ".length(), where).strip();
+  }
+
   @Test
   @DisplayName(
       "SC-CARD-005 — UPDATE partiel : seule la colonne title est écrite quand seul le titre change (B-ADR-1)")
   void partialUpdateWritesOnlyTheChangedColumns() {
     SqlCounter.reset();
     assertStatus(patch(body("title", "Un autre titre")), 200);
-    Pattern update =
-        Pattern.compile("(?is)^\\s*update\\s+[^\\s]*card[`\"]?\\s+set\\s+(.*?)\\s+where\\b");
     List<String> setClauses = new ArrayList<>();
     for (String sql : SqlCounter.statements()) {
-      Matcher m = update.matcher(sql);
-      if (m.find()) {
-        setClauses.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+      String clause = setClauseOfCardUpdate(sql);
+      if (clause != null) {
+        setClauses.add(clause);
       }
     }
     assertThat(setClauses).as("un UPDATE de card").hasSize(1);

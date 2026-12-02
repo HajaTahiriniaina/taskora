@@ -30,8 +30,9 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * que des requêtes <b>de board-service</b>. Pour les requêtes envoyées à Symfony, le test exige des
  * numéros distincts parmi les créations réussies, sans trou autre que ceux que ses propres échecs
  * expliquent (aucun trou s'il n'y a eu aucun échec), {@code card_seq} égal au plus grand numéro
- * (sonde : la création suivante par board-service reçoit le numéro suivant) et V3 ; il <b>compte et
- * journalise</b> (sortie standard) les 500 de Symfony au lieu d'échouer.
+ * (exigé seulement après une création-sonde par board-service, B-ADR-14 points 12 et 13 : Symfony
+ * seul ne le garantit pas) et V3 ; il <b>compte et journalise</b> (sortie standard) les 500 de
+ * Symfony au lieu d'échouer.
  *
  * <p>Joué seulement avec {@code -Dcompat.t2.enabled=true} (demande CI B8, passes 1 à 3).
  */
@@ -102,9 +103,12 @@ class CardNumberingCompatTest {
   /**
    * Numéros des créations réussies (tous amonts) : distincts ; compris entre {@code first} et le
    * plus grand ; les trous ne dépassent pas le nombre d'échecs de Symfony ({@code
-   * symfonyFailures}), donc aucun trou sans échec. Sonde ensuite {@code card_seq} : la création
-   * suivante, par board-service, reçoit le plus grand numéro + 1 (à {@code symfonyFailures} près de
-   * numéros brûlés par des échecs).
+   * symfonyFailures}), donc aucun trou sans échec. Puis une création-sonde par board-service : elle
+   * reçoit un numéro supérieur au plus grand (B-ADR-14 point 13 : board-service répare {@code
+   * card_seq} = {@code GREATEST(card_seq, MAX(number)) + 1}), à {@code symfonyFailures} près de
+   * numéros brûlés par des échecs ; après la sonde, {@code card_seq} est égal au plus grand numéro
+   * du tableau et V3 vaut 0. Rien n'est exigé de {@code card_seq} avant la sonde : Symfony seul ne
+   * le garantit pas (B-ADR-14 points 12 et 13).
    */
   private static void assertNumbering(
       List<Outcome> results, int first, int symfonyFailures, int board, int list) {
@@ -125,10 +129,18 @@ class CardNumberingCompatTest {
           .containsExactlyElementsOf(IntStream.rangeClosed(first, max).boxed().toList());
       assertThat(numbers.getFirst()).isEqualTo(first);
     }
+    java.util.Map<String, Long> verifyBefore = T2Compat.verifyCounters();
     int probe = T2Compat.createCard(BOARD, alice, list, "Sonde card_seq").get("number").asInt();
     assertThat(probe)
-        .as("card_seq = plus grand numéro (%d) : la carte suivante est la %d", max, max + 1)
+        .as("la sonde de board-service dépasse le plus grand numéro (%d)", max)
         .isBetween(max + 1, max + 1 + symfonyFailures);
+    // card_seq est rattrapé par la sonde (= plus grand numéro) : la création suivante est exacte.
+    int next = T2Compat.createCard(BOARD, alice, list, "Sonde 2").get("number").asInt();
+    assertThat(next)
+        .as("après la sonde, card_seq = plus grand numéro (%d)", probe)
+        .isEqualTo(probe + 1);
+    // V3 : la sonde ne fait monter aucun compteur V3 du contrôle verify (global, s'il est fourni).
+    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
     T2Compat.assertInvariants(BOARD, alice, board, false); // V3 : numéros distincts
   }
 
@@ -147,7 +159,7 @@ class CardNumberingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-CARD-002 (B-ADR-14 point 12) — 50 créations parallèles par Symfony seul : numéros distincts et consécutifs parmi les créations réussies, card_seq = plus grand numéro, V3 ; ses 500 (interblocages) sont comptés et journalisés, pas exigés à 0")
+      "SC-CARD-002 (B-ADR-14 point 12) — 50 créations parallèles par Symfony seul : numéros distincts et consécutifs parmi les créations réussies, puis après une création-sonde de board-service card_seq = plus grand numéro et V3 ; ses 500 (interblocages) sont comptés et journalisés, pas exigés à 0")
   void fiftyParallelCreationsOnSymfony() {
     int board = T2Compat.createBoard(SYMFONY, alice, "Numéros Symfony");
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
@@ -163,7 +175,7 @@ class CardNumberingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-CARD-032 (B-ADR-14 point 12) — 50 créations parallèles, 25 par board-service et 25 par Symfony sur la même base : 0 × 500 pour board-service ; numéros distincts et consécutifs parmi les créations réussies, card_seq = plus grand numéro, V3 ; les 500 de Symfony sont journalisés")
+      "SC-CARD-032 (B-ADR-14 point 12) — 50 créations parallèles, 25 par board-service et 25 par Symfony sur la même base : 0 × 500 pour board-service ; numéros distincts et consécutifs parmi les créations réussies, puis après une création-sonde de board-service card_seq = plus grand numéro et V3 ; les 500 de Symfony sont journalisés")
   void fiftyParallelCreationsOnBothBackends() {
     int board = T2Compat.createBoard(SYMFONY, alice, "Numéros mêlés");
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
@@ -178,8 +190,9 @@ class CardNumberingCompatTest {
     // V1 (positions) n'est pas exigé : Symfony ne verrouille pas les listes (B-ADR-14 point 12).
     T2Compat.assertInvariants(BOARD, alice, board, false);
     T2Compat.assertInvariants(SYMFONY, alice, board, false);
-    // Chaque backend voit les cartes de l'autre : même nombre (créations réussies + la sonde).
-    long created = results.stream().filter(o -> o.status() == 201).count() + 1;
+    // Chaque backend voit les cartes de l'autre : même nombre (créations réussies + les deux
+    // sondes).
+    long created = results.stream().filter(o -> o.status() == 201).count() + 2;
     assertThat(T2Compat.getBoard(BOARD, alice, board).get("cardCount").asInt())
         .isBetween((int) created, (int) created + failures);
     assertThat(T2Compat.getBoard(SYMFONY, alice, board).get("cardCount").asInt())

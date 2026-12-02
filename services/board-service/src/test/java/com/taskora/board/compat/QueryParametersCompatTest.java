@@ -86,7 +86,8 @@ class QueryParametersCompatTest {
    * Non précisées par le miroir : PHP convertit {@code ["a" => "b"]} en {@code "Array"}
    * (avertissement non fatal en production).
    */
-  private static final List<String> NESTED_CF = List.of("cf%5B1%5D%5Ba%5D=b", "cf%5B1%5D%5B%5D=b");
+  private static final List<String> NESTED_CF =
+      List.of("cf%5B1%5D%5Ba%5D=b", "cf%5B1%5D%5B%5D=b", "cf%5B1%5D%5Ba%5D%5Bz%5D=b");
 
   static Account alice;
   static int board;
@@ -198,7 +199,7 @@ class QueryParametersCompatTest {
 
   @Test
   @DisplayName(
-      "SC-CARD-040 — cf[1][a]=b et cf[1][]=b (tableau imbriqué) : mêmes réponses des deux côtés (pas de 5xx de board-service)")
+      "SC-CARD-040 — cf[1][a]=b, cf[1][]=b et cf[1][a][z]=b (tableau imbriqué) : mêmes réponses des deux côtés (pas de 5xx de board-service)")
   void nestedCustomFieldValuesSameOnBothUpstreams() {
     for (String raw : NESTED_CF) {
       for (String path : routes(raw)) {

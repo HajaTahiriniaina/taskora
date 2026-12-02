@@ -752,6 +752,25 @@ class CardFilterIT extends T2ApiTestBase {
     assertThat(LotCReads.itemIds(json(r))).containsExactly(3010, 3011, 3014, 3027);
   }
 
+  @ParameterizedTest(name = "[{index}] {0}")
+  @ValueSource(
+      strings = {"cf%5B2301%5D%5Ba%5D=b", "cf%5B2301%5D%5B%5D=b", "cf%5B2301%5D%5Ba%5D%5Bz%5D=b"})
+  @DisplayName(
+      "SC-CARD-040 (B7, B-ADR-14 point 14) — cf imbriqué sur un champ existant (cf[2301][a]=b, cf[2301][]=b, cf[2301][a][z]=b) : 200, comme Symfony (le tableau devient la chaîne « Array », valeur de filtre sans correspondance) : total 0 et aucune carte, route liste et route groupée")
+  void nestedCustomFieldValueBehavesLikeSymfony(String raw) {
+    Response list = get(owner(), Paths.listCards(LIST) + "?" + raw);
+    assertStatus(list, 200);
+    assertThat(json(list).get("total").asInt()).as("total de la liste").isZero();
+    assertThat(LotCReads.itemIds(json(list))).as("aucune carte").isEmpty();
+
+    Response grouped =
+        get(owner(), Paths.boardCards(T2Fixture.BOARD) + "?lists=" + LIST + "&" + raw);
+    assertStatus(grouped, 200);
+    JsonNode page = json(grouped).get(String.valueOf(LIST));
+    assertThat(page.get("total").asInt()).as("total de la route groupée").isZero();
+    assertThat(LotCReads.itemIds(page)).as("aucune carte (groupée)").isEmpty();
+  }
+
   @Test
   @DisplayName(
       "SC-CARD-040 — les filtres ne modifient aucune donnée (aucune écriture, aucun message d'outbox)")

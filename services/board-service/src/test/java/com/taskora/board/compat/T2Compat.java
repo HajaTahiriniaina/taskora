@@ -271,9 +271,10 @@ final class T2Compat {
 
   /**
    * Crée deux jumeaux (un tableau par amont, mêmes membres) puis rejoue {@code script} sur chacun ;
-   * les statuts et les corps normalisés doivent être identiques étape par étape.
+   * les statuts et les corps normalisés doivent être identiques étape par étape. Rend le nombre
+   * d'étapes comparées.
    */
-  static void twin(String title, Account owner, Account member, Script script) {
+  static int twin(String title, Account owner, Account member, Script script) {
     Recorder onSymfony = new Recorder();
     Recorder onBoard = new Recorder();
     for (String base : new String[] {SYMFONY, BOARD}) {
@@ -292,6 +293,7 @@ final class T2Compat {
           .isEqualTo(s.status());
       assertThat(b.body()).as("%s : corps", s.label()).isEqualTo(s.body());
     }
+    return onSymfony.steps.size();
   }
 
   // ------------------------------------------------------------------ concurrence (sans sleep)
@@ -367,13 +369,35 @@ final class T2Compat {
   private static final Pattern VERIFY_COUNTER =
       Pattern.compile("^(V[1-8][\\w.]*)=(\\d+)$", Pattern.MULTILINE);
 
+  /** Compteurs de la dernière exécution de verify de cette JVM (référence du code de sortie 2). */
+  private static final java.util.concurrent.atomic.AtomicReference<Map<String, Long>> LAST_VERIFY =
+      new java.util.concurrent.atomic.AtomicReference<>(Map.of());
+
+  private static boolean isPositionCounter(String key) {
+    return key.startsWith("V1") || key.startsWith("V2");
+  }
+
+  private static void assertNoRiseOutsidePositions(
+      Map<String, Long> before, Map<String, Long> after, String output) {
+    for (Map.Entry<String, Long> e : after.entrySet()) {
+      if (!isPositionCounter(e.getKey()) && before.containsKey(e.getKey())) {
+        assertThat(e.getValue())
+            .as(
+                "verify (code 2) : %s ne doit pas monter (avant %d, après %d) ; seuls V1/V2 le"
+                    + " peuvent : %s",
+                e.getKey(), before.get(e.getKey()), e.getValue(), output)
+            .isLessThanOrEqualTo(before.get(e.getKey()));
+      }
+    }
+  }
+
   /**
    * Compteurs de {@code --board.verify=check} (commande de {@code -Dcompat.board.verify.command=…},
    * fournie par la CI) ; vide si la commande n'est pas fournie. Le code de sortie 1 (erreur
-   * technique) échoue ; 0 et 2 sont acceptés : le code 2 signale aussi une hausse de V1 par rapport
-   * à l'état initial, que les écritures de Symfony sans verrou provoquent légitimement (B-ADR-14
-   * point 12). Ce sont les compteurs qui sont comparés, par {@link
-   * #assertNoNewViolationsExceptPositions}.
+   * technique) échoue ; 0 et 2 sont acceptés : le code 2 n'est accepté que si les compteurs en
+   * hausse (par rapport à l'exécution précédente) sont V1 ou V2, que les écritures de Symfony sans
+   * verrou provoquent légitimement (B-ADR-14 points 12 et 15) ; V3 à V8 en hausse échouent. Ce sont
+   * les compteurs qui sont comparés, par {@link #assertNoNewViolationsExceptPositions}.
    */
   static Map<String, Long> verifyCounters() {
     String command = System.getProperty("compat.board.verify.command");
@@ -384,7 +408,8 @@ final class T2Compat {
       Process p =
           new ProcessBuilder(command.trim().split("\\s+")).redirectErrorStream(true).start();
       String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-      assertThat(p.waitFor())
+      int exit = p.waitFor();
+      assertThat(exit)
           .as("verify (0 ou 2 attendu, pas d'erreur technique) : %s", output)
           .isIn(0, 2);
       Map<String, Long> counters = new TreeMap<>();
@@ -395,6 +420,12 @@ final class T2Compat {
       assertThat(counters)
           .as("verify : la sortie porte les compteurs V1 à V8 : %s", output)
           .isNotEmpty();
+      if (exit == 2) {
+        // M2, B-ADR-14 point 15 : le code 2 n'est toléré que si les compteurs en hausse sont V1 ou
+        // V2 (positions écrites par Symfony sans verrou) ; V3 à V8 ne doivent pas monter.
+        assertNoRiseOutsidePositions(LAST_VERIFY.get(), counters, output);
+      }
+      LAST_VERIFY.set(counters);
       return counters;
     } catch (IOException e) {
       throw new java.io.UncheckedIOException(e);
@@ -405,17 +436,14 @@ final class T2Compat {
   }
 
   /**
-   * V3, V4, V5 et V7 ne doivent pas augmenter entre {@code before} et {@code after} ; V1 (positions
-   * en doublon écrites par Symfony sans verrou) et les autres compteurs ne sont pas comparés.
+   * V3 à V8 ne doivent pas augmenter entre {@code before} et {@code after} (B-ADR-14 point 15) ; V1
+   * et V2 (positions écrites par Symfony sans verrou) ne sont pas comparés.
    */
   static void assertNoNewViolationsExceptPositions(
       Map<String, Long> before, Map<String, Long> after) {
     for (Map.Entry<String, Long> e : after.entrySet()) {
       String key = e.getKey();
-      if (key.startsWith("V3")
-          || key.startsWith("V4")
-          || key.startsWith("V5")
-          || key.startsWith("V7")) {
+      if (!isPositionCounter(key)) {
         assertThat(e.getValue())
             .as(
                 "verify %s : après (%d) ne dépasse pas avant (%d)",

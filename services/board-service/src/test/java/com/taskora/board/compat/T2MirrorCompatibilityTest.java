@@ -229,62 +229,76 @@ class T2MirrorCompatibilityTest {
   @DisplayName(
       "SC-LIST-001 / 002 / 003 / 011, SC-ARCHIVE-003 / 004, SC-TRASH-002 / 003 — listes : création (position max + 1), titre, couleur, réordonnancement (E29), archivage répété (E7), restauration, corbeille ; jumeaux identiques")
   void listWrites() {
-    T2Compat.twin(
-        "Jumeau listes",
-        alice,
-        bob,
-        (s, r) -> {
-          List<Integer> l = s.lists();
-          String b = "/api/boards/" + s.board();
-          r.record("créer", post(s, alice, b + "/lists", MIRROR_BODIES.getFirst()));
-          r.record("créer (trim)", post(s, bob, b + "/lists", MIRROR_BODIES.get(1)));
-          r.record("créer sans titre", post(s, alice, b + "/lists", MIRROR_BODIES.get(2)));
-          r.record("créer sans corps utile", post(s, alice, b + "/lists", MIRROR_BODIES.get(3)));
-          r.record("créer JSON invalide", post(s, alice, b + "/lists", "pas du json"));
-          r.record("tableau", get(s, alice, b));
-          r.record("renommer", patch(s, alice, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(4)));
-          r.record("couleur", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(5)));
-          r.record(
-              "couleur effacée", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(6)));
-          r.record("rien", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(3)));
-          r.record("titre vide", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(2)));
-          r.record(
-              "réordonner",
-              post(
-                  s, alice, b + "/lists/reorder", ids(l.get(3), l.get(2), l.get(1), l.getFirst())));
-          r.record("tableau réordonné", get(s, alice, b));
-          r.record(
-              "réordonner première occurrence (E29)",
-              post(s, bob, b + "/lists/reorder", ids(l.get(1), l.get(1), l.get(2))));
-          r.record("tableau", get(s, alice, b));
-          r.record("réordonner sans ids", post(s, alice, b + "/lists/reorder", "{}"));
-          r.record(
-              "réordonner ids inconnus",
-              post(s, alice, b + "/lists/reorder", ids(99_999_999, l.getFirst())));
-          r.record("tableau", get(s, alice, b));
-          r.record("archiver", post(s, alice, "/api/lists/" + l.get(1) + "/archive", null));
-          r.record(
-              "archiver encore (E7)", post(s, alice, "/api/lists/" + l.get(1) + "/archive", null));
-          r.record("listes archivées", get(s, bob, b + "/archived-lists"));
-          r.record("cartes d'une liste archivée", get(s, bob, "/api/lists/" + l.get(1) + "/cards"));
-          r.record("restaurer", post(s, bob, "/api/lists/" + l.get(1) + "/restore", null));
-          r.record("restaurer encore", post(s, bob, "/api/lists/" + l.get(1) + "/restore", null));
-          r.record("tableau", get(s, alice, b));
-          r.record("corbeille", delete(s, bob, "/api/lists/" + l.get(2)));
-          r.record("corbeille encore", delete(s, bob, "/api/lists/" + l.get(2)));
-          r.record("liste dans la corbeille", get(s, alice, "/api/lists/" + l.get(2) + "/cards"));
-          r.record(
-              "renommer dans la corbeille",
-              patch(s, alice, "/api/lists/" + l.get(2), MIRROR_BODIES.get(4)));
-          r.record("corbeille du tableau", get(s, alice, b + "/trash"));
-          r.record(
-              "restaurer de la corbeille",
-              post(s, alice, "/api/trash/lists/" + l.get(2) + "/restore", null));
-          r.record(
-              "restaurer encore de la corbeille",
-              post(s, alice, "/api/trash/lists/" + l.get(2) + "/restore", null));
-          r.record("tableau", get(s, alice, b));
-        });
+    int compared =
+        T2Compat.twin(
+            "Jumeau listes",
+            alice,
+            bob,
+            (s, r) -> {
+              List<Integer> l = s.lists();
+              String b = "/api/boards/" + s.board();
+              r.record("créer", post(s, alice, b + "/lists", MIRROR_BODIES.getFirst()));
+              r.record("créer (trim)", post(s, bob, b + "/lists", MIRROR_BODIES.get(1)));
+              r.record("créer sans titre", post(s, alice, b + "/lists", MIRROR_BODIES.get(2)));
+              r.record(
+                  "créer sans corps utile", post(s, alice, b + "/lists", MIRROR_BODIES.get(3)));
+              r.record("créer JSON invalide", post(s, alice, b + "/lists", "pas du json"));
+              r.record("tableau", get(s, alice, b));
+              r.record(
+                  "renommer", patch(s, alice, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(4)));
+              r.record(
+                  "couleur", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(5)));
+              r.record(
+                  "couleur effacée",
+                  patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(6)));
+              r.record("rien", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(3)));
+              r.record(
+                  "titre vide", patch(s, bob, "/api/lists/" + l.getFirst(), MIRROR_BODIES.get(2)));
+              r.record(
+                  "réordonner",
+                  post(
+                      s,
+                      alice,
+                      b + "/lists/reorder",
+                      ids(l.get(3), l.get(2), l.get(1), l.getFirst())));
+              r.record("tableau réordonné", get(s, alice, b));
+              r.record(
+                  "réordonner première occurrence (E29)",
+                  post(s, bob, b + "/lists/reorder", ids(l.get(1), l.get(1), l.get(2))));
+              r.record("tableau", get(s, alice, b));
+              r.record("réordonner sans ids", post(s, alice, b + "/lists/reorder", "{}"));
+              r.record(
+                  "réordonner ids inconnus",
+                  post(s, alice, b + "/lists/reorder", ids(99_999_999, l.getFirst())));
+              r.record("tableau", get(s, alice, b));
+              r.record("archiver", post(s, alice, "/api/lists/" + l.get(1) + "/archive", null));
+              r.record(
+                  "archiver encore (E7)",
+                  post(s, alice, "/api/lists/" + l.get(1) + "/archive", null));
+              r.record("listes archivées", get(s, bob, b + "/archived-lists"));
+              r.record(
+                  "cartes d'une liste archivée", get(s, bob, "/api/lists/" + l.get(1) + "/cards"));
+              r.record("restaurer", post(s, bob, "/api/lists/" + l.get(1) + "/restore", null));
+              r.record(
+                  "restaurer encore", post(s, bob, "/api/lists/" + l.get(1) + "/restore", null));
+              r.record("tableau", get(s, alice, b));
+              r.record("corbeille", delete(s, bob, "/api/lists/" + l.get(2)));
+              r.record("corbeille encore", delete(s, bob, "/api/lists/" + l.get(2)));
+              r.record(
+                  "liste dans la corbeille", get(s, alice, "/api/lists/" + l.get(2) + "/cards"));
+              r.record(
+                  "renommer dans la corbeille",
+                  patch(s, alice, "/api/lists/" + l.get(2), MIRROR_BODIES.get(4)));
+              r.record("corbeille du tableau", get(s, alice, b + "/trash"));
+              r.record(
+                  "restaurer de la corbeille",
+                  post(s, alice, "/api/trash/lists/" + l.get(2) + "/restore", null));
+              r.record(
+                  "restaurer encore de la corbeille",
+                  post(s, alice, "/api/trash/lists/" + l.get(2) + "/restore", null));
+              r.record("tableau", get(s, alice, b));
+            });
+    assertThat(compared).as("étapes de listes comparées entre les jumeaux").isGreaterThan(20);
   }
 
   @Test
