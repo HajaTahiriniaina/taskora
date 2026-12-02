@@ -82,7 +82,9 @@ public final class T2Fixture {
   /** Dans la corbeille au même instant que {@link #LIST_TRASHED} (tri de la corbeille). */
   public static final int LIST_TRASHED_2 = 2208;
 
-  /** Listes ouvertes : positions 0 à 3. Toutes les listes : 0 à 7 (création = 8, restauration = 4). */
+  /**
+   * Listes ouvertes : positions 0 à 3. Toutes les listes : 0 à 7 (création = 8, restauration = 4).
+   */
   public static final List<Integer> OPEN_LISTS =
       List.of(LIST_TODO, LIST_FILTERS, LIST_EMPTY, LIST_BIG);
 
@@ -103,8 +105,8 @@ public final class T2Fixture {
   // ------------------------------------------------------------------ cartes de la liste LIST_TODO
 
   /**
-   * Carte riche : description HTML, assignée à Carla, étiquette Urgent, couverture image (5001),
-   * 4 pièces jointes, 3 commentaires, checklist 4/2, 12 entrées d'historique.
+   * Carte riche : description HTML, assignée à Carla, étiquette Urgent, couverture image (5001), 4
+   * pièces jointes, 3 commentaires, checklist 4/2, 12 entrées d'historique.
    */
   public static final int CARD_DETAIL = 3001;
 
@@ -145,7 +147,8 @@ public final class T2Fixture {
   /** Carte supprimée avant sa liste (−1, deleted_by NULL). */
   public static final int CARD_TRASHED_BEFORE_LIST = 3323;
 
-  // ------------------------------------------------------------------ cartes de filtres (LIST_FILTERS)
+  // ------------------------------------------------------------------ cartes de filtres
+  // (LIST_FILTERS)
 
   /** Titre « Paiement facture » (q=paiement : titre). */
   public static final int F_TITLE_PAIEMENT = 3010;
@@ -162,7 +165,9 @@ public final class T2Fixture {
   /** Valeur de champ « paiement-v2 » (q=paiement : valeur JSON) ; assignées Carla et Marc. */
   public static final int F_FIELD_VALUE = 3014;
 
-  /** Assignée à Alice, Client acme, Bloquant true, échéance 2026-11-27 18:00:00 (jour), Urgent+Bug. */
+  /**
+   * Assignée à Alice, Client acme, Bloquant true, échéance 2026-11-27 18:00:00 (jour), Urgent+Bug.
+   */
   public static final int F_ACME_BLOCKING = 3015;
 
   /** Client globex, Bloquant true, achevée. */
@@ -281,7 +286,8 @@ public final class T2Fixture {
       List.of(7010, 7012, 7011, 7007, 7006, 7005, 7004, 7003, 7002, 7001, 7009, 7008);
 
   /** Cinq entrées à la même seconde (2026-11-21 09:00:00), ids croissants. */
-  public static final List<Integer> DETAIL_ACTIVITY_SAME_SECOND = List.of(7005, 7006, 7007, 7011, 7012);
+  public static final List<Integer> DETAIL_ACTIVITY_SAME_SECOND =
+      List.of(7005, 7006, 7007, 7011, 7012);
 
   /** Acteur externe « Trello » (actor_id NULL). */
   public static final int ACTIVITY_EXTERNAL = 7008;
@@ -359,19 +365,19 @@ public final class T2Fixture {
   // ------------------------------------------------------------------ échéances relatives (E31)
 
   /**
-   * Heure murale UTC écrite dans {@code card.due_date} pour un instant (E31 : UTC, comme le front et
-   * Symfony).
+   * Heure murale UTC écrite dans {@code card.due_date} pour un instant (E31 : UTC, comme le front
+   * et Symfony).
    */
   public static LocalDateTime dueWall(Instant instant) {
     return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
   }
 
   /**
-   * Catégories de filtre {@code due} auxquelles une carte répond à l'instant {@code now}
-   * (contrat, paramètre FilterDue, maintenant en UTC) : {@code none} (sans échéance), {@code
-   * overdue} (échéance &lt; now et non achevée), {@code day} / {@code week} / {@code month}
-   * (now ≤ échéance &lt; now + 1 / 7 / 30 jours, achevée ou non). Les catégories sont cumulatives
-   * (une carte « dans 2 h » répond à day, week et month).
+   * Catégories de filtre {@code due} auxquelles une carte répond à l'instant {@code now} (contrat,
+   * paramètre FilterDue, maintenant en UTC) : {@code none} (sans échéance), {@code overdue}
+   * (échéance &lt; now et non achevée), {@code day} / {@code week} / {@code month} (now ≤ échéance
+   * &lt; now + 1 / 7 / 30 jours, achevée ou non). Les catégories sont cumulatives (une carte « dans
+   * 2 h » répond à day, week et month).
    *
    * @param dueWallUtc valeur de {@code due_date} (heure murale UTC) ou {@code null}
    * @param completed carte achevée
@@ -402,8 +408,9 @@ public final class T2Fixture {
   }
 
   /**
-   * Fixe l'échéance d'une carte à {@code now + offset} (heure murale UTC) : pour rejouer les filtres
-   * relatifs avec une autre horloge ou des bornes précises sans dépendre des dates statiques.
+   * Fixe l'échéance d'une carte à {@code now + offset} (heure murale UTC) : pour rejouer les
+   * filtres relatifs avec une autre horloge ou des bornes précises sans dépendre des dates
+   * statiques.
    *
    * @param cardId carte
    * @param now horloge des tests (par exemple {@code CLOCK.instant()})

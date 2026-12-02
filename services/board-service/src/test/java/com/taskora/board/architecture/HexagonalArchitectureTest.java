@@ -180,20 +180,23 @@ class HexagonalArchitectureTest {
                   + " adapter.out.html");
 
   @ArchTest
-  static final ArchRule noJsoupInMain =
+  static final ArchRule jsoupConfined =
       noClasses()
+          .that()
+          .resideOutsideOfPackage(ROOT + ".adapter.out.html..")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("org.jsoup..")
           .as(
-              "B-ADR-14 / B-ADR-7 — jsoup sert aux tests (comparaison d'arbres), jamais à src/main");
+              "B-ADR-7 point 6 — org.jsoup (analyse HTML5 du nettoyage) seulement dans"
+                  + " adapter.out.html");
 
   @Test
-  @DisplayName("B-ADR-14 — aucun import org.jsoup dans src/main (sources)")
-  void jsoupNotImportedInMainSources() throws IOException {
+  @DisplayName("B-ADR-7 point 6 — import org.jsoup seulement sous adapter/out/html (sources)")
+  void jsoupImportedOnlyInHtmlAdapterSources() throws IOException {
     assertThat(mainSourcesImporting("org.jsoup"))
-        .as("fichiers de src/main important jsoup")
-        .isEmpty();
+        .as("fichiers important org.jsoup hors adapter/out/html")
+        .allMatch(p -> p.toString().replace('\\', '/').contains("/adapter/out/html/"));
   }
 
   @Test
@@ -202,16 +205,6 @@ class HexagonalArchitectureTest {
     assertThat(mainSourcesImporting("org.owasp.html"))
         .as("fichiers important org.owasp.html hors adapter/out/html")
         .allMatch(p -> p.toString().replace('\\', '/').contains("/adapter/out/html/"));
-  }
-
-  @Test
-  @DisplayName("B-ADR-7 — jsoup est une dépendance de portée test dans le pom de board-service")
-  void jsoupIsTestScopedInPom() throws IOException {
-    String pom = Files.readString(Path.of("pom.xml"));
-    int at = pom.indexOf("<artifactId>jsoup</artifactId>");
-    assertThat(at).as("jsoup déclaré dans le pom").isPositive();
-    int end = pom.indexOf("</dependency>", at);
-    assertThat(pom.substring(at, end)).contains("<scope>test</scope>");
   }
 
   private static List<Path> mainSourcesImporting(String packagePrefix) throws IOException {

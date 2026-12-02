@@ -10,9 +10,9 @@ import java.util.Map;
 /**
  * Appels REST Assured des routes de la tranche T2. Chaque réponse passe par le filtre {@code
  * OpenApiValidationFilter} de {@link ApiTestBase#api(String)} : toute réponse non conforme à
- * board-service.yaml fait échouer le test. Le jeton nul = requête anonyme. Les identifiants sont des
- * {@code Object} pour pouvoir envoyer {@code "abc"}, {@code 0}, {@code -1} ou {@code 99999999999}
- * (SC-CARD-031).
+ * board-service.yaml fait échouer le test. Le jeton nul = requête anonyme. Les identifiants sont
+ * des {@code Object} pour pouvoir envoyer {@code "abc"}, {@code 0}, {@code -1} ou {@code
+ * 99999999999} (SC-CARD-031).
  *
  * <p>Les chemins ({@link Paths}) servent aussi aux appels bruts des tests de concurrence ({@code
  * ApiTestBase#raw}, sans validation de contrat).
@@ -244,7 +244,8 @@ public final class T2Requests {
     return base.post(token, Paths.assignees(cardId), body);
   }
 
-  // ------------------------------------------------------------------ historique, archives, corbeille
+  // ------------------------------------------------------------------ historique, archives,
+  // corbeille
 
   public Response activity(String token, Object cardId, Map<String, String> query) {
     return base.get(token, Paths.activity(cardId) + query(query));

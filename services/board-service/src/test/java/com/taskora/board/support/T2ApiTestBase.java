@@ -13,13 +13,12 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Base des tests de la tranche T2 : {@link ApiTestBase} (base MariaDB, jeu de référence, horloge
- * {@link Fixture#NOW}, Symfony simulé) puis, par-dessus, le jeu {@code fixtures/board-t2.sql}
- * (voir {@link T2Fixture}). Le {@code @BeforeEach} de la classe parente (rechargement du jeu de
+ * {@link Fixture#NOW}, Symfony simulé) puis, par-dessus, le jeu {@code fixtures/board-t2.sql} (voir
+ * {@link T2Fixture}). Le {@code @BeforeEach} de la classe parente (rechargement du jeu de
  * référence) s'exécute avant celui-ci.
  *
- * <p>Fournit les jetons des rôles, {@link #t2} (appels REST validés par le contrat), des
- * assertions « zéro écriture » et d'invariants, et la lecture des notifications reçues par le
- * Symfony simulé.
+ * <p>Fournit les jetons des rôles, {@link #t2} (appels REST validés par le contrat), des assertions
+ * « zéro écriture » et d'invariants, et la lecture des notifications reçues par le Symfony simulé.
  */
 public abstract class T2ApiTestBase extends ApiTestBase {
   /** Appels REST des routes de T2 (réponses validées contre board-service.yaml). */
@@ -96,19 +95,19 @@ public abstract class T2ApiTestBase extends ApiTestBase {
    */
   protected void assertInvariantsExceptBigList() {
     Map<String, Long> counters = verifyReport().counters();
-    counters.forEach(
-        (name, value) -> {
-          if (name.startsWith("V1")) {
-            return;
-          }
-          assertThat(value).as("compteur %s", name).isZero();
-        });
+    counters.forEach((name, value) -> {
+      if (name.startsWith("V1")) {
+        return;
+      }
+      assertThat(value).as("compteur %s", name).isZero();
+    });
     assertThat(T2Sql.v1ViolatingLists())
         .as("V1 : seule la grande liste (doublons hérités) peut violer")
         .isSubsetOf(T2Fixture.LIST_BIG);
   }
 
-  // ------------------------------------------------------------------ notifications reçues par Symfony
+  // ------------------------------------------------------------------ notifications reçues par
+  // Symfony
 
   /** Corps JSON des appels {@code POST /internal/notifications} reçus par le Symfony simulé. */
   protected static List<JsonNode> notificationBodies() {
@@ -119,7 +118,9 @@ public abstract class T2ApiTestBase extends ApiTestBase {
     return out;
   }
 
-  /** Notifications reçues d'un type ({@code card_assigned}, {@code card_moved}, {@code card_due}). */
+  /**
+   * Notifications reçues d'un type ({@code card_assigned}, {@code card_moved}, {@code card_due}).
+   */
   protected static List<JsonNode> notificationsOfType(String type) {
     return notificationBodies().stream()
         .filter(n -> type.equals(n.path("type").asString()))

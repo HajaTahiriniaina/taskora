@@ -45,8 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
  * sorties Tiptap, Markdown hérité) pour que le test garde un sens si le corpus évolue. Formats de
  * corpus acceptés : un fichier {@code .html}, {@code .md} ou {@code .txt} par entrée (les fichiers
  * dont le nom contient {@code .expected.} ou {@code .out.} sont des sorties attendues, pas des
- * entrées), ou un fichier {@code .json} contenant un tableau d'objets {@code {"name","input"}} (ou
- * {@code "html"}).
+ * entrées), ou un fichier {@code .json} : tableau, ou objet {@code {"cases": [...]}} (format réel
+ * du lot B, {@code corpus.json}), d'objets {@code {"id"|"name","input"|"html"}} ou {@code
+ * "inputRepeat": {prefix, unit, count, suffix}} ; {@code inputs.json} (doublon) est ignoré.
  *
  * <p>Limite d'entrée de 200 000 octets : {@link #limitOf200000Bytes} relève le comportement des
  * deux amonts (statut, arbre) sans présumer de la valeur : le contrat l'annonce comme HYPOTHÈSE
@@ -143,15 +144,22 @@ class HtmlSanitizerCompatTest {
         if (lower.contains(".expected.") || lower.contains(".out.") || lower.startsWith("readme")) {
           continue;
         }
+        if (lower.equals("inputs.json") && Files.exists(CORPUS.resolve("corpus.json"))) {
+          continue; // doublon des entrées de corpus.json
+        }
         if (lower.endsWith(".json")) {
-          JsonNode array = JSON.readTree(Files.readString(f, StandardCharsets.UTF_8));
-          if (array.isArray()) {
+          JsonNode root = JSON.readTree(Files.readString(f, StandardCharsets.UTF_8));
+          JsonNode array = root.isArray() ? root : root.get("cases");
+          if (array != null && array.isArray()) {
             int i = 0;
             for (JsonNode vector : array) {
-              JsonNode in = vector.has("input") ? vector.get("input") : vector.get("html");
-              if (in != null && in.isString()) {
-                String label = vector.has("name") ? vector.get("name").asString() : name + "#" + i;
-                out.add(new String[] {label, in.asString()});
+              String in = inputOf(vector);
+              if (in != null) {
+                String label =
+                    vector.has("id")
+                        ? vector.get("id").asString()
+                        : vector.has("name") ? vector.get("name").asString() : name + "#" + i;
+                out.add(new String[] {label, in});
               }
               i++;
             }
@@ -164,6 +172,24 @@ class HtmlSanitizerCompatTest {
       throw new java.io.UncheckedIOException(e);
     }
     return out;
+  }
+
+  /**
+   * Entrée d'un cas : {@code input}, {@code html}, ou {@code inputRepeat} {@code {prefix, unit,
+   * count, suffix}} (prefix + unit répété count fois + suffix) ; null sinon.
+   */
+  private static String inputOf(JsonNode vector) {
+    JsonNode in = vector.has("input") ? vector.get("input") : vector.get("html");
+    if (in != null && in.isString()) {
+      return in.asString();
+    }
+    JsonNode r = vector.get("inputRepeat");
+    if (r != null && r.isObject()) {
+      String prefix = r.has("prefix") ? r.get("prefix").asString() : "";
+      String suffix = r.has("suffix") ? r.get("suffix").asString() : "";
+      return prefix + r.get("unit").asString().repeat(r.get("count").asInt()) + suffix;
+    }
+    return null;
   }
 
   @Test

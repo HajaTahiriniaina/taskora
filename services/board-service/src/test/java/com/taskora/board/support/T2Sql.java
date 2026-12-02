@@ -80,7 +80,8 @@ public final class T2Sql {
     Map<Integer, Integer> out = new LinkedHashMap<>();
     for (Map<String, Object> row :
         BoardDatabase.query(
-            "SELECT id, position FROM taskora.board_list WHERE board_id = ? ORDER BY id", boardId)) {
+            "SELECT id, position FROM taskora.board_list WHERE board_id = ? ORDER BY id",
+            boardId)) {
       out.put(((Number) row.get("id")).intValue(), ((Number) row.get("position")).intValue());
     }
     return out;
@@ -96,10 +97,13 @@ public final class T2Sql {
 
   // ------------------------------------------------------------------ historique
 
-  /** Lignes d'historique d'une carte, de la plus récente à la plus ancienne (createdAt, id DESC). */
+  /**
+   * Lignes d'historique d'une carte, de la plus récente à la plus ancienne (createdAt, id DESC).
+   */
   public static List<Map<String, Object>> activities(int cardId) {
     return BoardDatabase.query(
-        "SELECT * FROM taskora.activity WHERE card_id = ? ORDER BY created_at DESC, id DESC", cardId);
+        "SELECT * FROM taskora.activity WHERE card_id = ? ORDER BY created_at DESC, id DESC",
+        cardId);
   }
 
   /** Types d'historique d'une carte, du plus récent au plus ancien. */
