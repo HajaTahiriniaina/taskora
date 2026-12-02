@@ -1,6 +1,8 @@
 package com.taskora.board;
 
+import com.taskora.board.config.CommandLineMode;
 import java.util.Arrays;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -22,19 +24,39 @@ public class BoardServiceApplication {
    *     --board.outbox-drain})
    */
   public static void main(String[] args) {
-    SpringApplication app = new SpringApplication(BoardServiceApplication.class);
-    boolean command =
-        Arrays.stream(args)
-            .anyMatch(a -> a.startsWith("--board.verify") || a.startsWith("--board.outbox-drain"));
-    if (!command) {
-      app.run(args);
-      return;
-    }
-    app.setWebApplicationType(WebApplicationType.NONE);
-    String[] commandArgs =
-        Stream.concat(Arrays.stream(args), Stream.of("--board.outbox.relay.enabled=false"))
-            .toArray(String[]::new);
-    ConfigurableApplicationContext context = app.run(commandArgs);
-    System.exit(SpringApplication.exit(context));
+    launch(args).ifPresent(System::exit);
+  }
+
+  /**
+   * Lance le service ou la commande demandée, selon {@link CommandLineMode}.
+   *
+   * <p>Une option apparentée à une commande mais non reconnue est refusée avant tout contexte
+   * Spring : la ligne {@code board.command.refused=<option>} (sans valeur) est écrite sur la sortie
+   * d'erreur et le code 1 est rendu.
+   *
+   * @param args arguments de la ligne de commande
+   * @return le code de sortie d'une commande ou d'un refus ; vide si le service a démarré
+   */
+  public static OptionalInt launch(String... args) {
+    return switch (CommandLineMode.of(args)) {
+      case REFUSED -> {
+        System.err.println(
+            "board.command.refused=" + CommandLineMode.refusedOption(args).orElse("?"));
+        yield OptionalInt.of(1);
+      }
+      case COMMAND -> {
+        SpringApplication app = new SpringApplication(BoardServiceApplication.class);
+        app.setWebApplicationType(WebApplicationType.NONE);
+        String[] commandArgs =
+            Stream.concat(Arrays.stream(args), Stream.of("--board.outbox.relay.enabled=false"))
+                .toArray(String[]::new);
+        ConfigurableApplicationContext context = app.run(commandArgs);
+        yield OptionalInt.of(SpringApplication.exit(context));
+      }
+      case SERVE -> {
+        new SpringApplication(BoardServiceApplication.class).run(args);
+        yield OptionalInt.empty();
+      }
+    };
   }
 }
