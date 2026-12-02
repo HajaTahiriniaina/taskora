@@ -580,11 +580,42 @@ class AccessMatrixIT extends ApiTestBase {
         "Ce tableau est dans la corbeille.");
     assertError(
         get(alice(), "/api/boards/" + board + "/trash"), 404, "Ce tableau est dans la corbeille.");
+    // Carte et liste pas elles-mêmes dans la corbeille (seul leur tableau l'est).
     assertError(
         post(alice(), "/api/trash/cards/" + card + "/restore", null),
         404,
-        "Ce tableau est dans la corbeille.");
+        "Cet élément n’est pas dans la corbeille.");
+    assertError(
+        post(alice(), "/api/trash/lists/" + list + "/restore", null),
+        404,
+        "Cet élément n’est pas dans la corbeille.");
     assertThat(BoardDatabase.dataFingerprint()).as("aucune écriture").isEqualTo(before);
+
+    // Carte et liste elles-mêmes dans la corbeille, dans un tableau dans la corbeille.
+    BoardDatabase.rootExecute(
+        "UPDATE card SET deleted_at = '2026-11-25 09:00:00', deleted_by_id = ? WHERE id = ?",
+        Fixture.ALICE,
+        card);
+    BoardDatabase.rootExecute(
+        "UPDATE board_list SET deleted_at = '2026-11-25 09:00:00', deleted_by_id = ? WHERE id = ?",
+        Fixture.ALICE,
+        list);
+    Map<String, Object> trashedBefore = BoardDatabase.dataFingerprint();
+    for (String[] route :
+        List.of(
+            new String[] {"/api/trash/cards/%d/restore", "card"},
+            new String[] {"/api/trash/lists/%d/restore", "list"})) {
+      int id = "card".equals(route[1]) ? card : list;
+      String path = route[0].formatted(id);
+      assertError(post(alice(), path, null), 404, "Ce tableau est dans la corbeille.");
+      Response nonMember = post(nadia(), path, null);
+      assertError(nonMember, 404, "Cet élément n’est pas dans la corbeille.");
+      assertIndistinguishable(
+          nonMember,
+          post(nadia(), route[0].formatted(LotDMatrix.MISSING_CHILD), null),
+          "POST " + route[0] + " non-membre, élément et tableau dans la corbeille");
+    }
+    assertThat(BoardDatabase.dataFingerprint()).as("aucune écriture").isEqualTo(trashedBefore);
   }
 
   @Test
