@@ -752,8 +752,9 @@ paths:
         `UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?` puis `SELECT LAST_INSERT_ID()`
         (FA7, R6 : jamais réutilisé ; concurrent avec Symfony sur la même base → numéros distincts et consécutifs),
         **rendue tolérante** (revue T2 boucle 2, B6 : Symfony peut faire **reculer** `card_seq`, car Doctrine réécrit la
-        valeur absolue lue par `setCardSeq` au `flush`) : `card_seq = LAST_INSERT_ID(GREATEST(card_seq, (SELECT
-        COALESCE(MAX(number), 0) FROM card WHERE board_id = ?)) + 1)` ; un numéro n'est jamais réutilisé et board-service
+        valeur absolue lue par `setCardSeq` au `flush`) : après l'incrément (verrou `board`), lecture cohérente de
+        `MAX(number)` du tableau ; si elle atteint le numéro réservé, `card_seq = LAST_INSERT_ID(max + 1)` sous le même
+        verrou (une sous-requête dans l'`UPDATE` verrouillait `card` et provoquait des interblocages) ; un numéro n'est jamais réutilisé et board-service
         ne répond jamais 500 sur `uniq_card_board_number`,
         puis verrou `board_list` FOR UPDATE ; position = nombre de cartes ouvertes de la liste ;
         `created_by_id` = appelant ; `created_at` Paris ; activité `created {"list": <titre de la liste>}`.
