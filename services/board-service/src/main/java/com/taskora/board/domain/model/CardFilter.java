@@ -1,8 +1,18 @@
 package com.taskora.board.domain.model;
 
+import com.taskora.board.domain.exception.DomainMessages;
+import com.taskora.board.domain.exception.ValidationException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Filtres des cartes ouvertes d'une liste ({@code GET /lists/{id}/cards}, {@code GET
@@ -11,9 +21,7 @@ import java.util.OptionalInt;
  * dépendance à Spring ni au SQL ; la traduction en requête (fragments constants, valeurs liées,
  * alias {@code cf0}, {@code cf1}…) est l'affaire de l'adapter de persistance.
  *
- * <p>SQUELETTE (BackTesteur, tranche T2) : les corps lèvent {@link UnsupportedOperationException},
- * BackCodeur les implémente sans changer les signatures publiques. Les tests de référence sont
- * {@code CardFilterSpecTest} (unitaire) et {@code CardFilterIT}.
+ * <p>Tests de référence : {@code CardFilterSpecTest} (unitaire) et {@code CardFilterIT}.
  *
  * <p>Sémantique (contrat, paramètres {@code Filter*}) : OU à l'intérieur d'une section (assignés :
  * {@code mine}, {@code noMember}, {@code members} ; étiquettes : {@code noLabel}, {@code labels} ;
@@ -43,7 +51,7 @@ public record CardFilter(
     List<Long> members,
     boolean noLabel,
     List<Long> labels,
-    Status status,
+    @Nullable Status status,
     List<Due> due,
     Map<Long, List<String>> customFields) {
 
@@ -84,7 +92,7 @@ public record CardFilter(
    * @return filtre vide
    */
   public static CardFilter none() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new CardFilter("", false, false, List.of(), false, List.of(), null, List.of(), Map.of());
   }
 
   /**
@@ -110,7 +118,29 @@ public record CardFilter(
    *     d'autre exception
    */
   public static CardFilter parse(Map<String, List<String>> rawParameters) {
-    throw new UnsupportedOperationException("BackCodeur");
+    for (String scalar : SCALARS) {
+      for (String key : rawParameters.keySet()) {
+        if (key.startsWith(scalar + "[")) {
+          throw new ValidationException(DomainMessages.INVALID_PARAMETER);
+        }
+      }
+    }
+    if (rawParameters.containsKey("cf")) {
+      throw new ValidationException(DomainMessages.INVALID_PARAMETER);
+    }
+    String q = PhpString.truncate(PhpString.trim(last(rawParameters, "q")), MAX_Q_LENGTH);
+    List<Long> members = cap(intList(last(rawParameters, "members")), MAX_IDS);
+    List<Long> labels = cap(intList(last(rawParameters, "labels")), MAX_IDS);
+    return new CardFilter(
+        q,
+        toBoolean(last(rawParameters, "mine")),
+        toBoolean(last(rawParameters, "noMember")),
+        members,
+        toBoolean(last(rawParameters, "noLabel")),
+        labels,
+        status(last(rawParameters, "status")),
+        due(last(rawParameters, "due")),
+        customFields(rawParameters));
   }
 
   /**
@@ -122,7 +152,7 @@ public record CardFilter(
    * @return entier PHP
    */
   public static long intval(String raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return PhpValues.toInt(raw);
   }
 
   /**
@@ -135,7 +165,14 @@ public record CardFilter(
    * @return entiers non nuls
    */
   public static List<Long> intList(String raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    List<Long> out = new ArrayList<>();
+    for (String part : raw.split(",", -1)) {
+      long value = intval(part);
+      if (value != 0L) {
+        out.add(value);
+      }
+    }
+    return List.copyOf(out);
   }
 
   /**
@@ -147,7 +184,19 @@ public record CardFilter(
    * @return booléen PHP
    */
   public static boolean toBoolean(String raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    int start = 0;
+    int end = raw.length();
+    while (start < end && isFilterSpace(raw.charAt(start))) {
+      start++;
+    }
+    while (end > start && isFilterSpace(raw.charAt(end - 1))) {
+      end--;
+    }
+    String word = raw.substring(start, end);
+    return "1".equals(word)
+        || "true".equalsIgnoreCase(word)
+        || "on".equalsIgnoreCase(word)
+        || "yes".equalsIgnoreCase(word);
   }
 
   /**
@@ -159,7 +208,15 @@ public record CardFilter(
    * @return motif lié en paramètre
    */
   public static String likePattern(String q) {
-    throw new UnsupportedOperationException("BackCodeur");
+    StringBuilder out = new StringBuilder(q.length() + 2).append('%');
+    for (int i = 0; i < q.length(); i++) {
+      char c = q.charAt(i);
+      if (c == '%' || c == '_') {
+        out.append('\\');
+      }
+      out.append(c);
+    }
+    return out.append('%').toString();
   }
 
   /**
@@ -169,7 +226,11 @@ public record CardFilter(
    * @return le numéro, vide si {@code q} n'a pas cette forme
    */
   public OptionalInt numberQuery() {
-    throw new UnsupportedOperationException("BackCodeur");
+    Matcher m = NUMBER_QUERY.matcher(q);
+    if (!m.matches()) {
+      return OptionalInt.empty();
+    }
+    return OptionalInt.of(Integer.parseInt(group(m)));
   }
 
   /**
@@ -179,6 +240,92 @@ public record CardFilter(
    * @return vrai si le filtre est vide
    */
   public boolean isEmpty() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return q.isEmpty()
+        && !mine
+        && !noMember
+        && members.isEmpty()
+        && !noLabel
+        && labels.isEmpty()
+        && status == null
+        && due.isEmpty()
+        && customFields.isEmpty();
+  }
+
+  private static final List<String> SCALARS =
+      List.of("q", "mine", "noMember", "members", "noLabel", "labels", "status", "due");
+
+  /** {@code ^#?(\d{1,9})$} (chiffres ASCII seulement). */
+  private static final Pattern NUMBER_QUERY = Pattern.compile("#?([0-9]{1,9})");
+
+  /** {@code cf[<clé>]} : une clé sans crochet imbriqué. */
+  private static final Pattern CUSTOM_FIELD_KEY = Pattern.compile("cf\\[([^\\]\\[]*)]");
+
+  private static boolean isFilterSpace(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0x0B || c == '\f';
+  }
+
+  /** Dernière valeur envoyée, chaîne vide si le paramètre est absent. */
+  private static String last(Map<String, List<String>> parameters, String name) {
+    List<String> values = parameters.get(name);
+    return values == null || values.isEmpty() ? "" : values.getLast();
+  }
+
+  private static <T> List<T> cap(List<T> values, int max) {
+    return values.size() <= max ? values : List.copyOf(values.subList(0, max));
+  }
+
+  private static @Nullable Status status(String raw) {
+    return switch (raw) {
+      case "done" -> Status.DONE;
+      case "open" -> Status.OPEN;
+      default -> null;
+    };
+  }
+
+  private static List<Due> due(String raw) {
+    Set<Due> out = new LinkedHashSet<>();
+    for (String part : raw.split(",", -1)) {
+      switch (part) {
+        case "none" -> out.add(Due.NONE);
+        case "overdue" -> out.add(Due.OVERDUE);
+        case "day" -> out.add(Due.DAY);
+        case "week" -> out.add(Due.WEEK);
+        case "month" -> out.add(Due.MONTH);
+        default -> {
+          // valeur hors liste : ignorée
+        }
+      }
+    }
+    return List.copyOf(out);
+  }
+
+  private static Map<Long, List<String>> customFields(Map<String, List<String>> parameters) {
+    Map<Long, List<String>> out = new LinkedHashMap<>();
+    for (Map.Entry<String, List<String>> entry : parameters.entrySet()) {
+      Matcher key = CUSTOM_FIELD_KEY.matcher(entry.getKey());
+      if (!key.matches() || entry.getValue().isEmpty()) {
+        continue;
+      }
+      long field = intval(group(key));
+      List<String> values = new ArrayList<>();
+      for (String value : entry.getValue().getLast().split(",", -1)) {
+        if (!value.isEmpty()) {
+          values.add(value);
+        }
+      }
+      if (field > 0 && !values.isEmpty()) {
+        out.put(field, List.copyOf(cap(values, MAX_CUSTOM_VALUES)));
+      }
+    }
+    return Collections.unmodifiableMap(out);
+  }
+
+  /** Premier groupe d'une expression qui l'a nécessairement capturé. */
+  private static String group(Matcher matcher) {
+    String group = matcher.group(1);
+    if (group == null) {
+      throw new IllegalStateException("groupe non capturé");
+    }
+    return group;
   }
 }
