@@ -258,12 +258,14 @@ public record CardFilter(
   /** {@code ^#?(\d{1,9})$} (chiffres ASCII seulement). */
   private static final Pattern NUMBER_QUERY = Pattern.compile("#?([0-9]{1,9})");
 
+  /** Préfixe des champs personnalisés. */
+  private static final String CF_PREFIX = "cf[";
+
   /**
-   * {@code cf[<clé>]} suivi éventuellement de crochets imbriqués ({@code cf[1][a][]}) : tableau
-   * imbriqué pour PHP, quelle que soit la profondeur.
+   * Profondeur maximale de PHP ({@code max_input_nesting_level} = 64) : {@code cf[<id>]} suivi de
+   * 63 paires de crochets au plus ; au-delà la variable est ignorée.
    */
-  private static final Pattern CUSTOM_FIELD_KEY =
-      Pattern.compile("cf\\[([^\\]\\[]*)]((?:\\[[^\\]\\[]*])*)");
+  private static final int MAX_NESTED_PAIRS = 63;
 
   /** Conversion {@code (string)} d'un tableau en PHP. */
   private static final String PHP_ARRAY = "Array";
@@ -331,14 +333,14 @@ public record CardFilter(
   private static Map<Long, List<String>> customFields(Map<String, List<String>> parameters) {
     Map<Long, List<String>> out = new LinkedHashMap<>();
     for (Map.Entry<String, List<String>> entry : parameters.entrySet()) {
-      Matcher key = CUSTOM_FIELD_KEY.matcher(entry.getKey());
-      if (!key.matches() || entry.getValue().isEmpty()) {
+      String name = entry.getKey();
+      int pairs = nestedPairs(name);
+      if (pairs < 0 || pairs > MAX_NESTED_PAIRS || entry.getValue().isEmpty()) {
         continue;
       }
-      long field = intval(group(key));
+      long field = intval(name.substring(CF_PREFIX.length(), name.indexOf(']')));
       // cf[<id>][…] : le tableau imbriqué devient la chaîne « Array » (BoardController::filters)
-      String nested = key.group(2);
-      String last = nested == null || nested.isEmpty() ? entry.getValue().getLast() : PHP_ARRAY;
+      String last = pairs == 0 ? entry.getValue().getLast() : PHP_ARRAY;
       List<String> values = new ArrayList<>();
       for (String value : last.split(",", -1)) {
         if (!value.isEmpty()) {
@@ -350,6 +352,43 @@ public record CardFilter(
       }
     }
     return Collections.unmodifiableMap(out);
+  }
+
+  /**
+   * Nombre de paires de crochets qui suivent {@code cf[<clé>]} (analyse itérative, sans expression
+   * régulière) ; {@code -1} si le nom n'a pas la forme {@code cf[<clé>]([<texte>])*} où ni la clé
+   * ni le texte ne contiennent de crochet.
+   */
+  private static int nestedPairs(String name) {
+    if (!name.startsWith(CF_PREFIX)) {
+      return -1;
+    }
+    int close = name.indexOf(']', CF_PREFIX.length());
+    if (close < 0 || hasOpenBetween(name, CF_PREFIX.length(), close)) {
+      return -1;
+    }
+    int pairs = 0;
+    int i = close + 1;
+    while (i < name.length()) {
+      if (name.charAt(i) != '[') {
+        return -1;
+      }
+      int end = name.indexOf(']', i + 1);
+      if (end < 0 || hasOpenBetween(name, i + 1, end)) {
+        return -1;
+      }
+      pairs++;
+      if (pairs > MAX_NESTED_PAIRS) {
+        return pairs; // trop profond : ignoré par PHP, inutile d'analyser la suite
+      }
+      i = end + 1;
+    }
+    return pairs;
+  }
+
+  private static boolean hasOpenBetween(String name, int from, int limit) {
+    int open = name.indexOf('[', from);
+    return open >= 0 && open < limit;
   }
 
   /** Premier groupe d'une expression qui l'a nécessairement capturé. */

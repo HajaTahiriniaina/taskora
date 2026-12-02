@@ -121,11 +121,13 @@ public class CardPlacementService implements CardPlacementUseCase {
     ParsedBody body = parser.parse(rawBody);
     String title = RequiredText.of(TITLE, body.string(TITLE).orElse(""), TITLE_MAX);
     return unitOfWork.inTransaction(() -> {
-      // Le numéro d'abord (verrou de la ligne board), puis la liste : ordre global de B-ADR-4.
-      int number = cards.nextNumber(board);
+      // Le numéro d'abord (verrou de la ligne board, première instruction), puis la liste, puis la
+      // lecture de MAX(number) en dernier (ordre global de B-ADR-4, B-ADR-14 point 16).
+      int reserved = cards.reserveNumber(board);
       LockedList locked = lockList(list);
       requireNotInTrash(locked);
       int position = PositionShift.appendPosition(cards.openCount(list));
+      int number = cards.settleNumber(board, reserved);
       Instant now = clock.instant();
       CardId id = cards.insert(new NewCard(title, position, now, list, caller, number, board));
       Map<String, @Nullable Object> data = new LinkedHashMap<>();

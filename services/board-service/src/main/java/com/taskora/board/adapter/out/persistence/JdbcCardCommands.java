@@ -29,17 +29,21 @@ public class JdbcCardCommands implements CardCommandPort {
   }
 
   @Override
-  public int nextNumber(BoardId board) {
-    // Le verrou de la ligne board sérialise les créations, y compris contre Symfony. Tolérant : si
-    // card_seq est en retard sur MAX(number) (écriture hors séquence), on repart du plus grand.
-    // Deux instructions : une sous-requête sur card dans l'UPDATE poserait des verrous de
-    // lignes/intervalles sur card et provoquerait des interblocages (1213) avec les écritures de
-    // cartes. Le verrou board est déjà pris par le premier UPDATE (première instruction de la
-    // transaction) : la lecture cohérente qui suit voit donc toutes les créations validées.
+  public int reserveNumber(BoardId board) {
+    // Le verrou de la ligne board sérialise les créations, y compris contre Symfony. Première
+    // instruction de la transaction : aucune lecture cohérente (instantané) ne la précède.
     jdbc.sql("UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?")
         .param(board.value())
         .update();
-    int reserved = jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
+    return jdbc.sql("SELECT LAST_INSERT_ID()").query(Integer.class).single();
+  }
+
+  @Override
+  public int settleNumber(BoardId board, int reserved) {
+    // Tolérant : si card_seq est en retard sur MAX(number) (écriture hors séquence), on repart du
+    // plus grand. Lecture cohérente, la dernière avant l'INSERT : elle ouvre l'instantané après les
+    // lectures verrouillantes (sinon erreur 1020). Deux instructions : une sous-requête sur card
+    // dans l'UPDATE poserait des verrous sur card et provoquerait des interblocages (1213).
     int highest =
         jdbc.sql("SELECT COALESCE(MAX(number), 0) FROM card WHERE board_id = ?")
             .param(board.value())

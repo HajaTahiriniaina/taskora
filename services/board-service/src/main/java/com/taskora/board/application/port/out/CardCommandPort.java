@@ -60,11 +60,23 @@ public interface CardCommandPort {
   /**
    * Réserve le numéro suivant du tableau : {@code UPDATE board SET card_seq = LAST_INSERT_ID(…)}
    * puis {@code SELECT LAST_INSERT_ID()} sur la même connexion (verrou de la ligne {@code board}).
+   * Doit être la <b>première</b> instruction de la transaction (B-ADR-14 point 16).
    *
    * @param board tableau
    * @return numéro réservé
    */
-  int nextNumber(BoardId board);
+  int reserveNumber(BoardId board);
+
+  /**
+   * Confirme le numéro réservé après les verrous de la liste et des cartes : lecture cohérente de
+   * {@code MAX(number)} (la <b>dernière</b> avant l'{@code INSERT}) ; si elle atteint le numéro
+   * réservé ({@code card_seq} en retard), {@code card_seq} est repris au plus grand numéro + 1.
+   *
+   * @param board tableau
+   * @param reserved numéro renvoyé par {@link #reserveNumber(BoardId)}
+   * @return numéro à utiliser
+   */
+  int settleNumber(BoardId board, int reserved);
 
   /**
    * Nombre de cartes ouvertes d'une liste, par lecture verrouillante (état courant).
