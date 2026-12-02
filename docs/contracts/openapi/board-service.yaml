@@ -751,6 +751,10 @@ paths:
         Une transaction, dans l'ordre global de B-ADR-4 (`board` → `board_list`) : d'abord le numéro =
         `UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?` puis `SELECT LAST_INSERT_ID()`
         (FA7, R6 : jamais réutilisé ; concurrent avec Symfony sur la même base → numéros distincts et consécutifs),
+        **rendue tolérante** (revue T2 boucle 2, B6 : Symfony peut faire **reculer** `card_seq`, car Doctrine réécrit la
+        valeur absolue lue par `setCardSeq` au `flush`) : `card_seq = LAST_INSERT_ID(GREATEST(card_seq, (SELECT
+        COALESCE(MAX(number), 0) FROM card WHERE board_id = ?)) + 1)` ; un numéro n'est jamais réutilisé et board-service
+        ne répond jamais 500 sur `uniq_card_board_number`,
         puis verrou `board_list` FOR UPDATE ; position = nombre de cartes ouvertes de la liste ;
         `created_by_id` = appelant ; `created_at` Paris ; activité `created {"list": <titre de la liste>}`.
         Réponse 201 : `Card` avec `commentCount`, `attachmentCount`, `checklistTotal`, `checklistDone` à 0,
@@ -1419,7 +1423,11 @@ components:
         de `InputBag`/`ParameterBag` (ex. `Input value "mine" cannot be converted to "bool".`), et non 500 comme supposé.
         board-service **reproduit** statut et message exacts de Symfony pour chaque cas (messages relevés dans
         `symfony/http-foundation` 8.1 et prouvés par le miroir) ; l'hypothèse « E33 » est **retirée** (aucune divergence).
-        Cas que Symfony traiterait en 5xx, s'il en reste : 400 `Paramètre invalide.` et décision à consigner.
+        Seul repli propre à board-service : une chaîne de requête que Tomcat ne sait pas décoder (pourcentage mal formé,
+        UTF-8 invalide) → 400 `Paramètre invalide.` ; PHP la lirait sans erreur (Symfony répond vraisemblablement 200) :
+        **divergence à consigner par l'utilisateur** (revue T2 boucle 2, m3), non jouée par le miroir.
+        `cf[<id>][…]` (tableau imbriqué) : comme Symfony, le tableau est converti en la chaîne `Array` (conversion `(string)`
+        de PHP) et sert de valeur de filtre (page vide en pratique) ; aucune erreur.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
