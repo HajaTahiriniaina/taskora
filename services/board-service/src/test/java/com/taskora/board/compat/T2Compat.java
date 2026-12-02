@@ -1,0 +1,349 @@
+package com.taskora.board.compat;
+
+import static com.taskora.board.compat.CompatStack.BOARD;
+import static com.taskora.board.compat.CompatStack.SYMFONY;
+import static com.taskora.board.compat.CompatStack.json;
+import static com.taskora.board.compat.CompatStack.send;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.taskora.board.compat.CompatStack.Account;
+import io.restassured.response.Response;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Aides des tests de compatibilité de la tranche T2 (lot D) : jeu de données construit par l'API de
+ * Symfony, appels croisés sur les deux amonts, normalisation des jumeaux, concurrence sans {@code
+ * sleep}, relevé du routage.
+ *
+ * <p>Les classes {@code compat} de T2 ne jouent leurs routes que si {@code
+ * -Dcompat.t2.enabled=true} (demande CI B8). Amont attendu des routes T2 derrière nginx : {@code
+ * -Dcompat.board.t2=board|api} (par défaut : la valeur de {@code compat.board.t1}), voir {@link
+ * #t2OnBoard()}.
+ */
+final class T2Compat {
+  static final String MARKER = "X-Taskora-Backend";
+
+  /** Octets d'un PNG 1×1 valide (pièce jointe « image » de Symfony). */
+  static final byte[] PNG =
+      Base64.getDecoder()
+          .decode(
+              "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+  private static final Pattern ATOM_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}T.");
+
+  private T2Compat() {}
+
+  // ------------------------------------------------------------------ passes de board-compat
+
+  /** Amont attendu de T2 derrière nginx (passes B8 : api, board, T2 seule de retour sur api). */
+  static String t2Upstream() {
+    return System.getProperty("compat.board.t2", System.getProperty("compat.board.t1", "api"));
+  }
+
+  static boolean t2OnBoard() {
+    return "board".equals(t2Upstream());
+  }
+
+  // ------------------------------------------------------------------ jeu de données (API Symfony)
+
+  static int createBoard(String base, Account who, String title) {
+    Response r = send(base, who, "POST", "/api/boards", "{\"title\":\"" + title + "\"}");
+    assertThat(r.statusCode())
+        .as("création du tableau sur %s : %s", base, r.asString())
+        .isEqualTo(201);
+    return json(r).get("id").asInt();
+  }
+
+  static JsonNode getBoard(String base, Account who, int board) {
+    Response r = send(base, who, "GET", "/api/boards/" + board, null);
+    assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+    return json(r);
+  }
+
+  static List<Integer> listIds(JsonNode board) {
+    List<Integer> ids = new ArrayList<>();
+    board.get("lists").forEach(l -> ids.add(l.get("id").asInt()));
+    return ids;
+  }
+
+  static List<Integer> labelIds(JsonNode board) {
+    List<Integer> ids = new ArrayList<>();
+    board.get("labels").forEach(l -> ids.add(l.get("id").asInt()));
+    return ids;
+  }
+
+  static void addMember(Account owner, int board, Account member) {
+    Response r =
+        send(
+            SYMFONY,
+            owner,
+            "POST",
+            "/api/boards/" + board + "/members",
+            "{\"email\":\"" + member.email() + "\"}");
+    assertThat(r.statusCode()).as(r.asString()).isEqualTo(201);
+  }
+
+  static JsonNode createCard(String base, Account who, int list, String title) {
+    Response r =
+        send(base, who, "POST", "/api/lists/" + list + "/cards", "{\"title\":\"" + title + "\"}");
+    assertThat(r.statusCode())
+        .as("création de carte sur %s : %s", base, r.asString())
+        .isEqualTo(201);
+    return json(r);
+  }
+
+  static JsonNode patchCard(String base, Account who, int card, String body) {
+    Response r = send(base, who, "PATCH", "/api/cards/" + card, body);
+    assertThat(r.statusCode()).as("PATCH carte sur %s : %s", base, r.asString()).isEqualTo(200);
+    return json(r);
+  }
+
+  static JsonNode getCard(String base, Account who, int card) {
+    Response r = send(base, who, "GET", "/api/cards/" + card, null);
+    assertThat(r.statusCode()).as("GET carte sur %s : %s", base, r.asString()).isEqualTo(200);
+    return json(r);
+  }
+
+  /** Pièce jointe ajoutée par Symfony (le seul à écrire {@code attachment} en T2). */
+  static JsonNode attach(Account who, int card, String name, String mime, byte[] content) {
+    Response r =
+        CompatStack.as(SYMFONY, who)
+            .multiPart("file", name, content, mime)
+            .post("/api/cards/" + card + "/attachments");
+    assertThat(r.statusCode()).as("pièce jointe : %s", r.asString()).isEqualTo(201);
+    return json(r);
+  }
+
+  /** Export Trello minimal : une liste, deux cartes dont une sans {@code idShort} (E14). */
+  static String trelloExport(String name, int highestShort, String externalActor) {
+    String actions =
+        externalActor == null
+            ? "[]"
+            : "[{\"type\":\"createCard\",\"date\":\"2026-07-14T09:15:00.000Z\","
+                + "\"idMemberCreator\":\"membre-externe\",\"memberCreator\":{\"fullName\":\""
+                + externalActor
+                + "\"},\"data\":{\"card\":{\"id\":\"c-numbered\"},\"list\":{\"name\":\"À faire\"}}}]";
+    return "{\"name\":\""
+        + name
+        + "\",\"lists\":[{\"id\":\"l1\",\"name\":\"À faire\",\"pos\":1}],"
+        + "\"cards\":[{\"id\":\"c-numbered\",\"idList\":\"l1\",\"name\":\"Importée numérotée\","
+        + "\"idShort\":"
+        + highestShort
+        + ",\"pos\":1},"
+        + "{\"id\":\"c-unnumbered\",\"idList\":\"l1\",\"name\":\"Importée sans numéro\",\"pos\":2}],"
+        + "\"actions\":"
+        + actions
+        + "}";
+  }
+
+  /** Import Trello par Symfony (multipart) : identifiant du tableau créé. */
+  static int importTrello(Account who, String export) {
+    Response r =
+        CompatStack.as(SYMFONY, who)
+            .multiPart(
+                "file", "export.json", export.getBytes(StandardCharsets.UTF_8), "application/json")
+            .post("/api/import/trello");
+    assertThat(r.statusCode()).as("import Trello : %s", r.asString()).isEqualTo(201);
+    return json(r).get("boardId").asInt();
+  }
+
+  // ------------------------------------------------------------------ comparaison
+
+  /** Statut et JSON identiques, même requête, mêmes données (lecture ou écriture idempotente). */
+  static void assertSame(Account who, String method, String path, String body) {
+    Response s = send(SYMFONY, who, method, path, body);
+    Response b = send(BOARD, who, method, path, body);
+    assertThat(b.statusCode())
+        .as("%s %s : statut (Symfony : %s)", method, path, s.asString())
+        .isEqualTo(s.statusCode());
+    assertThat(json(b)).as("%s %s : corps", method, path).isEqualTo(json(s));
+  }
+
+  /**
+   * Copie normalisée pour comparer deux jumeaux : {@code id} des ressources (objets sans {@code
+   * email}, donc ni utilisateur ni acteur), {@code listId}, {@code boardId}, {@code cardId}, {@code
+   * commentId}, {@code coverAttachmentId} et éléments de {@code labelIds} deviennent {@code "<id>"}
+   * ; les horodatages ATOM deviennent {@code "<date>"}.
+   */
+  static JsonNode normalized(JsonNode n) {
+    if (n == null) {
+      return null;
+    }
+    JsonNode out = n.deepCopy();
+    normalizeInPlace(out);
+    return out;
+  }
+
+  private static void normalizeInPlace(JsonNode n) {
+    if (n instanceof ObjectNode o) {
+      boolean user = o.has("email");
+      for (String name : List.copyOf(o.propertyNames())) {
+        JsonNode child = o.get(name);
+        boolean resourceId =
+            ("id".equals(name) && !user)
+                || List.of("listId", "boardId", "cardId", "commentId", "coverAttachmentId")
+                    .contains(name);
+        if (resourceId && child.isIntegralNumber()) {
+          o.put(name, "<id>");
+        } else if ("labelIds".equals(name) && child instanceof ArrayNode ids) {
+          for (int i = 0; i < ids.size(); i++) {
+            ids.set(i, "<id>");
+          }
+        } else if (child.isString() && ATOM_DATE.matcher(child.asString()).lookingAt()) {
+          o.put(name, "<date>");
+        } else {
+          normalizeInPlace(child);
+        }
+      }
+    } else if (n instanceof ArrayNode a) {
+      for (int i = 0; i < a.size(); i++) {
+        JsonNode child = a.get(i);
+        if (child.isString() && ATOM_DATE.matcher(child.asString()).lookingAt()) {
+          a.set(i, "<date>");
+        } else {
+          normalizeInPlace(child);
+        }
+      }
+    }
+  }
+
+  /** Réponse conservée pour comparaison d'un jumeau à l'autre. */
+  record Step(String label, int status, JsonNode body) {}
+
+  /** Journal des étapes d'un scénario joué sur un jumeau. */
+  static final class Recorder {
+    final List<Step> steps = new ArrayList<>();
+
+    Response record(String label, Response r) {
+      JsonNode body = r.asString() == null || r.asString().isEmpty() ? null : json(r);
+      steps.add(new Step(label, r.statusCode(), normalized(body)));
+      return r;
+    }
+  }
+
+  /** Un jumeau : amont, tableau, listes (par rang), membres. */
+  record Side(String base, int board, List<Integer> lists, Account owner, Account member) {}
+
+  /** Scénario rejoué à l'identique sur chaque jumeau. */
+  interface Script {
+    void run(Side side, Recorder rec);
+  }
+
+  /**
+   * Crée deux jumeaux (un tableau par amont, mêmes membres) puis rejoue {@code script} sur chacun ;
+   * les statuts et les corps normalisés doivent être identiques étape par étape.
+   */
+  static void twin(String title, Account owner, Account member, Script script) {
+    Recorder onSymfony = new Recorder();
+    Recorder onBoard = new Recorder();
+    for (String base : new String[] {SYMFONY, BOARD}) {
+      int board = createBoard(base, owner, title);
+      addMember(owner, board, member);
+      Side side = new Side(base, board, listIds(getBoard(base, owner, board)), owner, member);
+      script.run(side, SYMFONY.equals(base) ? onSymfony : onBoard);
+    }
+    assertThat(onBoard.steps).hasSameSizeAs(onSymfony.steps);
+    for (int i = 0; i < onSymfony.steps.size(); i++) {
+      Step s = onSymfony.steps.get(i);
+      Step b = onBoard.steps.get(i);
+      assertThat(b.label()).isEqualTo(s.label());
+      assertThat(b.status())
+          .as("%s : statut (Symfony : %s)", s.label(), s.body())
+          .isEqualTo(s.status());
+      assertThat(b.body()).as("%s : corps", s.label()).isEqualTo(s.body());
+    }
+  }
+
+  // ------------------------------------------------------------------ concurrence (sans sleep)
+
+  /**
+   * Lance les tâches ensemble (portillon {@link CountDownLatch}) et rend leurs résultats dans
+   * l'ordre ; aucune attente par durée.
+   */
+  static <T> List<T> parallel(List<Callable<T>> tasks) {
+    ExecutorService pool = Executors.newFixedThreadPool(Math.min(tasks.size(), 50));
+    CountDownLatch go = new CountDownLatch(1);
+    try {
+      List<Future<T>> futures = new ArrayList<>();
+      for (Callable<T> task : tasks) {
+        futures.add(
+            pool.submit(() -> {
+              go.await();
+              return task.call();
+            }));
+      }
+      go.countDown();
+      List<T> out = new ArrayList<>();
+      for (Future<T> f : futures) {
+        out.add(f.get());
+      }
+      return out;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    } catch (ExecutionException e) {
+      throw new IllegalStateException(e.getCause());
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  // ------------------------------------------------------------------ invariants lisibles par
+  // l'API
+
+  /**
+   * V1 et V3 observés par l'API de l'amont {@code base} : positions des cartes ouvertes de chaque
+   * liste = 0..n−1 ; numéros des cartes du tableau distincts. Si {@code
+   * -Dcompat.board.verify.command=…} est fourni par la CI (commande qui lance {@code
+   * --board.verify=check}), elle est exécutée et doit rendre 0.
+   */
+  static void assertInvariants(String base, Account who, int board) {
+    JsonNode b = getBoard(base, who, board);
+    List<Integer> numbers = new ArrayList<>();
+    for (int list : listIds(b)) {
+      Response r = send(base, who, "GET", "/api/lists/" + list + "/cards?limit=200", null);
+      assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+      JsonNode items = json(r).get("items");
+      for (int i = 0; i < items.size(); i++) {
+        assertThat(items.get(i).get("position").asInt())
+            .as("V1 : position de la carte %d (liste %d)", items.get(i).get("id").asInt(), list)
+            .isEqualTo(i);
+        numbers.add(items.get(i).get("number").asInt());
+      }
+    }
+    assertThat(numbers).as("V3 : numéros distincts").doesNotHaveDuplicates();
+    runVerifyCommandIfProvided();
+  }
+
+  static void runVerifyCommandIfProvided() {
+    String command = System.getProperty("compat.board.verify.command");
+    if (command == null || command.isBlank()) {
+      return;
+    }
+    try {
+      Process p =
+          new ProcessBuilder(command.trim().split("\\s+")).redirectErrorStream(true).start();
+      String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertThat(p.waitFor()).as("verify : %s", output).isZero();
+    } catch (IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    }
+  }
+}

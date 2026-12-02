@@ -6,6 +6,8 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,25 +24,85 @@ class MirrorScopeTest {
   private static final Path CONTRACT = Path.of("../../docs/contracts/openapi/board-service.yaml");
 
   @Test
-  @DisplayName("SC-BOARD-029 — chaque opération T1 du contrat est couverte par le miroir")
+  @DisplayName(
+      "SC-BOARD-029 — chaque opération du contrat (12 de T1, 22 de T2) est couverte par le miroir")
   void everyOperationMirrored() {
     OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
     Set<String> ops = new HashSet<>();
     api.getPaths()
         .values()
         .forEach(p -> p.readOperations().forEach(o -> ops.add(o.getOperationId())));
-    assertThat(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS)
-        .containsExactlyInAnyOrderElementsOf(ops);
+    Set<String> mirrored = new HashSet<>(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
+    mirrored.addAll(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS);
+    assertThat(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS).hasSize(12);
+    assertThat(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS).hasSize(22);
+    assertThat(mirrored).containsExactlyInAnyOrderElementsOf(ops);
   }
 
   @Test
   @DisplayName(
-      "§1.4 — divergences voulues : U13, E12, E22, E23, E28, concurrence ; rien d'autre (E1 comparé, U8-a)")
+      "SC-BOARD-029 (T2) — chaque opération T2 du contrat est couverte par le miroir ou listée dans INTENTIONAL_DIVERGENCES")
+  void everyT2OperationMirroredOrListedAsDivergence() {
+    OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
+    Set<String> t2 = new HashSet<>();
+    api.getPaths()
+        .values()
+        .forEach(p ->
+            p.readOperations()
+                .forEach(o -> {
+                  if (!BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS.contains(
+                      o.getOperationId())) {
+                    t2.add(o.getOperationId());
+                  }
+                }));
+    assertThat(t2).hasSize(22);
+    assertThat(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS)
+        .as("opérations T2 couvertes par le miroir")
+        .containsAll(t2);
+  }
+
+  /** Divergences de T1 (inchangées) : clé → référence. */
+  private static final Map<String, String> T1_DIVERGENCES =
+      Map.of(
+          "U13-corps-non-objet", "U13",
+          "E12-id-non-numerique", "E12",
+          "E22-types-texte", "E22",
+          "E23-types-booleens", "E23",
+          "E28-enumeration-comptes", "E28",
+          "CONCURRENCE-409", "CONCURRENCE");
+
+  /** Divergences de T2 : ordre de travail T2 §1.4, une entrée par cas. */
+  private static final Map<String, String> T2_DIVERGENCES =
+      Map.ofEntries(
+          Map.entry("U13-T2-corps-non-objet", "U13"),
+          Map.entry("E12-T2-id-non-numerique", "E12"),
+          Map.entry("E22-T2-title", "E22"),
+          Map.entry("E22-T2-description", "E22"),
+          Map.entry("E22-T2-color", "E22"),
+          Map.entry("E22-T2-cover", "E22"),
+          Map.entry("E22-T2-ids", "E22"),
+          Map.entry("E23-T2-completed", "E23"),
+          Map.entry("E8-T2-dueDate-invalide", "E8"),
+          Map.entry("E27-T2-liste-autre-tableau", "E27"),
+          Map.entry("E28-T2-assignation-inexistant", "E28"),
+          Map.entry("E31-T2-dueDate-relue", "E31"),
+          Map.entry("E31-T2-filtres-due", "E31"),
+          Map.entry("E32-T2-meme-echeance", "E32"));
+
+  @Test
+  @DisplayName(
+      "§1.4 — divergences voulues : celles de T1 inchangées plus U13, E12, E22 (title, description, color, cover, ids), E23, E8, E27, E28, E31 (valeur relue, filtres due), E32 ; rien d'autre (E1 comparé, U8-a ; « E33 » non décidée)")
   void divergencesAreExactlyTheDecidedOnes() {
+    Map<String, String> expected = new LinkedHashMap<>(T1_DIVERGENCES);
+    expected.putAll(T2_DIVERGENCES);
+    assertThat(BoardMirrorCompatibilityTest.INTENTIONAL_DIVERGENCES)
+        .containsExactlyInAnyOrderEntriesOf(expected);
     assertThat(Set.copyOf(BoardMirrorCompatibilityTest.INTENTIONAL_DIVERGENCES.values()))
-        .containsExactlyInAnyOrder("U13", "E12", "E22", "E23", "E28", "CONCURRENCE");
+        .containsExactlyInAnyOrder(
+            "U13", "E12", "E22", "E23", "E28", "CONCURRENCE", "E8", "E27", "E31", "E32");
     assertThat(BoardMirrorCompatibilityTest.INTENTIONAL_DIVERGENCES.keySet())
-        .noneMatch(k -> k.startsWith("E1-"));
+        .noneMatch(k -> k.startsWith("E1-"))
+        .noneMatch(k -> k.startsWith("E33"));
   }
 
   @Test
@@ -56,6 +118,43 @@ class MirrorScopeTest {
     assertThat(board.get("members").get(1).get("id").asInt()).isEqualTo(8);
     JsonNode added = json.readTree("{\"status\":\"added\",\"member\":{\"id\":7}}");
     assertThat(BoardMirrorCompatibilityTest.normalized(added, 7)).isEqualTo(added);
+  }
+
+  @Test
+  @DisplayName(
+      "U13, E22, E23, E8 — les corps du miroir de T2 sont des objets aux types conformes (aucun cas divergent joué)")
+  void t2MirrorBodiesAvoidDivergences() {
+    JsonMapper json = JsonMapper.builder().build();
+    for (String raw : T2MirrorCompatibilityTest.MIRROR_BODIES) {
+      JsonNode n = json.readTree(raw.replace("%d", "1"));
+      assertThat(n.isObject()).as("U13 : %s", raw).isTrue();
+      for (String text : new String[] {"title", "description", "color", "cover"}) {
+        if (n.has(text) && !n.get(text).isNull()) {
+          assertThat(n.get(text).isString()).as("E22 : %s", raw).isTrue();
+        }
+      }
+      if (n.has("color") && n.get("color").isString()) {
+        assertThat(n.get("color").asString().length())
+            .as("E22 : couleur trop longue %s", raw)
+            .isLessThanOrEqualTo(20);
+      }
+      if (n.has("cover") && n.get("cover").isString()) {
+        assertThat(n.get("cover").asString().length())
+            .as("E22 : couverture trop longue %s", raw)
+            .isLessThanOrEqualTo(20);
+      }
+      if (n.has("ids")) {
+        assertThat(n.get("ids").isArray()).as("E22 : %s", raw).isTrue();
+      }
+      if (n.has("completed")) {
+        assertThat(n.get("completed").isBoolean()).as("E23 : %s", raw).isTrue();
+      }
+      if (n.has("dueDate")) {
+        assertThat(n.get("dueDate").isNull())
+            .as("E8 / E31 : seule l'échéance nulle est jouée : %s", raw)
+            .isTrue();
+      }
+    }
   }
 
   @Test

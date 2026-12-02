@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.taskora.board.support.ApiTestBase;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.Fixture;
+import com.taskora.board.support.LotDMatrix;
 import io.restassured.response.Response;
 import java.util.ArrayList;
 import java.util.List;
@@ -190,5 +191,92 @@ class ErrorFormatIT extends ApiTestBase {
     Response deleted = delete(alice(), "/api/boards/" + json(created).get("id").asInt());
     assertStatus(deleted, 204);
     assertThat(deleted.asString()).isEmpty();
+  }
+
+  // ====================================================================== T2 (lot D, SC-CARD-031)
+
+  private static String t2Path(LotDMatrix.Op op, String id) {
+    return "/api" + op.template().replace("{id}", id) + op.spec().query();
+  }
+
+  /**
+   * Témoin : la route existe. Sans lui, un identifiant non numérique recevrait le 404 « Ressource
+   * introuvable. » de n'importe quelle route inconnue (aucune route T2 n'existe avant l'étape 2) et
+   * le test passerait pour la mauvaise raison. Joué en dernier : l'appel nominal écrit.
+   */
+  private void assertT2RouteExists(LotDMatrix.Op op) {
+    BoardDatabase.loadT2();
+    assertStatus(
+        send(op.method(), alice(), op.pathWithQuery(op.aliceId()), op.body("valide")),
+        op.spec().nominalStatus());
+  }
+
+  static Stream<Arguments> t2BadIds() {
+    List<Arguments> out = new ArrayList<>();
+    for (String id : List.of("abc", "0", "-1", "99999999999")) {
+      for (LotDMatrix.Op op : LotDMatrix.t2Operations()) {
+        out.add(Arguments.of(id, op.operationId(), op));
+      }
+    }
+    return out.stream();
+  }
+
+  static Stream<Arguments> t2BadIdShapeCases() {
+    List<Arguments> out = new ArrayList<>();
+    for (String id :
+        List.of("1.5", "1e3", "%20", "0x10", "1%27%20OR%20%271%27=%271", "1%20OR%201=1")) {
+      for (LotDMatrix.Op op : LotDMatrix.t2Operations()) {
+        out.add(Arguments.of(id, op.operationId(), op));
+      }
+    }
+    return out.stream();
+  }
+
+  static Stream<Arguments> t2Operations() {
+    return LotDMatrix.t2Operations().stream().map(op -> Arguments.of(op.operationId(), op));
+  }
+
+  @ParameterizedTest(name = "{1} — id = {0}")
+  @MethodSource("t2BadIds")
+  @DisplayName(
+      "SC-CARD-031 (E12) — identifiant non entier positif sur chaque route T2 → 404 Ressource introuvable., jamais 500, 0 écriture (la route existe)")
+  void t2BadIdIsNotFound(String id, String operationId, LotDMatrix.Op op) {
+    Map<String, Object> before = BoardDatabase.dataFingerprint();
+    Response r = send(op.method(), alice(), t2Path(op, id), op.body("valide"));
+    assertError(r, 404, "Ressource introuvable.");
+    assertThat(BoardDatabase.dataFingerprint()).isEqualTo(before);
+    assertT2RouteExists(op);
+  }
+
+  @ParameterizedTest(name = "{1} — id = {0}")
+  @MethodSource("t2BadIds")
+  @DisplayName(
+      "SC-CARD-031 (E12) — non-membre et corps non JSON : l'identifiant est refusé d'abord, 404 Ressource introuvable. (jamais 400, jamais 500) (la route existe)")
+  void t2BadIdBeforeBodyAndAccess(String id, String operationId, LotDMatrix.Op op) {
+    Response r = send(op.method(), nadia(), t2Path(op, id), op.body("non JSON"));
+    assertError(r, 404, "Ressource introuvable.");
+    assertT2RouteExists(op);
+  }
+
+  @ParameterizedTest(name = "{1} — id = {0}")
+  @MethodSource("t2BadIdShapeCases")
+  @DisplayName(
+      "SC-CARD-031 (E12) — formes d'injection ou de nombre non entier dans l'identifiant : 404 Ressource introuvable., jamais 500, aucune écriture (la route existe)")
+  void t2BadIdShapes(String id, String operationId, LotDMatrix.Op op) {
+    Map<String, Object> before = BoardDatabase.dataFingerprint();
+    Response r = send(op.method(), alice(), t2Path(op, id), op.body("valide"));
+    assertError(r, 404, "Ressource introuvable.");
+    assertThat(BoardDatabase.dataFingerprint()).isEqualTo(before);
+    assertT2RouteExists(op);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("t2Operations")
+  @DisplayName(
+      "SC-CARD-031 — sans jeton valide, un identifiant non numérique T2 reçoit d'abord 401 (la route existe)")
+  void t2AuthBeforeBadId(String operationId, LotDMatrix.Op op) {
+    assertAuthError(
+        send(op.method(), null, t2Path(op, "abc"), op.body("valide")), "JWT Token not found");
+    assertT2RouteExists(op);
   }
 }
