@@ -92,47 +92,6 @@ public final class BoardAccessPolicy {
   }
 
   /**
-   * Gestion d'une ressource enfant ({@code owner} ou {@code admin}) : {@link
-   * #requireMemberOfChild(ChildAccessView)} puis droit de gestion.
-   *
-   * @param view données d'accès
-   * @return rôle de l'appelant
-   * @throws com.taskora.board.domain.exception.ForbiddenException {@code Action réservée aux
-   *     administrateurs du tableau.}
-   */
-  public Role requireManagerOfChild(ChildAccessView view) {
-    Role role = requireMemberOfChild(view);
-    if (!role.canManage()) {
-      throw new ForbiddenException(DomainMessages.MANAGER_ONLY);
-    }
-    return role;
-  }
-
-  /**
-   * Accès d'un membre à une ressource rattachée directement au tableau (étiquette, champ
-   * personnalisé).
-   *
-   * <p>B-ADR-3 point 7 a : inexistante ou non-membre → {@code Ressource introuvable.} ; membre et
-   * tableau dans la corbeille → {@code Ce tableau est dans la corbeille.}
-   *
-   * @param view données d'accès (seuls l'existence, le rôle et {@code boardTrashed} comptent)
-   * @return rôle de l'appelant
-   * @throws com.taskora.board.domain.exception.ResourceNotFoundException inexistante ou non-membre
-   * @throws com.taskora.board.domain.exception.BoardInTrashException membre, tableau dans la
-   *     corbeille
-   */
-  public Role requireMemberOfBoardChild(ChildAccessView view) {
-    Role role = view.callerRole();
-    if (!view.exists() || role == null) {
-      throw new ResourceNotFoundException();
-    }
-    if (view.boardTrashed()) {
-      throw new BoardInTrashException();
-    }
-    return role;
-  }
-
-  /**
    * Restauration d'une carte ou d'une liste de la corbeille.
    *
    * <p>Routes {@code /api/trash/cards/{id}/restore} et {@code /api/trash/lists/{id}/restore} :

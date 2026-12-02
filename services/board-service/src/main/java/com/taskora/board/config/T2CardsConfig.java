@@ -1,7 +1,6 @@
 package com.taskora.board.config;
 
 import com.taskora.board.adapter.out.html.OwaspRichTextSanitizer;
-import com.taskora.board.adapter.out.json.WellFormedBodyParser;
 import com.taskora.board.adapter.out.persistence.JdbcCardEditor;
 import com.taskora.board.adapter.out.persistence.LegacyClock;
 import com.taskora.board.adapter.out.persistence.read.JdbcActivityReader;
@@ -66,16 +65,7 @@ public class T2CardsConfig {
       ThumbnailPort thumbnails,
       RichTextSanitizerPort sanitizer) {
     return new UpdateCardService(
-        unitOfWork,
-        access,
-        cards,
-        activities,
-        outbox,
-        users,
-        reads,
-        new WellFormedBodyParser(parser),
-        thumbnails,
-        sanitizer);
+        unitOfWork, access, cards, activities, outbox, users, reads, parser, thumbnails, sanitizer);
   }
 
   @Bean
@@ -89,14 +79,7 @@ public class T2CardsConfig {
       CardReadModelPort reads,
       RequestBodyParser parser) {
     return new ToggleAssigneeService(
-        unitOfWork,
-        access,
-        cards,
-        activities,
-        outbox,
-        users,
-        reads,
-        new WellFormedBodyParser(parser));
+        unitOfWork, access, cards, activities, outbox, users, reads, parser);
   }
 
   @Bean

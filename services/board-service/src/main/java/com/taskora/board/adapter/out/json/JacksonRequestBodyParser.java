@@ -15,7 +15,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Analyse du corps après la politique d'accès (B-ADR-3 point 3, U13) : corps vide → {@code {}} ;
- * corps non JSON ou JSON valide qui n'est pas un objet → 400 « JSON invalide. ».
+ * corps non JSON, JSON valide qui n'est pas un objet, ou clé/chaîne contenant un substitut UTF-16
+ * isolé ({@code {"title":"\ud800"}} : {@code json_decode} de PHP échoue, Jackson l'accepte) → 400 «
+ * JSON invalide. ». Le contrôle vaut pour toutes les routes.
  */
 public class JacksonRequestBodyParser implements RequestBodyParser {
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -34,7 +36,11 @@ public class JacksonRequestBodyParser implements RequestBodyParser {
     if (root == null || !root.isObject()) {
       throw invalid();
     }
-    return new ParsedBody(object(root));
+    Map<String, @Nullable Object> fields = object(root);
+    if (!wellFormed(fields)) {
+      throw invalid();
+    }
+    return new ParsedBody(fields);
   }
 
   private static ValidationException invalid() {
@@ -70,5 +76,37 @@ public class JacksonRequestBodyParser implements RequestBodyParser {
       return node.doubleValue();
     }
     return null;
+  }
+
+  private static boolean wellFormed(@Nullable Object value) {
+    return switch (value) {
+      case String text -> wellFormed(text);
+      case Map<?, ?> map ->
+          map.entrySet().stream().allMatch(e -> wellFormed(e.getKey()) && wellFormed(e.getValue()));
+      case Iterable<?> items -> {
+        for (Object item : items) {
+          if (!wellFormed(item)) {
+            yield false;
+          }
+        }
+        yield true;
+      }
+      case null, default -> true;
+    };
+  }
+
+  private static boolean wellFormed(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (Character.isHighSurrogate(c)) {
+        if (i + 1 >= text.length() || !Character.isLowSurrogate(text.charAt(i + 1))) {
+          return false;
+        }
+        i++;
+      } else if (Character.isLowSurrogate(c)) {
+        return false;
+      }
+    }
+    return true;
   }
 }
