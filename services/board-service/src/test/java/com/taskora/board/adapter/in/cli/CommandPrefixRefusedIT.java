@@ -80,7 +80,17 @@ class CommandPrefixRefusedIT {
   /** Résultat de {@code launch} et ce qu'il a écrit sur stderr. */
   private record Launched(OptionalInt code, String stderr) {}
 
+  /** Lance avec la sonde de migration en attente (V999) : prouve qu'aucune migration n'a lieu. */
   private static Launched launch(String... options) {
+    return launch(true, options);
+  }
+
+  /** Lance sans la sonde : la base reste au schéma courant, la commande exacte peut aboutir. */
+  private static Launched launchWithoutProbe(String... options) {
+    return launch(false, options);
+  }
+
+  private static Launched launch(boolean withProbe, String... options) {
     List<String> args = new ArrayList<>();
     args.add("--server.port=0");
     args.add("--spring.datasource.url=" + BoardDatabase.jdbcUrl("taskora"));
@@ -94,7 +104,9 @@ class CommandPrefixRefusedIT {
     args.add("--board.legacy.zone=Europe/Paris");
     args.add("--board.routing.marker=false");
     args.add("--board.purge.enabled=false");
-    args.add(PROBE_LOCATIONS);
+    if (withProbe) {
+      args.add(PROBE_LOCATIONS);
+    }
     args.addAll(List.of(options));
     PrintStream originalErr = System.err;
     ByteArrayOutputStream captured = new ByteArrayOutputStream();
@@ -154,12 +166,14 @@ class CommandPrefixRefusedIT {
   }
 
   @Test
-  @DisplayName("m2 — non-régression : verify=baseline + baseline-file via launch → 0, fichier créé")
+  @DisplayName(
+      "m2 — non-régression : verify=baseline + baseline-file via launch, sans sonde → 0, fichier créé")
   void exactCommandStillWorks() {
     Path file = dir.resolve("baseline.json");
     Map<String, Object> before = history();
 
-    Launched result = launch("--board.verify=baseline", "--board.verify.baseline-file=" + file);
+    Launched result =
+        launchWithoutProbe("--board.verify=baseline", "--board.verify.baseline-file=" + file);
 
     assertThat(result.code()).as("code de sortie").isEqualTo(OptionalInt.of(0));
     assertThat(file).as("fichier de baseline").exists().isNotEmptyFile();
