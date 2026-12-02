@@ -131,6 +131,17 @@ jobs:
           done
           $COMPOSE ps
 
+      # Allocation des ids d'identity alignée sur la production : après la reprise de l'historique,
+      # AUTO_INCREMENT repart à MAX(id)+1 (docs/architecture/backend-hexagonal.md, ids), donc jamais
+      # sur un id déjà donné par Symfony. Sur une base neuve, identity commencerait à 1 ; sa
+      # projection (UPDATE par id dans taskora.user) écraserait alors le premier compte inscrit par
+      # Symfony (le compte « alice » de F1 : jeton 401, tableau jamais lisible). Ajustement de la
+      # table identity seulement (aucune valeur secrète affichée), avant tout test.
+      - name: Aligner l'allocation des ids d'identity (après reprise)
+        run: >-
+          $COMPOSE exec -T database sh -c
+          'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+
       # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 et 3.
       - name: Relever l'état d'identity
         run: |
