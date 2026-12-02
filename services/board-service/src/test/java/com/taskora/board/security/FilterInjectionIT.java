@@ -95,6 +95,30 @@ class FilterInjectionIT extends T2ApiTestBase {
     assertThat(BoardDatabase.count("SELECT COUNT(*) FROM taskora.`user`")).isEqualTo(9);
   }
 
+  private static List<Integer> literalMatches(String q) {
+    return BoardDatabase.query(
+            "SELECT c.id FROM taskora.card c WHERE c.list_id = ? AND c.archived_at IS NULL"
+                + " AND c.deleted_at IS NULL AND (INSTR(c.title, ?) > 0"
+                + " OR INSTR(IFNULL(c.description, ''), ?) > 0"
+                + " OR EXISTS (SELECT 1 FROM taskora.card_label x JOIN taskora.label l"
+                + " ON l.id = x.label_id WHERE x.card_id = c.id AND INSTR(l.name, ?) > 0)"
+                + " OR EXISTS (SELECT 1 FROM taskora.card_assignee a JOIN taskora.`user` u"
+                + " ON u.id = a.user_id WHERE a.card_id = c.id"
+                + " AND (INSTR(u.name, ?) > 0 OR INSTR(u.email, ?) > 0))"
+                + " OR EXISTS (SELECT 1 FROM taskora.custom_field_value v"
+                + " WHERE v.card_id = c.id AND INSTR(v.value, ?) > 0))",
+            LIST,
+            q,
+            q,
+            q,
+            q,
+            q,
+            q)
+        .stream()
+        .map(row -> ((Number) row.get("id")).intValue())
+        .toList();
+  }
+
   @Test
   @DisplayName(
       "SC-CARD-040 — q seul de caractères de syntaxe SQL (guillemet, antislash, point-virgule, tiret) : 200, aucun 5xx")
@@ -103,7 +127,14 @@ class FilterInjectionIT extends T2ApiTestBase {
         List.of("'", "\"", ";", "--", "#", "/*", "*/", "(", ")", "`", "'--", "''", "\\\\")) {
       Response r = t2.listCards(owner(), LIST, params("q", q));
       assertThat(r.statusCode()).as("q=%s : %s", q, r.asString()).isEqualTo(200);
-      assertThat(json(r).get("items")).as("q=%s", q).isEmpty();
+      // oracle exact, indépendant du code : cartes de la liste dont un champ cherché (titre,
+      // description, étiquette, assigné, valeur de champ personnalisé) contient littéralement q.
+      // Ex. « ' » : 3022 (« Éléphant à l'école ») ; « " » : les valeurs JSON des champs texte.
+      assertThat(LotCReads.itemIds(json(r)))
+          .as("q=%s", q)
+          // addcslashes n'échappe pas l'antislash (comme Symfony) : dans LIKE, deux antislashs
+          // valent un antislash littéral
+          .containsExactlyInAnyOrderElementsOf(literalMatches(q.replace("\\\\", "\\")));
     }
     // un antislash seul n'est pas protégé par addcslashes (comme Symfony) : le motif « %\% » reste
     // un
@@ -244,9 +275,10 @@ class FilterInjectionIT extends T2ApiTestBase {
     assertThat(ids("status", "done' OR '1'='1 zzmarker")).containsExactlyElementsOf(ALL);
     assertThat(ids("status", "done; DROP TABLE card zzmarker")).containsExactlyElementsOf(ALL);
     assertThat(ids("due", "day) OR (1=1 zzmarker")).containsExactlyElementsOf(ALL);
+    // « week' OR '1'='1 » n'est pas une valeur reconnue (comparaison exacte) : seul « day » reste
     assertThat(ids("due", "day,week' OR '1'='1"))
         .as("seules les valeurs exactes restent")
-        .containsExactly(3015, 3027, 3028, 3031, 3032, 3036);
+        .containsExactly(3015, 3027, 3031);
     assertThat(ids("mine", "1' OR '1'='1")).containsExactlyElementsOf(ALL);
     assertThat(ids("noMember", "1; DROP TABLE card")).containsExactlyElementsOf(ALL);
     assertThat(ids("noLabel", "1 OR 1=1")).containsExactlyElementsOf(ALL);
@@ -362,13 +394,18 @@ class FilterInjectionIT extends T2ApiTestBase {
       "SC-CARD-040 — après la salve d'injections, le schéma et les données sont intacts (tables, comptes, utilisateurs)")
   void dataIntactAfterBarrage() {
     var before = BoardDatabase.dataFingerprint();
+    String tablesSql =
+        "SELECT GROUP_CONCAT(TABLE_NAME ORDER BY TABLE_NAME) FROM information_schema.TABLES"
+            + " WHERE TABLE_SCHEMA = 'taskora'";
+    var tablesBefore = BoardDatabase.query(tablesSql);
+    assertThat(tablesBefore.getFirst().values().iterator().next().toString().split(","))
+        .containsAll(BoardDatabase.TASKORA_TABLES);
     hostileText().forEach(p -> ok(owner(), "q", p));
     ids("members", "1);DROP TABLE card;--");
     ids("cf[2301;DROP TABLE card;--]", "x");
     assertThat(BoardDatabase.dataFingerprint()).isEqualTo(before);
-    assertThat(
-            BoardDatabase.count(
-                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'taskora'"))
-        .isEqualTo(BoardDatabase.TASKORA_TABLES.size());
+    assertThat(BoardDatabase.query(tablesSql))
+        .as("aucune table créée ni supprimée")
+        .isEqualTo(tablesBefore);
   }
 }
