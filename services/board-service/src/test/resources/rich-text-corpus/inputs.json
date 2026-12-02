@@ -1,0 +1,1729 @@
+{
+ "cases": [
+  {
+   "id": "xss-01",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vecteur 1 de SC-COMMENT-005",
+   "input": "<img src=x onerror=alert(1)>"
+  },
+  {
+   "id": "xss-02",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vecteur 2",
+   "input": "<a href=\"javascript:alert(1)\">x</a>"
+  },
+  {
+   "id": "xss-03",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vecteur 3",
+   "input": "<p style=\"background:url(//evil)\">x</p>"
+  },
+  {
+   "id": "xss-04",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vecteur 4 nu : ne commence pas par une balise reconnue, donc stocke tel quel par Symfony (Markdown herite)",
+   "input": "<iframe src=\"https://evil.example/\"></iframe>"
+  },
+  {
+   "id": "xss-05",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vecteur 5 nu : stocke tel quel (idem xss-04)",
+   "input": "<svg onload=alert(1)>"
+  },
+  {
+   "id": "xss-06",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "iframe dans un paragraphe",
+   "input": "<p><iframe src=\"https://evil.example/\"></iframe>texte</p>"
+  },
+  {
+   "id": "xss-07",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "svg dans un paragraphe",
+   "input": "<p><svg onload=alert(1)><circle/></svg>texte</p>"
+  },
+  {
+   "id": "xss-08",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "gestionnaire sur p",
+   "input": "<p onclick=\"alert(1)\">x</p>"
+  },
+  {
+   "id": "xss-09",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "script dans p (SC-CARD-005)",
+   "input": "<p><script>alert(1)</script>x</p>"
+  },
+  {
+   "id": "xss-10",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "onerror dans p",
+   "input": "<p>x<img src=x onerror=\"alert(1)\"></p>"
+  },
+  {
+   "id": "xss-11",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "schema masque (casse, espace)",
+   "input": "<a href=\" JaVaScRiPt:alert(1)\">x</a>"
+  },
+  {
+   "id": "xss-12",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "schema coupe par une tabulation (entite)",
+   "input": "<a href=\"java&#x09;script:alert(1)\">x</a>"
+  },
+  {
+   "id": "xss-13",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "schema en entite",
+   "input": "<a href=\"jav&#x61;script:alert(1)\">x</a>"
+  },
+  {
+   "id": "xss-14",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "data: en lien",
+   "input": "<a href=\"data:text/html;base64,PHNjcmlwdD4=\">x</a>"
+  },
+  {
+   "id": "xss-15",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "javascript: en media",
+   "input": "<img src=\"javascript:alert(1)\">"
+  },
+  {
+   "id": "xss-16",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "data: en media",
+   "input": "<img src=\"data:image/svg+xml;base64,PHN2Zz4=\">"
+  },
+  {
+   "id": "xss-17",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "object et embed",
+   "input": "<p><object data=\"x\"></object><embed src=\"x\">texte</p>"
+  },
+  {
+   "id": "xss-18",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "form et input texte",
+   "input": "<div><form action=\"https://evil.example\"><input type=\"text\" name=\"a\" value=\"b\"></form></div>"
+  },
+  {
+   "id": "xss-19",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "balise style",
+   "input": "<p><style>p{color:red}</style>x</p>"
+  },
+  {
+   "id": "xss-20",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "link, meta, base",
+   "input": "<div><link rel=\"stylesheet\" href=\"x\"><meta http-equiv=\"refresh\" content=\"0\"><base href=\"x\">t</div>"
+  },
+  {
+   "id": "xss-21",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "balises imbriquees mal formees",
+   "input": "<p><<script>script>alert(1)<</script>/script></p>"
+  },
+  {
+   "id": "xss-22",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "octet NUL",
+   "input": "<p>\u0000<img src=x onerror=alert(1)></p>"
+  },
+  {
+   "id": "xss-23",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "vbscript",
+   "input": "<a href=\"vbscript:msgbox(1)\">x</a>"
+  },
+  {
+   "id": "xss-24",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "mXSS math/mglyph",
+   "input": "<p><math><mtext><table><mglyph><style><img src=x onerror=alert(1)></style></mglyph></table></mtext></math></p>"
+  },
+  {
+   "id": "xss-25",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "mXSS noscript",
+   "input": "<p><noscript><p title=\"</noscript><img src=x onerror=alert(1)>\"></noscript></p>"
+  },
+  {
+   "id": "xss-26",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "balise non fermee",
+   "input": "<img src=x onerror=alert(1)//"
+  },
+  {
+   "id": "xss-27",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "gestionnaire sur span",
+   "input": "<span style=\"color:red\" onmouseover=\"alert(1)\" data-type=\"mention\">x</span>"
+  },
+  {
+   "id": "xss-28",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "onclick et style sur a",
+   "input": "<a href=\"https://exemple.fr\" onclick=\"alert(1)\" style=\"color:red\">x</a>"
+  },
+  {
+   "id": "xss-29",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "expression() en style",
+   "input": "<p style=\"color: expression(alert(1))\">x</p>"
+  },
+  {
+   "id": "xss-30",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "url() dans background-color",
+   "input": "<p style=\"background-color: url(javascript:alert(1))\">x</p>"
+  },
+  {
+   "id": "xss-31",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "input avec onfocus",
+   "input": "<div><input type=\"checkbox\" onfocus=alert(1) autofocus checked disabled></div>"
+  },
+  {
+   "id": "xss-32",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "onclick sur h1",
+   "input": "<h1 onclick=x>t</h1>"
+  },
+  {
+   "id": "xss-33",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "attributs non permis sur img",
+   "input": "<div><img src=\"/uploads/a.png\" onerror=\"alert(1)\" srcset=\"x 1x\" class=\"y\" id=\"z\" style=\"width:1px\"></div>"
+  },
+  {
+   "id": "xss-34",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "guillemets en entite dans href",
+   "input": "<a href=\"https://exemple.fr/&quot; onmouseover=&quot;alert(1)\">x</a>"
+  },
+  {
+   "id": "xss-35",
+   "group": "xss",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005",
+    "SC-COMMENT-014"
+   ],
+   "comment": "script echappe : reste du texte",
+   "input": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>"
+  },
+  {
+   "id": "tiptap-01",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "titres (h4 non permis)",
+   "input": "<h1>Titre</h1><h2>Sous-titre</h2><h3>Niveau 3</h3><h4>Niveau 4</h4>"
+  },
+  {
+   "id": "tiptap-02",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "titre aligne",
+   "input": "<h2 style=\"text-align: center\">Centré</h2>"
+  },
+  {
+   "id": "tiptap-03",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "alignements",
+   "input": "<p style=\"text-align: right\">droite</p><p style=\"text-align: justify\">justifié</p><p style=\"text-align: left\">gauche</p>"
+  },
+  {
+   "id": "tiptap-04",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "liste de taches (balisage de Tiptap)",
+   "input": "<ul data-type=\"taskList\"><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p>Fait</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p>À faire</p></div></li></ul>"
+  },
+  {
+   "id": "tiptap-05",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "mention par puce",
+   "input": "<p>Bonjour <span data-type=\"mention\" class=\"mention\" data-id=\"3\" data-label=\"Carla Membre\">@Carla Membre</span> !</p>"
+  },
+  {
+   "id": "tiptap-06",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "couleurs",
+   "input": "<p><span style=\"color: #ef4444\">rouge</span> <span style=\"color: rgb(34, 197, 94)\">vert</span> <mark data-color=\"#fef08a\" style=\"background-color: #fef08a\">surligné</mark></p>"
+  },
+  {
+   "id": "tiptap-07",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "image /uploads",
+   "input": "<p><img src=\"/uploads/2026/11/a1b2c3.png\" alt=\"capture\" width=\"320\" height=\"200\"></p>"
+  },
+  {
+   "id": "tiptap-08",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "image absolue",
+   "input": "<p><img src=\"https://exemple.fr/i.png\" title=\"t\" alt=\"a\"></p>"
+  },
+  {
+   "id": "tiptap-09",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "listes imbriquees",
+   "input": "<ul><li><p>un</p></li><li><p>deux</p><ul><li><p>sous</p></li></ul></li></ul><ol start=\"3\" data-type=\"orderedList\"><li><p>trois</p></li></ol>"
+  },
+  {
+   "id": "tiptap-10",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "code (class retiree)",
+   "input": "<pre><code class=\"language-js\">const a = 1 &lt; 2;\n</code></pre><p><code>inline</code></p>"
+  },
+  {
+   "id": "tiptap-11",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "citation et ligne",
+   "input": "<blockquote><p>cité</p></blockquote><hr><p>fin</p>"
+  },
+  {
+   "id": "tiptap-12",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "marques en ligne",
+   "input": "<p><strong>g</strong> <b>b</b> <em>e</em> <i>i</i> <u>u</u> <s>s</s> <del>d</del><br>ligne</p>"
+  },
+  {
+   "id": "tiptap-13",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "lien produit par Tiptap",
+   "input": "<p><a target=\"_blank\" rel=\"noopener noreferrer nofollow\" class=\"link\" href=\"https://exemple.fr/a?b=1&amp;c=2\" title=\"Titre\">lien</a></p>"
+  },
+  {
+   "id": "tiptap-14",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "unicode",
+   "input": "<p>Café – œuvre « test » 😀 日本語</p>"
+  },
+  {
+   "id": "tiptap-15",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "entites",
+   "input": "<p>a &amp; b &lt; c &gt; d &quot;e&quot; &#39;f&#39; &nbsp; g</p>"
+  },
+  {
+   "id": "tiptap-16",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "tableau non permis",
+   "input": "<div><table><tbody><tr><td>cellule</td></tr></tbody></table></div>"
+  },
+  {
+   "id": "tiptap-17",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "paragraphes vides",
+   "input": "<p></p><p>x</p><p></p>"
+  },
+  {
+   "id": "tiptap-18",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "imbrication",
+   "input": "<p>Texte <strong>gras <em>et italique</em></strong></p>"
+  },
+  {
+   "id": "tiptap-19",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "div",
+   "input": "<div><p>dans div</p></div>"
+  },
+  {
+   "id": "tiptap-20",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "commence par span",
+   "input": "<span data-type=\"mention\" data-id=\"4\" data-label=\"Marc\">@Marc</span> début par une mention"
+  },
+  {
+   "id": "tiptap-21",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "espaces",
+   "input": "<p>   espaces   multiples\n et saut</p>"
+  },
+  {
+   "id": "tiptap-22",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "input : attributs type, checked, disabled seulement",
+   "input": "<div><label><input type=\"text\" value=\"x\" name=\"y\" checked disabled></label></div>"
+  },
+  {
+   "id": "tiptap-23",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "liste de taches lecture seule",
+   "input": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><label><input type=\"checkbox\" checked=\"checked\" disabled=\"disabled\"><span></span></label><div><p>x</p></div></li></ul>"
+  },
+  {
+   "id": "tiptap-24",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "mark",
+   "input": "<p><mark>m</mark> <mark data-color='red'>r</mark></p>"
+  },
+  {
+   "id": "tiptap-25",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "couleur variable CSS",
+   "input": "<p><span style=\"background-color: var(--accent)\">v</span></p>"
+  },
+  {
+   "id": "tiptap-26",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "liens mailto, relatifs, ancre, protocole relatif",
+   "input": "<p><a href=\"mailto:a@exemple.test\">m</a> <a href=\"/uploads/doc.pdf\">d</a> <a href=\"#ancre\">h</a> <a href=\"?q=1\">q</a> <a href=\"//evil.example/x\">pr</a></p>"
+  },
+  {
+   "id": "tiptap-27",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "commence par img",
+   "input": "<img src=\"/uploads/a.png\" alt=\"a\">"
+  },
+  {
+   "id": "tiptap-28",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "sauts de ligne",
+   "input": "<p>ligne 1<br>ligne 2<br><br>ligne 4</p>"
+  },
+  {
+   "id": "tiptap-29",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "unicode combine",
+   "input": "<p>Émojis 👍🏽 et RTL مرحبا</p>"
+  },
+  {
+   "id": "tiptap-30",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "commence par hr",
+   "input": "<hr><p>commence par hr</p>"
+  },
+  {
+   "id": "tiptap-31",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "blockquote sans p",
+   "input": "<blockquote>direct</blockquote>"
+  },
+  {
+   "id": "tiptap-32",
+   "group": "tiptap",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-014"
+   ],
+   "comment": "li sans p",
+   "input": "<h1>a</h1><h2>b</h2><h3>c</h3><ul><li>d</li></ul><ol><li>e</li></ol>"
+  },
+  {
+   "id": "style-01",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "propriete non permise retiree",
+   "input": "<p style=\"color:red;position:fixed;top:0\">x</p>"
+  },
+  {
+   "id": "style-02",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "casse des proprietes (valeur gardee)",
+   "input": "<p style=\"COLOR: #FFF; Text-Align: Center\">x</p>"
+  },
+  {
+   "id": "style-03",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "rgba et rgb",
+   "input": "<p style=\"color: rgba(1,2,3,.5); background-color: rgb(1 2 3)\">x</p>"
+  },
+  {
+   "id": "style-04",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "aucune declaration gardee : style retire",
+   "input": "<p style=\"width:100px\">x</p>"
+  },
+  {
+   "id": "style-05",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "!important refuse",
+   "input": "<p style=\"color: red !important\">x</p>"
+  },
+  {
+   "id": "style-06",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "hexa 5 chiffres",
+   "input": "<p style=\"color:#12345; text-align:left\">x</p>"
+  },
+  {
+   "id": "style-07",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "var() et text-align non permis",
+   "input": "<p style=\"color: var(--brand-1); text-align: start\">x</p>"
+  },
+  {
+   "id": "style-08",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "titre",
+   "input": "<h1 style=\"text-align:center;color:blue\">t</h1>"
+  },
+  {
+   "id": "style-09",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "declarations vides et doublons",
+   "input": "<p style=\"color:red;;color:blue;\">x</p>"
+  },
+  {
+   "id": "style-10",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "guillemets dans la valeur",
+   "input": "<p style='color: \"red\"'>x</p>"
+  },
+  {
+   "id": "style-11",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "mot-cle",
+   "input": "<p style=\"color: red; background-color: transparent\">x</p>"
+  },
+  {
+   "id": "style-12",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "span",
+   "input": "<span style=\"color: #ff0000; text-align: center; font-size: 20px\">x</span>"
+  },
+  {
+   "id": "style-13",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "mark",
+   "input": "<mark style=\"background-color: yellow\" data-color=\"yellow\">x</mark>"
+  },
+  {
+   "id": "style-14",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "style vide",
+   "input": "<p style=\"\">x</p>"
+  },
+  {
+   "id": "style-15",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "point-virgule en entite",
+   "input": "<p style=\"color: red&#59; text-align: left\">x</p>"
+  },
+  {
+   "id": "style-16",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "mot-cle quelconque",
+   "input": "<p style=\"color: #fff; color: javascript\">x</p>"
+  },
+  {
+   "id": "style-17",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "url() refuse",
+   "input": "<p style=\"background-color: url(x)\">x</p>"
+  },
+  {
+   "id": "style-18",
+   "group": "styles",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-005"
+   ],
+   "comment": "entite dans style",
+   "input": "<p style=\"color: &quot;a&quot;; text-align: right\">x</p>"
+  },
+  {
+   "id": "legacy-01",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "Markdown",
+   "input": "# Titre\n\nTexte **gras**\n\n- a\n- b"
+  },
+  {
+   "id": "legacy-02",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "texte",
+   "input": "Texte simple"
+  },
+  {
+   "id": "legacy-03",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "signes",
+   "input": "1 < 2 && 3 > 2"
+  },
+  {
+   "id": "legacy-04",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "b n'est pas dans la liste de isHtml : stocke tel quel",
+   "input": "<b>gras</b> sans balise reconnue"
+  },
+  {
+   "id": "legacy-05",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "trim puis HTML",
+   "input": "  \n<p>espaces avant</p>\n  "
+  },
+  {
+   "id": "legacy-06",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "script nu : stocke tel quel",
+   "input": "<script>alert(1)</script>"
+  },
+  {
+   "id": "legacy-07",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "detection insensible a la casse",
+   "input": "<H1>Majuscule</H1>"
+  },
+  {
+   "id": "legacy-08",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "balise ouvrante seule",
+   "input": "<p>"
+  },
+  {
+   "id": "legacy-09",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "pre",
+   "input": "<pre>\ncode\n</pre>"
+  },
+  {
+   "id": "legacy-10",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "br seul : null",
+   "input": "<br>"
+  },
+  {
+   "id": "legacy-11",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "span suivi d'une lettre : pas HTML",
+   "input": "<spanx>t</spanx>"
+  },
+  {
+   "id": "legacy-12",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "espace insecable avant : trim et \\s de PCRE (sans /u) ne le retirent pas",
+   "input": " <p>x</p>"
+  },
+  {
+   "id": "legacy-13",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "BOM avant",
+   "input": "﻿<p>x</p>"
+  },
+  {
+   "id": "legacy-14",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "Markdown avec HTML en ligne",
+   "input": "**x** <p>y</p>"
+  },
+  {
+   "id": "legacy-15",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "NUL aux extremites : retires par trim de PHP",
+   "input": "\u0000<p>x</p>\u0000"
+  },
+  {
+   "id": "legacy-16",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "tabulation verticale aux extremites",
+   "input": "\u000b<p>x</p>\u000b"
+  },
+  {
+   "id": "legacy-17",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "saut de page : \\s de PCRE oui, trim de PHP non",
+   "input": "\f<p>x</p>"
+  },
+  {
+   "id": "legacy-18",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "retour a la ligne dans la balise",
+   "input": "<p\n>x</p>"
+  },
+  {
+   "id": "legacy-19",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "balise auto-fermante",
+   "input": "<p/>x"
+  },
+  {
+   "id": "legacy-20",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "a sans href",
+   "input": "<a>x</a><b>y</b>"
+  },
+  {
+   "id": "legacy-21",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "picture : verbatim",
+   "input": "<picture><img src=x></picture>"
+  },
+  {
+   "id": "legacy-22",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "img sans src",
+   "input": "<img>"
+  },
+  {
+   "id": "legacy-23",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "NUL au milieu, texte",
+   "input": "a\u0000b <p>x</p>"
+  },
+  {
+   "id": "legacy-24",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "NUL dans HTML : U+FFFD",
+   "input": "<p>a\u0000b</p>"
+  },
+  {
+   "id": "legacy-25",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "EM en majuscules",
+   "input": "  \t<EM>x</EM>"
+  },
+  {
+   "id": "legacy-26",
+   "group": "legacy",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-011"
+   ],
+   "comment": "retours a la ligne autour",
+   "input": "<div>\n  <p>x</p>\n</div>\n"
+  },
+  {
+   "id": "empty-01",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "chaine vide : null",
+   "input": ""
+  },
+  {
+   "id": "empty-02",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "espaces : null",
+   "input": "   \n\t"
+  },
+  {
+   "id": "empty-03",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "valeur null : null",
+   "input": null
+  },
+  {
+   "id": "empty-04",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "editeur vide (SC-CARD-005)",
+   "input": "<p></p>"
+  },
+  {
+   "id": "empty-05",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "paragraphe d'espace",
+   "input": "<p> </p>"
+  },
+  {
+   "id": "empty-06",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "paragraphe avec br",
+   "input": "<p><br></p>"
+  },
+  {
+   "id": "empty-07",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "script seul : null",
+   "input": "<p><script>x</script></p>"
+  },
+  {
+   "id": "empty-08",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "img garde le contenu",
+   "input": "<p><img src=\"/uploads/a.png\"></p>"
+  },
+  {
+   "id": "empty-09",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "hr garde",
+   "input": "<hr>"
+  },
+  {
+   "id": "empty-10",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "input garde",
+   "input": "<p><input type=\"checkbox\"></p>"
+  },
+  {
+   "id": "empty-11",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "entite nbsp : du texte pour strip_tags",
+   "input": "<p>&nbsp;</p>"
+  },
+  {
+   "id": "empty-12",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "U+00A0 : non retire par trim de PHP",
+   "input": "<p> </p>"
+  },
+  {
+   "id": "empty-13",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "deux paragraphes vides",
+   "input": "<p></p><p></p>"
+  },
+  {
+   "id": "empty-14",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "texte 0 : conserve (comparaison stricte avec la chaine vide)",
+   "input": "<p>0</p>"
+  },
+  {
+   "id": "empty-15",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "titre vide",
+   "input": "<h1></h1>"
+  },
+  {
+   "id": "empty-16",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "marque vide",
+   "input": "<p><strong></strong></p>"
+  },
+  {
+   "id": "empty-17",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "iframe seul : null",
+   "input": "<p><iframe src=\"https://evil.example/\"></iframe></p>"
+  },
+  {
+   "id": "empty-18",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "liste vide",
+   "input": "<ul><li></li></ul>"
+  },
+  {
+   "id": "empty-19",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "img sans src : garde",
+   "input": "<div><img></div>"
+  },
+  {
+   "id": "empty-20",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "paragraphe de blancs",
+   "input": "<p>\t\n</p>"
+  },
+  {
+   "id": "empty-21",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "commentaire HTML seul",
+   "input": "<p><!-- commentaire --></p>"
+  },
+  {
+   "id": "empty-22",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "commentaire HTML",
+   "input": "<p>x</p><!-- commentaire -->"
+  },
+  {
+   "id": "empty-23",
+   "group": "empty",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "espace de largeur nulle (entite)",
+   "input": "<p>&#8203;</p>"
+  },
+  {
+   "id": "link-01",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "SC-COMMENT-006",
+   "input": "<a href=\"https://exemple.fr\">x</a>"
+  },
+  {
+   "id": "link-02",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "schema en majuscules",
+   "input": "<a href=\"HTTP://EXEMPLE.FR/Path\">x</a>"
+  },
+  {
+   "id": "link-03",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "ftp refuse",
+   "input": "<a href=\"ftp://exemple.fr/x\">x</a>"
+  },
+  {
+   "id": "link-04",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "tel refuse",
+   "input": "<a href=\"tel:+33123456789\">x</a>"
+  },
+  {
+   "id": "link-05",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "a sans href",
+   "input": "<a>sans href</a>"
+  },
+  {
+   "id": "link-06",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "rel et target forces",
+   "input": "<a href=\"https://exemple.fr\" target=\"_self\" rel=\"nofollow\">x</a>"
+  },
+  {
+   "id": "link-07",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "IPv6",
+   "input": "<a href=\"http://[::1]/x\">x</a>"
+  },
+  {
+   "id": "link-08",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "espace dans l'URL",
+   "input": "<a href=\"https://exemple.fr/a b\">x</a>"
+  },
+  {
+   "id": "link-09",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "relatif avec espace",
+   "input": "<a href=\"/uploads/a b.png\">x</a>"
+  },
+  {
+   "id": "link-10",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "media http",
+   "input": "<img src=\"http://exemple.fr/x.png\">"
+  },
+  {
+   "id": "link-11",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "media ftp refuse",
+   "input": "<img src=\"ftp://exemple.fr/a.png\">"
+  },
+  {
+   "id": "link-12",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "media protocole relatif",
+   "input": "<img src=\"//cdn.exemple.fr/a.png\">"
+  },
+  {
+   "id": "link-13",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "media mailto refuse",
+   "input": "<img src=\"mailto:a@exemple.fr\">"
+  },
+  {
+   "id": "link-14",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "mailto avec parametre",
+   "input": "<a href=\"mailto:a@exemple.fr?subject=x\">x</a>"
+  },
+  {
+   "id": "link-15",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "URL complete",
+   "input": "<a href=\"https://user:pass@exemple.fr:8443/p?q=1#f\">x</a>"
+  },
+  {
+   "id": "link-16",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "espaces autour",
+   "input": "<a href=\"  https://exemple.fr  \">x</a>"
+  },
+  {
+   "id": "link-17",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "title avec guillemets",
+   "input": "<a href=\"https://exemple.fr\" title=\"a &quot;b&quot;\">x</a>"
+  },
+  {
+   "id": "link-18",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "download refuse",
+   "input": "<a href=\"https://exemple.fr\" rel=\"noopener\" target=\"_blank\" download>x</a>"
+  },
+  {
+   "id": "link-19",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "dimensions quelconques",
+   "input": "<img src=\"/uploads/a.png\" alt=\"\" width=\"abc\" height=\"-1\">"
+  },
+  {
+   "id": "link-20",
+   "group": "links",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-COMMENT-006"
+   ],
+   "comment": "relatifs sans barre",
+   "input": "<a href=\"../a.html\">x</a><a href=\"a.html\">y</a>"
+  },
+  {
+   "id": "big-01",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "HTML de 200000 octets exactement : non tronque",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "a",
+    "count": 199993,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-02",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "HTML de 200001 octets : tronque a 200000 (coupe `</p>`)",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "a",
+    "count": 199994,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-03",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "HTML de 250000 octets",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "a",
+    "count": 249993,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-04",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "2 octets par caractere (e accent), coupure a une frontiere de caractere",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "é",
+    "count": 110000,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-05",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "texte brut de 300000 caracteres : jamais nettoye, ni tronque, ni refuse",
+   "inputRepeat": {
+    "prefix": "",
+    "unit": "x",
+    "count": 300000,
+    "suffix": ""
+   }
+  },
+  {
+   "id": "big-06",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "30000 paragraphes de 9 octets : coupure dans une balise",
+   "inputRepeat": {
+    "prefix": "",
+    "unit": "<p>xy</p>",
+    "count": 30000,
+    "suffix": ""
+   }
+  },
+  {
+   "id": "big-07",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "3 octets par caractere (CJK)",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "日",
+    "count": 70000,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-08",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "4 octets par caractere (emoji)",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "😀",
+    "count": 60000,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "big-09",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "HTML de plus de 200000 octets avec un script apres la limite : jamais atteint",
+   "inputRepeat": {
+    "prefix": "<p>",
+    "unit": "a",
+    "count": 199990,
+    "suffix": "</p><script>alert(1)</script>"
+   }
+  },
+  {
+   "id": "big-10",
+   "group": "big",
+   "scenarios": [
+    "SC-CARD-041",
+    "SC-CARD-005"
+   ],
+   "comment": "texte puis 30000 paragraphes (commence par du texte : stocke tel quel)",
+   "inputRepeat": {
+    "prefix": "texte ",
+    "unit": "<p>y</p>",
+    "count": 30000,
+    "suffix": ""
+   }
+  }
+ ]
+}
