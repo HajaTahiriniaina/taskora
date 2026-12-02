@@ -140,7 +140,8 @@ class CrossWritesCompatTest {
     T2Compat.assertInvariants(BOARD, alice, board); // avant
     Map<String, Long> verifyBefore = T2Compat.verifyCounters();
 
-    JsonNode card = T2Compat.createCard(BOARD, alice, list, "Créée par board-service");
+    JsonNode card =
+        T2Compat.createCardOnBoardService(alice, board, list, "Créée par board-service");
     assertThat(card.get("number").asInt()).isEqualTo(1);
     int cardId = card.get("id").asInt();
     assertThat(card.get("attachmentCount").asInt()).isZero();
@@ -175,11 +176,18 @@ class CrossWritesCompatTest {
     // Numérotation partagée : Symfony (2) puis board-service (3), sans collision.
     assertThat(T2Compat.createCard(SYMFONY, alice, list, "Deuxième").get("number").asInt())
         .isEqualTo(2);
-    assertThat(T2Compat.createCard(BOARD, alice, list, "Troisième").get("number").asInt())
+    assertThat(
+            T2Compat.createCardOnBoardService(alice, board, list, "Troisième")
+                .get("number")
+                .asInt())
         .isEqualTo(3);
     T2Compat.assertInvariants(BOARD, alice, board); // après
     T2Compat.assertInvariants(SYMFONY, alice, board);
-    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
+    Map<String, Long> verifyAfter = T2Compat.verifyCounters();
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, verifyAfter);
+    // Après une création par board-service, card_seq = plus grand numéro : pas de retard au-dessus
+    // de la ligne de base prise avant toute écriture du test (B-ADR-14 point 15).
+    T2Compat.assertCardSeqRepaired(verifyBefore, verifyBefore, verifyAfter);
   }
 
   @Test
@@ -229,7 +237,7 @@ class CrossWritesCompatTest {
         .isEqualTo(200);
     assertThat(send(BOARD, alice, "POST", "/api/cards/" + second + "/restore", null).statusCode())
         .isEqualTo(200);
-    JsonNode created = T2Compat.createCard(BOARD, alice, list, "Après l'import");
+    JsonNode created = T2Compat.createCardOnBoardService(alice, board, list, "Après l'import");
     assertThat(created.get("number").asInt()).isEqualTo(250);
 
     // Symfony lit et modifie à son tour ce que board-service a écrit.
@@ -248,6 +256,10 @@ class CrossWritesCompatTest {
     assertThat(external).as("l'entrée de l'acteur externe de l'import reste lisible").isTrue();
     T2Compat.assertInvariants(BOARD, alice, board); // après
     T2Compat.assertInvariants(SYMFONY, alice, board);
-    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
+    Map<String, Long> verifyAfter = T2Compat.verifyCounters();
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, verifyAfter);
+    // Après une création par board-service, card_seq = plus grand numéro : pas de retard au-dessus
+    // de la ligne de base prise avant toute écriture du test (B-ADR-14 point 15).
+    T2Compat.assertCardSeqRepaired(verifyBefore, verifyBefore, verifyAfter);
   }
 }

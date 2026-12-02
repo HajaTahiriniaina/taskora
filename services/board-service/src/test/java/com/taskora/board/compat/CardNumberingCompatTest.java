@@ -106,12 +106,23 @@ class CardNumberingCompatTest {
    * symfonyFailures}), donc aucun trou sans échec. Puis une création-sonde par board-service : elle
    * reçoit un numéro supérieur au plus grand (B-ADR-14 point 13 : board-service répare {@code
    * card_seq} = {@code GREATEST(card_seq, MAX(number)) + 1}), à {@code symfonyFailures} près de
-   * numéros brûlés par des échecs ; après la sonde, {@code card_seq} est égal au plus grand numéro
-   * du tableau et V3 vaut 0. Rien n'est exigé de {@code card_seq} avant la sonde : Symfony seul ne
-   * le garantit pas (B-ADR-14 points 12 et 13).
+   * numéros brûlés par des échecs, et strictement supérieur à tout numéro du tableau ; après la
+   * sonde, {@code card_seq} est égal au plus grand numéro du tableau (la création suivante reçoit
+   * {@code sonde + 1}), aucun numéro n'est en double et le retard de {@code card_seq} relevé par
+   * {@code verify} (V3.card_seq_behind) est revenu à la ligne de base {@code baseline}. Rien n'est
+   * exigé de {@code card_seq} avant la sonde, pas même par {@code verify} : Symfony seul peut le
+   * laisser en retard (B-ADR-14 points 12, 13 et 15), donc V3.card_seq_behind peut monter avant
+   * elle sans que ce soit une erreur.
+   *
+   * @param baseline compteurs de {@code verify} pris avant toute écriture du test
    */
   private static void assertNumbering(
-      List<Outcome> results, int first, int symfonyFailures, int board, int list) {
+      List<Outcome> results,
+      int first,
+      int symfonyFailures,
+      int board,
+      int list,
+      java.util.Map<String, Long> baseline) {
     List<Integer> numbers =
         results.stream().filter(o -> o.status() == 201).map(Outcome::number).sorted().toList();
     assertThat(numbers).as("numéros des créations réussies : distincts").doesNotHaveDuplicates();
@@ -129,18 +140,26 @@ class CardNumberingCompatTest {
           .containsExactlyElementsOf(IntStream.rangeClosed(first, max).boxed().toList());
       assertThat(numbers.getFirst()).isEqualTo(first);
     }
+    // Peut montrer V3.card_seq_behind en hausse (recul de card_seq par Symfony) : légitime ici.
     java.util.Map<String, Long> verifyBefore = T2Compat.verifyCounters();
-    int probe = T2Compat.createCard(BOARD, alice, list, "Sonde card_seq").get("number").asInt();
+    int probe =
+        T2Compat.createCardOnBoardService(alice, board, list, "Sonde card_seq")
+            .get("number")
+            .asInt();
     assertThat(probe)
         .as("la sonde de board-service dépasse le plus grand numéro (%d)", max)
         .isBetween(max + 1, max + 1 + symfonyFailures);
     // card_seq est rattrapé par la sonde (= plus grand numéro) : la création suivante est exacte.
-    int next = T2Compat.createCard(BOARD, alice, list, "Sonde 2").get("number").asInt();
+    int next =
+        T2Compat.createCardOnBoardService(alice, board, list, "Sonde 2").get("number").asInt();
     assertThat(next)
         .as("après la sonde, card_seq = plus grand numéro (%d)", probe)
         .isEqualTo(probe + 1);
-    // V3 : la sonde ne fait monter aucun compteur V3 du contrôle verify (global, s'il est fourni).
-    T2Compat.assertNoNewViolationsExceptPositions(verifyBefore, T2Compat.verifyCounters());
+    // verify (s'il est fourni) : V3.duplicate_numbers et V4 à V8 sans hausse, et plus aucun retard
+    // de card_seq au-dessus de la ligne de base : la sonde de board-service l'a rattrapé.
+    java.util.Map<String, Long> verifyAfter = T2Compat.verifyCounters();
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, verifyAfter);
+    T2Compat.assertCardSeqRepaired(baseline, verifyBefore, verifyAfter);
     T2Compat.assertInvariants(BOARD, alice, board, false); // V3 : numéros distincts
   }
 
@@ -150,9 +169,10 @@ class CardNumberingCompatTest {
   void fiftyParallelCreationsOnBoardService() {
     int board = T2Compat.createBoard(SYMFONY, alice, "Numéros board-service");
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
+    java.util.Map<String, Long> baseline = T2Compat.verifyCounters(); // tableau neuf, sans carte
     List<Outcome> results = createInParallel(lists, repeat(BOARD, CARDS));
     assertBoardServiceNeverFails(results);
-    assertNumbering(results, 1, 0, board, lists.getFirst());
+    assertNumbering(results, 1, 0, board, lists.getFirst(), baseline);
     T2Compat.assertInvariants(
         BOARD, alice, board); // V1 : positions 0..n-1, seulement board-service
   }
@@ -163,12 +183,13 @@ class CardNumberingCompatTest {
   void fiftyParallelCreationsOnSymfony() {
     int board = T2Compat.createBoard(SYMFONY, alice, "Numéros Symfony");
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
+    java.util.Map<String, Long> baseline = T2Compat.verifyCounters(); // tableau neuf, sans carte
     List<Outcome> results = createInParallel(lists, repeat(SYMFONY, CARDS));
     int failures = logSymfonyOutcomes("SC-CARD-002 Symfony seul", results);
     assertThat(results)
         .as("au moins une création de Symfony aboutit")
         .anyMatch(o -> o.status() == 201);
-    assertNumbering(results, 1, failures, board, lists.getFirst());
+    assertNumbering(results, 1, failures, board, lists.getFirst(), baseline);
     // V1 (positions) n'est pas exigé : Symfony ne verrouille pas les listes (B-ADR-14 point 12).
     T2Compat.assertInvariants(SYMFONY, alice, board, false);
   }
@@ -179,6 +200,7 @@ class CardNumberingCompatTest {
   void fiftyParallelCreationsOnBothBackends() {
     int board = T2Compat.createBoard(SYMFONY, alice, "Numéros mêlés");
     List<Integer> lists = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board));
+    java.util.Map<String, Long> baseline = T2Compat.verifyCounters(); // tableau neuf, sans carte
     List<String> bases = new ArrayList<>();
     for (int i = 0; i < CARDS; i++) {
       bases.add(i % 2 == 0 ? BOARD : SYMFONY);
@@ -186,7 +208,7 @@ class CardNumberingCompatTest {
     List<Outcome> results = createInParallel(lists, bases);
     assertBoardServiceNeverFails(results);
     int failures = logSymfonyOutcomes("SC-CARD-032 mêlé", results);
-    assertNumbering(results, 1, failures, board, lists.getFirst());
+    assertNumbering(results, 1, failures, board, lists.getFirst(), baseline);
     // V1 (positions) n'est pas exigé : Symfony ne verrouille pas les listes (B-ADR-14 point 12).
     T2Compat.assertInvariants(BOARD, alice, board, false);
     T2Compat.assertInvariants(SYMFONY, alice, board, false);

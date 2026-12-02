@@ -2,6 +2,8 @@ package com.taskora.board.support;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
+import net.ttddyy.dsproxy.listener.MethodExecutionContext;
+import net.ttddyy.dsproxy.listener.MethodExecutionListener;
 import net.ttddyy.dsproxy.listener.QueryExecutionListener;
 import net.ttddyy.dsproxy.support.ProxyDataSourceBuilder;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -18,9 +20,30 @@ public class SqlCounter {
   private static final java.util.List<String> STATEMENTS =
       java.util.Collections.synchronizedList(new java.util.ArrayList<>());
 
+  /** Marqueurs de transaction du journal {@link #journal()}. */
+  public static final String BEGIN = "-- BEGIN";
+
+  public static final String COMMIT = "-- COMMIT";
+  public static final String ROLLBACK = "-- ROLLBACK";
+
+  private static final java.util.List<String> JOURNAL =
+      java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
   public static void reset() {
     QUERIES.set(0);
     STATEMENTS.clear();
+    JOURNAL.clear();
+  }
+
+  /**
+   * Requêtes exécutées depuis le dernier reset, dans l'ordre, entrecoupées des marqueurs {@link
+   * #BEGIN}, {@link #COMMIT} et {@link #ROLLBACK} (début et fin des transactions JDBC). Sans
+   * concurrence, c'est l'ordre exact des instructions de chaque transaction.
+   */
+  public static java.util.List<String> journal() {
+    synchronized (JOURNAL) {
+      return java.util.List.copyOf(JOURNAL);
+    }
   }
 
   /** Textes SQL exécutés depuis le dernier reset. */
@@ -54,10 +77,42 @@ public class SqlCounter {
                     net.ttddyy.dsproxy.ExecutionInfo execInfo,
                     java.util.List<net.ttddyy.dsproxy.QueryInfo> queryInfoList) {
                   QUERIES.addAndGet(Math.max(1, queryInfoList.size()));
-                  queryInfoList.forEach(q -> STATEMENTS.add(q.getQuery()));
+                  queryInfoList.forEach(q -> {
+                    STATEMENTS.add(q.getQuery());
+                    JOURNAL.add(q.getQuery());
+                  });
                 }
               };
-          return ProxyDataSourceBuilder.create(ds).name("board-count").listener(listener).build();
+          MethodExecutionListener transactions =
+              new MethodExecutionListener() {
+                @Override
+                public void beforeMethod(MethodExecutionContext context) {
+                  // rien
+                }
+
+                @Override
+                public void afterMethod(MethodExecutionContext context) {
+                  if (!(context.getTarget() instanceof java.sql.Connection)) {
+                    return;
+                  }
+                  String method = context.getMethod().getName();
+                  Object[] args = context.getMethodArgs();
+                  if ("setAutoCommit".equals(method)
+                      && args.length == 1
+                      && Boolean.FALSE.equals(args[0])) {
+                    JOURNAL.add(BEGIN);
+                  } else if ("commit".equals(method)) {
+                    JOURNAL.add(COMMIT);
+                  } else if ("rollback".equals(method)) {
+                    JOURNAL.add(ROLLBACK);
+                  }
+                }
+              };
+          return ProxyDataSourceBuilder.create(ds)
+              .name("board-count")
+              .listener(listener)
+              .methodListener(transactions)
+              .build();
         }
         return bean;
       }

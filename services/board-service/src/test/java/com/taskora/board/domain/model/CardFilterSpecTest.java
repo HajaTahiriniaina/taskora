@@ -531,4 +531,84 @@ class CardFilterSpecTest {
     assertThat(CardFilter.parse(p)).isEqualTo(CardFilter.parse(p));
     assertThat(p).containsOnlyKeys("q", "cf[1]", "members");
   }
+
+  // ------------------------------------------------------------------ cf imbriqué profond (B9)
+
+  /**
+   * Analyse dans un fil à pile réduite (256 Ko) : un appel récursif profond y déborde à coup sûr.
+   */
+  private static CardFilter parseOnSmallStack(String key, String value) throws Throwable {
+    CardFilter[] result = new CardFilter[1];
+    Throwable[] failure = new Throwable[1];
+    Thread thread =
+        new Thread(
+            null,
+            () -> {
+              try {
+                result[0] = parse(key, value);
+              } catch (Throwable t) { // NOSONAR : l'erreur (StackOverflowError) est l'objet du test
+                failure[0] = t;
+              }
+            },
+            "cf-profond",
+            256L * 1024);
+    thread.start();
+    thread.join(30_000);
+    assertThat(thread.isAlive()).as("l'analyse se termine").isFalse();
+    if (failure[0] != null) {
+      throw failure[0];
+    }
+    return result[0];
+  }
+
+  @ParameterizedTest(name = "[{index}] cf[1] + {0} paires []")
+  @ValueSource(ints = {1100, 5_000, 100_000})
+  @DisplayName(
+      "SC-CARD-040 (B9) — cf[1] suivi de 1 100 paires [] (et bien davantage) : aucun StackOverflowError ni autre exception, dans un fil à pile de 256 Ko ; au-delà de 64 niveaux PHP ignore la variable")
+  void veryDeepNestedKeyNeverOverflowsTheStack(int pairs) throws Throwable {
+    CardFilter f = parseOnSmallStack("cf[1]" + "[]".repeat(pairs), "b");
+
+    assertThat(f.customFields()).as("variable ignorée par PHP au-delà de 64 niveaux").isEmpty();
+    assertThat(f.isEmpty()).isTrue();
+  }
+
+  @ParameterizedTest(name = "[{index}] {0} paires []")
+  @ValueSource(ints = {1, 2, 10, 62, 63})
+  @DisplayName(
+      "SC-CARD-040 (B9) — cf[1] suivi de 1 à 63 paires [] (64 niveaux au plus) : tableau imbriqué, valeur « Array »")
+  void nestedWithinPhpLimitBecomesArrayString(int pairs) {
+    CardFilter f = parse("cf[1]" + "[]".repeat(pairs), "b");
+
+    assertThat(f.customFields()).containsOnlyKeys(1L);
+    assertThat(f.customFields().get(1L)).containsExactly("Array");
+  }
+
+  @ParameterizedTest(name = "[{index}] {0} paires []")
+  @ValueSource(ints = {64, 65, 66, 200})
+  @DisplayName(
+      "SC-CARD-040 (B9) — cf[1] suivi de 64 paires [] ou plus (plus de 64 niveaux) : variable ignorée comme PHP (max_input_nesting_level = 64), les autres paramètres restent pris en compte")
+  void beyondPhpLimitIsIgnored(int pairs) {
+    CardFilter f = parse("cf[1]" + "[]".repeat(pairs), "b", "q", "x");
+
+    assertThat(f.customFields()).isEmpty();
+    assertThat(f.q()).isEqualTo("x");
+  }
+
+  @Test
+  @DisplayName(
+      "SC-CARD-040 (B9) — la limite de 64 niveaux compte tous les crochets, vides ou non : cf[1] + 63 × [a] est gardé (« Array »), + 64 × [a] est ignoré")
+  void limitCountsNamedLevelsToo() {
+    assertThat(parse("cf[1]" + "[a]".repeat(63), "b").customFields().get(1L))
+        .containsExactly("Array");
+    assertThat(parse("cf[1]" + "[a]".repeat(64), "b").customFields()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "SC-CARD-040 (B9) — cf[1][a], cf[1][] et cf[1][a][z] (profondeurs 2 et 3) : valeur « Array » (B7 inchangé)")
+  void shallowNestedStillBecomesArrayString() {
+    assertThat(parse("cf[1][a]", "b").customFields().get(1L)).containsExactly("Array");
+    assertThat(parse("cf[1][]", "b").customFields().get(1L)).containsExactly("Array");
+    assertThat(parse("cf[1][a][z]", "b").customFields().get(1L)).containsExactly("Array");
+  }
 }

@@ -207,4 +207,30 @@ class QueryParametersCompatTest {
       }
     }
   }
+
+  /**
+   * Nombre de paires {@code []} derrière {@code cf[1]} : 10, 63 (dernière profondeur gardée par
+   * PHP, {@code max_input_nesting_level} = 64 par défaut, non modifié par {@code
+   * backend/docker/php.ini}), 64 et 65 (variable ignorée par PHP), 200 et 1 100 (B9 : jamais de 5xx
+   * ni de débordement de pile).
+   */
+  private static final List<Integer> DEEP_PAIRS = List.of(10, 63, 64, 65, 200, 1100);
+
+  @Test
+  @DisplayName(
+      "SC-CARD-040 (B9) — cf[1] suivi de 10, 63, 64, 65, 200 et 1 100 paires [] : mêmes réponses des deux côtés, jamais de 5xx (au-delà de 64 niveaux, PHP ignore la variable)")
+  void deepNestedCustomFieldSameOnBothUpstreams() {
+    for (int pairs : DEEP_PAIRS) {
+      String raw = "cf%5B1%5D" + "%5B%5D".repeat(pairs) + "=b";
+      for (String path : routes(raw)) {
+        Response s = send(SYMFONY, alice, "GET", path, null);
+        assertThat(s.statusCode())
+            .as(
+                "Symfony, %d paires, %s : %s",
+                pairs, path.substring(0, path.indexOf('?')), s.asString())
+            .isLessThan(500);
+        T2Compat.assertSame(alice, "GET", path, null);
+      }
+    }
+  }
 }

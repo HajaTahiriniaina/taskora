@@ -109,6 +109,67 @@ final class T2Compat {
     return json(r);
   }
 
+  /**
+   * Création par board-service dans un tableau, avec les contrôles de B-ADR-14 point 15 : le numéro
+   * attribué est strictement supérieur à tout numéro de carte ouverte du tableau (relu côté
+   * Symfony, indépendant de board-service) et aucun numéro n'est en double, avant comme après.
+   * {@code card_seq} = plus grand numéro après la création est exigé par {@link
+   * #assertCardSeqRepaired}, sur les compteurs de {@code verify}.
+   */
+  static JsonNode createCardOnBoardService(Account who, int board, int list, String title) {
+    List<Integer> existing = openCardNumbers(SYMFONY, who, board);
+    JsonNode card = createCard(BOARD, who, list, title);
+    assertAssignedAboveExisting(existing, card.get("number").asInt());
+    assertThat(openCardNumbers(SYMFONY, who, board))
+        .as("V3 : numéros du tableau %d distincts après la création par board-service", board)
+        .doesNotHaveDuplicates();
+    return card;
+  }
+
+  /** Numéros des cartes ouvertes de toutes les listes ouvertes du tableau, lus par {@code base}. */
+  static List<Integer> openCardNumbers(String base, Account who, int board) {
+    List<Integer> numbers = new ArrayList<>();
+    for (int list : listIds(getBoard(base, who, board))) {
+      Response r = send(base, who, "GET", "/api/lists/" + list + "/cards?limit=200", null);
+      assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+      json(r).get("items").forEach(item -> numbers.add(item.get("number").asInt()));
+    }
+    return numbers;
+  }
+
+  /** Le numéro attribué est supérieur à tous les numéros existants (donc jamais réutilisé). */
+  static void assertAssignedAboveExisting(List<Integer> existing, int assigned) {
+    assertThat(existing).as("numéros existants avant la création").doesNotHaveDuplicates();
+    int highest = existing.stream().max(Integer::compare).orElse(0);
+    assertThat(assigned)
+        .as("numéro attribué par board-service > tout numéro existant (plus grand : %d)", highest)
+        .isGreaterThan(highest);
+    assertThat(existing).as("numéro attribué jamais réutilisé").doesNotContain(assigned);
+  }
+
+  /**
+   * Après une création par board-service : le retard de {@code card_seq} que Symfony a pu laisser
+   * (V3.card_seq_behind) est rattrapé. {@code baseline} est pris avant toute écriture du test
+   * (tableau neuf, aucun retard de ce tableau), {@code beforeProbe} juste avant la création de
+   * board-service : seule board-service écrit entre {@code beforeProbe} et {@code afterProbe}, et
+   * sa création ne peut que réparer. Donc {@code afterProbe} ne dépasse ni l'un ni l'autre ; un
+   * {@code card_seq_behind} resté positif au-dessus de la ligne de base est une régression de
+   * board-service. Sans commande de {@code verify} (maps vides) : sans objet.
+   */
+  static void assertCardSeqRepaired(
+      Map<String, Long> baseline, Map<String, Long> beforeProbe, Map<String, Long> afterProbe) {
+    long lag = afterProbe.getOrDefault(SEQ_BEHIND, 0L);
+    assertThat(lag)
+        .as(
+            "V3.card_seq_behind après la création par board-service : %d (ligne de base %d) ; un"
+                + " retard resté positif est une régression de card_seq côté board-service",
+            lag, baseline.getOrDefault(SEQ_BEHIND, 0L))
+        .isLessThanOrEqualTo(baseline.getOrDefault(SEQ_BEHIND, 0L));
+    assertThat(lag)
+        .as("V3.card_seq_behind ne monte pas pendant la création par board-service")
+        .isLessThanOrEqualTo(beforeProbe.getOrDefault(SEQ_BEHIND, 0L));
+  }
+
   static JsonNode patchCard(String base, Account who, int card, String body) {
     Response r = send(base, who, "PATCH", "/api/cards/" + card, body);
     assertThat(r.statusCode()).as("PATCH carte sur %s : %s", base, r.asString()).isEqualTo(200);
@@ -373,18 +434,30 @@ final class T2Compat {
   private static final java.util.concurrent.atomic.AtomicReference<Map<String, Long>> LAST_VERIFY =
       new java.util.concurrent.atomic.AtomicReference<>(Map.of());
 
-  private static boolean isPositionCounter(String key) {
-    return key.startsWith("V1") || key.startsWith("V2");
+  /** Compteur de tableaux dont {@code card_seq} est inférieur au plus grand numéro. */
+  static final String SEQ_BEHIND = "V3.card_seq_behind";
+
+  /**
+   * Compteurs que des écritures de Symfony sans verrou peuvent légitimement faire monter (B-ADR-14
+   * points 12, 13 et 15) : positions (V1, V2) et retard de {@code card_seq} (recul absolu de {@code
+   * setCardSeq}). Tout le reste (V3.duplicate_numbers, V4 à V8) doit rester sans hausse.
+   */
+  static boolean mayRiseUnderSymfonyWrites(String key) {
+    return key.startsWith("V1") || key.startsWith("V2") || SEQ_BEHIND.equals(key);
   }
 
-  private static void assertNoRiseOutsidePositions(
+  /**
+   * Code de sortie 2 de {@code verify} : les compteurs en hausse par rapport à l'exécution
+   * précédente ne peuvent être que V1, V2 ou V3.card_seq_behind.
+   */
+  static void assertNoRiseOutsideSymfonyWrites(
       Map<String, Long> before, Map<String, Long> after, String output) {
     for (Map.Entry<String, Long> e : after.entrySet()) {
-      if (!isPositionCounter(e.getKey()) && before.containsKey(e.getKey())) {
+      if (!mayRiseUnderSymfonyWrites(e.getKey()) && before.containsKey(e.getKey())) {
         assertThat(e.getValue())
             .as(
-                "verify (code 2) : %s ne doit pas monter (avant %d, après %d) ; seuls V1/V2 le"
-                    + " peuvent : %s",
+                "verify (code 2) : %s ne doit pas monter (avant %d, après %d) ; seuls V1, V2 et"
+                    + " V3.card_seq_behind le peuvent : %s",
                 e.getKey(), before.get(e.getKey()), e.getValue(), output)
             .isLessThanOrEqualTo(before.get(e.getKey()));
       }
@@ -395,9 +468,13 @@ final class T2Compat {
    * Compteurs de {@code --board.verify=check} (commande de {@code -Dcompat.board.verify.command=…},
    * fournie par la CI) ; vide si la commande n'est pas fournie. Le code de sortie 1 (erreur
    * technique) échoue ; 0 et 2 sont acceptés : le code 2 n'est accepté que si les compteurs en
-   * hausse (par rapport à l'exécution précédente) sont V1 ou V2, que les écritures de Symfony sans
-   * verrou provoquent légitimement (B-ADR-14 points 12 et 15) ; V3 à V8 en hausse échouent. Ce sont
-   * les compteurs qui sont comparés, par {@link #assertNoNewViolationsExceptPositions}.
+   * hausse (par rapport à l'exécution précédente) sont V1, V2 ou V3.card_seq_behind, que les
+   * écritures de Symfony sans verrou provoquent légitimement (B-ADR-14 points 12, 13 et 15) ;
+   * V3.duplicate_numbers et V4 à V8 en hausse échouent. Le premier appel d'une JVM n'a pas de
+   * référence : il la fixe sans comparaison (m8) ; la référence n'est mise à jour qu'après une
+   * comparaison réussie, donc jamais par un état intermédiaire d'un test échoué. Le retard de
+   * {@code card_seq} n'est exigé nul qu'après une création de board-service : {@link
+   * #assertCardSeqRepaired}.
    */
   static Map<String, Long> verifyCounters() {
     String command = System.getProperty("compat.board.verify.command");
@@ -421,9 +498,9 @@ final class T2Compat {
           .as("verify : la sortie porte les compteurs V1 à V8 : %s", output)
           .isNotEmpty();
       if (exit == 2) {
-        // M2, B-ADR-14 point 15 : le code 2 n'est toléré que si les compteurs en hausse sont V1 ou
-        // V2 (positions écrites par Symfony sans verrou) ; V3 à V8 ne doivent pas monter.
-        assertNoRiseOutsidePositions(LAST_VERIFY.get(), counters, output);
+        // M2, B-ADR-14 point 15 : le code 2 n'est toléré que si les compteurs en hausse sont V1, V2
+        // ou V3.card_seq_behind (écritures de Symfony sans verrou) ; le reste ne doit pas monter.
+        assertNoRiseOutsideSymfonyWrites(LAST_VERIFY.get(), counters, output);
       }
       LAST_VERIFY.set(counters);
       return counters;
@@ -436,14 +513,15 @@ final class T2Compat {
   }
 
   /**
-   * V3 à V8 ne doivent pas augmenter entre {@code before} et {@code after} (B-ADR-14 point 15) ; V1
-   * et V2 (positions écrites par Symfony sans verrou) ne sont pas comparés.
+   * V3.duplicate_numbers et V4 à V8 ne doivent pas augmenter entre {@code before} et {@code after}
+   * (B-ADR-14 point 15) ; V1, V2 et V3.card_seq_behind (écritures de Symfony sans verrou) ne sont
+   * pas comparés ici : voir {@link #assertCardSeqRepaired} pour ce dernier.
    */
-  static void assertNoNewViolationsExceptPositions(
+  static void assertNoNewViolationsExceptSymfonyWrites(
       Map<String, Long> before, Map<String, Long> after) {
     for (Map.Entry<String, Long> e : after.entrySet()) {
       String key = e.getKey();
-      if (!isPositionCounter(key)) {
+      if (!mayRiseUnderSymfonyWrites(key)) {
         assertThat(e.getValue())
             .as(
                 "verify %s : après (%d) ne dépasse pas avant (%d)",
