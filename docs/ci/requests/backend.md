@@ -365,3 +365,7 @@ Références : ordre de travail `docs/specs/phase-3-board-workorder-t2.md` §6.1
    - passes 1 et 2 : `-Dcompat.t2.enabled=true` (obligatoire : sans elle, les classes `compat` de T2 sont ignorées ; le job doit échouer si le rapport Surefire de `board-compat` ne contient pas `T2MirrorCompatibilityTest`) ;
    - passe 3 : `-Dcompat.t2.enabled=true -Dcompat.board.t2=api` (sinon `compat.board.t2` reprend `compat.board.t1`) ; passe 2 : `-Dcompat.board.t2=board` ;
    - `-Dcompat.board.verify.command='docker compose -p taskora-ci-board run --rm --no-deps board --board.verify=check'` (code de sortie 0 exigé par `CrossWritesCompatTest` avant et après les écritures croisées).
+7. **Après la revue T2 boucle 1 (B5)** — `board-compat.yml` ne contient encore **aucune** passe T2 (à faire par Manuel) :
+   - `BOARD_T2_UPSTREAM` dans le gabarit nginx et la commutation ; gabarit rendu de `web` : `board:8080` **3 fois** en passe 2 (T1 ×2 dont le claim, T2 ×1), **2 fois** en passe 3 ;
+   - `verify` : la commande du point 6 est **fausse** (`check` exige `--board.verify.baseline-file`) ; faire une passe `--board.verify=baseline --board.verify.baseline-file=/baseline/board.json` sur un volume partagé avant les tests, puis `-Dcompat.board.verify.command='docker compose -p taskora-ci-board run --rm --no-deps -v <volume>:/baseline board --board.verify=check --board.verify.baseline-file=/baseline/board.json'` ;
+   - échec du job si le rapport de la passe 1 ne contient pas `T2MirrorCompatibilityTest` (garde contre l'oubli de `-Dcompat.t2.enabled=true`).

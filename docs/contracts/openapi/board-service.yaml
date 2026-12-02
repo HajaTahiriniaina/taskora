@@ -111,8 +111,7 @@ x-tranches:
       - POST /trash/lists/{id}/restore
     divergences: [E1-U8a, E8, E12, E22, E23, E27, E28, E31, E32, U13]
     conserved: [E7, E29]
-    pending-decision:
-      - 'E33 proposé (BackAli) : paramètre de requête mal formé → 400 « Paramètre invalide. » au lieu de 500 (QueryInvalid)'
+    pending-decision: []
     scenarios: [SC-LIST-001, SC-LIST-002, SC-LIST-003, SC-LIST-005, SC-LIST-006, SC-LIST-007, SC-LIST-008, SC-LIST-011, SC-LIST-012, SC-LIST-013, SC-LIST-014, SC-CARD-001, SC-CARD-002, SC-CARD-003, SC-CARD-004, SC-CARD-005, SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-009, SC-CARD-010, SC-CARD-013, SC-CARD-014, SC-CARD-015, SC-CARD-016, SC-CARD-017, SC-CARD-018, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-030, SC-CARD-031, SC-CARD-032, SC-CARD-033, SC-CARD-034, SC-CARD-035, SC-CARD-036, SC-CARD-037, SC-CARD-038, SC-CARD-039, SC-CARD-040, SC-CARD-041, SC-CARD-042, SC-CARD-043, SC-ARCHIVE-001, SC-ARCHIVE-002, SC-ARCHIVE-003, SC-ARCHIVE-004, SC-ARCHIVE-005, SC-ARCHIVE-006, SC-ARCHIVE-007, SC-TRASH-001, SC-TRASH-002, SC-TRASH-003, SC-TRASH-004, SC-TRASH-009, SC-TRASH-010, SC-ACTIVITY-001, SC-ACTIVITY-002, SC-ACTIVITY-003, SC-ACTIVITY-004, SC-ACTIVITY-005, SC-ACTIVITY-006, SC-ACTIVITY-007, SC-ACTIVITY-008]
   T3:
     status: listé
@@ -834,7 +833,7 @@ paths:
         Accès : ChildNotFound. Données des autres domaines lues dans les tables partagées à chaque requête (R9) :
         `attachments` (table `attachment`, `createdAt` décroissant puis `id` décroissant, `commentId` compris),
         `attachmentCount`, `coverImage` = `/uploads/` + (`thumb_key` ?? `storage_key`) de la pièce jointe de couverture,
-        `comments` (`createdAt` décroissant puis `id` décroissant), `commentCount`, `checklist` (`position, id`),
+        `comments` (`createdAt` décroissant puis `id` **croissant**, ordre de Symfony constaté par le miroir, revue T2 B1), `commentCount`, `checklist` (`position, id`),
         `checklistTotal/Done`, `customValues` (valeur JSON relue telle quelle, clés = id de champ). Une pièce jointe ajoutée
         par Symfony est visible dès la requête suivante (SC-CARD-039).
         **Requêtes SQL** : ≤ 10 pour le cas d'utilisation (+ 1 = 11), indépendantes du nombre de commentaires,
@@ -1414,16 +1413,18 @@ components:
             colorTooLong: { summary: E22, value: { error: Couleur invalide. } }
     QueryInvalid:
       description: |
-        Paramètre de requête mal formé : `offset`, `limit`, `before` non entiers ; `q`, `lists`, `members`, `labels`, `due`,
-        `status`, `mine`, `noMember`, `noLabel` passés en tableau ; `cf` qui n'est pas un tableau. Symfony 8.1 lève dans ce
-        cas une `BadRequestException` que `ApiExceptionListener` transforme en **500** (HYPOTHÈSE BackAli, lecture du code).
-        board-service ne répond jamais 5xx (L5) : **400** `{"error":"Paramètre invalide."}`. Décision à consigner par
-        l'utilisateur (divergence proposée « E33 ») ; tant qu'elle ne l'est pas, ces cas ne sont pas joués par le miroir.
+        Paramètre de requête mal formé : `offset`, `limit`, `before` non entiers ; `mine`, `noMember`, `noLabel` non booléens
+        (au sens de `getBoolean`) ; `q`, `lists`, `members`, `labels`, `due`, `status` passés en tableau ; `cf` qui n'est pas
+        un tableau. **Révision du 02/12/2026 (revue T2, B2)** : le miroir montre que Symfony 8.1 répond **400** avec le message
+        de `InputBag`/`ParameterBag` (ex. `Input value "mine" cannot be converted to "bool".`), et non 500 comme supposé.
+        board-service **reproduit** statut et message exacts de Symfony pour chaque cas (messages relevés dans
+        `symfony/http-foundation` 8.1 et prouvés par le miroir) ; l'hypothèse « E33 » est **retirée** (aucune divergence).
+        Cas que Symfony traiterait en 5xx, s'il en reste : 400 `Paramètre invalide.` et décision à consigner.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           examples:
-            invalidParam: { value: { error: Paramètre invalide. } }
+            badBool: { value: { error: 'Input value "mine" cannot be converted to "bool".' } }
   schemas:
     Error:
       type: object
