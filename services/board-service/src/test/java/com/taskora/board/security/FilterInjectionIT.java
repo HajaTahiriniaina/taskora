@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.LotCReads;
 import com.taskora.board.support.SqlCounter;
+import com.taskora.board.support.SymfonyQueryErrors;
 import com.taskora.board.support.T2ApiTestBase;
 import com.taskora.board.support.T2Fixture;
 import com.taskora.board.support.T2Requests.Paths;
@@ -269,7 +270,7 @@ class FilterInjectionIT extends T2ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-CARD-040 — status, due, mine, noMember, noLabel hostiles : valeur hors liste ou booléen faux, donc ignorés")
+      "SC-CARD-040 — status, due, mine, noMember, noLabel hostiles : valeur hors liste ignorée ; booléen non standard : 400 comme Symfony (B2)")
   void hostileEnumerations() {
     SqlCounter.reset();
     assertThat(ids("status", "done' OR '1'='1 zzmarker")).containsExactlyElementsOf(ALL);
@@ -279,9 +280,33 @@ class FilterInjectionIT extends T2ApiTestBase {
     assertThat(ids("due", "day,week' OR '1'='1"))
         .as("seules les valeurs exactes restent")
         .containsExactly(3015, 3027, 3031);
-    assertThat(ids("mine", "1' OR '1'='1")).containsExactlyElementsOf(ALL);
-    assertThat(ids("noMember", "1; DROP TABLE card")).containsExactlyElementsOf(ALL);
-    assertThat(ids("noLabel", "1 OR 1=1")).containsExactlyElementsOf(ALL);
+    // décision B2 : hors FILTER_VALIDATE_BOOL, Symfony 8.1 répond 400 (jamais 200, jamais 5xx),
+    // sans exécuter la moindre requête de lecture ni d'écriture sur les cartes
+    assertNoWrites(() -> {
+      for (Map.Entry<String, String> hostile :
+          Map.of(
+                  "mine", "1' OR '1'='1",
+                  "noMember", "1; DROP TABLE card",
+                  "noLabel", "1 OR 1=1")
+              .entrySet()) {
+        Response r = t2.listCards(owner(), LIST, params(hostile.getKey(), hostile.getValue()));
+        assertError(r, 400, SymfonyQueryErrors.notBool(hostile.getKey()));
+        Response grouped =
+            t2.boardCards(
+                owner(),
+                T2Fixture.BOARD,
+                params("lists", String.valueOf(LIST), hostile.getKey(), hostile.getValue()));
+        assertError(grouped, 400, SymfonyQueryErrors.notBool(hostile.getKey()));
+      }
+    });
+    // booléen valide + charge hostile dans un autre paramètre : le booléen est honoré, la charge
+    // reste une valeur liée
+    assertThat(ids("mine", "1", "q", "' OR 'zzmarker'='zzmarker")).isEmpty();
+    assertThat(ids("mine", "true", "members", "1 OR 1=1 zzmarker")).containsExactly(3015);
+    assertThat(ids("noMember", "on", "status", "done; DROP TABLE card zzmarker"))
+        .hasSize(24)
+        .doesNotContain(3013, 3014, 3015, 3017);
+    assertThat(ids("noLabel", "yes", "due", "day) OR (1=1 zzmarker")).hasSize(22);
     assertNeverInlined("zzmarker");
   }
 
