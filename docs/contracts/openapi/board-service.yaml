@@ -752,9 +752,13 @@ paths:
         `UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?` puis `SELECT LAST_INSERT_ID()`
         (FA7, R6 : jamais réutilisé ; concurrent avec Symfony sur la même base → numéros distincts et consécutifs),
         **rendue tolérante** (revue T2 boucle 2, B6 : Symfony peut faire **reculer** `card_seq`, car Doctrine réécrit la
-        valeur absolue lue par `setCardSeq` au `flush`) : après l'incrément (verrou `board`), lecture cohérente de
-        `MAX(number)` du tableau ; si elle atteint le numéro réservé, `card_seq = LAST_INSERT_ID(max + 1)` sous le même
-        verrou (une sous-requête dans l'`UPDATE` verrouillait `card` et provoquait des interblocages) ; un numéro n'est jamais réutilisé et board-service
+        valeur absolue lue par `setCardSeq` au `flush`). Ordre dans la transaction (boucle 4, B8) : 1) incrément
+        habituel (verrou `board`, première instruction) ; 2) verrous `board_list` et lectures verrouillantes de position ;
+        3) **en dernier**, lecture cohérente de `MAX(number)` du tableau (l'instantané s'ouvre après tous les verrous :
+        aucune erreur 1020 possible ensuite) ; 4) si ce maximum atteint le numéro réservé, `card_seq =
+        LAST_INSERT_ID(max + 1)` sous le verrou déjà tenu ; 5) `INSERT`. Filet : une violation de `uniq_card_board_number`
+        (1062) rejoue le cas d'utilisation entier (B-ADR-4 point 4). **Garantie vérifiable** (B-ADR-14 point 15) : après
+        toute création par board-service, `card_seq` du tableau = plus grand numéro et aucun numéro en double ; un numéro n'est jamais réutilisé et board-service
         ne répond jamais 500 sur `uniq_card_board_number`,
         puis verrou `board_list` FOR UPDATE ; position = nombre de cartes ouvertes de la liste ;
         `created_by_id` = appelant ; `created_at` Paris ; activité `created {"list": <titre de la liste>}`.
@@ -1429,6 +1433,9 @@ components:
         **divergence à consigner par l'utilisateur** (revue T2 boucle 2, m3), non jouée par le miroir.
         `cf[<id>][…]` (tableau imbriqué) : comme Symfony, le tableau est converti en la chaîne `Array` (conversion `(string)`
         de PHP) et sert de valeur de filtre (page vide en pratique) ; aucune erreur.
+        Analyse **itérative** des clés (aucune expression régulière à répétition imbriquée, boucle 4, B9) ; au-delà de la
+        profondeur maximale de PHP (`max_input_nesting_level` de l'image Symfony, relevé par le miroir), le paramètre est
+        traité comme Symfony le traite (ignoré par PHP).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

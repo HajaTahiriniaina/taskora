@@ -87,3 +87,12 @@ Décision de l'utilisateur : **corriger** les trois points qui reprenaient encor
 | E19 | Connexion : messages anglais de `json_login` (`The key "email" must be provided.`, `… must be a string.`, `Invalid JSON.`) | `POST /api/auth/login` suit les mêmes règles que l'inscription, en français :<br>• corps qui n'est pas un objet JSON → 400 `JSON invalide.` (E16) ;<br>• champ absent → 400 `Le champ "email" est obligatoire.` / `Le champ "password" est obligatoire.` ;<br>• champ qui n'est pas une chaîne, `null` compris → 400 `Le champ "<nom>" doit être une chaîne de caractères.` (E17).<br>Identifiants faux → toujours 401 au format actuel. |
 | E20 | Corps vide traité comme `{}` | Un corps vide sur `register`, `login` ou `PATCH /api/me` → 400 `JSON invalide.` |
 | E21 | `newPassword: "0"` = « pas de changement » (`empty` de PHP) | Seuls l'absence, `null` et `""` signifient « pas de changement ». Toute autre chaîne, `"0"` compris, est un vrai nouveau mot de passe, soumis aux contrôles habituels (mot de passe actuel, puis longueur). Le front n'envoie `newPassword` que s'il fait au moins 8 caractères. |
+
+## 2026-12-02 : T2 de board-service, points à arbitrer (propositions BackAli, non décidées)
+
+| Réf. | Constat | Proposition BackAli | Décision |
+|---|---|---|---|
+| P-T2-1 (m3) | Chaîne de requête que Tomcat ne sait pas décoder (pourcentage mal formé, UTF-8 invalide) : board-service répond 400 `{"error":"Paramètre invalide."}` ; PHP la lit sans erreur (Symfony répond vraisemblablement 200). Divergence hors §1.4, non jouée par le miroir | Consigner comme divergence voulue (aucun risque, entrée invalide) | _à arbitrer par l'utilisateur_ |
+| P-T2-2 (B6) | Symfony : `CardRepository::nextNumber` appelle `setCardSeq($n)` ; au `flush`, Doctrine réécrit `card_seq` en valeur absolue → sous concurrence, `card_seq` **recule** (constaté : 22 pour un plus grand numéro 28). board-service s'en protège (B-ADR-14 points 13 et 16), Symfony reste exposé à des 500 (doublon de numéro) après un retour arrière | Corriger Symfony (retirer `setCardSeq` ou rafraîchir l'entité ; test PHPUnit de concurrence), hors bascule, avant la répétition de T2 | _à arbitrer par l'utilisateur_ |
+| P-T2-3 (413) | `RawJsonBody` lit le corps entier en mémoire (B-ADR-12, m4) ; Symfony accepte jusqu'à la limite de nginx (105 Mo) | Borner à 2 Mio → 413 `{"error":"Corps de requête trop volumineux."}` (divergence voulue) ; ou conserver le comportement actuel | _à arbitrer par l'utilisateur_ |
+
