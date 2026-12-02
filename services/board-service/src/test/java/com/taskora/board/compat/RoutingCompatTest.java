@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
  * SC-BOARD-022 — routage par tranche via nginx : avec {@code BOARD_ROUTING_MARKER=on}, les routes
@@ -23,6 +24,11 @@ class RoutingCompatTest {
   private static final String MARKER = "X-Taskora-Backend";
   private static final boolean T1_ON_BOARD =
       "board".equals(System.getProperty("compat.board.t1", "api"));
+
+  /** T2 sur board-service : seulement avec -Dcompat.t2.enabled=true et -Dcompat.board.t2=board. */
+  private static final boolean T2_ON_BOARD =
+      Boolean.getBoolean("compat.t2.enabled") && T2Compat.t2OnBoard();
+
   static Account alice;
   static int board;
 
@@ -77,11 +83,146 @@ class RoutingCompatTest {
             new String[] {"GET", "/api/boards/" + board + "/trello-files"},
             new String[] {"GET", "/api/notifications"},
             new String[] {"GET", "/api/health"},
-            new String[] {"GET", "/api/boards/" + board + "/archived"},
-            new String[] {"GET", "/api/lists/999999/cards"},
-            new String[] {"GET", "/api/cards/999999"},
             new String[] {"DELETE", "/api/trash/boards/999999"})) {
       assertThat(via(r[0], r[1]).getHeader(MARKER)).as("%s %s", r[0], r[1]).isNull();
+    }
+    // Lot D (T2) : ces trois routes sont celles de T2. Elles restent sur Symfony tant que T2 n'est
+    // pas basculée (attendu inchangé, identique à l'ancien) ; avec T2 sur board-service (passe 2 de
+    // board-compat, -Dcompat.t2.enabled=true -Dcompat.board.t2=board) l'attendu est « board ».
+    for (String[] r :
+        List.of(
+            new String[] {"GET", "/api/boards/" + board + "/archived"},
+            new String[] {"GET", "/api/lists/999999/cards"},
+            new String[] {"GET", "/api/cards/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s", r[0], r[1])
+          .isEqualTo(T2_ON_BOARD ? "board" : null);
+    }
+  }
+
+  // ====================================================================== T2 (lot D)
+
+  /**
+   * Routes de T2 : expressions de board-migration.md §5.2 (identifiants capturés par {@code
+   * [^/]+}).
+   */
+  private static List<String[]> t2RouteTable() {
+    return List.of(
+        new String[] {"POST", "/api/boards/" + board + "/lists"},
+        new String[] {"POST", "/api/boards/" + board + "/lists/reorder"},
+        new String[] {"GET", "/api/boards/" + board + "/cards"},
+        new String[] {"GET", "/api/boards/" + board + "/archived"},
+        new String[] {"GET", "/api/boards/" + board + "/archived-lists"},
+        new String[] {"GET", "/api/boards/" + board + "/trash"},
+        new String[] {"PATCH", "/api/lists/999999"},
+        new String[] {"DELETE", "/api/lists/999999"},
+        new String[] {"POST", "/api/lists/999999/archive"},
+        new String[] {"POST", "/api/lists/999999/restore"},
+        new String[] {"GET", "/api/lists/999999/cards"},
+        new String[] {"POST", "/api/lists/999999/cards"},
+        new String[] {"GET", "/api/cards/999999"},
+        new String[] {"PATCH", "/api/cards/999999"},
+        new String[] {"DELETE", "/api/cards/999999"},
+        new String[] {"POST", "/api/cards/999999/move"},
+        new String[] {"POST", "/api/cards/999999/archive"},
+        new String[] {"POST", "/api/cards/999999/restore"},
+        new String[] {"POST", "/api/cards/999999/assignees"},
+        new String[] {"GET", "/api/cards/999999/activity"},
+        new String[] {"POST", "/api/trash/cards/999999/restore"},
+        new String[] {"POST", "/api/trash/lists/999999/restore"},
+        // Identifiants non numériques : suivent la tranche (E12 une fois basculée)
+        new String[] {"GET", "/api/boards/abc/lists"},
+        new String[] {"POST", "/api/boards/abc/lists/reorder"},
+        new String[] {"GET", "/api/boards/abc/cards"},
+        new String[] {"GET", "/api/boards/abc/archived"},
+        new String[] {"GET", "/api/boards/abc/archived-lists"},
+        new String[] {"GET", "/api/boards/abc/trash"},
+        new String[] {"PATCH", "/api/lists/abc"},
+        new String[] {"POST", "/api/lists/abc/archive"},
+        new String[] {"GET", "/api/lists/abc/cards"},
+        new String[] {"GET", "/api/cards/abc"},
+        new String[] {"POST", "/api/cards/abc/move"},
+        new String[] {"GET", "/api/cards/abc/activity"},
+        new String[] {"POST", "/api/trash/cards/abc/restore"},
+        new String[] {"POST", "/api/trash/lists/abc/restore"});
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T2) — routes T2 (identifiants numériques ou non) → board-service si T2 basculée (-Dcompat.board.t2=board), sinon Symfony ; T1 inchangée")
+  void t2Routes() {
+    String expected = T2_ON_BOARD ? "board" : null;
+    for (String[] r : t2RouteTable()) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T2 sur %s)", r[0], r[1], T2Compat.t2Upstream())
+          .isEqualTo(expected);
+    }
+    // La tranche T1 garde son propre amont, quelle que soit la passe de T2.
+    for (String[] r :
+        List.of(
+            new String[] {"GET", "/api/boards"},
+            new String[] {"GET", "/api/boards/" + board},
+            new String[] {"POST", "/api/boards/" + board + "/favorite"},
+            new String[] {"GET", "/api/trash/boards"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("T1 : %s %s", r[0], r[1])
+          .isEqualTo(T1_ON_BOARD ? "board" : null);
+    }
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T2) — voisins de T2 : pièces jointes, /api/attachments/**, trello-files, téléversements, import, T3 à T5 non basculées et chemins presque identiques restent sur Symfony, quelle que soit la passe")
+  void t2NeighboursStaySymfony() {
+    for (String[] r :
+        List.of(
+            // « toujours Symfony »
+            new String[] {"GET", "/api/cards/999999/attachments"},
+            new String[] {"POST", "/api/cards/999999/attachments"},
+            new String[] {"GET", "/api/cards/abc/attachments"},
+            new String[] {"PATCH", "/api/attachments/999999"},
+            new String[] {"DELETE", "/api/attachments/999999"},
+            new String[] {"GET", "/api/attachments/999999/content"},
+            new String[] {"GET", "/api/attachments/999999/preview"},
+            new String[] {"GET", "/api/attachments/abc/content"},
+            new String[] {"GET", "/api/boards/" + board + "/trello-files"},
+            new String[] {"POST", "/api/boards/" + board + "/trello-files/transfer"},
+            new String[] {"POST", "/api/boards/" + board + "/trello-files/retry"},
+            new String[] {"DELETE", "/api/boards/" + board + "/trello-files"},
+            new String[] {"GET", "/api/boards/abc/trello-files"},
+            new String[] {"POST", "/api/uploads"},
+            new String[] {"GET", "/uploads/abc"},
+            new String[] {"POST", "/api/import/trello"},
+            new String[] {"GET", "/api/notifications"},
+            new String[] {"GET", "/api/health"},
+            // T3, T4, T5 : pas encore basculées
+            new String[] {"POST", "/api/boards/" + board + "/labels"},
+            new String[] {"PATCH", "/api/labels/999999"},
+            new String[] {"DELETE", "/api/labels/999999"},
+            new String[] {"POST", "/api/boards/" + board + "/custom-fields"},
+            new String[] {"PATCH", "/api/custom-fields/999999"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields/1"},
+            new String[] {"POST", "/api/cards/999999/checklist"},
+            new String[] {"PATCH", "/api/checklist/999999"},
+            new String[] {"DELETE", "/api/checklist/999999"},
+            new String[] {"POST", "/api/cards/999999/comments"},
+            new String[] {"DELETE", "/api/comments/999999"},
+            new String[] {"DELETE", "/api/trash/cards/999999"},
+            new String[] {"DELETE", "/api/trash/lists/999999"},
+            new String[] {"DELETE", "/api/trash/boards/999999"},
+            // Chemins qu'aucune expression de T2 ne doit capturer
+            new String[] {"GET", "/api/cards/999999/unknown"},
+            new String[] {"GET", "/api/cards/999999/move/extra"},
+            new String[] {"GET", "/api/lists/999999/cards/extra"},
+            new String[] {"GET", "/api/boards/" + board + "/lists/extra"},
+            new String[] {"GET", "/api/boards/" + board + "/cards/extra"},
+            new String[] {"POST", "/api/trash/cards/999999/restore/extra"},
+            new String[] {"POST", "/api/trash/other/999999/restore"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T2 sur %s)", r[0], r[1], T2Compat.t2Upstream())
+          .isNull();
     }
   }
 }

@@ -53,6 +53,38 @@ class BoardMirrorCompatibilityTest {
     INTENTIONAL_DIVERGENCES.put("E28-enumeration-comptes", "E28");
     // Adhésions et invitations concurrentes : 409 au lieu de 500.
     INTENTIONAL_DIVERGENCES.put("CONCURRENCE-409", "CONCURRENCE");
+
+    // ---- Tranche T2 (ordre de travail T2 §1.4) : une entrée par cas, référence en commentaire.
+    // U13 sur les routes T2 : corps JSON valide non objet → 400 JSON invalide. (Symfony : accepté
+    // comme {}).
+    INTENTIONAL_DIVERGENCES.put("U13-T2-corps-non-objet", "U13");
+    // E12 sur les routes T2 : identifiant de chemin non numérique → 404 Ressource introuvable.
+    INTENTIONAL_DIVERGENCES.put("E12-T2-id-non-numerique", "E12");
+    // E22 : title (liste, carte) non chaîne → 400 (Symfony : conversion ou 500).
+    INTENTIONAL_DIVERGENCES.put("E22-T2-title", "E22");
+    // E22 : description non chaîne → 400.
+    INTENTIONAL_DIVERGENCES.put("E22-T2-description", "E22");
+    // E22 : color (liste) non chaîne ou de plus de 20 caractères → 400.
+    INTENTIONAL_DIVERGENCES.put("E22-T2-color", "E22");
+    // E22 : cover (carte) non chaîne ou de plus de 20 caractères → 400.
+    INTENTIONAL_DIVERGENCES.put("E22-T2-cover", "E22");
+    // E22 : ids du réordonnancement non tableau → 400.
+    INTENTIONAL_DIVERGENCES.put("E22-T2-ids", "E22");
+    // E23 : completed non booléen JSON → 400 (Symfony : conversion (bool)).
+    INTENTIONAL_DIVERGENCES.put("E23-T2-completed", "E23");
+    // E8 : dueDate invalide → 400 Date invalide. sans modification (Symfony : 500).
+    INTENTIONAL_DIVERGENCES.put("E8-T2-dueDate-invalide", "E8");
+    // E27 : déplacement vers la liste d'un autre tableau → 404 Ressource introuvable. (Symfony :
+    // 400).
+    INTENTIONAL_DIVERGENCES.put("E27-T2-liste-autre-tableau", "E27");
+    // E28 : assignation d'un utilisateur inexistant ≡ non membre → 400 (Symfony : 404).
+    INTENTIONAL_DIVERGENCES.put("E28-T2-assignation-inexistant", "E28");
+    // E31 : valeur de dueDate relue (UTC chez board-service, heure de Paris chez Symfony).
+    INTENTIONAL_DIVERGENCES.put("E31-T2-dueDate-relue", "E31");
+    // E31 : filtres due=overdue|day|week|month (maintenant et échéances en UTC).
+    INTENTIONAL_DIVERGENCES.put("E31-T2-filtres-due", "E31");
+    // E32 : même échéance renvoyée → aucune notification card_due (Symfony en envoie une).
+    INTENTIONAL_DIVERGENCES.put("E32-T2-meme-echeance", "E32");
   }
 
   /** Opérations T1 couvertes par le miroir (vérifié par MirrorScopeTest contre le contrat). */

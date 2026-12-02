@@ -3,6 +3,7 @@ package com.taskora.board.architecture;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -10,6 +11,14 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -155,6 +164,74 @@ class HexagonalArchitectureTest {
           .as(
               "B1 (§12.2) — la sécurité décide sur le chemin routé (décodé, normalisé), jamais sur"
                   + " getRequestURI(), getServletPath() ni getPathInfo()");
+
+  // ------------------------------------------------------------------ T2 (B-ADR-14, B-ADR-7)
+
+  @ArchTest
+  static final ArchRule owaspHtmlConfined =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage(ROOT + ".adapter.out.html..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("org.owasp.html..")
+          .as(
+              "B-ADR-14 / B-ADR-7 — org.owasp.html (OWASP Java HTML Sanitizer) seulement dans"
+                  + " adapter.out.html");
+
+  @ArchTest
+  static final ArchRule noJsoupInMain =
+      noClasses()
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("org.jsoup..")
+          .as(
+              "B-ADR-14 / B-ADR-7 — jsoup sert aux tests (comparaison d'arbres), jamais à src/main");
+
+  @Test
+  @DisplayName("B-ADR-14 — aucun import org.jsoup dans src/main (sources)")
+  void jsoupNotImportedInMainSources() throws IOException {
+    assertThat(mainSourcesImporting("org.jsoup"))
+        .as("fichiers de src/main important jsoup")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("B-ADR-14 — import org.owasp.html seulement sous adapter/out/html (sources)")
+  void owaspImportedOnlyInHtmlAdapterSources() throws IOException {
+    assertThat(mainSourcesImporting("org.owasp.html"))
+        .as("fichiers important org.owasp.html hors adapter/out/html")
+        .allMatch(p -> p.toString().replace('\\', '/').contains("/adapter/out/html/"));
+  }
+
+  @Test
+  @DisplayName("B-ADR-7 — jsoup est une dépendance de portée test dans le pom de board-service")
+  void jsoupIsTestScopedInPom() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    int at = pom.indexOf("<artifactId>jsoup</artifactId>");
+    assertThat(at).as("jsoup déclaré dans le pom").isPositive();
+    int end = pom.indexOf("</dependency>", at);
+    assertThat(pom.substring(at, end)).contains("<scope>test</scope>");
+  }
+
+  private static List<Path> mainSourcesImporting(String packagePrefix) throws IOException {
+    Path main = Path.of("src/main/java");
+    if (!Files.isDirectory(main)) {
+      return List.of();
+    }
+    try (Stream<Path> files = Files.walk(main)) {
+      return files
+          .filter(f -> f.toString().endsWith(".java"))
+          .filter(f -> {
+            try {
+              return Files.readString(f).contains("import " + packagePrefix);
+            } catch (IOException e) {
+              throw new UncheckedIOException(e);
+            }
+          })
+          .toList();
+    }
+  }
 
   @ParameterizedTest(name = "{0} absent du classpath")
   @ValueSource(
