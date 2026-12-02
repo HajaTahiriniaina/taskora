@@ -10,10 +10,9 @@ import java.util.Optional;
  * <p>Un {@link Shift} décale d'un seul {@code UPDATE} groupé toutes les cartes ouvertes d'une liste
  * dont la position est dans {@code [from, to]}, <b>autres que la carte déplacée</b> ; les positions
  * sont celles d'avant l'opération. Un déplacement produit au plus deux décalages (liste source,
- * liste cible) ; dans la même liste, un seul.
- *
- * <p>Squelette (BackTesteur) : corps à écrire par BackCodeur ; la signature publique ne change pas
- * sans être rapportée.
+ * liste cible) ; dans la même liste, un seul. Les formules sont celles de {@code
+ * CardController::move} de Symfony (la position courante n'est pas contrôlée : une liste dont les
+ * positions héritées sont en doublon est décalée comme Symfony le ferait).
  */
 public final class PositionShift {
   /**
@@ -56,7 +55,16 @@ public final class PositionShift {
    * @return la position finale et le décalage
    */
   public static Move withinList(int openCount, int current, int requested) {
-    throw new UnsupportedOperationException("BackCodeur");
+    int target = Math.max(0, Math.min(requested, openCount - 1));
+    if (target > current) {
+      // La carte descend : celles qui étaient entre son ancienne et sa nouvelle place remontent.
+      return new Move(target, Optional.of(new Shift(current + 1, target, -1)), Optional.empty());
+    }
+    if (target < current) {
+      // La carte monte : celles qui étaient entre sa nouvelle et son ancienne place descendent.
+      return new Move(target, Optional.of(new Shift(target, current - 1, 1)), Optional.empty());
+    }
+    return new Move(target, Optional.empty(), Optional.empty());
   }
 
   /**
@@ -70,7 +78,10 @@ public final class PositionShift {
    * @return la position finale et les décalages des deux listes
    */
   public static Move toOtherList(int current, int targetOpenCount, int requested) {
-    throw new UnsupportedOperationException("BackCodeur");
+    int target = Math.max(0, Math.min(requested, targetOpenCount));
+    Optional<Shift> opened =
+        target < targetOpenCount ? Optional.of(new Shift(target, OPEN_ENDED, 1)) : Optional.empty();
+    return new Move(target, Optional.of(closeGap(current)), opened);
   }
 
   /**
@@ -81,7 +92,7 @@ public final class PositionShift {
    * @return {@code Shift(removedPosition + 1, OPEN_ENDED, -1)}
    */
   public static Shift closeGap(int removedPosition) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new Shift(removedPosition + 1, OPEN_ENDED, -1);
   }
 
   /**
@@ -92,6 +103,6 @@ public final class PositionShift {
    * @return la position de la nouvelle carte
    */
   public static int appendPosition(int openCount) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return openCount;
   }
 }

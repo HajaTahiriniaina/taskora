@@ -1,6 +1,10 @@
 package com.taskora.board.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Réordonnancement des listes (contrat {@code reorderLists}, SC-LIST-003, SC-LIST-011, E29) : Java
@@ -8,9 +12,6 @@ import java.util.List;
  * l'indice de sa <b>première</b> occurrence ; les identifiants inconnus ou étrangers sont ignorés
  * mais occupent leur indice ; les listes absentes de {@code ids} gardent leur position (un doublon
  * de position est alors possible, l'affichage trie par {@code position, id}).
- *
- * <p>Squelette (BackTesteur) : corps à écrire par BackCodeur ; la signature publique ne change pas
- * sans être rapportée.
  */
 public final class ListReorder {
   private ListReorder() {}
@@ -40,6 +41,26 @@ public final class ListReorder {
    *     rien ne change
    */
   public static List<Change> compute(List<OpenList> openLists, List<Integer> ids) {
-    throw new UnsupportedOperationException("BackCodeur");
+    Map<Integer, Integer> current = new HashMap<>();
+    for (OpenList list : openLists) {
+      current.put(list.id(), list.position());
+    }
+    // Première occurrence seulement (array_search) ; un identifiant inconnu consomme quand même
+    // son indice.
+    Map<Integer, Integer> wanted = new TreeMap<>();
+    for (int index = 0; index < ids.size(); index++) {
+      Integer id = ids.get(index);
+      if (current.containsKey(id)) {
+        wanted.putIfAbsent(id, index);
+      }
+    }
+    List<Change> changes = new ArrayList<>();
+    for (Map.Entry<Integer, Integer> entry : wanted.entrySet()) {
+      Integer position = current.get(entry.getKey());
+      if (position == null || position.intValue() != entry.getValue()) {
+        changes.add(new Change(entry.getKey(), entry.getValue()));
+      }
+    }
+    return changes;
   }
 }
