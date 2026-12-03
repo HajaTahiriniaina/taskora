@@ -103,3 +103,90 @@ Aucun.
 ## 9. Demande CI (`1e9ab65`)
 
 Le §9 de `docs/ci/requests/frontend.md` concorde avec les specs et avec `a144ac4` : ordre C1, C2, C0 ; variables lues ; occurrences de `board:8080` ; aucun accès aux ports 8081, 8083 ou 8088 ; état hors de `reports/` ; 55 tests (18 et 37). Le complément « 0 test ignoré » (§9.3) est pertinent, car `a144ac4` n'exige qu'au moins un test exécuté.
+
+## 10. Complément du 03/12/2026 : tests de M2 et mineur 1
+
+- Branche : `feat/board-t2-m2-tests`, base `feat/board-t2-livraison` (`99cac87`)
+- Commits revus (FrontTesteur) : `4a47099` (tests de M2), `623a40c` (mineur 1)
+
+### 10.1 Verdict
+
+**ACCEPTÉ.** Aucun point bloquant ni majeur. **M2 est levé. Le mineur 1 est levé.** M1 et les autres mineurs du §5 sont hors de ce périmètre et n'ont pas été réexaminés.
+
+### 10.2 M2
+
+| Attendu de M2 | Preuve |
+|---|---|
+| Carte d'une liste archivée du même tableau : fiche ouverte | `card-modal.component.spec.ts:132` ; `e2e/board-cards.spec.ts:765` |
+| Carte d'une liste créée depuis le chargement : fiche ouverte | `card-modal.component.spec.ts:146` ; `e2e/board-cards.spec.ts:789` |
+| Échec de l'archivage d'une liste | `board.component.spec.ts:146` et `:172` ; `e2e/board-archives.spec.ts:280` |
+| Carte d'un autre tableau : toast exact, comme pour une carte inexistante, et URL sans `card` | `e2e/board-cards.spec.ts:706` (renforcé) et `:740` ; `card-modal.component.spec.ts:157-178` |
+
+En complément : carte à l'écran sans requête de vérification (`card-modal.component.spec.ts:123`) et vérification en échec (`:180`). La fiche et son historique restent vides tant que le tableau n'est pas confirmé.
+
+**Preuve par mutation** (copie jetable de `623a40c` dans le dossier temporaire ; aucun fichier de `frontend/src` modifié dans le dépôt) :
+
+| Variante du code | Unitaires (46) | e2e ciblés en C2 (`SC-CARD-028`, `SC-ARCHIVE-005`, 8 tests) |
+|---|---|---|
+| Sans `ac469a7` | 7 échecs (les 8 nouveaux sauf « carte à l'écran ») | 4 échecs : restauration (existant), archivage interrompu, carte d'un autre tableau (renforcé), liste archivée d'un autre tableau ; les 2 ouvertures passent, ce qui est attendu |
+| Refus de toute carte hors écran | 5 échecs | 2 échecs : les 2 ouvertures |
+| Acceptation de toute carte hors écran | 2 échecs | non joué |
+| Refus sans toast | 2 échecs | non joué |
+| Toujours relire le tableau, même pour une liste archivée | 3 échecs | non joué |
+| Sans le second `setState` (`board.component.ts:633`) | 1 échec : `board.component.spec.ts:172` seul | non joué |
+| Avec le correctif | 46 verts | 8/8 |
+
+Les résultats déclarés par FrontTesteur sur ces points sont confirmés.
+
+### 10.3 Mineur 1
+
+`e2e/board-lists.spec.ts:326` exige désormais `toEqual({})` : `[]` est refusé. Vert sur board-service (C2) et sur Symfony (C0).
+
+**La phrase du mineur 1 « L'écart `[]` de Symfony ne figure pas au §1.4 : à signaler à BackAli » est infirmée.** Symfony renvoie `{}` : `backend/src/Controller/BoardController.php:98` force `(object) $out`, et l'assertion stricte passe en C0. Il n'y a ni écart à signaler à BackAli, ni attendu à paramétrer par amont. L'ancien commentaire du test, repris à tort par la revue, était faux.
+
+### 10.4 Résultat des outils
+
+Image `mcr.microsoft.com/playwright:v1.65.1-noble` (Node 26.13.1), `npm ci` sur une copie de `623a40c`.
+
+| Contrôle | Résultat |
+|---|---|
+| `ng lint --max-warnings=761` | 0 erreur, 761 avertissements (plafond CI : 761) ; aucun message dans les specs ni les e2e |
+| `prettier --check .` | conforme |
+| `tsc --noEmit` (`tsconfig.app.json`, `tsconfig.spec.json`, `e2e/tsconfig.json`) | 0 erreur (3 sur 3) |
+| `ng test --watch=false` | 9 fichiers, 46 tests verts (38 avant) ; 10 passes de plus, 10/10 vertes |
+| `npm run build` | réussi ; lot initial 437,95 kB (111,61 kB transférés), inchangé |
+| `npm audit --omit=dev` | 0 vulnérabilité |
+| `playwright --list` | 59 tests `@board` (55 avant), 23 `@identity`, 82 au total |
+| Réponses simulées des deux specs, validées contre `board-service.yaml` (ajv 2020-12) | conformes : `Board`, `List`, `CardDetail`, `BoardCardPages`, `ActivityPage`, `Error` (témoin négatif bien refusé) |
+| e2e `@board` complets en C2 | **59/59** (2,4 min) |
+| e2e ciblés en C2, `--repeat-each=5` | 40/40 |
+| e2e ciblés en C0 (`SC-CARD-028`, `SC-ARCHIVE-005`, `SC-LIST-006`) | 9/9 |
+
+Non rejoué : C1, la passe complète en C0 et `frontend-e2e-board` en CI. Pile jetable `-p taskora-t2-m2r` (fichier d'environnement vide, ports `127.0.0.1`), supprimée avec ses volumes et ses images locales. Aucune autre pile touchée.
+
+Déterminisme :
+- E2E « liste créée depuis le chargement » (`board-cards.spec.ts:789`) : la navigation par `pushState` et `popstate` passe par le routeur sans recharger le document, ce que le test vérifie. Seul le rafraîchissement périodique (30 s) pourrait faire apparaître la colonne avant la dernière assertion ; le test dure environ 2,5 s.
+- E2E « archivage interrompu » (`board-archives.spec.ts:280`) : aucune réponse fabriquée. L'attente de 10 s est une borne volontaire sous les 30 s, commentée ; le test dure environ 3 s.
+- Unitaires : `vi.waitFor` (1 s par défaut) couvre la file de 90 ms ; aucune instabilité observée.
+
+### 10.5 Points bloquants et majeurs
+
+Aucun.
+
+### 10.6 Points mineurs (non conditionnels)
+
+1. `board.component.ts:625` et `:641` : retirer isolément l'un de ces deux `setState` laisse les 46 unitaires verts. Les parcours restaurer et archiver dans la même session sont couverts par la paire, pas les cas croisés (liste archivée par moi puis restaurée par un autre ; l'inverse). Attendu, au prochain commit de test : un cas par ligne.
+2. `card-modal.component.ts:216` : retirer le désabonnement laisse les 46 unitaires verts. Attendu : changement de `cardId` pendant la vérification, la réponse tardive ne doit ni alimenter ni fermer la nouvelle fiche.
+3. `docs/ci/requests/frontend.md:223` et §9.3 annoncent 55 tests `@board` (37 de T2) ; il y en a désormais 59 (41 de T2). À actualiser par le propriétaire du document. Aucun total en dur relevé dans `.github/`.
+
+### 10.7 Intégrité des tests
+
+| Contrôle | Résultat |
+|---|---|
+| Fichiers modifiés par `git diff 99cac87..HEAD` | 3 fichiers `frontend/e2e/*.spec.ts` et 2 nouveaux `*.spec.ts` sous `frontend/src` ; rien d'autre |
+| Code de production, support e2e, configurations de test, `package*.json`, `.github`, `docs`, `services` | inchangés |
+| Lignes retirées | deux : un import (étendu) et l'ancienne assertion de `lists=` avec son commentaire, remplacée par une assertion plus stricte |
+| Assertions existantes retirées ou relâchées | aucune |
+| `skip`, `fixme`, `only`, `xit`, `retries`, délai global, `eslint-disable` | aucun ajout |
+| Délais ajoutés | une attente explicite de 10 s (`board-archives.spec.ts`), voir 10.4 |
+| Conventions | titres commençant par l'identifiant du scénario ; e2e étiquetés `@board` |
