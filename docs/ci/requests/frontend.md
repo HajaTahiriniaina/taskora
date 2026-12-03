@@ -222,7 +222,7 @@ Variables lues par les specs (aucune autre ; rien n'est lu dans `.env`) :
 - `E2E_BOARD_STATE_DIR` : dossier **hors de `frontend/reports/`** (refusé sinon), conservé de C1 à C0, créé par les specs. Il contient `sc-board-023.json` (comptes synthétiques `@exemple.test` avec leur mot de passe aléatoire, identifiants de tableaux et de cartes ; **aucun jeton**). Il ne doit **jamais** être publié en artefact ni mis en cache ; il disparaît avec le runner ;
 - `E2E_BASE_URL`, `E2E_BACKEND` (titre du rapport), `CI`.
 
-Volumétrie mesurée en local (Apple Silicon, 2 workers) : **55 tests @board** par configuration (18 de T1, 37 de T2 dont SC-BOARD-023), 133 à 153 s par configuration ; le plus long, SC-LIST-009 (300 listes, 600 cartes créées par l’API), 9 à 18 s pour un délai de 60 s. Les 60 min du job suffisent.
+Volumétrie mesurée en local (Apple Silicon, 2 workers) : **59 tests @board** par configuration (18 de T1, 41 de T2 dont SC-BOARD-023 ; 55 avant les tests de M2), 133 à 153 s par configuration ; le plus long, SC-LIST-009 (300 listes, 600 cartes créées par l’API), 9 à 18 s pour un délai de 60 s. Les 60 min du job suffisent.
 
 ### 9.3 Compléments demandés au job de `a144ac4`
 1. **0 test ignoré** : en plus de « au moins un test exécuté », échouer si l'attribut `skipped` du JUnit est > 0 (aucun `skip`/`fixme` admis, §6). Option souhaitée : échouer si `tests` diffère du total de l'étape de liste (mêmes 55 tests dans chaque configuration).

@@ -272,7 +272,7 @@ Procédure : board-migration.md §7, adaptée à T2 par BackAli. Données synth�
 - `E2E_BOARD_CONFIG` vaut la configuration **réelle** de la phase (C1 en RB0–RB1 et RB5–RB6, C2 en RB3 et RB7) ; une valeur fausse fait échouer les contrôles d'amont, ce qui est voulu ;
 - **SC-BOARD-023 est joué tel quel** dans chaque passage : branche « écriture » en C1 et en C2. Sa branche C0 (relecture après un retour complet) n'a pas de configuration en répétition : elle n'est **pas jouée** ici, et sa preuve reste celle de la CI (`frontend-e2e-board`, C1 → C2 → C0) ;
 - `E2E_BOARD_STATE_DIR` : un dossier **distinct par passage**, hors `reports/` (un passage C1 efface toutes les entrées du fichier d'état, un passage C2 efface celles de C2) ; dossiers supprimés en RB9 (ils contiennent les mots de passe aléatoires des comptes synthétiques) ;
-- attendu par passage : 55 tests `@board` exécutés, 0 échec, 0 ignoré ;
+- attendu par passage : 59 tests `@board` exécutés, 0 échec, 0 ignoré ;
 - la relecture par Symfony des écritures de SC-BOARD-023 faites en C2 (RB3) est faite en **RB5** par la procédure de BackAli, à partir du fichier d'état du passage RB3 : tableau et carte lisibles via Symfony, `attachmentCount` = 1, carte suivante numérotée 2, positions contiguës.
 
 **Règle de retour arrière LIFO [Paul]** : T2 revient sur Symfony **avant** T1. La configuration « T1 sur Symfony, T2 sur board » n'est ni répétée ni autorisée en exploitation. Un retour arrière de T1 alors que T2 est basculée commence donc par celui de T2.

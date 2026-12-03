@@ -54,7 +54,7 @@ La branche C0 n'est **pas jouée** en répétition : C0 (T1 revenue sur Symfony)
 Règles, consignées au §9 de l'ordre de travail :
 - `E2E_BOARD_CONFIG` = configuration réelle de chaque passage ;
 - un `E2E_BOARD_STATE_DIR` distinct par passage, hors `reports/`, supprimé en RB9 ;
-- 55 tests exécutés, 0 échec, 0 ignoré par passage ;
+- 59 tests exécutés (55 avant les tests de M2), 0 échec, 0 ignoré par passage ;
 - la relecture par Symfony des écritures C2 de RB3 se fait en **RB5** par la procédure de BackAli (API), à partir de l'état de RB3. Attendus : lisibles via Symfony, `attachmentCount` = 1, carte suivante n° 2, positions contiguës. Ce sont déjà les attendus de RB5.
 
 HYPOTHÈSE : la procédure de répétition joue les e2e `@board` à chaque passage (C1, C2, C1, C2), comme le demande le circuit. Si BackAli et Manuel ne les jouent qu'en RB3 et RB7 (C2), la décision est inchangée.
