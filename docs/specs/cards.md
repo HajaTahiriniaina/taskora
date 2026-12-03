@@ -230,6 +230,7 @@ Le `total` de chaque page tient compte des filtres.
 Étant donné des cartes dont l'une a le titre « Paiement », une autre l'étiquette « paiement », une autre un assigné « Paul », une autre la valeur de champ « paiement-v2 », et la carte #12
 Quand on filtre `q=paiement`, puis `q=#12`, puis `q=12`
 Alors les trois premières correspondances sont trouvées (insensible à la casse) ; `#12` et `12` trouvent la carte #12 (et toute carte contenant « 12 » dans un texte)
+Précision (Paul, 03/12/2026, comportement existant de Symfony, contrat `FilterQ`) : « insensible à la casse » vaut pour le titre, la description, le nom d'étiquette, le nom et l'e-mail de l'assigné (collation `utf8mb4_unicode_ci`). Les valeurs de champs personnalisés sont comparées sur le texte JSON stocké (colonne `utf8mb4_bin`) : **sensibles à la casse et aux accents**, sur les deux backends (`q=PAIEMENT` ne trouve pas « paiement-v2 »). Rendre cette recherche insensible serait un changement de produit (question à l'utilisateur, `docs/reviews/2026-12-03-board-t2-livraison-paul.md` §6).
 Limites : `q` avec `%` ou `_` → traités littéralement ; `q` de 300 caractères → tronqué à 100 ; carte archivée ou dans la corbeille jamais renvoyée
 Validation : intégration (requêtes réelles), API, sécurité (injection) [back] ; e2e panneau Filtre [front] — Acceptation : résultats et totaux exacts
 

@@ -32,8 +32,8 @@ Le **développement** de T2 (étapes 0 à 5) commence tout de suite : il n'a auc
 | P5 — avant la bascule de T2 | **N1 déployé** en exploitation (recréation de `api`, annoncée), hors de toute fenêtre de bascule | BackAli, Manuel | **oui** (exploitation) |
 | P6 — avant la bascule de T2 | Lot N2 + m1 déployé en exploitation | Manuel | **oui** (exploitation) |
 | P7 — avant la bascule de T2 | **2ᵉ mesure `board-facts.sql` (U11)**, après la surveillance de T1 : V3, V4, V5, V7 = 0 ; F3–F5 sans hausse depuis la mesure 1 ; F0 et F10 identiques à FA5 et FA6. Résultats recopiés dans board-migration.md §1.4 (nombres seulement) | **Manuel seulement** | **oui, au moment de la lancer** (§1.2) |
-| P8 — avant la bascule de T2 | Répétition RB0–RB9 de T2 réussie avec le mécanisme de rechargement (§9) ; critères du §10 tenus ; matrice à jour | Paul | — |
-| P9 — bascule de T2 | Annonce T-24 h, hors heures de pointe (U9-a) | Manuel | **oui** (au moment de la lancer) |
+| P8 — avant la bascule de T2 | Répétition RB0–RB9 de T2 réussie avec le mécanisme de rechargement (§9), **image `web` contenant `ac469a7`** (D-T2-F1, §1.1) ; critères du §10 tenus ; matrice à jour | Paul | — |
+| P9 — bascule de T2 | Annonce T-24 h, hors heures de pointe (U9-a). **`web` d'exploitation construite depuis un commit contenant `ac469a7`** (D-T2-F1), déployée **avant** la fenêtre de bascule (le déploiement recrée `web` : action d'exploitation, accord de l'utilisateur, moment à décider, voir [livraison §6](../reviews/2026-12-03-board-t2-livraison-paul.md)) | Manuel | **oui** (au moment de la lancer) |
 
 Q4 (retrait d'`INTERNAL_API_SECRET` sur le claim) n'est **pas** un prérequis de T2. Il ne doit pas être déployé dans la fenêtre de bascule de T2 ni pendant sa surveillance.
 
@@ -46,10 +46,16 @@ Q4 (retrait d'`INTERNAL_API_SECRET` sur le claim) n'est **pas** un prérequis de
 | `backend/tests/**`, `backend/phpunit.dist.xml`, `backend/.env.test` | BackTesteur uniquement | **non protégés par le hook** : BackReviewer contrôle à la main |
 | `backend/src/**` (endpoint de miniature seulement) | BackCodeur | aucune migration Doctrine attendue en T2 ; si besoin, BackAli décide (R1, R10) |
 | `docker-compose*.yml`, `docker/mariadb/**`, `frontend/nginx.conf` (et le fichier monté du lot N2), `.env.example`, `.github/**` | Manuel | |
-| `frontend/e2e/board-*.spec.ts`, `frontend/e2e/support/**` | FrontTesteur | aucun fichier de `frontend/src/**` modifié (spec §12) |
+| `frontend/e2e/board-*.spec.ts`, `frontend/e2e/support/**` | FrontTesteur | aucun fichier de `frontend/src/**` modifié (spec §12), **sauf la dérogation D-T2-F1** ci-dessous |
+| `frontend/src/app/pages/board/board.component.ts`, `frontend/src/app/pages/board/card-modal.component.ts` | FrontCodeur (commit `ac469a7` seulement) | **dérogation D-T2-F1** (Paul, 03/12/2026) |
 | `docs/contracts/**`, `docs/architecture/**` | BackAli | |
 | `docs/specs/**` (dont `traceability.md`) | Paul | |
 | `docs/reviews/**` | BackReviewer (revues), BackAli (recette, répétition), Paul (validation) | |
+
+**Dérogation D-T2-F1 (acceptée, 03/12/2026)** — détail et motifs : [`docs/reviews/2026-12-03-board-t2-livraison-paul.md`](../reviews/2026-12-03-board-t2-livraison-paul.md) §2.
+- Portée : le seul commit `ac469a7`, qui corrige deux défauts du front prouvés par les e2e (rouges sur `a7362c2` seul, dans les trois configurations) : SC-ARCHIVE-005 (cartes d'une liste restaurée non rechargées) et SC-CARD-028 (fiche d'une carte d'un autre tableau ouverte). Aucune route, aucun corps, aucune page de `pages.md` ne change : le §12 de la spec reste vrai pour le contrat.
+- Toute autre modification de `frontend/src/**` dans le circuit T2 demande une nouvelle dérogation écrite par Paul.
+- **Conditions** : (1) l'image `web` de la mini-répétition de T1, de la répétition RB0–RB9 et de la bascule de T2 est construite depuis un commit qui **contient `ac469a7`** (contrôle : `git merge-base --is-ancestor ac469a7 <commit de l'image>`, consigné dans le compte rendu) ; (2) les tests de M2 de la revue FrontReviewer (FrontTesteur, nouveau commit de test) sont verts en CI avant que les lignes front de SC-ARCHIVE-005 et SC-CARD-028 passent à `validé`.
 
 ### 1.2 Interdits
 - Ne jamais lire, afficher ni commiter `.env` ou `backend/.env`. Aucun secret réel dans le dépôt, les tests, les journaux ou les rapports.
@@ -96,6 +102,8 @@ Une entrée par cas, avec sa référence en commentaire. Celles de T1 restent en
 - E32 : même échéance renvoyée.
 
 **Aucune autre exclusion** sans décision consignée dans `decisions.md`.
+
+`GET /api/boards/{id}/cards?lists=` (vide) : signalé à BackAli le 03/12/2026 (mineur 1 de la revue FrontReviewer). À la lecture du code, Symfony et board-service répondent tous deux `{}` (aucun écart) ; à confirmer par le miroir en CI. Tant que ce n'est pas confirmé, **aucune** entrée n'est ajoutée ici. Détail : [livraison §4](../reviews/2026-12-03-board-t2-livraison-paul.md).
 
 ## 2. Étape 0 — BackAli (avant l'étape 1)
 1. **Contrat T2** dans `docs/contracts/openapi/board-service.yaml` :
@@ -257,6 +265,15 @@ S'y ajoutent les importants qui ont un volet [front] (SC-LIST-002, 009 ; SC-CARD
 
 ## 9. Répétitions (stack neuve `-p taskora-rehearsal`, mécanisme de rechargement du lot N2)
 Procédure : board-migration.md §7, adaptée à T2 par BackAli. Données synthétiques via l'API, jamais `taskora` ni `taskora-e2e`. Compte rendu chiffré `docs/reviews/<date>-board-t2-rollback-rehearsal.md` (BackAli, Manuel).
+
+**Image `web` (D-T2-F1)** : la stack de répétition est construite depuis un commit qui contient `ac469a7` ; le compte rendu cite ce commit et le résultat de `git merge-base --is-ancestor ac469a7 <commit>`. Sans lui, SC-ARCHIVE-005 et SC-CARD-028 échouent en e2e (défauts du front, pas de board-service).
+
+**e2e `@board` pendant la répétition (décision Paul, 03/12/2026, [livraison §3](../reviews/2026-12-03-board-t2-livraison-paul.md))** — séquence C1 → C2 → C1 → C2, **jamais C0** (T1 reste sur board ; un retour de T1 n'est pas dans le périmètre de cette répétition) :
+- `E2E_BOARD_CONFIG` vaut la configuration **réelle** de la phase (C1 en RB0–RB1 et RB5–RB6, C2 en RB3 et RB7) ; une valeur fausse fait échouer les contrôles d'amont, ce qui est voulu ;
+- **SC-BOARD-023 est joué tel quel** dans chaque passage : branche « écriture » en C1 et en C2. Sa branche C0 (relecture après un retour complet) n'a pas de configuration en répétition : elle n'est **pas jouée** ici, et sa preuve reste celle de la CI (`frontend-e2e-board`, C1 → C2 → C0) ;
+- `E2E_BOARD_STATE_DIR` : un dossier **distinct par passage**, hors `reports/` (un passage C1 efface toutes les entrées du fichier d'état, un passage C2 efface celles de C2) ; dossiers supprimés en RB9 (ils contiennent les mots de passe aléatoires des comptes synthétiques) ;
+- attendu par passage : 55 tests `@board` exécutés, 0 échec, 0 ignoré ;
+- la relecture par Symfony des écritures de SC-BOARD-023 faites en C2 (RB3) est faite en **RB5** par la procédure de BackAli, à partir du fichier d'état du passage RB3 : tableau et carte lisibles via Symfony, `attachmentCount` = 1, carte suivante numérotée 2, positions contiguës.
 
 **Règle de retour arrière LIFO [Paul]** : T2 revient sur Symfony **avant** T1. La configuration « T1 sur Symfony, T2 sur board » n'est ni répétée ni autorisée en exploitation. Un retour arrière de T1 alors que T2 est basculée commence donc par celui de T2.
 
