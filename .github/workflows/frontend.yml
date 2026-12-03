@@ -386,8 +386,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
 
-      # Échec immédiat, avant de construire la stack, si l'étiquette ne sélectionne rien.
-      - name: Au moins un test @board
+      # Échec immédiat, avant de construire la stack, si l'étiquette ne sélectionne rien. Le total
+      # listé sert de référence aux trois configurations (frontend.md §9.3) : aucun nombre figé.
+      - name: Lister les tests @board (au moins un)
         env:
           E2E_BOARD_BACKEND: board
           E2E_BOARD_T2_BACKEND: board
@@ -400,6 +401,7 @@ jobs:
           printf '%s\n' "$list"
           total="$(printf '%s\n' "$list" | sed -n 's/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p')"
           [ -n "$total" ] && [ "$total" -gt 0 ] || { echo "::error::aucun test @board trouvé"; exit 1; }
+          echo "BOARD_TESTS_LISTED=$total" >> "$GITHUB_ENV"
 
       - name: Version de Playwright
         id: pw
@@ -443,6 +445,11 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
+      # board et identity sont construites par compose : miroir Maven transmis en argument de build.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+
       - name: Démarrer la stack (database, api, db-init, board, identity, web)
         id: stack
         working-directory: .
@@ -481,7 +488,8 @@ jobs:
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
 
       # Script commun aux trois configurations : commutation de web seul, contrôle des amonts
-      # (gabarit rendu et marqueur), identity inchangé, e2e @board, au moins un test exécuté.
+      # (gabarit rendu et marqueur), identity inchangé, e2e @board, aucun test ignoré et autant de
+      # tests exécutés que de tests listés.
       - name: Préparer le déroulé d'une configuration
         working-directory: .
         run: |
@@ -553,15 +561,19 @@ jobs:
           done
           [ "$status" -eq 0 ] || fail "e2e @board en échec (code $status)"
 
-          # Au moins un test réellement exécuté : tous ignorés ne vaut pas succès.
+          # Aucun test ignoré (skip, fixme, test non joué) et autant de tests exécutés que de
+          # tests listés avant le démarrage (frontend.md §6 et §9.3).
+          listed="${BOARD_TESTS_LISTED:-}"
+          [[ "$listed" =~ ^[1-9][0-9]*$ ]] || fail "total des tests @board listés absent ou nul"
           junit="reports/board/$config/e2e-junit.xml"
           [ -f "$junit" ] || fail "rapport JUnit absent"
           head="$(grep -m1 '<testsuites ' "$junit")" || fail "rapport JUnit illisible"
           attr() { printf '%s' "$head" | grep -oE " $1=\"[0-9]+\"" | grep -oE '[0-9]+'; }
-          tests="$(attr tests)"
-          skipped="$(attr skipped)"
-          echo "::notice::$config (T1 $t1, T2 $t2) : $tests tests @board, $skipped ignorés."
-          [ "$((tests - skipped))" -gt 0 ] || fail "aucun test @board exécuté"
+          tests="$(attr tests)" || fail "rapport JUnit sans attribut tests"
+          skipped="$(attr skipped)" || fail "rapport JUnit sans attribut skipped"
+          echo "::notice::$config (T1 $t1, T2 $t2) : $tests tests @board, $skipped ignorés, $listed listés."
+          [ "$skipped" -eq 0 ] || fail "$skipped test(s) @board ignoré(s) : aucun skip ni fixme admis"
+          [ "$tests" -eq "$listed" ] || fail "$tests tests @board exécutés, $listed listés"
           SCRIPT
 
       - name: e2e @board, C1 (T1 → board, T2 → Symfony)

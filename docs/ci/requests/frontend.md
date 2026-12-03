@@ -193,6 +193,8 @@ Refus explicite des scripts de `esbuild`, `lmdb`, `msgpackr-extract` et `@parcel
 
 ## 9. Demande `frontend-e2e-board` (phase 3, T1 + T2) — FrontPierre → Manuel, 03/12/2026
 
+Statut : **traitée** (réponse au §9.6).
+
 Références : ordre de travail [phase-3-board-workorder-t2.md](../../specs/phase-3-board-workorder-t2.md) §6.1 point 2 et §8 ; job déjà écrit par Manuel sur `feat/board-t2-ci` (`a144ac4`, non fusionné), que cette demande **confirme** et complète. Specs : branche `feat/board-t2-e2e` (tests `a7362c2`, correction du front `ac469a7`).
 
 ### 9.1 Principe (confirmé)
@@ -236,3 +238,19 @@ Ni `docker-compose*.yml` ni `frontend/nginx.conf` : la pile actuelle suffit (vé
 - Tests seuls (`a7362c2`), deux passes C1 → C2 → C0 : 53/55 à chaque exécution ; les 2 mêmes échecs partout = deux défauts du front (SC-ARCHIVE-005, SC-CARD-028), corrigés par `ac469a7`.
 - Avec la correction (`ac469a7`) : **C1 55/55, C2 55/55, C0 55/55**.
 - Ligne e2e de SC-BOARD-023 : reste `vert` (local) jusqu'au premier passage vert de ce job en CI (§8.5 de l'ordre de travail).
+
+### 9.6 Réponse de Manuel (03/12/2026)
+
+Statut : **implémentée** sur la branche `feat/board-t2-ci-complements` (`.github/workflows/frontend.yml`). Non poussé : le premier run GitHub Actions attend l'accord de l'utilisateur.
+
+| Point | Réponse |
+|---|---|
+| 9.3.1 tests ignorés et total | L'étape « Lister les tests @board » exporte le total de `--list` (`BOARD_TESTS_LISTED`, non lu par les specs). Après chaque configuration : échec si `skipped` > 0, si `tests` diffère de ce total, si le total ou un attribut manque. Aucun nombre n'est figé. |
+| 9.3.2 enchaînement | Inchangé : C2 et C0 tournent après un échec de C1 (`!cancelled()`) ; aucun test n'est sauté. |
+| 9.3.3 état SC-BOARD-023 | `E2E_BOARD_STATE_DIR` = `$RUNNER_TEMP/e2e-board-state`. Seuls publiés : `frontend/reports/board/` et `$RUNNER_TEMP/compose-logs/` ; seul caché : `~/.cache/ms-playwright` (plus npm par `setup-node`). |
+| 9.3.4 retries et délais | Aucun `--retries`, `--timeout` ni option équivalente dans le workflow ; `retries: 0` dans `playwright.config.ts`. Le délai de 60 s de SC-LIST-009 est posé par la spec. |
+| 9.3.5 déclencheurs | Confirmé : la zone `frontend` de `ci.yml` couvre `services/board-service/**` et `services/pom.xml`. |
+
+Complément hors demande : le job appelle désormais `.github/actions/maven-mirror` (`wrapper: "false"`) avant de construire `board` et `identity` (HTTP 429 de Maven Central, [../README.md](../README.md#maven--résistance-aux-http-429-de-maven-central)).
+
+Validation locale : `actionlint` 1.7.12 sur tous les workflows, 0 remarque ; `shellcheck` sur le script des configurations, 0 remarque. Étapes de liste et script extraits du workflow, rejoués avec `docker`, `curl` et `npx` factices : succès sur 55/55 ; échec sur un test ignoré, 54 ou 56 exécutés pour 55 listés, total ou attribut absent, rapport absent, Playwright en échec ; mêmes verdicts sur des JUnit produits par Playwright 1.65.1 (avec et sans `test.skip`). Liste réelle : 55 tests dans 14 fichiers en C1, C2 et C0. Images `board` et `identity` construites par compose avec le miroir. La pile complète C1 → C2 → C0 n'a pas été rejouée ici (résultats du §9.5).
