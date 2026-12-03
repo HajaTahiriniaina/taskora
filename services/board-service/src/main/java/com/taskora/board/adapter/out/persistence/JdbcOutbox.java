@@ -122,6 +122,9 @@ public class JdbcOutbox implements OutboxPort {
     payload.put("recipientIds", notification.recipientIds().stream().map(UserId::value).toList());
     payload.put("message", notification.message());
     payload.put("boardId", notification.boardId() == null ? null : notification.boardId().value());
+    if (notification.cardId() != null) {
+      payload.put("cardId", notification.cardId().value());
+    }
     Instant now = clock.instant();
     insert(
         notification.eventId(),

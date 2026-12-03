@@ -347,3 +347,26 @@ Le détail exact est dans l'ordre de travail T0–T1, §14.5, point 4. Résumé 
 - **identity jamais redémarré** : `Id`, `State.StartedAt` et `RestartCount` d'identity sont égaux après le démarrage, la passe 2 et la passe 3, avec `RestartCount` = 0 ; sinon le job échoue.
 - **Artefacts** : ceux d'aujourd'hui, plus les journaux d'identity dans `board-compat-compose-logs`.
 - **À vérifier sans les modifier** : `identity-compat` et `frontend` (e2e) doivent rester verts. Leur `web` démarre, et sans `INTERNAL_SECRET_IDENTITY_TO_BOARD` identity envoie `INTERNAL_API_SECRET`, qu'accepte Symfony.
+
+## B8. Tranche T2 (BackAli → Manuel, 02/12/2026)
+Références : ordre de travail `docs/specs/phase-3-board-workorder-t2.md` §6.1 ; contrat `board-service.yaml` (T2 détaillée) ; routage T2 de board-migration.md §5.2.
+1. **`board-compat`, passes T2** (la passe 1 reste la première) :
+   - passe 1 : toutes les classes `compat` (T1 et T2), `BOARD_T1_UPSTREAM` = `BOARD_T2_UPSTREAM` = `api:80` ;
+   - passe 2 : `BOARD_T1_UPSTREAM` = `BOARD_T2_UPSTREAM` = `board:8080`, une seule recréation de `web` ; `RoutingCompatTest` (méthodes T1 **et** `#t2Routes`, `#t2NeighboursStaySymfony`) + `ClaimFixedAddressCompatTest` ; gabarit rendu de `web` : `board:8080` présent pour T1 et T2 ;
+   - passe 3 : retour de **T2 seule** (`BOARD_T2_UPSTREAM=api:80`, T1 reste sur `board:8080`) ; mêmes classes ; table de routage : T1 → board, T2 → Symfony ;
+   - la configuration « T1 sur Symfony, T2 sur board » n'est **jamais** jouée (règle LIFO, ordre de travail §9) ;
+   - identity jamais recréé ni redémarré (contrôle `Id`, `StartedAt`, `RestartCount` inchangé après chaque passe, comme U14).
+   - Propriété `-Dcompat.t2.enabled=true` transmise aux trois passes (les tests T2 l'exigent pour jouer les routes T2).
+2. **`frontend-e2e-board`** : rappel de la demande `docs/ci/requests/frontend.md` (FrontPierre). **Requis par `ci-gate` avant la validation de T2.** Matrice C0 (`T1=api:80`, `T2=api:80`), C1 (`T1=board:8080`, `T2=api:80`), C2 (`T1=board:8080`, `T2=board:8080`), `--grep @board`, amont vérifié par le marqueur `X-Taskora-Backend`.
+3. **Durée** : les IT de concurrence T2 (`@Tag("concurrency")`, 20 à 100 répétitions) restent dans `board-build (verify)`. Si le job dépasse 20 min, le signaler à BackAli (pas de retrait silencieux du tag).
+4. **Sonar sur les poussées vers `main`** : **seulement si l'utilisateur la retient** (déclaration « T1 prête », §2.1 et §7 point 3). Sans cette décision, rien n'est changé.
+5. **Commits de tests autorisés** pour le contrôle d'intégrité du BackReviewer (T2) : ceux de l'étape 1 (`test(board): tranche T2…`, `test(backend): miniature interne (T2)`), plus l'adaptation de `NginxClaimListenerStaticTest` du lot N2 (§6.2), qui ne peut que **durcir** le test. Les SHA sont consignés dans le rapport de recette de T2.
+6. **Précisions après l'étape 1 (lot D)** :
+   - passes 1 et 2 : `-Dcompat.t2.enabled=true` (obligatoire : sans elle, les classes `compat` de T2 sont ignorées ; le job doit échouer si le rapport Surefire de `board-compat` ne contient pas `T2MirrorCompatibilityTest`) ;
+   - passe 3 : `-Dcompat.t2.enabled=true -Dcompat.board.t2=api` (sinon `compat.board.t2` reprend `compat.board.t1`) ; passe 2 : `-Dcompat.board.t2=board` ;
+   - `-Dcompat.board.verify.command='docker compose -p taskora-ci-board run --rm --no-deps board --board.verify=check'` (code de sortie 0 exigé par `CrossWritesCompatTest` avant et après les écritures croisées).
+7. **Après la revue T2 boucle 1 (B5)** — `board-compat.yml` ne contient encore **aucune** passe T2 (à faire par Manuel) :
+   - `BOARD_T2_UPSTREAM` dans le gabarit nginx et la commutation ; gabarit rendu de `web` : `board:8080` **3 fois** en passe 2 (T1 ×2 dont le claim, T2 ×1), **2 fois** en passe 3 ;
+   - `verify` : la commande du point 6 est **fausse** (`check` exige `--board.verify.baseline-file`) ; faire une passe `--board.verify=baseline --board.verify.baseline-file=/baseline/board.json` sur un volume partagé avant les tests, puis `-Dcompat.board.verify.command='docker compose -p taskora-ci-board run --rm --no-deps -v <volume>:/baseline board --board.verify=check --board.verify.baseline-file=/baseline/board.json'` ;
+   - échec du job si le rapport de la passe 1 ne contient pas `T2MirrorCompatibilityTest` (garde contre l'oubli de `-Dcompat.t2.enabled=true`).
+   - code de sortie de `verify` dans les écritures croisées : 0, ou 2 **seulement** si les compteurs en hausse sont V1/V2 (positions écrites par Symfony sans verrou, B-ADR-14 point 15) ; V3 à V8 sans hausse.

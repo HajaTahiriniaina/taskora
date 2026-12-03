@@ -8,12 +8,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.compat.CompatStack.Account;
 import io.restassured.response.Response;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -121,5 +124,142 @@ class CrossWritesCompatTest {
                 .statusCode())
         .isEqualTo(200);
     assertThat(send(SYMFONY, bob, "GET", "/api/cards/" + card, null).statusCode()).isEqualTo(200);
+  }
+
+  // ====================================================================== T2 (lot D)
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-023 (T2) — carte créée par board-service (numéro 1), pièce jointe ajoutée par Symfony : compteurs et historique visibles des deux côtés, numéros suivants partagés, verify avant et après : V3, V4, V5, V7 sans hausse (V1 non comparé : Symfony ne verrouille pas)")
+  void cardByBoardServiceThenAttachmentBySymfony() {
+    Response created = send(BOARD, alice, "POST", "/api/boards", "{\"title\":\"Croisé T2\"}");
+    assertThat(created.statusCode()).isEqualTo(201);
+    int board = json(created).get("id").asInt();
+    int list = json(created).get("lists").get(0).get("id").asInt();
+    T2Compat.assertInvariants(BOARD, alice, board); // avant
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
+
+    JsonNode card =
+        T2Compat.createCardOnBoardService(alice, board, list, "Créée par board-service");
+    assertThat(card.get("number").asInt()).isEqualTo(1);
+    int cardId = card.get("id").asInt();
+    assertThat(card.get("attachmentCount").asInt()).isZero();
+
+    JsonNode attachment =
+        T2Compat.attach(
+            alice, cardId, "ajout-symfony.png", "image/png", T2Compat.PNG); // écrit par Symfony
+
+    // Compteurs et fiche : mêmes valeurs des deux côtés, sans donnée périmée.
+    JsonNode viaBoard = T2Compat.getCard(BOARD, alice, cardId);
+    assertThat(viaBoard.get("attachmentCount").asInt()).isEqualTo(1);
+    assertThat(viaBoard.get("attachments").get(0).get("id").asInt())
+        .isEqualTo(attachment.get("id").asInt());
+    assertThat(T2Compat.getCard(SYMFONY, alice, cardId)).isEqualTo(viaBoard);
+    JsonNode page = json(send(BOARD, alice, "GET", "/api/lists/" + list + "/cards", null));
+    assertThat(page.get("items").get(0).get("attachmentCount").asInt()).isEqualTo(1);
+    assertThat(json(send(SYMFONY, alice, "GET", "/api/lists/" + list + "/cards", null)))
+        .isEqualTo(page);
+    assertThat(send(BOARD, alice, "GET", "/api/boards/" + board, null).statusCode()).isEqualTo(200);
+    assertThat(
+            json(send(BOARD, alice, "GET", "/api/boards/" + board, null)).get("cardCount").asInt())
+        .isEqualTo(1);
+
+    // Historique : `created` (board-service) puis `attachment` (Symfony), identique des deux côtés.
+    JsonNode history = json(send(BOARD, alice, "GET", "/api/cards/" + cardId + "/activity", null));
+    assertThat(history)
+        .isEqualTo(json(send(SYMFONY, alice, "GET", "/api/cards/" + cardId + "/activity", null)));
+    List<String> types = new ArrayList<>();
+    history.get("items").forEach(i -> types.add(i.get("type").asString()));
+    assertThat(types).containsExactlyInAnyOrder("created", "attachment");
+
+    // Numérotation partagée : Symfony (2) puis board-service (3), sans collision.
+    assertThat(T2Compat.createCard(SYMFONY, alice, list, "Deuxième").get("number").asInt())
+        .isEqualTo(2);
+    assertThat(
+            T2Compat.createCardOnBoardService(alice, board, list, "Troisième")
+                .get("number")
+                .asInt())
+        .isEqualTo(3);
+    T2Compat.assertInvariants(BOARD, alice, board); // après
+    T2Compat.assertInvariants(SYMFONY, alice, board);
+    Map<String, Long> verifyAfter = T2Compat.verifyCounters();
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, verifyAfter);
+    // Après une création par board-service, card_seq = plus grand numéro : pas de retard au-dessus
+    // de la ligne de base prise avant toute écriture du test (B-ADR-14 point 15).
+    T2Compat.assertCardSeqRepaired(verifyBefore, verifyBefore, verifyAfter);
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t2.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-023 (T2) — tableau importé par Symfony : compteurs à jour dans l'accueil de board-service, cartes éditables, déplaçables, archivables et numérotées à la suite par board-service, verify avant et après : V3, V4, V5, V7 sans hausse (V1 non comparé : Symfony ne verrouille pas)")
+  void importedBoardIsEditableByBoardService() {
+    int board =
+        T2Compat.importTrello(
+            alice, T2Compat.trelloExport("Importé croisé T2", 248, "Trello Externe"));
+    T2Compat.assertInvariants(BOARD, alice, board); // avant
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
+
+    JsonNode home = json(send(BOARD, alice, "GET", "/api/boards", null));
+    JsonNode found = null;
+    for (JsonNode b : home) {
+      if (b.get("id").asInt() == board) {
+        found = b;
+      }
+    }
+    assertThat(found).as("tableau importé dans l'accueil").isNotNull();
+    assertThat(found.get("cardCount").asInt()).isEqualTo(2);
+
+    int list = T2Compat.listIds(T2Compat.getBoard(BOARD, alice, board)).getFirst();
+    JsonNode cards = json(send(BOARD, alice, "GET", "/api/lists/" + list + "/cards", null));
+    assertThat(cards.get("total").asInt()).isEqualTo(2);
+    int first = cards.get("items").get(0).get("id").asInt();
+    int second = cards.get("items").get(1).get("id").asInt();
+    assertThat(cards.get("items").get(0).get("number").asInt()).isEqualTo(248);
+    assertThat(cards.get("items").get(1).get("number").asInt()).isEqualTo(249);
+
+    // Édition par board-service
+    JsonNode edited =
+        T2Compat.patchCard(
+            BOARD, alice, first, "{\"title\":\"Éditée par board-service\",\"priority\":\"high\"}");
+    assertThat(edited.get("title").asString()).isEqualTo("Éditée par board-service");
+    assertThat(
+            send(
+                    BOARD,
+                    alice,
+                    "POST",
+                    "/api/cards/" + first + "/move",
+                    "{\"listId\":" + list + ",\"position\":1}")
+                .statusCode())
+        .isEqualTo(200);
+    assertThat(send(BOARD, alice, "POST", "/api/cards/" + second + "/archive", null).statusCode())
+        .isEqualTo(200);
+    assertThat(send(BOARD, alice, "POST", "/api/cards/" + second + "/restore", null).statusCode())
+        .isEqualTo(200);
+    JsonNode created = T2Compat.createCardOnBoardService(alice, board, list, "Après l'import");
+    assertThat(created.get("number").asInt()).isEqualTo(250);
+
+    // Symfony lit et modifie à son tour ce que board-service a écrit.
+    assertThat(T2Compat.getCard(SYMFONY, alice, first).get("title").asString())
+        .isEqualTo("Éditée par board-service");
+    assertThat(json(send(SYMFONY, alice, "GET", "/api/lists/" + list + "/cards", null)))
+        .isEqualTo(json(send(BOARD, alice, "GET", "/api/lists/" + list + "/cards", null)));
+    assertThat(T2Compat.createCard(SYMFONY, alice, list, "Par Symfony").get("number").asInt())
+        .isEqualTo(251);
+    JsonNode history = json(send(BOARD, alice, "GET", "/api/cards/" + first + "/activity", null));
+    boolean external = false;
+    for (JsonNode item : history.get("items")) {
+      external |=
+          item.get("actor").has("external") && item.get("actor").get("external").asBoolean();
+    }
+    assertThat(external).as("l'entrée de l'acteur externe de l'import reste lisible").isTrue();
+    T2Compat.assertInvariants(BOARD, alice, board); // après
+    T2Compat.assertInvariants(SYMFONY, alice, board);
+    Map<String, Long> verifyAfter = T2Compat.verifyCounters();
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, verifyAfter);
+    // Après une création par board-service, card_seq = plus grand numéro : pas de retard au-dessus
+    // de la ligne de base prise avant toute écriture du test (B-ADR-14 point 15).
+    T2Compat.assertCardSeqRepaired(verifyBefore, verifyBefore, verifyAfter);
   }
 }

@@ -6,7 +6,12 @@ info:
   description: |
     Contrat **public** de board-service (phase 3). Publié **avant** le code. Statut par tranche :
     - **T0 (socle) et T1 (tableaux, membres, invitations, corbeille des tableaux) : détaillés ci-dessous.**
-    - T2 à T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
+    - **T2 (listes, cartes, archives, corbeille douce, historique) : détaillée ci-dessous (BackAli, 02/12/2026,
+      ordre de travail `docs/specs/phase-3-board-workorder-t2.md`).** Bornes de requêtes SQL : extension
+      `x-sql-queries` (`useCase` = cas d'utilisation, `total` = avec la résolution de l'utilisateur, B-ADR-8 §4).
+      Conversions de PHP reproduites quand aucune divergence n'est décidée (`(int)`, `(array)`, `intval`, valeurs
+      « falsy » : `null`, `false`, `0`, `0.0`, `""`, `"0"`, `[]`).
+    - T3 à T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
       rappelées) ; détaillées avant le début de chaque tranche.
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony au 27/11/2026 (`backend/src/Controller`),
@@ -53,6 +58,10 @@ tags:
   - name: boards
   - name: members
   - name: trash
+  - name: lists
+  - name: cards
+  - name: archives
+  - name: activity
 security:
   - bearerAuth: []
 x-tranches:
@@ -76,7 +85,7 @@ x-tranches:
       - POST /trash/boards/{id}/restore
       - POST /internal/invitations/claim (board-service.internal.yaml)
   T2:
-    status: listé (à détailler avant T2)
+    status: détaillé (02/12/2026)
     routes:
       - POST /boards/{id}/lists
       - POST /boards/{id}/lists/reorder
@@ -100,7 +109,10 @@ x-tranches:
       - GET /boards/{id}/trash
       - POST /trash/cards/{id}/restore
       - POST /trash/lists/{id}/restore
-    divergences: [E8, E22, E23, E27, E31, E32]
+    divergences: [E1-U8a, E8, E12, E22, E23, E27, E28, E31, E32, U13]
+    conserved: [E7, E29]
+    pending-decision: []
+    scenarios: [SC-LIST-001, SC-LIST-002, SC-LIST-003, SC-LIST-005, SC-LIST-006, SC-LIST-007, SC-LIST-008, SC-LIST-011, SC-LIST-012, SC-LIST-013, SC-LIST-014, SC-CARD-001, SC-CARD-002, SC-CARD-003, SC-CARD-004, SC-CARD-005, SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-009, SC-CARD-010, SC-CARD-013, SC-CARD-014, SC-CARD-015, SC-CARD-016, SC-CARD-017, SC-CARD-018, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-030, SC-CARD-031, SC-CARD-032, SC-CARD-033, SC-CARD-034, SC-CARD-035, SC-CARD-036, SC-CARD-037, SC-CARD-038, SC-CARD-039, SC-CARD-040, SC-CARD-041, SC-CARD-042, SC-CARD-043, SC-ARCHIVE-001, SC-ARCHIVE-002, SC-ARCHIVE-003, SC-ARCHIVE-004, SC-ARCHIVE-005, SC-ARCHIVE-006, SC-ARCHIVE-007, SC-TRASH-001, SC-TRASH-002, SC-TRASH-003, SC-TRASH-004, SC-TRASH-009, SC-TRASH-010, SC-ACTIVITY-001, SC-ACTIVITY-002, SC-ACTIVITY-003, SC-ACTIVITY-004, SC-ACTIVITY-005, SC-ACTIVITY-006, SC-ACTIVITY-007, SC-ACTIVITY-008]
   T3:
     status: listé
     routes:
@@ -539,6 +551,686 @@ paths:
                 notInTrash: { value: { error: 'Ce tableau n’est pas dans la corbeille.' } }
                 badId: { summary: E12, value: { error: Ressource introuvable. } }
         '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T2 : listes
+  /boards/{id}/lists:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    post:
+      tags: [lists]
+      operationId: createList
+      summary: Créer une liste en bout de tableau (tout membre)
+      description: |
+        Accès : `member` du tableau (BoardNotFound sinon), **avant** le corps. `title` : trim, obligatoire, tronqué à 160 (E22 : non-chaîne → 400).
+        Position = `max(position de toutes les listes du tableau, archivées et corbeille comprises) + 1` (−1 si aucune → 0), FA8.
+        Verrou `SELECT id FROM board WHERE id = ? FOR UPDATE` (B-ADR-4 §2) : 10 créations parallèles → positions distinctes.
+        Réponse : la liste, `cardCount: 0`, `archivedAt: null`, `color: null`. Aucune activité, aucun événement.
+      x-scenarios: [SC-LIST-001, SC-LIST-008, SC-LIST-012, SC-CARD-043, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateListRequest' }
+      responses:
+        '201':
+          description: Liste créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/List' }
+        '400': { $ref: '#/components/responses/ListBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /boards/{id}/lists/reorder:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    post:
+      tags: [lists]
+      operationId: reorderLists
+      summary: Réordonner les listes ouvertes (tout membre)
+      description: |
+        Reproduit `BoardController::reorderLists` : pour chaque liste **ouverte** du tableau (ni archivée ni dans la corbeille),
+        si son id figure dans `ids`, sa position devient l'**indice de sa première occurrence** dans `ids` (E29 conservé :
+        `[A,A,C]` → A=0, C=2, B inchangée). Ids inconnus, d'un autre tableau, archivés ou dans la corbeille : ignorés
+        (ils occupent tout de même leur indice). Listes absentes de `ids` : position inchangée.
+        `ids` absent ou `null` → aucun changement, 200. `ids` présent et non tableau → 400 (E22). Éléments convertis
+        comme `intval` de PHP (entier JSON tel quel ; chaîne → préfixe numérique ou 0 ; flottant tronqué ; `true` → 1,
+        `false`/`null` → 0 ; tableau non vide → 1, vide → 0).
+        Verrou `board` FOR UPDATE ; `UPDATE` des seules listes dont la position change.
+      x-scenarios: [SC-LIST-003, SC-LIST-008, SC-LIST-011, SC-CARD-043, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReorderListsRequest' }
+      responses:
+        '200':
+          description: Ordre enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OkResult' }
+        '400':
+          description: Corps invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                idsNotArray: { summary: E22, value: { error: 'Le champ "ids" doit être un tableau.' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /lists/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    patch:
+      tags: [lists]
+      operationId: updateList
+      summary: Renommer une liste ou changer sa couleur (tout membre, liste ouverte ou archivée)
+      description: |
+        Accès : ChildNotFound. Champs absents : inchangés. `title` présent : trim, obligatoire, 160 (E22).
+        `color` présent : chaîne ou `null` (E22) ; valeur « falsy » de PHP (`""`, `"0"`, `null`) → `null` ; plus de
+        20 caractères → 400 `Couleur invalide.` (E22) ; sinon stockée telle quelle. Réponse : la liste avec `cardCount`
+        = cartes ouvertes (ni archivées ni dans la corbeille). Aucune activité.
+      x-scenarios: [SC-LIST-002, SC-LIST-008, SC-CARD-043, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateListRequest' }
+      responses:
+        '200':
+          description: Liste modifiée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/List' }
+        '400': { $ref: '#/components/responses/ListBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [lists]
+      operationId: trashList
+      summary: Mettre la liste (et ses cartes) dans la corbeille du tableau
+      description: |
+        Accès : ChildNotFound (une liste déjà dans la corbeille → 404 `Cet élément est dans la corbeille.`).
+        `deleted_at` (Paris) et `deleted_by_id` posés sur la liste seule ; positions de la liste et de ses cartes
+        **inchangées** (V2 : les cartes d'une liste dans la corbeille gardent leur position). Aucune activité.
+        Verrou : `board_list` de la liste FOR UPDATE (B-ADR-4 ; sérialise contre un déplacement vers elle, SC-LIST-013).
+      x-scenarios: [SC-TRASH-002, SC-LIST-007, SC-LIST-013, SC-LIST-008]
+      responses:
+        '204': { description: Liste dans la corbeille }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /lists/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    post:
+      tags: [lists]
+      operationId: archiveList
+      summary: Archiver une liste (elle quitte le tableau avec ses cartes)
+      description: |
+        Accès : ChildNotFound. `archived_at` = maintenant (Paris) **si** elle n'est pas déjà archivée (E7 : répété → 200,
+        sans changement). Positions inchangées. Corps ignoré. Réponse : la liste (`cardCount` = cartes ouvertes).
+        Verrou : `board_list` FOR UPDATE.
+      x-scenarios: [SC-ARCHIVE-005, SC-LIST-013, SC-LIST-008]
+      responses:
+        '200':
+          description: Liste archivée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/List' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /lists/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    post:
+      tags: [lists]
+      operationId: restoreArchivedList
+      summary: Restaurer une liste archivée en bout de tableau
+      description: |
+        Accès : ChildNotFound. Si archivée : `archived_at = NULL`, position = `max(listes ouvertes) + 1` (FA8 ; 0 si aucune).
+        Sinon : 200 sans changement (E7). Corps ignoré. Verrou `board` FOR UPDATE. Réponse : la liste.
+      x-scenarios: [SC-ARCHIVE-005, SC-LIST-008]
+      responses:
+        '200':
+          description: Liste restaurée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/List' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T2 : cartes
+  /lists/{id}/cards:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    get:
+      tags: [cards]
+      operationId: listCards
+      summary: Page de cartes ouvertes d'une liste, filtrées
+      description: |
+        Accès : ChildNotFound (liste ouverte **ou archivée**). Cartes ni archivées ni dans la corbeille, triées
+        `position, id` (R8, SC-LIST-014 : aucun doublon ni trou entre pages même avec des positions à égalité).
+        `offset` = max(0, offset) ; `limit` borné à [1, 200], défaut 30. `total` = cartes correspondant aux filtres ;
+        `hasMore` = `offset + items.length < total`. Filtres : voir `CardFilters`.
+        **Requêtes SQL** (B-ADR-8) : ≤ 12 pour le cas d'utilisation (+ 1 résolution de l'utilisateur = 13), nombre
+        **identique** pour 1 et 9 000 cartes (F1 : 501 cartes par liste).
+      x-sql-queries: { useCase: 12, total: 13 }
+      x-scenarios: [SC-LIST-005, SC-LIST-014, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-040, SC-CARD-031, SC-LIST-008]
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/FilterQ'
+        - $ref: '#/components/parameters/FilterMine'
+        - $ref: '#/components/parameters/FilterNoMember'
+        - $ref: '#/components/parameters/FilterMembers'
+        - $ref: '#/components/parameters/FilterNoLabel'
+        - $ref: '#/components/parameters/FilterLabels'
+        - $ref: '#/components/parameters/FilterStatus'
+        - $ref: '#/components/parameters/FilterDue'
+        - $ref: '#/components/parameters/FilterCustomFields'
+      responses:
+        '200':
+          description: Page de cartes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardPage' }
+        '400': { $ref: '#/components/responses/QueryInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [cards]
+      operationId: createCard
+      summary: Créer une carte en bas de la liste (tout membre)
+      description: |
+        Accès : ChildNotFound (liste ouverte ou archivée, comme aujourd'hui). `title` : trim, obligatoire, tronqué à 255 (E22).
+        Une transaction, dans l'ordre global de B-ADR-4 (`board` → `board_list`) : d'abord le numéro =
+        `UPDATE board SET card_seq = LAST_INSERT_ID(card_seq + 1) WHERE id = ?` puis `SELECT LAST_INSERT_ID()`
+        (FA7, R6 : jamais réutilisé ; concurrent avec Symfony sur la même base → numéros distincts et consécutifs),
+        **rendue tolérante** (revue T2 boucle 2, B6 : Symfony peut faire **reculer** `card_seq`, car Doctrine réécrit la
+        valeur absolue lue par `setCardSeq` au `flush`). Ordre dans la transaction (boucle 4, B8) : 1) incrément
+        habituel (verrou `board`, première instruction) ; 2) verrous `board_list` et lectures verrouillantes de position ;
+        3) **en dernier**, lecture cohérente de `MAX(number)` du tableau (l'instantané s'ouvre après tous les verrous :
+        aucune erreur 1020 possible ensuite) ; 4) si ce maximum atteint le numéro réservé, `card_seq =
+        LAST_INSERT_ID(max + 1)` sous le verrou déjà tenu ; 5) `INSERT`. Filet : une violation de `uniq_card_board_number`
+        (1062) rejoue le cas d'utilisation entier (B-ADR-4 point 4). **Garantie vérifiable** (B-ADR-14 point 15) : après
+        toute création par board-service, `card_seq` du tableau = plus grand numéro et aucun numéro en double ; un numéro n'est jamais réutilisé et board-service
+        ne répond jamais 500 sur `uniq_card_board_number`,
+        puis verrou `board_list` FOR UPDATE ; position = nombre de cartes ouvertes de la liste ;
+        `created_by_id` = appelant ; `created_at` Paris ; activité `created {"list": <titre de la liste>}`.
+        Réponse 201 : `Card` avec `commentCount`, `attachmentCount`, `checklistTotal`, `checklistDone` à 0,
+        `labelIds: []`, `assignees: []`, `customValues: {}`, `priority: "none"`.
+      x-scenarios: [SC-CARD-001, SC-CARD-002, SC-CARD-003, SC-CARD-032, SC-CARD-033, SC-CARD-043, SC-ACTIVITY-001, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCardRequest' }
+      responses:
+        '201':
+          description: Carte créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Card' }
+        '400':
+          description: Corps invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                titleRequired: { value: { error: 'Le champ "title" est obligatoire.' } }
+                titleNotString: { summary: E22, value: { error: 'Le champ "title" doit être une chaîne de caractères.' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /boards/{id}/cards:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      tags: [cards]
+      operationId: listBoardCards
+      summary: Première page de plusieurs listes en une requête (chargement groupé)
+      description: |
+        Accès : `member` du tableau (BoardNotFound). `lists` = ids séparés par des virgules (conversion `intval`, zéros
+        retirés) ; seuls les ids de listes **ouvertes de ce tableau** sont retenus (IDOR : aucune donnée d'un autre
+        tableau), dans l'ordre de `lists`, doublons fusionnés, **20 au plus**. Pour chacune : `CardPage` avec `offset` 0,
+        même `limit` et mêmes filtres que `GET /lists/{id}/cards`. Réponse : objet dont les clés sont les ids (chaînes) ;
+        `{}` si aucune liste retenue.
+        **Requêtes SQL** : ≤ 12 pour le cas d'utilisation (+ 1 = 13), identiques pour 1 et 20 listes, 1 et 9 000 cartes
+        (une requête fenêtrée `ROW_NUMBER() OVER (PARTITION BY list_id ORDER BY position, id)` ou équivalent).
+      x-sql-queries: { useCase: 12, total: 13 }
+      x-scenarios: [SC-LIST-006, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-040, SC-LIST-008]
+      parameters:
+        - name: lists
+          in: query
+          required: false
+          description: ids de listes séparés par des virgules (`1,2,3`)
+          schema: { type: string }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/FilterQ'
+        - $ref: '#/components/parameters/FilterMine'
+        - $ref: '#/components/parameters/FilterNoMember'
+        - $ref: '#/components/parameters/FilterMembers'
+        - $ref: '#/components/parameters/FilterNoLabel'
+        - $ref: '#/components/parameters/FilterLabels'
+        - $ref: '#/components/parameters/FilterStatus'
+        - $ref: '#/components/parameters/FilterDue'
+        - $ref: '#/components/parameters/FilterCustomFields'
+      responses:
+        '200':
+          description: Pages par liste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoardCardPages' }
+        '400': { $ref: '#/components/responses/QueryInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    get:
+      tags: [cards]
+      operationId: getCard
+      summary: Fiche d'une carte (carte ouverte ou archivée)
+      description: |
+        Accès : ChildNotFound. Données des autres domaines lues dans les tables partagées à chaque requête (R9) :
+        `attachments` (table `attachment`, `createdAt` décroissant puis `id` décroissant, `commentId` compris),
+        `attachmentCount`, `coverImage` = `/uploads/` + (`thumb_key` ?? `storage_key`) de la pièce jointe de couverture,
+        `comments` (`createdAt` décroissant puis `id` **croissant**, ordre de Symfony constaté par le miroir, revue T2 B1), `commentCount`, `checklist` (`position, id`),
+        `checklistTotal/Done`, `customValues` (valeur JSON relue telle quelle, clés = id de champ). Une pièce jointe ajoutée
+        par Symfony est visible dès la requête suivante (SC-CARD-039).
+        **Requêtes SQL** : ≤ 10 pour le cas d'utilisation (+ 1 = 11), indépendantes du nombre de commentaires,
+        pièces jointes, éléments de checklist, assignés et étiquettes.
+      x-sql-queries: { useCase: 10, total: 11 }
+      x-scenarios: [SC-CARD-004, SC-CARD-028, SC-CARD-030, SC-CARD-031, SC-CARD-039, SC-ARCHIVE-007]
+      responses:
+        '200':
+          description: Fiche
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [cards]
+      operationId: updateCard
+      summary: Modifier une carte (titre, description, échéance, achèvement, couverture, priorité, étiquettes)
+      description: |
+        Accès : ChildNotFound, **avant** le corps. Champs absents : inchangés. Contrôles dans l'ordre des champs
+        ci-dessous ; la première erreur → 400 et **aucune écriture** (SC-CARD-043 : jamais d'écriture partielle).
+        - `title` : trim, obligatoire, 255 (E22).
+        - `description` : chaîne ou `null` (E22). Nettoyage `RichText::clean` (B-ADR-7) : trim ; vide → `null` ; texte qui ne
+          commence pas par une balise reconnue (`p`, `h1`–`h6`, `ul`, `ol`, `blockquote`, `pre`, `div`, `hr`, `img`, `span`,
+          `strong`, `em`, `a`, `br`) → stocké tel quel (Markdown hérité) ; sinon HTML nettoyé par la politique `app.rich_text`
+          (B-ADR-7), puis styles filtrés (`color`, `background-color`, `text-align`), et `null` si le HTML ne contient
+          aucun texte ni `img`/`hr`/`input` (`<p></p>` → `null`). **Limite** (constatée sur `symfony/html-sanitizer`
+          8.1.12, corpus SC-CARD-041) : une entrée **HTML** de plus de 200 000 octets est tronquée à 200 000 octets
+          (recul à une frontière de caractère UTF-8) avant l'analyse, sans erreur ; le texte hérité ou Markdown n'est
+          jamais tronqué. Aucun refus (le « refusée » de SC-CARD-041 ne correspond pas au comportement réel).
+        - `dueDate` : valeur « falsy » de PHP (`null`, `""`, `"0"`, `0`, `0.0`, `false`, `[]`, `{}` — décodé en tableau
+          vide par PHP) → échéance retirée ; chaîne ISO 8601
+          `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM[:SS[.fraction]]` avec `Z` ou `±HH:MM` (sans zone → UTC) → instant **écrit
+          en heure murale UTC** (E31, B-ADR-11), fraction ignorée ; toute autre valeur → 400 `Date invalide.` (E8),
+          sans modification.
+        - `completed` : booléen JSON (E23).
+        - `cover` : chaîne ou `null` (E22) ; plus de 20 caractères → 400 `Couleur invalide.` (E22) ; « falsy » → `null` ;
+          la couverture image est retirée dans tous les cas.
+        - `coverAttachmentId` : converti comme `(int)` de PHP ; « falsy » ou pièce jointe inexistante → couverture image
+          retirée ; pièce jointe d'une autre carte ou non image (`storage_key` ne finit pas par `.png|.jpg|.gif|.webp`)
+          → 400, **aucun appel** à Symfony ; sinon `POST /internal/attachments/{id}/thumbnail` **avant** la transaction
+          (délai court, 5 s au plus ; échec, délai ou 5xx → l'original sert de couverture, 200), puis `cover = NULL`.
+        - `priority` : `none|low|medium|high|urgent` (comparaison stricte), sinon 400 `Priorité invalide.`
+        - `labelIds` : converti comme `(array)` puis `(int)` de PHP ; seules les étiquettes **de ce tableau** sont gardées
+          (IDOR, V6) ; la liste remplace les étiquettes de la carte.
+        Historique (même transaction, différentiel `logChanges`, E26 : aucune entrée si la valeur est identique) :
+        `renamed {from,to}`, `description`, `due_set {due}` (ATOM `…+00:00`) / `due_removed`, `completed` / `reopened`,
+        `cover_set {image}` / `cover_set {color}` / `cover_removed` (entrées exclusives, règles de Symfony),
+        `priority {to}`, `label_added {name,color}`, `label_removed {name,color}`.
+        Notification `card_due` aux assignés (jamais l'acteur), texte `<acteur> a fixé l'échéance de « <titre> » au JJ/MM/AAAA`
+        (date UTC), **seulement si l'instant change** (E32). `UPDATE` partiel : seules les colonnes modifiées.
+        Réponse : fiche (`CardDetail`).
+      x-scenarios: [SC-CARD-005, SC-CARD-010, SC-CARD-013, SC-CARD-014, SC-CARD-015, SC-CARD-016, SC-CARD-017, SC-CARD-018, SC-CARD-026, SC-CARD-027, SC-CARD-028, SC-CARD-037, SC-CARD-038, SC-CARD-041, SC-CARD-042, SC-CARD-043, SC-ACTIVITY-001, SC-ACTIVITY-002, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCardRequest' }
+      responses:
+        '200':
+          description: Carte modifiée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '400':
+          description: Corps ou champ invalide (aucune écriture)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                titleRequired: { value: { error: 'Le champ "title" est obligatoire.' } }
+                titleNotString: { summary: E22, value: { error: 'Le champ "title" doit être une chaîne de caractères.' } }
+                descriptionNotString: { summary: E22, value: { error: 'Le champ "description" doit être une chaîne de caractères.' } }
+                coverNotString: { summary: E22, value: { error: 'Le champ "cover" doit être une chaîne de caractères.' } }
+                coverTooLong: { summary: E22, value: { error: Couleur invalide. } }
+                completedNotBoolean: { summary: E23, value: { error: 'Le champ "completed" doit être un booléen.' } }
+                invalidDate: { summary: E8, value: { error: Date invalide. } }
+                badCover: { value: { error: Seule une image jointe à cette carte peut servir de couverture. } }
+                badPriority: { value: { error: Priorité invalide. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [cards]
+      operationId: trashCard
+      summary: Mettre la carte dans la corbeille du tableau
+      description: |
+        Accès : ChildNotFound. Une transaction : verrou `board_list` FOR UPDATE ; `deleted_at`, `deleted_by_id`, position −1 ;
+        si la carte n'était pas archivée, les cartes suivantes remontent (un `UPDATE` groupé). Aucune activité (comme Symfony).
+      x-scenarios: [SC-TRASH-001, SC-CARD-033, SC-CARD-030]
+      responses:
+        '204': { description: Carte dans la corbeille }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/move:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [cards]
+      operationId: moveCard
+      summary: Déplacer une carte dans sa liste ou vers une autre liste du même tableau
+      description: |
+        Contrôles dans l'ordre : accès à la carte (ChildNotFound) → carte archivée → 400 `Restaurez la carte avant de la
+        déplacer.` → corps → liste cible (`listId` converti comme `(int)` de PHP) :
+        - inexistante, **d'un autre tableau** (que l'appelant en soit membre ou non), archivée ou dans la corbeille d'un autre
+          tableau → 404 `Ressource introuvable.` (E27, B-ADR-3 §7 b) : statut, corps et en-têtes identiques, aucune écriture ;
+        - dans la corbeille, même tableau → 404 `Cet élément est dans la corbeille.` ;
+        - archivée, même tableau → 400 `Impossible de déplacer une carte vers une liste archivée.`
+        Positions (`position` converti comme `(int)`) : même liste → bornée à `[0, n−1]` ; autre liste → bornée à `[0, n]`.
+        Une transaction, verrous `board_list` (source et cible) **par ids croissants**, puis au plus **2 `UPDATE` groupés**
+        de décalage, plus l'`UPDATE` de la carte déplacée (3 `UPDATE` de `card` au plus) ; contrôles de la cible refaits sous verrou (SC-LIST-013). Reprise sur 1213/1205/1020 (3 fois).
+        Si la liste change : activité `moved {from,to}` et notification `card_moved` aux assignés (jamais l'acteur), texte
+        `<acteur> a déplacé « <titre> » vers « <liste> »`. Même liste : ni activité ni notification.
+      x-scenarios: [SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-033, SC-CARD-034, SC-CARD-036, SC-CARD-038, SC-LIST-013, SC-ARCHIVE-002, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoveCardRequest' }
+      responses:
+        '200':
+          description: Nouvelle place
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoveResult' }
+        '400':
+          description: Carte archivée, liste cible archivée, ou corps invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                cardArchived: { value: { error: Restaurez la carte avant de la déplacer. } }
+                targetArchived: { value: { error: Impossible de déplacer une carte vers une liste archivée. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/archive:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [cards]
+      operationId: archiveCard
+      summary: Archiver une carte
+      description: |
+        Accès : ChildNotFound. Si non archivée : une transaction, verrou `board_list`, `archived_at` = maintenant (Paris),
+        position −1, cartes suivantes remontées (1 `UPDATE` groupé), activité `archived` (data `[]`). Déjà archivée → 200
+        sans changement (E7). Corps ignoré. Réponse : fiche.
+      x-scenarios: [SC-ARCHIVE-001, SC-ARCHIVE-007, SC-CARD-033]
+      responses:
+        '200':
+          description: Carte archivée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [cards]
+      operationId: restoreArchivedCard
+      summary: Restaurer une carte archivée en bas de sa liste
+      description: |
+        Accès : ChildNotFound. Liste de la carte archivée → 400 `La liste « <titre> » est archivée : restaurez-la d’abord.`
+        (apostrophe typographique). Si archivée : verrou `board_list`, position = nombre de cartes ouvertes, `archived_at = NULL`,
+        activité `unarchived {list}`. Sinon 200 sans changement (E7). Corps ignoré. Réponse : fiche.
+      x-scenarios: [SC-ARCHIVE-002, SC-ARCHIVE-007, SC-CARD-035]
+      responses:
+        '200':
+          description: Carte restaurée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '400':
+          description: Liste archivée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                listArchived: { value: { error: 'La liste « En cours » est archivée : restaurez-la d’abord.' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/assignees:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [cards]
+      operationId: toggleAssignee
+      summary: Assigner ou désassigner un membre (bascule)
+      description: |
+        Accès : ChildNotFound. `userId` converti comme `(int)` de PHP. Utilisateur inexistant **ou** non membre → 400
+        `Cet utilisateur n'est pas membre du tableau.` (E28 : réponses identiques). Une transaction : adhésion de l'assigné
+        lue `LOCK IN SHARE MODE` (B-ADR-4 §3, SC-BOARD-033 : le retrait de membre la verrouille en exclusif) ; s'il est
+        assigné → retiré, activité `member_removed {name}` ; sinon ajouté, activité `member_added {name}` et notification
+        `card_assigned` à l'assigné (jamais l'acteur), texte `<acteur> vous a assigné la carte « <titre> »`. Réponse : fiche.
+      x-scenarios: [SC-CARD-009, SC-CARD-038, SC-BOARD-033, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ToggleAssigneeRequest' }
+      responses:
+        '200':
+          description: Fiche mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '400':
+          description: Non membre, inexistant, ou corps invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                notMember: { summary: E28, value: { error: Cet utilisateur n'est pas membre du tableau. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/activity:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    get:
+      tags: [activity]
+      operationId: getCardActivity
+      summary: Historique d'une carte, du plus récent au plus ancien
+      description: |
+        Accès : ChildNotFound. Tri `createdAt` décroissant puis `id` décroissant (entrées des deux backends mêlées, SC-ACTIVITY-008).
+        `limit` borné à [1, 100], défaut 30. `before` = id d'une activité **de cette carte** : curseur (strictement avant,
+        `(createdAt, id)`) ; id absent, 0, inexistant ou d'une autre carte → depuis le début (comme Symfony).
+        `hasMore` = il reste au moins une entrée. Acteur : utilisateur ; acteur externe (`external_actor`, import Trello) →
+        `{id:0, name:<nom>, email:"", avatarColor:"#94a3b8", external:true}` ; acteur supprimé (`actor_id` NULL) →
+        `{id:0, name:"Utilisateur supprimé", email:"", avatarColor:"#94a3b8"}`. `data` = objet JSON relu tel qu'écrit (R5).
+        **Requêtes SQL** : ≤ 4 pour le cas d'utilisation (+ 1 = 5), indépendantes du nombre d'entrées (F1 : 48 par carte).
+      x-sql-queries: { useCase: 4, total: 5 }
+      x-scenarios: [SC-ACTIVITY-001, SC-ACTIVITY-002, SC-ACTIVITY-003, SC-ACTIVITY-004, SC-ACTIVITY-005, SC-ACTIVITY-006, SC-ACTIVITY-007, SC-ACTIVITY-008]
+      parameters:
+        - name: before
+          in: query
+          required: false
+          schema: { type: integer }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, default: 30 }
+      responses:
+        '200':
+          description: Page d'historique
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityPage' }
+        '400': { $ref: '#/components/responses/QueryInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T2 : archives et corbeille douce
+  /boards/{id}/archived:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      tags: [archives]
+      operationId: listArchivedCards
+      summary: Cartes archivées du tableau (recherche, pages de 30)
+      description: |
+        Accès : `member` (BoardNotFound). Cartes archivées, hors corbeille, dont la liste n'est pas dans la corbeille
+        (liste archivée comprise). `q` (trim) : `title` ou `description` LIKE `%q%` (`%` et `_` échappés, collation SQL),
+        ou `number` si `q` vaut `#123` / `123`. Tri `archivedAt` décroissant puis `id` décroissant. 30 par page, `offset` ≥ 0.
+        Éléments : `Card` + `listTitle`. Requêtes SQL ≤ 12 (+ 1).
+      x-sql-queries: { useCase: 12, total: 13 }
+      x-scenarios: [SC-ARCHIVE-005, SC-ARCHIVE-006, SC-ARCHIVE-001]
+      parameters:
+        - $ref: '#/components/parameters/Offset'
+        - name: q
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Archives
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArchivedCardPage' }
+        '400': { $ref: '#/components/responses/QueryInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /boards/{id}/archived-lists:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      tags: [archives]
+      operationId: listArchivedLists
+      summary: Listes archivées du tableau
+      description: |
+        Accès : `member`. Listes archivées hors corbeille, tri `archivedAt` décroissant puis `position, id` (ordre de Symfony
+        constaté par le miroir, R8). `cardCount` = cartes ni archivées ni dans la corbeille. Requêtes SQL ≤ 3 (+ 1).
+      x-sql-queries: { useCase: 3, total: 4 }
+      x-scenarios: [SC-ARCHIVE-005]
+      responses:
+        '200':
+          description: Listes archivées
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/List' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /boards/{id}/trash:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      tags: [trash]
+      operationId: getBoardTrash
+      summary: Corbeille du tableau (listes et cartes)
+      description: |
+        Accès : `member`. `lists` : listes dans la corbeille, `deletedAt` décroissant puis `id` croissant (ordre constaté par
+        le miroir, R8), `cardCount` = cartes de la liste hors corbeille (archivées comprises). `cards` : cartes **elles-mêmes**
+        dans la corbeille (pas celles d'une liste dans la corbeille), `deletedAt` décroissant puis `id` croissant, **300 au
+        plus**. `deletedBy` = nom de l'auteur (ou `null`), `purgeAt` = `deletedAt` + 30 jours calendaires, heure de Paris
+        (B-ADR-11 §3). `retentionDays` = 30. Requêtes SQL ≤ 4 (+ 1).
+      x-sql-queries: { useCase: 4, total: 5 }
+      x-scenarios: [SC-TRASH-001, SC-TRASH-002, SC-TRASH-004, SC-TRASH-009, SC-TRASH-010]
+      responses:
+        '200':
+          description: Corbeille
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoardTrash' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /trash/cards/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [trash]
+      operationId: restoreTrashedCard
+      summary: Restaurer une carte de la corbeille
+      description: |
+        Carte inexistante, **pas elle-même** dans la corbeille, ou appelant non membre → 404 `Cet élément n’est pas dans la
+        corbeille.` ; membre et tableau dans la corbeille → 404 `Ce tableau est dans la corbeille.` ; liste dans la corbeille
+        → 400 `La liste « <titre> » est dans la corbeille : restaurez-la d’abord.` Sinon : `deleted_at`/`deleted_by_id` effacés ;
+        carte non archivée → bas de sa liste (verrou `board_list`) ; carte archivée → reste aux archives (position −1, V2) ;
+        activité `restored {list}`. Corps ignoré. Réponse : fiche.
+      x-scenarios: [SC-TRASH-003, SC-TRASH-004, SC-CARD-035, SC-TRASH-009]
+      responses:
+        '200':
+          description: Carte restaurée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '400':
+          description: Liste dans la corbeille
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                listInTrash: { value: { error: 'La liste « En cours » est dans la corbeille : restaurez-la d’abord.' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotInTrash' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /trash/lists/{id}/restore:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    post:
+      tags: [trash]
+      operationId: restoreTrashedList
+      summary: Restaurer une liste de la corbeille (avec ses cartes)
+      description: |
+        Mêmes 404 que `/trash/cards/{id}/restore`. `deleted_at`/`deleted_by_id` effacés ; liste non archivée → position
+        `max(listes ouvertes) + 1` (verrou `board`) ; liste archivée → reste aux archives. Les cartes retrouvent leur place
+        (positions conservées). Aucune activité. Corps ignoré. Réponse : la liste (`cardCount` = cartes ouvertes).
+      x-scenarios: [SC-TRASH-003, SC-TRASH-009]
+      responses:
+        '200':
+          description: Liste restaurée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/List' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotInTrash' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -558,6 +1250,99 @@ components:
       required: true
       description: Identifiant de compte. Non entier positif → 404 `Ressource introuvable.` (E12).
       schema: { type: integer, format: int32, minimum: 1 }
+    ListId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de liste. Non entier positif (`abc`, `0`, `-1`, > 2147483647) → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    CardId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de carte. Non entier positif → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Décalage (≥ 0 ; négatif → 0). Non entier → QueryInvalid.
+      schema: { type: integer, default: 0 }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Taille de page, bornée à [1, 200] (0 ou négatif → 1). Non entier → QueryInvalid.
+      schema: { type: integer, default: 30 }
+    FilterQ:
+      name: q
+      in: query
+      required: false
+      description: |
+        Mot-clé (trim, 100 premiers points de code). Une carte correspond si `title`, `description`, le nom d'une de ses
+        étiquettes, le nom **ou l'e-mail** d'un assigné, ou le **texte JSON stocké** d'une valeur de champ (`LIKE` sur la
+        colonne `utf8mb4_bin`, comme Symfony) contient `q` ; ou si `q` vaut `#N`/`N` (1 à 9 chiffres) et `number = N`.
+        `LIKE '%q%'` avec `%` et `_` échappés par `\` (seuls ces deux caractères, comme `addcslashes`), paramètre lié,
+        comparaison dans MariaDB (collation de la colonne, accents et casse selon `utf8mb4_unicode_ci`).
+      schema: { type: string }
+    FilterMine:
+      name: mine
+      in: query
+      required: false
+      description: Vrai (`1`, `true`, `on`, `yes`, sans casse) → cartes assignées à l'appelant. OU avec `noMember` et `members`.
+      schema: { type: string }
+    FilterNoMember:
+      name: noMember
+      in: query
+      required: false
+      description: Vrai → cartes sans assigné.
+      schema: { type: string }
+    FilterMembers:
+      name: members
+      in: query
+      required: false
+      description: ids d'utilisateurs séparés par des virgules (`intval`, zéros retirés, 100 au plus).
+      schema: { type: string }
+    FilterNoLabel:
+      name: noLabel
+      in: query
+      required: false
+      description: Vrai → cartes sans étiquette. OU avec `labels`.
+      schema: { type: string }
+    FilterLabels:
+      name: labels
+      in: query
+      required: false
+      description: ids d'étiquettes séparés par des virgules (`intval`, zéros retirés, 100 au plus).
+      schema: { type: string }
+    FilterStatus:
+      name: status
+      in: query
+      required: false
+      description: '`done` (achevées) ou `open` ; toute autre valeur ignorée.'
+      schema: { type: string }
+    FilterDue:
+      name: due
+      in: query
+      required: false
+      description: |
+        Valeurs parmi `none,overdue,day,week,month` séparées par des virgules (autres ignorées), en OU :
+        `none` = sans échéance ; `overdue` = échéance < maintenant et non achevée ; `day`/`week`/`month` = maintenant ≤
+        échéance < maintenant + 1 / 7 / 30 jours. **Maintenant en UTC** et échéances lues en UTC (E31, divergence voulue).
+      schema: { type: string }
+    FilterCustomFields:
+      name: cf
+      in: query
+      required: false
+      style: deepObject
+      explode: true
+      description: |
+        `cf[<fieldId>]=v1,v2` (ET entre champs, OU entre valeurs, 50 valeurs au plus, valeurs vides retirées, champ ≤ 0
+        ignoré). Comparaison **exacte** au JSON stocké : `true` → `true`, sinon la valeur encodée comme chaîne JSON par
+        PHP (`PhpJsonEncoder`, R5 : `"opt_é"`).
+      schema:
+        type: object
+        additionalProperties: { type: string }
   responses:
     Unauthorized:
       description: "Jeton absent, invalide, expiré, ou compte introuvable (format Lexik, en-tête `WWW-Authenticate: Bearer`)"
@@ -598,6 +1383,64 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           examples:
             internal: { value: { error: Erreur interne du serveur. } }
+    ChildNotFound:
+      description: |
+        Ressource enfant (liste, carte) inexistante, **ou** d'un tableau dont l'appelant n'est pas membre (tableau ouvert
+        ou dans la corbeille), **ou** identifiant non numérique (E12) → `Ressource introuvable.` ; membre et ressource
+        dans la corbeille (directement, par sa liste ou par son tableau) → `Cet élément est dans la corbeille.`
+        Statut, corps et en-têtes identiques pour non-membre et inexistant (E1 avec U8-a, SC-LIST-008, SC-CARD-030,
+        SC-ACTIVITY-007, SC-TRASH-009 : 404 au lieu de 403).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notFound: { value: { error: Ressource introuvable. } }
+            inTrash: { value: { error: Cet élément est dans la corbeille. } }
+    NotInTrash:
+      description: |
+        Élément inexistant, pas lui-même dans la corbeille, ou appelant non membre → `Cet élément n’est pas dans la
+        corbeille.` (apostrophe typographique) ; membre et tableau dans la corbeille → `Ce tableau est dans la corbeille.` ;
+        identifiant non numérique (E12) → `Ressource introuvable.`
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notInTrash: { value: { error: Cet élément n’est pas dans la corbeille. } }
+            boardInTrash: { value: { error: Ce tableau est dans la corbeille. } }
+            badId: { value: { error: Ressource introuvable. } }
+    ListBodyInvalid:
+      description: Corps ou champ invalide d'une liste
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            invalidJson: { value: { error: JSON invalide. } }
+            notAnObject: { summary: U13, value: { error: JSON invalide. } }
+            titleRequired: { value: { error: 'Le champ "title" est obligatoire.' } }
+            titleNotString: { summary: E22, value: { error: 'Le champ "title" doit être une chaîne de caractères.' } }
+            colorNotString: { summary: E22, value: { error: 'Le champ "color" doit être une chaîne de caractères.' } }
+            colorTooLong: { summary: E22, value: { error: Couleur invalide. } }
+    QueryInvalid:
+      description: |
+        Paramètre de requête mal formé : `offset`, `limit`, `before` non entiers ; `mine`, `noMember`, `noLabel` non booléens
+        (au sens de `getBoolean`) ; `q`, `lists`, `members`, `labels`, `due`, `status` passés en tableau ; `cf` qui n'est pas
+        un tableau. **Révision du 02/12/2026 (revue T2, B2)** : le miroir montre que Symfony 8.1 répond **400** avec le message
+        de `InputBag`/`ParameterBag` (ex. `Input value "mine" cannot be converted to "bool".`), et non 500 comme supposé.
+        board-service **reproduit** statut et message exacts de Symfony pour chaque cas (messages relevés dans
+        `symfony/http-foundation` 8.1 et prouvés par le miroir) ; l'hypothèse « E33 » est **retirée** (aucune divergence).
+        Seul repli propre à board-service : une chaîne de requête que Tomcat ne sait pas décoder (pourcentage mal formé,
+        UTF-8 invalide) → 400 `Paramètre invalide.` ; PHP la lirait sans erreur (Symfony répond vraisemblablement 200) :
+        **divergence à consigner par l'utilisateur** (revue T2 boucle 2, m3), non jouée par le miroir.
+        `cf[<id>][…]` (tableau imbriqué) : comme Symfony, le tableau est converti en la chaîne `Array` (conversion `(string)`
+        de PHP) et sert de valeur de filtre (page vide en pratique) ; aucune erreur.
+        Analyse **itérative** des clés (aucune expression régulière à répétition imbriquée, boucle 4, B9) ; au-delà de la
+        profondeur maximale de PHP (`max_input_nesting_level` de l'image Symfony, relevé par le miroir), le paramètre est
+        traité comme Symfony le traite (ignoré par PHP).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            badBool: { value: { error: 'Input value "mine" cannot be converted to "bool".' } }
   schemas:
     Error:
       type: object
@@ -620,7 +1463,7 @@ components:
       type: object
       required: [id, name, email, avatarColor]
       properties:
-        id: { type: integer }
+        id: { type: integer, minimum: 1, description: 'compte réel (≥ 1) ; l''acteur externe ou supprimé (id 0) relève de `ExternalOrDeletedActor`, ce qui rend les `oneOf` exclusifs' }
         name: { type: string }
         email: { type: string }
         avatarColor: { type: string }
@@ -675,16 +1518,9 @@ components:
             invitations: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
       unevaluatedProperties: false
     List:
-      type: object
-      additionalProperties: false
-      required: [id, title, position, color, archivedAt, cardCount]
-      properties:
-        id: { type: integer }
-        title: { type: string, maxLength: 160 }
-        position: { type: integer }
-        color: { type: [string, 'null'], maxLength: 20 }
-        archivedAt: { type: [string, 'null'], format: date-time }
-        cardCount: { type: integer, minimum: 0 }
+      allOf:
+        - $ref: '#/components/schemas/ListFields'
+      unevaluatedProperties: false
     Label:
       type: object
       additionalProperties: false
@@ -760,3 +1596,251 @@ components:
         deletedAt: { type: string, format: date-time }
         deletedBy: { type: [string, 'null'], description: nom de l'auteur de la suppression }
         purgeAt: { type: string, format: date-time }
+    ListFields:
+      description: Champs d'une liste, base des `allOf` (`List`, `TrashedList`) ; rigueur par `unevaluatedProperties` (B-ADR-13).
+      type: object
+      required: [id, title, position, color, archivedAt, cardCount]
+      properties:
+        id: { type: integer }
+        title: { type: string, maxLength: 160 }
+        position: { type: integer }
+        color: { type: [string, 'null'], maxLength: 20 }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        cardCount: { type: integer, minimum: 0 }
+    TrashedList:
+      allOf:
+        - $ref: '#/components/schemas/ListFields'
+        - $ref: '#/components/schemas/DeletionFields'
+      unevaluatedProperties: false
+    DeletionFields:
+      type: object
+      required: [deletedAt, deletedBy, purgeAt]
+      properties:
+        deletedAt: { type: string, format: date-time, description: heure de Paris }
+        deletedBy: { type: [string, 'null'], description: nom de l'auteur de la mise à la corbeille }
+        purgeAt: { type: string, format: date-time, description: deletedAt + 30 jours calendaires, heure de Paris }
+    TrashedCard:
+      allOf:
+        - type: object
+          required: [id, number, title, listId, listTitle, listDeleted, archived]
+          properties:
+            id: { type: integer }
+            number: { type: integer }
+            title: { type: string }
+            listId: { type: integer }
+            listTitle: { type: string }
+            listDeleted: { type: boolean }
+            archived: { type: boolean }
+        - $ref: '#/components/schemas/DeletionFields'
+      unevaluatedProperties: false
+    BoardTrash:
+      type: object
+      additionalProperties: false
+      required: [retentionDays, lists, cards]
+      properties:
+        retentionDays: { const: 30 }
+        lists: { type: array, items: { $ref: '#/components/schemas/TrashedList' } }
+        cards: { type: array, maxItems: 300, items: { $ref: '#/components/schemas/TrashedCard' } }
+    ExternalOrDeletedActor:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, avatarColor]
+      properties:
+        id: { const: 0 }
+        name: { type: string }
+        email: { const: '' }
+        avatarColor: { const: '#94a3b8' }
+        external: { const: true }
+    CardFields:
+      description: Champs d'une carte (`Presenter::card`), base des `allOf` (`Card`, `CardDetail`, `ArchivedCard`).
+      type: object
+      required: [id, listId, number, title, description, position, dueDate, completed, archivedAt, cover, coverImage, coverAttachmentId, priority, labelIds, assignees, commentCount, attachmentCount, checklistTotal, checklistDone, customValues, createdAt]
+      properties:
+        id: { type: integer }
+        listId: { type: integer }
+        number: { type: integer, minimum: 1 }
+        title: { type: string, maxLength: 255 }
+        description: { type: [string, 'null'] }
+        position: { type: integer, minimum: -1, description: '−1 si archivée ou dans la corbeille (sauf carte d''une liste dans la corbeille)' }
+        dueDate: { type: [string, 'null'], format: date-time, description: 'UTC, `…+00:00` (E31)' }
+        completed: { type: boolean }
+        archivedAt: { type: [string, 'null'], format: date-time }
+        cover: { type: [string, 'null'], maxLength: 20 }
+        coverImage: { type: [string, 'null'], description: '`/uploads/` + clé de la miniature, ou de l''original sans miniature' }
+        coverAttachmentId: { type: [integer, 'null'] }
+        priority: { type: string, enum: [none, low, medium, high, urgent] }
+        labelIds: { type: array, items: { type: integer }, description: triés par id }
+        assignees: { type: array, items: { $ref: '#/components/schemas/UserSummary' }, description: triés par id }
+        commentCount: { type: integer, minimum: 0 }
+        attachmentCount: { type: integer, minimum: 0 }
+        checklistTotal: { type: integer, minimum: 0 }
+        checklistDone: { type: integer, minimum: 0 }
+        customValues: { type: object, description: 'id de champ (chaîne) → valeur JSON stockée', propertyNames: { pattern: '^[0-9]+$' } }
+        createdAt: { type: string, format: date-time }
+    Card:
+      allOf:
+        - $ref: '#/components/schemas/CardFields'
+      unevaluatedProperties: false
+    ArchivedCard:
+      allOf:
+        - $ref: '#/components/schemas/CardFields'
+        - type: object
+          required: [listTitle]
+          properties:
+            listTitle: { type: string }
+      unevaluatedProperties: false
+    CardDetail:
+      allOf:
+        - $ref: '#/components/schemas/CardFields'
+        - type: object
+          required: [listTitle, listArchived, createdBy, comments, checklist, attachments]
+          properties:
+            listTitle: { type: string }
+            listArchived: { type: boolean }
+            createdBy: { oneOf: [{ $ref: '#/components/schemas/UserSummary' }, { type: 'null' }] }
+            comments: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+            checklist: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
+            attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+      unevaluatedProperties: false
+    Comment:
+      type: object
+      additionalProperties: false
+      required: [id, content, author, createdAt]
+      properties:
+        id: { type: integer }
+        content: { type: string }
+        author:
+          oneOf:
+            - $ref: '#/components/schemas/UserSummary'
+            - $ref: '#/components/schemas/ExternalOrDeletedActor'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+    ChecklistItem:
+      type: object
+      additionalProperties: false
+      required: [id, content, done, position]
+      properties:
+        id: { type: integer }
+        content: { type: string }
+        done: { type: boolean }
+        position: { type: integer }
+    Attachment:
+      type: object
+      additionalProperties: false
+      required: [id, name, url, mime, size, image, thumbUrl, ext, commentId, uploader, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        url: { type: string, description: '`/uploads/<storage_key>`' }
+        mime: { type: [string, 'null'] }
+        size: { type: [integer, 'null'] }
+        image: { type: boolean, description: 'storage_key finit par .png, .jpg, .gif ou .webp' }
+        thumbUrl: { type: [string, 'null'] }
+        ext: { type: string, description: extension en minuscules du nom, sinon de la clé }
+        commentId: { type: [integer, 'null'] }
+        uploader: { oneOf: [{ $ref: '#/components/schemas/UserSummary' }, { type: 'null' }] }
+        createdAt: { type: string, format: date-time }
+    CardPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, offset, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Card' } }
+        total: { type: integer, minimum: 0 }
+        offset: { type: integer, minimum: 0 }
+        hasMore: { type: boolean }
+    BoardCardPages:
+      type: object
+      maxProperties: 20
+      propertyNames: { pattern: '^[1-9][0-9]*$' }
+      additionalProperties: { $ref: '#/components/schemas/CardPage' }
+    ArchivedCardPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, hasMore]
+      properties:
+        items: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/ArchivedCard' } }
+        total: { type: integer, minimum: 0 }
+        hasMore: { type: boolean }
+    MoveResult:
+      type: object
+      additionalProperties: false
+      required: [id, listId, position]
+      properties:
+        id: { type: integer }
+        listId: { type: integer }
+        position: { type: integer, minimum: 0 }
+    OkResult:
+      type: object
+      additionalProperties: false
+      required: [ok]
+      properties:
+        ok: { const: true }
+    Activity:
+      type: object
+      additionalProperties: false
+      required: [id, type, data, actor, createdAt]
+      properties:
+        id: { type: integer }
+        type:
+          type: string
+          description: |
+            `created {list}` · `renamed {from,to}` · `description` · `moved {from,to}` · `completed` · `reopened` ·
+            `due_set {due}` · `due_removed` · `priority {to}` · `cover_set {image}|{color}` · `cover_removed` ·
+            `label_added {name,color}` · `label_removed {name,color}` · `member_added {name}` · `member_removed {name}` ·
+            `checklist_*` · `field_set` · `field_cleared` · `attachment {name}` · `attachment_removed {name}` · `archived` ·
+            `unarchived {list}` · `restored {list}` ; tout autre type écrit par Symfony est relu tel quel.
+        data:
+          type: object
+          description: |
+            Objet JSON relu tel qu'écrit. À l'écriture par board-service : encodage de PHP (R5, `PhpJsonEncoder`), et
+            **`[]`** (et non `{}`) pour une entrée sans donnée, comme `json_encode([])` de Doctrine ; exposé `{}`.
+        actor:
+          oneOf:
+            - $ref: '#/components/schemas/UserSummary'
+            - $ref: '#/components/schemas/ExternalOrDeletedActor'
+        createdAt: { type: string, format: date-time, description: heure de Paris }
+    ActivityPage:
+      type: object
+      additionalProperties: false
+      required: [items, hasMore]
+      properties:
+        items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/Activity' } }
+        hasMore: { type: boolean }
+    CreateListRequest:
+      type: object
+      properties:
+        title: { type: string, description: 'obligatoire ; trim ; tronqué à 160' }
+    UpdateListRequest:
+      type: object
+      properties:
+        title: { type: string }
+        color: { type: [string, 'null'], description: '« falsy » → null ; > 20 caractères → 400' }
+    ReorderListsRequest:
+      type: object
+      properties:
+        ids: { type: [array, 'null'], items: {} }
+    CreateCardRequest:
+      type: object
+      properties:
+        title: { type: string, description: 'obligatoire ; trim ; tronqué à 255' }
+    UpdateCardRequest:
+      type: object
+      properties:
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        dueDate: { description: 'ISO 8601 (ex. `2026-12-01T16:00:00.000Z`) ou « falsy »' }
+        completed: { type: boolean }
+        cover: { type: [string, 'null'] }
+        coverAttachmentId: { description: 'id de pièce jointe (conversion `(int)` de PHP) ou « falsy »' }
+        priority: { type: string, enum: [none, low, medium, high, urgent] }
+        labelIds: { description: 'ids d''étiquettes (conversion `(array)` puis `(int)` de PHP)' }
+    MoveCardRequest:
+      type: object
+      properties:
+        listId: { description: 'id de la liste cible (conversion `(int)` de PHP)' }
+        position: { description: 'position voulue (conversion `(int)` de PHP), bornée' }
+    ToggleAssigneeRequest:
+      type: object
+      properties:
+        userId: { description: 'id du membre (conversion `(int)` de PHP)' }

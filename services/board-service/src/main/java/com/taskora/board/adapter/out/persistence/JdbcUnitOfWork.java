@@ -26,6 +26,8 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
   static final int MARIADB_DEADLOCK = 1213;
   static final int MARIADB_LOCK_WAIT_TIMEOUT = 1205;
   static final int MARIADB_RECORD_CHANGED = 1020;
+  static final int MARIADB_DUPLICATE_ENTRY = 1062;
+  static final String CARD_NUMBER_INDEX = "uniq_card_board_number";
   private static final Logger LOG = LoggerFactory.getLogger(JdbcUnitOfWork.class);
 
   private final TransactionTemplate template;
@@ -102,10 +104,23 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
           && (sql.getErrorCode() == MARIADB_DEADLOCK
               || sql.getErrorCode() == MARIADB_LOCK_WAIT_TIMEOUT
               || sql.getErrorCode() == MARIADB_RECORD_CHANGED
-              || "40001".equals(sql.getSQLState()))) {
+              || "40001".equals(sql.getSQLState())
+              || isCardNumberCollision(sql))) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * Doublon sur l'index {@code uniq_card_board_number} : numéro de carte pris entre la lecture de
+   * {@code MAX(number)} et l'{@code INSERT} (écriture de Symfony hors verrou). Rejouable ; les
+   * autres doublons restent des erreurs définitives (409).
+   */
+  private static boolean isCardNumberCollision(SQLException sql) {
+    String message = sql.getMessage();
+    return sql.getErrorCode() == MARIADB_DUPLICATE_ENTRY
+        && message != null
+        && message.contains(CARD_NUMBER_INDEX);
   }
 }
