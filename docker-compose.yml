@@ -147,6 +147,9 @@ services:
     build:
       context: ./services
       dockerfile: identity-service/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     profiles: [identity]
     restart: unless-stopped
     user: "10001:10001"
@@ -203,6 +206,9 @@ services:
     build:
       context: ./services
       dockerfile: board-service/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     profiles: [board]
     restart: unless-stopped
     user: "10001:10001"
