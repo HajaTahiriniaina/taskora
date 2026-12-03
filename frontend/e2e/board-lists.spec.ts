@@ -322,8 +322,8 @@ test.describe('Listes du tableau', () => {
       ]);
       const empty = await call(request, alice, 'GET', `/api/boards/${board.id}/cards?lists=`);
       expect(empty.status()).toBe(200);
-      // `{}` au contrat ; PHP encode un tableau associatif vide en `[]` : aucune page dans les deux.
-      expect(Object.keys((await empty.json()) as object)).toEqual([]);
+      // Objet vide au contrat, sur les deux amonts (Symfony force `(object)`) : `[]` est refusé.
+      expect(await empty.json()).toEqual({});
 
       const many = await boardWithLists(
         request,
