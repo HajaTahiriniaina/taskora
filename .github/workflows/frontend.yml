@@ -228,6 +228,11 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
+      # identity est construite par compose : miroir Maven transmis en argument de build.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+
       - name: Démarrer la stack (database, api, db-init, identity, web)
         working-directory: .
         run: $COMPOSE up -d --build

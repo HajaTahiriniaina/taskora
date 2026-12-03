@@ -28,6 +28,7 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
 
       # Secrets de CI éphémères, masqués. api génère la paire de clés JWT dans le volume
       # jwt_keys avec cette passphrase ; identity la lit en lecture seule.

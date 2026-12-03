@@ -1,0 +1,27 @@
+# Résistance aux HTTP 429 de repo.maven.apache.org (docs/ci/README.md). À placer après checkout
+# (et après setup-java quand le job lance ./mvnw).
+name: maven-mirror
+description: "Miroir de Maven Central (repli sur Central) et installation du wrapper avec nouvelles tentatives"
+
+inputs:
+  mirror-url:
+    description: "Miroir de Maven Central ; vide pour n'utiliser que Central"
+    default: https://maven-central.storage-download.googleapis.com/maven2
+  wrapper:
+    description: "false pour un job qui ne lance Maven que dans « docker build » (pas de JDK sur le runner)"
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    # MAVEN_MIRROR_URL est aussi l'argument de build des images (docker-compose.yml, docker build).
+    - name: Miroir Maven et wrapper
+      shell: bash
+      env:
+        MIRROR: ${{ inputs.mirror-url }}
+        WRAPPER: ${{ inputs.wrapper }}
+      run: |
+        echo "MAVEN_MIRROR_URL=$MIRROR" >> "$GITHUB_ENV"
+        if [ "$WRAPPER" = true ]; then
+          MAVEN_MIRROR_URL="$MIRROR" sh "$GITHUB_WORKSPACE/services/config/maven/mvnw-retry.sh" --github-env
+        fi
