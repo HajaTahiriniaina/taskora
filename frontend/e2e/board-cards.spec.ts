@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { createBoardAccount, expectToast, suffix, waitApi } from './support/boards';
+import { createBoardAccount, dismissToast, expectToast, suffix, waitApi } from './support/boards';
 import {
   activities,
   activitiesOfType,
@@ -18,6 +18,7 @@ import {
   contiguous,
   createCard,
   createCards,
+  createList,
   dragAndDrop,
   expectError,
   expectNoMarker,
@@ -719,6 +720,106 @@ test.describe('Cartes — fichiers glissés et lien direct', () => {
       await expect(cardTile(page, 'Carte du tableau')).toBeVisible();
       await expect(page.getByRole('alert'), 'message d’erreur attendu').toBeVisible();
       await expect(cardModal(page), 'la fiche d’un autre tableau ne s’ouvre pas').toHaveCount(0);
+      // Même message que pour une carte inexistante (aucune fuite d'existence), `card` retiré.
+      await expectToast(page, NOT_FOUND);
+      await expect(page).toHaveURL(new RegExp(`/boards/${here.board.id}$`));
+
+      await dismissToast(page, NOT_FOUND);
+      const unknown = 999_999_999;
+      const missing = waitApi(page, 'GET', `/api/cards/${unknown}`);
+      await page.goto(`/boards/${here.board.id}?card=${unknown}`);
+      const response = await missing;
+      expect(response.status()).toBe(404);
+      expectT2Upstream(response);
+      await expectToast(page, NOT_FOUND);
+      await expect(cardModal(page)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/boards/${here.board.id}$`));
+    },
+  );
+
+  test(
+    'SC-CARD-028 — limite : carte d’une liste archivée d’un autre tableau : « Ressource introuvable. », fiche fermée et `card` retiré de l’URL',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const alice = await createBoardAccount(request, 'SC-CARD-028', 'Dora');
+      const here = await boardWithLists(request, alice, ['Ici']);
+      await createCard(request, alice, here.lists[0].id, 'Carte du tableau');
+      const there = await boardWithLists(request, alice, ['Rangée']);
+      const foreign = await createCard(request, alice, there.lists[0].id, 'Rangée ailleurs');
+      await api(request, alice, 'POST', `/api/lists/${there.lists[0].id}/archive`, 200);
+
+      await openBoard(page, alice, here.board.id);
+      const detail = waitApi(page, 'GET', `/api/cards/${foreign.id}`);
+      await page.goto(`/boards/${here.board.id}?card=${foreign.id}`);
+      const response = await detail;
+      // Membre des deux tableaux : le serveur rend la carte, c'est la page qui refuse la fiche.
+      expect(response.status()).toBe(200);
+      expectT2Upstream(response);
+      await expectToast(page, NOT_FOUND);
+      await expect(cardModal(page)).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/boards/${here.board.id}$`));
+      await expect(cardTile(page, 'Carte du tableau')).toBeVisible();
+    },
+  );
+
+  test(
+    'SC-CARD-028 — carte d’une liste archivée du même tableau : le lien direct ouvre sa fiche',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const alice = await createBoardAccount(request, 'SC-CARD-028', 'Eva');
+      const { board, lists } = await boardWithLists(request, alice, ['Ouverte', 'Rangée']);
+      const card = await createCard(request, alice, lists[1].id, 'Carte rangée');
+      await api(request, alice, 'POST', `/api/lists/${lists[1].id}/archive`, 200);
+
+      await openCardByUrl(page, alice, board.id, card.id);
+
+      const modal = cardModal(page);
+      await expect(modal.getByRole('textbox', { name: 'Titre de la carte' })).toHaveValue(
+        'Carte rangée',
+      );
+      await expect(
+        modal.getByRole('combobox', { name: 'Liste de la carte' }).locator('option:checked'),
+      ).toHaveText('Rangée (archivée)');
+      await expect(column(page, 'Rangée')).toHaveCount(0);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/boards/${board.id}\\?card=${card.id}$`));
+    },
+  );
+
+  test(
+    'SC-CARD-028 — carte d’une liste créée par l’API depuis le chargement du tableau : sa fiche s’ouvre sans rechargement',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const alice = await createBoardAccount(request, 'SC-CARD-028', 'Fanny');
+      const { board } = await boardWithLists(request, alice, ['Déjà là']);
+      await openBoard(page, alice, board.id);
+      await expect(column(page, 'Déjà là')).toBeVisible();
+      await page.evaluate(() => (document.documentElement.dataset['sameDocument'] = 'oui'));
+
+      const added = await createList(request, alice, board.id, 'Ajoutée ensuite');
+      const card = await createCard(request, alice, added.id, 'Carte récente');
+      await expect(column(page, 'Ajoutée ensuite')).toHaveCount(0);
+
+      // Navigation interne vers le lien de la carte (comme « Précédent / Suivant ») : le
+      // tableau à l'écran n'est pas rechargé et ignore encore la nouvelle liste.
+      const detail = waitApi(page, 'GET', `/api/cards/${card.id}`);
+      const activity = waitApi(page, 'GET', `/api/cards/${card.id}/activity`);
+      await page.evaluate((url) => {
+        history.pushState(null, '', url);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, `/boards/${board.id}?card=${card.id}`);
+      expectT2Upstream(await detail);
+      expectT2Upstream(await activity);
+
+      const modal = cardModal(page);
+      await expect(modal.getByRole('textbox', { name: 'Titre de la carte' })).toHaveValue(
+        'Carte récente',
+      );
+      // La liste n'est toujours pas à l'écran : la fiche ne doit rien à un rafraîchissement.
+      await expect(column(page, 'Ajoutée ensuite')).toHaveCount(0);
+      await expect(page.locator('html')).toHaveAttribute('data-same-document', 'oui');
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(page).toHaveURL(new RegExp(`/boards/${board.id}\\?card=${card.id}$`));
     },
   );
 });

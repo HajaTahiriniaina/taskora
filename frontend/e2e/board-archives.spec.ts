@@ -278,6 +278,52 @@ test.describe('Archives', () => {
   );
 
   test(
+    'SC-ARCHIVE-005 — limite : archivage d’une liste sans réponse du serveur : la liste et ses cartes sont réaffichées sans rechargement',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const alice = await createBoardAccount(request, 'SC-ARCHIVE-005', 'Carla');
+      const { board, lists } = await boardWithLists(request, alice, ['Gauche', 'Milieu', 'Droite']);
+      const middle = lists[1];
+      const cards = await createCards(request, alice, middle.id, ['Une', 'Deux', 'Trois']);
+      const url = `/api/lists/${middle.id}/archive`;
+
+      await openBoard(page, alice, board.id);
+      await expect(cardHeadings(column(page, 'Milieu'))).toHaveText(headings(cards));
+      // Requête coupée avant le serveur : aucune réponse fabriquée, la liste reste ouverte.
+      await page.route(`**${url}`, (route) => route.abort('failed'));
+      const failed = page.waitForEvent('requestfailed', (r) => new URL(r.url()).pathname === url);
+      // Cartes redemandées bien avant le rafraîchissement périodique (30 s), qui masquerait
+      // un oubli.
+      const again = page.waitForResponse(
+        (r) => {
+          const requested = new URL(r.url());
+          return (
+            requested.pathname === `/api/boards/${board.id}/cards` &&
+            (requested.searchParams.get('lists') ?? '').split(',').includes(String(middle.id))
+          );
+        },
+        { timeout: 10_000 },
+      );
+      await column(page, 'Milieu').getByRole('button', { name: 'Actions de la liste' }).click();
+      await page.getByRole('button', { name: 'Archiver la liste' }).click();
+      await failed;
+      const response = await again;
+      expect(response.status()).toBe(200);
+      expectT2Upstream(response);
+
+      await expect(columnTitles(page)).toHaveText(['Gauche', 'Milieu', 'Droite']);
+      await expect(column(page, 'Milieu').getByTitle('Cartes dans la liste')).toHaveText('3');
+      await expect(cardHeadings(column(page, 'Milieu'))).toHaveText(headings(cards));
+      await expectToast(page, 'Une erreur est survenue.');
+      expect((await getBoard(request, alice, board.id)).lists.map((l) => l.title)).toEqual([
+        'Gauche',
+        'Milieu',
+        'Droite',
+      ]);
+    },
+  );
+
+  test(
     'SC-ARCHIVE-006 — recherche dans les archives (titre, #12, 12) et pagination 30 / 30 / 10 ; corbeille et liste supprimée exclues',
     { tag: '@board' },
     async ({ page, request }) => {
