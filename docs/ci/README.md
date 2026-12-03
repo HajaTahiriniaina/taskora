@@ -130,6 +130,21 @@ Même stack que la CI : `IDENTITY_UPSTREAM` dans `.env`, puis `docker compose --
 | `SONAR_PROJECT_KEY` | variable de dépôt | Clé de projet Sonar d'identity (`-Dsonar.projectKey`) ; sinon clé Maven par défaut |
 | `SONAR_BOARD_PROJECT_KEY` | variable de dépôt | Clé de projet Sonar de board-service (facultatif ; défaut `taskora-board-service`) |
 
+## Maven : résistance aux HTTP 429 de Maven Central
+Maven Central répond parfois 429 aux runners GitHub (POM parent, distribution du wrapper). Trois protections, sans contrôle désactivé :
+
+| Protection | Où | Portée |
+|---|---|---|
+| Nouvelles tentatives par requête : 6 essais (au lieu de 3), attente croissante de 5 s (ou `Retry-After`), sur 429, 502, 503, 504 | `services/.mvn/maven.config` | partout (local, CI, images) |
+| Miroir `https://maven-central.storage-download.googleapis.com/maven2` consulté **avant** Central, Central en repli ; somme de contrôle fausse sur le miroir refusée | `services/config/maven/settings-mirror.xml`, activé par `MAVEN_MIRROR_URL` | CI et images construites en CI |
+| Distribution du wrapper : miroir puis Central, 5 tours avec attente croissante. Le miroir n'est activé pour les artefacts que s'il a servi le wrapper. Le build et les tests ne sont jamais rejoués | `services/config/maven/mvnw-retry.sh` | CI (`--github-env`) et Dockerfile des services |
+
+- En CI, l'action locale `.github/actions/maven-mirror` se place après `setup-java` : elle exporte `MAVEN_MIRROR_URL`, `MVNW_REPOURL` et ajoute `-s …/settings-mirror.xml` à `MAVEN_ARGS`. `wrapper: "false"` pour les jobs sans JDK (images).
+- Images : `ARG MAVEN_MIRROR_URL`, vide par défaut. Transmis par `docker-compose.yml` (variable d'environnement) et par `docker build --build-arg MAVEN_MIRROR_URL`. En local, rien ne change sauf à définir la variable.
+- Cache : `setup-java` (`cache: maven`) met en cache `~/.m2/repository` (clé : les `pom.xml`) et, à part, `~/.m2/wrapper/dists`. Le cache BuildKit des images ne survit pas d'un runner à l'autre : le miroir les couvre.
+- Revenir à Central seul : entrée `mirror-url: ""` de l'action.
+- La distribution du wrapper n'a pas de `distributionSha256Sum` : le JDK des images n'ayant pas `unzip`, `mvnw` y télécharge le `.tar.gz`, et le runner le `.zip` (deux sommes différentes pour une seule propriété).
+
 ## Docker Compose
 
 | Profil | Services | Commande |

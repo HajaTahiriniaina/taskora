@@ -52,6 +52,7 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
 
       # Secrets de CI éphémères, masqués, jamais affichés. U12 : trois secrets internes DISTINCTS
       # (identity → Symfony, identity → board, board → Symfony) ; le job échoue si deux valeurs
@@ -143,9 +144,10 @@ jobs:
       # Symfony (le compte « alice » de F1 : jeton 401, tableau jamais lisible). Ajustement de la
       # table identity seulement (aucune valeur secrète affichée), avant tout test.
       - name: Aligner l'allocation des ids d'identity (après reprise)
-        run: |
-          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
-          $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+        # \$ : la variable est développée dans le conteneur, pas sur le runner.
+        run: >-
+          $COMPOSE exec -T database sh -c
+          "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" identity -e 'ALTER TABLE user_account AUTO_INCREMENT = 1000000'"
 
       # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 et 3.
       - name: Relever l'état d'identity

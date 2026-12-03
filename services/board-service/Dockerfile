@@ -8,10 +8,13 @@ FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe0
 WORKDIR /build
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
+COPY config/maven config/maven
 COPY identity-service/pom.xml identity-service/
 COPY board-service/pom.xml board-service/
 COPY board-service/src board-service/src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q -pl board-service -am package -DskipTests \
+# Miroir de Maven Central (CI seulement, vide par défaut) ; le wrapper est réessayé sur HTTP 429.
+ARG MAVEN_MIRROR_URL=""
+RUN --mount=type=cache,target=/root/.m2 sh config/maven/mvnw-retry.sh -B -ntp -q -pl board-service -am package -DskipTests \
  && cp board-service/target/board-service-*.jar /build/app.jar \
  && java -Djarmode=tools -jar /build/app.jar extract --layers --launcher --destination /build/extracted
 

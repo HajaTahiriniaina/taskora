@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CI et builds d'images en CI : miroir de Maven Central consulté AVANT Central, contre les HTTP 429.
+  Ce n'est pas un <mirror> : Central reste déclaré (super POM) et sert de repli si le miroir
+  échoue ou n'a pas l'artefact. Une somme de contrôle fausse sur le miroir est refusée.
+  Utilisé seulement avec « -s » et la variable MAVEN_MIRROR_URL (docs/ci/README.md).
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <profiles>
+    <profile>
+      <id>central-mirror</id>
+      <repositories>
+        <repository>
+          <id>central-mirror</id>
+          <url>${env.MAVEN_MIRROR_URL}</url>
+          <releases><enabled>true</enabled><checksumPolicy>fail</checksumPolicy></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central-mirror</id>
+          <url>${env.MAVEN_MIRROR_URL}</url>
+          <releases><enabled>true</enabled><checksumPolicy>fail</checksumPolicy></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>central-mirror</activeProfile>
+  </activeProfiles>
+</settings>

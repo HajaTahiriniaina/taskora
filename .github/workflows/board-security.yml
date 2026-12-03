@@ -41,6 +41,7 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
       - name: Semaine ISO (clé de cache NVD)
         id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"

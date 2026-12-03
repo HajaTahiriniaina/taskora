@@ -21,6 +21,8 @@ jobs:
   # (plus ci.yml, qui relance tout). PR : diff « trois points » base...tête, comme GitHub.
   # Push sur main : before..sha ; seuls identity-service et frontend tournaient sur push.
   # workflow_dispatch, ou base introuvable : tout est relancé.
+  # Les zones qui construisent avec Maven incluent aussi .github/actions/maven-mirror/ et, hors
+  # zones « security », services/.mvn/, services/config/maven/ et services/mvnw.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -81,15 +83,15 @@ jobs:
             fi
           }
           backend="$(match '^(backend/|docker-compose\.yml$|docker/mariadb/|docs/contracts/openapi/symfony\.internal\.yaml$|\.github/workflows/backend\.yml$)')"
-          identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)')"
+          identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
           identity_security="$(match '^(services/(.*/)?pom\.xml$|\.github/workflows/identity-security\.yml$)')"
-          identity_compat="$(match '^(services/identity-service/|backend/|docker-compose\.yml$|docker-compose\.identity-dev\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/identity-compat\.yml$)')"
+          identity_compat="$(match '^(services/identity-service/|backend/|docker-compose\.yml$|docker-compose\.identity-dev\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/identity-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # board-service (phase 3, demande §B1) ; board_service inclut backend/migrations/ et
           # docker/mariadb/ (schéma taskora des IT et script d'init, §B6).
-          board_service="$(match '^(services/board-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|backend/migrations/|docker/mariadb/|\.github/workflows/board-service\.yml$)')"
+          board_service="$(match '^(services/board-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|backend/migrations/|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
           board_security="$(match '^(services/board-service/pom\.xml$|services/pom\.xml$|\.github/workflows/board-security\.yml$)')"
-          board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/board-compat\.yml$)')"
-          frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)')"
+          board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/board-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
           # board-security et board-compat : PR seulement aussi (§B1).

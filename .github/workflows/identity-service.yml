@@ -33,6 +33,7 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
       - name: Pré-tirer l'image Testcontainers
         run: docker pull mariadb:11.8
       - name: Unitaires, ArchUnit, intégration (Testcontainers), JaCoCo
@@ -95,6 +96,7 @@ jobs:
           java-version: "25"
           cache: maven
           cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
       - name: Profil quality
         # -DskipITs : -DskipTests ne saute pas Failsafe ici, et les classes compilées en -Pquality
         # (@Pure du Checker Framework) font échouer ArchUnit. Ne jamais tester ces classes.
@@ -156,6 +158,8 @@ jobs:
           cache: maven
           cache-dependency-path: services/**/pom.xml
       - if: steps.cfg.outputs.enabled == 'true'
+        uses: ./.github/actions/maven-mirror
+      - if: steps.cfg.outputs.enabled == 'true'
         run: docker pull mariadb:11.8
       # Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
       - if: steps.cfg.outputs.enabled == 'true'
@@ -184,10 +188,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
       # Build seulement : aucune publication de registre sans accord de l'utilisateur.
       - name: docker build
         working-directory: .
-        run: docker build -f services/identity-service/Dockerfile -t taskora/identity-service:ci services/
+        run: docker build --build-arg MAVEN_MIRROR_URL -f services/identity-service/Dockerfile -t taskora/identity-service:ci services/
       - name: Archive de l'image et image Trivy (figée par digest)
         working-directory: .
         run: |
