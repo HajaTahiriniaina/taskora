@@ -6,7 +6,6 @@ import {
   apiCreateBoard,
   apiTrashBoard,
   bearer,
-  boardBackend,
   boardTile,
   createBoardAccount,
   expectT1Upstream,
@@ -15,6 +14,7 @@ import {
   suffix,
   waitApi,
 } from './support/boards';
+import { boardConfig, expectT2Upstream } from './support/cards';
 import { storeSession } from './support/session';
 
 // Accueil /boards (boards-members.md §3, phase-3-board-service.md §7.2), tranche T1.
@@ -164,6 +164,7 @@ test.describe('Accueil des tableaux — /boards', () => {
     "SC-BOARD-022 — routage de la tranche T1 : routes T1 servies par l'amont attendu, routes voisines toujours par Symfony",
     { tag: '@board' },
     async ({ request }) => {
+      boardConfig();
       const alice = await createBoardAccount(request, 'SC-BOARD-022', 'Alice');
       const board = await apiCreateBoard(request, alice, { title: `E2E Routage ${suffix()}` });
       const headers = bearer(alice);
@@ -179,18 +180,44 @@ test.describe('Accueil des tableaux — /boards', () => {
         expectT1Upstream(response);
       }
 
-      // Routes hors T1 : jamais servies par board-service tant que T2… ne sont pas basculées.
-      const others = [
+      // Routes de la tranche T2 : amont T2 (marqueur si et seulement si T2 est sur board).
+      const t2 = [
         await request.get(`/api/boards/${board.id}/cards`, { headers }),
         await request.get(`/api/boards/${board.id}/archived-lists`, { headers }),
-        await request.get('/api/notifications', { headers }),
-        await request.get('/api/me', { headers }),
       ];
-      for (const response of others) {
+      for (const response of t2) {
         expect(response.status(), response.url()).toBe(200);
-        expect(response.headers()[ROUTING_MARKER], `${response.url()} hors T1`).toBeUndefined();
+        expectT2Upstream(response);
       }
-      expect(['board', 'symfony']).toContain(boardBackend());
+      const created = await request.post(`/api/lists/${board.lists[0].id}/cards`, {
+        data: { title: 'Routage' },
+        headers,
+      });
+      expect(created.status(), created.url()).toBe(201);
+      expectT2Upstream(created);
+      const card = (await created.json()) as { id: number };
+
+      // Routes voisines : Symfony (pièces jointes de la carte, route de T3, notifications) et
+      // /api/me, jamais marquées, quelle que soit la configuration.
+      const others = [
+        [200, await request.get(`/api/cards/${card.id}/attachments`, { headers })],
+        [
+          201,
+          await request.post(`/api/boards/${board.id}/labels`, {
+            data: { name: 'Voisine' },
+            headers,
+          }),
+        ],
+        [200, await request.get('/api/notifications', { headers })],
+        [200, await request.get('/api/me', { headers })],
+      ] as const;
+      for (const [status, response] of others) {
+        expect(response.status(), response.url()).toBe(status);
+        expect(
+          response.headers()[ROUTING_MARKER],
+          `${response.url()} hors T1 et T2`,
+        ).toBeUndefined();
+      }
     },
   );
 });
