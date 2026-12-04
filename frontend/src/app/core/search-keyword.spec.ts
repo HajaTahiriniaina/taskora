@@ -18,14 +18,18 @@ function serverSide(value: string): string {
   return Array.from(phpTrim(value)).slice(0, MAX).join('');
 }
 
-/** Valeur exacte attendue : t = trim PHP du trim JS, coupé au premier non-blanc à l'indice ≥ 99. */
+/**
+ * Valeur exacte attendue : t = trim PHP du trim JS. Au-delà de 100 points de code, les 100 premiers,
+ * suivis, si le 100e est un blanc PHP, du premier non-blanc qui vient après (blancs omis).
+ */
 function expectedSent(value: string): string {
   const t = phpTrim(value.trim());
   const cp = Array.from(t);
   if (cp.length <= MAX) return t;
   let k = MAX - 1;
   while (PHP_TRIM.has(cp[k])) k++;
-  return cp.slice(0, k + 1).join('');
+  const head = cp.slice(0, MAX).join('');
+  return k === MAX - 1 ? head : head + cp[k];
 }
 
 const codePoints = (value: string) => Array.from(value).length;
@@ -92,6 +96,10 @@ const HANDWRITTEN: string[] = [
   'a'.repeat(99) + '\f' + 'b'.repeat(50),
   ' 　' + 'a'.repeat(150) + ' ',
   '\x00 ' + 'a'.repeat(150),
+  'a'.repeat(99) + ' '.repeat(8000) + 'b',
+  'a'.repeat(100) + ' '.repeat(8000) + 'b',
+  'a'.repeat(99) + '\t\x00 '.repeat(2000) + '😀' + 'c'.repeat(50),
+  '😀'.repeat(99) + '\x00' + ' '.repeat(3000) + 'é',
 ];
 
 describe('serverKeyword (mot-clé envoyé au serveur)', () => {
@@ -167,13 +175,41 @@ describe('serverKeyword (mot-clé envoyé au serveur)', () => {
     expect(serverSide(sent)).toBe('a'.repeat(99) + ' ');
   });
 
-  it('SC-CARD-023 — course de blancs (tabulation, NUL, saut de ligne) sur la frontière : conservée jusqu’au premier non-blanc', () => {
-    const run = ' \t\x00\x0B\r\n';
-    const sent = serverKeyword('a'.repeat(99) + run + '😀' + 'c'.repeat(50));
+  it('SC-CARD-023 — course de blancs (tabulation, NUL, saut de ligne) sur la frontière : seul le 100e est gardé, puis le premier non-blanc', () => {
+    for (const run of [' \t\x00\x0B\r\n', '\t \n', '\x00\t ', '\x0B\x00', '\r\n', '\n ']) {
+      const sent = serverKeyword('a'.repeat(99) + run + '😀' + 'c'.repeat(50));
 
-    expect(sent).toBe('a'.repeat(99) + run + '😀');
-    expect(codePoints(sent)).toBe(99 + run.length + 1);
-    expect(serverSide(sent)).toBe('a'.repeat(99) + ' ');
+      expect(sent, JSON.stringify(run)).toBe('a'.repeat(99) + run[0] + '😀');
+      expect(codePoints(sent), JSON.stringify(run)).toBe(101);
+      expect(serverSide(sent), JSON.stringify(run)).toBe('a'.repeat(99) + run[0]);
+    }
+  });
+
+  it('SC-CARD-023 — course de 8000 espaces sur la frontière : 101 points de code, espaces intermédiaires omis', () => {
+    const input = 'a'.repeat(99) + ' '.repeat(8000) + 'b';
+
+    const sent = serverKeyword(input);
+
+    expect(sent).toBe('a'.repeat(99) + ' b');
+    expect(codePoints(sent)).toBe(101);
+    expect(serverSide(sent)).toBe(serverSide(input));
+  });
+
+  it('SC-CARD-023 — course mixte (tabulation, NUL, espaces) de milliers de caractères avant un emoji : 100 premiers puis l’emoji entier', () => {
+    const run = '\t\x00 '.repeat(2000);
+    const input = 'a'.repeat(99) + run + '😀' + 'c'.repeat(50);
+
+    const sent = serverKeyword(input);
+
+    expect(sent).toBe('a'.repeat(99) + '\t😀');
+    expect(codePoints(sent)).toBe(101);
+    expect(sent.length).toBe(102);
+    expect(LONE_SURROGATE.test(sent)).toBe(false);
+    expect(serverSide(sent)).toBe(serverSide(input));
+  });
+
+  it('SC-CARD-023 — longue course de blancs après un 100e caractère non blanc : coupe à 100', () => {
+    expect(serverKeyword('a'.repeat(100) + ' '.repeat(8000) + 'b')).toBe('a'.repeat(100));
   });
 
   it('SC-CARD-023 — blanc juste avant la frontière : coupe à 100 sans extension', () => {
@@ -196,23 +232,29 @@ describe('serverKeyword (mot-clé envoyé au serveur)', () => {
     }
   });
 
-  it('SC-CARD-023 — propriété : jamais plus de 100 points de code, sauf course de blancs (borne exacte k+1)', () => {
+  it('SC-CARD-023 — propriété : jamais plus de 101 points de code, et 101 seulement si le 100e est un blanc PHP', () => {
     let extended = 0;
+    let omitted = 0;
     for (const input of [...HANDWRITTEN, ...generatedInputs(600)]) {
       const sent = serverKeyword(input);
-      const expected = expectedSent(input);
+      const label = JSON.stringify(input);
+      const full = Array.from(phpTrim(input.trim()));
+      const cp = Array.from(sent);
 
-      expect(sent, JSON.stringify(input)).toBe(expected);
-      expect(LONE_SURROGATE.test(sent), JSON.stringify(input)).toBe(false);
-      if (codePoints(sent) > MAX) {
+      expect(cp.length, label).toBeLessThanOrEqual(MAX + 1);
+      expect(sent, label).toBe(expectedSent(input));
+      expect(LONE_SURROGATE.test(sent), label).toBe(false);
+      expect(cp.length === MAX + 1, label).toBe(full.length > MAX && PHP_TRIM.has(full[MAX - 1]));
+      if (cp.length > MAX) {
         extended++;
-        // Au-delà de 100 : seulement des blancs depuis le 100e rang, puis un seul non-blanc.
-        const tail = Array.from(sent).slice(MAX - 1);
-        expect(PHP_TRIM.has(tail[tail.length - 1])).toBe(false);
-        expect(tail.slice(0, -1).every((c) => PHP_TRIM.has(c))).toBe(true);
+        // Le 100e point de code est un blanc, le 101e est le premier non-blanc qui le suit.
+        expect(PHP_TRIM.has(cp[MAX - 1]), label).toBe(true);
+        expect(PHP_TRIM.has(cp[MAX]), label).toBe(false);
+        if (PHP_TRIM.has(full[MAX])) omitted++;
       }
     }
-    // Garde-fou du jeu d'entrées : le cas étendu est bien exercé.
+    // Garde-fous du jeu d'entrées : l'extension et l'omission de blancs sont bien exercées.
     expect(extended).toBeGreaterThan(5);
+    expect(omitted).toBeGreaterThan(3);
   });
 });

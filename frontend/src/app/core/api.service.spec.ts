@@ -112,6 +112,24 @@ describe.each(ENDPOINTS)('ApiService.$name — paramètre q', ({ call, ownParams
     expect(onTheWire(request).get('q')).toBe('a'.repeat(99) + ' b');
   });
 
+  it('SC-CARD-023 — course de 8000 espaces sur la frontière : 101 points de code partent, requête bornée', () => {
+    const request = send({ ...EMPTY_FILTERS, q: 'a'.repeat(99) + ' '.repeat(8000) + 'b' });
+
+    expect(request.request.params.get('q')).toBe('a'.repeat(99) + ' b');
+    expect(onTheWire(request).get('q')).toBe('a'.repeat(99) + ' b');
+    expect(request.request.urlWithParams.length).toBeLessThan(200);
+  });
+
+  it('SC-CARD-023 — course mixte de milliers de blancs avant un emoji : l’emoji entier suit les 100 premiers', () => {
+    const q = 'a'.repeat(99) + '\t\x00 '.repeat(2000) + '😀' + 'c'.repeat(50);
+
+    const request = send({ ...EMPTY_FILTERS, q });
+
+    expect(request.request.params.get('q')).toBe('a'.repeat(99) + '\t😀');
+    expect(onTheWire(request).get('q')).toBe('a'.repeat(99) + '\t😀');
+    expect(request.request.urlWithParams.length).toBeLessThan(200);
+  });
+
   it('SC-CARD-023 — mot-clé court : envoyé inchangé, hormis les blancs autour', () => {
     const request = send({ ...EMPTY_FILTERS, q: '  Paiement #12 é & + 😀  ' });
 
