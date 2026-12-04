@@ -621,17 +621,24 @@ export class BoardComponent implements OnInit, OnDestroy {
   archiveList(list: BoardList) {
     this.listMenu.set(null);
     this.board.update((b) => b && { ...b, lists: b.lists.filter((l) => l.id !== list.id) });
+    // Its cards leave with it: if the list comes back, they must be fetched again
+    this.setState(list.id, undefined);
     this.api.archiveList(list.id).subscribe({
       next: () =>
         this.toast.success(
           `Liste « ${list.title} » archivée : retrouvez-la dans Paramètres → Archives`,
         ),
-      error: () => this.refresh(),
+      error: () => {
+        // A page requested before the archiving may have marked the list as loaded since
+        this.setState(list.id, undefined);
+        this.refresh();
+      },
     });
   }
 
   /** A list restored from the archives comes back at the right end of the board (its cards load lazily). */
   onListRestored(list: BoardList) {
+    this.setState(list.id, undefined); // possibly archived by someone else: state still "loaded"
     this.board.update(
       (b) =>
         b && { ...b, lists: [...b.lists.filter((l) => l.id !== list.id), { ...list, cards: [] }] },

@@ -2,8 +2,12 @@
 # ordre de travail phase 3 §6.2) : tests JUnit @Tag("compat") — miroir sur la MÊME base, matrice
 # d'accès, écritures croisées, claim croisé — puis routage nginx par tranche (SC-BOARD-022).
 # U14 (§B7 ; workorder T0–T1 §14.5 point 4) : identity démarré, claim par l'adresse fixe web:8088
-# (écoute interne de nginx, routée par BOARD_T1_UPSTREAM) ; les passes 2 et 3 ne recréent que web,
+# (écoute interne de nginx, routée par BOARD_T1_UPSTREAM) ; les passes 2 à 4 ne recréent que web,
 # et identity n'est jamais recréé ni redémarré (contrôlé).
+# T2 (§B8 ; workorder T2 §6.1) : -Dcompat.t2.enabled=true à chaque passe, `verify` avec état initial
+# sur un dossier partagé, et échec si les tests T2 sont absents ou ignorés. Passes (T1, T2) :
+# 1 (api, api), 2 (board, board), 3 (board, api : retour de T2 seule), 4 (api, api : retour de T1).
+# « T1 sur Symfony, T2 sur board » n'est jamais jouée (règle LIFO, workorder T2 §9).
 name: board-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « board_compat » : services/board-service/**,
@@ -32,9 +36,10 @@ jobs:
       WEB_BIND: 127.0.0.1
       WEB_INTERNAL_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
-      # En-tête X-Taskora-Backend: board (test de routage) ; T2–T5 restent sur Symfony.
+      # En-tête X-Taskora-Backend: board (test de routage) ; T3–T5 restent sur Symfony.
       BOARD_ROUTING_MARKER: "on"
       BOARD_T1_UPSTREAM: api:80
+      BOARD_T2_UPSTREAM: api:80
       # /api/auth/ et /api/me → identity-service (inscription réelle de F1, U14).
       IDENTITY_UPSTREAM: identity:8080
     steps:
@@ -79,7 +84,7 @@ jobs:
           # 1. identity ne référence aucune variable de bascule : empreinte de service identique.
           ref="$(BOARD_T1_UPSTREAM=api:80 $COMPOSE config --hash identity)"
           [ -n "$ref" ] || fail "config --hash identity vide."
-          for variant in BOARD_T1_UPSTREAM=board:8080 IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
+          for variant in BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
             [ "$(export "${variant?}"; $COMPOSE config --hash identity)" = "$ref" ] \
               || fail "La définition compose d'identity change avec $variant : elle ne doit référencer aucune variable de bascule."
           done
@@ -151,9 +156,27 @@ jobs:
           echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
 
-      # Passe 1 : T1 servie par Symfony (BOARD_T1_UPSTREAM=api:80) — miroir, accès, écritures et
-      # claim croisés, adresse fixe du claim, routage « aucune route vers board ».
-      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 → Symfony)
+      # État initial de `verify` (§B8 point 7) : « check » exige --board.verify.baseline-file. Le
+      # dossier est lié dans chaque conteneur jetable (utilisateur non root 10001 de l'image, d'où
+      # les droits ouverts ; il ne contient que des compteurs). La même commande « check » est
+      # passée aux tests, qui la découpent sur les espaces. Un premier « check » immédiat prouve
+      # qu'elle fonctionne (code 0 attendu : rien n'a encore été écrit).
+      - name: État initial de verify (board)
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/board-baseline"
+          mkdir -p "$dir"
+          chmod 0777 "$dir"
+          run="docker compose -p taskora-ci-board -f $GITHUB_WORKSPACE/docker-compose.yml -f $GITHUB_WORKSPACE/docker-compose.board-dev.yml --profile board --profile identity run --rm --no-deps -T -v $dir:/baseline board"
+          file="--board.verify.baseline-file=/baseline/board.json"
+          $run --board.verify=baseline "$file"
+          [ -s "$dir/board.json" ] || { echo "::error::état initial de verify non écrit"; exit 1; }
+          $run --board.verify=check "$file"
+          echo "BOARD_VERIFY_CHECK=$run --board.verify=check $file" >> "$GITHUB_ENV"
+
+      # Passe 1 : T1 et T2 servies par Symfony — miroir, accès, écritures et claim croisés, adresse
+      # fixe du claim, routage « aucune route vers board ».
+      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 et T2 → Symfony)
         working-directory: services
         run: >-
           ./mvnw -B -ntp -pl board-service verify -Pcompat
@@ -162,14 +185,42 @@ jobs:
           -Dcompat.web.url=http://127.0.0.1:8080
           -Dcompat.claim.url=http://127.0.0.1:8088
           -Dcompat.board.t1=api
+          -Dcompat.board.t2=api
+          -Dcompat.t2.enabled=true
+          "-Dcompat.board.verify.command=$BOARD_VERIFY_CHECK"
 
-      # Passe 2 : bascule de T1 vers board-service par « up -d --no-deps web » (sans reconstruction),
-      # comme en exploitation (board-migration.md §5.2 ; workorder §14.2) : web SEUL est recréé.
-      # Puis routage et adresse fixe du claim. Exécutée même si la passe 1 échoue.
-      - name: Routage et claim, T1 → board-service
+      # Garde (§B8 points 6 et 7) : sans -Dcompat.t2.enabled=true, les classes compat de T2 sont
+      # ignorées SANS échec. T2MirrorCompatibilityTest doit figurer dans le rapport avec des tests
+      # exécutés, et aucun test du miroir ne doit être ignoré.
+      - name: Garde, tests T2 réellement exécutés (passe 1)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: services/board-service/target
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          attr() { grep -m1 '<testsuite ' "$1" | grep -oE " $2=\"[0-9]+\"" | grep -oE '[0-9]+'; }
+          t2=surefire-reports/TEST-com.taskora.board.compat.T2MirrorCompatibilityTest.xml
+          [ -f "$t2" ] || fail "T2MirrorCompatibilityTest absent du rapport Surefire de la passe 1."
+          tests="$(attr "$t2" tests)"
+          [ "$tests" -gt 0 ] || fail "T2MirrorCompatibilityTest : aucun test exécuté."
+          shopt -s nullglob
+          total=0; skipped=0
+          for f in surefire-reports/TEST-*.xml failsafe-reports/TEST-*.xml; do
+            total=$((total + $(attr "$f" tests)))
+            skipped=$((skipped + $(attr "$f" skipped)))
+          done
+          echo "Passe 1 : $total tests, $skipped ignorés ; T2MirrorCompatibilityTest : $tests tests."
+          [ "$skipped" -eq 0 ] || fail "Passe 1 : $skipped test(s) du miroir ignoré(s) (-Dcompat.t2.enabled manquant ?)."
+
+      # Passe 2 : bascule de T1 et T2 vers board-service par « up -d --no-deps web » (sans
+      # reconstruction, une seule recréation), comme en exploitation (board-migration.md §5.2 ;
+      # workorder §14.2) : web SEUL est recréé. Puis routage (T1 et T2) et adresse fixe du claim.
+      # Exécutée même si la passe 1 échoue.
+      - name: Routage et claim, T1 et T2 → board-service
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         env:
           BOARD_T1_UPSTREAM: board:8080
+          BOARD_T2_UPSTREAM: board:8080
         run: |
           $COMPOSE up -d --no-build --no-deps web
           deadline=$((SECONDS + 120))
@@ -178,17 +229,23 @@ jobs:
             [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après la bascule"; exit 1; }
             sleep 2
           done
-          # Gabarit rendu : board:8080 présent 2 fois hors commentaires (route T1 et claim).
+          # Gabarit rendu : board:8080 présent 3 fois hors commentaires (route T1, claim, route T2).
           n="$($COMPOSE exec -T web cat /etc/nginx/conf.d/default.conf | grep -v '^[[:space:]]*#' | grep -o 'board:8080' | wc -l)"
-          [ "$n" -eq 2 ] || { echo "::error::gabarit rendu de web : board:8080 présent $n fois, attendu 2"; exit 1; }
+          [ "$n" -eq 3 ] || { echo "::error::gabarit rendu de web : board:8080 présent $n fois, attendu 3"; exit 1; }
           cd services
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
-            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1-board \
+            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1t2-board \
             -Dcompat.symfony.url=http://127.0.0.1:8081 \
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
             -Dcompat.claim.url=http://127.0.0.1:8088 \
-            -Dcompat.board.t1=board
+            -Dcompat.board.t1=board \
+            -Dcompat.board.t2=board \
+            -Dcompat.t2.enabled=true
+          # Garde : les méthodes de routage T2 ont été jouées (aucun test ignoré).
+          report=board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-t1t2-board.xml
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport de routage absent"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::RoutingCompatTest : tests ignorés (routes T2 non jouées)"; exit 1; }
 
       - name: identity inchangé après la passe 2
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
@@ -198,17 +255,58 @@ jobs:
           [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
             || { echo "::error::identity recréé ou redémarré pendant la passe 2 (Id, StartedAt ou RestartCount différent)"; exit 1; }
 
-      # Passe 3 : retour arrière de T1 vers Symfony (web seul), routage et adresse fixe du claim.
-      - name: Routage et claim, retour de T1 → Symfony
+      # Passe 3 : retour arrière de T2 SEULE (T1 reste sur board-service), web seul.
+      - name: Routage et claim, retour de T2 seule → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         env:
-          BOARD_T1_UPSTREAM: api:80
+          BOARD_T1_UPSTREAM: board:8080
+          BOARD_T2_UPSTREAM: api:80
         run: |
           $COMPOSE up -d --no-build --no-deps web
           deadline=$((SECONDS + 120))
           until curl -fsS -o /dev/null http://127.0.0.1:8080/ \
             && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
-            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après le retour arrière"; exit 1; }
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après le retour arrière de T2"; exit 1; }
+            sleep 2
+          done
+          # Gabarit rendu : board:8080 présent 2 fois hors commentaires (route T1 et claim).
+          n="$($COMPOSE exec -T web cat /etc/nginx/conf.d/default.conf | grep -v '^[[:space:]]*#' | grep -o 'board:8080' | wc -l)"
+          [ "$n" -eq 2 ] || { echo "::error::gabarit rendu de web : board:8080 présent $n fois, attendu 2"; exit 1; }
+          cd services
+          ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
+            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t2-retour-api \
+            -Dcompat.symfony.url=http://127.0.0.1:8081 \
+            -Dcompat.board.url=http://127.0.0.1:8083 \
+            -Dcompat.web.url=http://127.0.0.1:8080 \
+            -Dcompat.claim.url=http://127.0.0.1:8088 \
+            -Dcompat.board.t1=board \
+            -Dcompat.board.t2=api \
+            -Dcompat.t2.enabled=true
+          # Garde : les méthodes de routage T2 ont été jouées (aucun test ignoré).
+          report=board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-t2-retour-api.xml
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport de routage absent"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::RoutingCompatTest : tests ignorés (routes T2 non jouées)"; exit 1; }
+
+      - name: identity inchangé après la passe 3
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
+          echo "$now"
+          [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
+            || { echo "::error::identity recréé ou redémarré pendant la passe 3 (Id, StartedAt ou RestartCount différent)"; exit 1; }
+
+      # Passe 4 : retour arrière de T1 vers Symfony (T2 déjà revenue : ordre LIFO), web seul.
+      - name: Routage et claim, retour de T1 → Symfony
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        env:
+          BOARD_T1_UPSTREAM: api:80
+          BOARD_T2_UPSTREAM: api:80
+        run: |
+          $COMPOSE up -d --no-build --no-deps web
+          deadline=$((SECONDS + 120))
+          until curl -fsS -o /dev/null http://127.0.0.1:8080/ \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après le retour arrière de T1"; exit 1; }
             sleep 2
           done
           # Gabarit rendu : board:8080 absent hors commentaires.
@@ -221,15 +319,21 @@ jobs:
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
             -Dcompat.claim.url=http://127.0.0.1:8088 \
-            -Dcompat.board.t1=api
+            -Dcompat.board.t1=api \
+            -Dcompat.board.t2=api \
+            -Dcompat.t2.enabled=true
+          # Garde : les méthodes de routage T2 ont été jouées (aucun test ignoré).
+          report=board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-t1-retour-api.xml
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport de routage absent"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::RoutingCompatTest : tests ignorés (routes T2 non jouées)"; exit 1; }
 
-      - name: identity inchangé après la passe 3
+      - name: identity inchangé après la passe 4
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
           now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
           echo "$now"
           [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
-            || { echo "::error::identity recréé ou redémarré pendant la passe 3 (Id, StartedAt ou RestartCount différent)"; exit 1; }
+            || { echo "::error::identity recréé ou redémarré pendant la passe 4 (Id, StartedAt ou RestartCount différent)"; exit 1; }
 
       - name: Rapports de tests
         if: always()

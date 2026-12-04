@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { map, Observable, of, switchMap } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import {
@@ -26,6 +27,7 @@ import {
   Activity,
   Attachment,
   Board,
+  BoardList,
   CardDetail,
   Comment,
   CustomField,
@@ -191,18 +193,27 @@ export class CardModalComponent {
           this.setCoverImage(attachment.id);
       }
     });
-    effect(() => {
+    effect((onCleanup) => {
       const id = this.cardId();
       untracked(() => {
         this.card.set(null);
         this.activities.set([]);
-        this.api.card(id).subscribe({
-          next: (c) => {
-            this.card.set(c);
-            this.loadActivity();
-          },
-          error: () => this.closed.emit(),
-        });
+        const request = this.api
+          .card(id)
+          .pipe(switchMap((c) => this.isOnBoard(c).pipe(map((here) => (here ? c : null)))))
+          .subscribe({
+            next: (c) => {
+              if (!c) {
+                this.toast.show('Ressource introuvable.', 'error');
+                this.closed.emit();
+                return;
+              }
+              this.card.set(c);
+              this.loadActivity();
+            },
+            error: () => this.closed.emit(),
+          });
+        onCleanup(() => request.unsubscribe());
       });
     });
   }
@@ -241,6 +252,21 @@ export class CardModalComponent {
     this.refreshActivity();
     this.card.set(c);
     this.changed.emit(c);
+  }
+
+  /**
+   * A card only opens on its own board (`?card=` may name a card of another one). The card gives
+   * its list: when the board on screen does not have it (archived list, or list created since the
+   * board was loaded), ask the server for the board's lists.
+   */
+  private isOnBoard(card: CardDetail): Observable<boolean> {
+    const board = this.board();
+    const has = (lists: BoardList[]) => lists.some((l) => l.id === card.listId);
+    if (has(board.lists)) return of(true);
+    const lists = card.listArchived
+      ? this.api.archivedLists(board.id)
+      : this.api.board(board.id).pipe(map((b) => b.lists));
+    return lists.pipe(map(has));
   }
 
   private patch(data: Record<string, unknown>) {

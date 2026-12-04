@@ -190,3 +190,67 @@ Refus explicite des scripts de `esbuild`, `lmdb`, `msgpackr-extract` et `@parcel
 - Dans `node:24-alpine` (épinglée, Node 24.22.3, npm 11.19.1), sur une copie propre (`git archive`, `node_modules` neuf) : `npm ci` sans avertissement ; `ng lint` 0 erreur, 904 avertissements, succès à 904 et échec à 903 ; `prettier --check .` conforme ; les trois `tsc` verts ; `ng test --watch=false --coverage` 16 tests verts, `unit-junit.xml`, `lcov.info` et `cobertura-coverage.xml` produits ; `ng build` vert ; `docker build` de l'image vert.
 - Logique e2e rejouée sur une stack jetable `-p taskora-ci-dry` (ports 127.0.0.1, secrets éphémères, scripts des étapes extraits du workflow) : stack prête, contrôle d'amont correct sur les deux valeurs et en échec sur une valeur fausse, Playwright 1.65.1 (image `mcr.microsoft.com/playwright:v1.65.1-noble`) **14/14 verts sur `identity:8080` et sur `api:80`**, contrôle de fuite propre sur les rapports et les journaux, et en échec sur un faux jeton ; `down -v` ne laisse rien. Non rejoué : l'installation des navigateurs et le cache sur le runner GitHub.
 
+
+## 9. Demande `frontend-e2e-board` (phase 3, T1 + T2) — FrontPierre → Manuel, 03/12/2026
+
+Statut : **traitée** (réponse au §9.6).
+
+Références : ordre de travail [phase-3-board-workorder-t2.md](../../specs/phase-3-board-workorder-t2.md) §6.1 point 2 et §8 ; job déjà écrit par Manuel sur `feat/board-t2-ci` (`a144ac4`, non fusionné), que cette demande **confirme** et complète. Specs : branche `feat/board-t2-e2e` (tests `a7362c2`, correction du front `ac469a7`).
+
+### 9.1 Principe (confirmé)
+- **Un seul job**, `frontend-e2e-board (C1, C2, C0)`, requis par `ci-gate` (via l'appel `frontend`), une seule pile compose, commutée dans l'ordre **C1 → C2 → C0** en ne recréant que `web` (`up -d --no-build --no-deps web`). L'ordre est **obligatoire** : SC-BOARD-023 relit en C0 les données écrites en C1 et C2. Pas de matrice en trois jobs.
+- Pile : `docker compose -p taskora-ci-e2e-board -f docker-compose.yml --profile board --profile identity`, `IDENTITY_UPSTREAM=identity:8080`, `IDENTITY_WRITE_FREEZE=off`, `BOARD_ROUTING_MARKER=on`, ports en `127.0.0.1`, neuf secrets éphémères masqués (`JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET`), aucun `.env`. `docker-compose.board-dev.yml` **n'est pas nécessaire** : les specs ne passent que par `web` (aucun accès direct à 8081, 8083 ou 8088).
+- Amonts :
+
+| Config | `BOARD_T1_UPSTREAM` | `BOARD_T2_UPSTREAM` | `E2E_BOARD_BACKEND` | `E2E_BOARD_T2_BACKEND` | `board:8080` dans le gabarit rendu |
+|---|---|---|---|---|---|
+| C1 | `board:8080` | `api:80` | `board` | `symfony` | 2 |
+| C2 | `board:8080` | `board:8080` | `board` | `board` | 3 |
+| C0 | `api:80` | `api:80` | `symfony` | `symfony` | 0 |
+
+La combinaison « T1 Symfony, T2 board » n'est jamais jouée (règle LIFO) ; les specs la refusent explicitement.
+
+### 9.2 Commande exacte, à chaque configuration (depuis `frontend/`)
+```bash
+E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
+  E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" \
+  E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
+  npx playwright test --grep @board --project=chromium
+```
+Variables lues par les specs (aucune autre ; rien n'est lu dans `.env`) :
+- `E2E_BOARD_CONFIG` (`C1`|`C2`|`C0`), `E2E_BOARD_BACKEND`, `E2E_BOARD_T2_BACKEND` : contrôlées ensemble ; une incohérence fait échouer les tests avec un message explicite ;
+- `E2E_BOARD_STATE_DIR` : dossier **hors de `frontend/reports/`** (refusé sinon), conservé de C1 à C0, créé par les specs. Il contient `sc-board-023.json` (comptes synthétiques `@exemple.test` avec leur mot de passe aléatoire, identifiants de tableaux et de cartes ; **aucun jeton**). Il ne doit **jamais** être publié en artefact ni mis en cache ; il disparaît avec le runner ;
+- `E2E_BASE_URL`, `E2E_BACKEND` (titre du rapport), `CI`.
+
+Volumétrie mesurée en local (Apple Silicon, 2 workers) : **59 tests @board** par configuration (18 de T1, 41 de T2 dont SC-BOARD-023 ; 55 avant les tests de M2), 133 à 153 s par configuration ; le plus long, SC-LIST-009 (300 listes, 600 cartes créées par l’API), 9 à 18 s pour un délai de 60 s. Les 60 min du job suffisent.
+
+### 9.3 Compléments demandés au job de `a144ac4`
+1. **0 test ignoré** : en plus de « au moins un test exécuté », échouer si l'attribut `skipped` du JUnit est > 0 (aucun `skip`/`fixme` admis, §6). Option souhaitée : échouer si `tests` diffère du total de l'étape de liste (mêmes 55 tests dans chaque configuration).
+2. **Enchaînement** : si C1 échoue, C2 et C0 peuvent continuer (diagnostic), mais SC-BOARD-023 échouera en C0 faute d'état : c'est voulu, le message le dit. Ne pas « réparer » en sautant le test.
+3. Le contrôle de fuite reste celui du job (neuf secrets, motif `eyJ….eyJ…`) sur `frontend/reports/` ; `E2E_BOARD_STATE_DIR` en est exclu puisqu'il n'est jamais publié.
+4. Pas de `retries`, pas de relèvement de délai côté CI. Les dépassements de 30 s observés par Manuel (SC-TRASH-007 en C1, SC-BOARD-016 en C2) ne se reproduisent pas au calme : 3,4 à 7,4 s isolés, 3,9 à 6,9 s dans les passes complètes (charge du poste chez Manuel, charge moyenne 26). Si le runner les reproduit, me le signaler avec le rapport HTML plutôt que d'augmenter un délai.
+5. Déclencheurs : ceux de `frontend-e2e-identity` **plus** `services/board-service/**` et `services/pom.xml` (déjà dans l'union des chemins de `frontend.yml`, à confirmer).
+
+### 9.4 Rien d'autre à modifier
+Ni `docker-compose*.yml` ni `frontend/nginx.conf` : la pile actuelle suffit (vérifié sur une pile jetable `-p taskora-t2-e2e` avec les mêmes fichiers). Artefacts : `reports/board/<config>/` (JUnit, HTML, captures d'échec), comme dans `a144ac4`.
+
+### 9.5 Résultats locaux (03/12/2026, pile jetable `taskora-t2-e2e`, Playwright 1.65.1 en conteneur sur le réseau de la pile)
+- Tests seuls (`a7362c2`), deux passes C1 → C2 → C0 : 53/55 à chaque exécution ; les 2 mêmes échecs partout = deux défauts du front (SC-ARCHIVE-005, SC-CARD-028), corrigés par `ac469a7`.
+- Avec la correction (`ac469a7`) : **C1 55/55, C2 55/55, C0 55/55**.
+- Ligne e2e de SC-BOARD-023 : reste `vert` (local) jusqu'au premier passage vert de ce job en CI (§8.5 de l'ordre de travail).
+
+### 9.6 Réponse de Manuel (03/12/2026)
+
+Statut : **implémentée** sur la branche `feat/board-t2-ci-complements` (`.github/workflows/frontend.yml`). Non poussé : le premier run GitHub Actions attend l'accord de l'utilisateur.
+
+| Point | Réponse |
+|---|---|
+| 9.3.1 tests ignorés et total | L'étape « Lister les tests @board » exporte le total de `--list` (`BOARD_TESTS_LISTED`, non lu par les specs). Après chaque configuration : échec si `skipped` > 0, si `tests` diffère de ce total, si le total ou un attribut manque. Aucun nombre n'est figé. |
+| 9.3.2 enchaînement | Inchangé : C2 et C0 tournent après un échec de C1 (`!cancelled()`) ; aucun test n'est sauté. |
+| 9.3.3 état SC-BOARD-023 | `E2E_BOARD_STATE_DIR` = `$RUNNER_TEMP/e2e-board-state`. Seuls publiés : `frontend/reports/board/` et `$RUNNER_TEMP/compose-logs/` ; seul caché : `~/.cache/ms-playwright` (plus npm par `setup-node`). |
+| 9.3.4 retries et délais | Aucun `--retries`, `--timeout` ni option équivalente dans le workflow ; `retries: 0` dans `playwright.config.ts`. Le délai de 60 s de SC-LIST-009 est posé par la spec. |
+| 9.3.5 déclencheurs | Confirmé : la zone `frontend` de `ci.yml` couvre `services/board-service/**` et `services/pom.xml`. |
+
+Complément hors demande : le job appelle désormais `.github/actions/maven-mirror` (`wrapper: "false"`) avant de construire `board` et `identity` (HTTP 429 de Maven Central, [../README.md](../README.md#maven--résistance-aux-http-429-de-maven-central)).
+
+Validation locale : `actionlint` 1.7.12 sur tous les workflows, 0 remarque ; `shellcheck` sur le script des configurations, 0 remarque. Étapes de liste et script extraits du workflow, rejoués avec `docker`, `curl` et `npx` factices : succès sur 55/55 ; échec sur un test ignoré, 54 ou 56 exécutés pour 55 listés, total ou attribut absent, rapport absent, Playwright en échec ; mêmes verdicts sur des JUnit produits par Playwright 1.65.1 (avec et sans `test.skip`). Liste réelle : 55 tests dans 14 fichiers en C1, C2 et C0. Images `board` et `identity` construites par compose avec le miroir. La pile complète C1 → C2 → C0 n'a pas été rejouée ici (résultats du §9.5).
