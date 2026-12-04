@@ -4,19 +4,25 @@ const MAX_CODE_POINTS = 100;
 const PHP_BLANKS = new Set([' ', '\t', '\n', '\r', '\0', '\x0B']);
 
 /**
- * Valeur du paramètre `q` à envoyer : équivalent de `mb_substr(trim(q), 0, 100)` appliqué par le
- * serveur (BoardController.php:123, CardFilter.java:128), compté en points de code.
+ * Valeur du paramètre `q` à envoyer : le serveur en tire le même mot-clé que s'il recevait la saisie
+ * `q.trim()` entière, soit `mb_substr(trim(…), 0, 100)`, compté en points de code
+ * (`BoardController::filters` côté Symfony ; `CardFilter.parse`, via `PhpString.trim` et
+ * `PhpString.truncate`, côté board-service).
  *
- * Le serveur retrime avant de couper : si le 100e caractère est un blanc, on prolonge jusqu'au
- * premier non-blanc, faute de quoi ce blanc se retrouverait en queue et serait perdu.
+ * La valeur fait au plus 101 points de code. Le serveur retrime avant de couper : si le 100e est un
+ * blanc, les 100 premiers seuls le perdraient en queue. On leur ajoute alors le premier non-blanc qui
+ * suit, qui retient ce blanc et que la coupe à 100 écarte ensuite. Les blancs intermédiaires sont
+ * omis : le serveur ne les garde pas.
  */
 export function serverKeyword(q: string): string {
   const trimmed = phpTrim(q.trim());
   const codePoints = Array.from(trimmed);
   if (codePoints.length <= MAX_CODE_POINTS) return trimmed;
-  let last = MAX_CODE_POINTS - 1;
-  while (PHP_BLANKS.has(codePoints[last])) last++;
-  return codePoints.slice(0, last + 1).join('');
+  // La chaîne est trimée : un non-blanc existe toujours à partir du 100e rang.
+  let k = MAX_CODE_POINTS - 1;
+  while (PHP_BLANKS.has(codePoints[k])) k++;
+  const head = codePoints.slice(0, MAX_CODE_POINTS).join('');
+  return k === MAX_CODE_POINTS - 1 ? head : head + codePoints[k];
 }
 
 function phpTrim(value: string): string {
