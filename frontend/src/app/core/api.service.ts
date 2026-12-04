@@ -21,6 +21,7 @@ import {
   Member,
   User,
 } from './models';
+import { serverKeyword } from './search-keyword';
 
 export interface TrelloImportReport {
   assignments: number;
@@ -302,7 +303,8 @@ export class ApiService {
   }
   private filterParams(f: CardFilters) {
     let p = new HttpParams();
-    if (f.q.trim()) p = p.set('q', f.q.trim());
+    const q = serverKeyword(f.q);
+    if (q) p = p.set('q', q);
     if (f.mine) p = p.set('mine', 1);
     if (f.noMember) p = p.set('noMember', 1);
     if (f.members.length) p = p.set('members', f.members.join(','));
