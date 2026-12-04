@@ -13,7 +13,7 @@
 | Dérogation au §1.1 (`ac469a7`, `frontend/src/**`) | **acceptée** sous le nom D-T2-F1, avec deux conditions (§2) |
 | SC-BOARD-023 en répétition RB (C1 → C2 → C1 → C2) | **joué tel quel** en C1 et en C2 ; branche C0 non jouée en répétition, sa preuve reste la CI (§3) |
 | Écart `lists=` vide | signalé à BackAli : à la lecture du code, il n'y a pas d'écart (les deux répondent `{}`). Confirmation par le miroir en CI demandée (§4) |
-| Matrice | lignes T2 renseignées, **aucune** à `validé` (§5) ; **mise à jour du 04/12/2026** : 98 lignes T2 et les volets T2 de SC-BOARD-022 et 023 à `validé`, SC-CARD-040 non validé (§8) |
+| Matrice | lignes T2 renseignées, **aucune** à `validé` (§5) ; **mise à jour du 04/12/2026** : 98 lignes T2 et les volets T2 de SC-BOARD-022 et 023 à `validé`, SC-CARD-040 non validé (§8) ; **04/12/2026, après U22** : SC-CARD-040 `validé` (§9) |
 | Questions pour l'utilisateur | 4 (§6) |
 
 ## 2. Dérogation D-T2-F1 : `ac469a7` modifie `frontend/src/**`
@@ -95,7 +95,7 @@ Précision de spec : SC-CARD-023 (`cards.md`). Selon le comportement existant et
 | Q1 | **Quand déployer `ac469a7` en exploitation ?** Le défaut existe déjà en production, avec Symfony seul. Le déploiement recrée `web`. | (a) avec le lot N2 + m1 (P6), qui recrée `web` de toute façon : une seule recréation ; (b) plus tôt, à part, pour corriger le défaut sans attendre ; (c) juste avant la bascule de T2, hors fenêtre | P9 exige `ac469a7` dans `web` avant la bascule. Dans tous les cas, c'est une action d'exploitation, faite sur votre accord |
 | Q2 | Recherche par mot-clé dans les **valeurs de champs personnalisés** : sensible à la casse aujourd'hui (Symfony et board-service) | (a) conserver (parité) ; (b) rendre insensible, après la bascule (changement de produit, nouvelle spec) | aucun effet sur T2 si (a) |
 | Q3 | Mineur 11 (préexistant) : un échec de « Supprimer la liste » n'est pas traité, et une liste restaurée par un autre utilisateur peut rester vide jusqu'à 30 s | (a) corriger dans T2 (nouvelle dérogation front, test d'abord) ; (b) reporter après T2 | aucun scénario critique en jeu |
-| Q4 | Rappel, `decisions.md` : la partie m10 de P-T2-1 (crochets non encodés, ligne de requête de plus de 7,8 Ko : 400 HTML de Tomcat contre 200 chez Symfony) **reste à arbitrer** | (a) divergence voulue ; (b) aligner les crochets (`relaxed-query-chars`) | à trancher avant RB0 (§1.4 : aucune exclusion sans décision) |
+| Q4 | Rappel, `decisions.md` : la partie m10 de P-T2-1 (crochets non encodés, ligne de requête de plus de 7,8 Ko : 400 HTML de Tomcat contre 200 chez Symfony) **reste à arbitrer** | (a) divergence voulue ; (b) aligner les crochets (`relaxed-query-chars`) | à trancher avant RB0 (§1.4 : aucune exclusion sans décision). **Tranchée le 04/12/2026 : (a), divergence voulue, U22** (§9) |
 
 ## 7. Ce qui n'a pas été fait
 - Aucune pile Docker lancée, aucun test exécuté par Paul : les statuts reprennent les revues citées.
@@ -139,7 +139,33 @@ La matrice du 03/12 subordonnait `validé` à RB0–RB9. Je rectifie : `validé`
 | 34 lignes front T2 | `validé` | §8.1, §8.3 ; condition (2) de D-T2-F1 remplie pour SC-ARCHIVE-005 et SC-CARD-028 (tests de M2 verts en CI) |
 | Volets T2 de SC-BOARD-022 (back et e2e) | `validé` | passes 1 à 4 et e2e verts en CI |
 | SC-BOARD-023 | `validé`, **n'est plus partiel** | `CrossWritesCompatTest` 5/5 en passe 1 ; e2e C1 → C2 → C0 vert en CI (ordre de travail §8, point 5) ; RB3 → RB5 → RB7 de T2 restent exigés pour P8 |
-| SC-CARD-040 (critique, back) | `vert` en CI, **non validé** | la partie m10 de P-T2-1 (crochets non encodés, ligne de requête de plus de 7,8 Ko) n'est pas arbitrée (Q4) : la parité exacte des filtres n'est pas établie pour ces entrées |
-| Sortie de T2 (§10) | **non atteinte** | SC-CARD-040 ; points 6, 8, 9, 10 ouverts ; P2 à P9 inchangées |
+| SC-CARD-040 (critique, back) | `vert` en CI, **non validé** | la partie m10 de P-T2-1 (crochets non encodés, ligne de requête de plus de 7,8 Ko) n'est pas arbitrée (Q4) : la parité exacte des filtres n'est pas établie pour ces entrées. **Remplacé par le §9 : `validé` le 04/12/2026** |
+| Sortie de T2 (§10) | **non atteinte** | SC-CARD-040 (levé au §9) ; points 6, 8, 9, 10 ouverts ; P2 à P9 inchangées |
 
 Hors périmètre, à reprendre : les lignes e2e `@board` de T1 (SC-BOARD-001 à 034) ont tourné en CI dans le même run, mais leur statut n'a pas été réexaminé ici (dont SC-BOARD-019, partiel « e2e seul »).
+
+## 9. Q4 tranchée : décision U22 et SC-CARD-040 (Paul, 04/12/2026)
+
+Branche `docs/board-t2-ecart-crochets`, depuis `main` (`45fdaa5`). Lecture seule du code et de la CI ; aucun test exécuté, aucune pile lancée.
+
+### 9.1 Décision
+L'utilisateur accepte la partie m10 de P-T2-1 comme divergence voulue (`decisions.md`, **U22**). Pour une requête avec des crochets non encodés, ou une ligne de requête de plus de 7,8 Ko environ, board-service (Tomcat) répond 400 là où Symfony répond 200. `relaxed-query-chars` n'est pas posé. La description est reprise telle quelle de la revue boucle 4 (§8, m10) : même périmètre et même seuil que la question posée. L'accord ne tranche ni Q1, ni Q2, ni Q3.
+
+### 9.2 Requêtes de filtre du front
+- **Crochets : encodés.** `ApiService.filterParams` (`frontend/src/app/core/api.service.ts:303-317`) construit `cf[<id>]` dans un `HttpParams`. Avec Angular 22.3.0 (`package-lock.json`), `HttpUrlEncodingCodec` encode clé et valeur par `encodeURI`, puis `& + #`. `encodeURI` encode `[` et `]`, ce qui donne `cf%5B12%5D`. Preuve d'exécution : en C2 (T2 servi par board-service), l'e2e SC-CARD-025 a coché des options de champ dans le panneau Filtre, et elle est verte (run `47169124040`). Une clé non encodée aurait reçu 400. Aucun test n'affirme la forme encodée elle-même : `filterRequest` compare les paramètres décodés.
+- **Taille : bornée en usage normal, sauf le mot-clé.** `lists` est découpé par lots de 20 (`BATCH`). `members`, `labels`, `due` et les cases à cocher n'envoient que des identifiants : quelques centaines d'octets. Une option `select` coûte environ 9 octets (identifiant de 8 caractères hexadécimaux, plus une virgule). Il faudrait donc des centaines d'options cochées pour approcher la limite. **Le mot-clé `q` n'est pas borné par le front** : le champ `#board-search` n'a pas de `maxlength`, la valeur est envoyée entière, et seul le serveur la tronque à 100 caractères. Un texte collé d'environ 7 800 caractères ASCII dépasse le seuil, comme environ 1 300 caractères accentués (6 octets encodés chacun) ou environ 650 emojis (12 octets). Le seuil de 7,8 Ko a été mesuré avec les en-têtes du rejeu de la revue. La limite de Tomcat (8 Kio par défaut, non configurée dans `application.yml`) porte sur la ligne de requête **et** les en-têtes ensemble ; avec les en-têtes d'un navigateur et le jeton, le seuil réel est un peu plus bas. Ce n'est pas un usage normal, mais rien ne l'empêche. Dans ce cas, board-service répond 400 et la colonne échoue, là où Symfony filtrait sur les 100 premiers caractères.
+
+### 9.3 SC-CARD-040
+- Preuves inchangées : runs `47131639537` (tête `ccab50c`) et `47169124040` (tête `7f3f55d`, arbre `72cf0d4` = `dfdb4b1`), relus par `gh run view` : jobs cités verts. `git diff dfdb4b1 45fdaa5 -- services backend frontend docs/contracts .github` est vide : seul `docs/` a changé. L'intégrité (§8.3) tient donc toujours.
+- Critère de la matrice : « `validé` dès la décision consignée (et, en cas d'alignement, son test vert en CI) ». La divergence est acceptée et rien n'est aligné, donc aucun test d'alignement n'est requis.
+- Revue BackReviewer boucle 4 : ses conditions P-T2-1, P-T2-2 et P-T2-3 sont toutes tranchées (U19 à U22), B5 est tenue (passes T2 en CI) et aucun point bloquant ne reste.
+- **Statut : `validé`.**
+
+### 9.4 Points ouverts (non bloquants pour `validé`)
+- **Demande à BackAli (BackTesteur)** : aucun test ne fige la divergence. Tous les tests envoient les crochets encodés, et `extremeInputsNeverFiveHundred` reste sous la limite (`q` de 5 000 octets). À ajouter, sans changement de production, en IT sur Tomcat réel, `GET /api/lists/{id}/cards` et `GET /api/boards/{id}/cards` :
+  1. `cf[1]=b` brut : 400, jamais de 5xx, aucune écriture ;
+  2. ligne de requête au-delà de 8 Kio : 400, jamais de 5xx, et le service répond encore ensuite ;
+  3. le cas U19 (chaîne indécodable) : 400 `{"error":"Paramètre invalide."}`, dont le message n'est affirmé nulle part aujourd'hui.
+
+  Ces tests ne sont pas une condition de `validé`, puisque le critère consigné ne les exige qu'en cas d'alignement. Ils protègent contre une régression vers une 5xx (L5). La divergence elle-même ne peut que se réduire (par `relaxed-query-chars`).
+- **Proposition à FrontPierre** (pas une décision) : `maxlength="100"` sur `#board-search`, ou une troncature à 100 caractères avant l'envoi, comme le serveur. Le mot-clé ne pourrait plus atteindre la limite de Tomcat. La troncature doit compter comme `mb_substr` (points de code), pas en unités UTF-16.

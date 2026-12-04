@@ -452,8 +452,8 @@ Validation : compatibilité [back] — Acceptation : 0 différence
 Étant donné un jeu de cartes couvrant toutes les combinaisons de SC-CARD-023 à 025 (dont `q` avec `%`, `_`, `#12`, e-mail d'un assigné, valeur de champ JSON, accents)
 Quand on appelle `GET /api/lists/{id}/cards` et `GET /api/boards/{id}/cards` avec chaque combinaison sur les deux amonts
 Alors mêmes cartes, même ordre, mêmes `total` et `hasMore`
-Limites : filtres `due` : selon E31 (divergence voulue si b) ; comparaison de texte avec la collation de MariaDB (pas de comparaison Java) ; requêtes paramétrées (aucune injection)
-Validation : compatibilité (oracle), intégration, sécurité (injection) [back] — Acceptation : 0 différence hors E31
+Limites : filtres `due` : selon E31 (divergence voulue si b) ; comparaison de texte avec la collation de MariaDB (pas de comparaison Java) ; requêtes paramétrées (aucune injection) ; requêtes que Tomcat refuse avant l'application : 400 chez board-service, 200 chez Symfony, divergences voulues (`decisions.md`) : chaîne de requête indécodable (U19), crochets non encodés ou ligne de requête de plus de 7,8 Ko environ (U22). Le front encode les crochets.
+Validation : compatibilité (oracle), intégration, sécurité (injection) [back] — Acceptation : 0 différence hors E31, U19 et U22
 
 ### SC-CARD-041 — Nettoyage HTML de la description : parité (critique)
 Étant donné un corpus commun : vecteurs XSS de SC-COMMENT-005, contenus produits par l'éditeur Tiptap (titres, listes de tâches, mentions, couleurs, alignements, images `/uploads/…`), Markdown hérité

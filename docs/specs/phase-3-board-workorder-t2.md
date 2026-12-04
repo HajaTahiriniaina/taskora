@@ -103,6 +103,10 @@ Une entrée par cas, avec sa référence en commentaire. Celles de T1 restent en
 
 **Aucune autre exclusion** sans décision consignée dans `decisions.md`.
 
+Divergences voulues **hors miroir** : le miroir ne les joue pas, elles n'entrent donc pas dans `INTENTIONAL_DIVERGENCES` et la liste ci-dessus reste inchangée. Dans ces cas, Tomcat répond 400 avant l'application, là où Symfony répond 200 :
+- U19 (P-T2-1, m3) : chaîne de requête indécodable ;
+- U22 (P-T2-1, m10, 04/12/2026) : crochets non encodés, ou ligne de requête de plus de 7,8 Ko environ.
+
 `GET /api/boards/{id}/cards?lists=` (vide) : signalé à BackAli le 03/12/2026 (mineur 1 de la revue FrontReviewer). À la lecture du code, Symfony et board-service répondent tous deux `{}` (aucun écart) ; à confirmer par le miroir en CI. Tant que ce n'est pas confirmé, **aucune** entrée n'est ajoutée ici. Détail : [livraison §4](../reviews/2026-12-03-board-t2-livraison-paul.md).
 **Constat du 04/12/2026 ([livraison §8.4](../reviews/2026-12-03-board-t2-livraison-paul.md))** : en CI (run `47169124040`), `CardFilterCompatTest#boardEndpointParity` compare `?lists=` (vide) et `lists` absent sur les deux amonts par égalité de `JsonNode` (passe 1 verte, 0 ignoré), et l'e2e SC-LIST-006 exige `toEqual({})` sur Symfony (C0, C1) et sur board-service (C2). Aucun écart : rien à ajouter ici. Le cas « ids tous étrangers » n'est **pas** comparé par le miroir (board-service seul, taille nulle) : point laissé à BackAli (§4.3, demande 1), sans effet sur cette liste.
 
@@ -305,7 +309,7 @@ Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par Bac
 
 ## 10. Recette BackAli et critères de sortie de T2 (spec §11.1)
 
-**État au 04/12/2026 (Paul, [livraison §8](../reviews/2026-12-03-board-t2-livraison-paul.md))** — points 1 à 5 et 7 : tenus en CI (PR #19 et #18), **sauf SC-CARD-040** (critique, non `validé` : m10 de P-T2-1 à arbitrer, Q4). Le statut `validé` d'une ligne repose sur les tests (CI, revue, intégrité) ; il ne remplace pas les points 6 (mini-répétition de T1 et RB0–RB9), 8 (non-régression complète de la spec §9.4, non revérifiée ici), 9 (portes P4 à P7) et 10, qui restent **ouverts**. La porte P1 est franchie pour la CI ; P2 à P9 sont inchangées.
+**État au 04/12/2026 (Paul, [livraison §8](../reviews/2026-12-03-board-t2-livraison-paul.md))** — points 1 à 5 et 7 : tenus en CI (PR #19 et #18). SC-CARD-040 est `validé` depuis le 04/12/2026 : Q4 tranché, la partie m10 de P-T2-1 est consignée comme divergence voulue (U22, [livraison §9](../reviews/2026-12-03-board-t2-livraison-paul.md)). Le statut `validé` d'une ligne repose sur les tests (CI, revue, intégrité) ; il ne remplace pas les points 6 (mini-répétition de T1 et RB0–RB9), 8 (non-régression complète de la spec §9.4, non revérifiée ici), 9 (portes P4 à P7) et 10, qui restent **ouverts**. La porte P1 est franchie pour la CI ; P2 à P9 sont inchangées.
 1. Scénarios **critiques** de T2 `validé` dans la matrice :
    - existants rejoués : SC-LIST-001, 003, 005, 006, 008 ; SC-CARD-001, 002, 003, 004, 006, 007, 009, 013, 023, 024, 030 ; SC-ARCHIVE-001, 003, 005 ; SC-TRASH-001, 002, 003, 009 ; SC-ACTIVITY-001, 003, 007 ;
    - nouveaux : SC-CARD-032, 033, 038, 040, 041, 042 ;
