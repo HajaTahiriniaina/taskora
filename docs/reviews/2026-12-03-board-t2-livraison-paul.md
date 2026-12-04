@@ -13,7 +13,7 @@
 | Dérogation au §1.1 (`ac469a7`, `frontend/src/**`) | **acceptée** sous le nom D-T2-F1, avec deux conditions (§2) |
 | SC-BOARD-023 en répétition RB (C1 → C2 → C1 → C2) | **joué tel quel** en C1 et en C2 ; branche C0 non jouée en répétition, sa preuve reste la CI (§3) |
 | Écart `lists=` vide | signalé à BackAli : à la lecture du code, il n'y a pas d'écart (les deux répondent `{}`). Confirmation par le miroir en CI demandée (§4) |
-| Matrice | lignes T2 renseignées, **aucune** à `validé` (§5) |
+| Matrice | lignes T2 renseignées, **aucune** à `validé` (§5) ; **mise à jour du 04/12/2026** : 98 lignes T2 et les volets T2 de SC-BOARD-022 et 023 à `validé`, SC-CARD-040 non validé (§8) |
 | Questions pour l'utilisateur | 4 (§6) |
 
 ## 2. Dérogation D-T2-F1 : `ac469a7` modifie `frontend/src/**`
@@ -101,3 +101,45 @@ Précision de spec : SC-CARD-023 (`cards.md`). Selon le comportement existant et
 - Aucune pile Docker lancée, aucun test exécuté par Paul : les statuts reprennent les revues citées.
 - Aucun push ni aucune PR. `board-facts.sql` n'a été ni lu ni lancé.
 - `frontend/`, `.github/` et `docs/ci/` n'ont pas été touchés (travaux en parallèle de FrontPierre et de Manuel).
+
+## 8. Validation après la PR #19 (Paul, 04/12/2026)
+
+Branche `docs/board-t2-valide`, depuis `main` (`dfdb4b1`, fusion de la PR #19). Preuves relues par `gh run view --log` (lecture seule) ; aucune pile lancée, aucun test exécuté par Paul.
+
+### 8.1 Run de la PR #19 : `47169124040`
+- Tête `7f3f55d`. Le commit réellement testé est `03c4529` (fusion de `7f3f55d` dans `1b86f5f`) ; son arbre (`72cf0d4`) est **identique** à celui de `dfdb4b1` sur `main`.
+- `frontend-e2e-board` : C1 (T1 `board`, T2 `symfony`), C2 (T1 et T2 `board`), puis C0 (T1 et T2 `symfony`) dans la même pile. Pour chacune : marqueurs d'amont vérifiés avant les tests (`/api/boards`, `/api/cards/999999`, `/api/notifications`), identity non redémarré, **« 59 passed »**, et le contrôle du job sur le JUnit : « 59 tests @board, 0 ignorés, 59 listés ». Aucun test `flaky` ni en échec. Les 59 comprennent les tests de M2 (`4a47099`) et le durcissement du mineur 1 (`623a40c`). SC-BOARD-023 a tourné en « [C1] », « [C2] » puis « [C0] ».
+- `board-compat` : passe 1, `-Dcompat.t2.enabled=true`, T1 et T2 sur `api:80` : **259 tests, 0 échec, 0 ignoré** (13 classes, dont `T2MirrorCompatibilityTest` 6, présent comme l'exige le garde-fou du job). Passes 2 (T1 et T2 `board:8080`), 3 (retour de T2 seule) et 4 (retour de T1) : `RoutingCompatTest` 4/4 et `ClaimFixedAddressCompatTest` 6/6 chacune, identity non redémarré.
+- `frontend-unit` (dont `card-modal.component.spec.ts` 6/6 et `board.component.spec.ts` 2/2 de M2), `frontend-quality`, `frontend-build`, `frontend-image`, `frontend-e2e-identity` (identity, symfony), `ci-gate` : verts.
+- **Sautés** : `board-service`, `board-security`, `backend`, `identity-*` (aucun fichier de `services/` ni de `backend/` dans la PR).
+
+### 8.2 Preuves back reprises d'un run antérieur, sur du code inchangé
+- Run `47131639537` (PR #18, `ccab50c`) : `board-build` (unitaires 1 588, IT 2 077, 0 échec, 0 ignoré), `board-quality`, `board-image`, `board-security`, `backend-phpunit` (OK, 198 tests), `board-compat` (sans passes T2 à ce moment-là), `ci-gate` : verts.
+- Code inchangé : `git diff ccab50c dfdb4b1 -- services backend docs/contracts` **vide** ; `board-service.yml`, `board-security.yml` et `ci.yml` identiques (la PR #19 ne modifie que `board-compat.yml` et `frontend.yml`). Les 60 classes de test citées dans les lignes back de T2 figurent toutes dans le `board-build` de ce run ou dans la passe 1 du miroir du run `47169124040`.
+- Corroboration : run `47096031378` (PR #17, `ce85b3b`, mêmes `src/` et tests ; seul l'outillage Maven de la PR #18 diffère) vert sur les mêmes jobs ; `board-build` vert sur `main` à `1b86f5f` (run `47142825180`).
+- La CI de `main` sur `dfdb4b1` (run `47273876910`) était en cours : **elle n'est pas une preuve** de cette validation.
+
+### 8.3 Intégrité des tests
+- Back : `git diff 6baa11a..dfdb4b1 -- services/board-service/src/test backend/tests backend/phpunit.dist.xml` = 6 fichiers, **1 088 lignes ajoutées, 0 supprimée** : `b83471d` (test de M1 demandé par BackReviewer, ajout seul, non relu après coup), `a767ec4`, `cf3b0a4` (m2) et `f52a140` (N1), relus dans leurs circuits (`2026-12-02-board-m2-command-mode.md`, `2026-12-02-board-n1-security-logs.md`). Code de production modifié depuis la boucle 4 : m2 et N1 seulement, relus.
+- Front : `git diff a7362c2..dfdb4b1 -- frontend/e2e` = `4a47099` (ajouts) et `623a40c` (une assertion remplacée par une plus stricte, `toEqual({})`) ; relus par FrontReviewer (`b4db831`) ; `playwright.config.ts` inchangé. Le job vérifie lui-même « 0 ignoré » et « exécutés = listés ».
+
+### 8.4 `GET /api/boards/{id}/cards?lists=` vide (suite du §4)
+- **Exercé par `board-compat`** : `CardFilterCompatTest#boardEndpointParity` appelle `sameFiltered(alice, "…/cards?lists=")` et `…/cards` (sans `lists`), qui comparent les deux réponses par égalité de `JsonNode` (après retrait de `dueDate` seulement) : un `[]` d'un côté et un `{}` de l'autre échoueraient. La classe a tourné en passe 1 (4/4, 0 ignoré).
+- La parité seule ne dit pas **lequel** des deux est renvoyé. C'est l'e2e SC-LIST-006 (`623a40c`) qui exige `toEqual({})` : la route est T2, donc servie par Symfony en C0 et C1, par board-service en C2, verte dans les trois.
+- **Non couvert** : « ids tous étrangers » (`?lists=<liste d'un autre tableau>`) n'est vérifié que sur board-service (taille nulle, ce qui ne distingue pas `[]` de `{}`) ; « ids filtrés à vide par `array_intersect` » n'est pas joué tel quel (`lists=0,<id>,abc,99999999` garde un id valide). La demande 1 du §4.3 à BackAli reste ouverte pour ces deux chemins.
+- Conclusion : aucun écart constaté ; rien à ajouter au §1.4 ni à `INTENTIONAL_DIVERGENCES`.
+
+### 8.5 Règle de statut rectifiée
+La matrice du 03/12 subordonnait `validé` à RB0–RB9. Je rectifie : `validé` reste défini par les tests (vert en CI sur le code livré, revue sans bloquant, intégrité prouvée, validation Paul), comme pour T1 et comme dans les règles de validation finale. RB0–RB9 et la mini-répétition de T1 restent **exigées** pour la sortie de T2 (§10, point 6) et pour la bascule (porte P8) : aucune garde de bascule n'est levée. Si l'utilisateur préfère l'ancienne règle, il suffit de remettre ces lignes à « vert (CI) » jusqu'à RB9.
+
+### 8.6 Décisions
+| Élément | Statut | Raison |
+|---|---|---|
+| 64 lignes back T2 (hors SC-CARD-040) | `validé` | §8.1 à 8.3 |
+| 34 lignes front T2 | `validé` | §8.1, §8.3 ; condition (2) de D-T2-F1 remplie pour SC-ARCHIVE-005 et SC-CARD-028 (tests de M2 verts en CI) |
+| Volets T2 de SC-BOARD-022 (back et e2e) | `validé` | passes 1 à 4 et e2e verts en CI |
+| SC-BOARD-023 | `validé`, **n'est plus partiel** | `CrossWritesCompatTest` 5/5 en passe 1 ; e2e C1 → C2 → C0 vert en CI (ordre de travail §8, point 5) ; RB3 → RB5 → RB7 de T2 restent exigés pour P8 |
+| SC-CARD-040 (critique, back) | `vert` en CI, **non validé** | la partie m10 de P-T2-1 (crochets non encodés, ligne de requête de plus de 7,8 Ko) n'est pas arbitrée (Q4) : la parité exacte des filtres n'est pas établie pour ces entrées |
+| Sortie de T2 (§10) | **non atteinte** | SC-CARD-040 ; points 6, 8, 9, 10 ouverts ; P2 à P9 inchangées |
+
+Hors périmètre, à reprendre : les lignes e2e `@board` de T1 (SC-BOARD-001 à 034) ont tourné en CI dans le même run, mais leur statut n'a pas été réexaminé ici (dont SC-BOARD-019, partiel « e2e seul »).

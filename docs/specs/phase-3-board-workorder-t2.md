@@ -104,6 +104,7 @@ Une entrée par cas, avec sa référence en commentaire. Celles de T1 restent en
 **Aucune autre exclusion** sans décision consignée dans `decisions.md`.
 
 `GET /api/boards/{id}/cards?lists=` (vide) : signalé à BackAli le 03/12/2026 (mineur 1 de la revue FrontReviewer). À la lecture du code, Symfony et board-service répondent tous deux `{}` (aucun écart) ; à confirmer par le miroir en CI. Tant que ce n'est pas confirmé, **aucune** entrée n'est ajoutée ici. Détail : [livraison §4](../reviews/2026-12-03-board-t2-livraison-paul.md).
+**Constat du 04/12/2026 ([livraison §8.4](../reviews/2026-12-03-board-t2-livraison-paul.md))** : en CI (run `47169124040`), `CardFilterCompatTest#boardEndpointParity` compare `?lists=` (vide) et `lists` absent sur les deux amonts par égalité de `JsonNode` (passe 1 verte, 0 ignoré), et l'e2e SC-LIST-006 exige `toEqual({})` sur Symfony (C0, C1) et sur board-service (C2). Aucun écart : rien à ajouter ici. Le cas « ids tous étrangers » n'est **pas** comparé par le miroir (board-service seul, taille nulle) : point laissé à BackAli (§4.3, demande 1), sans effet sur cette liste.
 
 ## 2. Étape 0 — BackAli (avant l'étape 1)
 1. **Contrat T2** dans `docs/contracts/openapi/board-service.yaml` :
@@ -262,6 +263,7 @@ S'y ajoutent les importants qui ont un volet [front] (SC-LIST-002, 009 ; SC-CARD
 
    HYPOTHÈSE : les étapes 1 à 3 s'enchaînent dans une seule stack, en commutant la configuration entre elles (pas une stack par configuration). Si la CI ne le permet pas, FrontPierre propose avec Manuel une variante en trois jobs, avec des données préparées par l'API.
 5. Acceptation : verts sur C0, C1 et C2, en local **et en CI**. La ligne e2e de SC-BOARD-023 passe alors à `validé`, et le scénario n'est plus partiel.
+   **Atteint le 04/12/2026** : C1, C2 puis C0 verts en CI (PR #19, run `47169124040`, 59/59 par configuration, 0 ignoré). SC-BOARD-023 `validé`, plus partiel ([livraison §8](../reviews/2026-12-03-board-t2-livraison-paul.md)).
 
 ## 9. Répétitions (stack neuve `-p taskora-rehearsal`, mécanisme de rechargement du lot N2)
 Procédure : board-migration.md §7, adaptée à T2 par BackAli. Données synthétiques via l'API, jamais `taskora` ni `taskora-e2e`. Compte rendu chiffré `docs/reviews/<date>-board-t2-rollback-rehearsal.md` (BackAli, Manuel).
@@ -302,6 +304,8 @@ Procédure : board-migration.md §7, adaptée à T2 par BackAli. Données synth�
 Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par BackAli, puis remontée à l'utilisateur. Revenir sur U9-a pour T2 (gel court des écritures pendant la commutation) est une décision de l'utilisateur.
 
 ## 10. Recette BackAli et critères de sortie de T2 (spec §11.1)
+
+**État au 04/12/2026 (Paul, [livraison §8](../reviews/2026-12-03-board-t2-livraison-paul.md))** — points 1 à 5 et 7 : tenus en CI (PR #19 et #18), **sauf SC-CARD-040** (critique, non `validé` : m10 de P-T2-1 à arbitrer, Q4). Le statut `validé` d'une ligne repose sur les tests (CI, revue, intégrité) ; il ne remplace pas les points 6 (mini-répétition de T1 et RB0–RB9), 8 (non-régression complète de la spec §9.4, non revérifiée ici), 9 (portes P4 à P7) et 10, qui restent **ouverts**. La porte P1 est franchie pour la CI ; P2 à P9 sont inchangées.
 1. Scénarios **critiques** de T2 `validé` dans la matrice :
    - existants rejoués : SC-LIST-001, 003, 005, 006, 008 ; SC-CARD-001, 002, 003, 004, 006, 007, 009, 013, 023, 024, 030 ; SC-ARCHIVE-001, 003, 005 ; SC-TRASH-001, 002, 003, 009 ; SC-ACTIVITY-001, 003, 007 ;
    - nouveaux : SC-CARD-032, 033, 038, 040, 041, 042 ;
