@@ -162,10 +162,41 @@ L'utilisateur accepte la partie m10 de P-T2-1 comme divergence voulue (`decision
 - **Statut : `validé`.**
 
 ### 9.4 Points ouverts (non bloquants pour `validé`)
-- **Demande à BackAli (BackTesteur)** : aucun test ne fige la divergence. Tous les tests envoient les crochets encodés, et `extremeInputsNeverFiveHundred` reste sous la limite (`q` de 5 000 octets). À ajouter, sans changement de production, en IT sur Tomcat réel, `GET /api/lists/{id}/cards` et `GET /api/boards/{id}/cards` :
+- **Demande à BackAli (BackTesteur)** — **faite (04/12/2026, voir §9.5)** : les trois cas ci-dessous sont figés par `services/board-service/src/test/java/com/taskora/board/security/TomcatQueryDivergenceIT` (24 cas sur les deux routes), revue ACCEPTÉE (`docs/reviews/2026-12-04-board-ecarts-tomcat.md`), vert en CI (run `47330894857`). Texte d'origine : aucun test ne fige la divergence. Tous les tests envoient les crochets encodés, et `extremeInputsNeverFiveHundred` reste sous la limite (`q` de 5 000 octets). À ajouter, sans changement de production, en IT sur Tomcat réel, `GET /api/lists/{id}/cards` et `GET /api/boards/{id}/cards` :
   1. `cf[1]=b` brut : 400, jamais de 5xx, aucune écriture ;
   2. ligne de requête au-delà de 8 Kio : 400, jamais de 5xx, et le service répond encore ensuite ;
   3. le cas U19 (chaîne indécodable) : 400 `{"error":"Paramètre invalide."}`, dont le message n'est affirmé nulle part aujourd'hui.
 
   Ces tests ne sont pas une condition de `validé`, puisque le critère consigné ne les exige qu'en cas d'alignement. Ils protègent contre une régression vers une 5xx (L5). La divergence elle-même ne peut que se réduire (par `relaxed-query-chars`).
-- **Proposition à FrontPierre** (pas une décision) : `maxlength="100"` sur `#board-search`, ou une troncature à 100 caractères avant l'envoi, comme le serveur. Le mot-clé ne pourrait plus atteindre la limite de Tomcat. La troncature doit compter comme `mb_substr` (points de code), pas en unités UTF-16.
+- **Proposition à FrontPierre** (pas une décision) — **faite (04/12/2026, voir §9.5)** sous la forme d'une troncature avant envoi (`frontend/src/app/core/search-keyword.ts`, 101 points de code au plus), sans `maxlength`. Texte d'origine : `maxlength="100"` sur `#board-search`, ou une troncature à 100 caractères avant l'envoi, comme le serveur. Le mot-clé ne pourrait plus atteindre la limite de Tomcat. La troncature doit compter comme `mb_substr` (points de code), pas en unités UTF-16.
+
+### 9.5 Suite du §9.4 (Paul, 04/12/2026)
+
+PR #21 fusionnée dans `main` en `75f186c` (`git diff 545dc1e 75f186c` vide : même arbre que la tête de la PR). Revues : [front](2026-12-04-frontend-recherche-100.md) (boucle 2 ACCEPTÉE, aucun point bloquant ni majeur) et [back](2026-12-04-board-ecarts-tomcat.md) (ACCEPTÉE, aucun point bloquant).
+
+**Preuves CI** relues par `gh` (lecture seule), run `47330894857` (événement `pull_request`, tête `545dc1e`, conclusion `success`) : 22 contrôles réussis, 4 sautés.
+- `board-service / board-build (verify)` : `Running com.taskora.board.security.TomcatQueryDivergenceIT`, puis `Tests run: 24, Failures: 0, Errors: 0, Skipped: 0` pour cette classe ; totaux : unitaires 1 588 et IT 2 101, 0 échec, 0 ignoré (2 077 IT au run `47131639537`, plus ces 24).
+- `frontend / frontend-unit (ng test, Vitest)` : `search-keyword.spec.ts` 18 tests, `api.service.spec.ts` 20 tests (10 × 2 endpoints), total `Tests 84 passed (84)` sur 11 fichiers, aucun ignoré. Ces nombres correspondent au décompte des `it` dans les fichiers.
+- `frontend / frontend-e2e-board (C1, C2, C0)` : `59 passed` à chacun des trois passages, dont `board-card-filters.spec.ts:82` (SC-CARD-023, mot-clé de 100 caractères), vert après la troncature du front. Les revues front avaient laissé cet e2e à jouer en CI : c'est fait.
+- **Jobs sautés** : `backend` (PHPUnit Symfony), `identity-compat`, `identity-security` et `board-security` (OWASP Dependency-Check de board-service). Ils dépendent des filtres de chemins du job `changes` de `ci.yml`. La PR ne touche ni `backend/`, ni identity-service, ni aucun `pom.xml`. Le saut de `board-security` est donc attendu : ce job n'exécute pas `TomcatQueryDivergenceIT`, qui tourne dans `board-build`.
+
+**Intégrité des tests** : `git diff f62d5b4 75f186c -- 'frontend/**/*.spec.ts' frontend/e2e` et `git diff 6ec9afa 75f186c -- 'services/**/src/test/**'` sont vides. Depuis `dfdb4b1`, les seuls changements de tests sont quatre fichiers **ajoutés** (`search-keyword.spec.ts`, `api.service.spec.ts`, `TomcatQueryDivergenceIT.java`, `RawHttp.java`), soit 708 lignes, sans aucune suppression.
+
+**Traçabilité** : SC-CARD-023 reçoit une ligne unitaire front (`validé`). Dans la ligne SC-CARD-040, la mention « aucun test ne fige encore ces deux divergences » est remplacée par les quatre méthodes de `TomcatQueryDivergenceIT`. Les statuts déjà `validé` ne changent pas.
+
+**Commande de rejeu ciblé (correction)**. Pour lancer `TomcatQueryDivergenceIT` seule, depuis `services/`, la commande de l'ordre de travail (reprise avec une ellipse dans la revue back, §2) doit inclure `-Dfailsafe.failIfNoSpecifiedTests=false`. Avec `-am`, le POM parent `taskora-services` est construit lui aussi, et failsafe y est lié par l'exécution déclarée dans `services/pom.xml`. Ce POM n'a aucun test, et failsafe 3.6.1 échoue alors avec `No tests matching pattern "TomcatQueryDivergenceIT" were executed!`. Vérifié en local sur le POM parent seul (`-N`, `-Denforcer.skip=true` faute de JDK 25 local) : échec sans l'option, succès avec. `-Dtest=NONE` exige de même `-Dsurefire.failIfNoSpecifiedTests=false` dans board-service, qui a des tests unitaires. Le profil `compat` ne pose que la propriété surefire. Commande corrigée :
+
+```
+./mvnw -B -ntp -pl board-service -am clean verify \
+  -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dit.test=TomcatQueryDivergenceIT -Dfailsafe.failIfNoSpecifiedTests=false \
+  -Djacoco.skip=true
+```
+
+Le nom `failsafe.failIfNoSpecifiedTests` est celui de failsafe 3.6.1 (`it.failIfNoSpecifiedTests` y est déprécié). La commande complète n'a pas été rejouée ici, faute de JDK 25 et de Docker dans cette session ; le CI de la classe reste la preuve.
+
+**Points ouverts (consignés, non tranchés)** :
+1. **Recherche dans les archives sans limite** (revue front, §8). Le champ « Rechercher dans les archives » (`frontend/src/app/pages/board/board-settings.component.ts`, `ApiService.archivedCards`) envoie un `q` non borné, en dehors de `filterParams`. Symfony (`BoardController.php`) et board-service (`ArchiveSearch.java`) le trimment **sans le tronquer**. Une troncature côté front changerait donc les résultats. Sans borne, un texte très long dépasse la limite de Tomcat (400 sur board-service, 200 sur Symfony, U22). C'est un choix de produit : **question à l'utilisateur**, ni décision ni demande de code à ce stade.
+2. **`clear()` du panneau Filtre** (revue front, §8, défaut antérieur à la PR #21). `clear()` (`frontend/src/app/pages/board/filter-panel.component.ts:116-120`) n'annule pas `keywordTimer`. Un « effacer » dans les 300 ms qui suivent une frappe peut réappliquer le mot-clé. Signalé à FrontPierre pour qualification (scénario et test à écrire avant tout correctif), sans décision ici.
+
+**Non prouvé** : aucune CI sur `main` après la fusion (`gh run list --commit 75f186c` est vide) ; la preuve repose sur la tête `545dc1e`, de même arbre. Symfony et Tomcat réels n'ont pas reçu le `q` tronqué par le front, hors e2e (l'équivalence a été contrôlée par des scripts PHP/Java, revue front §3.2 et B2.3). RB0–RB9 et la bascule restent hors du périmètre de cette validation.
