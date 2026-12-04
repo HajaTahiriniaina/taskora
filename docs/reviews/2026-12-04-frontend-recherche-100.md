@@ -119,3 +119,78 @@ Une borne à 100 exactement est incompatible avec l'équivalence stricte quand l
 | sans trim PHP | 7 |
 
 Les tests ne passent pas trivialement. L'oracle `serverSide` est écrit indépendamment du code de production.
+
+---
+
+## Boucle 2 — contre-revue (04/12/2026)
+
+- Auteur : FrontReviewer
+- Commits revus, depuis `90be3d2` : `f62d5b4` (tests de référence, FrontTesteur), `d0eb77d` (code, FrontCodeur)
+- Fichiers touchés : `search-keyword.ts`, `search-keyword.spec.ts`, `api.service.spec.ts`. Aucun autre.
+
+### B2.1 Verdict
+
+**ACCEPTÉ.** M1, m1 et m2 sont levés. Aucun point bloquant ni majeur. Reste m3 (traçabilité, Paul).
+
+### B2.2 Suivi des points de la boucle 1
+
+| Point | État | Constat |
+|---|---|---|
+| M1 — valeur non bornée sur une longue course de blancs | **levé** | Les 100 premiers points de code, puis, si le 100e est un blanc PHP, le premier non-blanc qui suit : 101 points de code au plus (`search-keyword.ts:19-26`). `'a'.repeat(99) + ' '.repeat(8000) + 'b'` envoie `'a'.repeat(99) + ' b'` |
+| m1 — JSDoc imprécise | **levé** | La référence est `q.trim()`, la borne de 101 et sa raison sont écrites |
+| m2 — numéros de ligne dans la JSDoc | **levé** | Remplacés par `BoardController::filters`, `CardFilter.parse`, `PhpString.trim` et `PhpString.truncate` |
+| m3 — ligne SC-CARD-023 de `traceability.md` | **ouvert** (Paul) | `search-keyword.spec.ts` et `api.service.spec.ts` n'y sont toujours pas cités |
+
+Les deux points du §8 (recherche dans les archives non bornée, `clear()` qui n'annule pas `keywordTimer`) sont hors périmètre et inchangés.
+
+### B2.3 Équivalence serveur, rejouée
+
+Raisonnement, avec `u = phpTrim(x.trim())` de plus de 100 points de code : si `u[99]` n'est pas un blanc PHP, le front envoie `u[0..99]`, qui commence et finit par un non-blanc ; sinon il envoie `u[0..99]` suivi de `u[k]`, non-blanc. Dans les deux cas le serveur ne retrime rien et garde `u[0..99]`, soit `S(x.trim())`.
+
+Contrôle différentiel avec un nouveau script indépendant des tests : 69 221 entrées (générées, courses de plusieurs milliers de blancs, et toutes les suites de 1 à 5 caractères parmi `a`, espace, NUL, NBSP, `\f`, `\x0B`, emoji après 97 `a`, avec et sans suffixe). `serverKeyword` transpilé depuis la source, `encodeURIComponent`, puis `parse_str` + `mb_substr(trim())` en PHP, et `URLDecoder` + le `PhpString.java` réel de board-service compilé tel quel.
+
+| Moteur | `S(serverKeyword(x))` différent de `S(x.trim())` |
+|---|---|
+| PHP 8.4.13 | 0 |
+| PHP 8.2.29 | 0 |
+| Java 25.0.2 | 0 |
+
+Les trois sorties sont identiques octet pour octet. Borne mesurée : 101 points de code au maximum (atteinte 20 370 fois), valeur encodée d'au plus 1 203 caractères sur ce jeu (maximum théorique 1 212). Aucun substitut isolé produit. Même limite qu'en boucle 1 : ni Symfony ni Tomcat réels n'ont été sollicités.
+
+### B2.4 Résultat des outils
+
+Exécutions locales, Node 24.23.0.
+
+| Contrôle | Résultat |
+|---|---|
+| `ng lint` | 0 erreur, 761 avertissements (plafond 761). `api.service.ts` : 44 ; `search-keyword.ts` et les deux specs : 0 |
+| `prettier --check .` | conforme |
+| `tsc --noEmit` (`tsconfig.app.json`, `tsconfig.spec.json`) | 0 erreur (2 sur 2) |
+| `ng test --watch=false` | 11 fichiers, 84 tests verts |
+| `ng build` (copie hors dépôt) | réussi, aucun avertissement de budget ; lot initial 438,31 kB (111,65 kB transférés) |
+| `npm audit --omit=dev` | 0 vulnérabilité |
+| e2e Playwright | **non lancés** (ordre de revue). `board-card-filters.spec.ts` reste à jouer en CI |
+
+### B2.5 Intégrité des tests
+
+- `git diff f62d5b4 HEAD -- 'frontend/**/*.spec.ts' 'frontend/e2e/**'` : vide.
+- Aucun `skip`, `only`, `xit`, `fixme`, `todo` ni `eslint-disable` ajouté depuis `be8d8f9`.
+- `git diff be8d8f9 f62d5b4` sur les tests : **aucun affaiblissement**.
+
+| Changement | Appréciation |
+|---|---|
+| `expectedSent` : 100 premiers + `cp[k]` au lieu de `cp[0..k]` | dû à la nouvelle règle |
+| 4 entrées manuelles à longues courses de blancs | renforcement |
+| Test « course de blancs sur la frontière » : seul le 100e blanc gardé ; 6 courses au lieu d'une | attendu changé par la règle ; couverture élargie |
+| 3 tests ajoutés (8000 espaces, course mixte avant emoji, blancs après un 100e non blanc) | renforcement |
+| Propriété de borne : `<= 101` pour toute entrée ; 101 si et seulement si le 100e est un blanc PHP ; garde-fou `omitted > 3` | renforcement. L'ancienne assertion « blancs intermédiaires puis un non-blanc » est remplacée par « 100e blanc, 101e non blanc » |
+| `api.service.spec.ts` : 2 tests ajoutés, joués sur les deux endpoints (URL de moins de 200 caractères) | ajouts seuls |
+| Propriété d'équivalence serveur, oracle `serverSide`, autres tests | inchangés |
+
+Pertinence, rejouée sur une copie hors dépôt :
+
+| Variante de `search-keyword.ts` | Tests rouges sur 84 |
+|---|---|
+| code de la boucle 1 (arbre de `f62d5b4`) | 8 |
+| ajout de `codePoints[k]` même si le 100e n'est pas un blanc | 15 |
+| coupe sèche à 100 | 12 |
