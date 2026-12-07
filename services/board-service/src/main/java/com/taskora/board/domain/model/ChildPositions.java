@@ -20,9 +20,7 @@ public final class ChildPositions {
 
   /** Ordre de lecture : position, puis id. */
   public static final Comparator<Positioned> ORDER =
-      (a, b) -> {
-        throw new UnsupportedOperationException("BackCodeur");
-      };
+      Comparator.comparingInt(Positioned::position).thenComparingInt(Positioned::id);
 
   private ChildPositions() {}
 
@@ -33,6 +31,6 @@ public final class ChildPositions {
    * @return {@code max + 1}, ou 0
    */
   public static int next(OptionalInt currentMax) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return currentMax.isPresent() ? currentMax.getAsInt() + 1 : 0;
   }
 }

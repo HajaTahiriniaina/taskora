@@ -113,7 +113,9 @@ public interface CardEditorPort {
 
   /**
    * Étiquettes d'un tableau parmi des identifiants demandés ({@code (int)} de PHP) ; celles d'un
-   * autre tableau et les identifiants inconnus sont ignorés.
+   * autre tableau et les identifiants inconnus sont ignorés. Lecture partagée verrouillante ({@code
+   * LOCK IN SHARE MODE}, après le verrou de la carte) : une suppression concurrente de l'étiquette
+   * attend la fin de la transaction (B-ADR-15 point 4, SC-CARD-045).
    *
    * @param board tableau de la carte
    * @param ids identifiants demandés, dans l'ordre de la requête (doublons permis)

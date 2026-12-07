@@ -15,6 +15,7 @@ import com.taskora.board.application.port.out.RequestBodyParser;
 import com.taskora.board.application.port.out.RichTextSanitizerPort;
 import com.taskora.board.application.port.out.ThumbnailPort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
+import com.taskora.board.application.port.out.UnitOfWorkPort.ExtraRetry;
 import com.taskora.board.application.port.out.UserDirectoryPort;
 import com.taskora.board.domain.event.NotificationRequested;
 import com.taskora.board.domain.event.NotificationTexts;
@@ -109,8 +110,12 @@ public class UpdateCardService implements UpdateCardUseCase {
     Set<Integer> thumbnailRequested = new HashSet<>();
     for (int pass = 1; ; pass++) {
       boolean force = pass == MAX_PASSES;
+      // 1452 rejouable (B-ADR-15 point 4) : étiquette supprimée par Symfony entre la lecture et
+      // l'insertion dans card_label ; au rejeu, l'étiquette disparue est ignorée.
       Pass result =
-          unitOfWork.inTransaction(() -> run(caller, card, rawBody, thumbnailRequested, force));
+          unitOfWork.inTransaction(
+              Set.of(ExtraRetry.FOREIGN_KEY),
+              () -> run(caller, card, rawBody, thumbnailRequested, force));
       switch (result) {
         case Done done -> {
           return done.detail();

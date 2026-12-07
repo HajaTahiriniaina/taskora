@@ -125,7 +125,10 @@ public class JdbcCardEditor implements CardEditorPort {
   @Override
   public List<LabelSnapshot> labelsOfBoard(BoardId board, List<Long> ids) {
     Map<Long, LabelSnapshot> found = new HashMap<>();
-    jdbc.sql("SELECT id, name, color FROM label WHERE board_id = :board AND id IN (:ids)")
+    // LOCK IN SHARE MODE (B-ADR-15 point 4) : sérialise contre la suppression de l'étiquette.
+    jdbc.sql(
+            "SELECT id, name, color FROM label WHERE board_id = :board AND id IN (:ids)"
+                + " ORDER BY id LOCK IN SHARE MODE")
         .param("board", board.value())
         .param("ids", ids)
         .query((rs, n) -> label(rs))

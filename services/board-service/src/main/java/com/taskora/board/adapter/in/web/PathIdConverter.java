@@ -3,6 +3,9 @@ package com.taskora.board.adapter.in.web;
 import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
+import com.taskora.board.domain.model.ChecklistItemId;
+import com.taskora.board.domain.model.CustomFieldId;
+import com.taskora.board.domain.model.LabelId;
 import com.taskora.board.domain.model.ListId;
 import java.util.regex.Pattern;
 
@@ -61,5 +64,38 @@ public final class PathIdConverter {
    */
   public static BoardId board(String segment) {
     return new BoardId(parse(segment));
+  }
+
+  /**
+   * Identifiant d'étiquette d'un segment de chemin.
+   *
+   * @param segment segment brut
+   * @return étiquette
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException segment refusé
+   */
+  public static LabelId label(String segment) {
+    return new LabelId(parse(segment));
+  }
+
+  /**
+   * Identifiant de champ personnalisé d'un segment de chemin.
+   *
+   * @param segment segment brut
+   * @return champ
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException segment refusé
+   */
+  public static CustomFieldId customField(String segment) {
+    return new CustomFieldId(parse(segment));
+  }
+
+  /**
+   * Identifiant d'élément de checklist d'un segment de chemin.
+   *
+   * @param segment segment brut
+   * @return élément
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException segment refusé
+   */
+  public static ChecklistItemId checklistItem(String segment) {
+    return new ChecklistItemId(parse(segment));
   }
 }

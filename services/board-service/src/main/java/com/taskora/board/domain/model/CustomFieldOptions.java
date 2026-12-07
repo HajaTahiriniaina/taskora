@@ -1,6 +1,11 @@
 package com.taskora.board.domain.model;
 
+import com.taskora.board.domain.exception.DomainMessages;
+import com.taskora.board.domain.exception.ValidationException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -19,7 +24,33 @@ public final class CustomFieldOptions {
    */
   public record Option(String id, String label, String color) {}
 
-  private CustomFieldOptions() {}
+  /** Message 400 : élément d'options qui n'est pas un objet JSON (H3). */
+  public static final String OPTION_NOT_OBJECT = "Chaque option doit être un objet.";
+
+  /** Couleur d'une option sans {@code color} ({@code cleanOptions}). */
+  public static final String DEFAULT_COLOR = "#94a3b8";
+
+  /** Longueur maximale d'un libellé, en points de code. */
+  public static final int LABEL_MAX = 60;
+
+  private static final String FIELD = "options";
+  private static final List<String> STRING_KEYS = List.of("id", "label", "color");
+
+  private final List<Option> options;
+
+  private CustomFieldOptions(List<Option> options) {
+    this.options = List.copyOf(options);
+  }
+
+  /**
+   * Options déjà nettoyées (lecture de {@code custom_field.options}).
+   *
+   * @param options options, dans l'ordre
+   * @return valeur
+   */
+  public static CustomFieldOptions of(List<Option> options) {
+    return new CustomFieldOptions(options);
+  }
 
   /**
    * Analyse et nettoie la valeur JSON de {@code options}. {@code null} → aucune option. Non-tableau
@@ -37,7 +68,41 @@ public final class CustomFieldOptions {
    * @throws com.taskora.board.domain.exception.ValidationException entrée invalide
    */
   public static CustomFieldOptions clean(@Nullable Object raw, Supplier<String> idGenerator) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (raw == null) {
+      return new CustomFieldOptions(List.of());
+    }
+    if (!(raw instanceof List<?> items)) {
+      throw new ValidationException(DomainMessages.notArray(FIELD));
+    }
+    List<Map<?, ?>> objects = new ArrayList<>();
+    for (Object item : items) {
+      if (!(item instanceof Map<?, ?> option)) {
+        throw new ValidationException(OPTION_NOT_OBJECT);
+      }
+      for (String key : STRING_KEYS) {
+        Object value = option.get(key);
+        if (value != null && !(value instanceof String)) {
+          throw new ValidationException(DomainMessages.notString(FIELD + "." + key));
+        }
+      }
+      objects.add(option);
+    }
+    List<Option> out = new ArrayList<>();
+    for (Map<?, ?> option : objects) {
+      String label = PhpString.trim(text(option, "label", ""));
+      if (label.isEmpty()) {
+        continue;
+      }
+      String id = option.get("id") instanceof String s ? s : idGenerator.get();
+      out.add(
+          new Option(
+              id, PhpString.truncate(label, LABEL_MAX), text(option, "color", DEFAULT_COLOR)));
+    }
+    return new CustomFieldOptions(out);
+  }
+
+  private static String text(Map<?, ?> option, String key, String fallback) {
+    return option.get(key) instanceof String s ? s : fallback;
   }
 
   /**
@@ -46,7 +111,7 @@ public final class CustomFieldOptions {
    * @return options
    */
   public List<Option> options() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return options;
   }
 
   /**
@@ -56,6 +121,14 @@ public final class CustomFieldOptions {
    * @return texte JSON
    */
   public String toJson() {
-    throw new UnsupportedOperationException("BackCodeur");
+    List<Map<String, @Nullable Object>> out = new ArrayList<>();
+    for (Option option : options) {
+      Map<String, @Nullable Object> map = new LinkedHashMap<>();
+      map.put("id", option.id());
+      map.put("label", option.label());
+      map.put("color", option.color());
+      out.add(map);
+    }
+    return PhpJsonEncoder.encode(out);
   }
 }

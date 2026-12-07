@@ -1,7 +1,9 @@
 package com.taskora.board.adapter.out.persistence;
 
 import com.taskora.board.application.port.out.UnitOfWorkPort;
+import com.taskora.board.application.port.out.UnitOfWorkPort.ExtraRetry;
 import java.sql.SQLException;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -27,7 +29,12 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
   static final int MARIADB_LOCK_WAIT_TIMEOUT = 1205;
   static final int MARIADB_RECORD_CHANGED = 1020;
   static final int MARIADB_DUPLICATE_ENTRY = 1062;
+  static final int MARIADB_FOREIGN_KEY = 1452;
   static final String CARD_NUMBER_INDEX = "uniq_card_board_number";
+
+  /** Contrainte unique {@code (card_id, field_id)} de {@code custom_field_value} (Doctrine). */
+  static final String CUSTOM_VALUE_INDEX = "UNIQ_EC7B054ACC9A20443707B0";
+
   private static final Logger LOG = LoggerFactory.getLogger(JdbcUnitOfWork.class);
 
   private final TransactionTemplate template;
@@ -47,11 +54,16 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
 
   @Override
   public <T> T inTransaction(Supplier<T> work) {
+    return inTransaction(Set.of(), work);
+  }
+
+  @Override
+  public <T> T inTransaction(Set<ExtraRetry> extra, Supplier<T> work) {
     for (int attempt = 1; ; attempt++) {
       try {
         return template.execute(status -> work.get());
       } catch (DataAccessException e) {
-        if (!isLockConflict(e)) {
+        if (!isLockConflict(e) && !isExtraRetry(e, extra)) {
           // Cause SQL journalisée ici (le gestionnaire HTTP n'écrit que la classe, sans message).
           LOG.warn("Transaction annulée (non rejouable) : {}", sqlCause(e));
           throw e;
@@ -107,6 +119,35 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
               || "40001".equals(sql.getSQLState())
               || isCardNumberCollision(sql))) {
         return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Erreur rejouable déclarée par le cas d'utilisation (B-ADR-15 point 4) : 1062 sur la contrainte
+   * unique de {@code custom_field_value}, 1452 (clé étrangère).
+   *
+   * @param failure exception
+   * @param extra erreurs déclarées
+   * @return vrai si la transaction peut être rejouée
+   */
+  static boolean isExtraRetry(Throwable failure, Set<ExtraRetry> extra) {
+    if (extra.isEmpty()) {
+      return false;
+    }
+    for (Throwable t = failure; t != null; t = t.getCause()) {
+      if (t instanceof SQLException sql) {
+        String message = sql.getMessage();
+        if (extra.contains(ExtraRetry.FOREIGN_KEY) && sql.getErrorCode() == MARIADB_FOREIGN_KEY) {
+          return true;
+        }
+        if (extra.contains(ExtraRetry.CUSTOM_VALUE_DUPLICATE)
+            && sql.getErrorCode() == MARIADB_DUPLICATE_ENTRY
+            && message != null
+            && message.contains(CUSTOM_VALUE_INDEX)) {
+          return true;
+        }
       }
     }
     return false;

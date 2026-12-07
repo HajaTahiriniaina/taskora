@@ -41,7 +41,7 @@ public enum CustomFieldType {
    * @return type, ou vide s'il est invalide
    */
   public static Optional<CustomFieldType> fromJson(@Nullable Object raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return raw instanceof String code ? fromCode(code) : Optional.empty();
   }
 
   /**
@@ -51,6 +51,11 @@ public enum CustomFieldType {
    * @return type, ou vide pour un code inconnu
    */
   public static Optional<CustomFieldType> fromCode(String code) {
-    throw new UnsupportedOperationException("BackCodeur");
+    for (CustomFieldType type : values()) {
+      if (type.code.equals(code)) {
+        return Optional.of(type);
+      }
+    }
+    return Optional.empty();
   }
 }

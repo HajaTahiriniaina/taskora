@@ -3,6 +3,9 @@ package com.taskora.board.adapter.out.persistence;
 import com.taskora.board.application.port.out.ChildAccessQueryPort;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
+import com.taskora.board.domain.model.ChecklistItemId;
+import com.taskora.board.domain.model.CustomFieldId;
+import com.taskora.board.domain.model.LabelId;
 import com.taskora.board.domain.model.ListId;
 import com.taskora.board.domain.model.Role;
 import com.taskora.board.domain.model.UserId;
@@ -41,6 +44,28 @@ public class JdbcChildAccessQuery implements ChildAccessQueryPort {
           + MEMBERSHIP
           + " WHERE l.id = ?";
 
+  /** Enfant rattaché directement au tableau (étiquette, champ) : seule la corbeille du tableau. */
+  private static final String BOARD_CHILD_FLAGS =
+      "SELECT x.board_id, FALSE AS trashed, FALSE AS archived, FALSE AS list_trashed,"
+          + " FALSE AS list_archived, b.deleted_at IS NOT NULL AS board_trashed, m.role FROM ";
+
+  private static final String BOARD_CHILD_JOIN =
+      " x JOIN board b ON b.id = x.board_id" + MEMBERSHIP + " WHERE x.id = ?";
+
+  private static final String LABEL_SQL = BOARD_CHILD_FLAGS + "label" + BOARD_CHILD_JOIN;
+
+  private static final String FIELD_SQL = BOARD_CHILD_FLAGS + "custom_field" + BOARD_CHILD_JOIN;
+
+  /** Élément de checklist : indicateurs de sa carte, de sa liste et de son tableau. */
+  private static final String ITEM_SQL =
+      "SELECT c.board_id, c.deleted_at IS NOT NULL AS trashed,"
+          + " c.archived_at IS NOT NULL AS archived,"
+          + PARENT_FLAGS
+          + " FROM checklist_item i JOIN card c ON c.id = i.card_id"
+          + " JOIN board_list l ON l.id = c.list_id JOIN board b ON b.id = c.board_id"
+          + MEMBERSHIP
+          + " WHERE i.id = ?";
+
   private final JdbcClient jdbc;
 
   public JdbcChildAccessQuery(JdbcClient jdbc) {
@@ -55,6 +80,21 @@ public class JdbcChildAccessQuery implements ChildAccessQueryPort {
   @Override
   public ChildAccessView list(ListId list, UserId caller) {
     return load(LIST_SQL, list.value(), caller);
+  }
+
+  @Override
+  public ChildAccessView label(LabelId label, UserId caller) {
+    return load(LABEL_SQL, label.value(), caller);
+  }
+
+  @Override
+  public ChildAccessView customField(CustomFieldId field, UserId caller) {
+    return load(FIELD_SQL, field.value(), caller);
+  }
+
+  @Override
+  public ChildAccessView checklistItem(ChecklistItemId item, UserId caller) {
+    return load(ITEM_SQL, item.value(), caller);
   }
 
   private ChildAccessView load(String sql, int id, UserId caller) {

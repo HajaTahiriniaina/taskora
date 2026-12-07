@@ -94,7 +94,7 @@ final class JsonViews {
     return out;
   }
 
-  private static Map<String, @Nullable Object> label(LabelView l) {
+  static Map<String, @Nullable Object> label(LabelView l) {
     Map<String, @Nullable Object> out = new LinkedHashMap<>();
     out.put("id", l.id());
     out.put("name", l.name());
@@ -103,7 +103,7 @@ final class JsonViews {
   }
 
   /** Options relues telles qu'écrites (encodage PHP, R5) et renvoyées comme JSON. */
-  private static Map<String, @Nullable Object> field(CustomFieldView f) {
+  static Map<String, @Nullable Object> field(CustomFieldView f) {
     Map<String, @Nullable Object> out = new LinkedHashMap<>();
     out.put("id", f.id());
     out.put("name", f.name());
