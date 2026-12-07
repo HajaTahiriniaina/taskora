@@ -51,11 +51,16 @@ export class FilterPanelComponent implements OnDestroy {
   /**
    * Filtres fournis par la page (ouverture du panneau, « Effacer » du bandeau…) : le champ reprend
    * leur mot-clé et une frappe en attente est abandonnée. L'écho d'une émission du panneau
-   * (même objet) est ignoré.
+   * (même objet) est ignoré, une seule fois : `lastEmitted` est ensuite oublié, pour qu'un objet
+   * partagé (`EMPTY_FILTERS`, émis tel quel par « Effacer ») repassé plus tard par la page ne soit
+   * pas pris pour un écho.
    */
   private syncFromPage = effect(() => {
     const filters = this.filters();
-    if (filters === this.lastEmitted) return;
+    if (filters === this.lastEmitted) {
+      this.lastEmitted = null;
+      return;
+    }
     untracked(() => {
       this.cancelKeywordTimer();
       this.keyword.set(filters.q);

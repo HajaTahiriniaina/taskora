@@ -565,7 +565,9 @@ export class BoardComponent implements OnInit, OnDestroy {
   // ======================= Filters =======================
 
   clearFilters() {
-    this.filters.set(EMPTY_FILTERS);
+    // Copie : « Effacer » du panneau émet `EMPTY_FILTERS` lui-même et le panneau reconnaît l'écho de
+    // sa dernière émission par identité ; une remise à zéro par la page ne doit pas s'y confondre.
+    this.filters.set({ ...EMPTY_FILTERS });
   }
 
   // ======================= Board =======================
