@@ -114,6 +114,8 @@ export class FilterPanelComponent implements OnInit, OnDestroy {
   }
 
   clear() {
+    if (this.keywordTimer) clearTimeout(this.keywordTimer);
+    this.keywordTimer = null;
     this.keyword.set('');
     this.current.set(EMPTY_FILTERS);
     this.filtersChange.emit(EMPTY_FILTERS);
