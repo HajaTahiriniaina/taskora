@@ -1,0 +1,1947 @@
+{
+ "description": "Corpus de l'oracle PHP de T3 (ordre de travail T3 §2 point 3). Chaque entrée : body = corps JSON brut de la requête ; type = type du champ. Ids stables : ne jamais renuméroter, ajouter en fin de groupe.",
+ "fieldName": "Champ t3-secret-nom",
+ "selectOptions": [
+  {
+   "id": "a1b2c3d4",
+   "label": "Société",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "dup",
+   "label": "Premier",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "dup",
+   "label": "Second",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "",
+   "label": "Vide",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "opt_é",
+   "label": "Étiquette é",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "漢",
+   "label": "漢字",
+   "color": "#94a3b8"
+  },
+  {
+   "id": "12",
+   "label": "Douze",
+   "color": "#94a3b8"
+  },
+  {
+   "label": "sans id",
+   "color": "#94a3b8"
+  }
+ ],
+ "values": [
+  {
+   "id": "num-001",
+   "type": "number",
+   "body": "{\"value\":\"12\"}"
+  },
+  {
+   "id": "num-002",
+   "type": "number",
+   "body": "{\"value\":12}"
+  },
+  {
+   "id": "num-003",
+   "type": "number",
+   "body": "{\"value\":\"12.50\"}"
+  },
+  {
+   "id": "num-004",
+   "type": "number",
+   "body": "{\"value\":12.5}"
+  },
+  {
+   "id": "num-005",
+   "type": "number",
+   "body": "{\"value\":12.50}"
+  },
+  {
+   "id": "num-006",
+   "type": "number",
+   "body": "{\"value\":\"1e3\"}"
+  },
+  {
+   "id": "num-007",
+   "type": "number",
+   "body": "{\"value\":1e3}"
+  },
+  {
+   "id": "num-008",
+   "type": "number",
+   "body": "{\"value\":\" 12\"}"
+  },
+  {
+   "id": "num-009",
+   "type": "number",
+   "body": "{\"value\":\"12 \"}"
+  },
+  {
+   "id": "num-010",
+   "type": "number",
+   "body": "{\"value\":\"\\t12\\n\"}"
+  },
+  {
+   "id": "num-011",
+   "type": "number",
+   "body": "{\"value\":\".5\"}"
+  },
+  {
+   "id": "num-012",
+   "type": "number",
+   "body": "{\"value\":\"-0\"}"
+  },
+  {
+   "id": "num-013",
+   "type": "number",
+   "body": "{\"value\":\"-0.0\"}"
+  },
+  {
+   "id": "num-014",
+   "type": "number",
+   "body": "{\"value\":-0.0}"
+  },
+  {
+   "id": "num-015",
+   "type": "number",
+   "body": "{\"value\":0}"
+  },
+  {
+   "id": "num-016",
+   "type": "number",
+   "body": "{\"value\":\"0\"}"
+  },
+  {
+   "id": "num-017",
+   "type": "number",
+   "body": "{\"value\":\"007\"}"
+  },
+  {
+   "id": "num-018",
+   "type": "number",
+   "body": "{\"value\":\"9007199254740993\"}"
+  },
+  {
+   "id": "num-019",
+   "type": "number",
+   "body": "{\"value\":9007199254740993}"
+  },
+  {
+   "id": "num-020",
+   "type": "number",
+   "body": "{\"value\":\"9223372036854775807\"}"
+  },
+  {
+   "id": "num-021",
+   "type": "number",
+   "body": "{\"value\":9223372036854775807}"
+  },
+  {
+   "id": "num-022",
+   "type": "number",
+   "body": "{\"value\":\"9223372036854775808\"}"
+  },
+  {
+   "id": "num-023",
+   "type": "number",
+   "body": "{\"value\":9223372036854775808}"
+  },
+  {
+   "id": "num-024",
+   "type": "number",
+   "body": "{\"value\":\"-9223372036854775808\"}"
+  },
+  {
+   "id": "num-025",
+   "type": "number",
+   "body": "{\"value\":-9223372036854775808}"
+  },
+  {
+   "id": "num-026",
+   "type": "number",
+   "body": "{\"value\":\"-9223372036854775809\"}"
+  },
+  {
+   "id": "num-027",
+   "type": "number",
+   "body": "{\"value\":-9223372036854775809}"
+  },
+  {
+   "id": "num-028",
+   "type": "number",
+   "body": "{\"value\":\"-1.5e-7\"}"
+  },
+  {
+   "id": "num-029",
+   "type": "number",
+   "body": "{\"value\":-1.5e-7}"
+  },
+  {
+   "id": "num-030",
+   "type": "number",
+   "body": "{\"value\":1e20}"
+  },
+  {
+   "id": "num-031",
+   "type": "number",
+   "body": "{\"value\":\"1e20\"}"
+  },
+  {
+   "id": "num-032",
+   "type": "number",
+   "body": "{\"value\":\"1e14\"}"
+  },
+  {
+   "id": "num-033",
+   "type": "number",
+   "body": "{\"value\":1e14}"
+  },
+  {
+   "id": "num-034",
+   "type": "number",
+   "body": "{\"value\":\"1e15\"}"
+  },
+  {
+   "id": "num-035",
+   "type": "number",
+   "body": "{\"value\":1e15}"
+  },
+  {
+   "id": "num-036",
+   "type": "number",
+   "body": "{\"value\":\"1e16\"}"
+  },
+  {
+   "id": "num-037",
+   "type": "number",
+   "body": "{\"value\":1e16}"
+  },
+  {
+   "id": "num-038",
+   "type": "number",
+   "body": "{\"value\":\"1e17\"}"
+  },
+  {
+   "id": "num-039",
+   "type": "number",
+   "body": "{\"value\":1e17}"
+  },
+  {
+   "id": "num-040",
+   "type": "number",
+   "body": "{\"value\":\"1e18\"}"
+  },
+  {
+   "id": "num-041",
+   "type": "number",
+   "body": "{\"value\":1e18}"
+  },
+  {
+   "id": "num-042",
+   "type": "number",
+   "body": "{\"value\":\"1e19\"}"
+  },
+  {
+   "id": "num-043",
+   "type": "number",
+   "body": "{\"value\":1e19}"
+  },
+  {
+   "id": "num-044",
+   "type": "number",
+   "body": "{\"value\":\"1e20\"}"
+  },
+  {
+   "id": "num-045",
+   "type": "number",
+   "body": "{\"value\":1e20}"
+  },
+  {
+   "id": "num-046",
+   "type": "number",
+   "body": "{\"value\":\"1e21\"}"
+  },
+  {
+   "id": "num-047",
+   "type": "number",
+   "body": "{\"value\":1e21}"
+  },
+  {
+   "id": "num-048",
+   "type": "number",
+   "body": "{\"value\":\"1e-3\"}"
+  },
+  {
+   "id": "num-049",
+   "type": "number",
+   "body": "{\"value\":1e-3}"
+  },
+  {
+   "id": "num-050",
+   "type": "number",
+   "body": "{\"value\":\"1e-4\"}"
+  },
+  {
+   "id": "num-051",
+   "type": "number",
+   "body": "{\"value\":1e-4}"
+  },
+  {
+   "id": "num-052",
+   "type": "number",
+   "body": "{\"value\":\"1e-5\"}"
+  },
+  {
+   "id": "num-053",
+   "type": "number",
+   "body": "{\"value\":1e-5}"
+  },
+  {
+   "id": "num-054",
+   "type": "number",
+   "body": "{\"value\":\"1e-6\"}"
+  },
+  {
+   "id": "num-055",
+   "type": "number",
+   "body": "{\"value\":1e-6}"
+  },
+  {
+   "id": "num-056",
+   "type": "number",
+   "body": "{\"value\":\"5.\"}"
+  },
+  {
+   "id": "num-057",
+   "type": "number",
+   "body": "{\"value\":\"+5\"}"
+  },
+  {
+   "id": "num-058",
+   "type": "number",
+   "body": "{\"value\":\"-.5e-3\"}"
+  },
+  {
+   "id": "num-059",
+   "type": "number",
+   "body": "{\"value\":\"1e\"}"
+  },
+  {
+   "id": "num-060",
+   "type": "number",
+   "body": "{\"value\":\"١\"}"
+  },
+  {
+   "id": "num-061",
+   "type": "number",
+   "body": "{\"value\":\"0x1A\"}"
+  },
+  {
+   "id": "num-062",
+   "type": "number",
+   "body": "{\"value\":\"1_000\"}"
+  },
+  {
+   "id": "num-063",
+   "type": "number",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "num-064",
+   "type": "number",
+   "body": "{\"value\":false}"
+  },
+  {
+   "id": "num-065",
+   "type": "number",
+   "body": "{\"value\":\"1e400\"}"
+  },
+  {
+   "id": "num-066",
+   "type": "number",
+   "body": "{\"value\":1e400}"
+  },
+  {
+   "id": "num-067",
+   "type": "number",
+   "body": "{\"value\":\"-1e400\"}"
+  },
+  {
+   "id": "num-068",
+   "type": "number",
+   "body": "{\"value\":-1e400}"
+  },
+  {
+   "id": "num-069",
+   "type": "number",
+   "body": "{\"value\":\"abc\"}"
+  },
+  {
+   "id": "num-070",
+   "type": "number",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "num-071",
+   "type": "number",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "num-072",
+   "type": "number",
+   "body": "{\"value\":[]}"
+  },
+  {
+   "id": "num-073",
+   "type": "number",
+   "body": "{\"value\":{\"a\":1}}"
+  },
+  {
+   "id": "num-074",
+   "type": "number",
+   "body": "{\"value\":[1]}"
+  },
+  {
+   "id": "num-075",
+   "type": "number",
+   "body": "{\"value\":\"0.1\"}"
+  },
+  {
+   "id": "num-076",
+   "type": "number",
+   "body": "{\"value\":0.30000000000000004}"
+  },
+  {
+   "id": "num-077",
+   "type": "number",
+   "body": "{\"value\":\"0.30000000000000004\"}"
+  },
+  {
+   "id": "num-078",
+   "type": "number",
+   "body": "{\"value\":\"123.456\"}"
+  },
+  {
+   "id": "num-079",
+   "type": "number",
+   "body": "{\"value\":\"1.5e300\"}"
+  },
+  {
+   "id": "num-080",
+   "type": "number",
+   "body": "{\"value\":\"100000000000000\"}"
+  },
+  {
+   "id": "num-081",
+   "type": "number",
+   "body": "{\"value\":1e15}"
+  },
+  {
+   "id": "num-082",
+   "type": "number",
+   "body": "{\"value\":\"1.0\"}"
+  },
+  {
+   "id": "num-083",
+   "type": "number",
+   "body": "{\"value\":1.0}"
+  },
+  {
+   "id": "num-084",
+   "type": "number",
+   "body": "{\"value\":\"  \"}"
+  },
+  {
+   "id": "num-085",
+   "type": "number",
+   "body": "{\"value\":\" 1 2\"}"
+  },
+  {
+   "id": "num-086",
+   "type": "number",
+   "body": "{\"value\":\"NaN\"}"
+  },
+  {
+   "id": "num-087",
+   "type": "number",
+   "body": "{\"value\":\"INF\"}"
+  },
+  {
+   "id": "num-088",
+   "type": "number",
+   "body": "{\"value\":\"1e+2\"}"
+  },
+  {
+   "id": "num-089",
+   "type": "number",
+   "body": "{\"value\":\"1E2\"}"
+  },
+  {
+   "id": "num-090",
+   "type": "number",
+   "body": "{\"value\":\"0.000021\"}"
+  },
+  {
+   "id": "num-091",
+   "type": "number",
+   "body": "{\"value\":\"2.5e-5\"}"
+  },
+  {
+   "id": "num-092",
+   "type": "number",
+   "body": "{\"value\":1.7976931348623157e308}"
+  },
+  {
+   "id": "num-093",
+   "type": "number",
+   "body": "{\"value\":5e-324}"
+  },
+  {
+   "id": "num-094",
+   "type": "number",
+   "body": "{\"value\":\"4.9e-324\"}"
+  },
+  {
+   "id": "num-095",
+   "type": "number",
+   "body": "{\"value\":\"12abc\"}"
+  },
+  {
+   "id": "num-096",
+   "type": "number",
+   "body": "{\"value\":\" 12\"}"
+  },
+  {
+   "id": "num-097",
+   "type": "number",
+   "body": "{\"value\":\"\\u000b12\"}"
+  },
+  {
+   "id": "num-098",
+   "type": "number",
+   "body": "{\"value\":\"\\f12\"}"
+  },
+  {
+   "id": "num-099",
+   "type": "number",
+   "body": "{\"value\":\"12\\f\"}"
+  },
+  {
+   "id": "num-100",
+   "type": "number",
+   "body": "{\"value\":\"\\r12\\r\"}"
+  },
+  {
+   "id": "num-101",
+   "type": "number",
+   "body": "{\"value\":\"1.\"}"
+  },
+  {
+   "id": "num-102",
+   "type": "number",
+   "body": "{\"value\":\".\"}"
+  },
+  {
+   "id": "num-103",
+   "type": "number",
+   "body": "{\"value\":\"-\"}"
+  },
+  {
+   "id": "num-104",
+   "type": "number",
+   "body": "{\"value\":\"+.5\"}"
+  },
+  {
+   "id": "num-105",
+   "type": "number",
+   "body": "{\"value\":\"0e0\"}"
+  },
+  {
+   "id": "num-106",
+   "type": "number",
+   "body": "{\"value\":\"-0e0\"}"
+  },
+  {
+   "id": "num-107",
+   "type": "number",
+   "body": "{\"value\":123456789012345678}"
+  },
+  {
+   "id": "num-108",
+   "type": "number",
+   "body": "{\"value\":\"0.1e1\"}"
+  },
+  {
+   "id": "num-109",
+   "type": "number",
+   "body": "{\"value\":\"1e-7\"}"
+  },
+  {
+   "id": "num-110",
+   "type": "number",
+   "body": "{\"value\":0.00001}"
+  },
+  {
+   "id": "num-111",
+   "type": "number",
+   "body": "{\"value\":\"12.000\"}"
+  },
+  {
+   "id": "num-112",
+   "type": "number",
+   "body": "{\"value\":12.000}"
+  },
+  {
+   "id": "num-113",
+   "type": "number",
+   "body": "{\"value\":\"-12\"}"
+  },
+  {
+   "id": "num-114",
+   "type": "number",
+   "body": "{\"value\":-12}"
+  },
+  {
+   "id": "num-115",
+   "type": "number",
+   "body": "{\"value\":\"2147483647\"}"
+  },
+  {
+   "id": "num-116",
+   "type": "number",
+   "body": "{\"value\":2147483648}"
+  },
+  {
+   "id": "num-117",
+   "type": "number",
+   "body": "{\"value\":\"1.23456789012345678\"}"
+  },
+  {
+   "id": "num-118",
+   "type": "number",
+   "body": "{\"value\":0.1}"
+  },
+  {
+   "id": "num-119",
+   "type": "number",
+   "body": "{\"value\":\"3.14159265358979\"}"
+  },
+  {
+   "id": "num-120",
+   "type": "number",
+   "body": "{\"value\":\"1e-10\"}"
+  },
+  {
+   "id": "num-121",
+   "type": "number",
+   "body": "{}",
+   "note": "value absente"
+  },
+  {
+   "id": "num-122",
+   "type": "number",
+   "body": "",
+   "note": "corps vide"
+  },
+  {
+   "id": "chk-001",
+   "type": "checkbox",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "chk-002",
+   "type": "checkbox",
+   "body": "{\"value\":false}"
+  },
+  {
+   "id": "chk-003",
+   "type": "checkbox",
+   "body": "{\"value\":1}"
+  },
+  {
+   "id": "chk-004",
+   "type": "checkbox",
+   "body": "{\"value\":0}"
+  },
+  {
+   "id": "chk-005",
+   "type": "checkbox",
+   "body": "{\"value\":\"0\"}"
+  },
+  {
+   "id": "chk-006",
+   "type": "checkbox",
+   "body": "{\"value\":\"1\"}"
+  },
+  {
+   "id": "chk-007",
+   "type": "checkbox",
+   "body": "{\"value\":\"false\"}"
+  },
+  {
+   "id": "chk-008",
+   "type": "checkbox",
+   "body": "{\"value\":\"true\"}"
+  },
+  {
+   "id": "chk-009",
+   "type": "checkbox",
+   "body": "{\"value\":[]}"
+  },
+  {
+   "id": "chk-010",
+   "type": "checkbox",
+   "body": "{\"value\":[0]}"
+  },
+  {
+   "id": "chk-011",
+   "type": "checkbox",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "chk-012",
+   "type": "checkbox",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "chk-013",
+   "type": "checkbox",
+   "body": "{\"value\":\"x\"}"
+  },
+  {
+   "id": "chk-014",
+   "type": "checkbox",
+   "body": "{\"value\":0.0}"
+  },
+  {
+   "id": "chk-015",
+   "type": "checkbox",
+   "body": "{\"value\":{\"a\":1}}"
+  },
+  {
+   "id": "chk-016",
+   "type": "checkbox",
+   "body": "{\"value\":-1}"
+  },
+  {
+   "id": "chk-017",
+   "type": "checkbox",
+   "body": "{\"value\":\" \"}"
+  },
+  {
+   "id": "date-001",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01\"}"
+  },
+  {
+   "id": "date-002",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00Z\"}"
+  },
+  {
+   "id": "date-003",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T23:30:00-05:00\"}"
+  },
+  {
+   "id": "date-004",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00+14:00\"}"
+  },
+  {
+   "id": "date-005",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T00:30:00+01:00\"}"
+  },
+  {
+   "id": "date-006",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00Z\"}"
+  },
+  {
+   "id": "date-007",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00.123456789Z\"}"
+  },
+  {
+   "id": "date-008",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00.5+01:00\"}"
+  },
+  {
+   "id": "date-009",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00\"}"
+  },
+  {
+   "id": "date-010",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01 10:00:00\"}"
+  },
+  {
+   "id": "date-011",
+   "type": "date",
+   "body": "{\"value\":\"01/12/2026\"}"
+  },
+  {
+   "id": "date-012",
+   "type": "date",
+   "body": "{\"value\":\"2026-02-30\"}"
+  },
+  {
+   "id": "date-013",
+   "type": "date",
+   "body": "{\"value\":\"2026-02-29\"}"
+  },
+  {
+   "id": "date-014",
+   "type": "date",
+   "body": "{\"value\":\"2024-02-29\"}"
+  },
+  {
+   "id": "date-015",
+   "type": "date",
+   "body": "{\"value\":\"12\"}"
+  },
+  {
+   "id": "date-016",
+   "type": "date",
+   "body": "{\"value\":\"pas-une-date\"}"
+  },
+  {
+   "id": "date-017",
+   "type": "date",
+   "body": "{\"value\":\"@0\"}"
+  },
+  {
+   "id": "date-018",
+   "type": "date",
+   "body": "{\"value\":\"2026-13-01\"}"
+  },
+  {
+   "id": "date-019",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-32\"}"
+  },
+  {
+   "id": "date-020",
+   "type": "date",
+   "body": "{\"value\":20261201}"
+  },
+  {
+   "id": "date-021",
+   "type": "date",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "date-022",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01t10:00:00z\"}"
+  },
+  {
+   "id": "date-023",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00+0100\"}"
+  },
+  {
+   "id": "date-024",
+   "type": "date",
+   "body": "{\"value\":\"+2026-12-01\"}"
+  },
+  {
+   "id": "date-025",
+   "type": "date",
+   "body": "{\"value\":\"0001-01-01\"}"
+  },
+  {
+   "id": "date-026",
+   "type": "date",
+   "body": "{\"value\":\"9999-12-31\"}"
+  },
+  {
+   "id": "date-027",
+   "type": "date",
+   "body": "{\"value\":\" 2026-12-01\"}"
+  },
+  {
+   "id": "date-028",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01 \"}"
+  },
+  {
+   "id": "date-029",
+   "type": "date",
+   "body": "{\"value\":\"2026-1-1\"}"
+  },
+  {
+   "id": "date-030",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T24:00:00Z\"}"
+  },
+  {
+   "id": "date-031",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:60:00Z\"}"
+  },
+  {
+   "id": "date-032",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00.Z\"}"
+  },
+  {
+   "id": "date-033",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00.1234567890Z\"}"
+  },
+  {
+   "id": "date-034",
+   "type": "date",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "date-035",
+   "type": "date",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "date-036",
+   "type": "date",
+   "body": "{\"value\":[\"2026-12-01\"]}"
+  },
+  {
+   "id": "date-037",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00+01\"}"
+  },
+  {
+   "id": "date-038",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00-00:00\"}"
+  },
+  {
+   "id": "date-039",
+   "type": "date",
+   "body": "{\"value\":\"20261201\"}"
+  },
+  {
+   "id": "date-040",
+   "type": "date",
+   "body": "{\"value\":\"2026/12/01\"}"
+  },
+  {
+   "id": "date-041",
+   "type": "date",
+   "body": "{\"value\":\"1 décembre 2026\"}"
+  },
+  {
+   "id": "date-042",
+   "type": "date",
+   "body": "{\"value\":\"2026-W49\"}"
+  },
+  {
+   "id": "date-043",
+   "type": "date",
+   "body": "{\"value\":\"2026-12-01T10:00:00+24:00\"}"
+  },
+  {
+   "id": "date-044",
+   "type": "date",
+   "body": "{\"value\":\"1900-02-29\"}"
+  },
+  {
+   "id": "date-045",
+   "type": "date",
+   "body": "{\"value\":\"2000-02-29\"}"
+  },
+  {
+   "id": "date-046",
+   "type": "date",
+   "body": "{\"value\":\"2026-00-10\"}"
+  },
+  {
+   "id": "date-047",
+   "type": "date",
+   "body": "{\"value\":\"2026-04-31\"}"
+  },
+  {
+   "id": "date-048",
+   "type": "date",
+   "body": "{\"value\":\"tomorrow\"}",
+   "volatile": true
+  },
+  {
+   "id": "date-049",
+   "type": "date",
+   "body": "{\"value\":\"now\"}",
+   "volatile": true
+  },
+  {
+   "id": "date-050",
+   "type": "date",
+   "body": "{\"value\":\"yesterday\"}",
+   "volatile": true
+  },
+  {
+   "id": "date-051",
+   "type": "date",
+   "body": "{\"value\":\"next monday\"}",
+   "volatile": true
+  },
+  {
+   "id": "date-052",
+   "type": "date",
+   "body": "{\"value\":\"+1 day\"}",
+   "volatile": true
+  },
+  {
+   "id": "sel-001",
+   "type": "select",
+   "body": "{\"value\":\"a1b2c3d4\"}"
+  },
+  {
+   "id": "sel-002",
+   "type": "select",
+   "body": "{\"value\":\"dup\"}"
+  },
+  {
+   "id": "sel-003",
+   "type": "select",
+   "body": "{\"value\":\"opt_é\"}"
+  },
+  {
+   "id": "sel-004",
+   "type": "select",
+   "body": "{\"value\":\"漢\"}"
+  },
+  {
+   "id": "sel-005",
+   "type": "select",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "sel-006",
+   "type": "select",
+   "body": "{\"value\":\"A1B2C3D4\"}"
+  },
+  {
+   "id": "sel-007",
+   "type": "select",
+   "body": "{\"value\":\" a1b2c3d4\"}"
+  },
+  {
+   "id": "sel-008",
+   "type": "select",
+   "body": "{\"value\":\"inconnu\"}"
+  },
+  {
+   "id": "sel-009",
+   "type": "select",
+   "body": "{\"value\":12}"
+  },
+  {
+   "id": "sel-010",
+   "type": "select",
+   "body": "{\"value\":\"12\"}"
+  },
+  {
+   "id": "sel-011",
+   "type": "select",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "sel-012",
+   "type": "select",
+   "body": "{\"value\":[\"a1b2c3d4\"]}"
+  },
+  {
+   "id": "sel-013",
+   "type": "select",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "sel-014",
+   "type": "select",
+   "body": "{\"value\":\"sans id\"}"
+  },
+  {
+   "id": "sel-015",
+   "type": "select",
+   "body": "{\"value\":\"Société\"}"
+  },
+  {
+   "id": "sel-016",
+   "type": "select",
+   "body": "{\"value\":\"0\"}"
+  },
+  {
+   "id": "sel-017",
+   "type": "select",
+   "body": "{\"value\":0}"
+  },
+  {
+   "id": "sel-018",
+   "type": "select",
+   "body": "{\"value\":\"a1b2c3d4 \"}"
+  },
+  {
+   "id": "sel-019",
+   "type": "select",
+   "body": "{\"value\":\"opt_é\"}"
+  },
+  {
+   "id": "url-001",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr\"}"
+  },
+  {
+   "id": "url-002",
+   "type": "url",
+   "body": "{\"value\":\"http://a\"}"
+  },
+  {
+   "id": "url-003",
+   "type": "url",
+   "body": "{\"value\":\"mailto:x@y.z\"}"
+  },
+  {
+   "id": "url-004",
+   "type": "url",
+   "body": "{\"value\":\"ftp://a.b/c\"}"
+  },
+  {
+   "id": "url-005",
+   "type": "url",
+   "body": "{\"value\":\"http://[::1]/\"}"
+  },
+  {
+   "id": "url-006",
+   "type": "url",
+   "body": "{\"value\":\"javascript:alert(1)\"}"
+  },
+  {
+   "id": "url-007",
+   "type": "url",
+   "body": "{\"value\":\"JavaScript:alert(1)\"}"
+  },
+  {
+   "id": "url-008",
+   "type": "url",
+   "body": "{\"value\":\"JAVASCRIPT:alert(1)\"}"
+  },
+  {
+   "id": "url-009",
+   "type": "url",
+   "body": "{\"value\":\" javascript:alert(1)\"}"
+  },
+  {
+   "id": "url-010",
+   "type": "url",
+   "body": "{\"value\":\"javascript://exemple.fr/%0aalert(1)\"}"
+  },
+  {
+   "id": "url-011",
+   "type": "url",
+   "body": "{\"value\":\"data:text/html,abc\"}"
+  },
+  {
+   "id": "url-012",
+   "type": "url",
+   "body": "{\"value\":\"exemple.fr\"}"
+  },
+  {
+   "id": "url-013",
+   "type": "url",
+   "body": "{\"value\":\"http://exemple .fr\"}"
+  },
+  {
+   "id": "url-014",
+   "type": "url",
+   "body": "{\"value\":\"http://exémple.fr\"}"
+  },
+  {
+   "id": "url-015",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/é\"}"
+  },
+  {
+   "id": "url-016",
+   "type": "url",
+   "body": "{\"value\":\"http://xn--exmple-cva.fr\"}"
+  },
+  {
+   "id": "url-017",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:8443/a?b=c#d\"}"
+  },
+  {
+   "id": "url-018",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:0\"}"
+  },
+  {
+   "id": "url-019",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:65535\"}"
+  },
+  {
+   "id": "url-020",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:65536\"}"
+  },
+  {
+   "id": "url-021",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:-1\"}"
+  },
+  {
+   "id": "url-022",
+   "type": "url",
+   "body": "{\"value\":\"https://user:pass@exemple.fr\"}"
+  },
+  {
+   "id": "url-023",
+   "type": "url",
+   "body": "{\"value\":\"https://user@exemple.fr\"}"
+  },
+  {
+   "id": "url-024",
+   "type": "url",
+   "body": "{\"value\":\"http://127.0.0.1\"}"
+  },
+  {
+   "id": "url-025",
+   "type": "url",
+   "body": "{\"value\":\"http://256.1.1.1\"}"
+  },
+  {
+   "id": "url-026",
+   "type": "url",
+   "body": "{\"value\":\"http://[::1]:80/\"}"
+  },
+  {
+   "id": "url-027",
+   "type": "url",
+   "body": "{\"value\":\"http://[2001:db8::1]/\"}"
+  },
+  {
+   "id": "url-028",
+   "type": "url",
+   "body": "{\"value\":\"http://[::ffff:127.0.0.1]/\"}"
+  },
+  {
+   "id": "url-029",
+   "type": "url",
+   "body": "{\"value\":\"http://[fe80::1%25eth0]/\"}"
+  },
+  {
+   "id": "url-030",
+   "type": "url",
+   "body": "{\"value\":\"http://[::1\"}"
+  },
+  {
+   "id": "url-031",
+   "type": "url",
+   "body": "{\"value\":\"http://exemple.fr/a b\"}"
+  },
+  {
+   "id": "url-032",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/<script>\"}"
+  },
+  {
+   "id": "url-033",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/\\\"\"}"
+  },
+  {
+   "id": "url-034",
+   "type": "url",
+   "body": "{\"value\":\"file:///etc/passwd\"}"
+  },
+  {
+   "id": "url-035",
+   "type": "url",
+   "body": "{\"value\":\"file://localhost/etc\"}"
+  },
+  {
+   "id": "url-036",
+   "type": "url",
+   "body": "{\"value\":\"tel:+33123456789\"}"
+  },
+  {
+   "id": "url-037",
+   "type": "url",
+   "body": "{\"value\":\"urn:isbn:0451450523\"}"
+  },
+  {
+   "id": "url-038",
+   "type": "url",
+   "body": "{\"value\":\"news:comp.lang\"}"
+  },
+  {
+   "id": "url-039",
+   "type": "url",
+   "body": "{\"value\":\"ssh://user@exemple.fr\"}"
+  },
+  {
+   "id": "url-040",
+   "type": "url",
+   "body": "{\"value\":\"https:exemple.fr\"}"
+  },
+  {
+   "id": "url-041",
+   "type": "url",
+   "body": "{\"value\":\"https:/exemple.fr\"}"
+  },
+  {
+   "id": "url-042",
+   "type": "url",
+   "body": "{\"value\":\"https:///exemple.fr\"}"
+  },
+  {
+   "id": "url-043",
+   "type": "url",
+   "body": "{\"value\":\"//exemple.fr\"}"
+  },
+  {
+   "id": "url-044",
+   "type": "url",
+   "body": "{\"value\":\"https://\"}"
+  },
+  {
+   "id": "url-045",
+   "type": "url",
+   "body": "{\"value\":\"https://-exemple.fr\"}"
+  },
+  {
+   "id": "url-046",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple-.fr\"}"
+  },
+  {
+   "id": "url-047",
+   "type": "url",
+   "body": "{\"value\":\"https://ex_ample.fr\"}"
+  },
+  {
+   "id": "url-048",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple..fr\"}"
+  },
+  {
+   "id": "url-049",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr.\"}"
+  },
+  {
+   "id": "url-050",
+   "type": "url",
+   "body": "{\"value\":\"https://a.b.c.d.e.f\"}"
+  },
+  {
+   "id": "url-051",
+   "type": "url",
+   "body": "{\"value\":\"HTTPS://EXEMPLE.FR\"}"
+  },
+  {
+   "id": "url-052",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/%zz\"}"
+  },
+  {
+   "id": "url-053",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/%41\"}"
+  },
+  {
+   "id": "url-054",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr?a\"}"
+  },
+  {
+   "id": "url-055",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr#\"}"
+  },
+  {
+   "id": "url-056",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr\\n\"}"
+  },
+  {
+   "id": "url-057",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr\\t\"}"
+  },
+  {
+   "id": "url-058",
+   "type": "url",
+   "body": "{\"value\":\"\\thttps://exemple.fr\"}"
+  },
+  {
+   "id": "url-059",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/\\u0000\"}"
+  },
+  {
+   "id": "url-060",
+   "type": "url",
+   "body": "{\"value\":\"mailto:\"}"
+  },
+  {
+   "id": "url-061",
+   "type": "url",
+   "body": "{\"value\":\"mailto:a\"}"
+  },
+  {
+   "id": "url-062",
+   "type": "url",
+   "body": "{\"value\":\"http://localhost\"}"
+  },
+  {
+   "id": "url-063",
+   "type": "url",
+   "body": "{\"value\":\"http://localhost:8080/x\"}"
+  },
+  {
+   "id": "url-064",
+   "type": "url",
+   "body": "{\"value\":\"http://1\"}"
+  },
+  {
+   "id": "url-065",
+   "type": "url",
+   "body": "{\"value\":\"http://a/b/../c\"}"
+  },
+  {
+   "id": "url-066",
+   "type": "url",
+   "body": "{\"value\":\"https://ex%41mple.fr\"}"
+  },
+  {
+   "id": "url-067",
+   "type": "url",
+   "body": "{\"value\":\"vbscript:msgbox(1)\"}"
+  },
+  {
+   "id": "url-068",
+   "type": "url",
+   "body": "{\"value\":\"jav&#x09;ascript:alert(1)\"}"
+  },
+  {
+   "id": "url-069",
+   "type": "url",
+   "body": "{\"value\":\"java\\tscript:alert(1)\"}"
+  },
+  {
+   "id": "url-070",
+   "type": "url",
+   "body": "{\"value\":\"x:y\"}"
+  },
+  {
+   "id": "url-071",
+   "type": "url",
+   "body": "{\"value\":\"a:b:c\"}"
+  },
+  {
+   "id": "url-072",
+   "type": "url",
+   "body": "{\"value\":\"http://exemple.fr:80:80\"}"
+  },
+  {
+   "id": "url-073",
+   "type": "url",
+   "body": "{\"value\":\"http://[::1]x/\"}"
+  },
+  {
+   "id": "url-074",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/emoji😀\"}"
+  },
+  {
+   "id": "url-075",
+   "type": "url",
+   "body": "{\"value\":\"https://😀.fr\"}"
+  },
+  {
+   "id": "url-076",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+  },
+  {
+   "id": "url-077",
+   "type": "url",
+   "body": "{\"value\":\"http://a.b-c.d\"}"
+  },
+  {
+   "id": "url-078",
+   "type": "url",
+   "body": "{\"value\":\"http://a.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b\"}"
+  },
+  {
+   "id": "url-079",
+   "type": "url",
+   "body": "{\"value\":\"http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"}"
+  },
+  {
+   "id": "url-080",
+   "type": "url",
+   "body": "{\"value\":\"http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"}"
+  },
+  {
+   "id": "url-081",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:\"}"
+  },
+  {
+   "id": "url-082",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr:/x\"}"
+  },
+  {
+   "id": "url-083",
+   "type": "url",
+   "body": "{\"value\":\"http://[v1.fe]/\"}"
+  },
+  {
+   "id": "url-084",
+   "type": "url",
+   "body": "{\"value\":\"http://[::1]:65536/\"}"
+  },
+  {
+   "id": "url-085",
+   "type": "url",
+   "body": "{\"value\":\"https://exemple.fr/?q=a%20b&r=é\"}"
+  },
+  {
+   "id": "url-086",
+   "type": "url",
+   "body": "{\"value\":\"irc://exemple.fr/chan\"}"
+  },
+  {
+   "id": "url-087",
+   "type": "url",
+   "body": "{\"value\":\"svn+ssh://exemple.fr/x\"}"
+  },
+  {
+   "id": "url-088",
+   "type": "url",
+   "body": "{\"value\":\"h-t.t+p://exemple.fr\"}"
+  },
+  {
+   "id": "url-089",
+   "type": "url",
+   "body": "{\"value\":\"1http://exemple.fr\"}"
+  },
+  {
+   "id": "url-090",
+   "type": "url",
+   "body": "{\"value\":\"http://exemple.fr\\\\a\"}"
+  },
+  {
+   "id": "url-091",
+   "type": "url",
+   "body": "{\"value\":\"http:\\\\\\\\exemple.fr\"}"
+  },
+  {
+   "id": "url-092",
+   "type": "url",
+   "body": "{\"value\":123}"
+  },
+  {
+   "id": "url-093",
+   "type": "url",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "url-094",
+   "type": "url",
+   "body": "{\"value\":[\"https://exemple.fr\"]}"
+  },
+  {
+   "id": "url-095",
+   "type": "url",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "url-096",
+   "type": "url",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "txt-001",
+   "type": "text",
+   "body": "{\"value\":\"simple\"}"
+  },
+  {
+   "id": "txt-002",
+   "type": "text",
+   "body": "{\"value\":\"a/b\"}"
+  },
+  {
+   "id": "txt-003",
+   "type": "text",
+   "body": "{\"value\":\"é à ç\"}"
+  },
+  {
+   "id": "txt-004",
+   "type": "text",
+   "body": "{\"value\":\"😀 emoji\"}"
+  },
+  {
+   "id": "txt-005",
+   "type": "text",
+   "body": "{\"value\":\"漢字\"}"
+  },
+  {
+   "id": "txt-006",
+   "type": "text",
+   "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+  },
+  {
+   "id": "txt-007",
+   "type": "text",
+   "body": "{\"value\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}"
+  },
+  {
+   "id": "txt-008",
+   "type": "text",
+   "body": "{\"value\":\"  espaces  \"}"
+  },
+  {
+   "id": "txt-009",
+   "type": "text",
+   "body": "{\"value\":\"\\u0000ctrl\\u0001\"}"
+  },
+  {
+   "id": "txt-010",
+   "type": "text",
+   "body": "{\"value\":\"\\n\"}"
+  },
+  {
+   "id": "txt-011",
+   "type": "text",
+   "body": "{\"value\":\"<script>alert(1)</script>\"}"
+  },
+  {
+   "id": "txt-012",
+   "type": "text",
+   "body": "{\"value\":\"\\\\\"}"
+  },
+  {
+   "id": "txt-013",
+   "type": "text",
+   "body": "{\"value\":\"\\\"\"}"
+  },
+  {
+   "id": "txt-014",
+   "type": "text",
+   "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+  },
+  {
+   "id": "txt-015",
+   "type": "text",
+   "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+  },
+  {
+   "id": "txt-016",
+   "type": "text",
+   "body": "{\"value\":\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}"
+  },
+  {
+   "id": "txt-017",
+   "type": "text",
+   "body": "{\"value\":\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}"
+  },
+  {
+   "id": "txt-018",
+   "type": "text",
+   "body": "{\"value\":\"a漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}"
+  },
+  {
+   "id": "txt-019",
+   "type": "text",
+   "body": "{\"value\":\"  \"}"
+  },
+  {
+   "id": "txt-020",
+   "type": "text",
+   "body": "{\"value\":\"é\"}"
+  },
+  {
+   "id": "txt-021",
+   "type": "text",
+   "body": "{\"value\":\"ﾊﾝｶｸ\"}"
+  },
+  {
+   "id": "txt-022",
+   "type": "text",
+   "body": "{\"value\":\"Ａ全角\"}"
+  },
+  {
+   "id": "txt-023",
+   "type": "text",
+   "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx漢\"}"
+  },
+  {
+   "id": "txt-024",
+   "type": "text",
+   "body": "{\"value\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}"
+  },
+  {
+   "id": "txt-025",
+   "type": "text",
+   "body": "{\"value\":\"\\t\\r\"}"
+  },
+  {
+   "id": "txt-026",
+   "type": "text",
+   "body": "{\"value\":\"https://exemple.fr\"}"
+  },
+  {
+   "id": "txt-027",
+   "type": "text",
+   "body": "{\"value\":\"t3-secret-texte\"}"
+  },
+  {
+   "id": "txt-028",
+   "type": "text",
+   "body": "{\"value\":\"0\"}"
+  },
+  {
+   "id": "txt-029",
+   "type": "text",
+   "body": "{\"value\":\" \"}"
+  },
+  {
+   "id": "txt-030",
+   "type": "text",
+   "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+  },
+  {
+   "id": "txt-031",
+   "type": "text",
+   "body": "{\"value\":12}"
+  },
+  {
+   "id": "txt-032",
+   "type": "text",
+   "body": "{\"value\":12.5}"
+  },
+  {
+   "id": "txt-033",
+   "type": "text",
+   "body": "{\"value\":true}"
+  },
+  {
+   "id": "txt-034",
+   "type": "text",
+   "body": "{\"value\":false}"
+  },
+  {
+   "id": "txt-035",
+   "type": "text",
+   "body": "{\"value\":[]}"
+  },
+  {
+   "id": "txt-036",
+   "type": "text",
+   "body": "{\"value\":1e20}"
+  },
+  {
+   "id": "txt-037",
+   "type": "text",
+   "body": "{\"value\":0}"
+  },
+  {
+   "id": "txt-038",
+   "type": "text",
+   "body": "{\"value\":{\"a\":1}}"
+  },
+  {
+   "id": "txt-039",
+   "type": "text",
+   "body": "{\"value\":\"\"}"
+  },
+  {
+   "id": "txt-040",
+   "type": "text",
+   "body": "{\"value\":null}"
+  },
+  {
+   "id": "txt-041",
+   "type": "text",
+   "body": "{\"value\":0.30000000000000004}"
+  }
+ ],
+ "options": [
+  {
+   "id": "opt-001",
+   "body": "{\"options\":[]}"
+  },
+  {
+   "id": "opt-002",
+   "body": "{\"options\":null}"
+  },
+  {
+   "id": "opt-003",
+   "body": "{\"options\":[{\"label\":\"A\"}]}"
+  },
+  {
+   "id": "opt-004",
+   "body": "{\"options\":[{\"id\":\"a1b2c3d4\",\"label\":\"Société\",\"color\":\"#ef4444\"}]}"
+  },
+  {
+   "id": "opt-005",
+   "body": "{\"options\":[{\"id\":\"x\",\"label\":\"  Libellé  \"},{\"label\":\"\"},{\"label\":\"   \"},{\"id\":\"y\",\"label\":\"B\",\"extra\":1}]}"
+  },
+  {
+   "id": "opt-006",
+   "body": "{\"options\":[{\"id\":\"\",\"label\":\"Vide\"},{\"id\":\"dup\",\"label\":\"Un\"},{\"id\":\"dup\",\"label\":\"Deux\"}]}"
+  },
+  {
+   "id": "opt-007",
+   "body": "{\"options\":[{\"label\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"}]}"
+  },
+  {
+   "id": "opt-008",
+   "body": "{\"options\":[{\"label\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}]}"
+  },
+  {
+   "id": "opt-009",
+   "body": "{\"options\":[{\"label\":\"\\t\\n Tab \\u0000\"}]}"
+  },
+  {
+   "id": "opt-010",
+   "body": "{\"options\":[{\"id\":null,\"label\":\"Nul\",\"color\":null}]}"
+  },
+  {
+   "id": "opt-011",
+   "body": "{\"options\":[{\"id\":\"z\",\"label\":\"C\",\"color\":\"\"}]}"
+  },
+  {
+   "id": "opt-012",
+   "body": "{\"options\":[{\"id\":\"z\",\"label\":\"C\",\"color\":\"########################################\"}]}"
+  },
+  {
+   "id": "opt-013",
+   "body": "{\"options\":{\"a\":{\"label\":\"Objet\"}}}"
+  },
+  {
+   "id": "opt-014",
+   "body": "{\"options\":\"x\"}"
+  },
+  {
+   "id": "opt-015",
+   "body": "{\"options\":12}"
+  },
+  {
+   "id": "opt-016",
+   "body": "{\"options\":true}"
+  },
+  {
+   "id": "opt-017",
+   "body": "{\"options\":[1]}"
+  },
+  {
+   "id": "opt-018",
+   "body": "{\"options\":[\"x\"]}"
+  },
+  {
+   "id": "opt-019",
+   "body": "{\"options\":[null]}"
+  },
+  {
+   "id": "opt-020",
+   "body": "{\"options\":[[]]}"
+  },
+  {
+   "id": "opt-021",
+   "body": "{\"options\":[{\"id\":12,\"label\":\"Num\"}]}"
+  },
+  {
+   "id": "opt-022",
+   "body": "{\"options\":[{\"id\":\"n\",\"label\":12}]}"
+  },
+  {
+   "id": "opt-023",
+   "body": "{\"options\":[{\"id\":\"n\",\"label\":\"L\",\"color\":12}]}"
+  },
+  {
+   "id": "opt-024",
+   "body": "{\"options\":[{\"id\":true,\"label\":\"B\"}]}"
+  },
+  {
+   "id": "opt-025",
+   "body": "{\"options\":[{\"id\":\"n\",\"label\":true}]}"
+  },
+  {
+   "id": "opt-026",
+   "body": "{\"options\":[{\"id\":\"n\",\"label\":false}]}"
+  },
+  {
+   "id": "opt-027",
+   "body": "{\"options\":[{\"id\":\"n\",\"label\":[\"x\"]}]}"
+  },
+  {
+   "id": "opt-028",
+   "body": "{\"options\":[{\"id\":[\"x\"],\"label\":\"L\"}]}"
+  },
+  {
+   "id": "opt-029",
+   "body": "{\"options\":[{\"label\":\"漢字\",\"id\":\"漢\"},{\"label\":\"opt_é\",\"id\":\"opt_é\"}]}"
+  },
+  {
+   "id": "opt-030",
+   "body": "{\"options\":[{\"label\":\"/\\\\\"}]}"
+  },
+  {
+   "id": "opt-031",
+   "body": "{\"options\":{}}"
+  },
+  {
+   "id": "opt-032",
+   "body": "{\"options\":[{}]}"
+  },
+  {
+   "id": "opt-033",
+   "body": "{\"options\":[{\"label\":\"A\"},{\"label\":\"B\"},{\"label\":\"C\"}]}"
+  },
+  {
+   "id": "opt-034",
+   "body": "{\"options\":[{\"id\":\"0\",\"label\":\"0\"}]}"
+  },
+  {
+   "id": "opt-035",
+   "body": "{\"options\":[{\"label\":\"0\"}]}"
+  },
+  {
+   "id": "opt-036",
+   "body": "{\"options\":[{\"id\":\"a\",\"label\":\"A\",\"color\":\"#94a3b8\",\"position\":3}]}"
+  },
+  {
+   "id": "opt-037",
+   "body": "{\"options\":\"\"}"
+  },
+  {
+   "id": "opt-038",
+   "body": "{\"options\":false}"
+  },
+  {
+   "id": "opt-039",
+   "body": "{\"options\":1.5}"
+  }
+ ]
+}

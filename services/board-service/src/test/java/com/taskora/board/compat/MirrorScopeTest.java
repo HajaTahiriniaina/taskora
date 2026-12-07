@@ -179,4 +179,121 @@ class MirrorScopeTest {
       }
     }
   }
+
+  // ====================================================================== T3 (B-ADR-15)
+
+  /** Les 10 opérations T3 attendues du contrat. */
+  private static final Set<String> T3_OPERATION_IDS =
+      Set.of(
+          "createLabel",
+          "updateLabel",
+          "deleteLabel",
+          "createCustomField",
+          "updateCustomField",
+          "deleteCustomField",
+          "setCustomValue",
+          "addChecklistItem",
+          "updateChecklistItem",
+          "deleteChecklistItem");
+
+  @Test
+  @DisplayName(
+      "SC-BOARD-029 (T3) — chaque opération T3 du contrat est couverte par le miroir ou listée"
+          + " dans T3_INTENTIONAL_DIVERGENCES ; contrat = T1 ∪ T2 ∪ T3")
+  void everyT3OperationMirroredOrListedAsDivergence() {
+    OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
+    Set<String> all = new HashSet<>();
+    api.getPaths()
+        .values()
+        .forEach(p -> p.readOperations().forEach(o -> all.add(o.getOperationId())));
+    Set<String> t3 = new HashSet<>(all);
+    t3.removeAll(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
+    t3.removeAll(LotDMatrix.T2_OPERATION_IDS);
+    assertThat(t3).containsExactlyInAnyOrderElementsOf(T3_OPERATION_IDS);
+    assertThat(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS)
+        .as("opérations T3 couvertes par le miroir")
+        .containsExactlyInAnyOrderElementsOf(T3_OPERATION_IDS);
+  }
+
+  @Test
+  @DisplayName(
+      "§1.6 (T3) — divergences voulues de T3 : exactement U13, E12, E22 (name, content, color"
+          + " d'étiquette, options), E23 (showOnCard, done), E25, E26 (valeur identique, effacement"
+          + " sans valeur), 500 de Symfony (nombre infini, date illisible), H1, H2 ; aucune H4 ; T1"
+          + " et T2 inchangées")
+  void t3DivergencesAreExactlyTheDecidedOnes() {
+    Map<String, String> expected =
+        Map.ofEntries(
+            Map.entry("U13-T3-corps-non-objet", "U13"),
+            Map.entry("E12-T3-id-non-numerique", "E12"),
+            Map.entry("E22-T3-name", "E22"),
+            Map.entry("E22-T3-content", "E22"),
+            Map.entry("E22-T3-label-color", "E22"),
+            Map.entry("E22-T3-options", "E22"),
+            Map.entry("E23-T3-showOnCard", "E23"),
+            Map.entry("E23-T3-done", "E23"),
+            Map.entry("E25-T3-position-apres-suppression", "E25"),
+            Map.entry("E26-T3-valeur-identique", "E26"),
+            Map.entry("E26-T3-effacement-sans-valeur", "E26"),
+            Map.entry("PHP500-T3-nombre-infini", "SYMFONY-500-EN-400"),
+            Map.entry("PHP500-T3-date-illisible", "SYMFONY-500-EN-400"),
+            Map.entry("H1-T3-value-types", "H1"),
+            Map.entry("H2-T3-dates-hors-iso", "H2"));
+    assertThat(T3MirrorCompatibilityTest.T3_INTENTIONAL_DIVERGENCES)
+        .containsExactlyInAnyOrderEntriesOf(expected);
+    assertThat(T3MirrorCompatibilityTest.T3_INTENTIONAL_DIVERGENCES.keySet())
+        .allMatch(k -> k.contains("-T3-"))
+        .noneMatch(k -> k.startsWith("H4-"))
+        .noneMatch(k -> k.startsWith("H5"))
+        .noneMatch(k -> k.startsWith("E1-"));
+    assertThat(BoardMirrorCompatibilityTest.INTENTIONAL_DIVERGENCES.keySet())
+        .noneMatch(k -> k.contains("-T3-"));
+  }
+
+  @Test
+  @DisplayName(
+      "U13, E22, E23, E25, E26, H1, H2 — les corps du miroir de T3 sont des objets aux types"
+          + " conformes (aucun cas divergent joué)")
+  void t3MirrorBodiesAvoidDivergences() {
+    JsonMapper json = JsonMapper.builder().build();
+    for (String raw : T3MirrorCompatibilityTest.T3_MIRROR_BODIES) {
+      JsonNode n = json.readTree(raw.replace("%s", "x"));
+      assertThat(n.isObject()).as("U13 : %s", raw).isTrue();
+      for (String text : new String[] {"name", "content", "color"}) {
+        if (n.has(text) && !n.get(text).isNull()) {
+          assertThat(n.get(text).isString()).as("E22 : %s", raw).isTrue();
+        }
+      }
+      if (n.has("color") && n.get("color").isString()) {
+        assertThat(n.get("color").asString().codePointCount(0, n.get("color").asString().length()))
+            .as("E22 : couleur trop longue %s", raw)
+            .isLessThanOrEqualTo(20);
+      }
+      if (n.has("options") && !n.get("options").isNull()) {
+        assertThat(n.get("options").isArray()).as("E22 : %s", raw).isTrue();
+        for (JsonNode o : n.get("options")) {
+          assertThat(o.isObject()).as("E22 (H3) : %s", raw).isTrue();
+          for (String k : new String[] {"id", "label", "color"}) {
+            if (o.has(k) && !o.get(k).isNull()) {
+              assertThat(o.get(k).isString()).as("E22 (H3) : %s", raw).isTrue();
+            }
+          }
+          assertThat(o.has("id") && o.get("id").isString())
+              .as("ids d'options explicites (jumeaux comparables) : %s", raw)
+              .isTrue();
+        }
+      }
+      for (String bool : new String[] {"showOnCard", "done"}) {
+        if (n.has(bool)) {
+          assertThat(n.get(bool).isBoolean()).as("E23 : %s", raw).isTrue();
+        }
+      }
+      if (n.has("value")) {
+        JsonNode v = n.get("value");
+        assertThat(v.isNull() || v.isString() || v.isBoolean() || v.isIntegralNumber())
+            .as("H1 : %s", raw)
+            .isTrue();
+      }
+    }
+  }
 }
