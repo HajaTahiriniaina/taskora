@@ -213,7 +213,7 @@ Validation : sécurité [back] — Acceptation : aucune valeur créée
 ### SC-CARD-022 — Modifier ou supprimer un champ (important)
 Étant donné un champ select utilisé par 10 cartes
 Quand on retire une option, puis on supprime le champ
-Alors retirer l'option ne modifie pas les valeurs existantes (HYPOTHÈSE: valeur orpheline affichée par son id) ; supprimer le champ supprime les 10 valeurs
+Alors retirer l'option ne modifie pas les valeurs existantes (constat du 07/12/2026 : la valeur orpheline est conservée et filtrable, mais le front ne l'affiche pas — `card-format.ts` ; l'ancienne hypothèse « affichée par son id » est réfutée ; un éventuel affichage est un sujet front hors T3) ; supprimer le champ supprime les 10 valeurs
 Validation : intégration [back] ; e2e [front] — Acceptation : cascade constatée
 
 ## 6. Scénarios — filtres côté serveur

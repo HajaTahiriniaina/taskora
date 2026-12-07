@@ -32,6 +32,8 @@ Le **développement** (étapes 0 à 5) commence tout de suite : il n'a aucun eff
 
 État au 07/12/2026 : T1 basculée le 07/12 (surveillance en cours), T2 **non** basculée. P3-T3 à P5-T3 sont donc fermées ; seul le développement est ouvert.
 
+**État du circuit au 07/12/2026 (Paul)** : tests `4f2c9d9` (a), `3dbc18b` (b, référence), `486608b` (style OpenRewrite, autorisé par Paul : 3 lignes `get(0)` → `getFirst()`) ; e2e `4a76eb9` ; CI `51252d1` ; code `b62a1b0` ; revues `070cae4` (BackReviewer, acceptée, 7 mineurs) et `001f539` (FrontReviewer, acceptée, 4 mineurs). Unitaires 2 379/2 379 verts, `-Pquality` et `rewrite:dryRun` propres (JDK 25 hors ligne). **P1-T3 non franchie** : le démon Docker de la machine ne répond plus, donc ni IT (Testcontainers), ni JaCoCo, ni `verify` complet dans le conteneur, ni e2e n'ont tourné.
+
 **Règle de retour arrière LIFO** (comme en T2) : T3 revient sur Symfony **avant** T2, et T2 avant T1. Les configurations « T2 sur Symfony, T3 sur board » et « T1 sur Symfony, T3 sur board » ne sont ni répétées ni autorisées.
 
 ### 1.1 Propriété des fichiers

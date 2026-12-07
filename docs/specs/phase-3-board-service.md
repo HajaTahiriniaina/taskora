@@ -534,7 +534,7 @@ Validation : API (paramétré) [back] — Acceptation : jamais de 5xx, messages 
 Étant donné des étiquettes, des champs à options non-ASCII, une valeur de chaque type, une checklist et leurs entrées d'historique écrits par board-service
 Quand T3 revient sur Symfony
 Alors Symfony affiche à l'identique la fiche, le tableau, l'historique et les résultats des filtres `cf[...]` et `q` ; il peut ensuite modifier ces données, et board-service relit ses écritures à l'identique
-Limites : valeur d'option orpheline ; flottant au format exponentiel ; texte de 2 000 points de code avec emoji ; positions de checklist issues de E25 puis complétées par Symfony (comptage) : ordre stable par `position, id`
+Limites : valeur d'option orpheline ; flottant au format exponentiel ; texte de 2 000 points de code avec emoji ; positions de checklist issues de E25 puis complétées par Symfony (comptage) : Symfony trie par `position` seule (`Card.php`), l'ordre des doublons n'y est pas déterministe ; constat consigné en RB5, sans attendu e2e (revue FrontReviewer du 07/12/2026, m2)
 Validation : compatibilité (miroir, deux amonts sur la même base) [back] ; e2e C3 → C2 [front] ; RB5 de la répétition [CI] — Acceptation : corps identiques, aucune 5xx
 
 ### 7.5 T4 — Commentaires et mentions
