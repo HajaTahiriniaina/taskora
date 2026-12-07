@@ -191,7 +191,7 @@ public final class LotDMatrix {
   /** Opération du contrat. */
   public record Op(String method, String template, String operationId, NotFound notFound) {
     public boolean isT2() {
-      return !T1_OPERATION_IDS.contains(operationId);
+      return T2_OPERATION_IDS.contains(operationId);
     }
 
     public Spec spec() {
@@ -261,7 +261,7 @@ public final class LotDMatrix {
     return ops;
   }
 
-  /** Les seules opérations T2 (celles qui ne sont pas dans T1). */
+  /** Les seules opérations T2 (celles de {@link #T2_OPERATION_IDS}). */
   public static List<Op> t2Operations() {
     return contractOperations().stream().filter(Op::isT2).toList();
   }

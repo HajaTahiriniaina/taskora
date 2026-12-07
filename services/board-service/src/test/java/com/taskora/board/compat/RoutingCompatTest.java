@@ -29,6 +29,14 @@ class RoutingCompatTest {
   private static final boolean T2_ON_BOARD =
       Boolean.getBoolean("compat.t2.enabled") && T2Compat.t2OnBoard();
 
+  /**
+   * T3 sur board-service : seulement avec -Dcompat.t3.enabled=true et -Dcompat.board.t3=board
+   * (défaut {@code api}, demande CI B9).
+   */
+  private static final boolean T3_ON_BOARD =
+      Boolean.getBoolean("compat.t3.enabled")
+          && "board".equals(System.getProperty("compat.board.t3", "api"));
+
   static Account alice;
   static int board;
 
@@ -197,16 +205,7 @@ class RoutingCompatTest {
             new String[] {"POST", "/api/import/trello"},
             new String[] {"GET", "/api/notifications"},
             new String[] {"GET", "/api/health"},
-            // T3, T4, T5 : pas encore basculées
-            new String[] {"POST", "/api/boards/" + board + "/labels"},
-            new String[] {"PATCH", "/api/labels/999999"},
-            new String[] {"DELETE", "/api/labels/999999"},
-            new String[] {"POST", "/api/boards/" + board + "/custom-fields"},
-            new String[] {"PATCH", "/api/custom-fields/999999"},
-            new String[] {"PUT", "/api/cards/999999/custom-fields/1"},
-            new String[] {"POST", "/api/cards/999999/checklist"},
-            new String[] {"PATCH", "/api/checklist/999999"},
-            new String[] {"DELETE", "/api/checklist/999999"},
+            // T4, T5 : pas encore basculées (les routes T3 sont dans #t3Routes)
             new String[] {"POST", "/api/cards/999999/comments"},
             new String[] {"DELETE", "/api/comments/999999"},
             new String[] {"DELETE", "/api/trash/cards/999999"},
@@ -223,6 +222,33 @@ class RoutingCompatTest {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T2 sur %s)", r[0], r[1], T2Compat.t2Upstream())
           .isNull();
+    }
+  }
+
+  // ====================================================================== T3 (B-ADR-15)
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T3) — les 10 routes T3 → board-service si T3 basculée (-Dcompat.board.t3=board),"
+          + " sinon Symfony")
+  void t3Routes() {
+    String expected = T3_ON_BOARD ? "board" : null;
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/boards/" + board + "/labels"},
+            new String[] {"PATCH", "/api/labels/999999"},
+            new String[] {"DELETE", "/api/labels/999999"},
+            new String[] {"POST", "/api/boards/" + board + "/custom-fields"},
+            new String[] {"PATCH", "/api/custom-fields/999999"},
+            new String[] {"DELETE", "/api/custom-fields/999999"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields/1"},
+            new String[] {"POST", "/api/cards/999999/checklist"},
+            new String[] {"PATCH", "/api/checklist/999999"},
+            new String[] {"DELETE", "/api/checklist/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T3 sur %s)", r[0], r[1], System.getProperty("compat.board.t3", "api"))
+          .isEqualTo(expected);
     }
   }
 }

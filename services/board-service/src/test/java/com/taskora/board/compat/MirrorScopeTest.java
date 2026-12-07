@@ -2,6 +2,7 @@ package com.taskora.board.compat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.taskora.board.support.LotDMatrix;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import java.nio.file.Path;
@@ -25,7 +26,8 @@ class MirrorScopeTest {
 
   @Test
   @DisplayName(
-      "SC-BOARD-029 — chaque opération du contrat (12 de T1, 22 de T2) est couverte par le miroir")
+      "SC-BOARD-029 — chaque opération du contrat (12 de T1, 22 de T2, 10 de T3) est couverte par"
+          + " le miroir")
   void everyOperationMirrored() {
     OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
     Set<String> ops = new HashSet<>();
@@ -34,8 +36,10 @@ class MirrorScopeTest {
         .forEach(p -> p.readOperations().forEach(o -> ops.add(o.getOperationId())));
     Set<String> mirrored = new HashSet<>(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
     mirrored.addAll(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS);
+    mirrored.addAll(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS);
     assertThat(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS).hasSize(12);
     assertThat(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS).hasSize(22);
+    assertThat(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS).hasSize(10);
     assertThat(mirrored).containsExactlyInAnyOrderElementsOf(ops);
   }
 
@@ -50,8 +54,7 @@ class MirrorScopeTest {
         .forEach(p ->
             p.readOperations()
                 .forEach(o -> {
-                  if (!BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS.contains(
-                      o.getOperationId())) {
+                  if (LotDMatrix.T2_OPERATION_IDS.contains(o.getOperationId())) {
                     t2.add(o.getOperationId());
                   }
                 }));
