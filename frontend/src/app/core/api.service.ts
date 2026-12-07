@@ -21,7 +21,7 @@ import {
   Member,
   User,
 } from './models';
-import { serverKeyword } from './search-keyword';
+import { effectiveKeyword, serverKeyword } from './search-keyword';
 
 export interface TrelloImportReport {
   assignments: number;
@@ -339,7 +339,10 @@ export class ApiService {
       hasMore: boolean;
       items: (Card & { listTitle: string })[];
       total: number;
-    }>(`${this.base}/boards/${boardId}/archived`, { params: { q, offset } });
+    }>(`${this.base}/boards/${boardId}/archived`, {
+      // Le serveur des archives trime sans couper : on lui envoie le mot-clé déjà borné à 100.
+      params: { offset, q: effectiveKeyword(q) },
+    });
   }
   // Trash (30 days)
   boardTrash(boardId: number) {

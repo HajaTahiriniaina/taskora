@@ -25,6 +25,22 @@ export function serverKeyword(q: string): string {
   return k === MAX_CODE_POINTS - 1 ? head : head + codePoints[k];
 }
 
+/**
+ * Mot-clé que le serveur du tableau tire réellement d'une saisie : `.trim()` JS, trim PHP, coupe aux
+ * 100 premiers points de code (comme `mb_substr`), puis nouveau trim PHP des blancs laissés en queue
+ * par la coupe. Le résultat est stable sous le trim PHP et ne coupe jamais une paire de substitution.
+ *
+ * Utilisé pour la recherche des archives : les deux serveurs se contentent de trimer le `q` des
+ * archives sans le couper (`BoardController.php:187` côté Symfony, `ArchiveSearch.java` côté
+ * board-service). Le front aligne donc lui-même cette recherche sur la limite de 100 points de code
+ * du reste de l'application. Il ne doit pas y envoyer `serverKeyword` : son éventuel 101e point de
+ * code, écarté par la coupe du filtre du tableau, serait gardé par les archives.
+ */
+export function effectiveKeyword(q: string): string {
+  const head = Array.from(phpTrim(q.trim())).slice(0, MAX_CODE_POINTS).join('');
+  return phpTrim(head);
+}
+
 function phpTrim(value: string): string {
   let start = 0;
   let end = value.length;
