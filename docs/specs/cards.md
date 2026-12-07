@@ -199,7 +199,8 @@ Validation : API [back] ; e2e onglet Champs [front] — Acceptation : options ne
 ### SC-CARD-020 — Valeurs typées (critique)
 Étant donné un champ de chaque type
 Quand on envoie `PUT /cards/{id}/custom-fields/{fieldId}` avec : number `"12.5"` ; number `"abc"` ; date `"2026-12-01T10:00:00Z"` ; checkbox `1` ; select id inconnu ; url `"javascript:alert(1)"` ; url `"https://exemple.fr"` ; text de 3 000 caractères
-Alors respectivement : `12.5` ; 400 `Valeur numérique attendue.` ; `"2026-12-01"` ; `true` ; 400 `Option inconnue.` ; HYPOTHÈSE: acceptée par `FILTER_VALIDATE_URL` (risque XSS au clic, le front doit refuser les schémas non http(s)) ; acceptée ; tronquée à 2 000
+Alors respectivement : `12.5` ; 400 `Valeur numérique attendue.` ; `"2026-12-01"` ; `true` ; 400 `Option inconnue.` ; 400 `URL invalide.` (mesuré le 07/12/2026 avec PHP 8.4 : `FILTER_VALIDATE_URL` refuse `javascript:alert(1)` ; l'ancienne hypothèse « acceptée » est réfutée) ; acceptée ; tronquée à 2 000
+Précision (Paul, 07/12/2026) : comportement exact de Symfony, cas limites et surcharges de board-service (E22, E23, H1, H2) dans [phase-3-board-workorder-t3.md](phase-3-board-workorder-t3.md) §1.3 à §1.5
 Limites : `value: null` ou `""` → valeur supprimée, activité `field_cleared` ; sinon activité `field_set {field, value affichée}` (Oui/Non, date `d/m/Y`, libellé d'option, texte tronqué à 80)
 Validation : unitaire (normalisation par type), API, sécurité [back] ; composant (affichage sur l'aperçu si `showOnCard`) [front] — Acceptation : tableau de cas paramétré vert
 

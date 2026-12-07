@@ -509,6 +509,34 @@ Quand on renvoie ACME, puis on efface un champ vide
 Alors selon E26 : option b → aucune entrée d'historique ; option a → `field_set` puis `field_cleared` comme aujourd'hui
 Validation : API [back] — Acceptation : conforme à la décision
 
+Scénarios ajoutés le 07/12/2026 (Paul, [ordre de travail T3](phase-3-board-workorder-t3.md), qui fixe aussi le comportement de Symfony constaté et les hypothèses H1 à H5) :
+
+### SC-CARD-048 — Accès aux routes de T3 (critique)
+Étant donné Alice propriétaire du tableau A (étiquette, champ, carte avec checklist et valeur), Bob membre, Carla admin, Eve non membre
+Quand chacun appelle chacune des 10 routes T3 sur les ressources de A, sur un identifiant inexistant et sur un identifiant non numérique
+Alors owner, admin et member : statut nominal (aucun contrôle de rôle) ; non-membre : réponse identique à l'identifiant inexistant (404 `Tableau introuvable.` sur `/boards/{id}/…`, `Ressource introuvable.` ailleurs) ; anonyme : 401 ; non numérique : 404 `Ressource introuvable.` (E12)
+Limites : tableau dans la corbeille → 404 `Ce tableau est dans la corbeille.` (membre) ; carte ou liste dans la corbeille → 404 `Cet élément est dans la corbeille.` ; carte archivée → modifiable ; étiquette, champ ou élément de checklist d'un autre tableau par sa propre route → 404 ; un refus n'écrit rien ; l'accès est contrôlé avant l'analyse du corps
+Validation : sécurité (matrice générée depuis le contrat) [back] — Acceptation : 0 écart, 0 écriture sur refus
+
+### SC-CARD-049 — Écritures concurrentes de valeurs, champs et checklist (important)
+Étant donné une carte sans valeur pour le champ F
+Quand deux membres envoient en même temps `PUT` sur F (valeurs différentes), puis dix ajouts de checklist et dix créations de champs partent en parallèle
+Alors 0 × 5xx ; une seule ligne `custom_field_value` pour (carte, F), égale à la dernière écriture ; une entrée d'historique par écriture effective ; positions de checklist et de champs toutes distinctes (E25)
+Validation : intégration (concurrence, 100 exécutions) [back] — Acceptation : 0 × 5xx, aucun doublon, aucune reprise abandonnée
+
+### SC-CARD-050 — Types JSON et identifiants sur les routes de T3 (important)
+Étant donné les 10 routes T3
+Quand on envoie un corps non objet, un identifiant non numérique, `{"name":12}`, `{"color":"#0123456789abcdef01234"}`, `{"options":"x"}`, `{"showOnCard":"oui"}`, `{"done":null}`, `{"content":["x"]}`, `{"value":{"a":1}}`
+Alors 400 ou 404 avec le message exact du contrat (U13, E12, E22, E23, H1) ; aucune écriture partielle ; jamais de 5xx
+Validation : API (paramétré) [back] — Acceptation : jamais de 5xx, messages exacts
+
+### SC-CARD-051 — Retour arrière de T3 : relecture par Symfony (critique)
+Étant donné des étiquettes, des champs à options non-ASCII, une valeur de chaque type, une checklist et leurs entrées d'historique écrits par board-service
+Quand T3 revient sur Symfony
+Alors Symfony affiche à l'identique la fiche, le tableau, l'historique et les résultats des filtres `cf[...]` et `q` ; il peut ensuite modifier ces données, et board-service relit ses écritures à l'identique
+Limites : valeur d'option orpheline ; flottant au format exponentiel ; texte de 2 000 points de code avec emoji ; positions de checklist issues de E25 puis complétées par Symfony (comptage) : ordre stable par `position, id`
+Validation : compatibilité (miroir, deux amonts sur la même base) [back] ; e2e C3 → C2 [front] ; RB5 de la répétition [CI] — Acceptation : corps identiques, aucune 5xx
+
 ### 7.5 T4 — Commentaires et mentions
 
 ### SC-COMMENT-013 — Un commentaire et ses fichiers, tout ou rien (critique)
