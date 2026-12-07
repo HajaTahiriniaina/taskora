@@ -2,14 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   HostListener,
   inject,
   input,
   linkedSignal,
   OnDestroy,
-  OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { DialogService } from '../../core/dialog.service';
@@ -31,7 +32,7 @@ import { IconComponent } from '../../shared/icon.component';
   templateUrl: './filter-panel.component.html',
   styleUrl: './filter-panel.component.scss',
 })
-export class FilterPanelComponent implements OnInit, OnDestroy {
+export class FilterPanelComponent implements OnDestroy {
   private dialog = inject(DialogService);
   board = input.required<Board>();
   filters = input.required<CardFilters>();
@@ -44,6 +45,22 @@ export class FilterPanelComponent implements OnInit, OnDestroy {
   showMemberPicker = signal(false);
   keyword = signal('');
   private keywordTimer: null | ReturnType<typeof setTimeout> = null;
+  /** Dernière valeur émise : son écho par la page ne doit pas effacer une frappe en cours. */
+  private lastEmitted: CardFilters | null = null;
+
+  /**
+   * Filtres fournis par la page (ouverture du panneau, « Effacer » du bandeau…) : le champ reprend
+   * leur mot-clé et une frappe en attente est abandonnée. L'écho d'une émission du panneau
+   * (même objet) est ignoré.
+   */
+  private syncFromPage = effect(() => {
+    const filters = this.filters();
+    if (filters === this.lastEmitted) return;
+    untracked(() => {
+      this.cancelKeywordTimer();
+      this.keyword.set(filters.q);
+    });
+  });
 
   dueOptions: { icon: string; label: string; tone: string; value: DueFilter }[] = [
     { value: 'none', label: 'Aucune date', icon: 'calendar', tone: 'neutral' },
@@ -63,24 +80,32 @@ export class FilterPanelComponent implements OnInit, OnDestroy {
     this.board().customFields.filter((f) => f.type === 'select' || f.type === 'checkbox'),
   );
 
-  ngOnInit() {
-    this.keyword.set(this.current().q);
+  ngOnDestroy() {
+    this.cancelKeywordTimer();
   }
 
-  ngOnDestroy() {
+  private cancelKeywordTimer() {
     if (this.keywordTimer) clearTimeout(this.keywordTimer);
+    this.keywordTimer = null;
+  }
+
+  private emit(next: CardFilters) {
+    this.current.set(next);
+    this.lastEmitted = next;
+    this.filtersChange.emit(next);
   }
 
   private patch(p: Partial<CardFilters>) {
-    const next = { ...this.current(), ...p };
-    this.current.set(next);
-    this.filtersChange.emit(next);
+    this.emit({ ...this.current(), ...p });
   }
 
   onKeyword(value: string) {
     this.keyword.set(value);
-    if (this.keywordTimer) clearTimeout(this.keywordTimer);
-    this.keywordTimer = setTimeout(() => this.patch({ q: value }), 300);
+    this.cancelKeywordTimer();
+    this.keywordTimer = setTimeout(() => {
+      this.keywordTimer = null;
+      this.patch({ q: value });
+    }, 300);
   }
 
   toggle(key: 'done' | 'mine' | 'noLabel' | 'noMember' | 'open') {
@@ -114,11 +139,9 @@ export class FilterPanelComponent implements OnInit, OnDestroy {
   }
 
   clear() {
-    if (this.keywordTimer) clearTimeout(this.keywordTimer);
-    this.keywordTimer = null;
+    this.cancelKeywordTimer();
     this.keyword.set('');
-    this.current.set(EMPTY_FILTERS);
-    this.filtersChange.emit(EMPTY_FILTERS);
+    this.emit(EMPTY_FILTERS);
   }
 
   @HostListener('document:keydown.escape')
