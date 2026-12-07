@@ -166,3 +166,65 @@ describe.each(ENDPOINTS)('ApiService.$name — paramètre q', ({ call, ownParams
     expect(sentParams(request)).toEqual({ ...OTHER_PARAMS, ...ownParams });
   });
 });
+
+describe('ApiService.archivedCards — mot-clé des archives', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  /**
+   * Mot-clé tel que le serveur des archives le reçoit (il trime sans couper : BoardController::archived,
+   * ArchiveSearch côté board-service). Paramètre absent ou vide : pas de mot-clé.
+   */
+  function received(q: string, offset = 0): { offset: null | string; q: string } {
+    TestBed.inject(ApiService).archivedCards(7, q, offset).subscribe();
+    const request = http.expectOne((r) => r.url === '/api/boards/7/archived');
+    expect(request.request.method).toBe('GET');
+    request.flush({ hasMore: false, items: [], total: 0 });
+    const wire = new URL(request.request.urlWithParams, 'http://localhost').searchParams;
+    expect(wire.get('q') ?? '', 'q tel qu’il part sur la ligne').toBe(
+      request.request.params.get('q') ?? '',
+    );
+    return {
+      offset: request.request.params.get('offset'),
+      q: request.request.params.get('q') ?? '',
+    };
+  }
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — mot-clé de 8000 caractères : seuls les 100 premiers partent', () => {
+    expect(received('a'.repeat(8000)).q).toBe('a'.repeat(100));
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — 1000 emojis : 100 emojis entiers partent', () => {
+    const { q } = received('😀'.repeat(1000));
+
+    expect(q).toBe('😀'.repeat(100));
+    expect(/\p{Surrogate}/u.test(q)).toBe(false);
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — 100e caractère blanc suivi d’autres : 99 caractères, sans le 101e', () => {
+    expect(received('a'.repeat(99) + ' b' + 'c'.repeat(8000)).q).toBe('a'.repeat(99));
+    expect(received('a'.repeat(99) + ' '.repeat(8000) + 'b').q).toBe('a'.repeat(99));
+  });
+
+  it('SC-ARCHIVE-006 — mot-clé court : envoyé inchangé, hormis les blancs autour', () => {
+    expect(received('  Paiement #12 é & + 😀  ').q).toBe('Paiement #12 é & + 😀');
+  });
+
+  it('SC-ARCHIVE-006 — blancs seuls ou NUL seul : pas de mot-clé', () => {
+    expect(received(' \t\n  ').q).toBe('');
+    expect(received(' \x00 ').q).toBe('');
+  });
+
+  it('SC-ARCHIVE-006 — offset transmis inchangé, avec un mot-clé trop long', () => {
+    expect(received('a'.repeat(8000), 40)).toEqual({ offset: '40', q: 'a'.repeat(100) });
+    expect(received('', 0).offset).toBe('0');
+  });
+});

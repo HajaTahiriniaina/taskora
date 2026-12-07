@@ -7,6 +7,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { EMPTY_FILTERS } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { BoardComponent } from './board.component';
 
@@ -192,5 +193,213 @@ describe('BoardComponent — échec de l’archivage d’une liste', () => {
     await ctx.fixture.whenStable();
     expect(ctx.cards()).toEqual(['#11 Carte visée', '#12 Carte voisine']);
     ctx.http.verify();
+  });
+});
+
+// « Effacer » de la page (.filter-summary) avec le panneau Filtre ouvert (docs/specs/cards.md,
+// SC-CARD-023) : une frappe encore en attente (300 ms) ne doit pas être réappliquée, et le panneau
+// ne doit plus afficher l'ancien mot-clé. Les tests portent sur ce que voit l'utilisateur, que la
+// page ferme le panneau ou le laisse ouvert et vidé.
+
+const DEBOUNCE_MS = 300;
+
+async function filterSetup() {
+  const ctx = await setup();
+  answerCards(await ctx.nextCards());
+  await ctx.fixture.whenStable();
+  vi.useFakeTimers();
+  const root = ctx.fixture.nativeElement as HTMLElement;
+  const page = ctx.fixture.componentInstance;
+
+  const advance = async (ms = 0) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    ctx.fixture.detectChanges();
+  };
+  const field = () => root.querySelector<HTMLInputElement>('tk-filter-panel #board-search');
+  const filterButton = () =>
+    Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Filtrer'),
+    )!;
+  const openPanel = async () => {
+    if (!field()) filterButton().click();
+    await advance();
+    expect(field(), 'panneau Filtre ouvert').not.toBeNull();
+  };
+  const type = async (value: string) => {
+    const input = field()!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await advance();
+  };
+  /** Clic sur « Effacer » du bandeau de la page (hors du panneau). */
+  const clearFromPage = async () => {
+    const button = root.querySelector<HTMLButtonElement>('.filter-summary button');
+    expect(button?.textContent?.trim()).toBe('Effacer');
+    button!.click();
+    await advance();
+  };
+  /** Mot-clé affiché par le panneau, rouvert au besoin comme le ferait l'utilisateur. */
+  const shownKeyword = async () => {
+    await openPanel();
+    return field()!.value;
+  };
+  const toggleMine = async () => {
+    const label = Array.from(root.querySelectorAll('tk-filter-panel label')).find((l) =>
+      l.textContent?.includes('Cartes qui me sont attribuées'),
+    )!;
+    label.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    await advance();
+  };
+  /** Mots-clés (q) des pages de cartes demandées depuis le dernier appel ; elles sont répondues. */
+  const sentKeywords = () =>
+    ctx.http
+      .match((r) => r.method === 'GET' && r.url === '/api/boards/1/cards')
+      .map((request) => {
+        const q = request.request.params.get('q') ?? '';
+        answerCards(request);
+        return q;
+      });
+  /** Applique « abc » (frappe puis 300 ms) et sert le rechargement des cartes. */
+  const applyAbc = async () => {
+    await openPanel();
+    await type('abc');
+    await advance(DEBOUNCE_MS + 100);
+    expect(page.filters().q).toBe('abc');
+    expect(sentKeywords()).toContain('abc');
+    await advance(DEBOUNCE_MS);
+  };
+  return {
+    ...ctx,
+    advance,
+    applyAbc,
+    clearFromPage,
+    field,
+    openPanel,
+    page,
+    root,
+    sentKeywords,
+    shownKeyword,
+    toggleMine,
+    type,
+  };
+}
+
+describe('BoardComponent — « Effacer » de la page et panneau Filtre', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('SC-CARD-023 — frappe en attente puis « Effacer » de la page avant 300 ms : rien n’est réappliqué, champ vide', async () => {
+    const s = await filterSetup();
+    await s.applyAbc();
+
+    await s.type('abcd');
+    await s.advance(DEBOUNCE_MS - 200);
+    await s.clearFromPage();
+    await s.advance(DEBOUNCE_MS * 3);
+
+    expect(s.page.filters()).toEqual(EMPTY_FILTERS);
+    const after = s.sentKeywords();
+    expect(after.length, 'cartes rechargées sans filtre').toBeGreaterThan(0);
+    expect(
+      after.every((q) => q === ''),
+      JSON.stringify(after),
+    ).toBe(true);
+    if (s.field()) expect(s.field()!.value, 'panneau resté ouvert').toBe('');
+    expect(await s.shownKeyword()).toBe('');
+    await s.advance(DEBOUNCE_MS * 3);
+    expect(s.page.filters()).toEqual(EMPTY_FILTERS);
+    expect(s.sentKeywords()).toEqual([]);
+    s.http.verify();
+  });
+
+  it('SC-CARD-023 — filtre « Mes cartes » actif, frappe en attente puis « Effacer » de la page : aucun mot-clé appliqué', async () => {
+    const s = await filterSetup();
+    await s.openPanel();
+    await s.toggleMine();
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, mine: true });
+    await s.advance(DEBOUNCE_MS);
+    s.sentKeywords();
+
+    await s.type('abcd');
+    await s.advance(DEBOUNCE_MS - 200);
+    await s.clearFromPage();
+    await s.advance(DEBOUNCE_MS * 3);
+
+    expect(s.page.filters()).toEqual(EMPTY_FILTERS);
+    expect(s.sentKeywords().every((q) => q === '')).toBe(true);
+    expect(await s.shownKeyword()).toBe('');
+    s.http.verify();
+  });
+
+  it('SC-CARD-023 — mot-clé appliqué puis « Effacer » de la page : champ vide, un filtre du panneau ne ressuscite pas « abc »', async () => {
+    const s = await filterSetup();
+    await s.applyAbc();
+
+    await s.clearFromPage();
+    if (s.field()) expect(s.field()!.value, 'panneau resté ouvert').toBe('');
+    expect(await s.shownKeyword()).toBe('');
+
+    await s.toggleMine();
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, mine: true });
+    await s.advance(DEBOUNCE_MS * 3);
+    const after = s.sentKeywords();
+    expect(after.length).toBeGreaterThan(0);
+    expect(
+      after.every((q) => q === ''),
+      JSON.stringify(after),
+    ).toBe(true);
+    expect(s.page.filters().q).toBe('');
+    s.http.verify();
+  });
+
+  it('SC-CARD-023 — après « Effacer » de la page, nouvelle frappe « xyz » : seul « xyz » est appliqué, 300 ms plus tard', async () => {
+    const s = await filterSetup();
+    await s.applyAbc();
+    await s.type('abcd');
+    await s.advance(DEBOUNCE_MS - 200);
+    await s.clearFromPage();
+    // Rechargement sans filtre (file d'attente de 90 ms), avant l'échéance de la frappe « abcd ».
+    await s.advance(100);
+    expect(s.sentKeywords()).toEqual(['']);
+
+    await s.openPanel();
+    await s.type('xyz');
+    await s.advance(DEBOUNCE_MS - 1);
+    expect(s.page.filters()).toEqual(EMPTY_FILTERS);
+
+    await s.advance(1);
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, q: 'xyz' });
+    await s.advance(DEBOUNCE_MS * 3);
+    const after = s.sentKeywords();
+    expect(after.length).toBeGreaterThan(0);
+    expect(
+      after.every((q) => q === 'xyz'),
+      JSON.stringify(after),
+    ).toBe(true);
+    expect(s.field()!.value).toBe('xyz');
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, q: 'xyz' });
+    s.http.verify();
+  });
+
+  it('SC-CARD-023 — régression : panneau fermé, « Effacer » de la page vide les filtres', async () => {
+    const s = await filterSetup();
+    await s.applyAbc();
+    s.field()!
+      .closest('tk-filter-panel')!
+      .querySelector<HTMLButtonElement>('button[aria-label="Fermer"]')!
+      .click();
+    await s.advance();
+    expect(s.field()).toBeNull();
+
+    await s.clearFromPage();
+    await s.advance(DEBOUNCE_MS * 3);
+
+    expect(s.page.filters()).toEqual(EMPTY_FILTERS);
+    expect(s.sentKeywords()).toEqual(expect.arrayContaining(['']));
+    expect(s.root.querySelector('.filter-summary')).toBeNull();
+    expect(await s.shownKeyword()).toBe('');
+    s.http.verify();
   });
 });

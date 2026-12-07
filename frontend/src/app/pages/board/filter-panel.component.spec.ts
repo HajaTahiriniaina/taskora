@@ -1,3 +1,4 @@
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Board, CardFilters, EMPTY_FILTERS } from '../../core/models';
@@ -132,5 +133,123 @@ describe('FilterPanelComponent — mot-clé différé et « Effacer »', () => {
     expect(s.emitted).toEqual([EMPTY_FILTERS, { ...EMPTY_FILTERS, q: 'xy' }]);
     expect(s.component.current().q).toBe('xy');
     expect(s.component.keyword()).toBe('xy');
+  });
+});
+
+/** Simule la page : reprend chaque émission et peut remettre les filtres à zéro de l'extérieur. */
+@Component({
+  imports: [FilterPanelComponent],
+  template: `<tk-filter-panel
+    [board]="board"
+    [filters]="filters()"
+    (filtersChange)="onChange($event)"
+  />`,
+})
+class PageHostComponent {
+  board = board();
+  emitted: CardFilters[] = [];
+  filters = signal<CardFilters>(EMPTY_FILTERS);
+
+  /** Comme « Effacer » du bandeau de la page. */
+  clearFromPage() {
+    this.filters.set(EMPTY_FILTERS);
+  }
+
+  onChange(filters: CardFilters) {
+    this.emitted.push(filters);
+    this.filters.set(filters);
+  }
+}
+
+describe('FilterPanelComponent — filtres remis à zéro par la page', () => {
+  let fixture: ComponentFixture<PageHostComponent>;
+  let host: PageHostComponent;
+
+  const field = () =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#board-search')!;
+  const type = (value: string) => {
+    field().value = value;
+    field().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const clearFromPage = () => {
+    host.clearFromPage();
+    fixture.detectChanges();
+  };
+  const toggleMine = () => {
+    const label = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('label')).find(
+      (l) => l.textContent?.includes('Cartes qui me sont attribuées'),
+    )!;
+    label.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+  };
+  const applyAbc = () => {
+    type('abc');
+    vi.advanceTimersByTime(DEBOUNCE_MS);
+    fixture.detectChanges();
+    expect(host.filters()).toEqual({ ...EMPTY_FILTERS, q: 'abc' });
+    host.emitted.length = 0;
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [PageHostComponent] });
+    fixture = TestBed.createComponent(PageHostComponent);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('SC-CARD-023 — frappe en attente puis remise à zéro par la page avant 300 ms : rien n’est réappliqué, champ vide', () => {
+    applyAbc();
+    type('abcd');
+    vi.advanceTimersByTime(DEBOUNCE_MS - 200);
+
+    clearFromPage();
+    vi.advanceTimersByTime(DEBOUNCE_MS * 3);
+    fixture.detectChanges();
+
+    expect(host.filters()).toEqual(EMPTY_FILTERS);
+    expect(
+      host.emitted.every((f) => f.q === ''),
+      JSON.stringify(host.emitted),
+    ).toBe(true);
+    expect(field().value).toBe('');
+  });
+
+  it('SC-CARD-023 — mot-clé appliqué puis remise à zéro par la page : champ vide, « Mes cartes » émis avec q vide', () => {
+    applyAbc();
+
+    clearFromPage();
+    expect(field().value).toBe('');
+
+    toggleMine();
+    expect(host.emitted.at(-1)).toEqual({ ...EMPTY_FILTERS, mine: true });
+    vi.advanceTimersByTime(DEBOUNCE_MS * 3);
+    expect(
+      host.emitted.every((f) => f.q === ''),
+      JSON.stringify(host.emitted),
+    ).toBe(true);
+  });
+
+  it('SC-CARD-023 — après la remise à zéro par la page, nouvelle frappe « xyz » : seul « xyz » est émis, 300 ms plus tard', () => {
+    applyAbc();
+    type('abcd');
+    vi.advanceTimersByTime(DEBOUNCE_MS - 200);
+    clearFromPage();
+
+    type('xyz');
+    vi.advanceTimersByTime(DEBOUNCE_MS - 1);
+    expect(host.emitted).toEqual([]);
+
+    vi.advanceTimersByTime(1);
+    expect(host.emitted).toEqual([{ ...EMPTY_FILTERS, q: 'xyz' }]);
+    vi.advanceTimersByTime(DEBOUNCE_MS * 3);
+    fixture.detectChanges();
+    expect(host.emitted).toEqual([{ ...EMPTY_FILTERS, q: 'xyz' }]);
+    expect(field().value).toBe('xyz');
   });
 });
