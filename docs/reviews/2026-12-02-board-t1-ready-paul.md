@@ -100,6 +100,8 @@ Cette déclaration n'autorise ni le déploiement ni la bascule. Chacun reste sou
    
    Retour arrière sur seuil, puis compte rendu à l'utilisateur.
 
+**État au 07/12/2026 (Paul)** — points 1 à 6 exécutés sur la pile locale `taskora` ([compte rendu de bascule](2026-12-07-bascule-identity-t1.md)) : point 1 sans annonce à T-24 h (fenêtre fixée par l'utilisateur) ; point 3 : coupure d'identity ≈ 12 s avec 31 × 502 sur 39 sondes, au lieu de ≈ 7 s ; point 4 : contrôles verts ; point 5 : bascule à 06:24 UTC, `verify` vert ; point 6 : 2,6 s sans réponse, 0 × 5xx (dans la plage d'U16). Point 7 : T+1 h vert ; T+24 h et T+48 h **à venir**. La surveillance n'est pas terminée.
+
 ## 6. Hors périmètre de la bascule de T1
 
 Aucun de ces points ne bloque la bascule. Aucun ne doit être déployé dans sa fenêtre ni pendant sa surveillance de 48 h.

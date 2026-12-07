@@ -35,6 +35,13 @@ Le **développement** de T2 (étapes 0 à 5) commence tout de suite : il n'a auc
 | P8 — avant la bascule de T2 | Répétition RB0–RB9 de T2 réussie avec le mécanisme de rechargement (§9), **image `web` contenant `ac469a7`** (D-T2-F1, §1.1) ; critères du §10 tenus ; matrice à jour | Paul | — |
 | P9 — bascule de T2 | Annonce T-24 h, hors heures de pointe (U9-a). **`web` d'exploitation construite depuis un commit contenant `ac469a7`** (D-T2-F1), déployée **avant** la fenêtre de bascule (le déploiement recrée `web` : action d'exploitation, accord de l'utilisateur, moment à décider, voir [livraison §6](../reviews/2026-12-03-board-t2-livraison-paul.md)) | Manuel | **oui** (au moment de la lancer) |
 
+**État des portes au 07/12/2026 (Paul, [compte rendu de bascule](../reviews/2026-12-07-bascule-identity-t1.md))** :
+- **P4** : bascule de T1 faite le 07/12/2026 à 06:24 UTC (pile locale `taskora`) ; T+1 h vert ; T+24 h (08/12) et T+48 h (09/12) **à venir**. Porte **non franchie**.
+- **P5** : N1 (PR #16) est postérieur à `fe15fd5` ; l'image `api` d'exploitation ne le contient pas. **Ouverte**.
+- **P6** : lot N2 + m1 non livré. **Ouverte**.
+- **P7** : mesure n° 2 prise le 07/12/2026 avec l'accord de l'utilisateur, critères chiffrés tenus ([board-migration.md §1.4](../architecture/board-migration.md)), mais **avant** la bascule de T1, et non après sa surveillance. **Non franchie** tant que l'utilisateur n'a pas tranché (D3 du compte rendu : refaire après P4, ou accepter).
+- **P9** : l'image `web` d'exploitation (`fe15fd5`) **ne contient pas `ac469a7`** ; elle doit être reconstruite et déployée avant la fenêtre de T2. La bascule de T1 a eu lieu sans annonce à T-24 h ; pour T2, l'annonce reste exigée sauf dispense explicite de l'utilisateur (D4).
+
 Q4 (retrait d'`INTERNAL_API_SECRET` sur le claim) n'est **pas** un prérequis de T2. Il ne doit pas être déployé dans la fenêtre de bascule de T2 ni pendant sa surveillance.
 
 ### 1.1 Propriété des fichiers
@@ -310,6 +317,7 @@ Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par Bac
 ## 10. Recette BackAli et critères de sortie de T2 (spec §11.1)
 
 **État au 04/12/2026 (Paul, [livraison §8](../reviews/2026-12-03-board-t2-livraison-paul.md))** — points 1 à 5 et 7 : tenus en CI (PR #19 et #18). SC-CARD-040 est `validé` depuis le 04/12/2026 : Q4 tranché, la partie m10 de P-T2-1 est consignée comme divergence voulue (U22, [livraison §9](../reviews/2026-12-03-board-t2-livraison-paul.md)). Le statut `validé` d'une ligne repose sur les tests (CI, revue, intégrité) ; il ne remplace pas les points 6 (mini-répétition de T1 et RB0–RB9), 8 (non-régression complète de la spec §9.4, non revérifiée ici), 9 (portes P4 à P7) et 10, qui restent **ouverts**. La porte P1 est franchie pour la CI ; P2 à P9 sont inchangées.
+**État au 07/12/2026 (Paul)** — point 9 : P4 à P7 **non franchies** (voir l'état des portes au §1). Aucun autre point ne change.
 1. Scénarios **critiques** de T2 `validé` dans la matrice :
    - existants rejoués : SC-LIST-001, 003, 005, 006, 008 ; SC-CARD-001, 002, 003, 004, 006, 007, 009, 013, 023, 024, 030 ; SC-ARCHIVE-001, 003, 005 ; SC-TRASH-001, 002, 003, 009 ; SC-ACTIVITY-001, 003, 007 ;
    - nouveaux : SC-CARD-032, 033, 038, 040, 041, 042 ;
