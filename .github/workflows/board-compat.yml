@@ -185,7 +185,8 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/web-switch.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : web-switch.sh <amont T1> <amont T2> [restart]
+          # usage : web-switch.sh <amont T1> <amont T2>          commutation par rechargement
+          #         web-switch.sh restart <amont T1> <amont T2>  redémarrage, mêmes amonts attendus
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           ready() {
@@ -199,8 +200,19 @@ jobs:
           effective() {
             $COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[12]_UPSTREAM=' | tr '\n' ' '
           }
-          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 "
           web="$($COMPOSE ps -q web)"
+          if [ "$1" = restart ]; then
+            want="BOARD_T1_UPSTREAM=$2 BOARD_T2_UPSTREAM=$3 "
+            [ "$(effective)" = "$want" ] || fail "avant redémarrage, amonts « $(effective) »"
+            docker restart "$web" > /dev/null
+            ready redémarrage
+            [ "$($COMPOSE ps -q web)" = "$web" ] || fail "web recréé au lieu d'être redémarré"
+            [ "$(effective)" = "$want" ] \
+              || fail "après redémarrage de web, amonts « $(effective) », attendu « $want » (retour à l'ancien amont)"
+            echo "web redémarré : T1 → $2, T2 → $3 conservés."
+            exit 0
+          fi
+          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 "
           state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
           before="$(state)"
           $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$1" "BOARD_T2_UPSTREAM=$2"
@@ -208,14 +220,7 @@ jobs:
           [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(state)" = "$before" ] \
             || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
           ready commutation
-          if [ "${3:-}" = restart ]; then
-            docker restart "$web" > /dev/null
-            ready redémarrage
-            [ "$($COMPOSE ps -q web)" = "$web" ] || fail "web recréé au lieu d'être redémarré"
-            [ "$(effective)" = "$want" ] \
-              || fail "après redémarrage de web, amonts « $(effective) », attendu « $want » (retour à l'ancien amont)"
-          fi
-          echo "web : T1 → $1, T2 → $2${3:+ (après $3)}, sans recréation."
+          echo "web : T1 → $1, T2 → $2, sans recréation."
           SCRIPT
 
       # Passe 1 : T1 et T2 servies par Symfony — miroir, accès, écritures et claim croisés, adresse
@@ -263,7 +268,7 @@ jobs:
       - name: Routage et claim, T1 et T2 → board-service
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 restart
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080
           cd services
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
             -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1t2-board \
@@ -276,6 +281,23 @@ jobs:
             -Dcompat.t2.enabled=true
           # Garde : les méthodes de routage T2 ont été jouées (aucun test ignoré).
           report=board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-t1t2-board.xml
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport de routage absent"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::RoutingCompatTest : tests ignorés (routes T2 non jouées)"; exit 1; }
+          # Garde N2 (workorder T2 §6.2 point 2) : redémarrage de web, puis même contrôle par le marqueur.
+          cd ..
+          bash "$RUNNER_TEMP/web-switch.sh" restart board:8080 board:8080
+          cd services
+          ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
+            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest -Dsurefire.reportNameSuffix=t1t2-board-redemarrage \
+            -Dcompat.symfony.url=http://127.0.0.1:8081 \
+            -Dcompat.board.url=http://127.0.0.1:8083 \
+            -Dcompat.web.url=http://127.0.0.1:8080 \
+            -Dcompat.claim.url=http://127.0.0.1:8088 \
+            -Dcompat.board.t1=board \
+            -Dcompat.board.t2=board \
+            -Dcompat.t2.enabled=true
+          # Garde : les méthodes de routage T2 ont été jouées (aucun test ignoré).
+          report=board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-t1t2-board-redemarrage.xml
           head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport de routage absent"; exit 1; }
           grep -q ' skipped="0"' <<<"$head" || { echo "::error::RoutingCompatTest : tests ignorés (routes T2 non jouées)"; exit 1; }
 

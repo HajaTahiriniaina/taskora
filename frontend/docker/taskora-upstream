@@ -10,13 +10,15 @@
 #                                            l'environnement s'il est ABSENT (volume neuf) ; sinon le
 #                                            valide et signale (WARN) toute variable d'environnement
 #                                            différente, qui est ignorée.
+#   taskora-upstream init --from-env         recrée le fichier depuis l'environnement (reprise, m6).
 #   taskora-upstream show                    valeurs effectives du fichier, une par ligne (CLE=valeur).
 #   taskora-upstream set CLE=valeur [...]    commutation : écriture atomique, « nginx -t » (ancien
 #                                            fichier restauré en cas d'échec), « nginx -s reload »,
 #                                            puis attente d'un nouveau processus worker (≤ 10 s).
 #
 # Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM.
-# Amont : hôte:port (ex. api:80, board:8080, identity:8080). Aucun secret n'est lu ni écrit ici.
+# Valeurs admises : api:80 ou board:8080 (tranches), api:80 ou identity:8080 (identity), on ou off
+# (gel). Aucun secret n'est lu ni écrit ici.
 set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
@@ -45,10 +47,13 @@ default_value() {
   esac
 }
 
+# Liste fermée par clé (revue N2, m1) : une faute de frappe ne peut pas envoyer une tranche entière
+# vers un amont inexistant (502).
 valid() {
   case "$1" in
     IDENTITY_WRITE_FREEZE) [ "$2" = on ] || [ "$2" = off ] ;;
-    *) printf '%s' "$2" | grep -Eq '^[a-z0-9][a-z0-9.-]{0,62}:[0-9]{1,5}$' ;;
+    IDENTITY_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = identity:8080 ] ;;
+    *) [ "$2" = api:80 ] || [ "$2" = board:8080 ] ;;
   esac
 }
 
@@ -68,7 +73,8 @@ render() {
   done
 }
 
-# Charge le fichier dans V_<CLE> ; échoue si une clé manque ou est invalide.
+# Charge le fichier dans V_<CLE> ; échoue si une clé manque ou est invalide, ou si le fichier n'est
+# pas exactement celui que render() écrirait (ligne ajoutée, doublon… : revue N2, m3).
 load() {
   [ -f "$UPSTREAMS_FILE" ] || die "$UPSTREAMS_FILE absent"
   for key in $KEYS; do
@@ -76,6 +82,8 @@ load() {
     valid "$key" "$value" || die "$UPSTREAMS_FILE : $key absente ou invalide"
     eval "V_$key=\$value"
   done
+  [ "$(render)" = "$(cat "$UPSTREAMS_FILE")" ] \
+    || die "$UPSTREAMS_FILE modifié hors de taskora-upstream (contenu inattendu)"
 }
 
 show() {
@@ -93,9 +101,12 @@ workers() {
   done | sort
 }
 
+# init [--from-env] : --from-env recrée le fichier depuis l'environnement même s'il existe (reprise
+# d'un web qui refuse de démarrer sur un fichier invalide, revue N2 m6) :
+#   docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env
 cmd_init() {
   mkdir -p "$UPSTREAMS_DIR"
-  if [ -f "$UPSTREAMS_FILE" ]; then
+  if [ "${1:-}" != --from-env ] && [ -f "$UPSTREAMS_FILE" ]; then
     load
     for key in $KEYS; do
       eval "env_value=\${$key:-}"
@@ -115,7 +126,8 @@ cmd_init() {
     tmp="$UPSTREAMS_FILE.tmp.$$"
     render > "$tmp"
     mv -f "$tmp" "$UPSTREAMS_FILE"
-    log "fichier persistant créé depuis l'environnement (volume neuf) : $(show | tr '\n' ' ')"
+    log "WARN : fichier d'amonts créé depuis l'ENVIRONNEMENT (volume neuf ou --from-env) : $(show | tr '\n' ' ')"
+    log "WARN : contrôler l'amont effectif (taskora-upstream show, puis marqueur ou journaux)."
   fi
 }
 
@@ -157,16 +169,28 @@ cmd_set() {
     mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
     die "nginx -t en échec : ancien fichier restauré, aucun rechargement."
   fi
+  # Rechargement non confirmé (signal refusé ou aucun nouveau worker en 10 s) : l'ancien fichier est
+  # restauré, pour que le fichier ne prétende pas servir un amont que nginx ne sert pas (revue N2, m2).
   before="$(workers)"
-  nginx -s reload
-  i=0
-  while :; do
-    fresh="$(workers | grep -vxF -e "$before" -e '' || true)"
-    [ -z "$fresh" ] || break
-    i=$((i + 1))
-    [ "$i" -lt 100 ] || die "aucun nouveau worker 10 s après « nginx -s reload » : voir les journaux de web."
-    sleep 0.1
-  done
+  confirmed=no
+  if nginx -s reload; then
+    i=0
+    while [ "$i" -lt 100 ]; do
+      fresh="$(workers | grep -vxF -e "$before" -e '' || true)"
+      if [ -n "$fresh" ]; then
+        confirmed=yes
+        break
+      fi
+      i=$((i + 1))
+      sleep 0.1
+    done
+  fi
+  if [ "$confirmed" != yes ]; then
+    mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
+    nginx -s reload 2> /dev/null || true
+    die "rechargement non confirmé : ancien fichier restauré ; voir les journaux de web, puis contrôler le marqueur."
+  fi
+  rm -f "$UPSTREAMS_FILE.prev"
   log "rechargé :$changed"
   show
 }
@@ -174,7 +198,7 @@ cmd_set() {
 cmd="${1:-}"
 [ "$#" -eq 0 ] || shift
 case "$cmd" in
-  init) cmd_init ;;
+  init) cmd_init "$@" ;;
   show)
     load
     show
