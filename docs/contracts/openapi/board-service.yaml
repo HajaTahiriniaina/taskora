@@ -11,7 +11,10 @@ info:
       `x-sql-queries` (`useCase` = cas d'utilisation, `total` = avec la résolution de l'utilisateur, B-ADR-8 §4).
       Conversions de PHP reproduites quand aucune divergence n'est décidée (`(int)`, `(array)`, `intval`, valeurs
       « falsy » : `null`, `false`, `0`, `0.0`, `""`, `"0"`, `[]`).
-    - T3 à T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
+    - **T3 (étiquettes, champs personnalisés et leurs valeurs, checklists) : détaillée ci-dessous (BackAli, 07/12/2026,
+      ordre de travail `docs/specs/phase-3-board-workorder-t3.md`, B-ADR-15).** 10 opérations ; hypothèses H1–H5
+      appliquées par défaut (D-T3-1 à D-T3-5 en attente de l'utilisateur).
+    - T4 et T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
       rappelées) ; détaillées avant le début de chaque tranche.
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony au 27/11/2026 (`backend/src/Controller`),
@@ -62,6 +65,9 @@ tags:
   - name: cards
   - name: archives
   - name: activity
+  - name: labels
+  - name: custom-fields
+  - name: checklists
 security:
   - bearerAuth: []
 x-tranches:
@@ -114,7 +120,7 @@ x-tranches:
     pending-decision: []
     scenarios: [SC-LIST-001, SC-LIST-002, SC-LIST-003, SC-LIST-005, SC-LIST-006, SC-LIST-007, SC-LIST-008, SC-LIST-011, SC-LIST-012, SC-LIST-013, SC-LIST-014, SC-CARD-001, SC-CARD-002, SC-CARD-003, SC-CARD-004, SC-CARD-005, SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-009, SC-CARD-010, SC-CARD-013, SC-CARD-014, SC-CARD-015, SC-CARD-016, SC-CARD-017, SC-CARD-018, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-030, SC-CARD-031, SC-CARD-032, SC-CARD-033, SC-CARD-034, SC-CARD-035, SC-CARD-036, SC-CARD-037, SC-CARD-038, SC-CARD-039, SC-CARD-040, SC-CARD-041, SC-CARD-042, SC-CARD-043, SC-ARCHIVE-001, SC-ARCHIVE-002, SC-ARCHIVE-003, SC-ARCHIVE-004, SC-ARCHIVE-005, SC-ARCHIVE-006, SC-ARCHIVE-007, SC-TRASH-001, SC-TRASH-002, SC-TRASH-003, SC-TRASH-004, SC-TRASH-009, SC-TRASH-010, SC-ACTIVITY-001, SC-ACTIVITY-002, SC-ACTIVITY-003, SC-ACTIVITY-004, SC-ACTIVITY-005, SC-ACTIVITY-006, SC-ACTIVITY-007, SC-ACTIVITY-008]
   T3:
-    status: listé
+    status: détaillé (07/12/2026)
     routes:
       - POST /boards/{id}/labels
       - PATCH /labels/{id}
@@ -126,7 +132,12 @@ x-tranches:
       - POST /cards/{id}/checklist
       - PATCH /checklist/{id}
       - DELETE /checklist/{id}
-    divergences: [E8, E22, E23, E25, E26]
+    operations: [createLabel, updateLabel, deleteLabel, createCustomField, updateCustomField, deleteCustomField, setCustomValue, addChecklistItem, updateChecklistItem, deleteChecklistItem]
+    divergences: [E1-U8a, E12, U13, E22, E23, E25, E26, SYMFONY-500-EN-400, H1, H2, H4]
+    hypotheses: 'H1 à H5 de l''ordre de travail T3 §1.5, appliquées tant que l''utilisateur n''a pas tranché D-T3-1 à D-T3-5'
+    conserved: [H3 (options sans contrôle d'unicité ni de format d'id), H5 (deux messages de 404 pour le champ), D-T3-5 (aucune activité à la suppression d'une étiquette), carte archivée modifiable]
+    pending-decision: [D-T3-1, D-T3-2, D-T3-3, D-T3-4, D-T3-5]
+    scenarios: [SC-CARD-011, SC-CARD-012, SC-CARD-019, SC-CARD-020, SC-CARD-021, SC-CARD-022, SC-CARD-044, SC-CARD-045, SC-CARD-046, SC-CARD-047, SC-CARD-048, SC-CARD-049, SC-CARD-050, SC-CARD-051, SC-ACTIVITY-008]
   T4:
     status: listé
     routes:
@@ -1231,6 +1242,314 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotInTrash' }
         '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T3 : étiquettes
+  # Règles communes à T3 (ordre de travail T3 §1.3–§1.5, BackAli 07/12/2026) :
+  # - accès : tout membre (owner, admin, member), aucun contrôle de rôle ; ordre authentification → E12 (chaque
+  #   identifiant de chemin, `fieldId` compris) → accès → analyse du corps (U13) → validation → écriture ;
+  # - validation complète AVANT toute écriture : la première erreur → 400, rien n'est écrit (ni ligne, ni activité) ;
+  # - champs texte : trim de PHP (espace, \t, \n, \r, \0, \x0B), longueurs en points de code, troncature silencieuse ;
+  # - un champ « pris seulement s'il est présent et non null » (isset de PHP) est ignoré quand il vaut null ;
+  # - jamais de 5xx sur une entrée client : les 500 de Symfony deviennent des 400 (§1.4 point 7) ;
+  # - colonnes JSON (`custom_field.options`, `custom_field_value.value`, `activity.data`) : encodage de Doctrine
+  #   (`json_encode` + `JSON_PRESERVE_ZERO_FRACTION`), octet pour octet (R5, B-ADR-15) ;
+  # - aucune notification, aucun événement de domaine (pas d'outbox en T3).
+  /boards/{id}/labels:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    post:
+      tags: [labels]
+      operationId: createLabel
+      summary: Créer une étiquette du tableau (tout membre)
+      description: |
+        Accès : BoardNotFound (tableau inexistant ou non-membre → `Tableau introuvable.` ; membre et tableau dans la
+        corbeille → `Ce tableau est dans la corbeille.`), **avant** le corps. Contrôles dans l'ordre :
+        - `name` : présent et non `null` → chaîne exigée (E22) ; trim ; vide, absent ou `null` → 400
+          `Le champ "name" est obligatoire.` ; tronqué à **60** points de code (un emoji compte 1, jamais coupé).
+        - `color` : absent ou `null` → `#6366f1` ; sinon chaîne exigée (E22) ; plus de **20** points de code → 400
+          `Couleur invalide.` (E22 ; Symfony : 500) ; aucune autre validation, **sans** trim (chaîne vide acceptée, parité).
+        Réponse 201 : `{id, name, color}`. Aucune activité.
+      x-scenarios: [SC-CARD-011, SC-CARD-048, SC-CARD-050, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateLabelRequest' }
+      responses:
+        '201':
+          description: Étiquette créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Label' }
+        '400': { $ref: '#/components/responses/LabelBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /labels/{id}:
+    parameters:
+      - $ref: '#/components/parameters/LabelId'
+    patch:
+      tags: [labels]
+      operationId: updateLabel
+      summary: Renommer une étiquette ou changer sa couleur (tout membre)
+      description: |
+        Accès : BoardChildNotFound (étiquette inexistante, d'un tableau dont l'appelant n'est pas membre, ou E12 →
+        `Ressource introuvable.` ; membre et tableau dans la corbeille → `Ce tableau est dans la corbeille.`).
+        `name` et `color` pris **seulement s'ils sont présents et non `null`** (parité `isset`) : `name` → mêmes règles
+        que la création (E22, trim, vide → 400, 60) ; `color` → chaîne (E22), 20 points de code au plus (`Couleur invalide.`).
+        Corps `{}` → 200 sans écriture. Verrou : `label` FOR UPDATE. Réponse 200 : `{id, name, color}`. Aucune activité.
+      x-scenarios: [SC-CARD-011, SC-CARD-048, SC-CARD-050, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateLabelRequest' }
+      responses:
+        '200':
+          description: Étiquette modifiée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Label' }
+        '400': { $ref: '#/components/responses/LabelBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [labels]
+      operationId: deleteLabel
+      summary: Supprimer une étiquette (elle disparaît de toutes les cartes)
+      description: |
+        Accès : BoardChildNotFound. Une transaction : `label` FOR UPDATE, `DELETE FROM card_label WHERE label_id = ?`,
+        puis suppression de l'étiquette. **Aucune activité** `label_removed` sur les cartes (parité, D-T3-5 défaut a).
+        Course avec `PATCH /cards/{id}` `labelIds:[E]` (T2) : jamais de 5xx ; aucune carte ne garde E (SC-CARD-045).
+        Corps ignoré.
+      x-scenarios: [SC-CARD-011, SC-CARD-045, SC-CARD-048]
+      responses:
+        '204': { description: Étiquette supprimée }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T3 : champs personnalisés
+  /boards/{id}/custom-fields:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    post:
+      tags: [custom-fields]
+      operationId: createCustomField
+      summary: Créer un champ personnalisé du tableau (tout membre)
+      description: |
+        Accès : BoardNotFound, **avant** le corps. Contrôles dans l'ordre de Symfony :
+        1. `type` : absent ou `null` → `text` ; sinon égalité **stricte** avec `text`, `number`, `date`, `checkbox`,
+           `select`, `url` ; toute autre valeur (non-chaîne comprise) → 400 `Type de champ invalide.`
+        2. `name` : E22, trim, vide/absent/`null` → 400 `Le champ "name" est obligatoire.`, tronqué à **80** points de code.
+        3. `options` : voir `CustomFieldOptionInput` (nettoyage `cleanOptions` de Symfony, règles E22 / H3).
+        4. `showOnCard` : absent → `true` ; présent → booléen JSON exigé, `null` compris (E23,
+           `Le champ "showOnCard" doit être un booléen.`).
+        Position = `max(position des champs du tableau) + 1`, 0 si aucun (E25 corrigé), sous verrou
+        `SELECT id FROM board WHERE id = ? FOR UPDATE` : 10 créations parallèles → positions distinctes (SC-CARD-049).
+        Options gardées **quel que soit le type** (parité). `custom_field.options` encodé selon R5 (`[]` si vide).
+        Réponse 201 : le champ, options nettoyées (`CreatedCustomField`). Aucune activité.
+      x-scenarios: [SC-CARD-019, SC-CARD-046, SC-CARD-048, SC-CARD-049, SC-CARD-050, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCustomFieldRequest' }
+      responses:
+        '201':
+          description: Champ créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedCustomField' }
+        '400': { $ref: '#/components/responses/CustomFieldBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /custom-fields/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CustomFieldId'
+    patch:
+      tags: [custom-fields]
+      operationId: updateCustomField
+      summary: Renommer un champ, remplacer ses options, l'afficher ou non sur la carte (tout membre)
+      description: |
+        Accès : BoardChildNotFound. Contrôles dans l'ordre : `name` (présent et non `null` : E22, trim, vide → 400, 80),
+        `options` (présent et non `null` : mêmes règles qu'à la création, la liste nettoyée **remplace** l'ancienne ;
+        `[]` vide les options), `showOnCard` (présent, `null` compris : E23). `type` **jamais modifiable** : ignoré quelle
+        que soit sa valeur (parité). Retirer une option **ne touche pas** aux valeurs existantes (valeur orpheline,
+        affichée par son id). Verrou : `custom_field` FOR UPDATE. Réponse 200 : le champ (options telles que stockées).
+        Aucune activité.
+      x-scenarios: [SC-CARD-019, SC-CARD-022, SC-CARD-048, SC-CARD-050, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCustomFieldRequest' }
+      responses:
+        '200':
+          description: Champ modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CustomField' }
+        '400': { $ref: '#/components/responses/CustomFieldBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [custom-fields]
+      operationId: deleteCustomField
+      summary: Supprimer un champ (ses valeurs partent par la cascade)
+      description: |
+        Accès : BoardChildNotFound. `custom_field` FOR UPDATE, puis `DELETE` ; les valeurs sont supprimées par la cascade
+        InnoDB (`custom_field_value.field_id ON DELETE CASCADE`). Aucune activité. Course avec `PUT` d'une valeur :
+        jamais de 5xx ; aucune valeur de F ne subsiste (SC-CARD-045). Corps ignoré.
+      x-scenarios: [SC-CARD-022, SC-CARD-045, SC-CARD-048]
+      responses:
+        '204': { description: Champ supprimé }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /cards/{id}/custom-fields/{fieldId}:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+      - $ref: '#/components/parameters/FieldId'
+    put:
+      tags: [custom-fields]
+      operationId: setCustomValue
+      summary: Poser ou effacer la valeur d'un champ sur une carte (tout membre, carte ouverte ou archivée)
+      description: |
+        Ordre : E12 (`id` et `fieldId`) → accès à la **carte** (ChildNotFound ; carte archivée autorisée) → champ :
+        inexistant → 404 `Ressource introuvable.` ; d'un autre tableau → 404 `Champ introuvable sur ce tableau.` (H5,
+        D-T3-3 défaut a) → analyse du corps (U13) → normalisation → écriture.
+        **Effacement** : corps vide, `{}`, `value` absente, `null` ou `""` (tous types).
+        **Normalisation** (domaine, voir `SetCustomValueRequest`) selon le type du champ ; erreurs → 400 sans écriture.
+        **Écriture atomique** (B-ADR-15) : `card` FOR UPDATE, champ relu `LOCK IN SHARE MODE` (disparu entre-temps → 404
+        `Ressource introuvable.`), ligne `custom_field_value (card_id, field_id)` FOR UPDATE, puis `INSERT`, `UPDATE`
+        ou `DELETE`. Deux `PUT` simultanés sur un couple sans valeur → une seule ligne, aucune 5xx (SC-CARD-049).
+        **Historique** (même transaction) **seulement si l'écriture est effective** (E26 corrigé) : aucune écriture ni
+        entrée si la valeur normalisée, encodée selon R5, est identique au texte stocké (`"12.50"` puis `12.5` → une
+        seule entrée), ni si l'on efface une valeur absente. Sinon `field_set {field, value}` (valeur **affichée**) ou
+        `field_cleared {field, value: null}`. Valeur affichée : libellé de la **dernière** option portant cet id (id brut
+        si orpheline), `Oui`/`Non`, date `JJ/MM/AAAA`, sinon `mb_strimwidth((string) v, 0, 80, '…')` de PHP (largeur
+        d'affichage : caractère large = 2 ; flottant converti avec `precision = 14`, ex. `1.0E+20`, `0.3` pour
+        `0.30000000000000004`). `field` = nom du champ.
+        Réponse 200 : fiche complète de la carte (`CardDetail`, mêmes lectures que `getCard`), y compris sans écriture.
+        `customValues` : valeur JSON stockée relue ; **les nombres sont comparés par valeur** (board-service relit
+        `1000.0`, Symfony l'expose `1000`, R5).
+      x-scenarios: [SC-CARD-020, SC-CARD-021, SC-CARD-044, SC-CARD-045, SC-CARD-047, SC-CARD-048, SC-CARD-049, SC-CARD-050, SC-CARD-051, SC-ACTIVITY-008, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetCustomValueRequest' }
+      responses:
+        '200':
+          description: Valeur posée, effacée ou inchangée ; fiche de la carte
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardDetail' }
+        '400':
+          description: Corps ou valeur invalide (aucune écriture, aucune activité)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                notAnObject: { summary: U13, value: { error: JSON invalide. } }
+                valueNotString: { summary: 'E22 / H1 (text, url)', value: { error: 'Le champ "value" doit être une chaîne de caractères.' } }
+                valueNotBoolean: { summary: 'E23 / H1 (checkbox)', value: { error: 'Le champ "value" doit être un booléen.' } }
+                notNumeric: { summary: 'number ; « 1e400 » compris (Symfony : 500)', value: { error: Valeur numérique attendue. } }
+                unknownOption: { summary: 'select ; valeur non chaîne comprise (H1)', value: { error: Option inconnue. } }
+                invalidUrl: { summary: url (H4), value: { error: URL invalide. } }
+                invalidDate: { summary: 'date (H2 ; Symfony : 500 ou date surprenante)', value: { error: Date invalide. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            Carte : ChildNotFound (`Ressource introuvable.` / `Cet élément est dans la corbeille.`, tableau dans la corbeille
+            compris). Champ inexistant (ou supprimé pendant la requête) → `Ressource introuvable.` ; champ d'un autre tableau
+            → `Champ introuvable sur ce tableau.` (H5). Identifiant non numérique (E12) → `Ressource introuvable.`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notFound: { value: { error: Ressource introuvable. } }
+                inTrash: { value: { error: Cet élément est dans la corbeille. } }
+                otherBoard: { summary: H5, value: { error: Champ introuvable sur ce tableau. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T3 : checklists
+  /cards/{id}/checklist:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [checklists]
+      operationId: addChecklistItem
+      summary: Ajouter un élément de checklist en bas de la carte (tout membre, carte ouverte ou archivée)
+      description: |
+        Accès : ChildNotFound, **avant** le corps (carte archivée autorisée). `content` : E22, trim, vide/absent/`null`
+        → 400 `Le champ "content" est obligatoire.`, tronqué à **255** points de code. `done` = `false`.
+        Position = `max(position des éléments de la carte) + 1`, 0 si aucun (E25 corrigé), sous verrou `card` FOR UPDATE.
+        Activité `checklist_added {item}` (contenu stocké), même transaction. Réponse 201 : `{id, content, done, position}`.
+      x-scenarios: [SC-CARD-012, SC-CARD-046, SC-CARD-048, SC-CARD-049, SC-CARD-050, SC-ACTIVITY-008, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateChecklistItemRequest' }
+      responses:
+        '201':
+          description: Élément ajouté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChecklistItem' }
+        '400': { $ref: '#/components/responses/ChecklistBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /checklist/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ChecklistItemId'
+    patch:
+      tags: [checklists]
+      operationId: updateChecklistItem
+      summary: Cocher, décocher ou renommer un élément de checklist (tout membre)
+      description: |
+        Accès : ChildNotFound (élément inexistant, d'un tableau dont l'appelant n'est pas membre, E12 →
+        `Ressource introuvable.` ; carte, liste ou tableau dans la corbeille → `Cet élément est dans la corbeille.`).
+        Validation complète avant écriture : `done` présent → booléen JSON exigé, `null` compris (E23 ; Symfony décoche
+        sur `null`) ; puis `content` présent → E22, trim, vide ou `null` → 400 `Le champ "content" est obligatoire.`, 255.
+        Application : `done` d'abord (s'il diffère de l'état : bascule et activité `checklist_done` ou `checklist_undone`
+        avec **l'ancien** contenu, même si `content` est envoyé dans la même requête) ; puis `content` (renommer ne crée
+        **aucune** activité). `done` identique → rien. Verrou : `checklist_item` FOR UPDATE. Réponse 200 :
+        `{id, content, done, position}`.
+      x-scenarios: [SC-CARD-012, SC-CARD-048, SC-CARD-050, SC-ACTIVITY-008, U13]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateChecklistItemRequest' }
+      responses:
+        '200':
+          description: Élément modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChecklistItem' }
+        '400': { $ref: '#/components/responses/ChecklistBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [checklists]
+      operationId: deleteChecklistItem
+      summary: Supprimer un élément de checklist
+      description: |
+        Accès : ChildNotFound. `checklist_item` FOR UPDATE ; activité `checklist_removed {item}` (contenu stocké), puis
+        suppression, même transaction. Les autres positions sont **inchangées** (un trou est permis : E25 corrigé, tri
+        `position, id`). Corps ignoré.
+      x-scenarios: [SC-CARD-012, SC-CARD-046, SC-CARD-048, SC-ACTIVITY-008]
+      responses:
+        '204': { description: Élément supprimé }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1261,6 +1580,30 @@ components:
       in: path
       required: true
       description: Identifiant de carte. Non entier positif → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    LabelId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant d'étiquette. Non entier positif → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    CustomFieldId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de champ personnalisé. Non entier positif → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    FieldId:
+      name: fieldId
+      in: path
+      required: true
+      description: Identifiant de champ personnalisé (valeur d'une carte). Non entier positif → 404 `Ressource introuvable.` (E12), avant tout contrôle d'accès.
+      schema: { type: integer, format: int32, minimum: 1 }
+    ChecklistItemId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant d'élément de checklist. Non entier positif → 404 `Ressource introuvable.` (E12).
       schema: { type: integer, format: int32, minimum: 1 }
     Offset:
       name: offset
@@ -1396,6 +1739,61 @@ components:
           examples:
             notFound: { value: { error: Ressource introuvable. } }
             inTrash: { value: { error: Cet élément est dans la corbeille. } }
+    BoardChildNotFound:
+      description: |
+        Enfant rattaché **directement** au tableau (étiquette, champ personnalisé, T3) : inexistant, d'un tableau dont
+        l'appelant n'est pas membre (ouvert ou dans la corbeille), ou identifiant non numérique (E12) → `Ressource
+        introuvable.` ; membre et tableau dans la corbeille → `Ce tableau est dans la corbeille.` (B-ADR-3 point 7a,
+        `ApiController::findForMember`). Statut, corps et en-têtes identiques pour non-membre et inexistant (U8-a).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notFound: { value: { error: Ressource introuvable. } }
+            boardInTrash: { value: { error: Ce tableau est dans la corbeille. } }
+    LabelBodyInvalid:
+      description: Corps ou champ invalide d'une étiquette (aucune écriture)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            invalidJson: { value: { error: JSON invalide. } }
+            notAnObject: { summary: U13, value: { error: JSON invalide. } }
+            nameRequired: { value: { error: 'Le champ "name" est obligatoire.' } }
+            nameNotString: { summary: E22, value: { error: 'Le champ "name" doit être une chaîne de caractères.' } }
+            colorNotString: { summary: E22, value: { error: 'Le champ "color" doit être une chaîne de caractères.' } }
+            colorTooLong: { summary: 'E22 (plus de 20 points de code ; Symfony : 500)', value: { error: Couleur invalide. } }
+    CustomFieldBodyInvalid:
+      description: |
+        Corps ou champ invalide d'un champ personnalisé (aucune écriture). Ordre des contrôles : `type` (création
+        seulement), `name`, `options` (élément par élément, dans l'ordre ; pour chaque élément : objet, puis `id`, `label`,
+        `color`), `showOnCard`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            invalidJson: { value: { error: JSON invalide. } }
+            notAnObject: { summary: U13, value: { error: JSON invalide. } }
+            badType: { value: { error: Type de champ invalide. } }
+            nameRequired: { value: { error: 'Le champ "name" est obligatoire.' } }
+            nameNotString: { summary: E22, value: { error: 'Le champ "name" doit être une chaîne de caractères.' } }
+            optionsNotArray: { summary: E22, value: { error: 'Le champ "options" doit être un tableau.' } }
+            optionNotObject: { summary: 'E22 / H3', value: { error: Chaque option doit être un objet. } }
+            optionIdNotString: { summary: 'E22 / H3', value: { error: 'Le champ "options.id" doit être une chaîne de caractères.' } }
+            optionLabelNotString: { summary: 'E22 / H3', value: { error: 'Le champ "options.label" doit être une chaîne de caractères.' } }
+            optionColorNotString: { summary: 'E22 / H3', value: { error: 'Le champ "options.color" doit être une chaîne de caractères.' } }
+            showOnCardNotBoolean: { summary: E23, value: { error: 'Le champ "showOnCard" doit être un booléen.' } }
+    ChecklistBodyInvalid:
+      description: Corps ou champ invalide d'un élément de checklist (aucune écriture, aucune activité)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            invalidJson: { value: { error: JSON invalide. } }
+            notAnObject: { summary: U13, value: { error: JSON invalide. } }
+            contentRequired: { value: { error: 'Le champ "content" est obligatoire.' } }
+            contentNotString: { summary: E22, value: { error: 'Le champ "content" doit être une chaîne de caractères.' } }
+            doneNotBoolean: { summary: 'E23 (`null` compris ; Symfony décoche)', value: { error: 'Le champ "done" doit être un booléen.' } }
     NotInTrash:
       description: |
         Élément inexistant, pas lui-même dans la corbeille, ou appelant non membre → `Cet élément n’est pas dans la
@@ -1522,6 +1920,7 @@ components:
         - $ref: '#/components/schemas/ListFields'
       unevaluatedProperties: false
     Label:
+      description: 'Étiquette (`Presenter::label`). `color` : chaîne quelconque de 20 points de code au plus (vide permise, aucune validation de format, parité).'
       type: object
       additionalProperties: false
       required: [id, name, color]
@@ -1529,17 +1928,49 @@ components:
         id: { type: integer }
         name: { type: string, maxLength: 60 }
         color: { type: string, maxLength: 20 }
+    CustomFieldType:
+      type: string
+      enum: [text, number, date, checkbox, select, url]
     CustomField:
+      description: |
+        Champ personnalisé tel que **relu** (`Presenter::customField`) : `GET /boards/{id}` et réponse de
+        `updateCustomField`. `options` relues telles qu'écrites (données héritées comprises : une option peut manquer de
+        `color` ou porter une couleur non chaîne écrite par Symfony) ; écrites par board-service : voir `CustomFieldOption`.
+        Ordre de lecture : `position, id`.
       type: object
       additionalProperties: false
       required: [id, name, type, options, showOnCard, position]
       properties:
         id: { type: integer }
         name: { type: string, maxLength: 80 }
-        type: { type: string, description: 'text, number, date, checkbox, select (détaillé en T3)' }
-        options: { type: array, description: 'options des listes déroulantes, relues telles qu''écrites (encodage PHP, R5) ; format figé en T3' }
+        type: { type: string, description: 'valeur de CustomFieldType (écrite par Symfony ou board-service)' }
+        options: { type: array, items: { type: object }, description: 'options relues telles qu''écrites (R5), ordre conservé' }
         showOnCard: { type: boolean }
         position: { type: integer }
+    CreatedCustomField:
+      description: Réponse de `createCustomField` (options nettoyées par board-service, forme stricte).
+      type: object
+      additionalProperties: false
+      required: [id, name, type, options, showOnCard, position]
+      properties:
+        id: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        type: { $ref: '#/components/schemas/CustomFieldType' }
+        options: { type: array, items: { $ref: '#/components/schemas/CustomFieldOption' } }
+        showOnCard: { type: boolean }
+        position: { type: integer, minimum: 0 }
+    CustomFieldOption:
+      description: |
+        Option écrite par board-service (format **figé** en T3, identique à `cleanOptions` de Symfony) : clés dans l'ordre
+        `id`, `label`, `color`, aucune autre. Stockée dans `custom_field.options` par `PhpJsonEncoder` (R5), par exemple
+        `[{"id":"a1b2c3d4","label":"Société","color":"#94a3b8"}]`.
+      type: object
+      additionalProperties: false
+      required: [id, label, color]
+      properties:
+        id: { type: string, description: 'chaîne reçue telle quelle (vide ou en double permis, H3) ; absente ou `null` → 8 hexadécimaux minuscules aléatoires `[0-9a-f]{8}`' }
+        label: { type: string, minLength: 1, maxLength: 60, description: 'trim de PHP puis 60 premiers points de code' }
+        color: { type: string, description: 'chaîne reçue telle quelle, sans validation ni longueur maximale (parité) ; absente ou `null` → `#94a3b8`' }
     Invitation:
       type: object
       additionalProperties: false
@@ -1716,12 +2147,13 @@ components:
             - type: 'null'
         createdAt: { type: string, format: date-time }
     ChecklistItem:
+      description: 'Élément de checklist (`Presenter::checklistItem`). Dans la fiche : tri `position, id` (positions héritées en doublon permises, E25).'
       type: object
       additionalProperties: false
       required: [id, content, done, position]
       properties:
         id: { type: integer }
-        content: { type: string }
+        content: { type: string, maxLength: 255 }
         done: { type: boolean }
         position: { type: integer }
     Attachment:
@@ -1844,3 +2276,71 @@ components:
       type: object
       properties:
         userId: { description: 'id du membre (conversion `(int)` de PHP)' }
+    CreateLabelRequest:
+      type: object
+      properties:
+        name: { type: string, description: 'obligatoire ; trim ; tronqué à 60 points de code ; non-chaîne → 400 (E22)' }
+        color: { type: [string, 'null'], maxLength: 20, description: 'absente ou null → `#6366f1` ; non-chaîne → 400 (E22) ; plus de 20 points de code → 400 `Couleur invalide.`' }
+    UpdateLabelRequest:
+      type: object
+      properties:
+        name: { type: [string, 'null'], description: 'null → ignoré ; sinon comme à la création' }
+        color: { type: [string, 'null'], maxLength: 20, description: 'null → ignorée ; sinon comme à la création (vide permise)' }
+    CustomFieldOptionInput:
+      description: |
+        Élément de `options` (H3, E22) : **objet JSON** exigé (sinon 400 `Chaque option doit être un objet.`). `id`, `label`,
+        `color` présents et non `null` → chaîne exigée (400 `Le champ "options.<clé>" doit être une chaîne de caractères.`).
+        Puis nettoyage de Symfony : `label` absent, `null` ou vide après trim → élément **ignoré** (sans erreur) ; sinon
+        `{id: id ?? 8 hexadécimaux aléatoires, label: 60 premiers points de code du label trimé, color: color ?? '#94a3b8'}`.
+        Clés en trop ignorées et perdues ; ordre conservé ; ni l'unicité ni le format de `id` ne sont contrôlés.
+      type: object
+      properties:
+        id: { type: [string, 'null'] }
+        label: { type: [string, 'null'] }
+        color: { type: [string, 'null'] }
+    CreateCustomFieldRequest:
+      type: object
+      properties:
+        name: { type: string, description: 'obligatoire ; trim ; tronqué à 80 points de code (E22)' }
+        type: { description: 'absent ou null → `text` ; sinon valeur de CustomFieldType (comparaison stricte), autre → 400 `Type de champ invalide.`' }
+        options: { type: [array, 'null'], items: { $ref: '#/components/schemas/CustomFieldOptionInput' }, description: 'absent ou null → `[]` ; non tableau JSON (objet, chaîne, nombre, booléen) → 400 `Le champ "options" doit être un tableau.`' }
+        showOnCard: { type: boolean, description: 'absent → true ; présent non booléen (null compris) → 400 (E23)' }
+    UpdateCustomFieldRequest:
+      type: object
+      properties:
+        name: { type: [string, 'null'], description: 'null → ignoré ; sinon comme à la création' }
+        options: { type: [array, 'null'], items: { $ref: '#/components/schemas/CustomFieldOptionInput' }, description: 'null → ignoré ; sinon remplace les options (mêmes règles qu''à la création)' }
+        showOnCard: { type: boolean, description: 'présent non booléen (null compris) → 400 (E23)' }
+        type: { description: 'ignoré (le type n''est jamais modifiable)' }
+    SetCustomValueRequest:
+      type: object
+      description: |
+        `value` absente, `null` ou `""` → **effacement** (tout type). Sinon, selon le type du champ (normalisation du
+        domaine ; chaque cas est prouvé par l'oracle PHP `php-oracle/t3-values.json`, toute différence non listée dans
+        `INTENTIONAL_DIVERGENCES` est un défaut) :
+        - `text` : chaîne exigée (H1, sinon `Le champ "value" doit être une chaîne de caractères.`) ; 2 000 premiers points
+          de code, **sans** trim ; stockée en chaîne JSON.
+        - `number` : nombre JSON ou chaîne numérique au sens de `is_numeric` de PHP 8 (blancs de tête et de queue permis,
+          signe, décimales, exposant ; ni hexadécimal, ni `_`, ni booléen) → valeur `v + 0` de PHP : entier PHP (64 bits,
+          exact, sans `.0`) si littéral entier dans les bornes, sinon flottant (`"1e3"` → `1000.0`, `"12.50"` → `12.5`,
+          `1e20` → `1.0e+20`) ; infini (`"1e400"`) ou autre type → 400 `Valeur numérique attendue.`
+        - `checkbox` : booléen JSON exigé (H1, E23 : `Le champ "value" doit être un booléen.`) → `true` / `false`.
+        - `date` : chaîne exigée (sinon `Date invalide.`) au format `AAAA-MM-JJ` ou date-heure RFC 3339
+          `AAAA-MM-JJTHH:MM[:SS[.f{1,9}]](Z|±HH:MM)` (`T` et `Z` majuscules), date de calendrier valide ; la date
+          **écrite** est retenue, sans conversion de fuseau (`"2026-12-01T23:30:00-05:00"` → `"2026-12-01"`) ; tout autre
+          format (relatif, américain, horodatage, date invalide comme `2026-02-30`) → 400 `Date invalide.` (H2).
+        - `select` : chaîne égale (octet pour octet) à l'`id` d'une option du champ, sinon 400 `Option inconnue.`
+          (non-chaîne comprise, H1).
+        - `url` : chaîne exigée (H1) acceptée par `filter_var($v, FILTER_VALIDATE_URL)` de PHP 8.4 ; jamais plus permissif
+          que PHP (H4) ; sinon 400 `URL invalide.` (`javascript:alert(1)` refusée).
+      properties:
+        value: { description: 'chaîne, nombre, booléen ou null selon le type du champ' }
+    CreateChecklistItemRequest:
+      type: object
+      properties:
+        content: { type: string, description: 'obligatoire ; trim ; tronqué à 255 points de code (E22)' }
+    UpdateChecklistItemRequest:
+      type: object
+      properties:
+        done: { type: boolean, description: 'présent → booléen JSON exigé, null compris (E23)' }
+        content: { type: string, description: 'présent → obligatoire (null ou vide → 400) ; trim ; 255 (E22)' }

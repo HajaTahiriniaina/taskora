@@ -147,7 +147,7 @@ FLUSH PRIVILEGES;
 | R2 | Droits minimaux | §3 | `BoardDbPrivilegesIT` |
 | R3 | Identifiants `INT` existants, exposés tels quels | `BoardId`, `ListId`, `CardId`, `UserId`… = `int` ; insertions par `AUTO_INCREMENT` (jamais d'id explicite) | tests miroir |
 | R4 | Dates en heure murale `Europe/Paris`, sauf `card.due_date` en UTC (E31) | `LegacyClock` (B-ADR-11) | SC-BOARD-028, SC-CARD-042 |
-| R5 | Encodage JSON identique à PHP | `PhpJsonEncoder` (domaine) : `/` → `\/`, non-ASCII → `\uXXXX` (paires de substitution), flottants entiers sans `.0`, `true`/`false`/`null` littéraux | SC-CARD-044, SC-ACTIVITY-008 ; F11 |
+| R5 | Encodage JSON identique à PHP | `PhpJsonEncoder` (domaine) : encodage de **Doctrine** (`json_encode` + `JSON_PRESERVE_ZERO_FRACTION`, mesuré le 07/12/2026, B-ADR-15) : `/` → `\/`, non-ASCII → `\uXXXX` minuscules (paires de substitution), entier PHP sans `.0` (64 bits, exact), flottant PHP au format `serialize_precision = -1` **avec** `.0` si sa partie fractionnaire est nulle (`"1e3"` → `1000.0`, `1e20` → `1.0e+20`), `true`/`false`/`null` littéraux, table ou liste vide → `[]`. *Révision du 07/12/2026 : « flottants entiers sans `.0` » était faux pour les colonnes écrites par Doctrine.* | SC-CARD-044, SC-ACTIVITY-008 ; F11 ; oracle `php-oracle/t3-values.json` |
 | R6 | Numérotation par l'incrément atomique | requête FA7 dans la transaction de création | SC-CARD-002, 003, 032 |
 | R7 | board-service seul écrivain de positions après T2 ; verrous par liste en ordre croissant | B-ADR-4 | SC-CARD-033, 034 |
 | R8 | Ordre déterministe | §1.2 FA9 ; toutes les requêtes de lecture finissent par `, id` | SC-BOARD-029, SC-LIST-014 |
@@ -243,7 +243,7 @@ Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7
 |---|---|
 | T1 | Rien côté identity : le claim revient vers Symfony avec `BOARD_T1_UPSTREAM=api:80` (même commande, §5.3) ; identity n'est pas redémarré, mêmes `Id` et `StartedAt`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
 | T2 | Les positions restent contiguës (board-service ne laisse jamais d'état intermédiaire) ; Symfony reprend sans verrou (risque d'avant la migration). Échéances : Symfony réaffiche avec son décalage actuel (E31, rien de pire qu'avant) |
-| T3 | Valeurs JSON écrites en encodage PHP (R5) : relues à l'identique |
+| T3 | Valeurs JSON écrites en encodage PHP (R5) : relues à l'identique (fiche, tableau, historique, filtres `cf[...]` et `q`). Symfony reprend ses règles : positions de checklist et de champs par **comptage** (doublons possibles après une suppression, E25 : ordre `position, id` stable, constat consigné), historique `field_*` même sans changement (E26), dates et URL selon PHP. Aucune outbox à vider (T3 n'en produit pas) |
 | T4 | Pièces jointes créées par board-service identiques à celles de Symfony (mêmes colonnes) |
 | T5 | Purge Symfony réactivée et purge board-service désactivée dans la même opération (SC-TRASH-012) ; messages `StorageKeysReleased` en attente livrés à Symfony |
 
@@ -278,6 +278,8 @@ Compte rendu : `docs/reviews/<date>-board-t1-rollback-rehearsal.md` (nombres uni
 | V7 | `card.board_id` = tableau de la liste | F7 `card_board_mismatch` |
 | V8 | outbox : `PENDING` de plus d'une minute, `FAILED` | `SELECT status, COUNT(*) FROM board.outbox_message …` |
 Le rapport n'affiche que des nombres. Les écarts hérités (état initial) sont tolérés tant qu'ils n'augmentent pas ; V3, V4, V5, V7 doivent être à 0 avant la bascule de T2.
+
+**T3 (BackAli, 07/12/2026, B-ADR-15 point 12) : pas d'invariant V9.** Un compteur « positions de checklist et de champs sans doublon » ne serait exigible qu'en dehors des écritures de Symfony (qui recrée des doublons par comptage après tout retour arrière, E25) et n'apporterait rien de plus que les IT de concurrence de T3 ; l'ajouter modifierait des tests T1/T2. Pour T3, `verify=check` (RB6) exige V6 sans hausse (étiquettes et valeurs du bon tableau, de la bonne carte) et les autres règles inchangées ; le constat E25 de RB5 (ordre `position, id` stable après des ajouts par Symfony) est fait par la procédure de répétition, en lecture par l'API.
 
 ## 9. Surveillance (bascule → +48 h, puis continue)
 | Signal | Source | Seuil d'alerte | Réaction |
