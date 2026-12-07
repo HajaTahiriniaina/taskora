@@ -7,8 +7,10 @@ COPY . .
 RUN npx ng build --configuration production
 
 FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
-# Gabarit rendu par envsubst au démarrage (amont d'identité commutable sans reconstruction).
-# Idem pour les tranches de board-service (board-migration.md §5.2) : toutes vers Symfony par défaut.
+# Amonts (lot N2, workorder T2 §6.2) : fichier persistant /etc/nginx/taskora-upstreams/upstreams.conf
+# (volume « web_upstreams » de docker-compose.yml), créé au premier démarrage depuis ces valeurs
+# (surchargées par l'environnement), puis seule source : commutation par « taskora-upstream set »
+# (nginx -t puis nginx -s reload, sans recréation). nginx.conf n'est plus un gabarit envsubst.
 ENV IDENTITY_UPSTREAM=api:80 \
     IDENTITY_WRITE_FREEZE=off \
     BOARD_T1_UPSTREAM=api:80 \
@@ -16,7 +18,9 @@ ENV IDENTITY_UPSTREAM=api:80 \
     BOARD_T3_UPSTREAM=api:80 \
     BOARD_T4_UPSTREAM=api:80 \
     BOARD_T5_UPSTREAM=api:80
-COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=0755 docker/taskora-upstream /usr/local/bin/taskora-upstream
+COPY --chmod=0755 docker/15-taskora-upstreams.sh /docker-entrypoint.d/15-taskora-upstreams.sh
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 # 80 : écoute publique ; 8088 : écoute interne du claim des invitations (U14), jamais publiée par
 # docker-compose.yml (documentaire).

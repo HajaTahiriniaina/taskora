@@ -1,0 +1,184 @@
+#!/bin/sh
+# Amonts de nginx (lot N2, workorder T2 §6.2 ; board-migration.md §5.2) : source unique et persistante.
+#
+# Le fichier UPSTREAMS_FILE (volume nommé « web_upstreams », monté sur /etc/nginx/taskora-upstreams)
+# définit les variables nginx lues par default.conf. Il survit au redémarrage ET à la recréation
+# du conteneur : au démarrage, la valeur effective vient toujours de ce fichier, jamais de
+# l'environnement (garde contre le retour silencieux à l'ancien amont).
+#
+#   taskora-upstream init                    (entrypoint, /docker-entrypoint.d) : crée le fichier depuis
+#                                            l'environnement s'il est ABSENT (volume neuf) ; sinon le
+#                                            valide et signale (WARN) toute variable d'environnement
+#                                            différente, qui est ignorée.
+#   taskora-upstream show                    valeurs effectives du fichier, une par ligne (CLE=valeur).
+#   taskora-upstream set CLE=valeur [...]    commutation : écriture atomique, « nginx -t » (ancien
+#                                            fichier restauré en cas d'échec), « nginx -s reload »,
+#                                            puis attente d'un nouveau processus worker (≤ 10 s).
+#
+# Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM.
+# Amont : hôte:port (ex. api:80, board:8080, identity:8080). Aucun secret n'est lu ni écrit ici.
+set -eu
+
+UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
+UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
+KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM"
+
+log() { echo "taskora-upstream: $*" >&2; }
+die() {
+  log "ERREUR : $*"
+  exit 1
+}
+
+nginx_var() {
+  case "$1" in
+    IDENTITY_UPSTREAM) echo upstream_identity ;;
+    IDENTITY_WRITE_FREEZE) echo identity_write_freeze ;;
+    BOARD_T[1-5]_UPSTREAM) echo "upstream_board_t$(echo "$1" | cut -c8)" ;;
+    *) return 1 ;;
+  esac
+}
+
+default_value() {
+  case "$1" in
+    IDENTITY_WRITE_FREEZE) echo off ;;
+    *) echo api:80 ;;
+  esac
+}
+
+valid() {
+  case "$1" in
+    IDENTITY_WRITE_FREEZE) [ "$2" = on ] || [ "$2" = off ] ;;
+    *) printf '%s' "$2" | grep -Eq '^[a-z0-9][a-z0-9.-]{0,62}:[0-9]{1,5}$' ;;
+  esac
+}
+
+# Valeur d'une clé dans un fichier d'amonts (vide si absente).
+read_value() {
+  var="$(nginx_var "$1")"
+  sed -n "s/^map \"\" \\\$$var { default \"\([^\"]*\)\"; }\$/\1/p" "$2" | head -n 1
+}
+
+# Écrit sur la sortie standard un fichier d'amonts à partir des variables V_<CLE>.
+render() {
+  echo "# Géré par taskora-upstream (frontend/docker/taskora-upstream). Ne pas modifier à la main :"
+  echo "# commuter par « docker compose exec web taskora-upstream set CLE=valeur »."
+  for key in $KEYS; do
+    eval "value=\$V_$key"
+    echo "map \"\" \$$(nginx_var "$key") { default \"$value\"; }"
+  done
+}
+
+# Charge le fichier dans V_<CLE> ; échoue si une clé manque ou est invalide.
+load() {
+  [ -f "$UPSTREAMS_FILE" ] || die "$UPSTREAMS_FILE absent"
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    valid "$key" "$value" || die "$UPSTREAMS_FILE : $key absente ou invalide"
+    eval "V_$key=\$value"
+  done
+}
+
+show() {
+  for key in $KEYS; do
+    eval "echo \"$key=\$V_$key\""
+  done
+}
+
+# PID des workers nginx en service (titre exact « nginx: worker process »).
+workers() {
+  for p in /proc/[0-9]*; do
+    if [ "$(tr '\0' ' ' < "$p/cmdline" 2> /dev/null)" = "nginx: worker process " ]; then
+      echo "${p#/proc/}"
+    fi
+  done | sort
+}
+
+cmd_init() {
+  mkdir -p "$UPSTREAMS_DIR"
+  if [ -f "$UPSTREAMS_FILE" ]; then
+    load
+    for key in $KEYS; do
+      eval "env_value=\${$key:-}"
+      eval "value=\$V_$key"
+      if [ -n "$env_value" ] && [ "$env_value" != "$value" ]; then
+        log "WARN : $key=$env_value (environnement) IGNORÉ ; le fichier persistant prime : $key=$value."
+      fi
+    done
+    log "amonts effectifs (fichier persistant existant) : $(show | tr '\n' ' ')"
+  else
+    for key in $KEYS; do
+      eval "value=\${$key:-}"
+      [ -n "$value" ] || value="$(default_value "$key")"
+      valid "$key" "$value" || die "valeur initiale invalide pour $key"
+      eval "V_$key=\$value"
+    done
+    tmp="$UPSTREAMS_FILE.tmp.$$"
+    render > "$tmp"
+    mv -f "$tmp" "$UPSTREAMS_FILE"
+    log "fichier persistant créé depuis l'environnement (volume neuf) : $(show | tr '\n' ' ')"
+  fi
+}
+
+cmd_set() {
+  [ "$#" -gt 0 ] || die "usage : taskora-upstream set CLE=valeur [CLE=valeur …]"
+  exec 9> "$UPSTREAMS_DIR/.lock"
+  # flock de BusyBox : pas d'option -w ; attente bornée à 30 s.
+  n=0
+  until flock -n 9; do
+    n=$((n + 1))
+    [ "$n" -lt 300 ] || die "verrou de commutation non obtenu (autre commutation en cours ?)"
+    sleep 0.1
+  done
+  load
+  changed=""
+  for arg in "$@"; do
+    key="${arg%%=*}"
+    value="${arg#*=}"
+    [ "$key" != "$arg" ] || die "argument sans « = » : $arg"
+    nginx_var "$key" > /dev/null || die "clé inconnue : $key"
+    valid "$key" "$value" || die "valeur invalide pour $key : $value"
+    old=""
+    eval "old=\$V_$key"
+    if [ "$old" != "$value" ]; then
+      changed="$changed $key:$old→$value"
+      eval "V_$key=\$value"
+    fi
+  done
+  if [ -z "$changed" ]; then
+    log "aucun changement ; pas de rechargement."
+    show
+    return 0
+  fi
+  tmp="$UPSTREAMS_FILE.tmp.$$"
+  render > "$tmp"
+  cp -p "$UPSTREAMS_FILE" "$UPSTREAMS_FILE.prev"
+  mv -f "$tmp" "$UPSTREAMS_FILE"
+  if ! nginx -t -q; then
+    mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
+    die "nginx -t en échec : ancien fichier restauré, aucun rechargement."
+  fi
+  before="$(workers)"
+  nginx -s reload
+  i=0
+  while :; do
+    fresh="$(workers | grep -vxF -e "$before" -e '' || true)"
+    [ -z "$fresh" ] || break
+    i=$((i + 1))
+    [ "$i" -lt 100 ] || die "aucun nouveau worker 10 s après « nginx -s reload » : voir les journaux de web."
+    sleep 0.1
+  done
+  log "rechargé :$changed"
+  show
+}
+
+cmd="${1:-}"
+[ "$#" -eq 0 ] || shift
+case "$cmd" in
+  init) cmd_init ;;
+  show)
+    load
+    show
+    ;;
+  set) cmd_set "$@" ;;
+  *) die "usage : taskora-upstream init | show | set CLE=valeur [...]" ;;
+esac
