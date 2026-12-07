@@ -369,9 +369,7 @@ describe('effectiveKeyword (mot-clé des archives aligné sur le filtre du table
 
       expect(codePoints(kept), label).toBeLessThanOrEqual(MAX);
       expect(phpTrim(kept), label).toBe(kept);
-      if (kept === kept.trim()) {
-        expect(effectiveKeyword(kept), label).toBe(kept);
-      }
+      expect(effectiveKeyword(kept), label).toBe(phpTrim(kept.trim()));
       expect(LONE_SURROGATE.test(kept), label).toBe(false);
     }
   });

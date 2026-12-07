@@ -252,4 +252,28 @@ describe('FilterPanelComponent — filtres remis à zéro par la page', () => {
     expect(host.emitted).toEqual([{ ...EMPTY_FILTERS, q: 'xyz' }]);
     expect(field().value).toBe('xyz');
   });
+
+  it('SC-CARD-023 — frappe « abc » puis « Mes cartes » 100 ms plus tard : l’écho de la page n’abandonne pas la frappe, « abc » émis à 300 ms', () => {
+    type('abc');
+    vi.advanceTimersByTime(DEBOUNCE_MS - 200);
+
+    toggleMine();
+    expect(host.emitted).toEqual([{ ...EMPTY_FILTERS, mine: true }]);
+    expect(field().value, 'frappe conservée après l’écho').toBe('abc');
+
+    vi.advanceTimersByTime(200);
+    fixture.detectChanges();
+
+    expect(host.emitted.at(-1)).toEqual({ ...EMPTY_FILTERS, mine: true, q: 'abc' });
+    expect(host.filters()).toEqual({ ...EMPTY_FILTERS, mine: true, q: 'abc' });
+    expect(field().value).toBe('abc');
+
+    vi.advanceTimersByTime(DEBOUNCE_MS * 3);
+    fixture.detectChanges();
+    expect(host.emitted).toEqual([
+      { ...EMPTY_FILTERS, mine: true },
+      { ...EMPTY_FILTERS, mine: true, q: 'abc' },
+    ]);
+    expect(field().value).toBe('abc');
+  });
 });

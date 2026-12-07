@@ -402,4 +402,32 @@ describe('BoardComponent — « Effacer » de la page et panneau Filtre', () => 
     expect(await s.shownKeyword()).toBe('');
     s.http.verify();
   });
+
+  it('SC-CARD-023 — frappe « abc » puis « Mes cartes » 100 ms plus tard : la frappe survit à l’écho, cartes demandées avec q=abc et mine=1', async () => {
+    const s = await filterSetup();
+    await s.openPanel();
+    await s.type('abc');
+    await s.advance(DEBOUNCE_MS - 200);
+
+    await s.toggleMine();
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, mine: true });
+    expect(s.field()!.value, 'frappe conservée après l’écho').toBe('abc');
+
+    await s.advance(200);
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, mine: true, q: 'abc' });
+
+    await s.advance(DEBOUNCE_MS * 3);
+    const requests = s.http.match((r) => r.method === 'GET' && r.url === '/api/boards/1/cards');
+    expect(requests.length, 'cartes rechargées').toBeGreaterThan(0);
+    const last = requests.at(-1)!.request.params;
+    expect(last.get('q')).toBe('abc');
+    expect(last.get('mine')).toBe('1');
+    requests.forEach(answerCards);
+    await s.advance(DEBOUNCE_MS * 3);
+
+    expect(s.page.filters()).toEqual({ ...EMPTY_FILTERS, mine: true, q: 'abc' });
+    expect(s.field()!.value).toBe('abc');
+    expect(s.sentKeywords()).toEqual([]);
+    s.http.verify();
+  });
 });
