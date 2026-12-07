@@ -342,21 +342,29 @@ jobs:
         working-directory: .
         run: $COMPOSE down -v --remove-orphans
 
-  # e2e @board (phase 3, T1 et T2) sur les trois configurations d'amonts, requis par ci-gate
-  # (workorder T2 §6.1 et §8, docs/ci/requests/backend.md §B8 point 2). Une seule stack, commutée
-  # par rechargement de nginx (« taskora-upstream set », lot N2) dans l'ordre C1 → C2 → C0 : les
-  # données créées en C1 et C2 restent lisibles après le retour arrière (SC-BOARD-023, étape 3). Ordre LIFO : « T1 sur Symfony, T2 sur
-  # board » n'est jamais joué. Les specs sont choisies par l'étiquette @board seule : un nouveau
-  # fichier est pris sans changer ce workflow.
+  # e2e @board (phase 3, T1 à T3) sur les quatre configurations d'amonts, requis par ci-gate
+  # (workorder T2 §6.1 et §8, workorder T3 §5 point 3 ; docs/ci/requests/backend.md §B8 point 2 et
+  # §B9 point 4 ; docs/ci/requests/frontend.md §10). Une seule stack, commutée par rechargement de
+  # nginx (« taskora-upstream set », lot N2) dans l'ordre OBLIGATOIRE C1 → C3 → C2 → C0 : C1 écrit
+  # par Symfony, C3 relit et écrit par board-service, C2 (retour de T3 seule) relit par Symfony, C0
+  # relit tout (SC-BOARD-023, SC-CARD-051). Le saut C1 → C3 n'existe qu'en CI ; les retours suivent
+  # LIFO. « T1 sur Symfony, T2 ou T3 sur board » et « T2 sur Symfony, T3 sur board » ne sont jamais
+  # joués. Les specs sont choisies par l'étiquette @board seule : un nouveau fichier est pris sans
+  # changer ce workflow.
+  #
+  # Configurations (T1, T2, T3) : C1 (board, api, api), C3 (board, board, board),
+  # C2 (board, board, api), C0 (api, api, api).
   #
   # Variables données à Playwright pour chaque configuration :
-  #   E2E_BOARD_CONFIG       C1 | C2 | C0
+  #   E2E_BOARD_CONFIG       C1 | C3 | C2 | C0
   #   E2E_BOARD_BACKEND      amont de T1 : board | symfony
   #   E2E_BOARD_T2_BACKEND   amont de T2 : board | symfony
-  #   E2E_BOARD_STATE_DIR    dossier conservé d'une configuration à l'autre (jamais publié)
+  #   E2E_BOARD_T3_BACKEND   amont de T3 : board | symfony
+  #   E2E_BOARD_STATE_DIR    dossier conservé d'une configuration à l'autre (sc-board-023.json,
+  #                          sc-card-051.json : jamais publié ni mis en cache)
   #   E2E_BACKEND            titre du rapport HTML (= configuration)
   frontend-e2e-board:
-    name: frontend-e2e-board (C1, C2, C0)
+    name: frontend-e2e-board (C1, C3, C2, C0)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -371,6 +379,7 @@ jobs:
       # Démarrage en C1 (exploitation après la bascule de T1) ; chaque étape fixe ses amonts.
       BOARD_T1_UPSTREAM: board:8080
       BOARD_T2_UPSTREAM: api:80
+      BOARD_T3_UPSTREAM: api:80
       WEB_BIND: "127.0.0.1"
       WEB_PORT: "8080"
       API_BIND: "127.0.0.1"
@@ -388,11 +397,13 @@ jobs:
       - run: npm ci --no-audit --no-fund
 
       # Échec immédiat, avant de construire la stack, si l'étiquette ne sélectionne rien. Le total
-      # listé sert de référence aux trois configurations (frontend.md §9.3) : aucun nombre figé.
+      # listé sert de référence aux quatre configurations (frontend.md §9.3 et §10.2) : aucun nombre
+      # figé, même nombre de tests dans chaque configuration.
       - name: Lister les tests @board (au moins un)
         env:
           E2E_BOARD_BACKEND: board
           E2E_BOARD_T2_BACKEND: board
+          E2E_BOARD_T3_BACKEND: symfony
           E2E_BOARD_CONFIG: C2
           CI: "true"
         run: |
@@ -488,23 +499,34 @@ jobs:
           echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
 
-      # Script commun aux trois configurations : commutation de web par rechargement, contrôle des
+      # Script commun aux quatre configurations : commutation de web par rechargement, contrôle des
       # amonts (fichier persistant et marqueur), identity inchangé, e2e @board, aucun test ignoré et
-      # autant de tests exécutés que de tests listés.
+      # autant de tests exécutés que de tests listés. Le dossier d'état (sc-board-023.json,
+      # sc-card-051.json : comptes synthétiques, aucun jeton) reste sous $RUNNER_TEMP, hors de
+      # frontend/reports/ : jamais publié ni mis en cache.
       - name: Préparer le déroulé d'une configuration
         working-directory: .
         run: |
           mkdir -p "$RUNNER_TEMP/e2e-board-state"
+          chmod 0700 "$RUNNER_TEMP/e2e-board-state"
           cat > "$RUNNER_TEMP/e2e-board-config.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : e2e-board-config.sh <C0|C1|C2> <amont T1> <amont T2>
+          # usage : e2e-board-config.sh <C0|C1|C2|C3> <amont T1> <amont T2> <amont T3>
           set -euo pipefail
-          config="$1"
-          export BOARD_T1_UPSTREAM="$2" BOARD_T2_UPSTREAM="$3"
+          config="${1:-}"
           fail() { echo "::error::$config : $1"; exit 1; }
+          [ "$#" -eq 4 ] || fail "configuration et trois amonts attendus (T1, T2, T3)"
+          export BOARD_T1_UPSTREAM="$2" BOARD_T2_UPSTREAM="$3" BOARD_T3_UPSTREAM="$4"
+          # Seules les quatre combinaisons de frontend.md §10.1 sont jouées (règle LIFO).
+          case "$config $2 $3 $4" in
+            "C1 board:8080 api:80 api:80" | "C3 board:8080 board:8080 board:8080" \
+              | "C2 board:8080 board:8080 api:80" | "C0 api:80 api:80 api:80") ;;
+            *) fail "amonts T1 $2, T2 $3, T3 $4 non prévus pour $config" ;;
+          esac
           name() { if [ "$1" = board:8080 ]; then echo board; else echo symfony; fi; }
           t1="$(name "$BOARD_T1_UPSTREAM")"
           t2="$(name "$BOARD_T2_UPSTREAM")"
+          t3="$(name "$BOARD_T3_UPSTREAM")"
           base="http://$WEB_BIND:$WEB_PORT"
 
           # Lot N2 : commutation par rechargement de nginx (fichier d'amonts persistant), sans
@@ -512,7 +534,8 @@ jobs:
           web="$($COMPOSE ps -q web)"
           wstate() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
           before="$(wstate)"
-          $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM" "BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM"
+          $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM" \
+            "BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM" "BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM"
           deadline=$((SECONDS + 120))
           until curl -fs -o /dev/null "$base/" && curl -fs -o /dev/null "$base/api/health"; do
             [ "$SECONDS" -lt "$deadline" ] || fail "web non prêt après la commutation"
@@ -520,13 +543,15 @@ jobs:
           done
           [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(wstate)" = "$before" ] \
             || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
-          got="$($COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[12]_UPSTREAM=' | tr '\n' ' ')"
-          [ "$got" = "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM " ] \
+          got="$($COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[123]_UPSTREAM=' | tr '\n' ' ')"
+          [ "$got" = "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM " ] \
             || fail "amonts effectifs de web « $got »"
 
-          # Marqueur : une route de T1, une route de T2, une route toujours Symfony. Il faut un
-          # jeton (board-service ne marque pas ses réponses 401) : compte de sonde éphémère,
-          # synthétique, jeton masqué et jamais écrit.
+          # Marqueur : une route de T1, de T2, de T3, une voisine T4 et une route toujours Symfony,
+          # sans aucune écriture de données de tableau. T3 n'a pas de GET : DELETE /api/labels/abc
+          # (board : E12, 404 avant toute lecture, marqueur posé par le filtre ; Symfony : rien
+          # trouvé). Il faut un jeton (board-service ne marque pas ses réponses 401) : compte de
+          # sonde éphémère, synthétique, jeton masqué et jamais écrit.
           account="$(jq -nc --arg id "$(openssl rand -hex 8)" --arg pw "$(openssl rand -hex 20)" \
             '{email: "e2e-sonde-\($id)@exemple.test", name: "Sonde CI \($id)", password: $pw}')"
           token="$(curl -fsS -H 'Content-Type: application/json' --data "$account" "$base/api/auth/register" \
@@ -534,19 +559,21 @@ jobs:
           [ -n "$token" ] || fail "compte de sonde sans jeton"
           echo "::add-mask::$token"
           marker() {
-            curl -s -D - -o /dev/null -H "Authorization: Bearer $token" "$base$1" | tr -d '\r' \
+            curl -s -D - -o /dev/null -X "$1" -H "Authorization: Bearer $token" "$base$2" | tr -d '\r' \
               | awk 'tolower($1) == "x-taskora-backend:" { print $2 }'
           }
           check() {
-            got="$(marker "$1")"
+            got="$(marker "$1" "$2")"
             want=""
-            [ "$2" = board ] && want=board
-            [ "$got" = "$want" ] || fail "$1 : marqueur « ${got:-absent} », amont attendu $2"
-            echo "$config $1 : $2"
+            [ "$3" = board ] && want=board
+            [ "$got" = "$want" ] || fail "$1 $2 : marqueur « ${got:-absent} », amont attendu $3"
+            echo "$config $1 $2 : $3"
           }
-          check /api/boards "$t1"
-          check /api/cards/999999 "$t2"
-          check /api/notifications symfony
+          check GET /api/boards "$t1"
+          check GET /api/cards/999999 "$t2"
+          check DELETE /api/labels/abc "$t3"
+          check GET /api/cards/999999/comments symfony
+          check GET /api/notifications symfony
 
           state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
           [ "$state" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
@@ -556,7 +583,7 @@ jobs:
           rm -rf reports/e2e-junit.xml reports/e2e-html reports/e2e-artifacts
           status=0
           E2E_BASE_URL="$base" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
-            E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" \
+            E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
             E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
             npx playwright test --grep @board --project=chromium || status=$?
           mkdir -p "reports/board/$config"
@@ -575,25 +602,32 @@ jobs:
           attr() { printf '%s' "$head" | grep -oE " $1=\"[0-9]+\"" | grep -oE '[0-9]+'; }
           tests="$(attr tests)" || fail "rapport JUnit sans attribut tests"
           skipped="$(attr skipped)" || fail "rapport JUnit sans attribut skipped"
-          echo "::notice::$config (T1 $t1, T2 $t2) : $tests tests @board, $skipped ignorés, $listed listés."
+          echo "::notice::$config (T1 $t1, T2 $t2, T3 $t3) : $tests tests @board, $skipped ignorés, $listed listés."
           [ "$skipped" -eq 0 ] || fail "$skipped test(s) @board ignoré(s) : aucun skip ni fixme admis"
           [ "$tests" -eq "$listed" ] || fail "$tests tests @board exécutés, $listed listés"
           SCRIPT
 
-      - name: e2e @board, C1 (T1 → board, T2 → Symfony)
+      # Ordre obligatoire C1 → C3 → C2 → C0 (frontend.md §10.1) ; un échec n'arrête pas les
+      # configurations suivantes (les tests d'enchaînement échouent alors avec un message explicite).
+      - name: e2e @board, C1 (T1 → board, T2 → Symfony, T3 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C1 board:8080 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C1 board:8080 api:80 api:80
 
-      - name: e2e @board, C2 (T1 → board, T2 → board)
+      - name: e2e @board, C3 (T1 → board, T2 → board, T3 → board)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C2 board:8080 board:8080
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C3 board:8080 board:8080 board:8080
 
-      - name: e2e @board, C0 (T1 → Symfony, T2 → Symfony)
+      - name: e2e @board, C2 (T1 → board, T2 → board, T3 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C0 api:80 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C2 board:8080 board:8080 api:80
+
+      - name: e2e @board, C0 (T1 → Symfony, T2 → Symfony, T3 → Symfony)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: .
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C0 api:80 api:80 api:80
 
       # Contrôle de fuite AVANT toute publication : valeurs éphémères ou jeton eyJ….eyJ… → rien n'est publié.
       - name: Contrôle de fuite des rapports
