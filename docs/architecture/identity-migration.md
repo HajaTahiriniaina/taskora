@@ -114,17 +114,17 @@ La bascule (étape 1 ci-dessous) n'est pas annoncée tant que C1 à C4 ne sont p
 2. **T-10 min** : `identity` déployé mais **non routé** ; `verify` lancé à blanc (la cible peut être vide ou ancienne).
 3. **T0 — gel** : nginx renvoie `503 {"error":"Maintenance en cours, réessayez dans quelques minutes."}` sur `POST /api/auth/register` et `PATCH /api/me` uniquement (login et lectures restent servis par Symfony, ils n'écrivent pas dans `user`).
 4. **T0+1** : `--identity.legacy-import=run`, puis `verify` → doit être vert. Rouge → abandon (étape 6.1), dégel.
-5. **T0+2** : bascule nginx : `location /api/auth/` et `location = /api/me` → `identity:8080` (variable d'amont, rechargement `nginx -s reload`, sans reconstruction). Le gel est levé du même coup.
+5. **T0+2** : bascule nginx : `location /api/auth/` et `location = /api/me` → `identity:8080` (variable d'amont, rechargement `nginx -s reload`, sans reconstruction). Le gel est levé du même coup. Depuis le lot N2 (07/12/2026) : `docker compose exec -T web taskora-upstream set IDENTITY_UPSTREAM=identity:8080 IDENTITY_WRITE_FREEZE=off`, puis `show` ; mécanisme et contrôles dans board-migration.md §5.2.
 6. **T0+3 — contrôles à chaud** : login d'un compte de recette, `GET /api/me` avec un jeton émis par Symfony avant la bascule, `GET /api/boards` (Symfony) avec un jeton émis par identity, inscription d'un compte de recette invité sur un tableau de recette (adhésion visible), `verify` (projection : la source `taskora.user` et la cible restent identiques).
 7. **T0+5** : fin de fenêtre ; surveillance renforcée 24 h (taux de 401, 5xx, messages d'outbox `PENDING` > 1 min).
 
 ## 6. Retour arrière (répété en recette avant la bascule réelle)
 
 ### 6.1 Retour pendant la fenêtre (avant l'étape 5)
-Dégel nginx, rien d'autre : Symfony n'a jamais cessé d'être l'écrivain.
+Dégel nginx (`taskora-upstream set IDENTITY_WRITE_FREEZE=off`, board-migration.md §5.2), rien d'autre : Symfony n'a jamais cessé d'être l'écrivain.
 
 ### 6.2 Retour après la bascule
-1. nginx : amont de `/api/auth/` et `/api/me` → `api:80` (rechargement).
+1. nginx : amont de `/api/auth/` et `/api/me` → `api:80` (rechargement) : `docker compose exec -T web taskora-upstream set IDENTITY_UPSTREAM=api:80`, puis `show` et contrôle ; `.env` aligné sur `show` (board-migration.md §5.2). Jamais par `.env` puis `up -d web` : sans effet depuis le lot N2.
 2. Rien à recopier : grâce à la projection dans la même transaction, `taskora.user` contient tous les comptes et changements faits par identity (ids explicites, hashes `$2y$` coût 13 lisibles par PHP).
 3. Messages d'outbox `PENDING` vers `symfony-invitations` : le relais continue de tourner (identity reste démarré) jusqu'à ce qu'ils soient livrés, puis identity peut être arrêté. Si identity est arrêté avant : relancer le relais seul (`--identity.outbox-drain`) ou consommer à la main via l'endpoint interne (idempotent).
 4. Les jetons émis par identity restent valides pour Symfony (même clé, mêmes revendications).

@@ -11,9 +11,10 @@ name: taskora
 # INTERNAL_SECRET_IDENTITY_TO_BOARD (identity → board), INTERNAL_SECRET_BOARD_TO_SYMFONY (board → Symfony).
 # U14 : identity envoie INTERNAL_SECRET_IDENTITY_TO_BOARD pour le claim des invitations, quelle que soit
 # la destination (Symfony l'accepte en plus d'INTERNAL_API_SECRET pendant la transition).
-# Le claim passe par l'adresse fixe http://web:8088 (écoute interne de nginx, routée par BOARD_T1_UPSTREAM) :
+# Le claim passe par l'adresse fixe http://web:8088 (écoute interne de nginx, routée par l'amont de T1) :
 # identity ne référence AUCUNE variable modifiée par une bascule (BOARD_Tn_UPSTREAM, IDENTITY_UPSTREAM…),
-# donc aucune bascule ni « docker compose up -d » ne le recrée.
+# donc aucune bascule ni « docker compose up -d » ne le recrée. Depuis le lot N2, une bascule ne recrée
+# pas non plus web : « docker compose exec -T web taskora-upstream set … » (rechargement de nginx).
 
 services:
   database:
@@ -97,19 +98,28 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    # Amonts (lot N2, workorder T2 §6.2 ; board-migration.md §5.2) : fichier PERSISTANT
+    # /etc/nginx/taskora-upstreams/upstreams.conf sur le volume web_upstreams. Il survit au redémarrage
+    # et à la recréation de web : au démarrage, la valeur effective vient TOUJOURS de ce fichier.
+    # Commutation sans recréation (nginx -t puis nginx -s reload) :
+    #   docker compose exec -T web taskora-upstream set BOARD_T1_UPSTREAM=board:8080
+    #   docker compose exec -T web taskora-upstream show
+    # Les variables ci-dessous ne servent QU'À créer le fichier sur un volume neuf (première
+    # création, ou après « down -v ») ; ensuite elles sont ignorées (WARN dans les journaux de web si
+    # elles diffèrent du fichier). Changer .env puis « up -d web » NE COMMUTE PLUS rien.
     environment:
-      # Amont de /api/auth/ et /api/me : api:80 (Symfony) tant que la bascule n'est pas faite,
-      # identity:8080 après. Changer la valeur puis « docker compose up -d web » (sans --build).
+      # api:80 (Symfony) ou identity:8080.
       IDENTITY_UPSTREAM: ${IDENTITY_UPSTREAM:-api:80}
       # on = gel des écritures d'identité (503 sur POST /api/auth/register et PATCH /api/me).
       IDENTITY_WRITE_FREEZE: ${IDENTITY_WRITE_FREEZE:-off}
-      # Amonts des tranches de board-service (board-migration.md §5.2) : api:80 (Symfony) ou
-      # board:8080 après la bascule de la tranche. Même commutation : « docker compose up -d web ».
+      # Amonts des tranches de board-service : api:80 (Symfony) ou board:8080.
       BOARD_T1_UPSTREAM: ${BOARD_T1_UPSTREAM:-api:80}
       BOARD_T2_UPSTREAM: ${BOARD_T2_UPSTREAM:-api:80}
       BOARD_T3_UPSTREAM: ${BOARD_T3_UPSTREAM:-api:80}
       BOARD_T4_UPSTREAM: ${BOARD_T4_UPSTREAM:-api:80}
       BOARD_T5_UPSTREAM: ${BOARD_T5_UPSTREAM:-api:80}
+    volumes:
+      - web_upstreams:/etc/nginx/taskora-upstreams
     # Seule l'écoute publique (80) est publiée. L'écoute interne 8088 (claim des invitations, U14)
     # n'a volontairement AUCUNE entrée ici : seuls les réseaux Docker de web y accèdent (backend pour
     # identity). Publication locale : docker-compose.board-dev.yml (développement et CI) uniquement.
@@ -283,6 +293,9 @@ networks:
 
 volumes:
   db_data:
+  # Amonts de nginx (lot N2) : source persistante de la commutation. « down -v » le supprime, et le
+  # fichier est alors recréé depuis l'environnement de web : contrôler l'amont effectif ensuite.
+  web_upstreams:
   jwt_keys:
   uploads:
   sonarqube_data:

@@ -7,7 +7,7 @@ Créé le 26/11/2026 (phase 2 : socle de tests front et e2e d'identité).
 
 - `frontend/` : application Angular **22.3.0**, avec des composants autonomes, des signals et la détection de changement **sans zone.js** (zoneless). Le préfixe des sélecteurs est `tk-`.
 - Dépendances principales : HttpClient avec le backend XHR (pour la progression des envois), Tiptap, SweetAlert2 (toasts et dialogues), service worker Web Push.
-- Le build passe par `@angular/build:application`. L'image de production est `frontend/Dockerfile` : node 24 pour le build, puis nginx. nginx sert l'application et route `/api/auth/` et `/api/me` vers l'amont `IDENTITY_UPSTREAM` (`api:80` ou `identity:8080`). Le reste de `/api/` va à Symfony.
+- Le build passe par `@angular/build:application`. L'image de production est `frontend/Dockerfile` : node 24 pour le build, puis nginx. nginx sert l'application et route `/api/auth/` et `/api/me` vers l'amont `$upstream_identity` (`api:80` ou `identity:8080`), lu dans le fichier d'amonts persistant et commuté par `taskora-upstream set IDENTITY_UPSTREAM=…` sans recréation de `web` (board-migration.md §5.2). Le reste de `/api/` va à Symfony.
 - En développement, `ng serve` passe par le proxy `frontend/proxy.conf.mjs`. Il ne lit que les clés `API_BIND`, `API_PORT`, `IDENTITY_UPSTREAM`, `IDENTITY_BIND` et `IDENTITY_PORT` dans l'environnement ou le `.env` racine, et route l'identité comme nginx (§6).
 - Gestion de la session :
   - `core/auth.service.ts` : jeton et profil dans `localStorage` (`taskora.token`, `taskora.user`) ; `isLoggedIn` lit `exp` ;
@@ -40,7 +40,7 @@ Créé le 26/11/2026 (phase 2 : socle de tests front et e2e d'identité).
 
 ### 3.2 Pourquoi Playwright pour l'e2e
 - C'est l'outil demandé par Paul et par `pages.md`. Il est multi-navigateur, ses sélecteurs sont accessibles (`getByRole`, `getByLabel`), il attend automatiquement (pas de `waitForTimeout`), et il dispose d'un client `request` pour préparer les données par l'API.
-- Les tests passent **par nginx** (`E2E_BASE_URL`, par défaut `http://127.0.0.1:8080`). Le même code de test tourne donc contre Symfony ou identity-service selon `IDENTITY_UPSTREAM`, sans aucune branche dans les tests. Le nom du backend (`E2E_BACKEND`) ne sert qu'à l'étiquette du rapport.
+- Les tests passent **par nginx** (`E2E_BASE_URL`, par défaut `http://127.0.0.1:8080`). Le même code de test tourne donc contre Symfony ou identity-service selon l'amont d'identité de nginx (`taskora-upstream show`), sans aucune branche dans les tests. Le nom du backend (`E2E_BACKEND`) ne sert qu'à l'étiquette du rapport.
 - Phase 2 : Chromium seul. Firefox et WebKit seront ajoutés plus tard (WebKit pour iOS et le push).
 
 ## 4. Conventions de tests

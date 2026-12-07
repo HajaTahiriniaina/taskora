@@ -167,7 +167,7 @@ FLUSH PRIVILEGES;
 | T5 | `DELETE /api/trash/{cards,lists,boards}/{id}` ; purge planifiée | suppressions (cascades) | `StorageKeysReleased` | T2 basculée |
 
 ### 5.2 Routage nginx (Manuel)
-Une variable par tranche, `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM` (`api:80` par défaut, `board:8080` après bascule), emplacements par expression régulière déclarés **avant** `location /api/`. Les identifiants sont capturés par `[^/]+` (et non `\d+`) pour que les identifiants non numériques suivent la tranche (E12 : 404 `Ressource introuvable.` une fois basculée).
+Une variable nginx par tranche, `$upstream_board_t1` … `$upstream_board_t5`, réglée par la clé `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM` du fichier d'amonts (`api:80` par défaut, `board:8080` après bascule ; mécanisme ci-dessous), emplacements par expression régulière déclarés **avant** `location /api/`. Les identifiants sont capturés par `[^/]+` (et non `\d+`) pour que les identifiants non numériques suivent la tranche (E12 : 404 `Ressource introuvable.` une fois basculée).
 
 | Tranche | Expressions (`location ~ …`) |
 |---|---|
@@ -177,14 +177,36 @@ Une variable par tranche, `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM` (`api:80` 
 | T4 | `^/api/cards/[^/]+/comments$` ; `^/api/comments/[^/]+$` |
 | T5 | `^/api/trash/(cards\|lists\|boards)/[^/]+$` |
 Restent **toujours** sur Symfony (aucune expression ne doit les capturer, test de routage obligatoire) : `/api/cards/{id}/attachments`, `/api/attachments/**`, `/api/uploads`, `/uploads/**`, `/api/boards/{id}/trello-files/**`, `/api/import/**`, `/api/notifications/**`, `/api/push/**`, `/api/health`, `/api/auth/**`, `/api/me` (identity).
-- Commutation : changer la variable dans `.env`, puis `docker compose up -d web` (nouveau conteneur, sans reconstruction, comme `IDENTITY_UPSTREAM`). Les requêtes en cours se terminent sur l'ancien conteneur (arrêt gracieux de nginx).
+
+#### Mécanisme d'amont : rechargement de nginx sans recréation de `web` (lot N2 + m1, 07/12/2026)
+- `frontend/nginx.conf` n'est **plus** un gabarit `envsubst` : aucune valeur ne vient de l'environnement du conteneur. Les amonts sont des variables nginx (`$upstream_identity`, `$identity_write_freeze`, `$upstream_board_t1` … `$upstream_board_t5`) définies par `/etc/nginx/taskora-upstreams/upstreams.conf`. Ce fichier est sur le volume nommé `web_upstreams` : il survit au redémarrage et à la recréation de `web`, et seul `down -v` le supprime.
+- **Commutation** (sans recréation ni redémarrage de `web`) :
+  ```
+  docker compose exec -T web taskora-upstream set BOARD_T1_UPSTREAM=board:8080
+  docker compose exec -T web taskora-upstream show
+  ```
+  - Plusieurs `CLE=valeur` dans une même commande sont appliquées ensemble (un seul rechargement).
+  - Liste fermée : `BOARD_Tn_UPSTREAM` ∈ {`api:80`, `board:8080`} ; `IDENTITY_UPSTREAM` ∈ {`api:80`, `identity:8080`} ; `IDENTITY_WRITE_FREEZE` ∈ {`on`, `off`}. Toute autre valeur est refusée avant écriture.
+  - Le script (`frontend/docker/taskora-upstream`) écrit le fichier de façon atomique, sous verrou, puis lance `nginx -t`. En cas d'échec, l'ancien fichier est restauré et rien n'est rechargé. Sinon il lance `nginx -s reload`, puis attend un nouveau worker : si celui-ci n'est pas confirmé en 10 s, l'ancien fichier est restauré et la commande échoue.
+  - Les requêtes en cours finissent sur les anciens workers. `show` donne les valeurs effectives.
+- **Retour arrière** : la même commande, avec l'ancienne valeur. On ne touche **plus** à `.env` pour commuter : « changer `.env`, puis `docker compose up -d web` » **ne commute plus rien**. Cela produit seulement un `WARN` dans les journaux de `web`.
+- **Variables d'environnement de `web`** (`IDENTITY_UPSTREAM`, `IDENTITY_WRITE_FREEZE`, `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM`) : elles ne servent qu'à créer le fichier sur un volume neuf (premier démarrage, ou après `down -v`). Ensuite, elles sont ignorées, avec un `WARN` au démarrage si elles diffèrent du fichier. **Règle** : après chaque commutation, aligner `.env` sur `show`. Ainsi, un volume recréé repart sur le bon amont.
+- **Garde contre le retour silencieux à l'ancien amont** (workorder T2 §6.2 point 2) :
+  - au démarrage, la valeur vient toujours du fichier ;
+  - un fichier invalide ou modifié à la main empêche `web` de démarrer, de façon visible ;
+  - reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env` recrée le fichier depuis l'environnement (donc depuis `.env`, à vérifier avant), puis `web` redémarre.
+- **Contrôle après chaque commutation et chaque redémarrage de `web`** : `taskora-upstream show`, puis :
+  - en CI et en recette (`BOARD_ROUTING_MARKER=on`), le marqueur `X-Taskora-Backend` ;
+  - en exploitation (marqueur absent), le journal de l'écoute 8088 (champ `upstream=`) et le comportement des routes de la tranche.
+- **Seuil de coupure** : la cible proposée au §1.3 point 12 du workorder T2 (0 × 5xx et ≤ 5 sondes sans réponse, soit 0,5 s à 10 requêtes/s) est en cours de mesure par Manuel. Paul la figera avant RB0. Tant que le lot n'est pas déployé, A7 reste la règle : ≤ 2,0 s sans réponse, 0 × 5xx.
+- **Déploiement en exploitation** : une seule recréation de `web`, annoncée, hors fenêtre de bascule, après les 48 h de T1, avec l'accord de l'utilisateur. Le volume neuf est créé depuis `.env` : avant, `.env` doit refléter l'état réel des bascules. Procédure rédigée par Manuel (workorder T2 §6.2 point 7, réserve R3 de `docs/reviews/2026-12-07-board-n2-nginx-reload.md`).
 - Marqueur de routage pour les tests (SC-BOARD-022) : board-service ajoute `X-Taskora-Backend: board` **seulement** si `BOARD_ROUTING_MARKER=on` (CI et recette ; absent en exploitation).
-- Avant toute recréation du conteneur `web` : export du journal d'accès (constat N2 de la phase 1).
+- Avant toute **recréation** du conteneur `web` (déploiement d'une nouvelle image) : export du journal d'accès (constat N2 de la phase 1). Une commutation ne recrée plus `web` : aucun export n'est nécessaire pour elle.
 - Écoute publique (port 80) : `location ^~ /internal/` → 404 JSON `Ressource introuvable.` ; `/internal/**` n'est jamais relayé (U14).
-- **Écoute interne (port 8088 du conteneur `web`, jamais publiée par `docker-compose.yml`)** : relaie uniquement `POST /internal/invitations/claim` vers `http://${BOARD_T1_UPSTREAM}` ; tout autre chemin → 404. Elle sert d'adresse fixe du claim (§5.3). Format de journal sans en-tête ni corps : le secret n'est jamais journalisé. Configuration exacte : ordre de travail T0–T1, §14.5.
+- **Écoute interne (port 8088 du conteneur `web`, jamais publiée par `docker-compose.yml`)** : relaie uniquement `POST /internal/invitations/claim` vers l'amont de T1 (`set $claim_upstream "http://$upstream_board_t1"`). L'amont reçoit toujours l'URI fixe (`proxy_pass $claim_upstream/internal/invitations/claim`), sans la chaîne de requête du client (m1). Toute autre méthode sur ce chemin, et tout autre chemin, reçoit 404 JSON `{"error":"Ressource introuvable."}`. Elle sert d'adresse fixe du claim (§5.3). Format de journal sans en-tête ni corps : le secret n'est jamais journalisé. Configuration exacte : ordre de travail T0–T1, §14.5.
 
 ### 5.3 Consommation des invitations (T1) : adresse fixe (U14)
-identity appelle **toujours** `http://web:8088/internal/invitations/claim` : `INVITATION_CLAIM_URL` a cette valeur par défaut dans compose, et aucune procédure ne la change. nginx achemine l'appel vers l'amont de T1 (`BOARD_T1_UPSTREAM`), avec la **même** variable et la **même** recréation de `web` que les routes de T1. Le claim bascule donc en même temps qu'elles, et **identity n'est jamais redémarré** lors d'une bascule ou d'un retour arrière.
+identity appelle **toujours** `http://web:8088/internal/invitations/claim` : `INVITATION_CLAIM_URL` a cette valeur par défaut dans compose, et aucune procédure ne la change. nginx achemine l'appel vers l'amont de T1, avec la **même** variable (`$upstream_board_t1`, clé `BOARD_T1_UPSTREAM`) et le **même** rechargement (`taskora-upstream set`, §5.2) que les routes de T1. Le claim bascule donc en même temps qu'elles, et **identity n'est jamais redémarré** lors d'une bascule ou d'un retour arrière.
 
 Les deux implémentations de `/internal/invitations/claim` sont équivalentes et idempotentes : un message d'outbox en attente peut être livré à l'une ou à l'autre (SC-BOARD-030).
 
@@ -201,25 +223,25 @@ Comparaison avec un alias réseau Docker et procédure de déploiement initial (
 Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7) réussie et `verify` vert.
 1. **T-24 h** : annonce (aucune coupure attendue).
 2. **T-10 min** : board-service déployé, sain, **non routé** pour la tranche ; `java -jar board-service.jar --board.verify=baseline` → rapport « état initial » consigné.
-3. **T0** : commutation `BOARD_Tn_UPSTREAM=board:8080`, puis `docker compose up -d --no-deps --no-build web`.
+3. **T0** : commutation `docker compose exec -T web taskora-upstream set BOARD_Tn_UPSTREAM=board:8080` (§5.2), puis `show` et contrôle de l'amont (marqueur, ou journal de l'écoute 8088 et routes en exploitation). `web` n'est ni recréé ni redémarré. Ensuite, `.env` est aligné sur `show`.
    - T1 : le claim suit par l'adresse fixe (§5.3), sans aucune action sur identity. Contrôles préalables :
      - `INVITATION_CLAIM_URL` d'identity = `http://web:8088` ;
      - empreinte du secret d'identity = celle de `INTERNAL_SECRET_IDENTITY_TO_BOARD` ;
      - `Id` et `StartedAt` d'identity relevés.
    - T5 : `TRASH_PURGE_ENABLED=off` côté Symfony et `BOARD_PURGE_ENABLED=on` côté board-service, **dans la même opération**.
-   - Micro-coupure tolérée à la recréation de `web` : ≤ 2,0 s sans réponse, 0 × 5xx (N2).
+   - Coupure tolérée : seuil du §5.2 (A7 : ≤ 2,0 s sans réponse, 0 × 5xx, tant que le lot N2 n'est pas déployé ; ensuite, la cible figée par Paul avant RB0).
 4. **T0+1** : contrôles à chaud : parcours de la tranche avec un compte de recette, requêtes marquées (routage), `--board.verify=check`.
 5. **T0+5 → T+48 h** : surveillance (§9).
 
 ### 6.2 Retour arrière (RB, chaque tranche)
-1. Commutation inverse de la variable (et des réglages associés de l'étape 3).
+1. Commutation inverse : la même commande `taskora-upstream set`, avec l'ancienne valeur (et les réglages associés de l'étape 3), puis `show` et contrôle de l'amont ; `.env` aligné sur `show`. Ne **jamais** passer par `.env` puis `up -d web` : sans effet depuis le lot N2 (§5.2).
 2. **Rien à recopier** : tables partagées. board-service reste démarré jusqu'à `PENDING = 0` dans son outbox (destinations Symfony). S'il doit s'arrêter avant : `--board.outbox-drain` (relais seul, sans HTTP public).
 3. `--board.verify=check` vert.
 4. Avant une nouvelle bascule : refaire 6.1 depuis l'étape 2.
 
 | Tranche | Spécificités du retour arrière |
 |---|---|
-| T1 | Rien côté identity : le claim revient vers Symfony avec `BOARD_T1_UPSTREAM` (§5.3) ; identity n'est pas redémarré, mêmes `Id` et `StartedAt`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
+| T1 | Rien côté identity : le claim revient vers Symfony avec `BOARD_T1_UPSTREAM=api:80` (même commande, §5.3) ; identity n'est pas redémarré, mêmes `Id` et `StartedAt`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
 | T2 | Les positions restent contiguës (board-service ne laisse jamais d'état intermédiaire) ; Symfony reprend sans verrou (risque d'avant la migration). Échéances : Symfony réaffiche avec son décalage actuel (E31, rien de pire qu'avant) |
 | T3 | Valeurs JSON écrites en encodage PHP (R5) : relues à l'identique |
 | T4 | Pièces jointes créées par board-service identiques à celles de Symfony (mêmes colonnes) |
@@ -232,9 +254,9 @@ Stack **neuve** `-p taskora-rehearsal` (ports libres sur 127.0.0.1, fichier de s
 |---|---|---|---|
 | RB0 | Stack neuve + jeu de référence (3 tableaux dont un dans la corbeille, 4 rôles, invitations dont une sur un tableau dans la corbeille, listes ouvertes/archivées/corbeille, fichiers Trello en attente) | Manuel (stack), BackAli (données via l'API) | stack saine |
 | RB1 | `--board.verify=baseline` | BackAli | rapport consigné |
-| RB2 | Bascule T1 : `BOARD_T1_UPSTREAM` seul, recréation de `web` seule ; le claim suit par l'adresse fixe (§5.3) | Manuel | Table de routage conforme (marqueur). T2–T5 encore sur Symfony. Gabarit : 2 × `board:8080`. Claim par `web:8088` servi par board. identity : mêmes `Id` et `StartedAt`. Coupure ≤ 2,0 s sans réponse, 0 × 5xx |
+| RB2 | Bascule T1 : `taskora-upstream set BOARD_T1_UPSTREAM=board:8080` seul (§5.2) ; le claim suit par l'adresse fixe (§5.3) | Manuel | Table de routage conforme (marqueur). T2–T5 encore sur Symfony. `show` : `BOARD_T1_UPSTREAM=board:8080`. `web` non recréé ni redémarré (mêmes `Id` et `StartedAt`). Claim par `web:8088` servi par board. identity : mêmes `Id` et `StartedAt`. Coupure dans le seuil du §5.2, 0 × 5xx |
 | RB3 | e2e `@board` T1 via board-service, avec écritures (création, membres, invitation puis inscription d'un invité via identity, favori, corbeille, restauration) | FrontTesteur (suite), BackAli (exécution) | verts |
-| RB4 | Retour arrière (recréation de `web` seule) | Manuel | Commutation ≤ 5 s. Outbox board : `PENDING = 0`, `FAILED = 0`. Outbox identity : `FAILED = 0`, `PENDING = 0` en ≤ 120 s. Gabarit : 0 × `board:8080`. identity : mêmes `Id` et `StartedAt`. 0 × 5xx |
+| RB4 | Retour arrière : `taskora-upstream set BOARD_T1_UPSTREAM=api:80` | Manuel | Commutation ≤ 5 s. Outbox board : `PENDING = 0`, `FAILED = 0`. Outbox identity : `FAILED = 0`, `PENDING = 0` en ≤ 120 s. `show` : `BOARD_T1_UPSTREAM=api:80`. `web` non recréé ni redémarré (mêmes `Id` et `StartedAt`). identity : mêmes `Id` et `StartedAt`. Coupure dans le seuil du §5.2, 0 × 5xx |
 | RB5 | Via Symfony : lecture **et** écriture des tableaux créés en RB3 (carte créée dans un tableau neuf : numéro 1) ; inscription d'un invité (claim servi par Symfony) | BackAli | verts |
 | RB6 | `--board.verify=check` | BackAli | vert, aucun écart nouveau |
 | RB7 | Re-bascule (comme RB2), e2e `@board` T1, lecture des écritures de RB5 | Manuel, BackAli | verts ; mêmes contrôles qu'en RB2 |

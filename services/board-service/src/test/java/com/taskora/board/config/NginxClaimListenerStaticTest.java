@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeAll;
@@ -16,16 +17,31 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * U14 (phase-3-board-workorder-t0-t1.md §14.1 A1–A3, §14.3 U14-T2) — analyse statique du gabarit
- * {@code frontend/nginx.conf} : écoute interne 8088 qui ne relaie que {@code POST
- * /internal/invitations/claim} vers l'amont de T1 ({@code ${BOARD_T1_UPSTREAM}}, même variable que
- * les routes de T1), refus explicite de {@code /internal/} sur l'écoute publique, et aucun secret
- * ni corps dans la configuration ou les journaux. Hors {@code compat} : lancé par {@code verify}.
+ * U14 (phase-3-board-workorder-t0-t1.md §14.1 A1–A3, §14.3 U14-T2), durci pour le lot N2 + m1
+ * (phase-3-board-workorder-t2.md §6.2 ; revue docs/reviews/2026-12-01-board-u14-claim-routing.md
+ * m1) — analyse statique de {@code frontend/nginx.conf}.
+ *
+ * <p>Le fichier n'est plus un gabarit envsubst : il est copié tel quel dans {@code
+ * /etc/nginx/conf.d/default.conf}. Les amonts ({@code $upstream_identity}, {@code
+ * $identity_write_freeze}, {@code $upstream_board_t1} … {@code $upstream_board_t5}) sont des
+ * variables nginx définies uniquement par le fichier monté et persistant {@code
+ * /etc/nginx/taskora-upstreams/upstreams.conf}, inclus avant tout {@code map} et tout {@code
+ * server} ; la commutation se fait par écriture de ce fichier, {@code nginx -t} puis {@code nginx
+ * -s reload}. Aucun motif {@code ${NOM}} ne subsiste : aucune valeur d'amont ne peut revenir de
+ * l'environnement du conteneur au redémarrage.
+ *
+ * <p>Écoute interne 8088 : seul {@code POST /internal/invitations/claim} est relayé (toute autre
+ * méthode → 404), vers l'amont de T1 ({@code $upstream_board_t1}, même variable que la route T1),
+ * avec une URI fixe ({@code $claim_upstream/internal/invitations/claim}) et non l'URI brute du
+ * client. Refus explicite de {@code /internal/} sur l'écoute publique, et aucun secret ni corps
+ * dans la configuration ou les journaux. Hors {@code compat} : lancé par {@code verify}.
  */
 class NginxClaimListenerStaticTest {
   private static final Path NGINX_CONF = Path.of("../../frontend/nginx.conf");
   private static final String CLAIM_LOCATION = "location = /internal/invitations/claim";
-  private static final String T1_VARIABLE = "${BOARD_T1_UPSTREAM}";
+  private static final String UPSTREAMS_INCLUDE = "/etc/nginx/taskora-upstreams/upstreams.conf";
+  private static final String CLAIM_PROXY_PASS = "$claim_upstream/internal/invitations/claim";
+  private static final Pattern ENVSUBST = Pattern.compile("\\$\\{[A-Z_][A-Z0-9_]*\\}");
 
   private static String source;
   private static Block root;
@@ -247,6 +263,87 @@ class NginxClaimListenerStaticTest {
         .anyMatch(r -> !r.args().isEmpty() && "404".equals(r.args().getFirst()));
   }
 
+  /** Tous les blocs, à toute profondeur, sous {@code block} (lui exclu). */
+  private static List<Block> allBlocks(Block block) {
+    List<Block> out = new ArrayList<>();
+    block.children().stream()
+        .filter(Block.class::isInstance)
+        .map(Block.class::cast)
+        .forEach(b -> {
+          out.add(b);
+          out.addAll(allBlocks(b));
+        });
+    return out;
+  }
+
+  /** Position du premier enfant direct qui satisfait {@code test}, -1 sinon. */
+  private static int indexOf(Block block, Predicate<Node> test) {
+    List<Node> children = block.children();
+    for (int i = 0; i < children.size(); i++) {
+      if (test.test(children.get(i))) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private static boolean isDirective(Node n, String name) {
+    return n instanceof Directive d && d.name().equals(name);
+  }
+
+  private static boolean isBlock(Node n, String name) {
+    return n instanceof Block b && !b.header().isEmpty() && b.header().getFirst().equals(name);
+  }
+
+  /** Nombre d'occurrences de la variable nginx {@code $nom} (ou {@code ${nom}}), borne de mot. */
+  private static int countVariable(String text, String name) {
+    Matcher m =
+        Pattern.compile(
+                "\\$(?:\\{"
+                    + Pattern.quote(name)
+                    + "\\}|"
+                    + Pattern.quote(name)
+                    + "(?![A-Za-z0-9_]))")
+            .matcher(text);
+    int count = 0;
+    while (m.find()) {
+      count++;
+    }
+    return count;
+  }
+
+  /**
+   * Une location relaie par {@code set $var "http://$amont";} puis {@code proxy_pass $var;} : un
+   * seul proxy_pass (à toute profondeur), enfant direct, d'argument exactement {@code $var}, et un
+   * seul {@code set $var}, d'argument exactement {@code http://$amont}, déclaré avant.
+   */
+  private static void assertRelaysThrough(Block location, String var, String upstream) {
+    String what = location.headerText();
+    assertThat(location.allDirectives("proxy_pass"))
+        .as("un seul proxy_pass dans « %s »", what)
+        .hasSize(1);
+    List<Directive> pass = location.directives("proxy_pass");
+    assertThat(pass).as("proxy_pass enfant direct de « %s »", what).hasSize(1);
+    assertThat(pass.getFirst().args()).as("proxy_pass de « %s »", what).containsExactly(var);
+    List<Directive> sets =
+        location.allDirectives("set").stream()
+            .filter(d -> !d.args().isEmpty() && d.args().getFirst().equals(var))
+            .toList();
+    assertThat(sets).as("un seul « set %s … » dans « %s »", var, what).hasSize(1);
+    assertThat(location.directives("set"))
+        .as("set %s \"http://%s\" dans « %s »", var, upstream, what)
+        .anyMatch(d -> d.args().equals(List.of(var, "http://" + upstream)));
+    int set =
+        indexOf(
+            location,
+            n ->
+                n instanceof Directive d
+                    && "set".equals(d.name())
+                    && d.args().getFirst().equals(var));
+    int proxy = indexOf(location, n -> isDirective(n, "proxy_pass"));
+    assertThat(set).as("set %s avant proxy_pass dans « %s »", var, what).isLessThan(proxy);
+  }
+
   // ------------------------------------------------------------------ écoute interne 8088
 
   @Test
@@ -268,23 +365,58 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "U14-T2 / A3 — le proxy_pass du claim est une variable construite sur ${BOARD_T1_UPSTREAM}")
+      "U14-T2 / A3 — le claim relaie vers $upstream_board_t1 (set $claim_upstream \"http://$upstream_board_t1\")")
   void claimUsesT1Upstream() {
     Block claim = claimLocation();
+    List<Directive> sets = new ArrayList<>(claim.allDirectives("set"));
+    sets.addAll(internalServer().directives("set"));
+    List<Directive> claimSets =
+        sets.stream()
+            .filter(d -> !d.args().isEmpty() && "$claim_upstream".equals(d.args().getFirst()))
+            .toList();
+    assertThat(claimSets)
+        .as("set $claim_upstream … (location ou server de l'écoute 8088)")
+        .isNotEmpty();
+    assertThat(claimSets)
+        .as("toute définition de $claim_upstream vaut exactement \"http://$upstream_board_t1\"")
+        .allMatch(d -> d.args().equals(List.of("$claim_upstream", "http://$upstream_board_t1")));
+  }
+
+  @Test
+  @DisplayName(
+      "m1 — claim : un seul proxy_pass, d'argument exactement « $claim_upstream/internal/invitations/claim » (URI fixe)")
+  void claimProxyPassHasFixedUri() {
+    Block claim = claimLocation();
+    assertThat(claim.allDirectives("proxy_pass"))
+        .as("un seul proxy_pass dans la location du claim")
+        .hasSize(1);
     List<Directive> pass = claim.directives("proxy_pass");
-    assertThat(pass).as("un proxy_pass dans la location du claim").hasSize(1);
-    String target = pass.getFirst().args().getFirst();
-    assertThat(target)
-        .as("proxy_pass vers une variable (résolution à la requête)")
-        .matches("\\$\\w+");
-    List<Directive> set = new ArrayList<>(claim.directives("set"));
-    set.addAll(internalServer().directives("set"));
-    assertThat(set)
-        .as("set %s \"http://%s\"", target, T1_VARIABLE)
-        .anyMatch(d ->
-            d.args().size() == 2
-                && d.args().getFirst().equals(target)
-                && d.args().get(1).equals("http://" + T1_VARIABLE));
+    assertThat(pass).as("proxy_pass enfant direct de la location (pas dans un if)").hasSize(1);
+    assertThat(pass.getFirst().args())
+        .as("URI fixe : nginx n'envoie jamais l'URI brute du client")
+        .containsExactly(CLAIM_PROXY_PASS);
+  }
+
+  @Test
+  @DisplayName(
+      "m1 — claim : toute méthode autre que POST → 404 (if ($request_method != POST) { return 404 … } avant le proxy_pass)")
+  void claimRefusesNonPost() {
+    Block claim = claimLocation();
+    Predicate<Node> postGuard =
+        n ->
+            isBlock(n, "if")
+                && "if($request_method!=POST)".equals(String.join("", ((Block) n).header()));
+    List<Block> guards = claim.blocks("if").stream().filter(postGuard::test).toList();
+    assertThat(guards)
+        .as("if ($request_method != POST) { … } dans la location du claim")
+        .hasSize(1);
+    Block guard = guards.getFirst();
+    assertThat(returns404(guard)).as("return 404 … dans le if").isTrue();
+    assertThat(guard.allDirectives("proxy_pass")).as("aucun proxy_pass dans le if").isEmpty();
+    int guardIndex = indexOf(claim, postGuard);
+    int proxyIndex = indexOf(claim, n -> isDirective(n, "proxy_pass"));
+    assertThat(proxyIndex).as("proxy_pass dans la location du claim").isNotNegative();
+    assertThat(guardIndex).as("if avant le proxy_pass").isLessThan(proxyIndex);
   }
 
   @Test
@@ -362,16 +494,142 @@ class NginxClaimListenerStaticTest {
     assertThat(internal).as("avant la première « location ~ »").isLessThan(firstRegex);
   }
 
+  // ------------------------------------------------------------------ N2 : amonts inclus,
+  // rechargement
+
   @Test
-  @DisplayName("U14-T2 / A3 — ${BOARD_T1_UPSTREAM} référencé exactement 2 fois (route T1 et claim)")
-  void t1UpstreamReferencedTwice() {
-    String effective = withoutComments(source);
-    int count = 0;
-    for (int i = effective.indexOf(T1_VARIABLE);
-        i >= 0;
-        i = effective.indexOf(T1_VARIABLE, i + 1)) {
-      count++;
+  @DisplayName(
+      "N2 — aucun motif envsubst ${NOM} hors commentaires (aucun amont ne vient de l'environnement du conteneur)")
+  void noEnvsubstPlaceholder() {
+    Matcher m = ENVSUBST.matcher(withoutComments(source));
+    List<String> found = new ArrayList<>();
+    while (m.find()) {
+      found.add(m.group());
     }
-    assertThat(count).isEqualTo(2);
+    assertThat(found).as("motifs envsubst dans le texte effectif").isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — « include /etc/nginx/taskora-upstreams/upstreams.conf; » une seule fois, au premier niveau, avant tout map et tout server")
+  void upstreamsFileIncludedFirst() {
+    List<Directive> includes = root.allDirectives("include");
+    List<Directive> upstreams =
+        includes.stream().filter(d -> d.args().contains(UPSTREAMS_INCLUDE)).toList();
+    assertThat(upstreams).as("include du fichier d'amonts, dans tout le fichier").hasSize(1);
+    List<Directive> topLevel =
+        root.directives("include").stream()
+            .filter(d -> d.args().equals(List.of(UPSTREAMS_INCLUDE)))
+            .toList();
+    assertThat(topLevel)
+        .as("include %s; au premier niveau, argument exact", UPSTREAMS_INCLUDE)
+        .hasSize(1);
+    int include =
+        indexOf(
+            root,
+            n ->
+                isDirective(n, "include")
+                    && ((Directive) n).args().equals(List.of(UPSTREAMS_INCLUDE)));
+    int firstMap = indexOf(root, n -> isBlock(n, "map"));
+    int firstServer = indexOf(root, n -> isBlock(n, "server"));
+    assertThat(firstServer).as("au moins un bloc server au premier niveau").isNotNegative();
+    assertThat(include).as("include avant le premier server").isLessThan(firstServer);
+    if (firstMap >= 0) {
+      assertThat(include).as("include avant le premier map").isLessThan(firstMap);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — nginx.conf ne définit aucune variable d'amont ($upstream_…, $identity_write_freeze) : ni map/geo, ni set")
+  void upstreamVariablesNotDefinedHere() {
+    Predicate<String> forbidden =
+        v ->
+            v.startsWith("$upstream_")
+                || "$identity_write_freeze".equals(v)
+                || v.startsWith("${upstream_")
+                || "${identity_write_freeze}".equals(v);
+    List<String> defined = new ArrayList<>();
+    for (Block b : allBlocks(root)) {
+      List<String> h = b.header();
+      if (!h.isEmpty() && List.of("map", "geo", "split_clients").contains(h.getFirst())) {
+        defined.add(h.getLast());
+      }
+    }
+    for (String name : List.of("set", "js_set", "perl_set")) {
+      root.allDirectives(name).stream()
+          .filter(d -> !d.args().isEmpty())
+          .forEach(d -> defined.add(d.args().getFirst()));
+    }
+    assertThat(defined).as("variables définies dans nginx.conf").noneMatch(forbidden);
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — comptes hors commentaires : $upstream_board_t1 ×2 (route T1, claim), t2…t5 ×1, $upstream_identity ×2, $identity_write_freeze ×1")
+  void upstreamVariableCounts() {
+    String effective = withoutComments(source);
+    assertThat(countVariable(effective, "upstream_board_t1")).as("$upstream_board_t1").isEqualTo(2);
+    for (int n = 2; n <= 5; n++) {
+      assertThat(countVariable(effective, "upstream_board_t" + n))
+          .as("$upstream_board_t%d", n)
+          .isEqualTo(1);
+    }
+    assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(2);
+    assertThat(countVariable(effective, "identity_write_freeze"))
+        .as("$identity_write_freeze")
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — gel d'identité : map \"$identity_write_freeze:$request_method:$uri\" $identity_write_frozen")
+  void freezeMapKeyedOnIncludedVariable() {
+    List<Block> maps =
+        allBlocks(root).stream()
+            .filter(b -> !b.header().isEmpty() && "map".equals(b.header().getFirst()))
+            .filter(b -> "$identity_write_frozen".equals(b.header().getLast()))
+            .toList();
+    assertThat(maps).as("un seul map vers $identity_write_frozen").hasSize(1);
+    assertThat(maps.getFirst().header())
+        .containsExactly(
+            "map", "$identity_write_freeze:$request_method:$uri", "$identity_write_frozen");
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — écoute 80 : chaque tranche T1…T5 fait set $board_upstream \"http://$upstream_board_tN\" puis proxy_pass $board_upstream")
+  void slicesRelayThroughIncludedVariables() {
+    List<Block> locations = publicServer().blocks("location");
+    for (int n = 1; n <= 5; n++) {
+      String upstream = "$upstream_board_t" + n;
+      List<Block> slice =
+          locations.stream()
+              .filter(l ->
+                  l.allDirectives("set").stream()
+                      .anyMatch(d ->
+                          d.args().size() == 2 && d.args().get(1).equals("http://" + upstream)))
+              .toList();
+      assertThat(slice).as("une seule location de l'écoute 80 pour la tranche T%d", n).hasSize(1);
+      Block location = slice.getFirst();
+      assertThat(location.headerText())
+          .as("tranche T%d : location par expression régulière", n)
+          .startsWith("location ~ ");
+      assertRelaysThrough(location, "$board_upstream", upstream);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "N2 — /api/auth/ et = /api/me : set $identity_upstream \"http://$upstream_identity\" puis proxy_pass $identity_upstream")
+  void identityRelaysThroughIncludedVariable() {
+    for (String header : List.of("location /api/auth/", "location = /api/me")) {
+      List<Block> found =
+          publicServer().blocks("location").stream()
+              .filter(l -> header.equals(l.headerText()))
+              .toList();
+      assertThat(found).as("« %s » dans l'écoute 80", header).hasSize(1);
+      assertRelaysThrough(found.getFirst(), "$identity_upstream", "$upstream_identity");
+    }
   }
 }
