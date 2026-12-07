@@ -1,3 +1,4 @@
+import * as searchKeyword from './search-keyword';
 import { serverKeyword } from './search-keyword';
 
 // Référence du comportement serveur, écrite indépendamment du code de production :
@@ -256,5 +257,120 @@ describe('serverKeyword (mot-clé envoyé au serveur)', () => {
     // Garde-fous du jeu d'entrées : l'extension et l'omission de blancs sont bien exercées.
     expect(extended).toBeGreaterThan(5);
     expect(omitted).toBeGreaterThan(3);
+  });
+});
+
+/**
+ * `effectiveKeyword` (à ajouter au module) : lue par l'espace de noms pour que son absence échoue
+ * en assertion plutôt qu'en erreur de compilation de toute la suite.
+ */
+function effectiveKeyword(q: string): string {
+  const fn: unknown = (searchKeyword as Record<string, unknown>)['effectiveKeyword'];
+  expect(fn, 'effectiveKeyword exportée par search-keyword.ts').toBeTypeOf('function');
+  return (fn as (value: string) => string)(q);
+}
+
+/**
+ * Mot-clé effectif du filtre du tableau : ce que son serveur tire de `serverKeyword(q)`, re-trimé
+ * comme le fera le serveur des archives (trim PHP sans coupe : BoardController::archived,
+ * ArchiveSearch côté board-service).
+ */
+function effectiveModel(value: string): string {
+  return phpTrim(serverSide(serverKeyword(value)));
+}
+
+describe('effectiveKeyword (mot-clé des archives aligné sur le filtre du tableau)', () => {
+  it('SC-ARCHIVE-006 — saisie courte : inchangée après trim', () => {
+    expect(effectiveKeyword('paiement')).toBe('paiement');
+    expect(effectiveKeyword('100 % _ réglé 😀')).toBe('100 % _ réglé 😀');
+    expect(effectiveKeyword('pai\x00ement')).toBe('pai\x00ement');
+  });
+
+  it('SC-ARCHIVE-006 — blancs PHP en tête et en queue retirés (espace, tabulation, sauts, NUL, \\x0B)', () => {
+    expect(effectiveKeyword('  Paiement CB  ')).toBe('Paiement CB');
+    expect(effectiveKeyword('\t#12\n')).toBe('#12');
+    expect(effectiveKeyword(' \x00\r\x0B paiement \x00 \n')).toBe('paiement');
+  });
+
+  it('SC-ARCHIVE-006 — blancs seuls, NUL seul ou vide : chaîne vide', () => {
+    for (const input of ['', '   ', ' \t\n\r\x0B ', '\x00', ' \x00\x00 ', '\x00 \t \x00']) {
+      expect(effectiveKeyword(input), JSON.stringify(input)).toBe('');
+    }
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — exactement 100 caractères : gardés en entier', () => {
+    const exact = 'a'.repeat(99) + 'z';
+
+    expect(effectiveKeyword(exact)).toBe(exact);
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — 101 puis 8000 caractères : les 100 premiers', () => {
+    expect(effectiveKeyword('a'.repeat(100) + 'z')).toBe('a'.repeat(100));
+    expect(effectiveKeyword('b'.repeat(100) + 'z'.repeat(7900))).toBe('b'.repeat(100));
+    expect(effectiveKeyword(' '.repeat(5) + 'c'.repeat(8000) + ' ')).toBe('c'.repeat(100));
+  });
+
+  it.each([101, 650, 1000])(
+    'SC-ARCHIVE-006 SC-CARD-023 — %i emojis : 100 emojis entiers, comptés en points de code',
+    (count) => {
+      const kept = effectiveKeyword('😀'.repeat(count));
+
+      expect(kept).toBe('😀'.repeat(100));
+      expect(kept.length).toBe(200);
+      expect(codePoints(kept)).toBe(100);
+      expect(LONE_SURROGATE.test(kept)).toBe(false);
+    },
+  );
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — emoji au 100e rang : gardé entier, jamais coupé au milieu', () => {
+    const astride = effectiveKeyword('é'.repeat(99) + '😀' + 'à'.repeat(50));
+
+    expect(astride).toBe('é'.repeat(99) + '😀');
+    expect(LONE_SURROGATE.test(astride)).toBe(false);
+    expect(effectiveKeyword('é😀'.repeat(80))).toBe('é😀'.repeat(50));
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — 100e point de code blanc : blanc de queue retiré, 99 points de code, sans le 101e', () => {
+    for (const run of [' ', ' \t\x00\x0B\r\n', '\t', '\x00', '\n ']) {
+      const kept = effectiveKeyword('a'.repeat(99) + run + 'b' + 'c'.repeat(50));
+
+      expect(kept, JSON.stringify(run)).toBe('a'.repeat(99));
+      expect(codePoints(kept), JSON.stringify(run)).toBe(99);
+    }
+    expect(effectiveKeyword('a'.repeat(99) + ' '.repeat(8000) + 'b')).toBe('a'.repeat(99));
+    expect(effectiveKeyword('😀'.repeat(99) + '\x00' + ' '.repeat(3000) + 'é')).toBe(
+      '😀'.repeat(99),
+    );
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — blancs internes avant la frontière : tous retirés en queue après la coupe', () => {
+    expect(effectiveKeyword('a'.repeat(97) + '   ' + 'b'.repeat(50))).toBe('a'.repeat(97));
+    expect(effectiveKeyword('a'.repeat(98) + ' b' + 'c'.repeat(50))).toBe('a'.repeat(98) + ' b');
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — espace insécable ou saut de page au 100e rang : pas un blanc PHP, gardé', () => {
+    for (const blank of ['\u00A0', '\f']) {
+      const kept = effectiveKeyword('a'.repeat(99) + blank + 'b'.repeat(50));
+
+      expect(kept, JSON.stringify(blank)).toBe('a'.repeat(99) + blank);
+    }
+  });
+
+  it('SC-ARCHIVE-006 SC-CARD-023 — propriété : égal au mot-clé que le serveur du tableau tire de serverKeyword, re-trimé', () => {
+    for (const input of [...HANDWRITTEN, ...generatedInputs(600)]) {
+      expect(effectiveKeyword(input), JSON.stringify(input)).toBe(effectiveModel(input));
+    }
+  });
+
+  it('SC-ARCHIVE-006 — propriété : au plus 100 points de code, stable sous le trim du serveur des archives, sans paire coupée', () => {
+    for (const input of [...HANDWRITTEN, ...generatedInputs(600)]) {
+      const kept = effectiveKeyword(input);
+      const label = JSON.stringify(input);
+
+      expect(codePoints(kept), label).toBeLessThanOrEqual(MAX);
+      expect(phpTrim(kept), label).toBe(kept);
+      expect(effectiveKeyword(kept), label).toBe(phpTrim(kept.trim()));
+      expect(LONE_SURROGATE.test(kept), label).toBe(false);
+    }
   });
 });

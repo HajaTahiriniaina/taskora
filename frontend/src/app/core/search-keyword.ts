@@ -25,6 +25,27 @@ export function serverKeyword(q: string): string {
   return k === MAX_CODE_POINTS - 1 ? head : head + codePoints[k];
 }
 
+/**
+ * Mot-clé à envoyer à la recherche des archives. Il part de la même saisie que le filtre du tableau :
+ * `.trim()` JS, trim PHP, puis coupe aux 100 premiers points de code (comme `mb_substr` ; jamais au
+ * milieu d'une paire de substitution). Il est ensuite retrimé (trim PHP), parce que les deux serveurs
+ * se contentent de trimer le `q` des archives sans le couper (`BoardController.php:187` côté Symfony,
+ * `ArchiveSearch.java` côté board-service) : le front aligne donc lui-même cette recherche sur la
+ * limite de 100 points de code du reste de l'application.
+ *
+ * Écart inévitable avec le tableau : son serveur ne retrime pas après la coupe
+ * (`BoardController.php:123` côté Symfony, `CardFilter.java` côté board-service). Si la coupe laisse
+ * un blanc en queue, le tableau le garde, les archives non. Ex. `'a'×99 + ' b…'` : le tableau cherche
+ * `'a'×99 + ' '`, les archives `'a'×99` (leur serveur trimerait de toute façon ce blanc final).
+ *
+ * Ne pas envoyer `serverKeyword` aux archives : son éventuel 101e point de code, écarté par la coupe
+ * du filtre du tableau, serait gardé par les archives.
+ */
+export function effectiveKeyword(q: string): string {
+  const head = Array.from(phpTrim(q.trim())).slice(0, MAX_CODE_POINTS).join('');
+  return phpTrim(head);
+}
+
 function phpTrim(value: string): string {
   let start = 0;
   let end = value.length;
