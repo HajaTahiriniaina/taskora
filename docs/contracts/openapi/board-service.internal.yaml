@@ -9,7 +9,7 @@ info:
     - `POST /internal/invitations/claim` : **même contrat**, champ pour champ, que
       `identity-service.internal.yaml` (servi par Symfony avant la bascule). identity-service appelle toujours
       `http://web:8088` ; à la bascule de T1, nginx relaie l'appel vers board-service, au retour arrière vers Symfony,
-      par la seule recréation de `web` (identity n'est pas redémarré). Les deux implémentations sont
+      par le seul rechargement de nginx dans `web` (`taskora-upstream set BOARD_T1_UPSTREAM=…`, sans recréation de `web` ; identity n'est pas redémarré). Les deux implémentations sont
       idempotentes et équivalentes : un message d'outbox d'identity peut être livré à l'une ou à l'autre (SC-BOARD-030).
     - Les schémas `NotificationRequested` et les événements de domaine décrivent les charges écrites dans
       `board.outbox_message.payload` : `NotificationRequested` (destination `symfony-notifications`) est le corps de
