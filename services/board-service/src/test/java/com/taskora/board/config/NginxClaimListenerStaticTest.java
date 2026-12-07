@@ -338,7 +338,7 @@ class NginxClaimListenerStaticTest {
             location,
             n ->
                 n instanceof Directive d
-                    && d.name().equals("set")
+                    && "set".equals(d.name())
                     && d.args().getFirst().equals(var));
     int proxy = indexOf(location, n -> isDirective(n, "proxy_pass"));
     assertThat(set).as("set %s avant proxy_pass dans « %s »", var, what).isLessThan(proxy);
@@ -372,7 +372,7 @@ class NginxClaimListenerStaticTest {
     sets.addAll(internalServer().directives("set"));
     List<Directive> claimSets =
         sets.stream()
-            .filter(d -> !d.args().isEmpty() && d.args().getFirst().equals("$claim_upstream"))
+            .filter(d -> !d.args().isEmpty() && "$claim_upstream".equals(d.args().getFirst()))
             .toList();
     assertThat(claimSets)
         .as("set $claim_upstream … (location ou server de l'écoute 8088)")
@@ -405,7 +405,7 @@ class NginxClaimListenerStaticTest {
     Predicate<Node> postGuard =
         n ->
             isBlock(n, "if")
-                && String.join("", ((Block) n).header()).equals("if($request_method!=POST)");
+                && "if($request_method!=POST)".equals(String.join("", ((Block) n).header()));
     List<Block> guards = claim.blocks("if").stream().filter(postGuard::test).toList();
     assertThat(guards)
         .as("if ($request_method != POST) { … } dans la location du claim")
@@ -546,9 +546,9 @@ class NginxClaimListenerStaticTest {
     Predicate<String> forbidden =
         v ->
             v.startsWith("$upstream_")
-                || v.equals("$identity_write_freeze")
+                || "$identity_write_freeze".equals(v)
                 || v.startsWith("${upstream_")
-                || v.equals("${identity_write_freeze}");
+                || "${identity_write_freeze}".equals(v);
     List<String> defined = new ArrayList<>();
     for (Block b : allBlocks(root)) {
       List<String> h = b.header();
@@ -587,8 +587,8 @@ class NginxClaimListenerStaticTest {
   void freezeMapKeyedOnIncludedVariable() {
     List<Block> maps =
         allBlocks(root).stream()
-            .filter(b -> !b.header().isEmpty() && b.header().getFirst().equals("map"))
-            .filter(b -> b.header().getLast().equals("$identity_write_frozen"))
+            .filter(b -> !b.header().isEmpty() && "map".equals(b.header().getFirst()))
+            .filter(b -> "$identity_write_frozen".equals(b.header().getLast()))
             .toList();
     assertThat(maps).as("un seul map vers $identity_write_frozen").hasSize(1);
     assertThat(maps.getFirst().header())
