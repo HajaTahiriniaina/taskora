@@ -184,7 +184,7 @@ class ChecklistIT extends T3ApiTestBase {
     assertThat(json(undo)).isEqualTo(item(T3Fixture.ITEM_TWO, "Deux", false, 1));
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     assertThat(entries).hasSize(2);
-    LotBCards.assertEntry(entries.get(0), "checklist_done", "{\"item\":\"Un\"}", Fixture.MARC);
+    LotBCards.assertEntry(entries.getFirst(), "checklist_done", "{\"item\":\"Un\"}", Fixture.MARC);
     LotBCards.assertEntry(entries.get(1), "checklist_undone", "{\"item\":\"Deux\"}", Fixture.MARC);
   }
 

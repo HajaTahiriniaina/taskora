@@ -392,7 +392,7 @@ class CrossWritesCompatTest {
     ok(
         BOARD,
         "PATCH",
-        "/api/checklist/" + items.get(0),
+        "/api/checklist/" + items.getFirst(),
         "{\"done\":false,\"content\":\"Un renommé\"}");
 
     T3Compat.assertSame(alice, "GET", "/api/boards/" + board, null);

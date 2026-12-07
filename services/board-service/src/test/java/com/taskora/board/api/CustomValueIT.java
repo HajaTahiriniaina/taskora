@@ -194,7 +194,7 @@ class CustomValueIT extends T3ApiTestBase {
     assertStatus(t3.setRawValue(owner(), CARD, T3Fixture.FIELD_CHECKBOX, "true"), 200);
     List<Map<String, Object>> entries = LotBCards.activitiesSince(before, CARD);
     LotBCards.assertEntry(
-        entries.get(0),
+        entries.getFirst(),
         "field_set",
         "{\"field\":\"\\u00c9ch\\u00e9ance client\",\"value\":\"01\\/12\\/2026\"}",
         Fixture.ALICE);
