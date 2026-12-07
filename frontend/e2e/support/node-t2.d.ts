@@ -1,8 +1,10 @@
-// API Node utilisées par les suites @board T2 (@types/node n'est pas une dépendance du projet) :
-// Buffer pour les fichiers envoyés, fs et path pour l'état de SC-BOARD-023 entre configurations.
+// API Node utilisées par les suites @board T2 et T3 (@types/node n'est pas une dépendance du
+// projet) : Buffer pour les fichiers envoyés, fs et path pour l'état de SC-BOARD-023 et de
+// SC-CARD-051 entre configurations.
 declare const Buffer: { from(data: string, encoding: 'base64'): never };
 
 declare module 'node:fs' {
+  export function chmodSync(path: string, mode: number): void;
   export function existsSync(path: string): boolean;
   export function mkdirSync(path: string, options: { recursive: boolean }): void;
   export function readFileSync(path: string, encoding: 'utf8'): string;

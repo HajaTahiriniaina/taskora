@@ -22,38 +22,53 @@ import {
 } from './boards';
 import { storeSession } from './session';
 
-// e2e @board (phase 3, tranche T2) : listes, cartes, archives, corbeille douce, historique.
-// Ordre de travail T2 §6.1 : trois configurations d'amonts, vérifiées par le marqueur.
+// e2e @board (phase 3, tranches T2 et T3) : listes, cartes, archives, corbeille douce, historique ;
+// étiquettes, champs personnalisés, checklists. Ordres de travail T2 §6.1 et T3 §7 : quatre
+// configurations d'amonts, vérifiées par le marqueur.
 
 /**
- * Configuration d'amonts de la pile : C0 = T1 et T2 sur Symfony ; C1 = T1 sur board, T2 sur
- * Symfony ; C2 = T1 et T2 sur board. « T1 sur Symfony, T2 sur board » est interdite (LIFO).
+ * Configuration d'amonts de la pile : C0 = T1, T2 et T3 sur Symfony ; C1 = T1 sur board ;
+ * C2 = T1 et T2 sur board ; C3 = T1, T2 et T3 sur board. Retour arrière LIFO (ordre de travail
+ * T3 §1) : « T1 sur Symfony, T2 sur board », « T2 sur Symfony, T3 sur board » et « T1 sur
+ * Symfony, T3 sur board » sont interdites.
  */
-export type BoardConfig = 'C0' | 'C1' | 'C2';
+export type BoardConfig = 'C0' | 'C1' | 'C2' | 'C3';
 export type Backend = 'board' | 'symfony';
 
-const CONFIGS: Record<BoardConfig, { t1: Backend; t2: Backend }> = {
-  C0: { t1: 'symfony', t2: 'symfony' },
-  C1: { t1: 'board', t2: 'symfony' },
-  C2: { t1: 'board', t2: 'board' },
+const CONFIGS: Record<BoardConfig, { t1: Backend; t2: Backend; t3: Backend }> = {
+  C0: { t1: 'symfony', t2: 'symfony', t3: 'symfony' },
+  C1: { t1: 'board', t2: 'symfony', t3: 'symfony' },
+  C2: { t1: 'board', t2: 'board', t3: 'symfony' },
+  C3: { t1: 'board', t2: 'board', t3: 'board' },
 };
 
 /**
  * Configuration jouée (E2E_BOARD_CONFIG), après contrôle de sa cohérence avec les amonts
- * déclarés par E2E_BOARD_BACKEND (T1) et E2E_BOARD_T2_BACKEND (T2).
+ * déclarés par E2E_BOARD_BACKEND (T1), E2E_BOARD_T2_BACKEND (T2) et E2E_BOARD_T3_BACKEND (T3).
  */
 export function boardConfig(): BoardConfig {
   const value = process.env['E2E_BOARD_CONFIG'];
-  if (value !== 'C0' && value !== 'C1' && value !== 'C2') {
-    throw new Error('E2E_BOARD_CONFIG doit valoir « C0 », « C1 » ou « C2 » pour les e2e @board.');
+  if (value !== 'C0' && value !== 'C1' && value !== 'C2' && value !== 'C3') {
+    throw new Error(
+      'E2E_BOARD_CONFIG doit valoir « C0 », « C1 », « C2 » ou « C3 » pour les e2e @board.',
+    );
   }
   const t1 = boardBackend();
   const t2 = declaredT2Backend();
+  const t3 = declaredT3Backend();
+  if (t3 === 'board' && (t1 !== 'board' || t2 !== 'board')) {
+    throw new Error(
+      `Configuration interdite : E2E_BOARD_T3_BACKEND=board avec E2E_BOARD_BACKEND=${t1} et ` +
+        `E2E_BOARD_T2_BACKEND=${t2}. « T2 sur Symfony, T3 sur board » et « T1 sur Symfony, T3 ` +
+        'sur board » sont interdites (LIFO : T3 revient sur Symfony avant T2, et T2 avant T1).',
+    );
+  }
   const expected = CONFIGS[value];
-  if (t1 !== expected.t1 || t2 !== expected.t2) {
+  if (t1 !== expected.t1 || t2 !== expected.t2 || t3 !== expected.t3) {
     throw new Error(
       `Configuration incohérente : E2E_BOARD_CONFIG=${value} impose E2E_BOARD_BACKEND=` +
-        `${expected.t1} et E2E_BOARD_T2_BACKEND=${expected.t2} (reçu « ${t1} » et « ${t2} »). ` +
+        `${expected.t1}, E2E_BOARD_T2_BACKEND=${expected.t2} et E2E_BOARD_T3_BACKEND=` +
+        `${expected.t3} (reçu « ${t1} », « ${t2} » et « ${t3} »). ` +
         '« T1 sur Symfony, T2 sur board » est interdite (LIFO).',
     );
   }
@@ -70,15 +85,40 @@ function declaredT2Backend(): Backend {
   return value;
 }
 
+function declaredT3Backend(): Backend {
+  const value = process.env['E2E_BOARD_T3_BACKEND'];
+  if (value !== 'board' && value !== 'symfony') {
+    throw new Error(
+      'E2E_BOARD_T3_BACKEND doit valoir « symfony » ou « board » pour les e2e @board ' +
+        '(variable obligatoire dans les quatre configurations, frontend.md §10.2).',
+    );
+  }
+  return value;
+}
+
 /** Amont de la tranche T2 (BOARD_T2_UPSTREAM), cohérent avec la configuration. */
 export function t2Backend(): Backend {
   boardConfig();
   return declaredT2Backend();
 }
 
+/** Amont de la tranche T3 (BOARD_T3_UPSTREAM), cohérent avec la configuration. */
+export function t3Backend(): Backend {
+  boardConfig();
+  return declaredT3Backend();
+}
+
 /** Attendu paramétré par l'amont T2 : réservé aux divergences voulues (ordre de travail §1.4). */
 export function byT2<T>(expected: { board: T; symfony: T }): T {
   return expected[t2Backend()];
+}
+
+/**
+ * Attendu paramétré par l'amont T3 : réservé aux divergences voulues de T3 visibles du front
+ * (ordre de travail T3 §1.6 : E25, E26…). Chaque usage renvoie en commentaire à sa divergence.
+ */
+export function byT3<T>(expected: { board: T; symfony: T }): T {
+  return expected[t3Backend()];
 }
 
 type WithHeaders = { headers(): Record<string, string>; url(): string };
@@ -93,7 +133,17 @@ export function expectT2Upstream(response: WithHeaders) {
   }
 }
 
-/** Routes hors T1 et T2 (pièces jointes, notifications, commentaires…) : jamais de marqueur. */
+/** La réponse d'une route T3 vient de l'amont attendu (marqueur présent si et seulement si board). */
+export function expectT3Upstream(response: WithHeaders) {
+  const marker = response.headers()[ROUTING_MARKER];
+  if (t3Backend() === 'board') {
+    expect(marker, `route T3 servie par board-service : ${path(response.url())}`).toBe('board');
+  } else {
+    expect(marker, `route T3 servie par Symfony : ${path(response.url())}`).toBeUndefined();
+  }
+}
+
+/** Routes hors T1, T2 et T3 (pièces jointes, notifications, commentaires…) : jamais de marqueur. */
 export function expectNoMarker(response: WithHeaders) {
   expect(
     response.headers()[ROUTING_MARKER],
@@ -105,26 +155,31 @@ function path(url: string): string {
   return new URL(url, 'http://e2e.invalid').pathname;
 }
 
-// Expressions reprises de frontend/nginx.conf (blocs T1 et T2).
+// Expressions reprises de frontend/nginx.conf (blocs T1, T2 et T3).
 const T1_PATH =
   /^\/api\/(?:boards|boards\/[^/]+|boards\/[^/]+\/(?:favorite|members)|boards\/[^/]+\/members\/[^/]+|boards\/[^/]+\/invitations\/[^/]+|trash\/boards|trash\/boards\/[^/]+\/restore)$/;
 const T2_PATH =
   /^\/api\/(?:boards\/[^/]+\/(?:lists|lists\/reorder|cards|archived|archived-lists|trash)|lists\/[^/]+(?:\/(?:cards|archive|restore))?|cards\/[^/]+|cards\/[^/]+\/(?:move|archive|restore|assignees|activity)|trash\/(?:cards|lists)\/[^/]+\/restore)$/;
 
-export type Slice = 'other' | 't1' | 't2';
+const T3_PATH =
+  /^\/api\/(?:boards\/[^/]+\/(?:labels|custom-fields)|labels\/[^/]+|custom-fields\/[^/]+|cards\/[^/]+\/custom-fields\/[^/]+|cards\/[^/]+\/checklist|checklist\/[^/]+)$/;
+
+export type Slice = 'other' | 't1' | 't2' | 't3';
 
 export function sliceOf(url: string): Slice {
   const pathname = path(url);
   if (T1_PATH.test(pathname)) return 't1';
   if (T2_PATH.test(pathname)) return 't2';
+  if (T3_PATH.test(pathname)) return 't3';
   return 'other';
 }
 
-/** Vérifie l'amont d'une réponse d'après son chemin (T1, T2 ou toujours Symfony). */
+/** Vérifie l'amont d'une réponse d'après son chemin (T1, T2, T3 ou toujours Symfony). */
 export function expectUpstream(response: WithHeaders) {
   const slice = sliceOf(response.url());
   if (slice === 't1') expectT1Upstream(response);
   else if (slice === 't2') expectT2Upstream(response);
+  else if (slice === 't3') expectT3Upstream(response);
   else expectNoMarker(response);
 }
 
@@ -145,6 +200,7 @@ export class UpstreamLog {
       other: undefined,
       t1: boardBackend() === 'board' ? 'board' : undefined,
       t2: t2Backend() === 'board' ? 'board' : undefined,
+      t3: t3Backend() === 'board' ? 'board' : undefined,
     };
     return this.entries
       .filter((e) => e.marker !== expected[sliceOf(e.url.href)])
@@ -165,7 +221,7 @@ export class UpstreamLog {
 }
 
 /**
- * `test` des suites @board T2 : la configuration est exigée, et l'amont de **chaque** requête
+ * `test` des suites @board T2 et T3 : la configuration est exigée, et l'amont de **chaque** requête
  * /api émise par le navigateur est vérifié à la fin du test.
  */
 export const test = base.extend<{ upstreams: UpstreamLog }>({

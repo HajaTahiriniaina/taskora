@@ -40,7 +40,7 @@ import { storeSession } from './support/session';
 
 // SC-BOARD-023 — écritures croisées sur les tables partagées, parcours « accueil → tableau →
 // carte » (ordre de travail T2 §8). Un seul test par exécution ; son corps dépend de la
-// configuration : C1 puis C2 écrivent, C0 (retour arrière) relit et poursuit.
+// configuration : C1, C3 puis C2 écrivent, C0 (retour arrière) relit et poursuit.
 
 // Le titre est lu à la collecte, sans échouer : les autres suites tournent sans cette variable.
 const label = process.env['E2E_BOARD_CONFIG'] ?? 'configuration non définie';
@@ -77,8 +77,8 @@ async function addCard(page: Page, title: string) {
   return (await response.json()) as CardDto;
 }
 
-/** C1 et C2 : accueil → nouveau tableau → carte, puis (C2) pièce jointe par Symfony. */
-async function write(page: Page, request: APIRequestContext, config: 'C1' | 'C2') {
+/** C1, C3 et C2 : accueil → nouveau tableau → carte, puis (C3, C2) pièce jointe par Symfony. */
+async function write(page: Page, request: APIRequestContext, config: 'C1' | 'C2' | 'C3') {
   discardEntries(config);
   const alice = await createBoardAccount(request, `SC-BOARD-023-${config}`, 'Alice');
   const boardTitle = `E2E Croisé ${config} ${suffix()}`;
@@ -111,7 +111,7 @@ async function write(page: Page, request: APIRequestContext, config: 'C1' | 'C2'
   await reloadHome(page, board.id, boardTitle, 1);
 
   let attachment: null | string = null;
-  if (config === 'C2') {
+  if (config !== 'C1') {
     attachment = 'devis.txt';
     await gotoBoard(page, board.id);
     await openCardFromBoard(page, card.id, cardTitle);

@@ -12,7 +12,7 @@ export interface CrossWritesEntry {
   boardTitle: string;
   cardId: number;
   cardTitle: string;
-  config: 'C1' | 'C2';
+  config: 'C1' | 'C2' | 'C3';
   email: string;
   /** Plus grand numéro de carte attribué sur ce tableau (égal à son nombre de cartes). */
   lastNumber: number;
@@ -27,7 +27,8 @@ function statePath(): string {
   const directory = process.env['E2E_BOARD_STATE_DIR'];
   if (!directory) {
     throw new Error(
-      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C2 puis C0) est obligatoire pour SC-BOARD-023.',
+      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C0, ordre C1 → C3 → C2 → C0) est ' +
+        'obligatoire pour SC-BOARD-023.',
     );
   }
   const absolute = resolve(directory);
@@ -51,9 +52,10 @@ function write(entries: CrossWritesEntry[]) {
 
 /**
  * Début d'une écriture : retire l'état périmé, pour que C0 ne relise jamais celui d'une
- * exécution antérieure après un échec. C1 ouvre le cycle (tout est effacé) ; C2 efface le sien.
+ * exécution antérieure après un échec. C1 ouvre le cycle (tout est effacé) ; C3 et C2 effacent
+ * seulement le leur.
  */
-export function discardEntries(config: 'C1' | 'C2') {
+export function discardEntries(config: 'C1' | 'C2' | 'C3') {
   write(config === 'C1' ? [] : readEntries().filter((e) => e.config !== config));
 }
 
@@ -61,15 +63,15 @@ export function appendEntry(entry: CrossWritesEntry) {
   write([...readEntries(), entry]);
 }
 
-/** Dernière entrée écrite en C1 et en C2 ; échec explicite si l'une des deux manque. */
+/** Dernière entrée écrite en C1, C3 et C2 ; échec explicite si l'une des trois manque. */
 export function latestEntries(current: BoardConfig): CrossWritesEntry[] {
   const entries = readEntries();
-  return (['C1', 'C2'] as const).map((config) => {
+  return (['C1', 'C3', 'C2'] as const).map((config) => {
     const entry = entries.filter((e) => e.config === config).at(-1);
     if (!entry) {
       throw new Error(
         `SC-BOARD-023 [${current}] : état de ${config} absent de E2E_BOARD_STATE_DIR. ` +
-          'Jouer C1 puis C2 avant C0, dans la même pile.',
+          'Jouer C1, C3 puis C2 avant C0, dans la même pile.',
       );
     }
     return entry;
