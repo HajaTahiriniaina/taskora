@@ -96,3 +96,15 @@ Décision de l'utilisateur : **corriger** les trois points qui reprenaient encor
 | P-T2-2 (B6) | Symfony : `CardRepository::nextNumber` appelle `setCardSeq($n)` ; au `flush`, Doctrine réécrit `card_seq` en valeur absolue → sous concurrence, `card_seq` **recule** (constaté : 22 pour un plus grand numéro 28). board-service s'en protège (B-ADR-14 points 13 et 16), Symfony reste exposé à des 500 (doublon de numéro) après un retour arrière | Corriger Symfony (retirer `setCardSeq` ou rafraîchir l'entité ; test PHPUnit de concurrence), hors bascule, avant la répétition de T2 | **U20** (03/12) : **Symfony n'est pas corrigé** (il sera retiré ; board-service s'en protège) ; risque de 500 après un retour arrière accepté |
 | P-T2-3 (413) | `RawJsonBody` lit le corps entier en mémoire (B-ADR-12, m4) ; Symfony accepte jusqu'à la limite de nginx (105 Mo) | Borner à 2 Mio → 413 `{"error":"Corps de requête trop volumineux."}` (divergence voulue) ; ou conserver le comportement actuel | **U21** (03/12) : borne **reportée après le cutover** (à traiter avec la gateway) ; comportement actuel conservé |
 
+
+## 2026-12-08 : attachment-service, décisions de départ de T0 (phase 4)
+
+Décidées par l'utilisateur le 08/12/2026 : recommandations de Paul retenues ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Les autres décisions (D-ATT-4, 6 à 8, 10 à 12) restent ouvertes.
+
+| Réf. | Décision |
+|---|---|
+| D-ATT-1 | **a** : `taskora.attachment` partagée en place, plus un schéma technique `attachment` |
+| D-ATT-2 | **a** : contrôle d'accès par lecture SQL directe, colonne par colonne, pendant la cohabitation ; révise la phrase de l'ADR §2 de backend-hexagonal.md |
+| D-ATT-3 | **a** : historique par `INSERT` direct dans `taskora.activity`, dans la même transaction |
+| D-ATT-5 | **b** : adresse fixe `web:8088`, une recréation annoncée de board-service pour `STORAGE_INTERNAL_URL`, secret dédié `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (accepté aussi par Symfony pendant la transition) et clé AWS distincte |
+| D-ATT-9 | **a** : écarts tolérés sur le type MIME des fichiers non affichables, la translittération des noms et les octets des miniatures ; extension finale et drapeau `image` toujours identiques |

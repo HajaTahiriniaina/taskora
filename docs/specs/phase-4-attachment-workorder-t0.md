@@ -15,7 +15,7 @@ Branche : feat/attachment-t0 depuis main, aucun push sans accord de l'utilisateu
 4. Manuel        — §5 : service compose, compte MariaDB, routage par défaut, jobs CI ; dès l'étape 1
 5. BackAli       — recette (§9), puis Paul — validation
 ```
-Auteur : Paul, 08/12/2026. **Statut : brouillon, en attente des décisions D-ATT-1, 2, 3, 5 et 9** ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Modèle : [ordre de travail T0–T1 de board](phase-3-board-workorder-t0-t1.md) et [T3](phase-3-board-workorder-t3.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés pour le détail.
+Auteur : Paul, 08/12/2026. **Statut : prêt à démarrer (D-ATT-1, 2, 3, 5 et 9 décidées le 08/12/2026, voir decisions.md)** ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Modèle : [ordre de travail T0–T1 de board](phase-3-board-workorder-t0-t1.md) et [T3](phase-3-board-workorder-t3.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés pour le détail.
 
 ## 1. Prérequis et portes
 
