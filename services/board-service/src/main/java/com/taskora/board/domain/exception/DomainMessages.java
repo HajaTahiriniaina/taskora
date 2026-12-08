@@ -106,6 +106,13 @@ public final class DomainMessages {
     return "Input value \"" + name + "\" contains a non-scalar value.";
   }
 
+  /** 400 : commentaire vide après nettoyage ({@code RichText::clean} → {@code null}, T4). */
+  public static final String COMMENT_EMPTY = "Le commentaire est vide.";
+
+  /** 403 : suppression d'un commentaire par un membre ni auteur ni gestionnaire (E2, T4). */
+  public static final String COMMENT_DELETE_FORBIDDEN =
+      "Vous ne pouvez supprimer que vos propres commentaires.";
+
   /** 400 : couleur de plus de 20 caractères (E22). */
   public static final String INVALID_COLOR = "Couleur invalide.";
 

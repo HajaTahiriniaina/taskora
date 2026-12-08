@@ -3,8 +3,10 @@ package com.taskora.board.adapter.out.persistence;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.PendingMessage;
 import com.taskora.board.domain.event.BoardCreated;
+import com.taskora.board.domain.event.CommentPosted;
 import com.taskora.board.domain.event.DomainEvent;
 import com.taskora.board.domain.event.MemberAdded;
+import com.taskora.board.domain.event.MemberMentioned;
 import com.taskora.board.domain.event.MemberRemoved;
 import com.taskora.board.domain.event.MemberRoleChanged;
 import com.taskora.board.domain.event.NotificationRequested;
@@ -87,6 +89,17 @@ public class JdbcOutbox implements OutboxPort {
       case MemberRemoved removed -> {
         payload.put("userId", removed.userId().value());
         payload.put("self", removed.self());
+      }
+      case CommentPosted posted -> {
+        payload.put("cardId", posted.cardId().value());
+        payload.put("commentId", posted.commentId().value());
+        payload.put("attachmentIds", posted.attachmentIds());
+      }
+      case MemberMentioned mentioned -> {
+        payload.put("cardId", mentioned.cardId().value());
+        payload.put("commentId", mentioned.commentId().value());
+        payload.put(
+            "mentionedUserIds", mentioned.mentionedUserIds().stream().map(UserId::value).toList());
       }
       default -> {
         // BoardTrashed, BoardRestored : enveloppe seule.

@@ -15,6 +15,7 @@ public final class CommentPlainText {
    * @return texte brut
    */
   public static String of(String storedContent) {
-    throw new UnsupportedOperationException("BackCodeur");
+    String spaced = storedContent.replace("</p>", " ").replace("<br>", " ");
+    return PhpString.trim(PhpHtmlText.htmlEntityDecode(PhpHtmlText.stripTags(spaced)));
   }
 }

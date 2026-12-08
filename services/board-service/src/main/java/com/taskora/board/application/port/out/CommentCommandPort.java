@@ -1,5 +1,6 @@
 package com.taskora.board.application.port.out;
 
+import com.taskora.board.application.port.in.CommentCreatedView;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.CommentFiles;
 import com.taskora.board.domain.model.CommentId;
@@ -45,6 +46,15 @@ public interface CommentCommandPort {
       CommentId comment,
       CommentFiles.NewFile file,
       LocalDateTime createdAt);
+
+  /**
+   * Relit, dans la transaction, le commentaire créé et ses pièces jointes (ordre de création) pour
+   * la réponse 201 ({@code Presenter::comment} et {@code Presenter::attachment}).
+   *
+   * @param comment commentaire
+   * @return commentaire et pièces jointes
+   */
+  CommentCreatedView created(CommentId comment);
 
   /**
    * {@code DELETE FROM comment WHERE id = ?} (cascades InnoDB).

@@ -1,5 +1,6 @@
 package com.taskora.board.domain.event;
 
+import com.taskora.board.domain.model.PhpDisplayWidth;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -11,6 +12,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 public final class NotificationTexts {
   private static final DateTimeFormatter DUE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu");
+
+  /** Largeur du texte brut dans le message {@code card_comment} ({@code mb_strimwidth}). */
+  private static final int COMMENT_WIDTH = 80;
 
   private NotificationTexts() {}
 
@@ -101,6 +105,10 @@ public final class NotificationTexts {
    * @return message exact
    */
   public static String cardComment(String authorName, String cardTitle, String plainText) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return authorName
+        + " a commenté « "
+        + cardTitle
+        + " » : "
+        + PhpDisplayWidth.trim(plainText, COMMENT_WIDTH);
   }
 }

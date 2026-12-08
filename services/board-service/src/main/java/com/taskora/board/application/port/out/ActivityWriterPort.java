@@ -35,14 +35,12 @@ public interface ActivityWriterPort {
    * @param data données (encodées par {@code PhpJsonEncoder})
    * @param at heure murale de Paris
    */
-  default void write(
+  void write(
       CardId card,
       @Nullable UserId actor,
       String type,
       Map<String, @Nullable Object> data,
-      LocalDateTime at) {
-    throw new UnsupportedOperationException("BackCodeur");
-  }
+      LocalDateTime at);
 
   /**
    * Écrit les entrées d'un différentiel, dans l'ordre.

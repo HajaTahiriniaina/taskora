@@ -1,5 +1,7 @@
 package com.taskora.board.domain.model;
 
+import com.taskora.board.domain.exception.DomainMessages;
+import com.taskora.board.domain.exception.ValidationException;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -12,6 +14,8 @@ public final class CommentContent {
   /** Longueur maximale en points de code ({@code CardController::comment}). */
   public static final int MAX_CODE_POINTS = 100_000;
 
+  private static final String FIELD = "content";
+
   private CommentContent() {}
 
   /**
@@ -22,6 +26,12 @@ public final class CommentContent {
    * @throws com.taskora.board.domain.exception.ValidationException message exact du contrat
    */
   public static String of(@Nullable Object raw) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (raw == null) {
+      throw new ValidationException(DomainMessages.required(FIELD));
+    }
+    if (!(raw instanceof String text)) {
+      throw new ValidationException(DomainMessages.notString(FIELD));
+    }
+    return RequiredText.of(FIELD, text, MAX_CODE_POINTS);
   }
 }

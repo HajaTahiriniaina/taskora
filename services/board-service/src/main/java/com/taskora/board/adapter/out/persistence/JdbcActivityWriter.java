@@ -4,6 +4,7 @@ import com.taskora.board.application.port.out.ActivityWriterPort;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.PhpJsonEncoder;
 import com.taskora.board.domain.model.UserId;
+import java.time.LocalDateTime;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,12 +27,22 @@ public class JdbcActivityWriter implements ActivityWriterPort {
   @Override
   public void write(
       CardId card, @Nullable UserId actor, String type, Map<String, @Nullable Object> data) {
+    write(card, actor, type, data, clock.nowWall());
+  }
+
+  @Override
+  public void write(
+      CardId card,
+      @Nullable UserId actor,
+      String type,
+      Map<String, @Nullable Object> data,
+      LocalDateTime at) {
     jdbc.sql(
             "INSERT INTO activity (type, data, created_at, card_id, actor_id, external_actor)"
                 + " VALUES (?, ?, ?, ?, ?, NULL)")
         .param(type)
         .param(PhpJsonEncoder.encode(data))
-        .param(clock.nowWall())
+        .param(at)
         .param(card.value())
         .param(actor == null ? null : actor.value())
         .update();

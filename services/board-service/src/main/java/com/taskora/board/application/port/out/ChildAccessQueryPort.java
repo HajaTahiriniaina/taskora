@@ -73,7 +73,5 @@ public interface ChildAccessQueryPort {
    * @return vue d'accès ({@link ChildAccessView#missing()} et auteur {@code null} si le commentaire
    *     n'existe pas)
    */
-  default CommentAccessView comment(CommentId comment, UserId caller) {
-    throw new UnsupportedOperationException("BackCodeur");
-  }
+  CommentAccessView comment(CommentId comment, UserId caller);
 }

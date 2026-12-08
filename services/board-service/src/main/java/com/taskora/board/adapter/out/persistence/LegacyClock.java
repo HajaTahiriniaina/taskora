@@ -1,5 +1,6 @@
 package com.taskora.board.adapter.out.persistence;
 
+import com.taskora.board.application.port.out.CommentClockPort;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -14,7 +15,7 @@ import java.time.temporal.ChronoUnit;
  * (sauf {@code card.due_date}, UTC, T2), secondes entières, heure ambiguë d'octobre → décalage le
  * plus ancien, heure inexistante de mars → décalée vers l'avant (comme PHP).
  */
-public class LegacyClock {
+public class LegacyClock implements CommentClockPort {
   /** Rétention de la corbeille ({@code Trash::RETENTION_DAYS}). */
   static final int PURGE_DAYS = 30;
 
@@ -39,6 +40,16 @@ public class LegacyClock {
    */
   public LocalDateTime nowWall() {
     return toWall(clock.instant());
+  }
+
+  /**
+   * Heure murale commune aux lignes d'un commentaire (R4, T4) : {@link #nowWall()}.
+   *
+   * @return valeur à écrire
+   */
+  @Override
+  public LocalDateTime now() {
+    return nowWall();
   }
 
   /**

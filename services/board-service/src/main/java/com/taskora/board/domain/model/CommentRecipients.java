@@ -1,6 +1,9 @@
 package com.taskora.board.domain.model;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -25,7 +28,13 @@ public final class CommentRecipients {
    */
   public static List<UserId> of(
       List<UserId> assignees, @Nullable UserId creator, List<UserId> mentioned, UserId author) {
-    throw new UnsupportedOperationException("BackCodeur");
+    Set<UserId> out = new LinkedHashSet<>(assignees);
+    if (creator != null) {
+      out.add(creator);
+    }
+    out.addAll(mentioned);
+    out.remove(author);
+    return List.copyOf(out);
   }
 
   /**
@@ -35,6 +44,11 @@ public final class CommentRecipients {
    * @return lots
    */
   public static List<List<UserId>> batches(List<UserId> recipients) {
-    throw new UnsupportedOperationException("BackCodeur");
+    List<List<UserId>> out = new ArrayList<>();
+    for (int start = 0; start < recipients.size(); start += MAX_PER_MESSAGE) {
+      int end = Math.min(recipients.size(), start + MAX_PER_MESSAGE);
+      out.add(List.copyOf(recipients.subList(start, end)));
+    }
+    return out;
   }
 }

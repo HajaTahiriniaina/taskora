@@ -5,6 +5,7 @@ import com.taskora.board.application.port.in.AttachmentView;
 import com.taskora.board.application.port.in.CardDetailView;
 import com.taskora.board.application.port.in.CardView;
 import com.taskora.board.application.port.in.ChecklistItemView;
+import com.taskora.board.application.port.in.CommentCreatedView;
 import com.taskora.board.application.port.in.CommentView;
 import com.taskora.board.application.port.in.UserView;
 import java.util.LinkedHashMap;
@@ -120,6 +121,19 @@ public final class CardJsonViews {
     out.put("comments", detail.comments().stream().map(CardJsonViews::comment).toList());
     out.put("checklist", detail.checklist().stream().map(CardJsonViews::checklistItem).toList());
     out.put("attachments", detail.attachments().stream().map(CardJsonViews::attachment).toList());
+    return out;
+  }
+
+  /**
+   * Réponse 201 de {@code addComment} ({@code CommentCreated}) : commentaire et pièces jointes
+   * créées, dans l'ordre de création.
+   *
+   * @param created commentaire créé
+   * @return objet JSON
+   */
+  public static Map<String, @Nullable Object> commentCreated(CommentCreatedView created) {
+    Map<String, @Nullable Object> out = comment(created.comment());
+    out.put("attachments", created.attachments().stream().map(CardJsonViews::attachment).toList());
     return out;
   }
 

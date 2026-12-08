@@ -1,6 +1,12 @@
 package com.taskora.board.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Mentions d'un commentaire (B-ADR-16 point 2) : puces ({@code data-type="mention"} et {@code
@@ -9,6 +15,15 @@ import java.util.List;
  * comptent.
  */
 public final class CommentMentions {
+  /**
+   * {@code /data-type="mention"[^>]*data-id="(\d+)"|data-id="(\d+)"[^>]*data-type="mention"/} de
+   * PHP (sans {@code /u} : {@code \d} ASCII).
+   */
+  private static final Pattern CHIP =
+      Pattern.compile(
+          "data-type=\"mention\"[^>]*data-id=\"([0-9]+)\""
+              + "|data-id=\"([0-9]+)\"[^>]*data-type=\"mention\"");
+
   private CommentMentions() {}
 
   /**
@@ -28,7 +43,37 @@ public final class CommentMentions {
    * @return identifiants
    */
   public static List<Long> chipIds(String storedContent) {
-    throw new UnsupportedOperationException("BackCodeur");
+    List<String> first = new ArrayList<>();
+    List<String> second = new ArrayList<>();
+    Matcher m = CHIP.matcher(storedContent);
+    while (m.find()) {
+      String a = m.group(1);
+      String b = m.group(2);
+      first.add(a == null ? "" : a);
+      second.add(b == null ? "" : b);
+    }
+    List<Long> out = new ArrayList<>();
+    for (List<String> group : List.of(first, second)) {
+      for (String digits : group) {
+        if (!digits.isEmpty() && !"0".equals(digits)) {
+          out.add(intval(digits));
+        }
+      }
+    }
+    return out;
+  }
+
+  /** {@code intval} d'une suite de chiffres décimaux : saturé à {@code PHP_INT_MAX}. */
+  private static long intval(String digits) {
+    long value = 0;
+    for (int i = 0; i < digits.length(); i++) {
+      int d = digits.charAt(i) - '0';
+      if (value > (Long.MAX_VALUE - d) / 10) {
+        return Long.MAX_VALUE;
+      }
+      value = value * 10 + d;
+    }
+    return value;
   }
 
   /**
@@ -40,7 +85,15 @@ public final class CommentMentions {
    * @return membres trouvés
    */
   public static List<UserId> textMatched(String plainText, List<Member> members) {
-    throw new UnsupportedOperationException("BackCodeur");
+    String folded = PhpCaseFold.fold(plainText);
+    List<UserId> out = new ArrayList<>();
+    for (Member member : members) {
+      String needle = PhpCaseFold.fold("@" + member.name());
+      if (folded.contains(needle)) {
+        out.add(member.id());
+      }
+    }
+    return out;
   }
 
   /**
@@ -53,6 +106,14 @@ public final class CommentMentions {
    */
   public static List<UserId> mentioned(
       String storedContent, String plainText, List<Member> members) {
-    throw new UnsupportedOperationException("BackCodeur");
+    Set<Long> chips = new HashSet<>(chipIds(storedContent));
+    Set<UserId> byText = new HashSet<>(textMatched(plainText, members));
+    TreeSet<Integer> ids = new TreeSet<>();
+    for (Member member : members) {
+      if (chips.contains((long) member.id().value()) || byText.contains(member.id())) {
+        ids.add(member.id().value());
+      }
+    }
+    return ids.stream().map(UserId::new).toList();
   }
 }
