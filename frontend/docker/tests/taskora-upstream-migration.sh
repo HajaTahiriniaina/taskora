@@ -27,7 +27,9 @@ trap cleanup EXIT
 
 HEADER='# Géré par taskora-upstream (frontend/docker/taskora-upstream). Ne pas modifier à la main :
 # commuter par « docker compose exec web taskora-upstream set CLE=valeur ».'
-# Fichier exactement tel que l'écrivait l'image antérieure (7 clés).
+# Fichier exactement tel que l'écrivait l'image antérieure (7 clés). Les « $ » sont des variables
+# nginx, littérales ici.
+# shellcheck disable=SC2016
 old_file() {
   printf '%s\n' "$HEADER"
   printf 'map "" $upstream_identity { default "api:80"; }\n'
