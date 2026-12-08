@@ -8,22 +8,36 @@
 #
 #   taskora-upstream init                    (entrypoint, /docker-entrypoint.d) : crée le fichier depuis
 #                                            l'environnement s'il est ABSENT (volume neuf) ; sinon le
-#                                            valide et signale (WARN) toute variable d'environnement
-#                                            différente, qui est ignorée.
+#                                            migre si besoin (voir ci-dessous), le valide et signale
+#                                            (WARN) toute variable d'environnement différente, qui est
+#                                            ignorée.
 #   taskora-upstream init --from-env         recrée le fichier depuis l'environnement (reprise, m6).
 #   taskora-upstream show                    valeurs effectives du fichier, une par ligne (CLE=valeur).
 #   taskora-upstream set CLE=valeur [...]    commutation : écriture atomique, « nginx -t » (ancien
 #                                            fichier restauré en cas d'échec), « nginx -s reload »,
 #                                            puis attente d'un nouveau processus worker (≤ 10 s).
 #
-# Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM.
-# Valeurs admises : api:80 ou board:8080 (tranches), api:80 ou identity:8080 (identity), on ou off
-# (gel). Aucun secret n'est lu ni écrit ici.
+# Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM,
+# ATTACHMENT_T1_UPSTREAM … ATTACHMENT_T4_UPSTREAM.
+# Valeurs admises (liste fermée PAR FAMILLE de clés) : api:80 ou board:8080 (tranches de board),
+# api:80 ou attachment:8080 (tranches d'attachment), api:80 ou identity:8080 (identity), on ou off
+# (gel) ; toute autre clé est refusée. Aucun secret n'est lu ni écrit ici.
+#
+# Migration (phase 4, avis de Manuel §7.3) : un fichier persistant écrit par une image antérieure ne
+# contient pas les clés ajoutées depuis (KEYS_ADDED_LATER). Au démarrage seulement (init sans
+# --from-env), si TOUTES les autres clés sont présentes et valides, que le fichier est exactement
+# celui qu'écrivait l'ancienne image et qu'il ne manque QUE des clés de KEYS_ADDED_LATER, le fichier
+# est réécrit (verrou, écriture atomique, WARN) : valeurs existantes conservées, clés manquantes à leur
+# valeur par défaut (api:80), JAMAIS à celle de l'environnement. Dans tout autre cas, « load » reste
+# strict (démarrage refusé) ; « set » et « show » ne migrent jamais. Retour arrière vers une image
+# antérieure : elle refuse le fichier migré (clés inconnues) ; reprise par « init --from-env ».
 set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
 UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
-KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM"
+KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM"
+# Clés ajoutées après la première image (fichier persistant migré au démarrage, voir l'en-tête).
+KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM"
 
 log() { echo "taskora-upstream: $*" >&2; }
 die() {
@@ -36,6 +50,7 @@ nginx_var() {
     IDENTITY_UPSTREAM) echo upstream_identity ;;
     IDENTITY_WRITE_FREEZE) echo identity_write_freeze ;;
     BOARD_T[1-5]_UPSTREAM) echo "upstream_board_t$(echo "$1" | cut -c8)" ;;
+    ATTACHMENT_T[1-4]_UPSTREAM) echo "upstream_attachment_t$(echo "$1" | cut -c13)" ;;
     *) return 1 ;;
   esac
 }
@@ -49,11 +64,15 @@ default_value() {
 
 # Liste fermée par clé (revue N2, m1) : une faute de frappe ne peut pas envoyer une tranche entière
 # vers un amont inexistant (502).
+# Fermée par famille (phase 4) : une clé ATTACHMENT_* n'accepte jamais board:8080, ni l'inverse, et
+# une clé inconnue n'a aucune valeur admise.
 valid() {
   case "$1" in
     IDENTITY_WRITE_FREEZE) [ "$2" = on ] || [ "$2" = off ] ;;
     IDENTITY_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = identity:8080 ] ;;
-    *) [ "$2" = api:80 ] || [ "$2" = board:8080 ] ;;
+    BOARD_T[1-5]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = board:8080 ] ;;
+    ATTACHMENT_T[1-4]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = attachment:8080 ] ;;
+    *) return 1 ;;
   esac
 }
 
@@ -63,11 +82,12 @@ read_value() {
   sed -n "s/^map \"\" \\\$$var { default \"\([^\"]*\)\"; }\$/\1/p" "$2" | head -n 1
 }
 
-# Écrit sur la sortie standard un fichier d'amonts à partir des variables V_<CLE>.
+# Écrit sur la sortie standard un fichier d'amonts à partir des variables V_<CLE>, pour les clés
+# données (toutes par défaut ; un sous-ensemble pour reconnaître le fichier d'une image antérieure).
 render() {
   echo "# Géré par taskora-upstream (frontend/docker/taskora-upstream). Ne pas modifier à la main :"
   echo "# commuter par « docker compose exec web taskora-upstream set CLE=valeur »."
-  for key in $KEYS; do
+  for key in ${1:-$KEYS}; do
     eval "value=\$V_$key"
     echo "map \"\" \$$(nginx_var "$key") { default \"$value\"; }"
   done
@@ -84,6 +104,46 @@ load() {
   done
   [ "$(render)" = "$(cat "$UPSTREAMS_FILE")" ] \
     || die "$UPSTREAMS_FILE modifié hors de taskora-upstream (contenu inattendu)"
+}
+
+# Migration au démarrage (voir l'en-tête). Ne fait rien si aucune clé de KEYS_ADDED_LATER ne manque ;
+# sinon réécrit le fichier si et seulement si il est exactement celui d'une image antérieure. Ne
+# refuse jamais elle-même : load (strict) tranche ensuite.
+migrate() {
+  [ -f "$UPSTREAMS_FILE" ] || return 0
+  missing=""
+  present=""
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    case " $KEYS_ADDED_LATER " in
+      *" $key "*)
+        if [ -z "$value" ]; then
+          missing="$missing $key"
+          continue
+        fi
+        ;;
+    esac
+    valid "$key" "$value" || return 0
+    present="$present $key"
+    eval "V_$key=\$value"
+  done
+  [ -n "$missing" ] || return 0
+  [ "$(render "$present")" = "$(cat "$UPSTREAMS_FILE")" ] || return 0
+  exec 9> "$UPSTREAMS_DIR/.lock"
+  n=0
+  until flock -n 9; do
+    n=$((n + 1))
+    [ "$n" -lt 300 ] || die "verrou de migration non obtenu (commutation en cours ?)"
+    sleep 0.1
+  done
+  for key in $missing; do
+    eval "V_$key=\$(default_value \"\$key\")"
+  done
+  tmp="$UPSTREAMS_FILE.tmp.$$"
+  render > "$tmp"
+  mv -f "$tmp" "$UPSTREAMS_FILE"
+  exec 9>&-
+  log "WARN : fichier d'amonts d'une image antérieure MIGRÉ ; clés ajoutées à leur valeur par défaut (jamais depuis l'environnement) :$missing → $(default_value ATTACHMENT_T1_UPSTREAM)."
 }
 
 show() {
@@ -107,6 +167,7 @@ workers() {
 cmd_init() {
   mkdir -p "$UPSTREAMS_DIR"
   if [ "${1:-}" != --from-env ] && [ -f "$UPSTREAMS_FILE" ]; then
+    migrate
     load
     for key in $KEYS; do
       eval "env_value=\${$key:-}"

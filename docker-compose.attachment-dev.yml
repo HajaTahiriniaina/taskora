@@ -1,0 +1,10 @@
+# Développement et CI (attachment-compat) : publie l'API d'attachment-service sur la boucle locale.
+#   docker compose -f docker-compose.yml -f docker-compose.attachment-dev.yml --profile attachment up -d --build
+# Le port de gestion (8091, /actuator/health) n'est jamais publié. L'écoute interne de nginx (8088)
+# n'est PAS publiée ici : docker-compose.board-dev.yml s'en charge (sinon conflit de port).
+services:
+  attachment:
+    # Le réseau « backend » est interne : un réseau non interne est requis pour publier un port.
+    networks: [backend, converter, default]
+    ports:
+      - "${ATTACHMENT_BIND:-127.0.0.1}:${ATTACHMENT_PORT:-8084}:8080"

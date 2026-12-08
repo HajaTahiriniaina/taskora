@@ -4,11 +4,18 @@ name: taskora
 #   (aucun)    stack actuelle : database, api (Symfony), converter, web (nginx)
 #   identity   + db-init (droits MariaDB) + identity (identity-service Spring Boot)
 #   board      + db-init (schéma et compte board) + board (board-service Spring Boot, phase 3)
+#   attachment + db-init (schéma et compte attachment) + jwt-public + attachment (attachment-service,
+#                phase 4). JAMAIS activé par défaut ; en T0 aucune route n'y est envoyée (tous les
+#                ATTACHMENT_Tn_UPSTREAM valent api:80). Pilote de stockage par surcouche, aucune par défaut :
+#                -f docker-compose.attachment-s3.yml    (sortie réseau vers S3, réseau storage_egress)
+#                -f docker-compose.attachment-local.yml (volume uploads + ACL de l'uid 10003, uploads-acl)
 #   quality    + sonarqube (http://localhost:9000, pour BackReviewer)
 # Ports de développement d'identity (8082) : -f docker-compose.identity-dev.yml
 # Port de développement de board-service (8083) : -f docker-compose.board-dev.yml
+# Port de développement d'attachment-service (8084) : -f docker-compose.attachment-dev.yml
 # Secrets internes (U12, un par appelant, tous distincts) : INTERNAL_API_SECRET (identity → Symfony),
-# INTERNAL_SECRET_IDENTITY_TO_BOARD (identity → board), INTERNAL_SECRET_BOARD_TO_SYMFONY (board → Symfony).
+# INTERNAL_SECRET_IDENTITY_TO_BOARD (identity → board), INTERNAL_SECRET_BOARD_TO_SYMFONY (board → Symfony),
+# INTERNAL_SECRET_BOARD_TO_ATTACHMENT (board → attachment, T4 ; D-ATT-5).
 # U14 : identity envoie INTERNAL_SECRET_IDENTITY_TO_BOARD pour le claim des invitations, quelle que soit
 # la destination (Symfony l'accepte en plus d'INTERNAL_API_SECRET pendant la transition).
 # Le claim passe par l'adresse fixe http://web:8088 (écoute interne de nginx, routée par l'amont de T1) :
@@ -30,6 +37,8 @@ services:
       # Schéma et compte board (board-migration.md §3) ; vide = non créés.
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
+      # Schéma et compte attachment (attachment-migration.md §4.4) ; vide = non créés.
+      ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - db_data:/var/lib/mysql
@@ -118,6 +127,13 @@ services:
       BOARD_T3_UPSTREAM: ${BOARD_T3_UPSTREAM:-api:80}
       BOARD_T4_UPSTREAM: ${BOARD_T4_UPSTREAM:-api:80}
       BOARD_T5_UPSTREAM: ${BOARD_T5_UPSTREAM:-api:80}
+      # Amonts des tranches d'attachment-service (attachment-migration.md §7) : api:80 ou attachment:8080.
+      # T1 à T3 sur l'écoute 80, T4 sur l'écoute interne 8088 (port de stockage de board). Un fichier
+      # persistant antérieur (sans ces clés) est complété à api:80 au démarrage (taskora-upstream).
+      ATTACHMENT_T1_UPSTREAM: ${ATTACHMENT_T1_UPSTREAM:-api:80}
+      ATTACHMENT_T2_UPSTREAM: ${ATTACHMENT_T2_UPSTREAM:-api:80}
+      ATTACHMENT_T3_UPSTREAM: ${ATTACHMENT_T3_UPSTREAM:-api:80}
+      ATTACHMENT_T4_UPSTREAM: ${ATTACHMENT_T4_UPSTREAM:-api:80}
     volumes:
       - web_upstreams:/etc/nginx/taskora-upstreams
     # Seule l'écoute publique (80) est publiée. L'écoute interne 8088 (claim des invitations, U14)
@@ -127,12 +143,12 @@ services:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     networks: [default, backend]
 
-  # ---------------------------------------------------------------- profils identity et board
+  # ---------------------------------------------------------------- profils identity, board et attachment
   # Init root idempotente sur un volume existant, après les migrations Symfony
   # (les droits sur les tables de taskora exigent qu'elles existent).
   db-init:
     image: mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
-    profiles: [identity, board]
+    profiles: [identity, board, attachment]
     restart: "no"
     user: "999:999"
     depends_on:
@@ -149,6 +165,7 @@ services:
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_change_me}
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
+      ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
     volumes:
       - ./docker/mariadb/initdb.d:/docker-entrypoint-initdb.d:ro
     networks: [backend]
@@ -266,6 +283,112 @@ services:
       retries: 6
       start_period: 60s
 
+  # ---------------------------------------------------------------- profil attachment (phase 4)
+  # Clé JWT PUBLIQUE seule pour attachment (SC-ATTACH-033) : copie de public.pem depuis jwt_keys (monté
+  # en lecture seule ; il contient aussi private.pem, rendu lisible par l'entrypoint d'api) vers le
+  # volume jwt_public. Relancé à chaque « up » : suit une rotation des clés au redémarrage suivant.
+  jwt-public:
+    build:
+      context: ./docker/attachment-init
+    profiles: [attachment]
+    restart: "no"
+    user: "0:0"
+    read_only: true
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      # Les clés sont créées par l'entrypoint d'api.
+      api:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        test -s /jwt-keys/public.pem
+        && cp /jwt-keys/public.pem /jwt-public/public.pem.tmp
+        && chmod 0444 /jwt-public/public.pem.tmp
+        && mv -f /jwt-public/public.pem.tmp /jwt-public/public.pem
+        && echo "jwt-public : clé publique copiée."
+    volumes:
+      - jwt_keys:/jwt-keys:ro
+      - jwt_public:/jwt-public
+
+  # attachment-service (attachment-migration.md, A-ATT-7) : non root (10003), système de fichiers en
+  # lecture seule, dossier temporaire SUR DISQUE (volume attachment_tmp, pas de tmpfs : ses pages
+  # compteraient dans mem_limit), aucun port publié (surcouche attachment-dev pour 127.0.0.1:8084).
+  # Réseaux : backend (base, nginx) et converter (Gotenberg, T3). La sortie vers S3 n'existe qu'avec
+  # docker-compose.attachment-s3.yml ; le volume uploads n'est monté qu'avec docker-compose.attachment-local.yml.
+  # Jamais env_file: backend/.env (APP_SECRET, JWT_PASSPHRASE…) ; le service refuse de démarrer si
+  # INTERNAL_API_SECRET, INTERNAL_SECRET_BOARD_TO_SYMFONY, INTERNAL_SECRET_IDENTITY_TO_BOARD ou
+  # JWT_PASSPHRASE lui sont fournis (U12).
+  # Les paramètres NON secrets du stockage (pilote, bucket, région, point d'accès, préfixe, URL publique)
+  # doivent être identiques à ceux d'api (backend/.env) : sinon les deux services n'écrivent pas au
+  # même endroit (R-ATT2). Contrôle par empreintes à P3-T0, avec accord.
+  attachment:
+    build:
+      context: ./services
+      dockerfile: attachment-service/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    profiles: [attachment]
+    restart: unless-stopped
+    user: "10003:10003"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # JVM à 75 % de mem_limit (-XX:MaxRAMPercentage=75 dans l'image) ; justification dans A-ATT-7
+    # (flux de 100 Mo, miniatures sous-échantillonnées), pic mesuré sur pile jetable.
+    mem_limit: 1g
+    pids_limit: 256
+    depends_on:
+      database:
+        condition: service_healthy
+      # Migrations Doctrine passées (tables de taskora pour les droits de db-init).
+      api:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      jwt-public:
+        condition: service_completed_successfully
+    environment:
+      ATTACHMENT_DB_URL: jdbc:mariadb://database:3306/${DB_NAME:-taskora}
+      ATTACHMENT_DB_USER: attachment
+      ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
+      LEGACY_ZONE: Europe/Paris
+      # s3 ou local (vide ou autre valeur = local, comme StorageFactory de Symfony).
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_S3_REGION: ${AWS_S3_REGION:-}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      AWS_S3_PREFIX: ${AWS_S3_PREFIX:-}
+      AWS_S3_PUBLIC_URL: ${AWS_S3_PUBLIC_URL:-}
+      # D-ATT-5 : clé AWS DISTINCTE de celle d'api, d'où des noms distincts côté hôte. Vides = chaîne
+      # d'identifiants par défaut du SDK.
+      AWS_ACCESS_KEY_ID: ${ATTACHMENT_AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${ATTACHMENT_AWS_SECRET_ACCESS_KEY:-}
+      ATTACHMENT_LOCAL_DIR: /srv/uploads
+      GOTENBERG_URL: http://converter:3000
+      # Secret dédié de board → attachment (T4, U12) : au moins 32 caractères, distinct des autres.
+      INTERNAL_SECRET_BOARD_TO_ATTACHMENT: ${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:-}
+      JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
+      # on = en-tête X-Taskora-Backend: attachment (tests de routage, CI et recette ; off en exploitation).
+      ATTACHMENT_ROUTING_MARKER: ${ATTACHMENT_ROUTING_MARKER:-off}
+      # Téléversements simultanés (T2) ; contrôle au démarrage : espace libre de /tmp ≥ N × 2 × 105 Mo.
+      ATTACHMENT_UPLOAD_CONCURRENCY: ${ATTACHMENT_UPLOAD_CONCURRENCY:-4}
+    volumes:
+      - attachment_tmp:/tmp
+      - jwt_public:/run/taskora/jwt:ro
+    networks: [backend, converter]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8091 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+
   # ---------------------------------------------------------------- profil quality
   sonarqube:
     image: sonarqube:26.10.0.133078-community@sha256:f95aaa9016dd4e92c7d70691167a6d96dbb5d8acffd61eba1cb4335d364a7840
@@ -284,7 +407,8 @@ services:
 
 networks:
   default:
-  # Base, Symfony, identity-service et nginx : aucun accès Internet depuis ce réseau.
+  # Base, Symfony, identity-service, board-service, attachment-service et nginx : aucun accès Internet
+  # depuis ce réseau.
   backend:
     internal: true
   converter:
@@ -297,6 +421,11 @@ volumes:
   # fichier est alors recréé depuis l'environnement de web : contrôler l'amont effectif ensuite.
   web_upstreams:
   jwt_keys:
+  # Clé publique seule (copiée par jwt-public), montée par attachment.
+  jwt_public:
+  # Dossier temporaire d'attachment-service (téléversements sur disque, T2). Mode 1777 repris de /tmp de
+  # l'image à la création ; purge au démarrage par le service.
+  attachment_tmp:
   uploads:
   sonarqube_data:
   sonarqube_extensions:
