@@ -26,6 +26,13 @@ public class JdbcChecklistCommands implements ChecklistCommandPort {
         .isPresent();
   }
 
+  // Invariant (E25) : le verrou card (lockCard, FOR UPDATE) est pris avant cette lecture,
+  // qui doit rester la première lecture cohérente (non verrouillante) de la transaction : en
+  // REPEATABLE READ, l'instantané naît à la première lecture cohérente, donc ici après le verrou,
+  // et voit la dernière position validée par l'écrivain précédent. Toute lecture non verrouillante
+  // ajoutée avant (dans le cas d'utilisation ou un adapter) fige un instantané antérieur au verrou
+  // et casse l'invariant. Pas de FOR UPDATE ici (verrous de gap face aux écritures Symfony, ordre
+  // des verrous modifié). Preuve : ChecklistConcurrencyIT.
   @Override
   public OptionalInt maxPosition(CardId card) {
     return jdbc.sql(

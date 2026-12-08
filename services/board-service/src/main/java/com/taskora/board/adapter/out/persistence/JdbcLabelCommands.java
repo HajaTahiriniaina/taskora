@@ -10,8 +10,9 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 
 /**
- * Écritures sur {@code label} (DML seulement, valeurs liées). La suppression s'appuie sur la
- * cascade de {@code card_label} ({@code ON DELETE CASCADE}).
+ * Écritures sur {@code label} (DML seulement, valeurs liées). La suppression retire d'abord
+ * explicitement les liens {@code card_label} de l'étiquette, puis l'étiquette (B-ADR-15 point 4),
+ * sans dépendre de la cascade InnoDB de {@code card_label.label_id}.
  */
 public class JdbcLabelCommands implements LabelCommandPort {
   private final JdbcClient jdbc;
@@ -55,6 +56,7 @@ public class JdbcLabelCommands implements LabelCommandPort {
 
   @Override
   public void delete(LabelId label) {
+    jdbc.sql("DELETE FROM card_label WHERE label_id = ?").param(label.value()).update();
     jdbc.sql("DELETE FROM label WHERE id = ?").param(label.value()).update();
   }
 }

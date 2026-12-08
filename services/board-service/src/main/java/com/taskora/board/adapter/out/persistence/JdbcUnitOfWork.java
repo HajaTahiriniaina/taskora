@@ -35,6 +35,18 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
   /** Contrainte unique {@code (card_id, field_id)} de {@code custom_field_value} (Doctrine). */
   static final String CUSTOM_VALUE_INDEX = "UNIQ_EC7B054ACC9A20443707B0";
 
+  /**
+   * Clé étrangère {@code card_label.label_id} (Doctrine) : étiquette supprimée par Symfony entre la
+   * lecture et l'insertion dans {@code card_label}.
+   */
+  static final String CARD_LABEL_LABEL_FK = "FK_3693A12E33B92F39";
+
+  /**
+   * Clé étrangère {@code custom_field_value.field_id} (Doctrine) : champ supprimé par Symfony entre
+   * la lecture et l'écriture de la valeur.
+   */
+  static final String CUSTOM_VALUE_FIELD_FK = "FK_EC7B05443707B0";
+
   private static final Logger LOG = LoggerFactory.getLogger(JdbcUnitOfWork.class);
 
   private final TransactionTemplate template;
@@ -126,7 +138,10 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
 
   /**
    * Erreur rejouable déclarée par le cas d'utilisation (B-ADR-15 point 4) : 1062 sur la contrainte
-   * unique de {@code custom_field_value}, 1452 (clé étrangère).
+   * unique de {@code custom_field_value} ({@value #CUSTOM_VALUE_INDEX}), 1452 sur les seules clés
+   * étrangères {@code card_label.label_id} ({@value #CARD_LABEL_LABEL_FK}) et {@code
+   * custom_field_value.field_id} ({@value #CUSTOM_VALUE_FIELD_FK}), cherchées dans le message SQL.
+   * Toute autre 1452 (assignés, carte…) est définitive : ni rejeu ni reprise épuisée comptée.
    *
    * @param failure exception
    * @param extra erreurs déclarées
@@ -139,7 +154,10 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
     for (Throwable t = failure; t != null; t = t.getCause()) {
       if (t instanceof SQLException sql) {
         String message = sql.getMessage();
-        if (extra.contains(ExtraRetry.FOREIGN_KEY) && sql.getErrorCode() == MARIADB_FOREIGN_KEY) {
+        if (extra.contains(ExtraRetry.FOREIGN_KEY)
+            && sql.getErrorCode() == MARIADB_FOREIGN_KEY
+            && message != null
+            && (message.contains(CARD_LABEL_LABEL_FK) || message.contains(CUSTOM_VALUE_FIELD_FK))) {
           return true;
         }
         if (extra.contains(ExtraRetry.CUSTOM_VALUE_DUPLICATE)

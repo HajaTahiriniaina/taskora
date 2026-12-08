@@ -1,9 +1,7 @@
 package com.taskora.board.adapter.in.web;
 
 import com.taskora.board.application.port.in.AuthenticatedUser;
-import com.taskora.board.application.port.in.CardDetailView;
 import com.taskora.board.application.port.in.CustomFieldCommandsUseCase;
-import com.taskora.board.application.port.in.SetCustomValueUseCase;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.http.HttpStatus;
@@ -13,22 +11,20 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Champs personnalisés et valeurs sur une carte (board-service.yaml, T3). Seuls les octets du corps
- * sont lus ; les identifiants de chemin sont convertis en premier (E12).
+ * Champs personnalisés d'un tableau (board-service.yaml, T3 ; B-ADR-15 point 1). La valeur d'un
+ * champ sur une carte relève de {@link CustomValueController}. Seuls les octets du corps sont lus ;
+ * les identifiants de chemin sont convertis en premier (E12).
  */
 @RestController
 public class CustomFieldController {
   private final CustomFieldCommandsUseCase fields;
-  private final SetCustomValueUseCase values;
 
-  public CustomFieldController(CustomFieldCommandsUseCase fields, SetCustomValueUseCase values) {
+  public CustomFieldController(CustomFieldCommandsUseCase fields) {
     this.fields = fields;
-    this.values = values;
   }
 
   @PostMapping("/api/boards/{id}/custom-fields")
@@ -56,17 +52,5 @@ public class CustomFieldController {
       @AuthenticationPrincipal AuthenticatedUser me, @PathVariable("id") String id) {
     fields.delete(me.id(), PathIdConverter.customField(id));
     return ResponseEntity.noContent().build();
-  }
-
-  @PutMapping("/api/cards/{id}/custom-fields/{fieldId}")
-  public Map<String, @Nullable Object> setValue(
-      @AuthenticationPrincipal AuthenticatedUser me,
-      @PathVariable("id") String id,
-      @PathVariable("fieldId") String fieldId,
-      @RequestBody(required = false) byte @Nullable [] body) {
-    var card = PathIdConverter.card(id);
-    var field = PathIdConverter.customField(fieldId);
-    CardDetailView detail = values.set(me.id(), card, field, RawJsonBody.of(body).bytes());
-    return CardJsonViews.detail(detail);
   }
 }

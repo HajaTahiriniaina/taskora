@@ -32,6 +32,13 @@ public class JdbcCustomFieldCommands implements CustomFieldCommandPort {
         .isPresent();
   }
 
+  // Invariant (E25) : le verrou board (lockBoard, FOR UPDATE) est pris avant cette lecture,
+  // qui doit rester la première lecture cohérente (non verrouillante) de la transaction : en
+  // REPEATABLE READ, l'instantané naît à la première lecture cohérente, donc ici après le verrou,
+  // et voit la dernière position validée par l'écrivain précédent. Toute lecture non verrouillante
+  // ajoutée avant (dans le cas d'utilisation ou un adapter) fige un instantané antérieur au verrou
+  // et casse l'invariant. Pas de FOR UPDATE ici (verrous de gap face aux écritures Symfony, ordre
+  // des verrous modifié). Preuve : CustomFieldConcurrencyIT.
   @Override
   public OptionalInt maxPosition(BoardId board) {
     return jdbc.sql(
