@@ -1135,6 +1135,10 @@ paths:
         - name: q
           in: query
           required: false
+          description: >-
+            Mot recherché (trim PHP), dans le titre, la description ou le numéro (`12` ou `#12`).
+            Aucune borne côté serveur (parité Symfony, décision P-T3-1) ; le front le coupe à
+            100 points de code.
           schema: { type: string }
       responses:
         '200':
