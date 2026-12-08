@@ -90,7 +90,7 @@ Quand Carla (membre) tente de le supprimer
 Alors 400 `Vous ne pouvez supprimer que vos propres commentaires.` (écart E2)
 Quand Bob, ou un admin, le supprime
 Alors 204
-Limites : non-membre → 403 ; commentaire d'une carte dans la corbeille → 404
+Limites : non-membre → 404 `Ressource introuvable.` (U8-a, surchargé par SC-COMMENT-016 et SC-COMMENT-017) ; commentaire d'une carte dans la corbeille → 404
 Validation : API, sécurité [back] ; e2e (bouton visible seulement si autorisé) [front] — Acceptation : statuts exacts
 
 ### SC-COMMENT-009 — Suppression d'un commentaire avec fichiers (important)

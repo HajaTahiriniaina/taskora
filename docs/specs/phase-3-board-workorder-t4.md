@@ -84,7 +84,7 @@ Le **développement** (étapes 0 à 5) commence tout de suite : routes T4 sur `a
 Sources : `backend/src/Controller/CardController.php#comment/deleteComment`, `ApiController.php#body/requireString/findForMember`, `Service/CommentAttachments.php`, `Service/Uploads.php#keyFromUrl/KEY_PATTERN`, `Service/RichText.php`, `Service/Notifier.php`, `Service/Presenter.php#comment/attachment`, `Repository/AttachmentRepository.php#namesByKey`, `Entity/{Comment,Attachment}.php`.
 
 **`POST /api/cards/{id}/comments`** (dans l'ordre) :
-1. Accès : carte inexistante ou non-membre → 404 `Ressource introuvable.` (U8-a) ; carte ou liste dans la corbeille → 404 `Cet élément est dans la corbeille.` ; tableau dans la corbeille → message de `findForMember`. **Carte archivée : permis.** Tout membre (`owner`, `admin`, `member`).
+1. Accès : carte inexistante ou non-membre → 404 `Ressource introuvable.` (U8-a) ; carte, liste **ou tableau** dans la corbeille → 404 `Cet élément est dans la corbeille.` (`Trash::isTrashed` remonte au tableau avant le test du tableau, `ApiController.php` l. 86). **Carte archivée : permis.** Tout membre (`owner`, `admin`, `member`).
 2. `content = trim((string) content)` ; vide → 400 `Le champ "content" est obligatoire.` ; `mb_substr(…, 0, 100000)`.
 3. `RichText::clean` (B-ADR-7, déjà porté en T2) ; `null` → 400 `Le commentaire est vide.`
 4. `plain = trim(html_entity_decode(strip_tags(str_replace(['</p>','<br>'], ' ', $content))))`.
@@ -105,7 +105,7 @@ Aucune activité pour le commentaire lui-même. Course connue : deux commentaire
 6. **Toute 500 de Symfony devient une non-5xx** (règle de SC-CARD-043) : course sur `storage_key` → la clé est retirée et la transaction rejouée (B-ADR-4) ; `name` de pièce jointe tronqué à **255 points de code** (au lieu d'une 500 SQL ; HYPOTHÈSE H1-T4).
 7. **R5** : `activity.data` octet pour octet comme Doctrine (`PhpJsonEncoder`, B-ADR-15).
 8. **R4** : `comment.created_at`, `attachment.created_at`, `activity.created_at` en heure murale de Paris (`LegacyClock`), la même valeur pour toutes les lignes d'un même commentaire.
-9. **Notifications** : un message d'outbox `NotificationRequested` (`card_comment`) vers `/internal/notifications` (contrat T1), dans la transaction ; destinataires déjà filtrés (auteur exclu, sans doublon, ordre de Symfony) ; `CommentPosted` et `MemberMentioned` en `HELD` (spec §4.4). Le contenu du commentaire n'est **jamais** journalisé (SC-BOARD-026).
+9. **Notifications** : un message d'outbox `NotificationRequested` (`card_comment`) vers `/internal/notifications` (contrat T1), dans la transaction ; destinataires déjà filtrés (auteur exclu, sans doublon) dans l'ordre assignés (id croissant), créateur, mentionnés (id croissant) — Symfony n'a pas d'ordre déterminé (collections sans `OrderBy`) : le miroir compare un **ensemble** ; `CommentPosted` et `MemberMentioned` en `HELD` (spec §4.4). Le contenu du commentaire n'est **jamais** journalisé (SC-BOARD-026).
 10. **Verrous** (B-ADR-4) : ordre global ; écriture d'un commentaire : verrou sur la ligne `card` ; reprise sur 1213, 1205, 1020 et 1062 de `storage_key`, 3 fois au plus ; métriques `board_tx_retry_*`.
 11. **Politique d'accès avant l'analyse du corps** ; aucun appel d'inspection pour un refus.
 12. **Droit `INSERT` sur `attachment` absent** (erreur 1142) → 503 du point 5, rien d'écrit, journal `ERROR` (SC-COMMENT-022). La bascule exige `BOARD_GRANT_COMMENT_FILES=on` **avant** la commutation ; au retour arrière, le droit reste accordé (sans effet : Symfony écrit avec son propre compte).
@@ -116,7 +116,7 @@ Aucune activité pour le commentaire lui-même. Course connue : deux commentaire
 - **H3-T4 — Hôte des URL de fichiers** : parité (tout hôte reconnu, chemin seul), comme `keyFromUrl`. La sécurité n'en dépend pas : l'objet doit exister dans **notre** stockage.
 
 ### 1.6 Divergences voulues de T4
-Dans `T4MirrorCompatibilityTest.T4_INTENTIONAL_DIVERGENCES` (une entrée par cas, référence en commentaire) : E2 (403), E12, U13, E22, U10 (503), course `storage_key` (pas de 500), H1-T4, et les entrées d'oracle listées sous H2-T4. Celles de T1, T2, T3 restent inchangées. **Aucune autre exclusion** sans décision consignée dans `decisions.md`. Sérialisation HTML : comparaison par arbre (B-ADR-7 point 4), pas une divergence.
+Dans `T4MirrorCompatibilityTest.T4_INTENTIONAL_DIVERGENCES` (une entrée par cas, référence en commentaire) : E2 (403), E12, U13, E22, U10 (503 ; Symfony répondait **500** sur une erreur du stockage, `S3FileStorage.php` l. 49–59, et non « en silence »), course `storage_key` (pas de 500), **casse de clé** (clé égale à une clé connue, ou à une autre clé du même commentaire, selon la collation : ignorée, Symfony 500), H1-T4 (nom > 255 tronqué ; par extension type MIME > 120 tronqué, taille > INT ignorée), et les entrées d'oracle listées sous H2-T4 (ajouts confirmés par Paul le 08/12/2026 sur constat de BackAli). Celles de T1, T2, T3 restent inchangées. **Aucune autre exclusion** sans décision consignée dans `decisions.md`. Sérialisation HTML : comparaison par arbre (B-ADR-7 point 4), pas une divergence.
 
 ## 2. Étape 0 — BackAli (avant l'étape 1)
 1. **Contrat T4** dans `board-service.yaml` : `addComment`, `deleteComment` (statut `x-tranches.T4` → publié) ; réponse 201 `CommentCreated` (`Comment` + `attachments[]`) ; messages exacts du §1.4 ; 503 ; `x-scenarios`. Vérifier que `symfony.internal.yaml#inspectStorageObjects` convient (secret, bornes, 500 → 503) et le compléter si besoin. Publication annoncée à FrontPierre.
@@ -130,7 +130,7 @@ Nommage `@DisplayName("SC-… — …")` ; réponses validées contre `board-ser
 
 | Scénario(s) | Classe(s) proposée(s) | Type | Points obligatoires |
 |---|---|---|---|
-| SC-COMMENT-001, 015 | `AddCommentIT`, `CommentNotificationOutboxIT` | API, intégration | 201 et corps exact ; message d'outbox `card_comment` (destinataires exacts et ordonnés, texte exact à 80, URL, étiquette) ; créateur nul ignoré ; 0 assigné et créateur = auteur → aucun message ; deux commentaires simultanés → deux messages ; aucun contenu en `INFO` |
+| SC-COMMENT-001, 015 | `AddCommentIT`, `CommentNotificationOutboxIT` | API, intégration | 201 et corps exact ; message d'outbox `card_comment` (destinataires exacts, ordre du contrat, texte exact à 80, URL, étiquette) ; créateur nul ignoré ; 0 assigné et créateur = auteur → aucun message ; deux commentaires simultanés → deux messages ; aucun contenu en `INFO` |
 | SC-COMMENT-002, 018 | `CommentBodyIT` (paramétré) | API | messages exacts, `trim` de PHP (U+00A0 non blanc), E22, U13, corps vide ; aucune écriture ; jamais 5xx |
 | SC-COMMENT-003, 004, 021 | `CommentDerivedValuesTest` (paramétré par l'oracle) | unitaire | chaque entrée de `t4-comments.json` : texte, message, mentions, fichiers identiques, ou entrée listée (§1.6) |
 | SC-COMMENT-005, 006, 014 | `HtmlSanitizerCorpusTest` (nouvelles méthodes sur le chemin commentaire), `CommentSanitizerCompatTest` (`compat`) | unitaire, compatibilité | corpus partagé ; arbres équivalents ; mentions conservées dans les deux ordres d'attributs |
@@ -165,7 +165,7 @@ Sortie attendue : `./mvnw -B verify` **compile** et échoue sur les seuls tests 
 1. **Routes nginx T4** : déjà présentes (`$upstream_board_t4`, `BOARD_T4_UPSTREAM`, `api:80` par défaut). Vérifier par `RoutingCompatTest#t4Routes` ; ne rien modifier si vert.
 2. **Droit** : `BOARD_GRANT_COMMENT_FILES` déjà géré par l'init SQL ; vérifier que la pile de CI peut le passer à `on` pour les passes où T4 est sur board, sans recréer la base (rejeu de l'init, comme `db-init`).
 3. **`board-compat`** — passes T4 : passe 1, toutes les classes `compat` avec `-Dcompat.t4.enabled=true` (tout sur Symfony) ; une passe T1–T4 → `board:8080` ; une passe « retour de T4 seule » ; une passe T1, T2, T4 sur board et T3 sur Symfony (§1, configuration autorisée) ; garde « tests T4 réellement exécutés » (`T4MirrorCompatibilityTest`, `T4RollbackReadCompatTest`, `CommentSanitizerCompatTest`). **Durée** : le job est déjà à 35–45 min pour une limite de 60. Proposer à Paul, chiffres à l'appui, une solution si T4 dépasse (par exemple : matrice de jobs parallèles par groupe de passes sur des piles distinctes, mise en cache de l'image `api`, passes 2+ limitées aux classes de routage, de miroir et de relecture) ; **aucune passe retirée** sans accord écrit de Paul. Contrôle de fuite : motif `t4-secret-` (contenus de commentaire des tests) absent des journaux `INFO`.
-4. **`frontend-e2e-board`** : ajouter **C4** = T1, T2, T3, T4 `board:8080` ; ordre proposé C1 → C3 → C4 → C2 → C0 (à confirmer avec FrontPierre) ; même règle de durée.
+4. **`frontend-e2e-board`** : ajouter **C4** = T1, T2, T3, T4 `board:8080` ; ordre **C1 → C4 → C3 → C2 → C0** (proposition de FrontPierre acceptée par Paul le 08/12/2026, D-F-T4-2 : C4 → C3 = retour de T4 seule) ; durée estimée 16–18 min pour 60.
 5. Commutations uniquement par `taskora-upstream set` dans la pile de CI ; contrôle du marqueur après chaque commutation.
 
 ## 6. Étape 3 — BackReviewer (rapport `docs/reviews/<date>-board-t4.md`)
@@ -201,4 +201,5 @@ Procédure de board-migration.md §7, pile neuve `-p taskora-rehearsal`. Spécif
 | D-T4-3 | Droit `INSERT` sur `attachment` absent | a. 503 et journal `ERROR` ; b. créer le commentaire sans fichiers | **a** (jamais d'état partiel, cohérent avec U10) |
 | D-T4-4 | Droit `INSERT` sur `attachment` après un retour arrière | a. conservé ; b. retiré | **a** (inoffensif, évite une manipulation pendant le retour arrière) |
 | D-T4-5 | Mention texte `mb_stripos` (H2-T4) | a. reproduire mbstring ; b. `toLowerCase(Locale.ROOT)` et divergences listées | **a**, écarts mesurés listés |
+| D-F-T4-1 | Bouton « Supprimer » d'un commentaire visible pour owner/admin (aujourd'hui l'auteur seul, alors que l'API les autorise) | a. inchangé ; b. affiché aux gestionnaires | **a** (aucun changement de page hors §7.1) |
 | D-T4-6 | Compositeur rouvert avec le texte en cas d'erreur (§7.1) | a. oui ; b. non (parité stricte du front) | **a** (sans quoi le 503 « réessayez » de U10 perd le texte) |
