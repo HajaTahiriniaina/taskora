@@ -453,15 +453,23 @@ export class CardModalComponent {
   sendComment(editor: RichEditorComponent) {
     const content = editor.getHTML();
     if (!content) return;
+    const cardId = this.card()!.id;
     this.cancelComposer();
-    this.api.addComment(this.card()!.id, content).subscribe(({ attachments, ...cm }) => {
-      const c = this.card()!;
-      // Files posted in the comment also appear in the card attachments
-      this.apply({
-        ...c,
-        comments: [cm, ...c.comments],
-        attachments: [...attachments, ...c.attachments],
-      });
+    this.api.addComment(cardId, content).subscribe({
+      // D-T4-6: give the typed text back on failure (the interceptor shows the error toast),
+      // unless another card is displayed or the composer was reopened meanwhile.
+      error: () => {
+        if (this.card()?.id === cardId && !this.composing()) this.openComposer(content);
+      },
+      next: ({ attachments, ...cm }) => {
+        const c = this.card()!;
+        // Files posted in the comment also appear in the card attachments
+        this.apply({
+          ...c,
+          comments: [cm, ...c.comments],
+          attachments: [...attachments, ...c.attachments],
+        });
+      },
     });
   }
   mention(editor: RichEditorComponent, member: Member) {
