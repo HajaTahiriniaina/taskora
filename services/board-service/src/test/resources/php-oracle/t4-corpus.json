@@ -840,6 +840,384 @@
    "content": "a</P>b</p>c"
   },
   {
+   "id": "pl-012",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php avec > entre guillemets",
+   "content": "a <?php echo \"x>y\"; ?> b"
+  },
+  {
+   "id": "pl-013",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : parenthèses, ?> dans une parenthèse",
+   "content": "a <?php f(\")\") ; if (1) { ?> b ?> c"
+  },
+  {
+   "id": "pl-014",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : ( entre apostrophes",
+   "content": "a <?php echo '(' ; ?> b"
+  },
+  {
+   "id": "pl-015",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <? courte avec appel",
+   "content": "a <? x(\"y\") ?> b"
+  },
+  {
+   "id": "pl-016",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : guillemet échappé",
+   "content": "a <?php \"\\\"\" ?> b"
+  },
+  {
+   "id": "pl-017",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : guillemets puis apostrophes",
+   "content": "a <?php $x = \"a\" . 'b'; ?> c"
+  },
+  {
+   "id": "pl-018",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : comparaison et <p> dans une chaîne",
+   "content": "a <?php if ($a > $b) { echo \"<p>\"; } ?> fin"
+  },
+  {
+   "id": "pl-019",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction <?php : parenthèses ouvertes à travers ?>",
+   "content": "a <?php (( ?> b )) ?> c"
+  },
+  {
+   "id": "pl-020",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "déclaration <?xml",
+   "content": "a <?xml version=\"1.0\"?> b"
+  },
+  {
+   "id": "pl-021",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<?XmL puis -> (xml : > précédé de - ignoré)",
+   "content": "a <?XmL x -> y > z"
+  },
+  {
+   "id": "pl-022",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<?xml-stylesheet",
+   "content": "a <?xml-stylesheet x?> b"
+  },
+  {
+   "id": "pl-023",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "commentaire <!-- --> contenant >",
+   "content": "a <!-- c > d --> e"
+  },
+  {
+   "id": "pl-024",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "commentaire <!-- --> contenant --",
+   "content": "a <!-- x -- y --> b"
+  },
+  {
+   "id": "pl-025",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "commentaire <!--> immédiat",
+   "content": "a <!--> b --> c"
+  },
+  {
+   "id": "pl-026",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "commentaire <!--->",
+   "content": "a <!---> b"
+  },
+  {
+   "id": "pl-027",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!-x-> (pas un commentaire)",
+   "content": "a <!-x-> b"
+  },
+  {
+   "id": "pl-028",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!DOCTYPE html>",
+   "content": "a <!DOCTYPE html> b"
+  },
+  {
+   "id": "pl-029",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!doctype …> avec > entre guillemets",
+   "content": "a <!doctype html \"x>y\"> b"
+  },
+  {
+   "id": "pl-030",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!ENTITY …> avec > entre guillemets",
+   "content": "a <!ENTITY x \"y>z\"> b"
+  },
+  {
+   "id": "pl-031",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!x …> apostrophe échappée",
+   "content": "a <!x 'y\\'>' > b"
+  },
+  {
+   "id": "pl-032",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<! suivi d'une chaîne contenant >",
+   "content": "a <! \"x>\" > b"
+  },
+  {
+   "id": "pl-033",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!> et <?> vides",
+   "content": "a <!> b <?> c"
+  },
+  {
+   "id": "pl-034",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "commentaire contenant un guillemet",
+   "content": "a <!--\"--> b \"c\" > d"
+  },
+  {
+   "id": "pl-035",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<!x\"--> : guillemet avant --",
+   "content": "a <!x\"--> b\"> c"
+  },
+  {
+   "id": "pl-036",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "< imbriqués dans une balise",
+   "content": "a <b <c> d> e"
+  },
+  {
+   "id": "pl-037",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "< suivi d'une espace dans une balise",
+   "content": "a <b < c> d"
+  },
+  {
+   "id": "pl-038",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "> entre guillemets dans une balise",
+   "content": "a <b title=\"x>y\"> c"
+  },
+  {
+   "id": "pl-039",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "guillemet entre apostrophes dans une balise",
+   "content": "a <b title='x\"y'> c"
+  },
+  {
+   "id": "pl-040",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "guillemet non fermé dans une balise",
+   "content": "a <b \"x> c"
+  },
+  {
+   "id": "pl-041",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "guillemets mêlés dans une balise",
+   "content": "a <x \"q'> b 'c\"> d"
+  },
+  {
+   "id": "pl-042",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<< et >> dans un texte",
+   "content": "1 << 2 >> 3"
+  },
+  {
+   "id": "pl-043",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "< final",
+   "content": "a <"
+  },
+  {
+   "id": "pl-044",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "balise non fermée",
+   "content": "a <b"
+  },
+  {
+   "id": "pl-045",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte commençant par <?php (non HTML)",
+   "content": "<?php echo 1; ?>texte"
+  },
+  {
+   "id": "pl-046",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte commençant par <!DOCTYPE (non HTML)",
+   "content": "<!DOCTYPE html><p>x</p>"
+  },
+  {
+   "id": "pl-047",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte commençant par un commentaire (non HTML)",
+   "content": "<!-- note --> texte"
+  },
+  {
+   "id": "pl-048",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "guillemets après une balise fermée",
+   "content": "a <b>\"c\"</b> d"
+  },
+  {
+   "id": "pl-049",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<br> puis instruction vide",
+   "content": "x <br>y<?php ?>z"
+  },
+  {
+   "id": "pl-050",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "saut de ligne dans une balise",
+   "content": "a <b\nc> d"
+  },
+  {
+   "id": "pl-051",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "< suivi d'une tabulation, d'un saut de ligne",
+   "content": "a <\tb> c <\nd> e"
+  },
+  {
+   "id": "pl-052",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "instruction dans une balise",
+   "content": "a <b <?php ?> c> d"
+  },
+  {
+   "id": "pl-053",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "> seul après une balise imbriquée",
+   "content": "a <b <c>> d > e"
+  },
+  {
    "id": "ent-001",
    "group": "entities",
    "scenarios": [
@@ -1162,6 +1540,78 @@
    ],
    "comment": "entité dans du HTML (après nettoyage) : &quot;&QUOT;&Amp;",
    "content": "<p>x &quot;&QUOT;&Amp; y</p>"
+  },
+  {
+   "id": "ent-019",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : hexadécimal avec préfixe 0x (strtol)",
+   "content": "x &#x0x41; y"
+  },
+  {
+   "id": "ent-020",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : hexadécimal minuscule et majuscule",
+   "content": "x &#xab;&#xAB;&#xaf;&#xE9; y"
+  },
+  {
+   "id": "ent-021",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : numérique vide",
+   "content": "x &#x; &#; &#X; y"
+  },
+  {
+   "id": "ent-022",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : & seul et &; vide",
+   "content": "x &; & ;y"
+  },
+  {
+   "id": "ent-023",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : hexadécimal invalide",
+   "content": "x &#xg1; &#12a; &#x1g; y"
+  },
+  {
+   "id": "ent-024",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : nom inconnu",
+   "content": "x &zz; &Nbsp; y"
+  },
+  {
+   "id": "ent-025",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : & en fin de texte",
+   "content": "x &#6"
+  },
+  {
+   "id": "ent-026",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : décimal avec zéros et 0x en décimal",
+   "content": "x &#0065; &#0x41; y"
   },
   {
    "id": "wid-001",
@@ -2373,6 +2823,501 @@
    ],
    "comment": "keyFromUrl",
    "url": "/uploads/a00000000000000000000000000000ed/9.PDF"
+  },
+  {
+   "id": "url-041",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:port sans schéma (parse_port)",
+   "url": "h.exemple.test:80/uploads/2026/12/b0000000000000000000000000000001.png"
+  },
+  {
+   "id": "url-042",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:0 (port nul relu dans l'hôte)",
+   "url": "localhost:0/uploads/2026/12/b0000000000000000000000000000002.png"
+  },
+  {
+   "id": "url-043",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:65535",
+   "url": "localhost:65535/uploads/2026/12/b0000000000000000000000000000003.png"
+  },
+  {
+   "id": "url-044",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:65536",
+   "url": "localhost:65536/uploads/2026/12/b0000000000000000000000000000004.png"
+  },
+  {
+   "id": "url-045",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:port à 6 chiffres",
+   "url": "localhost:123456/uploads/2026/12/b0000000000000000000000000000005.png"
+  },
+  {
+   "id": "url-046",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:lettres",
+   "url": "localhost:xuploads/2026/12/b0000000000000000000000000000006.png"
+  },
+  {
+   "id": "url-047",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : hôte:port sans chemin",
+   "url": "localhost:8080"
+  },
+  {
+   "id": "url-048",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma seul",
+   "url": "http:"
+  },
+  {
+   "id": "url-049",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma sans // suivi d'un chemin relatif",
+   "url": "x:uploads/2026/12/b0000000000000000000000000000009.png"
+  },
+  {
+   "id": "url-050",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma aux caractères + . -",
+   "url": "h+v.x-y:/uploads/2026/12/b000000000000000000000000000000a.png"
+  },
+  {
+   "id": "url-051",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : file:///",
+   "url": "file:///uploads/2026/12/b000000000000000000000000000000b.png"
+  },
+  {
+   "id": "url-052",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : FILE:/// en majuscules",
+   "url": "FILE:///uploads/2026/12/b000000000000000000000000000000c.png"
+  },
+  {
+   "id": "url-053",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : file:///C: (lecteur)",
+   "url": "file:///C:/uploads/2026/12/b000000000000000000000000000000d.png"
+  },
+  {
+   "id": "url-054",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : file://hôte",
+   "url": "file://h.exemple.test/uploads/2026/12/b000000000000000000000000000000e.png"
+  },
+  {
+   "id": "url-055",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : :port sans hôte",
+   "url": ":80/uploads/2026/12/b000000000000000000000000000000f.png"
+  },
+  {
+   "id": "url-056",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : : seul",
+   "url": ":"
+  },
+  {
+   "id": "url-057",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : : suivi d'un chemin",
+   "url": ":/uploads/2026/12/b0000000000000000000000000000011.png"
+  },
+  {
+   "id": "url-058",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port",
+   "url": "//h.exemple.test:80/uploads/2026/12/b0000000000000000000000000000012.png"
+  },
+  {
+   "id": "url-059",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port puis ?",
+   "url": "//h.exemple.test:80/uploads/2026/12/b0000000000000000000000000000013.png?q"
+  },
+  {
+   "id": "url-060",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte: port précédé d'une espace",
+   "url": "//h.exemple.test: 80/uploads/2026/12/b0000000000000000000000000000014.png"
+  },
+  {
+   "id": "url-061",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port précédé d'une tabulation",
+   "url": "//h.exemple.test:\t80/uploads/2026/12/b0000000000000000000000000000015.png"
+  },
+  {
+   "id": "url-062",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port précédé de \\v",
+   "url": "//h.exemple.test:\u000b80/uploads/2026/12/b0000000000000000000000000000016.png"
+  },
+  {
+   "id": "url-063",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:+port",
+   "url": "//h.exemple.test:+80/uploads/2026/12/b0000000000000000000000000000017.png"
+  },
+  {
+   "id": "url-064",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:-port",
+   "url": "//h.exemple.test:-80/uploads/2026/12/b0000000000000000000000000000018.png"
+  },
+  {
+   "id": "url-065",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:-0",
+   "url": "//h.exemple.test:-0/uploads/2026/12/b0000000000000000000000000000019.png"
+  },
+  {
+   "id": "url-066",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:8a (strtol partiel)",
+   "url": "//h.exemple.test:8a/uploads/2026/12/b000000000000000000000000000001a.png"
+  },
+  {
+   "id": "url-067",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:abc",
+   "url": "//h.exemple.test:abc/uploads/2026/12/b000000000000000000000000000001b.png"
+  },
+  {
+   "id": "url-068",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port à 6 chiffres",
+   "url": "//h.exemple.test:123456/uploads/2026/12/b000000000000000000000000000001c.png"
+  },
+  {
+   "id": "url-069",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte: port vide",
+   "url": "//h.exemple.test:/uploads/2026/12/b000000000000000000000000000001d.png"
+  },
+  {
+   "id": "url-070",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //:port (hôte vide)",
+   "url": "//:80/uploads/2026/12/b000000000000000000000000000001e.png"
+  },
+  {
+   "id": "url-071",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //user:pass@hôte",
+   "url": "//user:pass@h.exemple.test/uploads/2026/12/b000000000000000000000000000001f.png"
+  },
+  {
+   "id": "url-072",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //user:pass@hôte:port",
+   "url": "//user:pass@h.exemple.test:8080/uploads/2026/12/b0000000000000000000000000000020.png"
+  },
+  {
+   "id": "url-073",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://user:pass@hôte:port",
+   "url": "http://user:pass@h.exemple.test:8080/uploads/2026/12/b0000000000000000000000000000021.png"
+  },
+  {
+   "id": "url-074",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : IPv6 [::1]:80",
+   "url": "http://[::1]:80/uploads/2026/12/b0000000000000000000000000000022.png"
+  },
+  {
+   "id": "url-075",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : IPv6 [::1] sans port",
+   "url": "http://[::1]/uploads/2026/12/b0000000000000000000000000000023.png"
+  },
+  {
+   "id": "url-076",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : IPv6 [::1]:99999",
+   "url": "http://[::1]:99999/uploads/2026/12/b0000000000000000000000000000024.png"
+  },
+  {
+   "id": "url-077",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://hôte:+port",
+   "url": "http://h.exemple.test:+80/uploads/2026/12/b0000000000000000000000000000025.png"
+  },
+  {
+   "id": "url-078",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://hôte sans chemin",
+   "url": "http://h.exemple.test"
+  },
+  {
+   "id": "url-079",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://hôte? puis chemin",
+   "url": "http://h.exemple.test?/uploads/2026/12/b0000000000000000000000000000027.png"
+  },
+  {
+   "id": "url-080",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://hôte# puis chemin",
+   "url": "http://h.exemple.test#/uploads/2026/12/b0000000000000000000000000000028.png"
+  },
+  {
+   "id": "url-081",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http://hôte/chemin#a?b",
+   "url": "http://h.exemple.test/uploads/2026/12/b0000000000000000000000000000029.png#a?b"
+  },
+  {
+   "id": "url-082",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : chemin?a#b",
+   "url": "/uploads/2026/12/b000000000000000000000000000002a.png?a#b"
+  },
+  {
+   "id": "url-083",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : chemin#a?b",
+   "url": "/uploads/2026/12/b000000000000000000000000000002b.png#a?b"
+  },
+  {
+   "id": "url-084",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : http:/ puis chemin (hôte uploads)",
+   "url": "http://uploads/2026/12/b000000000000000000000000000002c.png"
+  },
+  {
+   "id": "url-085",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma invalide suivi de ? (lettres)",
+   "url": "a_b:c?/uploads/2026/12/b000000000000000000000000000002d.png"
+  },
+  {
+   "id": "url-086",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma invalide suivi de ? (chiffres)",
+   "url": "a_b:80?/uploads/2026/12/b000000000000000000000000000002e.png"
+  },
+  {
+   "id": "url-087",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma invalide sans ?",
+   "url": "a_b:/uploads/2026/12/b000000000000000000000000000002f.png"
+  },
+  {
+   "id": "url-088",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : chemin contenant : (schéma invalide)",
+   "url": "/x:/uploads/2026/12/b0000000000000000000000000000030.png"
+  },
+  {
+   "id": "url-089",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : ?: en tête",
+   "url": "?:/uploads/2026/12/b0000000000000000000000000000031.png"
+  },
+  {
+   "id": "url-090",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : /// puis chemin",
+   "url": "///uploads/2026/12/b0000000000000000000000000000032.png"
+  },
+  {
+   "id": "url-091",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : schéma valide, port puis ?",
+   "url": "h:80?/uploads/2026/12/b0000000000000000000000000000033.png"
+  },
+  {
+   "id": "url-092",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : caractère DEL final",
+   "url": "/uploads/2026/12/b0000000000000000000000000000034.png"
+  },
+  {
+   "id": "url-093",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : mailto: avec @",
+   "url": "mailto:x@h.exemple.test/uploads/2026/12/b0000000000000000000000000000035.png"
+  },
+  {
+   "id": "url-094",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //hôte:port#",
+   "url": "//h.exemple.test:80#/uploads/2026/12/b0000000000000000000000000000036.png"
+  },
+  {
+   "id": "url-095",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl (parse_url) : //@hôte (utilisateur vide)",
+   "url": "//@h.exemple.test/uploads/2026/12/b0000000000000000000000000000037.png"
   }
  ]
 }

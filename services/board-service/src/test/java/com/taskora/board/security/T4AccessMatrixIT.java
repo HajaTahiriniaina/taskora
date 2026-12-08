@@ -206,7 +206,7 @@ class T4AccessMatrixIT extends T4ApiTestBase {
 
   static Stream<Arguments> roleCases() {
     return Stream.of(T2Actor.OWNER, T2Actor.ADMIN, T2Actor.MEMBER, T2Actor.MEMBER_2)
-        .map(a -> Arguments.of(a));
+        .map(Arguments::of);
   }
 
   @ParameterizedTest(name = "{0}")

@@ -285,7 +285,7 @@ public class T4MirrorCompatibilityTest {
                               + "a".repeat(120)
                               + " 😀 fin</p>")));
             });
-    Side onSymfony = sides.get(0);
+    Side onSymfony = sides.getFirst();
     Side onBoard = sides.get(1);
     assertThat(onBoard.base()).isEqualTo(BOARD);
     for (Account who : List.of(bob, carol)) {

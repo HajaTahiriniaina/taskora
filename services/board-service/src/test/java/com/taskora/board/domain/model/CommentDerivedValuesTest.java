@@ -524,9 +524,9 @@ class CommentDerivedValuesTest {
     }
     List<List<UserId>> batches = CommentRecipients.batches(many);
     assertThat(batches).hasSize(3);
-    assertThat(batches.get(0)).hasSize(500).startsWith(new UserId(1));
+    assertThat(batches.getFirst()).hasSize(500).startsWith(new UserId(1));
     assertThat(batches.get(1)).hasSize(500).startsWith(new UserId(501));
-    assertThat(batches.get(2)).containsExactly(new UserId(1201));
+    assertThat(batches.get(2)).hasSize(201).startsWith(new UserId(1001)).endsWith(new UserId(1201));
     assertThat(CommentRecipients.batches(List.of())).isEmpty();
   }
 

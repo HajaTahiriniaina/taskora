@@ -1,6 +1,7 @@
 package com.taskora.board.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.taskora.board.application.port.in.DeliverPendingMessagesUseCase;
@@ -12,6 +13,7 @@ import com.taskora.board.support.T4ApiTestBase;
 import com.taskora.board.support.T4Fixture;
 import com.taskora.board.support.T4Oracle;
 import com.taskora.board.support.T4Oracle.Entry;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -211,12 +213,27 @@ class CommentNotificationOutboxIT extends T4ApiTestBase {
   void deliveredBodyConforms() {
     assertStatus(t4.comment(carla(), T4Fixture.CARD, "<p>t4-secret-livré</p>"), 201);
     JsonNode stored = commentNotifications().getFirst();
-    assertThat(bean(DeliverPendingMessagesUseCase.class).deliverDue(50)).isEqualTo(1);
+    // JdbcOutbox livre déjà après commit (outboxDeliveryExecutor, TB12) : on attend la livraison.
+    await().atMost(Duration.ofSeconds(10)).until(() -> !SymfonyStub.notifications().isEmpty());
     List<LoggedRequest> calls = SymfonyStub.notifications();
-    assertThat(calls).hasSize(1);
+    assertThat(calls).as("nombre de livraisons").hasSize(1);
     OpenApiContracts.assertNotificationRequestConforms(
         calls.getFirst().getBodyAsString(), BOARD_TO_SYMFONY_SECRET);
+    assertThat(calls.getFirst().getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_SYMFONY_SECRET);
     assertThat(JSON.readTree(calls.getFirst().getBodyAsString())).isEqualTo(stored);
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .untilAsserted(() ->
+            assertThat(outbox("symfony-notifications"))
+                .singleElement()
+                .satisfies(m -> {
+                  assertThat(m.get("status")).isEqualTo("DELIVERED");
+                  assertThat(m.get("event_id")).isEqualTo(stored.get("eventId").asString());
+                }));
+    assertThat(bean(DeliverPendingMessagesUseCase.class).deliverDue(50))
+        .as("rien à relivrer")
+        .isZero();
+    assertThat(SymfonyStub.notifications()).as("aucune seconde livraison").hasSize(1);
   }
 
   @Test
@@ -283,7 +300,7 @@ class CommentNotificationOutboxIT extends T4ApiTestBase {
     assertStatus(t4.comment(carla(), T4Fixture.CARD, chips.append("</p>").toString()), 201);
     List<JsonNode> messages = commentNotifications();
     assertThat(messages).hasSize(2);
-    List<Integer> all = new ArrayList<>(ints(messages.get(0).get("recipientIds")));
+    List<Integer> all = new ArrayList<>(ints(messages.getFirst().get("recipientIds")));
     assertThat(all).hasSize(500);
     List<Integer> second = ints(messages.get(1).get("recipientIds"));
     assertThat(second).hasSize(102);
@@ -293,6 +310,6 @@ class CommentNotificationOutboxIT extends T4ApiTestBase {
       expected.add(43001 + i);
     }
     assertThat(all).containsExactlyElementsOf(expected);
-    assertThat(messages.get(0).get("message")).isEqualTo(messages.get(1).get("message"));
+    assertThat(messages.getFirst().get("message")).isEqualTo(messages.get(1).get("message"));
   }
 }
