@@ -14,7 +14,14 @@ import {
   suffix,
   waitApi,
 } from './support/boards';
-import { boardConfig, expectT2Upstream, expectT3Upstream, sliceOf } from './support/cards';
+import {
+  boardConfig,
+  expectT2Upstream,
+  expectT3Upstream,
+  expectT4Upstream,
+  sliceOf,
+  t4Backend,
+} from './support/cards';
 import { storeSession } from './support/session';
 
 // Accueil /boards (boards-members.md §3, phase-3-board-service.md §7.2), tranche T1.
@@ -161,7 +168,7 @@ test.describe('Accueil des tableaux — /boards', () => {
   );
 
   test(
-    "SC-BOARD-022 — routage des tranches T1, T2 et T3 : chaque route servie par l'amont attendu, routes voisines (T4 comprise) toujours par Symfony",
+    "SC-BOARD-022 — routage des tranches T1 à T4 : chaque route servie par l'amont attendu, routes voisines toujours par Symfony",
     { tag: '@board' },
     async ({ request }) => {
       boardConfig();
@@ -263,12 +270,49 @@ test.describe('Accueil des tableaux — /boards', () => {
         expectT3Upstream(response);
       }
 
-      // Routes voisines : Symfony (pièces jointes de la carte, commentaires de T4, notifications)
-      // et /api/me, jamais marquées, quelle que soit la configuration. GET n'existe pas sur
-      // /api/cards/{id}/comments (POST seulement, T4) : 405 de Symfony, sans marqueur.
+      // Routes de la tranche T4 (les 2 du contrat : addComment, deleteComment) : amont T4
+      // (marqueur si et seulement si T4 est sur board). nginx envoie toutes les méthodes de ces
+      // chemins vers l'amont T4 : GET /api/cards/{id}/comments (POST seulement) y répond 405,
+      // marqué si board (ApiErrorHandler#methodNotAllowed), sans marqueur si Symfony.
+      const t4: APIResponse[] = [];
+      const t4Call = async (status: number, response: APIResponse) => {
+        t4.push(response);
+        expect(response.status(), response.url()).toBe(status);
+        return response;
+      };
+      const comment = (await (
+        await t4Call(
+          201,
+          await request.post(`/api/cards/${card.id}/comments`, {
+            data: { content: '<p>Routage t4-secret-022</p>' },
+            headers,
+          }),
+        )
+      ).json()) as { content: string; id: number };
+      expect(comment.content).toBe('<p>Routage t4-secret-022</p>');
+      await t4Call(204, await request.delete(`/api/comments/${comment.id}`, { headers }));
+      const missing = await t4Call(
+        404,
+        await request.delete('/api/comments/999999999', { headers }),
+      );
+      expect(await missing.json()).toEqual({ error: 'Ressource introuvable.' });
+      const getComments = await t4Call(
+        405,
+        await request.get(`/api/cards/${card.id}/comments`, { headers }),
+      );
+      if (t4Backend() === 'board') {
+        expect(await getComments.json()).toEqual({ error: 'Méthode non autorisée.' });
+      }
+      expect(t4).toHaveLength(4);
+      for (const response of t4) {
+        expect(sliceOf(response.url()), response.url()).toBe('t4');
+        expectT4Upstream(response);
+      }
+
+      // Routes voisines : Symfony (pièces jointes de la carte, téléversements, notifications) et
+      // /api/me, jamais marquées, quelle que soit la configuration.
       const others = [
         [200, await request.get(`/api/cards/${card.id}/attachments`, { headers })],
-        [405, await request.get(`/api/cards/${card.id}/comments`, { headers })],
         [200, await request.get('/api/notifications', { headers })],
         [200, await request.get('/api/me', { headers })],
       ] as const;
@@ -277,7 +321,7 @@ test.describe('Accueil des tableaux — /boards', () => {
         expect(sliceOf(response.url()), response.url()).toBe('other');
         expect(
           response.headers()[ROUTING_MARKER],
-          `${response.url()} hors T1, T2 et T3`,
+          `${response.url()} hors T1 à T4`,
         ).toBeUndefined();
       }
     },

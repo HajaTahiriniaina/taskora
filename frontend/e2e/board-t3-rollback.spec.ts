@@ -47,9 +47,11 @@ import {
 } from './support/t3-rollback';
 
 // SC-CARD-051 — retour arrière de T3 : relecture par Symfony, volet front (ordre de travail T3 §7,
-// phase-3-board-service.md §7.4, frontend.md §10.4 ; D-F-T3-3 et D-F-T3-5). Un seul test, dont le
-// corps dépend de la configuration, jouée dans l'ordre C1 → C3 → C2 → C0 sur la même pile :
+// phase-3-board-service.md §7.4, frontend.md §10.4 et §11.1 ; D-F-T3-3 et D-F-T3-5). Un seul test,
+// dont le corps dépend de la configuration, jouée dans l'ordre C1 → C4 → C3 → C2 → C0 sur la même
+// pile :
 // - C1 (T3 sur Symfony) écrit le jeu « a » ;
+// - C4 (T3 et T4 sur board-service) relit « a » à l'identique, sans le modifier ;
 // - C3 (T3 sur board-service) relit « a » à l'identique, le modifie, puis écrit le jeu « b »
 //   (-1.5e-7, texte de 2 000 points de code finissant par un emoji, option orpheline, checklist
 //   « supprimer le 2e puis ajouter ») ;
@@ -439,8 +441,17 @@ test.describe('Retour arrière de T3', () => {
       }
 
       const state: RollbackState = readState();
-      if (config === 'C3') {
+      if (config === 'C4') {
+        // Saut C1 → C4 (CI seulement) : « a » relu par board-service, sans écriture T3.
         requirePasses(state, ['C1'], config);
+        const a = requireDataset(state, 'a', config);
+        writeState({ a, passes: [...state.passes, 'C4'] });
+        await expectReread(page, request, a, config);
+        return;
+      }
+
+      if (config === 'C3') {
+        requirePasses(state, ['C1', 'C4'], config);
         const a = requireDataset(state, 'a', config);
         // « b » sera réécrit : celui d'une exécution antérieure ne doit jamais être relu.
         const next: RollbackState = { a, passes: [...state.passes, 'C3'] };
@@ -454,7 +465,7 @@ test.describe('Retour arrière de T3', () => {
       }
 
       if (config === 'C2') {
-        requirePasses(state, ['C1', 'C3'], config);
+        requirePasses(state, ['C1', 'C4', 'C3'], config);
         const a = requireDataset(state, 'a', config);
         const b = requireDataset(state, 'b', config);
         const next: RollbackState = { ...state, passes: [...state.passes, 'C2'] };
@@ -469,7 +480,7 @@ test.describe('Retour arrière de T3', () => {
       }
 
       // C0 : tout sur Symfony ; relecture complète des deux jeux.
-      requirePasses(state, ['C1', 'C3', 'C2'], config);
+      requirePasses(state, ['C1', 'C4', 'C3', 'C2'], config);
       const a = requireDataset(state, 'a', config);
       const b = requireDataset(state, 'b', config);
       writeState({ ...state, passes: [...state.passes, 'C0'] });

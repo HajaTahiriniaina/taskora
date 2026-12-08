@@ -176,7 +176,7 @@ test.describe('Corbeille des cartes et des listes', () => {
         ['POST', `${card}/restore`],
         ['POST', `${card}/assignees`, { userId: bob.user.id }],
         ['GET', `${card}/activity`],
-        // Routes toujours servies par Symfony : commentaires et pièces jointes.
+        // Commentaires (amont T4, vérifié par call) et pièces jointes (toujours Symfony).
         ['POST', `${card}/comments`, { content: '<p>Interdit</p>' }],
         ['GET', `${card}/attachments`],
         ['GET', `${list}/cards`],
