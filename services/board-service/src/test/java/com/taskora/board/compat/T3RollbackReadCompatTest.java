@@ -153,8 +153,11 @@ class T3RollbackReadCompatTest {
     // étiquettes, membres assignés, numéro et texte stocké des valeurs seulement
     // (backend/src/Repository/CardRepository.php:201-210).
     for (String upstream : new String[] {SYMFONY, BOARD}) {
-      assertThat(json(send(upstream, alice, "GET", base + "q=Deux", null)).get("items"))
-          .as("?q=Deux (élément de checklist) ne trouve rien sur %s", upstream)
+      assertThat(json(send(upstream, alice, "GET", base + "q=Quatre", null)).get("items"))
+          .as(
+              "?q=Quatre (élément de checklist présent, absent de tout autre champ de la carte)"
+                  + " ne trouve rien sur %s",
+              upstream)
           .isEmpty();
     }
   }

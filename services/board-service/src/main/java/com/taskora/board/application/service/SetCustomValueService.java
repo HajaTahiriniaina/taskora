@@ -33,7 +33,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * introuvable sur ce tableau.}) → analyse du corps → transaction : {@code card} FOR UPDATE, champ
  * {@code LOCK IN SHARE MODE} (type et options relus, aucun cache), normalisation, valeur du couple
  * FOR UPDATE, puis écriture et historique <b>seulement si l'écriture est effective</b> (E26) ;
- * réponse : fiche complète. Rejeu en plus sur 1062 (contrainte unique du couple) et 1452.
+ * réponse : fiche complète. Rejeu en plus sur 1062 (contrainte unique du couple) et sur 1452 de la
+ * seule clé {@code custom_field_value.field_id} (champ supprimé par Symfony) ; toute autre 1452 est
+ * définitive.
  */
 public class SetCustomValueService implements SetCustomValueUseCase {
   /** 404 : champ d'un autre tableau (H5, D-T3-3 défaut a). */
