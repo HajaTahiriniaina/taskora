@@ -26,8 +26,8 @@ class MirrorScopeTest {
 
   @Test
   @DisplayName(
-      "SC-BOARD-029 — chaque opération du contrat (12 de T1, 22 de T2, 10 de T3) est couverte par"
-          + " le miroir")
+      "SC-BOARD-029 — chaque opération du contrat (12 de T1, 22 de T2, 10 de T3, 2 de T4) est"
+          + " couverte par le miroir")
   void everyOperationMirrored() {
     OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
     Set<String> ops = new HashSet<>();
@@ -37,9 +37,11 @@ class MirrorScopeTest {
     Set<String> mirrored = new HashSet<>(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
     mirrored.addAll(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS);
     mirrored.addAll(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS);
+    mirrored.addAll(T4MirrorCompatibilityTest.T4_MIRRORED_OPERATIONS);
     assertThat(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS).hasSize(12);
     assertThat(T2MirrorCompatibilityTest.T2_MIRRORED_OPERATIONS).hasSize(22);
     assertThat(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS).hasSize(10);
+    assertThat(T4MirrorCompatibilityTest.T4_MIRRORED_OPERATIONS).hasSize(2);
     assertThat(mirrored).containsExactlyInAnyOrderElementsOf(ops);
   }
 
@@ -199,7 +201,8 @@ class MirrorScopeTest {
   @Test
   @DisplayName(
       "SC-BOARD-029 (T3) — chaque opération T3 du contrat est couverte par le miroir ou listée"
-          + " dans T3_INTENTIONAL_DIVERGENCES ; contrat = T1 ∪ T2 ∪ T3")
+          + " dans T3_INTENTIONAL_DIVERGENCES ; contrat = T1 ∪ T2 ∪ T3 ∪ T4 (les 2 opérations T4"
+          + " retirées avant la comparaison)")
   void everyT3OperationMirroredOrListedAsDivergence() {
     OpenAPI api = new OpenAPIV3Parser().read(CONTRACT.toUri().toString());
     Set<String> all = new HashSet<>();
@@ -209,6 +212,8 @@ class MirrorScopeTest {
     Set<String> t3 = new HashSet<>(all);
     t3.removeAll(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
     t3.removeAll(LotDMatrix.T2_OPERATION_IDS);
+    // Opérations T4 (B-ADR-16 point 11) : vérifiées par #everyOperationMirrored et les méthodes T4.
+    t3.removeAll(Set.of("addComment", "deleteComment"));
     assertThat(t3).containsExactlyInAnyOrderElementsOf(T3_OPERATION_IDS);
     assertThat(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS)
         .as("opérations T3 couvertes par le miroir")

@@ -35,6 +35,9 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
   /** Contrainte unique {@code (card_id, field_id)} de {@code custom_field_value} (Doctrine). */
   static final String CUSTOM_VALUE_INDEX = "UNIQ_EC7B054ACC9A20443707B0";
 
+  /** Index unique {@code storage_key} de {@code attachment} (Doctrine, B-ADR-16 point 4). */
+  static final String ATTACHMENT_KEY_INDEX = "UNIQ_795FD9BB111795A5";
+
   /**
    * Clé étrangère {@code card_label.label_id} (Doctrine) : étiquette supprimée par Symfony entre la
    * lecture et l'insertion dans {@code card_label}.
@@ -164,6 +167,12 @@ public class JdbcUnitOfWork implements UnitOfWorkPort {
             && sql.getErrorCode() == MARIADB_DUPLICATE_ENTRY
             && message != null
             && message.contains(CUSTOM_VALUE_INDEX)) {
+          return true;
+        }
+        if (extra.contains(ExtraRetry.ATTACHMENT_STORAGE_KEY_DUPLICATE)
+            && sql.getErrorCode() == MARIADB_DUPLICATE_ENTRY
+            && message != null
+            && message.contains(ATTACHMENT_KEY_INDEX)) {
           return true;
         }
       }

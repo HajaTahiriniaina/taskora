@@ -54,8 +54,8 @@ import {
 
 // Étiquettes, checklists et champs personnalisés (docs/specs/cards.md SC-CARD-011, 012, 019, 020,
 // 022), tranche T3 (ordre de travail T3 §7). Aucune page modifiée : les mêmes tests passent sur
-// les quatre configurations ; chaque requête T3 est servie par Symfony en C0 à C2, par
-// board-service en C3 (marqueur vérifié par t3Action, api() et la fixture `upstreams`).
+// les cinq configurations ; chaque requête T3 est servie par Symfony en C0 à C2, par
+// board-service en C3 et C4 (marqueur vérifié par t3Action, api() et la fixture `upstreams`).
 
 const NAME_REQUIRED = 'Le champ "name" est obligatoire.';
 const CONTENT_REQUIRED = 'Le champ "content" est obligatoire.';

@@ -16,6 +16,7 @@ import org.jsoup.nodes.TextNode;
  */
 final class HtmlWriter {
   private static final Set<String> VOID_ELEMENTS = Set.of("br", "hr", "img", "input");
+  private static final char REPLACEMENT = '�';
 
   private HtmlWriter() {}
 
@@ -74,9 +75,23 @@ final class HtmlWriter {
         && text.getWholeText().startsWith("\n");
   }
 
+  /**
+   * Échappe un texte ou une valeur d'attribut. Une unité de substitution isolée (jsoup décode
+   * {@code &#xD800;} tel quel) devient U+FFFD, comme l'analyseur HTML5 de Symfony.
+   */
   private static void escape(String value, StringBuilder out) {
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
+      if (Character.isSurrogate(c)) {
+        if (Character.isHighSurrogate(c)
+            && i + 1 < value.length()
+            && Character.isLowSurrogate(value.charAt(i + 1))) {
+          out.append(c).append(value.charAt(++i));
+        } else {
+          out.append(REPLACEMENT);
+        }
+        continue;
+      }
       switch (c) {
         case '&' -> out.append("&amp;");
         case '<' -> out.append("&lt;");

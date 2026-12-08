@@ -21,7 +21,12 @@ public interface UnitOfWorkPort {
      * custom_field_value.field_id} : étiquette ou champ supprimé par Symfony entre la lecture et
      * l'écriture ({@code setCustomValue}, {@code updateCard}). Toute autre 1452 est définitive.
      */
-    FOREIGN_KEY
+    FOREIGN_KEY,
+    /**
+     * 1062 sur l'index unique {@code UNIQ_795FD9BB111795A5 (storage_key)} de {@code attachment} :
+     * clé insérée par un écrivain concurrent ({@code addComment}, B-ADR-16 point 4).
+     */
+    ATTACHMENT_STORAGE_KEY_DUPLICATE
   }
 
   /**

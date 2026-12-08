@@ -4,12 +4,14 @@ import com.taskora.board.application.port.out.ChildAccessQueryPort;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.ChecklistItemId;
+import com.taskora.board.domain.model.CommentId;
 import com.taskora.board.domain.model.CustomFieldId;
 import com.taskora.board.domain.model.LabelId;
 import com.taskora.board.domain.model.ListId;
 import com.taskora.board.domain.model.Role;
 import com.taskora.board.domain.model.UserId;
 import com.taskora.board.domain.policy.ChildAccessView;
+import com.taskora.board.domain.policy.CommentAccessView;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -66,6 +68,17 @@ public class JdbcChildAccessQuery implements ChildAccessQueryPort {
           + MEMBERSHIP
           + " WHERE i.id = ?";
 
+  /** Commentaire : indicateurs de sa carte, de sa liste et de son tableau, auteur et carte. */
+  private static final String COMMENT_SQL =
+      "SELECT c.board_id, c.deleted_at IS NOT NULL AS trashed,"
+          + " c.archived_at IS NOT NULL AS archived,"
+          + PARENT_FLAGS
+          + ", cm.author_id, cm.card_id"
+          + " FROM comment cm JOIN card c ON c.id = cm.card_id"
+          + " JOIN board_list l ON l.id = c.list_id JOIN board b ON b.id = c.board_id"
+          + MEMBERSHIP
+          + " WHERE cm.id = ?";
+
   private final JdbcClient jdbc;
 
   public JdbcChildAccessQuery(JdbcClient jdbc) {
@@ -95,6 +108,20 @@ public class JdbcChildAccessQuery implements ChildAccessQueryPort {
   @Override
   public ChildAccessView checklistItem(ChecklistItemId item, UserId caller) {
     return load(ITEM_SQL, item.value(), caller);
+  }
+
+  @Override
+  public CommentAccessView comment(CommentId comment, UserId caller) {
+    return jdbc.sql(COMMENT_SQL)
+        .param(caller.value())
+        .param(comment.value())
+        .query((rs, n) -> {
+          int author = rs.getInt("author_id");
+          UserId authorId = rs.wasNull() ? null : new UserId(author);
+          return new CommentAccessView(view(rs), authorId, new CardId(rs.getInt("card_id")));
+        })
+        .optional()
+        .orElseGet(() -> new CommentAccessView(ChildAccessView.missing(), null, null));
   }
 
   private ChildAccessView load(String sql, int id, UserId caller) {

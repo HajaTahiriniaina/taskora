@@ -2,17 +2,22 @@
 # ordre de travail phase 3 §6.2) : tests JUnit @Tag("compat") — miroir sur la MÊME base, matrice
 # d'accès, écritures croisées, claim croisé — puis routage nginx par tranche (SC-BOARD-022).
 # U14 (§B7 ; workorder T0–T1 §14.5 point 4) : identity démarré, claim par l'adresse fixe web:8088
-# (écoute interne de nginx, routée par l'amont de T1) ; les passes 2 à 5 commutent web par
+# (écoute interne de nginx, routée par l'amont de T1) ; les passes 2 à 7 commutent web par
 # rechargement de nginx (lot N2, sans recréation), et identity n'est jamais recréé ni redémarré.
 # T2 (§B8 ; workorder T2 §6.1) : -Dcompat.t2.enabled=true à chaque passe, `verify` avec état initial
 # sur un dossier partagé, et échec si les tests T2 sont absents ou ignorés.
 # T3 (§B9 ; workorder T3 §5) : -Dcompat.t3.enabled=true et -Dcompat.board.t3 à chaque passe, échec si
-# les tests T3 sont absents ou ignorés. Passes (T1, T2, T3) : 1 (api, api, api), 2 (board, board,
-# board), 3 (board, board, api : retour de T3 seule), 4 (board, api, api : retour de T2),
-# 5 (api, api, api : retour de T1). Règle LIFO : « T2 sur Symfony, T3 sur board », « T1 sur Symfony,
-# T3 sur board » et « T1 sur Symfony, T2 sur board » ne sont jamais jouées. Après chaque
-# commutation, amonts relus (taskora-upstream show) et marqueur X-Taskora-Backend sondé (T1, T2,
-# T3, voisine T4, route toujours Symfony).
+# les tests T3 sont absents ou ignorés.
+# T4 (§B10 ; workorder T4 §5) : -Dcompat.t4.enabled=true et -Dcompat.board.t4 à chaque passe, échec si
+# les tests T4 sont absents ou ignorés ; droit INSERT sur taskora.attachment (BOARD_GRANT_COMMENT_FILES=on)
+# accordé dès le démarrage, rejoué par db-init sans recréer la base, puis contrôlé ; fuite t4-secret-
+# et clés de stockage. Passes (T1, T2, T3, T4) : 1 (api, api, api, api), 2 (board ×4), 3 (board,
+# board, board, api : retour de T4 seule), 4 (board, board, api, board : T3 seule sur Symfony,
+# configuration autorisée), 5 (board, board, api, api : retour de T4 puis de T3), 6 (board, api, api,
+# api : retour de T2), 7 (api ×4 : retour de T1). Règle LIFO : « T1 sur Symfony, T2 sur board »,
+# « T2 sur Symfony, T3 sur board » et « T2 sur Symfony, T4 sur board » ne sont jamais jouées. Après
+# chaque commutation, amonts relus (taskora-upstream show) et marqueur X-Taskora-Backend sondé (T1,
+# T2, T3, T4, voisine toujours Symfony des pièces jointes, /api/notifications).
 name: board-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « board_compat » : services/board-service/**,
@@ -41,11 +46,21 @@ jobs:
       WEB_BIND: 127.0.0.1
       WEB_INTERNAL_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
-      # En-tête X-Taskora-Backend: board (test de routage) ; T4 et T5 restent sur Symfony.
+      # En-tête X-Taskora-Backend: board (test de routage) ; T5 reste sur Symfony.
       BOARD_ROUTING_MARKER: "on"
       BOARD_T1_UPSTREAM: api:80
       BOARD_T2_UPSTREAM: api:80
       BOARD_T3_UPSTREAM: api:80
+      BOARD_T4_UPSTREAM: api:80
+      # §B10 point 2 : INSERT sur taskora.attachment pour board AVANT la passe 1 et pour tout le job (le
+      # miroir de la passe 1 poste des commentaires avec fichiers directement à board-service ; droit
+      # conservé au retour arrière, D-T4-4). Stockage d'api : pilote local (volume uploads), sans S3.
+      BOARD_GRANT_COMMENT_FILES: "on"
+      # Garde « tests réellement exécutés » de la passe 1 (§B8, §B9 point 3, §B10 point 4) : classes
+      # compat dont le rapport Surefire doit exister, avec au moins un test et aucun ignoré. Classes T4
+      # de BackTesteur (services/board-service/src/test/java/com/taskora/board/compat/).
+      COMPAT_REQUIRED_T2_T3: T2MirrorCompatibilityTest T3MirrorCompatibilityTest T3RollbackReadCompatTest CustomValueCompatTest
+      COMPAT_REQUIRED_T4: T4MirrorCompatibilityTest T4RollbackReadCompatTest T4MixedActivityCompatTest T4CrossWritesCompatTest T4RoutingCompatTest CommentSanitizerCompatTest
       # /api/auth/ et /api/me → identity-service (inscription réelle de F1, U14).
       IDENTITY_UPSTREAM: identity:8080
     steps:
@@ -90,7 +105,7 @@ jobs:
           # 1. identity ne référence aucune variable de bascule : empreinte de service identique.
           ref="$(BOARD_T1_UPSTREAM=api:80 $COMPOSE config --hash identity)"
           [ -n "$ref" ] || fail "config --hash identity vide."
-          for variant in BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
+          for variant in BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_GRANT_COMMENT_FILES=off IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
             [ "$(export "${variant?}"; $COMPOSE config --hash identity)" = "$ref" ] \
               || fail "La définition compose d'identity change avec $variant : elle ne doit référencer aucune variable de bascule."
           done
@@ -111,6 +126,10 @@ jobs:
             || [ "$(jfp '.services.identity.environment.INVITATION_CLAIM_SECRET' "$cfg")" != "$(fp "$INTERNAL_API_SECRET")" ]; then
             fail "Sans INTERNAL_SECRET_IDENTITY_TO_BOARD, INVITATION_CLAIM_SECRET ne retombe pas sur INTERNAL_API_SECRET."
           fi
+          # §B10 point 2 : db-init reçoit BOARD_GRANT_COMMENT_FILES=on (droit accordé dès le démarrage).
+          cfg="$($COMPOSE config --format json)"
+          [ "$(jq -r '.services["db-init"].environment.BOARD_GRANT_COMMENT_FILES' <<<"$cfg")" = on ] \
+            || fail "db-init ne reçoit pas BOARD_GRANT_COMMENT_FILES=on."
 
           # 3. 8088 jamais publié par docker-compose.yml seul ; publié sur 127.0.0.1 par board-dev.
           cfg="$(docker compose -p taskora-ci-board -f docker-compose.yml --profile board --profile identity config --format json)"
@@ -155,12 +174,38 @@ jobs:
           $COMPOSE exec -T database sh -c
           "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" identity -e 'ALTER TABLE user_account AUTO_INCREMENT = 1000000'"
 
-      # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 à 5.
+      # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 à 7.
       - name: Relever l'état d'identity
         run: |
           state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
           echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
+
+      # §B10 point 2 et board-migration.md §6.1 (T4) : le droit est accordé par db-init au démarrage ;
+      # l'init est ensuite REJOUÉE comme en exploitation (« docker compose run --rm db-init », sans
+      # recréer la base : même conteneur database, même Id et StartedAt), puis contrôlée sans afficher
+      # de secret : exactement SELECT et INSERT pour 'board'@'%' sur taskora.attachment.
+      - name: Droit INSERT sur attachment (T4) — rejeu de l'init sans recréer la base
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          dbstate() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q database)"; }
+          privileges() {
+            # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
+            $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --batch --skip-column-names' <<'SQL'
+          SELECT IFNULL(GROUP_CONCAT(PRIVILEGE_TYPE ORDER BY PRIVILEGE_TYPE SEPARATOR ','), '')
+          FROM information_schema.TABLE_PRIVILEGES
+          WHERE GRANTEE = "'board'@'%'" AND TABLE_SCHEMA = 'taskora' AND TABLE_NAME = 'attachment';
+          SQL
+          }
+          [ "$(privileges)" = INSERT,SELECT ] || fail "droits de board sur taskora.attachment au démarrage : « $(privileges) », attendu INSERT,SELECT."
+          before="$(dbstate)"
+          out="$($COMPOSE run --rm --no-deps -T db-init 2>&1)" || { printf '%s\n' "$out"; fail "rejeu de db-init en échec."; }
+          printf '%s\n' "$out"
+          grep -qF 'fichiers de commentaire : on' <<<"$out" || fail "rejeu de db-init : droits de board non appliqués (tables absentes ou droit off)."
+          [ "$(dbstate)" = "$before" ] || fail "database recréée ou redémarrée par le rejeu de l'init."
+          [ "$(privileges)" = INSERT,SELECT ] || fail "droits de board sur taskora.attachment après rejeu : « $(privileges) », attendu INSERT,SELECT."
+          echo "board : SELECT et INSERT sur taskora.attachment ; init rejouée sans recréer la base."
 
       # État initial de `verify` (§B8 point 7) : « check » exige --board.verify.baseline-file. Le
       # dossier est lié dans chaque conteneur jetable (utilisateur non root 10001 de l'image, d'où
@@ -182,34 +227,39 @@ jobs:
 
       # Lot N2 (workorder T2 §6.2) : commutation SANS recréation de web — écriture du fichier
       # d'amonts persistant, nginx -t, nginx -s reload (taskora-upstream). Contrôles : amonts effectifs
-      # de T1, T2 et T3 lus dans le fichier (taskora-upstream show), web non recréé ni redémarré (même
+      # de T1 à T4 lus dans le fichier (taskora-upstream show), web non recréé ni redémarré (même
       # Id et StartedAt), puis, si demandé, redémarrage de web et mêmes amonts après coup (garde contre
       # le retour silencieux à l'ancien amont, l'environnement de web valant toujours api:80). Après
       # chaque commutation (et à l'état initial), sonde du marqueur X-Taskora-Backend par web, sans
       # écriture de données de tableau : T1 GET /api/boards, T2 GET /api/cards/999999, T3 DELETE
-      # /api/labels/abc (E12 : 404 avant toute lecture sur board ; Symfony ne trouve rien), voisine
-      # T4 GET /api/cards/999999/comments et GET /api/notifications, jamais marquées. board-service
+      # /api/labels/abc, T4 DELETE /api/comments/abc (E12 : 404 avant toute lecture sur board ; Symfony
+      # ne trouve rien), GET /api/cards/999999/attachments et GET /api/notifications, toujours Symfony,
+      # jamais marquées. L'expression T4 capture toutes les méthodes (§B10 point 1). board-service
       # ne marque pas ses 401 : compte de sonde éphémère @exemple.test (identity), jeton masqué et
-      # jamais écrit. RoutingCompatTest et ClaimFixedAddressCompatTest contrôlent ensuite le détail.
+      # jamais écrit. RoutingCompatTest, T4RoutingCompatTest et ClaimFixedAddressCompatTest
+      # contrôlent ensuite le détail.
       - name: Préparer la commutation de web (rechargement nginx) et les passes de routage
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
           cat > "$RUNNER_TEMP/web-switch.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : web-switch.sh <amont T1> <amont T2> <amont T3>          commutation par rechargement
-          #         web-switch.sh restart <amont T1> <amont T2> <amont T3>  redémarrage, mêmes amonts attendus
-          #         web-switch.sh check <amont T1> <amont T2> <amont T3>    aucun changement, contrôles seuls
-          # Amonts admis : api:80 ou board:8080. Les combinaisons contraires à la règle LIFO sont refusées.
+          # usage : web-switch.sh <T1> <T2> <T3> <T4>          commutation par rechargement
+          #         web-switch.sh restart <T1> <T2> <T3> <T4>  redémarrage, mêmes amonts attendus
+          #         web-switch.sh check <T1> <T2> <T3> <T4>    aucun changement, contrôles seuls
+          # Amonts admis : api:80 ou board:8080. Les combinaisons contraires à la règle LIFO sont refusées
+          # (T3 ou T4 sur board avec T2 sur Symfony, T2 sur board avec T1 sur Symfony) ; « T1, T2, T4
+          # sur board, T3 sur Symfony » est admise (T4 ne dépend que de T2, workorder T4 §1).
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           mode=switch
           case "$1" in restart | check) mode="$1"; shift ;; esac
-          [ "$#" -eq 3 ] || fail "web-switch.sh : trois amonts attendus (T1, T2, T3)"
+          [ "$#" -eq 4 ] || fail "web-switch.sh : quatre amonts attendus (T1, T2, T3, T4)"
           for u in "$@"; do
             [ "$u" = api:80 ] || [ "$u" = board:8080 ] || fail "web-switch.sh : amont inconnu « $u »"
           done
-          if { [ "$3" = board:8080 ] && [ "$2" = api:80 ]; } || { [ "$2" = board:8080 ] && [ "$1" = api:80 ]; }; then
-            fail "web-switch.sh : T1 $1, T2 $2, T3 $3 contraire à la règle LIFO (jamais jouée)"
+          if { [ "$3" = board:8080 ] && [ "$2" = api:80 ]; } || { [ "$4" = board:8080 ] && [ "$2" = api:80 ]; } \
+            || { [ "$2" = board:8080 ] && [ "$1" = api:80 ]; }; then
+            fail "web-switch.sh : T1 $1, T2 $2, T3 $3, T4 $4 contraire à la règle LIFO (jamais jouée)"
           fi
           base=http://127.0.0.1:8080
           ready() {
@@ -221,7 +271,7 @@ jobs:
             done
           }
           effective() {
-            $COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[123]_UPSTREAM=' | tr '\n' ' '
+            $COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[1234]_UPSTREAM=' | tr '\n' ' '
           }
           name() { if [ "$1" = board:8080 ]; then echo board; else echo symfony; fi; }
           markers() {
@@ -242,10 +292,11 @@ jobs:
             probe GET /api/boards "$(name "$1")"
             probe GET /api/cards/999999 "$(name "$2")"
             probe DELETE /api/labels/abc "$(name "$3")"
-            probe GET /api/cards/999999/comments symfony
+            probe DELETE /api/comments/abc "$(name "$4")"
+            probe GET /api/cards/999999/attachments symfony
             probe GET /api/notifications symfony
           }
-          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 BOARD_T3_UPSTREAM=$3 "
+          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 BOARD_T3_UPSTREAM=$3 BOARD_T4_UPSTREAM=$4 "
           web="$($COMPOSE ps -q web)"
           case "$mode" in
             check)
@@ -262,29 +313,30 @@ jobs:
             switch)
               state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
               before="$(state)"
-              $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$1" "BOARD_T2_UPSTREAM=$2" "BOARD_T3_UPSTREAM=$3"
+              $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$1" "BOARD_T2_UPSTREAM=$2" "BOARD_T3_UPSTREAM=$3" "BOARD_T4_UPSTREAM=$4"
               [ "$(effective)" = "$want" ] || fail "amonts effectifs « $(effective) », attendu « $want »"
               [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(state)" = "$before" ] \
                 || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
               ready commutation
               ;;
           esac
-          markers "$1" "$2" "$3"
-          echo "web ($mode) : T1 → $1, T2 → $2, T3 → $3."
+          markers "$1" "$2" "$3" "$4"
+          echo "web ($mode) : T1 → $1, T2 → $2, T3 → $3, T4 → $4."
           SCRIPT
 
-          # Passes 2 à 5 : RoutingCompatTest et ClaimFixedAddressCompatTest, T2 et T3 activées ;
-          # garde : RoutingCompatTest présent, au moins un test, aucun ignoré (méthodes T2 et T3
-          # jouées : elles exigent -Dcompat.t2.enabled et -Dcompat.t3.enabled).
+          # Passes 2 à 7 : RoutingCompatTest, T4RoutingCompatTest (voisines T4 et identifiants non
+          # numériques, revue T4 §3.1) et ClaimFixedAddressCompatTest, T2, T3 et T4 activées ;
+          # garde : RoutingCompatTest et T4RoutingCompatTest présents, au moins un test, aucun ignoré
+          # (méthodes T2, T3 et T4 jouées : -Dcompat.t2.enabled, -Dcompat.t3.enabled, -Dcompat.t4.enabled).
           cat > "$RUNNER_TEMP/compat-pass.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : compat-pass.sh <suffixe du rapport> <T1 api|board> <T2 api|board> <T3 api|board>
+          # usage : compat-pass.sh <suffixe du rapport> <T1 api|board> <T2 api|board> <T3 api|board> <T4 api|board>
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
-          [ "$#" -eq 4 ] || fail "compat-pass.sh : suffixe et trois amonts attendus"
+          [ "$#" -eq 5 ] || fail "compat-pass.sh : suffixe et quatre amonts attendus"
           cd "$GITHUB_WORKSPACE/services"
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
-            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest "-Dsurefire.reportNameSuffix=$1" \
+            -Dtest=RoutingCompatTest,T4RoutingCompatTest,ClaimFixedAddressCompatTest "-Dsurefire.reportNameSuffix=$1" \
             -Dcompat.symfony.url=http://127.0.0.1:8081 \
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
@@ -292,13 +344,17 @@ jobs:
             "-Dcompat.board.t1=$2" \
             "-Dcompat.board.t2=$3" \
             "-Dcompat.board.t3=$4" \
+            "-Dcompat.board.t4=$5" \
             -Dcompat.t2.enabled=true \
-            -Dcompat.t3.enabled=true
-          report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-$1.xml"
-          head="$(grep -m1 '<testsuite ' "$report")" || fail "rapport de routage absent ($1)"
-          grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || fail "RoutingCompatTest ($1) : aucun test exécuté"
-          grep -q ' skipped="0"' <<<"$head" || fail "RoutingCompatTest ($1) : tests ignorés (routes T2 ou T3 non jouées)"
-          echo "Passe $1 : T1 $2, T2 $3, T3 $4 ; routage et claim joués."
+            -Dcompat.t3.enabled=true \
+            -Dcompat.t4.enabled=true
+          for class in RoutingCompatTest T4RoutingCompatTest; do
+            report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.$class-$1.xml"
+            head="$(grep -m1 '<testsuite ' "$report")" || fail "$class : rapport de routage absent ($1)"
+            grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || fail "$class ($1) : aucun test exécuté"
+            grep -q ' skipped="0"' <<<"$head" || fail "$class ($1) : tests ignorés (routes T2, T3 ou T4 non jouées)"
+          done
+          echo "Passe $1 : T1 $2, T2 $3, T3 $4, T4 $5 ; routage et claim joués."
           SCRIPT
 
           cat > "$RUNNER_TEMP/identity-unchanged.sh" <<'SCRIPT'
@@ -312,13 +368,15 @@ jobs:
           SCRIPT
 
       # État initial (aucune commutation) : amonts du fichier et marqueur, tout sur Symfony.
-      - name: Amonts initiaux et marqueur (T1, T2, T3 → Symfony)
+      - name: Amonts initiaux et marqueur (T1, T2, T3, T4 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/web-switch.sh" check api:80 api:80 api:80
+        run: bash "$RUNNER_TEMP/web-switch.sh" check api:80 api:80 api:80 api:80
 
-      # Passe 1 : T1, T2 et T3 servies par Symfony — miroir, accès, écritures et claim croisés,
-      # adresse fixe du claim, routage « aucune route vers board ».
-      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1, T2 et T3 → Symfony)
+      # Passe 1 : T1 à T4 servies par Symfony — miroir, accès, écritures et claim croisés, relecture
+      # après retour arrière, nettoyage des commentaires, adresse fixe du claim, routage « aucune
+      # route vers board ». Le miroir T4 poste directement à board-service (8083), quel que soit le
+      # routage : d'où le droit INSERT sur attachment accordé avant cette passe (§B10 point 2).
+      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 à T4 → Symfony)
         working-directory: services
         run: >-
           ./mvnw -B -ntp -pl board-service verify -Pcompat
@@ -329,27 +387,32 @@ jobs:
           -Dcompat.board.t1=api
           -Dcompat.board.t2=api
           -Dcompat.board.t3=api
+          -Dcompat.board.t4=api
           -Dcompat.t2.enabled=true
           -Dcompat.t3.enabled=true
+          -Dcompat.t4.enabled=true
           "-Dcompat.board.verify.command=$BOARD_VERIFY_CHECK"
 
-      # Garde (§B8 points 6 et 7, §B9 point 3) : sans -Dcompat.t2.enabled / -Dcompat.t3.enabled, les
-      # classes compat de T2 et T3 sont ignorées SANS échec. Chaque classe désignée doit figurer dans
-      # le rapport avec au moins un test exécuté et aucun ignoré ; aucun test ignoré au total.
-      - name: Garde, tests T2 et T3 réellement exécutés (passe 1)
+      # Garde (§B8 points 6 et 7, §B9 point 3, §B10 point 4) : sans -Dcompat.t2/t3/t4.enabled, les
+      # classes compat de T2, T3 et T4 sont ignorées SANS échec. Chaque classe désignée
+      # (COMPAT_REQUIRED_T2_T3 et COMPAT_REQUIRED_T4, env du job) doit figurer dans le rapport avec au
+      # moins un test exécuté et aucun ignoré ; aucun test ignoré au total.
+      - name: Garde, tests T2, T3 et T4 réellement exécutés (passe 1)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: services/board-service/target
         run: |
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           attr() { grep -m1 '<testsuite ' "$1" | grep -oE " $2=\"[0-9]+\"" | grep -oE '[0-9]+'; }
-          for class in T2MirrorCompatibilityTest T3MirrorCompatibilityTest T3RollbackReadCompatTest CustomValueCompatTest; do
+          [ -n "${COMPAT_REQUIRED_T2_T3// /}" ] || fail "COMPAT_REQUIRED_T2_T3 vide : garde désactivée."
+          [ -n "${COMPAT_REQUIRED_T4// /}" ] || fail "COMPAT_REQUIRED_T4 vide : garde désactivée."
+          for class in $COMPAT_REQUIRED_T2_T3 $COMPAT_REQUIRED_T4; do
             report="surefire-reports/TEST-com.taskora.board.compat.$class.xml"
             [ -f "$report" ] || fail "$class absent du rapport Surefire de la passe 1."
             tests="$(attr "$report" tests)" || fail "$class : rapport sans attribut tests."
             skipped="$(attr "$report" skipped)" || fail "$class : rapport sans attribut skipped."
             [ "$tests" -gt 0 ] || fail "$class : aucun test exécuté."
-            [ "$skipped" -eq 0 ] || fail "$class : $skipped test(s) ignoré(s) (-Dcompat.t2.enabled ou -Dcompat.t3.enabled manquant ?)."
+            [ "$skipped" -eq 0 ] || fail "$class : $skipped test(s) ignoré(s) (-Dcompat.t2/t3/t4.enabled manquant ?)."
             echo "$class : $tests tests, 0 ignoré."
           done
           shopt -s nullglob
@@ -359,57 +422,80 @@ jobs:
             skipped=$((skipped + $(attr "$f" skipped)))
           done
           echo "Passe 1 : $total tests, $skipped ignorés."
-          [ "$skipped" -eq 0 ] || fail "Passe 1 : $skipped test(s) du miroir ignoré(s) (-Dcompat.t2.enabled ou -Dcompat.t3.enabled manquant ?)."
+          [ "$skipped" -eq 0 ] || fail "Passe 1 : $skipped test(s) du miroir ignoré(s) (-Dcompat.t2/t3/t4.enabled manquant ?)."
 
-      # Passe 2 : bascule de T1, T2 et T3 vers board-service par rechargement de nginx (lot N2), comme
-      # en exploitation (board-migration.md §5.2) : web n'est ni recréé ni redémarré par la
-      # commutation. Puis redémarrage de web (garde : mêmes amonts après coup), routage et adresse
-      # fixe du claim par le marqueur. Exécutée même si la passe 1 échoue.
-      - name: Routage et claim, T1, T2 et T3 → board-service
+      # Passe 2 : bascule de T1 à T4 vers board-service par rechargement de nginx (lot N2), comme en
+      # exploitation (board-migration.md §5.2) : web n'est ni recréé ni redémarré par la commutation.
+      # Puis redémarrage de web (garde : mêmes amonts après coup), routage et adresse fixe du claim
+      # par le marqueur. Exécutée même si la passe 1 échoue.
+      - name: Routage et claim, T1 à T4 → board-service
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080
-          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3-board board board board
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 board:8080
+          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board board board board board
           # Garde N2 (workorder T2 §6.2 point 2) : redémarrage de web, puis même contrôle par le marqueur.
-          bash "$RUNNER_TEMP/web-switch.sh" restart board:8080 board:8080 board:8080
-          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3-board-redemarrage board board board
+          bash "$RUNNER_TEMP/web-switch.sh" restart board:8080 board:8080 board:8080 board:8080
+          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board-redemarrage board board board board
 
       - name: identity inchangé après la passe 2
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash "$RUNNER_TEMP/identity-unchanged.sh" 2
 
-      # Passe 3 : retour arrière de T3 SEULE (T1 et T2 restent sur board-service), rechargement de nginx.
-      - name: Routage et claim, retour de T3 seule → Symfony
+      # Passe 3 : retour arrière de T4 SEULE (T1, T2 et T3 restent sur board-service).
+      - name: Routage et claim, retour de T4 seule → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t3-retour-api board board api
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t4-retour-api board board board api
 
       - name: identity inchangé après la passe 3
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash "$RUNNER_TEMP/identity-unchanged.sh" 3
 
-      # Passe 4 : retour arrière de T2 (T3 déjà revenue : ordre LIFO), T1 reste sur board-service.
-      - name: Routage et claim, retour de T2 → Symfony
+      # Passe 4 : T1, T2 et T4 sur board-service, T3 sur Symfony (configuration autorisée, workorder T4
+      # §1 : T4 ne dépend que de T2). Seule configuration hors ordre LIFO jouée.
+      - name: Routage et claim, T1, T2 et T4 → board-service, T3 → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 api:80 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t2-retour-api board api api
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 board:8080
+          bash "$RUNNER_TEMP/compat-pass.sh" t3-api-t4-board board board api board
 
       - name: identity inchangé après la passe 4
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash "$RUNNER_TEMP/identity-unchanged.sh" 4
 
-      # Passe 5 : retour arrière de T1 vers Symfony (T3 puis T2 déjà revenues : ordre LIFO).
-      - name: Routage et claim, retour de T1 → Symfony
+      # Passe 5 : retour arrière de T4 (T3 déjà sur Symfony) ; T1 et T2 restent sur board-service.
+      - name: Routage et claim, retour de T4 puis de T3 → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" api:80 api:80 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t1-retour-api api api api
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t3t4-retour-api board board api api
 
       - name: identity inchangé après la passe 5
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash "$RUNNER_TEMP/identity-unchanged.sh" 5
+
+      # Passe 6 : retour arrière de T2 (T4 et T3 déjà revenues : ordre LIFO), T1 reste sur board-service.
+      - name: Routage et claim, retour de T2 → Symfony
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 api:80 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t2-retour-api board api api api
+
+      - name: identity inchangé après la passe 6
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 6
+
+      # Passe 7 : retour arrière de T1 vers Symfony (T4, T3 puis T2 déjà revenues : ordre LIFO).
+      - name: Routage et claim, retour de T1 → Symfony
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/web-switch.sh" api:80 api:80 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t1-retour-api api api api api
+
+      - name: identity inchangé après la passe 7
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 7
 
       - name: Rapports de tests
         if: always()
@@ -423,8 +509,9 @@ jobs:
             services/board-service/target/failsafe-reports/
 
       # Contrôle de fuite des journaux (§B3.7), toujours exécuté et bloquant, identity et écoute 8088
-      # de web compris (§B7) : secrets éphémères, jeton JWT, e-mail ou donnée T3 (t3-secret-, §B9)
-      # dans une ligne INFO de board.
+      # de web compris (§B7) : secrets éphémères, jeton JWT, e-mail, donnée T3 (t3-secret-, §B9), donnée
+      # T4 (t4-secret-) ou clé de stockage (uploads/, §B10) dans une ligne INFO de board ; clé de
+      # stockage dans les lignes d'api relatives à /internal/storage/inspect.
       # Journaux (identity compris) publiés seulement s'ils sont propres et que le job a échoué.
       - name: Contrôle de fuite des journaux compose
         id: logs
@@ -445,6 +532,18 @@ jobs:
           # T3 (marqueurs t3-secret-…) jamais dans une ligne INFO de board.
           if $COMPOSE logs --no-color board 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' | grep -qF 't3-secret-'; then
             leak="$leak donnée-T3-en-INFO(board)"
+          fi
+          # §B10 point 3 : contenu de commentaire ou nom de fichier des tests T4 (t4-secret-…) et clé de
+          # stockage (uploads/) jamais dans une ligne INFO de board ; aucune clé ni donnée T4 dans les
+          # lignes d'api qui concernent /internal/storage/inspect (SC-COMMENT-023, tous niveaux).
+          if $COMPOSE logs --no-color board 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' | grep -qF 't4-secret-'; then
+            leak="$leak donnée-T4-en-INFO(board)"
+          fi
+          if $COMPOSE logs --no-color board 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' | grep -qF 'uploads/'; then
+            leak="$leak clé-de-stockage-en-INFO(board)"
+          fi
+          if $COMPOSE logs --no-color api 2>/dev/null | grep -F '/internal/storage/inspect' | grep -qE 'uploads/|t4-secret-'; then
+            leak="$leak clé-de-stockage(api,/internal/storage/inspect)"
           fi
           if [ -n "$leak" ]; then
             rm -f "$log"

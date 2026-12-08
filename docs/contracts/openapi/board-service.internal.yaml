@@ -212,3 +212,33 @@ components:
           properties:
             type: { const: BoardRestored }
       unevaluatedProperties: false
+    CommentPosted:
+      description: |
+        T4 (spec §4.4, B-ADR-16) : un commentaire a été posté par board-service. Écrit en `HELD` dans la transaction du
+        commentaire. Ni contenu, ni nom de fichier, ni clé de stockage (données des utilisateurs : relues à la source par
+        le futur consommateur).
+      allOf:
+        - $ref: '#/components/schemas/BoardEventEnvelope'
+        - type: object
+          required: [type, cardId, commentId, attachmentIds]
+          properties:
+            type: { const: CommentPosted }
+            cardId: { type: integer, minimum: 1 }
+            commentId: { type: integer, minimum: 1 }
+            attachmentIds: { type: array, maxItems: 50, items: { type: integer, minimum: 1 }, description: pièces jointes créées par le commentaire, ordre de création }
+      unevaluatedProperties: false
+    MemberMentioned:
+      description: |
+        T4 (spec §4.4, B-ADR-16) : membres du tableau mentionnés dans un commentaire (puce `data-id` ou texte `@Nom`),
+        auteur exclu, sans doublon, id croissant. Écrit en `HELD` dans la transaction du commentaire, **seulement** si la
+        liste n'est pas vide.
+      allOf:
+        - $ref: '#/components/schemas/BoardEventEnvelope'
+        - type: object
+          required: [type, cardId, commentId, mentionedUserIds]
+          properties:
+            type: { const: MemberMentioned }
+            cardId: { type: integer, minimum: 1 }
+            commentId: { type: integer, minimum: 1 }
+            mentionedUserIds: { type: array, minItems: 1, items: { type: integer, minimum: 1 } }
+      unevaluatedProperties: false

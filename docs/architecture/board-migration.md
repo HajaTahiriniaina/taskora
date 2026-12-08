@@ -229,6 +229,7 @@ Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7
      - empreinte du secret d'identity = celle de `INTERNAL_SECRET_IDENTITY_TO_BOARD` ;
      - `Id` et `StartedAt` d'identity relevés.
    - T5 : `TRASH_PURGE_ENABLED=off` côté Symfony et `BOARD_PURGE_ENABLED=on` côté board-service, **dans la même opération**.
+   - T4 (B-ADR-16, porte P5-T4) : **avant** la commutation, `BOARD_GRANT_COMMENT_FILES=on` appliqué par le rejeu de l'init SQL (comme `db-init`, sans recréer la base), puis contrôle `information_schema.TABLE_PRIVILEGES` : `INSERT` sur `taskora.attachment` pour `board` (sans aucun autre droit nouveau). Sans ce droit, tout commentaire avec un fichier nouveau répond 503 (SC-COMMENT-022). Prérequis supplémentaire : image `api` contenant `/internal/storage/inspect` déployée (P3-T4).
    - Coupure tolérée : seuil du §5.2 (A7 : ≤ 2,0 s sans réponse, 0 × 5xx, tant que le lot N2 n'est pas déployé ; ensuite, la cible figée par Paul avant RB0).
 4. **T0+1** : contrôles à chaud : parcours de la tranche avec un compte de recette, requêtes marquées (routage), `--board.verify=check`.
 5. **T0+5 → T+48 h** : surveillance (§9).
@@ -244,7 +245,7 @@ Prérequis : critères du §11.1 de la spec, dont la répétition RB0–RB9 (§7
 | T1 | Rien côté identity : le claim revient vers Symfony avec `BOARD_T1_UPSTREAM=api:80` (même commande, §5.3) ; identity n'est pas redémarré, mêmes `Id` et `StartedAt`. Effet visible : aucun (U8-a aligne déjà Symfony sur les 404). Les jetons restent valides des deux côtés |
 | T2 | Les positions restent contiguës (board-service ne laisse jamais d'état intermédiaire) ; Symfony reprend sans verrou (risque d'avant la migration). Échéances : Symfony réaffiche avec son décalage actuel (E31, rien de pire qu'avant) |
 | T3 | Valeurs JSON écrites en encodage PHP (R5) : relues à l'identique (fiche, tableau, historique, filtres `cf[...]` et `q`). Symfony reprend ses règles : positions de checklist et de champs par **comptage** (doublons possibles après une suppression, E25 : ordre `position, id` stable, constat consigné), historique `field_*` même sans changement (E26), dates et URL selon PHP. Aucune outbox à vider (T3 n'en produit pas) |
-| T4 | Pièces jointes créées par board-service identiques à celles de Symfony (mêmes colonnes) |
+| T4 | Pièces jointes créées par board-service identiques à celles de Symfony (mêmes colonnes) ; messages `card_comment` en attente livrés (`PENDING = 0`) ; droit `INSERT` sur `attachment` **conservé** (D-T4-4, défaut a : sans effet, Symfony écrit avec son propre compte) |
 | T5 | Purge Symfony réactivée et purge board-service désactivée dans la même opération (SC-TRASH-012) ; messages `StorageKeysReleased` en attente livrés à Symfony |
 
 ## 7. Répétition en recette (RB0–RB9, critère de sortie de chaque tranche)

@@ -15,12 +15,12 @@ import {
   createCard,
   expectError,
   expectNoMarker,
+  expectNotificationsExactly,
   expectT2Upstream,
   filePayload,
   getCard,
   gotoCard,
   listCards,
-  notificationsAfterSentinel,
   openCardByUrl,
   patchCard,
   pngFile,
@@ -73,9 +73,15 @@ test.describe('Échéance des cartes', () => {
         message: `${alice.name} a fixé l'échéance de « Livraison » au 01/12/2026`,
         type: 'card_due',
       };
-      const dueNotices = async () =>
-        (await notificationsAfterSentinel(request, alice, bob, board.id, lists[1].id)).filter(
-          (n) => n.type === 'card_due',
+      const dueNotices = (count: number, label: string) =>
+        expectNotificationsExactly(
+          request,
+          { actor: alice, listId: lists[1].id },
+          bob,
+          board.id,
+          'card_due',
+          Array<string>(count).fill(dueNotice.message),
+          label,
         );
 
       await openCardByUrl(page, alice, board.id, card.id);
@@ -94,7 +100,7 @@ test.describe('Échéance des cartes', () => {
       await expect(dueInput(page)).toHaveValue('');
       await expect(cardModal(page)).toContainText('a retiré la date limite');
       expect(await activitiesOfType(request, alice, card.id, 'due_removed')).toHaveLength(1);
-      expect(await dueNotices(), 'retirer ne notifie pas').toEqual([dueNotice]);
+      await dueNotices(1, 'retirer ne notifie pas');
 
       // La même date envoyée deux fois de suite.
       const due = { dueDate: '2026-12-01T16:00:00.000Z' };
@@ -109,7 +115,7 @@ test.describe('Échéance des cartes', () => {
       expect(await activitiesOfType(request, alice, card.id, 'due_set')).toHaveLength(
         expected.activities,
       );
-      expect(await dueNotices()).toHaveLength(expected.notices);
+      await dueNotices(expected.notices, 'même date renvoyée deux fois');
     },
   );
 

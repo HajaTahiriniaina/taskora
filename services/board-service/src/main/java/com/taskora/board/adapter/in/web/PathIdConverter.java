@@ -4,6 +4,7 @@ import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.ChecklistItemId;
+import com.taskora.board.domain.model.CommentId;
 import com.taskora.board.domain.model.CustomFieldId;
 import com.taskora.board.domain.model.LabelId;
 import com.taskora.board.domain.model.ListId;
@@ -97,5 +98,16 @@ public final class PathIdConverter {
    */
   public static ChecklistItemId checklistItem(String segment) {
     return new ChecklistItemId(parse(segment));
+  }
+
+  /**
+   * Identifiant de commentaire d'un segment de chemin (E12, T4).
+   *
+   * @param segment segment brut
+   * @return commentaire
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException segment refusé
+   */
+  public static CommentId comment(String segment) {
+    return new CommentId(parse(segment));
   }
 }

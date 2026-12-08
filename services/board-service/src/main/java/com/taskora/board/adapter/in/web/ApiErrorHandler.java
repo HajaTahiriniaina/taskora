@@ -7,6 +7,7 @@ import com.taskora.board.domain.exception.ConflictException;
 import com.taskora.board.domain.exception.ForbiddenException;
 import com.taskora.board.domain.exception.NotInTrashException;
 import com.taskora.board.domain.exception.ResourceNotFoundException;
+import com.taskora.board.domain.exception.StorageUnavailableException;
 import com.taskora.board.domain.exception.TokenRejectedException;
 import com.taskora.board.domain.exception.ValidationException;
 import java.util.LinkedHashMap;
@@ -52,6 +53,12 @@ public class ApiErrorHandler {
   @ExceptionHandler(ValidationException.class)
   public ResponseEntity<Map<String, String>> validation(ValidationException e) {
     return error(HttpStatus.BAD_REQUEST, message(e));
+  }
+
+  /** U10 / B-ADR-6 (T4) : inspection du stockage impossible ou droit 1142 absent. */
+  @ExceptionHandler(StorageUnavailableException.class)
+  public ResponseEntity<Map<String, String>> storageUnavailable(StorageUnavailableException e) {
+    return error(HttpStatus.SERVICE_UNAVAILABLE, message(e));
   }
 
   @ExceptionHandler(ConflictException.class)

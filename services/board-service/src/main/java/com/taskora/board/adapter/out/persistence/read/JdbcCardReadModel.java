@@ -1,5 +1,6 @@
 package com.taskora.board.adapter.out.persistence.read;
 
+import com.taskora.board.adapter.out.persistence.AttachmentRows;
 import com.taskora.board.adapter.out.persistence.LegacyClock;
 import com.taskora.board.adapter.out.persistence.SqlRows;
 import com.taskora.board.application.port.in.ActorView;
@@ -21,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -55,9 +55,6 @@ public class JdbcCardReadModel implements CardReadModelPort {
 
   private static final String USER_COLUMNS =
       "u.id AS uid, u.name AS uname, u.email AS uemail, u.avatar_color AS ucolor";
-
-  /** {@code Attachment::isImage} : {@code preg_match('/\.(png|jpg|gif|webp)$/')}. */
-  private static final Pattern IMAGE_KEY = Pattern.compile("\\.(png|jpg|gif|webp)\\n?\\z");
 
   private final JdbcClient jdbc;
   private final LegacyClock clock;
@@ -307,16 +304,15 @@ public class JdbcCardReadModel implements CardReadModelPort {
     boolean sizeNull = rs.wasNull();
     int commentId = rs.getInt("comment_id");
     boolean commentNull = rs.wasNull();
-    String ext = extension(name);
     return new AttachmentView(
         rs.getInt("id"),
         name,
         "/uploads/" + key,
         rs.getString("mime_type"),
         sizeNull ? null : size,
-        IMAGE_KEY.matcher(key).find(),
+        AttachmentRows.isImageKey(key),
         thumb == null || thumb.isEmpty() || "0".equals(thumb) ? null : "/uploads/" + thumb,
-        ext.isEmpty() || "0".equals(ext) ? extension(key) : ext,
+        AttachmentRows.ext(name, key),
         commentNull ? null : commentId,
         optionalUser(rs),
         clock.fromWall(SqlRows.wall(rs, "created_at")));
@@ -336,25 +332,6 @@ public class JdbcCardReadModel implements CardReadModelPort {
   private static @Nullable UserView optionalUser(ResultSet rs) throws SQLException {
     rs.getInt("uid");
     return rs.wasNull() ? null : user(rs);
-  }
-
-  /**
-   * {@code strtolower(pathinfo($name, PATHINFO_EXTENSION))} : texte après le dernier point du nom
-   * de base, minuscules ASCII seulement (PHP 8).
-   */
-  static String extension(String name) {
-    int slash = name.lastIndexOf('/');
-    String base = name.substring(slash + 1);
-    int dot = base.lastIndexOf('.');
-    if (dot < 0) {
-      return "";
-    }
-    StringBuilder out = new StringBuilder(base.length() - dot - 1);
-    for (int i = dot + 1; i < base.length(); i++) {
-      char c = base.charAt(i);
-      out.append(c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c);
-    }
-    return out.toString();
   }
 
   /**
