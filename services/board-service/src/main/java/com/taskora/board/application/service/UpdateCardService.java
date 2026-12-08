@@ -110,8 +110,9 @@ public class UpdateCardService implements UpdateCardUseCase {
     Set<Integer> thumbnailRequested = new HashSet<>();
     for (int pass = 1; ; pass++) {
       boolean force = pass == MAX_PASSES;
-      // 1452 rejouable (B-ADR-15 point 4) : étiquette supprimée par Symfony entre la lecture et
-      // l'insertion dans card_label ; au rejeu, l'étiquette disparue est ignorée.
+      // 1452 rejouable sur la seule clé card_label.label_id (B-ADR-15 point 4) : étiquette
+      // supprimée par Symfony entre la lecture et l'insertion dans card_label ; au rejeu,
+      // l'étiquette disparue est ignorée. Toute autre 1452 est définitive.
       Pass result =
           unitOfWork.inTransaction(
               Set.of(ExtraRetry.FOREIGN_KEY),
