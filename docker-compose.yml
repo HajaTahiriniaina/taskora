@@ -128,7 +128,7 @@ services:
       BOARD_T4_UPSTREAM: ${BOARD_T4_UPSTREAM:-api:80}
       BOARD_T5_UPSTREAM: ${BOARD_T5_UPSTREAM:-api:80}
       # Amonts des tranches d'attachment-service (attachment-migration.md §7) : api:80 ou attachment:8080.
-      # T1 à T3 sur l'écoute 80, T4 sur l'écoute interne 8088 (port de stockage de board). Un fichier
+      # T1 à T3 sur l'écoute 80 ; T4 (port de stockage de board, écoute 8088) utilisé à partir de T4. Un fichier
       # persistant antérieur (sans ces clés) est complété à api:80 au démarrage (taskora-upstream).
       ATTACHMENT_T1_UPSTREAM: ${ATTACHMENT_T1_UPSTREAM:-api:80}
       ATTACHMENT_T2_UPSTREAM: ${ATTACHMENT_T2_UPSTREAM:-api:80}
