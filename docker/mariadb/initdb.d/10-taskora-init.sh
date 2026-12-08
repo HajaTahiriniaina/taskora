@@ -7,22 +7,29 @@
 #     docs/architecture/board-migration.md §3 (DML sur les tables du tableau, jamais de DDL
 #     sur taskora, SELECT par colonne sur taskora.user sans password) — seulement si
 #     BOARD_DB_PASSWORD est défini (profil board) ;
+#   * schéma `attachment` + compte `attachment` avec EXACTEMENT les droits de
+#     docs/architecture/attachment-migration.md §4.4 (DML sur taskora.attachment sauf UPDATE limité à
+#     name, thumb_key, preview_key ; INSERT par colonne sur activity ; SELECT par colonne sur card,
+#     board_list, board, board_member, user ; jamais de DDL sur taskora) — seulement si
+#     ATTACHMENT_DB_PASSWORD est défini (profil attachment) ;
 #   * base `<DB_NAME>_test` pour PHPUnit (doctrine.yaml when@test ajoute « _test »)
 #     et droits du compte applicatif dessus.
 #
 # Trois façons de l'exécuter (même script, ré-exécutable sans effet de bord) :
 #   1. volume vide : automatiquement par /docker-entrypoint-initdb.d (socket local) ;
 #   2. volume existant : docker compose exec database /docker-entrypoint-initdb.d/10-taskora-init.sh
-#   3. service `db-init` (profils identity et board) : client MariaDB en TCP (DB_HOST=database),
+#   3. service `db-init` (profils identity, board et attachment) : client MariaDB en TCP (DB_HOST=database),
 #      après les migrations Symfony, pour accorder les droits sur les tables de taskora.
 #   (4. tests d'intégration de board-service : copié dans /docker-entrypoint-initdb.d/ d'un
-#      conteneur Testcontainers APRÈS le schéma taskora généré, voir docs/ci/requests/backend.md §B6.)
+#      conteneur Testcontainers APRÈS le schéma taskora généré, voir docs/ci/requests/backend.md §B6 ;
+#      de même pour attachment-service, AttachmentDbPrivilegesIT, voir §AT4.)
 #
 # Entrées (variables d'environnement, jamais affichées) :
 #   MARIADB_ROOT_PASSWORD, MARIADB_DATABASE (défaut taskora), MARIADB_USER (défaut taskora),
 #   IDENTITY_DB_PASSWORD (obligatoire), DB_HOST (facultatif : TCP au lieu du socket),
 #   BOARD_DB_PASSWORD (facultatif : vide = compte board non créé ni modifié),
-#   BOARD_GRANT_COMMENT_FILES (on | off, défaut off : INSERT sur taskora.attachment, T4 seulement).
+#   BOARD_GRANT_COMMENT_FILES (on | off, défaut off : INSERT sur taskora.attachment, T4 seulement),
+#   ATTACHMENT_DB_PASSWORD (facultatif : vide = schéma et compte attachment ni créés ni modifiés).
 set -eu
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}"
@@ -85,6 +92,38 @@ done
 has_board_tables=$(echo "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${APP_DB}' AND TABLE_NAME IN (${board_tables_in});" \
   | sql "$@" --batch --skip-column-names)
 
+# attachment-migration.md §4.4 : les droits sur taskora ne sont émis que si les 7 tables ET toutes les
+# colonnes visées existent. Un GRANT par colonne sur une colonne absente (1054) arrêterait la session
+# SQL après le REVOKE : on contrôle donc avant d'émettre (sinon « OK partiel »).
+ATTACHMENT_TABLES="attachment activity card board_list board board_member user"
+ATTACHMENT_COLUMNS="attachment.name attachment.thumb_key attachment.preview_key
+activity.card_id activity.actor_id activity.type activity.data activity.created_at
+card.id card.board_id card.list_id card.deleted_at
+board_list.id board_list.board_id board_list.deleted_at
+board.id board.deleted_at
+board_member.board_id board_member.user_id board_member.role
+user.id user.email user.name user.avatar_color"
+attachment_tables_expected=0
+attachment_tables_in=""
+for t in $ATTACHMENT_TABLES; do
+  attachment_tables_expected=$((attachment_tables_expected + 1))
+  attachment_tables_in="${attachment_tables_in:+$attachment_tables_in,}'$t'"
+done
+attachment_columns_expected=0
+attachment_columns_in=""
+for tc in $ATTACHMENT_COLUMNS; do
+  attachment_columns_expected=$((attachment_columns_expected + 1))
+  attachment_columns_in="${attachment_columns_in:+$attachment_columns_in,}('${tc%%.*}','${tc#*.}')"
+done
+has_attachment_tables=$(echo "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${APP_DB}' AND TABLE_NAME IN (${attachment_tables_in});" \
+  | sql "$@" --batch --skip-column-names)
+has_attachment_columns=$(echo "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='${APP_DB}' AND (TABLE_NAME, COLUMN_NAME) IN (${attachment_columns_in});" \
+  | sql "$@" --batch --skip-column-names)
+attachment_taskora_ready=0
+if [ "$has_attachment_tables" = "$attachment_tables_expected" ] && [ "$has_attachment_columns" = "$attachment_columns_expected" ]; then
+  attachment_taskora_ready=1
+fi
+
 {
   cat <<SQL
 CREATE DATABASE IF NOT EXISTS identity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -126,6 +165,29 @@ SQL
       fi
     fi
   fi
+  if [ -n "${ATTACHMENT_DB_PASSWORD:-}" ]; then
+    apw=$(sql_escape "$ATTACHMENT_DB_PASSWORD")
+    # REVOKE retire aussi les droits par colonne : une ré-exécution redonne exactement l'ensemble §4.4.
+    cat <<SQL
+CREATE DATABASE IF NOT EXISTS attachment CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'attachment'@'%' IDENTIFIED BY '${apw}';
+ALTER USER 'attachment'@'%' IDENTIFIED BY '${apw}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'attachment'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON attachment.* TO 'attachment'@'%';
+SQL
+    if [ "$attachment_taskora_ready" = "1" ]; then
+      cat <<SQL
+GRANT SELECT, INSERT, DELETE ON \`${APP_DB}\`.\`attachment\` TO 'attachment'@'%';
+GRANT UPDATE (name, thumb_key, preview_key) ON \`${APP_DB}\`.\`attachment\` TO 'attachment'@'%';
+GRANT INSERT (card_id, actor_id, type, data, created_at) ON \`${APP_DB}\`.\`activity\` TO 'attachment'@'%';
+GRANT SELECT (id, board_id, list_id, deleted_at) ON \`${APP_DB}\`.\`card\` TO 'attachment'@'%';
+GRANT SELECT (id, board_id, deleted_at) ON \`${APP_DB}\`.\`board_list\` TO 'attachment'@'%';
+GRANT SELECT (id, deleted_at) ON \`${APP_DB}\`.\`board\` TO 'attachment'@'%';
+GRANT SELECT (board_id, user_id, role) ON \`${APP_DB}\`.\`board_member\` TO 'attachment'@'%';
+GRANT SELECT (id, email, name, avatar_color) ON \`${APP_DB}\`.\`user\` TO 'attachment'@'%';
+SQL
+    fi
+  fi
   echo "FLUSH PRIVILEGES;"
 } | sql "$@"
 
@@ -145,4 +207,12 @@ elif [ "$has_board_tables" = "$board_tables_expected" ]; then
 else
   echo "taskora-init: OK partiel — tables de ${APP_DB} absentes (migrations Symfony) :"
   echo "taskora-init: droits du compte board sur ${APP_DB} à accorder en relançant ce script (service db-init)."
+fi
+if [ -z "${ATTACHMENT_DB_PASSWORD:-}" ]; then
+  echo "taskora-init: ATTACHMENT_DB_PASSWORD absent : schéma et compte attachment ni créés ni modifiés."
+elif [ "$attachment_taskora_ready" = "1" ]; then
+  echo "taskora-init: OK (schéma attachment, compte attachment, droits sur ${APP_DB} selon attachment-migration.md §4.4)"
+else
+  echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_attachment_tables}/${attachment_tables_expected} tables, ${has_attachment_columns}/${attachment_columns_expected} colonnes) :"
+  echo "taskora-init: droits du compte attachment sur ${APP_DB} à accorder en relançant ce script (service db-init)."
 fi
