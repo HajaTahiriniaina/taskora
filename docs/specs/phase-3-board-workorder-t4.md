@@ -48,6 +48,11 @@ Le **développement** (étapes 0 à 5) commence tout de suite : routes T4 sur `a
 
 État au 08/12/2026 : T1 basculée le 07/12, T2 et T3 **non** basculées. Seul le développement est ouvert.
 
+**État du circuit au 08/12/2026 (Paul)** : étape 0 `3408ed0` (BackAli, B-ADR-16), `e20fa6f` (FrontPierre) ; tests (a) `927ab80`, référence **`616d974`**, PHPUnit `086bf9c`, unitaires front `dfd0139`, e2e `16c6010` ; CI `dc4ad93`, `f09b3b1` (Manuel) ; code `f7692b0` (Symfony), `17c82b8`, `8aad193` (board), `372d562` (front) ; revues `885dd7e` (BackReviewer, acceptée, 1 majeur CI corrigé par `f09b3b1`, 4 mineurs) et `0005407` (FrontReviewer, acceptée, 4 mineurs).
+- **Commits de test autorisés par Paul après la référence** (accord écrit ici, B10 point 10.B) : `0e75abc` — `recipientsBatchedBy500` arithmétiquement faux (1201 = 500 + 500 + 201), `deliveredBodyConforms` contraire à la livraison après commit (TB12), style OpenRewrite, 105 entrées d'oracle générées par PHP pour la couverture de `domain.model` ; `cffdc4d` — `content` comparé par arbre dans le miroir (B-ADR-7 point 4 : Symfony écrit `&#64;`/`&#61;`), voisine `POST /api/cards/comments` capturée par l'expression T2. Aucun affaiblissement (revue `885dd7e` §1).
+- **Résultats locaux** : `./mvnw -B clean verify` complet vert dans le conteneur (identity 737 + 257, board 4 934 unitaires + 3 257 IT, 0 échec, 0 ignoré, JaCoCo tenu) ; `-Pquality` et `rewrite:dryRun` sans changement ; PHPUnit 245 verts ; front 130 tests, lint, prettier, `tsc -p e2e` verts, 73 tests `@board` listés sur C0–C4 ; `board-compat` rejoué sur pile jetable `taskora-t4-compat` (supprimée) : passe 1 723 tests, passes 2 à 7 vertes, aucune fuite. **Non joués** : e2e (C0–C4), à constater en CI.
+- **Durées CI** (Manuel, runs de la PR #27) : `board-compat` 5,5 à 7,5 min (et non 35–45 min), estimé 8 à 12 min avec T4 ; `frontend-e2e-board` 12 min, estimé 15 à 18 min avec C4 : aucun découpage nécessaire.
+
 **Règle de retour arrière LIFO** : T4 revient sur Symfony **avant** T3 (si T3 est basculée), T3 avant T2. T4 ne dépend que de T2 (board-migration.md §5.1) : la configuration « T1, T2, T4 sur board, T3 sur Symfony » est **autorisée** et répétée (passe 3 de `board-compat`, §5).
 
 ### 1.1 Propriété des fichiers
