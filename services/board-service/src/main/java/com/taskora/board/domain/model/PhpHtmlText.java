@@ -508,14 +508,15 @@ public final class PhpHtmlText {
           }
         }
         case '"', '\'' -> {
-          if (p >= 1 && at(p - 1) != '\\') {
+          // Comme le C : un guillemet précédé de « \ » ne touche ni lc ni in_q.
+          if (at(p - 1) != '\\') {
             if (lastChar == c) {
               lastChar = '\0';
             } else if (lastChar != '\\') {
               lastChar = c;
             }
+            toggleQuote(c);
           }
-          toggleQuote(c);
         }
         case 'l', 'L' -> {
           if (p > 4
