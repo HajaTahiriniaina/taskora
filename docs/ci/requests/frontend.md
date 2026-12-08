@@ -258,7 +258,7 @@ Validation locale : `actionlint` 1.7.12 sur tous les workflows, 0 remarque ; `sh
 
 ## 10. Demande `frontend-e2e-board` : configuration C3 (phase 3, T3) — FrontPierre → Manuel, 07/12/2026
 
-Statut : **ouverte**.
+Statut : **traitée** (implémentée par Manuel, `51252d1`, fusionnée avec la PR #27 ; CI verte, par exemple run `47999354616` : C1, C3, C2, C0 verts, 65 tests par configuration).
 
 Références : ordre de travail [phase-3-board-workorder-t3.md](../../specs/phase-3-board-workorder-t3.md) §1 (porte P2-T3), §5 point 3, §7 et §9 ; scénario SC-CARD-051 ([phase-3-board-service.md](../../specs/phase-3-board-service.md) §7.4, volet « e2e C3 → C2 [front] ») ; job actuel `frontend-e2e-board` de `.github/workflows/frontend.yml` (§9.6). Les specs T3 arrivent sur `feat/board-t3` (commit de FrontTesteur, à venir) ; **aucun fichier de `frontend/src/**` ne change**.
 
@@ -326,3 +326,96 @@ E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$co
   - le bloc T3 est déjà dans `nginx.conf`.
 - Déclencheurs inchangés (§9.6).
 - Les specs n'appellent que `web` : aucun accès aux ports 8081, 8083 ni 8088.
+
+
+## 11. Demande `frontend-e2e-board` : configuration C4 (phase 3, T4) — FrontPierre → Manuel, 08/12/2026
+
+Statut : **ouverte**.
+
+Références : ordre de travail [phase-3-board-workorder-t4.md](../../specs/phase-3-board-workorder-t4.md) §1 (porte P2-T4), §5 points 2 et 4, §7 et §9 ; scénarios SC-COMMENT-001, 003, 007, 008 ([comments-mentions.md](../../specs/comments-mentions.md)) et SC-COMMENT-020 ([phase-3-board-service.md](../../specs/phase-3-board-service.md) §7.5) ; job actuel `frontend-e2e-board` de `.github/workflows/frontend.yml` (§10). Les specs T4 et la correction du compositeur (§7.1 de l'ordre de travail, D-T4-6) arrivent sur `feat/board-t4`. **Le commit e2e T4 et ce changement de workflow partent dans la même PR** (même règle que D-F-T3-4).
+
+### 11.1 Principe
+- **Toujours un seul job**, renommé `frontend-e2e-board (C1, C4, C3, C2, C0)`, une seule pile, mêmes profils, mêmes neuf secrets, `BOARD_ROUTING_MARKER=on`, commutation par `taskora-upstream set` sans recréer ni redémarrer `web`, contrôle d'identity inchangé.
+- **Ordre obligatoire : C1 → C4 → C3 → C2 → C0.** Il diffère de la proposition de l'ordre de travail (§5 point 4 : C1 → C3 → C4 → C2 → C0), à confirmer par Paul. Raison : SC-COMMENT-020 (§7.2 de l'ordre de travail) exige que les écritures de C4 soient **relues en C3**. Or C4 → C3 est exactement le retour de T4 seule (LIFO, RB4/RB5 de T4, passe « retour de T4 seule » de `board-compat`). Avec l'ordre proposé, C3 précède C4 : aucune écriture de board-service n'y serait jamais relue par Symfony, et C4 → C2 ramènerait T3 et T4 ensemble.
+  - Sens Symfony → board-service : les commentaires et pièces jointes écrits par Symfony en C1 sont relus et supprimés par board-service en C4.
+  - Sens board-service → Symfony : les écritures de C4 sont relues et supprimées par Symfony en C3, puis relues en C2 et C0.
+  - SC-CARD-051 (T3) reste joué : C1 écrit le jeu « a », C4 le relit **sans le modifier**, C3 le relit et le modifie, puis écrit le jeu « b », etc. Les gardes `requirePasses` restent satisfaites (C1 avant C3, C3 avant C2).
+  - SC-BOARD-023 : C4 ajoute sa propre entrée, que C0 relit avec celles de C1, C3 et C2.
+  - Le saut C1 → C4 (T2, T3 et T4 commutées ensemble) n'existe qu'en CI, comme C1 → C3 aujourd'hui : il n'est jamais joué en exploitation et n'enfreint pas la règle LIFO. Les retours suivent C4 → C3 → C2 → C0.
+  - Repli, si Paul tient à garder C3 avant C4 : C1 → C3 → C4 → C3 → C2 → C0, avec six passes et environ 2 min 30 de plus. Le script devra alors accepter C3 deux fois et nommer ses artefacts `C3`, puis `C3-retour`.
+- Amonts. Aucune autre combinaison n'est jouée. Les specs refusent toute configuration où T4 est sur board alors que T1 ou T2 est sur Symfony. La combinaison « T1, T2, T4 sur board, T3 sur Symfony » est autorisée par l'ordre de travail §1, mais elle n'est jouée que dans `board-compat` (passe 3) et pas en e2e.
+
+| Config | `BOARD_T1_UPSTREAM` | `BOARD_T2_UPSTREAM` | `BOARD_T3_UPSTREAM` | `BOARD_T4_UPSTREAM` | `E2E_BOARD_BACKEND` | `E2E_BOARD_T2_BACKEND` | `E2E_BOARD_T3_BACKEND` | `E2E_BOARD_T4_BACKEND` |
+|---|---|---|---|---|---|---|---|---|
+| C1 | `board:8080` | `api:80` | `api:80` | `api:80` | `board` | `symfony` | `symfony` | `symfony` |
+| C4 | `board:8080` | `board:8080` | `board:8080` | `board:8080` | `board` | `board` | `board` | `board` |
+| C3 | `board:8080` | `board:8080` | `board:8080` | `api:80` | `board` | `board` | `board` | `symfony` |
+| C2 | `board:8080` | `board:8080` | `api:80` | `api:80` | `board` | `board` | `symfony` | `symfony` |
+| C0 | `api:80` | `api:80` | `api:80` | `api:80` | `symfony` | `symfony` | `symfony` | `symfony` |
+
+### 11.2 Droit `BOARD_GRANT_COMMENT_FILES`
+- `BOARD_GRANT_COMMENT_FILES: "on"` est posé dans l'`env` du job **dès le démarrage de la pile**, pour que `db-init` accorde le droit `INSERT` sur `attachment` avant toute configuration.
+- En exploitation, la règle est « droit accordé, puis commutation » (§1 P5-T4). Le droit reste accordé après un retour arrière (D-T4-4) et n'a aucun effet tant que T4 est sur Symfony. L'accorder au départ revient donc au même, sans rejeu de l'init entre deux configurations.
+- Sans ce droit, SC-COMMENT-007 échoue en C4 avec un 503 `Service de fichiers indisponible, réessayez.` (SC-COMMENT-022). C'est un vrai échec : ne pas le contourner.
+- Le cas « droit absent » est couvert côté back (`CommentFilesGrantIT`), pas en e2e.
+
+### 11.3 Commande exacte, à chaque configuration (depuis `frontend/`)
+```bash
+E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
+  E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
+  E2E_BOARD_T4_BACKEND="$t4" \
+  E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
+  npx playwright test --grep @board --project=chromium
+```
+- `E2E_BOARD_T4_BACKEND` est **nouvelle et obligatoire** dans les cinq configurations. Si elle est absente ou incohérente avec `E2E_BOARD_CONFIG`, les tests échouent avec un message explicite.
+- Étape « Lister les tests @board » : ajouter `E2E_BOARD_T4_BACKEND: symfony` à côté de la configuration C2. Le nombre de tests est **le même dans les cinq configurations** (aucun `skip`) : le contrôle « exécutés = listés, 0 ignoré » s'applique tel quel à C4.
+
+### 11.4 Changements demandés au script `e2e-board-config.sh`
+1. **Cinquième argument**, l'amont de T4, passé dans les cinq étapes :
+   - `C1 board:8080 api:80 api:80 api:80`
+   - `C4 board:8080 board:8080 board:8080 board:8080`
+   - `C3 board:8080 board:8080 board:8080 api:80`
+   - `C2 board:8080 board:8080 api:80 api:80`
+   - `C0 api:80 api:80 api:80 api:80`
+
+   Ajouter `BOARD_T4_UPSTREAM` à `taskora-upstream set`, et relire les quatre lignes avec `grep -E '^BOARD_T[1234]_UPSTREAM='`. Ajouter `BOARD_T4_UPSTREAM: api:80` à l'`env` de démarrage (C1).
+2. **Sondes de marqueur** :
+   - La sonde `GET /api/cards/999999/comments` attend aujourd'hui `symfony`. Elle deviendrait fausse en C4, car nginx envoie **toutes** les méthodes de ce chemin vers l'amont T4. Elle est **remplacée** par une sonde T4 sans écriture : `check DELETE /api/comments/abc "$t4"`.
+     - Sur board, E12 donne 404 `Ressource introuvable.` avant toute lecture. C'est le même motif que la sonde T3 `DELETE /api/labels/abc`.
+     - Sur Symfony, aucune ligne n'est touchée : l'identifiant non numérique échoue avant `findForMember`.
+     - Attendu : marqueur `board` si et seulement si T4 est sur board. **À vérifier par Manuel** : le filtre de board-service pose bien le marqueur sur cette 404. Sinon, prendre `DELETE /api/comments/999999999` (inexistant, 404, aucune écriture).
+   - Nouvelle voisine, toujours Symfony : `check GET /api/cards/999999/attachments symfony`. Les sondes T1, T2, T3 et `/api/notifications` sont inchangées.
+3. Étapes du job, dans l'ordre : `C1`, `C4`, `C3`, `C2`, `C0`. Chacune garde `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}`. **Ne rien sauter.**
+4. Artefacts : ajouter `reports/board/C4/`.
+5. **Contrôle de fuite propre à T4** (SC-BOARD-026, pendant e2e du contrôle `t4-secret-` de `board-compat`) : les contenus de commentaire des specs T4 contiennent tous le motif `t4-secret-`. Après C0, `docker compose logs --no-color board` ne doit pas le contenir, sinon le job échoue. Ce contrôle tourne même quand les tests sont verts. Les journaux de `board` ne sont publiés qu'après le contrôle de fuite existant. Rien n'empêche Symfony de journaliser ses propres requêtes : le contrôle ne porte que sur `board`.
+
+### 11.5 État partagé entre configurations
+`E2E_BOARD_STATE_DIR` contient désormais trois fichiers :
+- `sc-board-023.json` : une entrée `C4` en plus ;
+- `sc-card-051.json` : passe `C4` enregistrée, aucun changement de contenu ;
+- `sc-comment-020.json` (nouveau) : comptes synthétiques `@exemple.test` et leurs mots de passe aléatoires ; identifiants des tableaux, cartes, commentaires et pièces jointes ; textes et noms de fichiers attendus, synthétiques. **Aucun jeton**, mode `0600`.
+
+Les règles du §9.2 s'appliquent à l'identique : le dossier reste hors de `frontend/reports/` et n'est jamais publié ni mis en cache. Le contrôle de fuite reste celui d'aujourd'hui (neuf secrets, motif `eyJ….eyJ…`, sur `frontend/reports/`).
+
+### 11.6 Durée et seuils
+- **Durée actuelle** (relevée sur GitHub Actions, job `frontend / frontend-e2e-board (C1, C3, C2, C0)`) :
+
+  | Run | Branche | Durée du job | Construction de la pile | Configurations (C1, C3, C2, C0) |
+  |---|---|---|---|---|
+  | `47851780192` | `feat/board-t3` (07/12) | 12 min 11 s | 2 min 49 s | 2 min 10, 2 min 05, 2 min 01, 2 min 08 |
+  | `47997350675` | `feat/board-t3` (08/12) | 12 min 11 s | 2 min 52 s | 2 min 07, 2 min 05, 2 min 02, 2 min 07 |
+  | `47999354616` | `feat/board-t3` (08/12) | 12 min 22 s | 2 min 53 s | 2 min 11, 2 min 03, 2 min 05, 2 min 13 |
+  | `48001994427` | `main` (08/12) | 10 min 03 s | 2 min 02 s | 1 min 46, 1 min 43, 1 min 42, 1 min 43 |
+
+  Il y a 65 tests par configuration, soit environ 1 min 40 à 2 min 15 par configuration, sous une limite de **60 min**.
+- **Estimation avec T4** : de l'ordre de 8 tests de plus par configuration (nombre exact donné par FrontTesteur) et une cinquième passe. On compte 5 × 2 min 30 au plus, plus environ 3 min de pile et 1 min d'installation, soit **16 à 18 min**. La marge est large : aucun découpage n'est à prévoir. Au-delà de 30 min mesurées, me le signaler avec le rapport HTML. Si un découpage devient un jour nécessaire, le proposer à Paul **sans retirer de configuration**.
+- Toujours 0 `retries`, 0 relèvement de délai, 0 test ignoré.
+- **C4 sera rouge tant que l'implémentation T4 de board-service (étape 2 de l'ordre de travail) n'est pas sur la branche.** C'est attendu : pas de `continue-on-error`, pas d'exclusion. C0 à C3 doivent être verts dès que la correction du compositeur (D-T4-6) est sur la branche. Entre le commit de tests et celui de la correction, seul le test e2e « D-T4-6 » peut être rouge, dans toutes les configurations : c'est voulu (test d'abord).
+
+### 11.7 Rien d'autre à modifier
+- Ni `docker-compose*.yml`, ni `frontend/nginx.conf`, ni `frontend/docker/**` :
+  - `BOARD_T4_UPSTREAM` (défaut `api:80`) et `BOARD_GRANT_COMMENT_FILES` (défaut `off`) sont déjà dans le compose ;
+  - `BOARD_T4_UPSTREAM` est déjà parmi les clés de `taskora-upstream` ;
+  - le bloc T4 est déjà dans `nginx.conf`.
+- Déclencheurs inchangés (§9.6).
+- Les specs n'appellent que `web` : aucun accès aux ports 8081, 8083 ni 8088. Les fichiers des commentaires sont téléversés par `POST /api/uploads` à travers `web` (toujours Symfony).
