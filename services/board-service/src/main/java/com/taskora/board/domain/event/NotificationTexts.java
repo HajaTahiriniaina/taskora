@@ -90,4 +90,17 @@ public final class NotificationTexts {
   public static String memberRemoved(String actorName, String boardTitle) {
     return actorName + " vous a retiré du tableau « " + boardTitle + " »";
   }
+
+  /**
+   * {@code card_comment} : {@code <auteur> a commenté « <titre> » : <mb_strimwidth(texte brut, 0,
+   * 80, '…')>} (largeur de {@link com.taskora.board.domain.model.PhpDisplayWidth}).
+   *
+   * @param authorName nom de l'auteur
+   * @param cardTitle titre de la carte
+   * @param plainText texte brut complet du commentaire (tronqué ici à la largeur 80)
+   * @return message exact
+   */
+  public static String cardComment(String authorName, String cardTitle, String plainText) {
+    throw new UnsupportedOperationException("BackCodeur");
+  }
 }

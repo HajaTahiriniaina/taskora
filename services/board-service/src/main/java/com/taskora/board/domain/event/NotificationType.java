@@ -15,7 +15,9 @@ public enum NotificationType {
   /** Déplacement d'une carte vers une autre liste (T2), aux assignés. */
   CARD_MOVED,
   /** Échéance fixée ou modifiée (T2), aux assignés. */
-  CARD_DUE;
+  CARD_DUE,
+  /** Commentaire (T4), aux assignés, au créateur et aux membres mentionnés. */
+  CARD_COMMENT;
 
   /**
    * Valeur du contrat ({@code board_invite}…).

@@ -1,0 +1,2378 @@
+{
+ "comment": "Corpus de l'oracle PHP T4 (ordre de travail T4 §2 point 3, B-ADR-16 point 10). Entrées écrites par BackTesteur ; sorties dans t4-comments.json, générées par t4-generate.sh (jamais éditées). Données synthétiques, contenus marqués t4-secret-.",
+ "context": {
+  "authorId": 1,
+  "card": {
+   "id": 41,
+   "title": "Préparer « l'été » \"Q3\" & co",
+   "number": 7
+  },
+  "board": {
+   "id": 7,
+   "title": "Lancement « T4 »"
+  },
+  "assigneeIds": [
+   3,
+   5
+  ],
+  "creatorId": 2,
+  "members": [
+   {
+    "id": 1,
+    "name": "Alice Martin"
+   },
+   {
+    "id": 2,
+    "name": "Bruno Admin"
+   },
+   {
+    "id": 3,
+    "name": "Dan"
+   },
+   {
+    "id": 4,
+    "name": "Dan Martin"
+   },
+   {
+    "id": 5,
+    "name": "Élodie Ñúñez"
+   },
+   {
+    "id": 6,
+    "name": ""
+   },
+   {
+    "id": 7,
+    "name": "İrem"
+   },
+   {
+    "id": 8,
+    "name": "Straße"
+   },
+   {
+    "id": 9,
+    "name": "Οδυσσεύς"
+   },
+   {
+    "id": 10,
+    "name": "Karl"
+   },
+   {
+    "id": 11,
+    "name": "Zoé"
+   }
+  ],
+  "knownKeys": {
+   "2026/12/a0000000000000000000000000000384/connu.pdf": "connu.pdf",
+   "2026/12/a00000000000000000000000000003e8/f00.pdf": "f00.pdf",
+   "2026/12/a00000000000000000000000000003e9/f01.pdf": "f01.pdf",
+   "2026/12/a00000000000000000000000000003ea/f02.pdf": "f02.pdf",
+   "2026/12/a00000000000000000000000000003eb/f03.pdf": "f03.pdf",
+   "2026/12/a00000000000000000000000000003ec/f04.pdf": "f04.pdf",
+   "2026/12/a00000000000000000000000000003ed/f05.pdf": "f05.pdf",
+   "2026/12/a00000000000000000000000000003ee/f06.pdf": "f06.pdf",
+   "2026/12/a00000000000000000000000000003ef/f07.pdf": "f07.pdf",
+   "2026/12/a00000000000000000000000000003f0/f08.pdf": "f08.pdf",
+   "2026/12/a00000000000000000000000000003f1/f09.pdf": "f09.pdf",
+   "2026/12/a0000000000000000000000000000087/Rapport.pdf": "Rapport.pdf"
+  },
+  "storage": {
+   "2026/12/a000000000000000000000000000000b.png": {
+    "type": "image/png",
+    "size": 2048
+   },
+   "2026/12/a000000000000000000000000000000c.png": {
+    "type": "image/png",
+    "size": 10
+   },
+   "2026/12/a0000000000000000000000000000064.png": {
+    "type": "image/png",
+    "size": 48213
+   },
+   "2026/12/a0000000000000000000000000000065/rapport.pdf": {
+    "type": "application/pdf",
+    "size": 1234
+   },
+   "2026/12/a0000000000000000000000000000384/connu.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a00000000000000000000000000003e8/f00.pdf": {
+    "type": "application/pdf",
+    "size": 100
+   },
+   "2026/12/a00000000000000000000000000003e9/f01.pdf": {
+    "type": "application/pdf",
+    "size": 101
+   },
+   "2026/12/a00000000000000000000000000003ea/f02.pdf": {
+    "type": "application/pdf",
+    "size": 102
+   },
+   "2026/12/a00000000000000000000000000003eb/f03.pdf": {
+    "type": "application/pdf",
+    "size": 103
+   },
+   "2026/12/a00000000000000000000000000003ec/f04.pdf": {
+    "type": "application/pdf",
+    "size": 104
+   },
+   "2026/12/a00000000000000000000000000003ed/f05.pdf": {
+    "type": "application/pdf",
+    "size": 105
+   },
+   "2026/12/a00000000000000000000000000003ee/f06.pdf": {
+    "type": "application/pdf",
+    "size": 106
+   },
+   "2026/12/a00000000000000000000000000003ef/f07.pdf": {
+    "type": "application/pdf",
+    "size": 107
+   },
+   "2026/12/a00000000000000000000000000003f0/f08.pdf": {
+    "type": "application/pdf",
+    "size": 108
+   },
+   "2026/12/a00000000000000000000000000003f1/f09.pdf": {
+    "type": "application/pdf",
+    "size": 109
+   },
+   "2026/12/a00000000000000000000000000003f2/f10.pdf": {
+    "type": "application/pdf",
+    "size": 110
+   },
+   "2026/12/a00000000000000000000000000003f3/f11.pdf": {
+    "type": "application/pdf",
+    "size": 111
+   },
+   "2026/12/a00000000000000000000000000003f4/f12.pdf": {
+    "type": "application/pdf",
+    "size": 112
+   },
+   "2026/12/a00000000000000000000000000003f5/f13.pdf": {
+    "type": "application/pdf",
+    "size": 113
+   },
+   "2026/12/a00000000000000000000000000003f6/f14.pdf": {
+    "type": "application/pdf",
+    "size": 114
+   },
+   "2026/12/a00000000000000000000000000003f7/f15.pdf": {
+    "type": "application/pdf",
+    "size": 115
+   },
+   "2026/12/a00000000000000000000000000003f8/f16.pdf": {
+    "type": "application/pdf",
+    "size": 116
+   },
+   "2026/12/a00000000000000000000000000003f9/f17.pdf": {
+    "type": "application/pdf",
+    "size": 117
+   },
+   "2026/12/a00000000000000000000000000003fa/f18.pdf": {
+    "type": "application/pdf",
+    "size": 118
+   },
+   "2026/12/a00000000000000000000000000003fb/f19.pdf": {
+    "type": "application/pdf",
+    "size": 119
+   },
+   "2026/12/a00000000000000000000000000003fc/f20.pdf": {
+    "type": "application/pdf",
+    "size": 120
+   },
+   "2026/12/a00000000000000000000000000003fd/f21.pdf": {
+    "type": "application/pdf",
+    "size": 121
+   },
+   "2026/12/a00000000000000000000000000003fe/f22.pdf": {
+    "type": "application/pdf",
+    "size": 122
+   },
+   "2026/12/a00000000000000000000000000003ff/f23.pdf": {
+    "type": "application/pdf",
+    "size": 123
+   },
+   "2026/12/a0000000000000000000000000000400/f24.pdf": {
+    "type": "application/pdf",
+    "size": 124
+   },
+   "2026/12/a0000000000000000000000000000401/f25.pdf": {
+    "type": "application/pdf",
+    "size": 125
+   },
+   "2026/12/a0000000000000000000000000000402/f26.pdf": {
+    "type": "application/pdf",
+    "size": 126
+   },
+   "2026/12/a0000000000000000000000000000403/f27.pdf": {
+    "type": "application/pdf",
+    "size": 127
+   },
+   "2026/12/a0000000000000000000000000000404/f28.pdf": {
+    "type": "application/pdf",
+    "size": 128
+   },
+   "2026/12/a0000000000000000000000000000405/f29.pdf": {
+    "type": "application/pdf",
+    "size": 129
+   },
+   "2026/12/a0000000000000000000000000000406/f30.pdf": {
+    "type": "application/pdf",
+    "size": 130
+   },
+   "2026/12/a0000000000000000000000000000407/f31.pdf": {
+    "type": "application/pdf",
+    "size": 131
+   },
+   "2026/12/a0000000000000000000000000000408/f32.pdf": {
+    "type": "application/pdf",
+    "size": 132
+   },
+   "2026/12/a0000000000000000000000000000409/f33.pdf": {
+    "type": "application/pdf",
+    "size": 133
+   },
+   "2026/12/a000000000000000000000000000040a/f34.pdf": {
+    "type": "application/pdf",
+    "size": 134
+   },
+   "2026/12/a000000000000000000000000000040b/f35.pdf": {
+    "type": "application/pdf",
+    "size": 135
+   },
+   "2026/12/a000000000000000000000000000040c/f36.pdf": {
+    "type": "application/pdf",
+    "size": 136
+   },
+   "2026/12/a000000000000000000000000000040d/f37.pdf": {
+    "type": "application/pdf",
+    "size": 137
+   },
+   "2026/12/a000000000000000000000000000040e/f38.pdf": {
+    "type": "application/pdf",
+    "size": 138
+   },
+   "2026/12/a000000000000000000000000000040f/f39.pdf": {
+    "type": "application/pdf",
+    "size": 139
+   },
+   "2026/12/a0000000000000000000000000000410/f40.pdf": {
+    "type": "application/pdf",
+    "size": 140
+   },
+   "2026/12/a0000000000000000000000000000411/f41.pdf": {
+    "type": "application/pdf",
+    "size": 141
+   },
+   "2026/12/a0000000000000000000000000000412/f42.pdf": {
+    "type": "application/pdf",
+    "size": 142
+   },
+   "2026/12/a0000000000000000000000000000413/f43.pdf": {
+    "type": "application/pdf",
+    "size": 143
+   },
+   "2026/12/a0000000000000000000000000000414/f44.pdf": {
+    "type": "application/pdf",
+    "size": 144
+   },
+   "2026/12/a0000000000000000000000000000415/f45.pdf": {
+    "type": "application/pdf",
+    "size": 145
+   },
+   "2026/12/a0000000000000000000000000000416/f46.pdf": {
+    "type": "application/pdf",
+    "size": 146
+   },
+   "2026/12/a0000000000000000000000000000417/f47.pdf": {
+    "type": "application/pdf",
+    "size": 147
+   },
+   "2026/12/a0000000000000000000000000000418/f48.pdf": {
+    "type": "application/pdf",
+    "size": 148
+   },
+   "2026/12/a0000000000000000000000000000419/f49.pdf": {
+    "type": "application/pdf",
+    "size": 149
+   },
+   "2026/12/a000000000000000000000000000041a/f50.pdf": {
+    "type": "application/pdf",
+    "size": 150
+   },
+   "2026/12/a000000000000000000000000000041b/f51.pdf": {
+    "type": "application/pdf",
+    "size": 151
+   },
+   "2026/12/a000000000000000000000000000041c/f52.pdf": {
+    "type": "application/pdf",
+    "size": 152
+   },
+   "2026/12/a000000000000000000000000000041d/f53.pdf": {
+    "type": "application/pdf",
+    "size": 153
+   },
+   "2026/12/a000000000000000000000000000041e/f54.pdf": {
+    "type": "application/pdf",
+    "size": 154
+   },
+   "2026/12/a000000000000000000000000000041f/f55.pdf": {
+    "type": "application/pdf",
+    "size": 155
+   },
+   "2026/12/a0000000000000000000000000000420/f56.pdf": {
+    "type": "application/pdf",
+    "size": 156
+   },
+   "2026/12/a0000000000000000000000000000421/f57.pdf": {
+    "type": "application/pdf",
+    "size": 157
+   },
+   "2026/12/a0000000000000000000000000000422/f58.pdf": {
+    "type": "application/pdf",
+    "size": 158
+   },
+   "2026/12/a0000000000000000000000000000423/f59.pdf": {
+    "type": "application/pdf",
+    "size": 159
+   },
+   "2026/12/a0000000000000000000000000000067/double.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000006e/esp0.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000006f/esp1.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000070/esp2.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000071/esp3.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000072/esp4.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000073/esp5.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000074/esp6.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000075/esp7.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000078.png": {
+    "type": "image/png",
+    "size": 1
+   },
+   "2026/12/a0000000000000000000000000000079.png": {
+    "type": "image/png",
+    "size": 1
+   },
+   "2026/12/a000000000000000000000000000007a.png": {
+    "type": "image/png",
+    "size": 1
+   },
+   "2026/12/a000000000000000000000000000007b.png": {
+    "type": "image/png",
+    "size": 1
+   },
+   "2026/12/A000000000000000000000000000007C.png": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000007d.PNG": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000007e/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000007f/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000081/req.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000082/hote.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000083/https.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000084/a_b.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000085/c_d.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000086/tpl.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000087/Rapport.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000087/rapport.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000088/Doc.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000088/doc.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000089/vide.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000008a/esp.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000008b/seul.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000008c/imb.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a000000000000000000000000000008d/type.bin": {
+    "type": "application/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "size": 7
+   },
+   "2026/12/a000000000000000000000000000008e/taille.bin": {
+    "type": "application/octet-stream",
+    "size": 3000000000
+   },
+   "2026/12/a000000000000000000000000000008f.png": {
+    "type": "image/png",
+    "size": 5
+   },
+   "2026/12/a0000000000000000000000000000090/a..b": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000091/mixte.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000092/javascript.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000093/entite.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   },
+   "2026/12/a0000000000000000000000000000094.png": {
+    "type": "image/png",
+    "size": 9
+   },
+   "2026/12/a0000000000000000000000000000095/maj.pdf": {
+    "type": "application/pdf",
+    "size": 1024
+   }
+  }
+ },
+ "entries": [
+  {
+   "id": "req-001",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "content absent",
+   "absent": true
+  },
+  {
+   "id": "req-002",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "content null",
+   "content": null
+  },
+  {
+   "id": "req-003",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "chaîne vide",
+   "content": ""
+  },
+  {
+   "id": "req-004",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "blancs de trim (espace, tab, LF, CR, NUL, VT)",
+   "content": " \t\n\r\u0000\u000b"
+  },
+  {
+   "id": "req-005",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "U+00A0 seul : non blanc pour trim",
+   "content": " "
+  },
+  {
+   "id": "req-006",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "U+00A0 entouré d'espaces",
+   "content": "   "
+  },
+  {
+   "id": "req-007",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "paragraphe vide",
+   "content": "<p></p>"
+  },
+  {
+   "id": "req-008",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "script seul",
+   "content": "<p><script>x</script></p>"
+  },
+  {
+   "id": "req-009",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "&nbsp; seul dans un paragraphe",
+   "content": "<p>&nbsp;</p>"
+  },
+  {
+   "id": "req-010",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "espace seul dans un paragraphe",
+   "content": "<p> </p>"
+  },
+  {
+   "id": "req-011",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "image seule",
+   "content": "<p><img src=\"/uploads/2026/12/a000000000000000000000000000000b.png\"></p>"
+  },
+  {
+   "id": "req-012",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "texte entouré d'espaces",
+   "content": "  t4-secret-bonjour  "
+  },
+  {
+   "id": "req-013",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "U+2003 seul",
+   "content": " "
+  },
+  {
+   "id": "req-014",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "filet horizontal seul",
+   "content": "<hr>"
+  },
+  {
+   "id": "req-015",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "NUL autour du texte",
+   "content": "\u0000t4-secret-nul\u0000"
+  },
+  {
+   "id": "req-016",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "U+00A0 dans un paragraphe",
+   "content": "<p> </p>"
+  },
+  {
+   "id": "req-017",
+   "group": "required",
+   "scenarios": [
+    "SC-COMMENT-002",
+    "SC-COMMENT-018"
+   ],
+   "comment": "case à cocher seule",
+   "content": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"false\"><label><input type=\"checkbox\"></label><div><p></p></div></li></ul>"
+  },
+  {
+   "id": "len-001",
+   "group": "length",
+   "scenarios": [
+    "SC-COMMENT-012"
+   ],
+   "comment": "150 000 « a » (texte) : tronqué à 100 000 points de code",
+   "contentRepeat": {
+    "prefix": "",
+    "unit": "a",
+    "count": 150000,
+    "suffix": ""
+   }
+  },
+  {
+   "id": "len-002",
+   "group": "length",
+   "scenarios": [
+    "SC-COMMENT-012"
+   ],
+   "comment": "HTML de 150 000 emoji : 100 000 points de code puis 200 000 octets",
+   "contentRepeat": {
+    "prefix": "<p>",
+    "unit": "😀",
+    "count": 150000,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "len-003",
+   "group": "length",
+   "scenarios": [
+    "SC-COMMENT-012"
+   ],
+   "comment": "150 000 « é » (texte)",
+   "contentRepeat": {
+    "prefix": "",
+    "unit": "é",
+    "count": 150000,
+    "suffix": ""
+   }
+  },
+  {
+   "id": "len-004",
+   "group": "length",
+   "scenarios": [
+    "SC-COMMENT-012"
+   ],
+   "comment": "HTML de 99 990 « x » (sous les deux limites)",
+   "contentRepeat": {
+    "prefix": "<p>",
+    "unit": "x",
+    "count": 99990,
+    "suffix": "</p>"
+   }
+  },
+  {
+   "id": "len-005",
+   "group": "length",
+   "scenarios": [
+    "SC-COMMENT-012"
+   ],
+   "comment": "100 000 points de code exactement, blancs de tête rognés avant la coupe",
+   "contentRepeat": {
+    "prefix": "   ",
+    "unit": "b",
+    "count": 100000,
+    "suffix": "   "
+   }
+  },
+  {
+   "id": "pl-001",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "deux paragraphes",
+   "content": "<p>t4-secret-Bonjour</p><p>le monde</p>"
+  },
+  {
+   "id": "pl-002",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<br> dans du HTML : sérialisé <br />, jamais remplacé",
+   "content": "<p>a<br>b</p>"
+  },
+  {
+   "id": "pl-003",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML contenant <br>",
+   "content": "ligne 1<br>ligne 2"
+  },
+  {
+   "id": "pl-004",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "a < b > c (texte)",
+   "content": "a < b > c"
+  },
+  {
+   "id": "pl-005",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML contenant <p>…</p>",
+   "content": "x <p>para</p> y"
+  },
+  {
+   "id": "pl-006",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "HTML avec titres, listes, citation",
+   "content": "<h1>Titre</h1><ul><li><p>un</p></li><li><p>deux</p></li></ul><blockquote><p>cite</p></blockquote>"
+  },
+  {
+   "id": "pl-007",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "guillemets et esperluette échappés par le nettoyeur",
+   "content": "<p>\"a\" & 'b' <code>&lt;tag&gt;</code></p>"
+  },
+  {
+   "id": "pl-008",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "Markdown hérité",
+   "content": "**gras** et _italique_\n- item"
+  },
+  {
+   "id": "pl-009",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML commençant par un blanc puis <p",
+   "content": " <p>x</p>"
+  },
+  {
+   "id": "pl-010",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "<BR> majuscule dans un texte",
+   "content": "a<BR>b<br/>c<br />d"
+  },
+  {
+   "id": "pl-011",
+   "group": "plain",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "</P> majuscule dans un texte",
+   "content": "a</P>b</p>c"
+  },
+  {
+   "id": "ent-001",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &nbsp;",
+   "content": "x &nbsp; y"
+  },
+  {
+   "id": "enth-01",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &nbsp;",
+   "content": "<p>x &nbsp; y</p>"
+  },
+  {
+   "id": "ent-002",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &apos;",
+   "content": "x &apos; y"
+  },
+  {
+   "id": "enth-02",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &apos;",
+   "content": "<p>x &apos; y</p>"
+  },
+  {
+   "id": "ent-003",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#39;",
+   "content": "x &#39; y"
+  },
+  {
+   "id": "enth-03",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#39;",
+   "content": "<p>x &#39; y</p>"
+  },
+  {
+   "id": "ent-004",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#x27;",
+   "content": "x &#x27; y"
+  },
+  {
+   "id": "enth-04",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#x27;",
+   "content": "<p>x &#x27; y</p>"
+  },
+  {
+   "id": "ent-005",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &hellip;",
+   "content": "x &hellip; y"
+  },
+  {
+   "id": "enth-05",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &hellip;",
+   "content": "<p>x &hellip; y</p>"
+  },
+  {
+   "id": "ent-006",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#0;",
+   "content": "x &#0; y"
+  },
+  {
+   "id": "enth-06",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#0;",
+   "content": "<p>x &#0; y</p>"
+  },
+  {
+   "id": "ent-007",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#128;",
+   "content": "x &#128; y"
+  },
+  {
+   "id": "enth-07",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#128;",
+   "content": "<p>x &#128; y</p>"
+  },
+  {
+   "id": "ent-008",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#xD800;",
+   "content": "x &#xD800; y"
+  },
+  {
+   "id": "enth-08",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#xD800;",
+   "content": "<p>x &#xD800; y</p>"
+  },
+  {
+   "id": "ent-009",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#x110000;",
+   "content": "x &#x110000; y"
+  },
+  {
+   "id": "enth-09",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#x110000;",
+   "content": "<p>x &#x110000; y</p>"
+  },
+  {
+   "id": "ent-010",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#x1F600;",
+   "content": "x &#x1F600; y"
+  },
+  {
+   "id": "enth-10",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#x1F600;",
+   "content": "<p>x &#x1F600; y</p>"
+  },
+  {
+   "id": "ent-011",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &amp;nbsp;",
+   "content": "x &amp;nbsp; y"
+  },
+  {
+   "id": "enth-11",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &amp;nbsp;",
+   "content": "<p>x &amp;nbsp; y</p>"
+  },
+  {
+   "id": "ent-012",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &copy sans point-virgule",
+   "content": "x &copy sans point-virgule y"
+  },
+  {
+   "id": "enth-12",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &copy sans point-virgule",
+   "content": "<p>x &copy sans point-virgule y</p>"
+  },
+  {
+   "id": "ent-013",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &amp",
+   "content": "x &amp y"
+  },
+  {
+   "id": "enth-13",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &amp",
+   "content": "<p>x &amp y</p>"
+  },
+  {
+   "id": "ent-014",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &eacute;&Eacute;&euro;&trade;",
+   "content": "x &eacute;&Eacute;&euro;&trade; y"
+  },
+  {
+   "id": "enth-14",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &eacute;&Eacute;&euro;&trade;",
+   "content": "<p>x &eacute;&Eacute;&euro;&trade; y</p>"
+  },
+  {
+   "id": "ent-015",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#65;&#x42;&#X43;",
+   "content": "x &#65;&#x42;&#X43; y"
+  },
+  {
+   "id": "enth-15",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#65;&#x42;&#X43;",
+   "content": "<p>x &#65;&#x42;&#X43; y</p>"
+  },
+  {
+   "id": "ent-016",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &#x7F;&#x9F;&#xFFFE;",
+   "content": "x &#x7F;&#x9F;&#xFFFE; y"
+  },
+  {
+   "id": "enth-16",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &#x7F;&#x9F;&#xFFFE;",
+   "content": "<p>x &#x7F;&#x9F;&#xFFFE; y</p>"
+  },
+  {
+   "id": "ent-017",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &lt;b&gt;",
+   "content": "x &lt;b&gt; y"
+  },
+  {
+   "id": "enth-17",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &lt;b&gt;",
+   "content": "<p>x &lt;b&gt; y</p>"
+  },
+  {
+   "id": "ent-018",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité en texte non HTML : &quot;&QUOT;&Amp;",
+   "content": "x &quot;&QUOT;&Amp; y"
+  },
+  {
+   "id": "enth-18",
+   "group": "entities",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "entité dans du HTML (après nettoyage) : &quot;&QUOT;&Amp;",
+   "content": "<p>x &quot;&QUOT;&Amp; y</p>"
+  },
+  {
+   "id": "wid-001",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "50 « 漢 »",
+   "content": "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢"
+  },
+  {
+   "id": "wid-002",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "80 « a » exactement",
+   "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "wid-003",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "81 « a »",
+   "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "wid-004",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "41 emoji",
+   "content": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+  },
+  {
+   "id": "wid-005",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "79 « a » puis « 漢 » (largeur 81)",
+   "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa漢"
+  },
+  {
+   "id": "wid-006",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "78 « a » puis « 漢 » (largeur 80)",
+   "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa漢"
+  },
+  {
+   "id": "wid-007",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "texte brut vide (image seule)",
+   "content": "<p><img src=\"/uploads/2026/12/a000000000000000000000000000000c.png\" alt=\"x\"></p>"
+  },
+  {
+   "id": "wid-008",
+   "group": "width",
+   "scenarios": [
+    "SC-COMMENT-021",
+    "SC-COMMENT-015"
+   ],
+   "comment": "combinant et ZWJ",
+   "content": "éééééééééééééééééééééééééééééé👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"
+  },
+  {
+   "id": "men-001",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce data-type puis data-id (Dan)",
+   "content": "<p><span data-type=\"mention\" data-id=\"3\" data-label=\"Dan\">@Dan</span> salut</p>"
+  },
+  {
+   "id": "men-002",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce data-id puis data-type (Dan Martin)",
+   "content": "<p><span data-id=\"4\" data-type=\"mention\" data-label=\"Dan Martin\">x</span> salut</p>"
+  },
+  {
+   "id": "men-003",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce d'un non-membre",
+   "content": "<p><span data-type=\"mention\" data-id=\"99\">x</span></p>"
+  },
+  {
+   "id": "men-004",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce data-id 0",
+   "content": "<p><span data-type=\"mention\" data-id=\"0\">x</span></p>"
+  },
+  {
+   "id": "men-005",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce de l'auteur",
+   "content": "<p><span data-type=\"mention\" data-id=\"1\">x</span></p>"
+  },
+  {
+   "id": "men-006",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "même puce deux fois et deux ordres",
+   "content": "<p><span data-type=\"mention\" data-id=\"5\">a</span><span data-id=\"5\" data-type=\"mention\">b</span><span data-type=\"mention\" data-id=\"2\">c</span></p>"
+  },
+  {
+   "id": "men-007",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "texte @Dan Martin : préfixe Dan aussi",
+   "content": "<p>@Dan Martin bonjour</p>"
+  },
+  {
+   "id": "men-008",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "texte en minuscules",
+   "content": "<p>@dan martin</p>"
+  },
+  {
+   "id": "men-009",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "texte non ASCII sans casse",
+   "content": "<p>@éLODIE ÑÚÑEZ</p>"
+  },
+  {
+   "id": "men-010",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "İ (U+0130) contre i",
+   "content": "<p>@irem</p>"
+  },
+  {
+   "id": "men-011",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "İ contre İ",
+   "content": "<p>@İREM</p>"
+  },
+  {
+   "id": "men-012",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "ß contre SS",
+   "content": "<p>@STRASSE</p>"
+  },
+  {
+   "id": "men-013",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "ß contre ẞ (U+1E9E)",
+   "content": "<p>@STRAẞE</p>"
+  },
+  {
+   "id": "men-014",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "sigma final",
+   "content": "<p>@ΟΔΥΣΣΕΎΣ</p>"
+  },
+  {
+   "id": "men-015",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "signe kelvin contre k",
+   "content": "<p>@karl</p>"
+  },
+  {
+   "id": "men-016",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce dans un texte non HTML",
+   "content": "note <span data-id=\"3\" data-type=\"mention\">@x</span>"
+  },
+  {
+   "id": "men-017",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "data-type et data-id dans deux balises",
+   "content": "<p><span data-type=\"mention\">a</span><span data-id=\"4\">b</span></p>"
+  },
+  {
+   "id": "men-018",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "data-id démesuré",
+   "content": "<p><span data-type=\"mention\" data-id=\"99999999999999999999\">x</span></p>"
+  },
+  {
+   "id": "men-019",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "aucun @ : le nom vide ne correspond pas",
+   "content": "<p>sans arobase</p>"
+  },
+  {
+   "id": "men-020",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "@ seul : le nom vide correspond",
+   "content": "<p>courriel a@b</p>"
+  },
+  {
+   "id": "men-021",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "mention via entité (&#64;Dan) dans du HTML",
+   "content": "<p>&#64;Dan</p>"
+  },
+  {
+   "id": "men-022",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "@Zoé décomposé (NFD) contre composé",
+   "content": "<p>@Zoé</p>"
+  },
+  {
+   "id": "men-023",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "mention coupée par une balise",
+   "content": "<p>@Dan <strong>Martin</strong></p>"
+  },
+  {
+   "id": "men-024",
+   "group": "mentions",
+   "scenarios": [
+    "SC-COMMENT-003"
+   ],
+   "comment": "puce avec data-id non numérique",
+   "content": "<p><span data-type=\"mention\" data-id=\"3a\">x</span></p>"
+  },
+  {
+   "id": "rec-001",
+   "group": "recipients",
+   "scenarios": [
+    "SC-COMMENT-015",
+    "SC-COMMENT-001"
+   ],
+   "comment": "auteur assigné : retiré",
+   "content": "<p>t4-secret-r1</p>",
+   "context": {
+    "assigneeIds": [
+     1,
+     3
+    ]
+   }
+  },
+  {
+   "id": "rec-002",
+   "group": "recipients",
+   "scenarios": [
+    "SC-COMMENT-015",
+    "SC-COMMENT-001"
+   ],
+   "comment": "créateur nul : ignoré",
+   "content": "<p>t4-secret-r2</p>",
+   "context": {
+    "creatorId": null
+   }
+  },
+  {
+   "id": "rec-003",
+   "group": "recipients",
+   "scenarios": [
+    "SC-COMMENT-015",
+    "SC-COMMENT-001"
+   ],
+   "comment": "aucun assigné, créateur = auteur, aucune mention : aucun destinataire",
+   "content": "<p>t4-secret-r3</p>",
+   "context": {
+    "assigneeIds": [],
+    "creatorId": 1
+   }
+  },
+  {
+   "id": "rec-004",
+   "group": "recipients",
+   "scenarios": [
+    "SC-COMMENT-015",
+    "SC-COMMENT-001"
+   ],
+   "comment": "créateur aussi assigné et mentionné : doublons retirés",
+   "content": "<p><span data-type=\"mention\" data-id=\"2\">x</span> @Bruno Admin</p>",
+   "context": {
+    "assigneeIds": [
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "id": "rec-005",
+   "group": "recipients",
+   "scenarios": [
+    "SC-COMMENT-015",
+    "SC-COMMENT-001"
+   ],
+   "comment": "auteur et titre fixés autrement",
+   "content": "<p>t4-secret-r5</p>",
+   "context": {
+    "authorId": 2,
+    "creatorId": 1
+   }
+  },
+  {
+   "id": "fil-001",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021",
+    "SC-COMMENT-013"
+   ],
+   "comment": "1 pièce jointe sur 3 + image : connue et absente ignorées",
+   "content": "<p><img src=\"/uploads/2026/12/a0000000000000000000000000000064.png\" alt=\"capture\"><a href=\"/uploads/2026/12/a0000000000000000000000000000065/rapport.pdf\">📎 rapport.pdf</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000384/connu.pdf\">x</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000066/absent.pdf\">y</a></p>"
+  },
+  {
+   "id": "fil-002",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021",
+    "SC-COMMENT-013"
+   ],
+   "comment": "60 clés dont les 10 premières connues : coupe à 50 avant le retrait (40 créées)",
+   "content": "<p><a href=\"/uploads/2026/12/a00000000000000000000000000003e8/f00.pdf\">t4-secret-f00</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003e9/f01.pdf\">t4-secret-f01</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ea/f02.pdf\">t4-secret-f02</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003eb/f03.pdf\">t4-secret-f03</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ec/f04.pdf\">t4-secret-f04</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ed/f05.pdf\">t4-secret-f05</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ee/f06.pdf\">t4-secret-f06</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ef/f07.pdf\">t4-secret-f07</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f0/f08.pdf\">t4-secret-f08</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f1/f09.pdf\">t4-secret-f09</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f2/f10.pdf\">t4-secret-f10</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f3/f11.pdf\">t4-secret-f11</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f4/f12.pdf\">t4-secret-f12</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f5/f13.pdf\">t4-secret-f13</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f6/f14.pdf\">t4-secret-f14</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f7/f15.pdf\">t4-secret-f15</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f8/f16.pdf\">t4-secret-f16</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003f9/f17.pdf\">t4-secret-f17</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003fa/f18.pdf\">t4-secret-f18</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003fb/f19.pdf\">t4-secret-f19</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003fc/f20.pdf\">t4-secret-f20</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003fd/f21.pdf\">t4-secret-f21</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003fe/f22.pdf\">t4-secret-f22</a> <a href=\"/uploads/2026/12/a00000000000000000000000000003ff/f23.pdf\">t4-secret-f23</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000400/f24.pdf\">t4-secret-f24</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000401/f25.pdf\">t4-secret-f25</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000402/f26.pdf\">t4-secret-f26</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000403/f27.pdf\">t4-secret-f27</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000404/f28.pdf\">t4-secret-f28</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000405/f29.pdf\">t4-secret-f29</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000406/f30.pdf\">t4-secret-f30</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000407/f31.pdf\">t4-secret-f31</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000408/f32.pdf\">t4-secret-f32</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000409/f33.pdf\">t4-secret-f33</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040a/f34.pdf\">t4-secret-f34</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040b/f35.pdf\">t4-secret-f35</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040c/f36.pdf\">t4-secret-f36</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040d/f37.pdf\">t4-secret-f37</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040e/f38.pdf\">t4-secret-f38</a> <a href=\"/uploads/2026/12/a000000000000000000000000000040f/f39.pdf\">t4-secret-f39</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000410/f40.pdf\">t4-secret-f40</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000411/f41.pdf\">t4-secret-f41</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000412/f42.pdf\">t4-secret-f42</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000413/f43.pdf\">t4-secret-f43</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000414/f44.pdf\">t4-secret-f44</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000415/f45.pdf\">t4-secret-f45</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000416/f46.pdf\">t4-secret-f46</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000417/f47.pdf\">t4-secret-f47</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000418/f48.pdf\">t4-secret-f48</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000419/f49.pdf\">t4-secret-f49</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041a/f50.pdf\">t4-secret-f50</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041b/f51.pdf\">t4-secret-f51</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041c/f52.pdf\">t4-secret-f52</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041d/f53.pdf\">t4-secret-f53</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041e/f54.pdf\">t4-secret-f54</a> <a href=\"/uploads/2026/12/a000000000000000000000000000041f/f55.pdf\">t4-secret-f55</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000420/f56.pdf\">t4-secret-f56</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000421/f57.pdf\">t4-secret-f57</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000422/f58.pdf\">t4-secret-f58</a> <a href=\"/uploads/2026/12/a0000000000000000000000000000423/f59.pdf\">t4-secret-f59</a></p>"
+  },
+  {
+   "id": "fil-003",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "même clé deux fois : la première occurrence donne le nom",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000067/double.pdf\">premier</a><a href=\"/uploads/2026/12/a0000000000000000000000000000067/double.pdf\">second</a></p>"
+  },
+  {
+   "id": "fil-004",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+00A0",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000006e/esp0.pdf\">📎 nom0.pdf</a></p>"
+  },
+  {
+   "id": "filt-04",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+00A0",
+   "content": "voir <a href=\"/uploads/2026/12/a000000000000000000000000000006e/esp0.pdf\">📎 nom0.pdf</a>"
+  },
+  {
+   "id": "fil-005",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+2003",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000006f/esp1.pdf\">📎 nom1.pdf</a></p>"
+  },
+  {
+   "id": "filt-05",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+2003",
+   "content": "voir <a href=\"/uploads/2026/12/a000000000000000000000000000006f/esp1.pdf\">📎 nom1.pdf</a>"
+  },
+  {
+   "id": "fil-006",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+3000",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000070/esp2.pdf\">📎　nom2.pdf</a></p>"
+  },
+  {
+   "id": "filt-06",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+3000",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000070/esp2.pdf\">📎　nom2.pdf</a>"
+  },
+  {
+   "id": "fil-007",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+0085",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000071/esp3.pdf\">📎nom3.pdf</a></p>"
+  },
+  {
+   "id": "filt-07",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+0085",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000071/esp3.pdf\">📎nom3.pdf</a>"
+  },
+  {
+   "id": "fil-008",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+200B",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000072/esp4.pdf\">📎​nom4.pdf</a></p>"
+  },
+  {
+   "id": "filt-08",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+200B",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000072/esp4.pdf\">📎​nom4.pdf</a>"
+  },
+  {
+   "id": "fil-009",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+FEFF",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000073/esp5.pdf\">📎﻿nom5.pdf</a></p>"
+  },
+  {
+   "id": "filt-09",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+FEFF",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000073/esp5.pdf\">📎﻿nom5.pdf</a>"
+  },
+  {
+   "id": "fil-010",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+000B",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000074/esp6.pdf\">📎\u000bnom6.pdf</a></p>"
+  },
+  {
+   "id": "filt-10",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+000B",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000074/esp6.pdf\">📎\u000bnom6.pdf</a>"
+  },
+  {
+   "id": "fil-011",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "préfixe 📎 suivi de U+000C",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000075/esp7.pdf\">📎\fnom7.pdf</a></p>"
+  },
+  {
+   "id": "filt-11",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML : préfixe 📎 suivi de U+000C",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000075/esp7.pdf\">📎\fnom7.pdf</a>"
+  },
+  {
+   "id": "fil-012",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "alt absent → nom de base",
+   "content": "<p><img src=\"/uploads/2026/12/a0000000000000000000000000000078.png\"></p>"
+  },
+  {
+   "id": "fil-013",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "alt vide → nom de base",
+   "content": "<p><img src=\"/uploads/2026/12/a0000000000000000000000000000079.png\" alt=\"\"></p>"
+  },
+  {
+   "id": "fil-014",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "alt « 0 » → nom de base (?: de PHP)",
+   "content": "<p><img src=\"/uploads/2026/12/a000000000000000000000000000007a.png\" alt=\"0\"></p>"
+  },
+  {
+   "id": "fil-015",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "alt de 300 caractères",
+   "content": "<p><img src=\"/uploads/2026/12/a000000000000000000000000000007b.png\" alt=\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééénnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"></p>"
+  },
+  {
+   "id": "fil-016",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "hexadécimal majuscule : pas une clé",
+   "content": "<p><a href=\"/uploads/2026/12/A000000000000000000000000000007C.png\">x</a></p>"
+  },
+  {
+   "id": "fil-017",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "extension majuscule : pas une clé",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000007d.PNG\">x</a></p>"
+  },
+  {
+   "id": "fil-018",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "nom de 120 caractères (permis) et de 121 (refusé)",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000007e/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf\">a</a><a href=\"/uploads/2026/12/a000000000000000000000000000007f/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf\">b</a></p>"
+  },
+  {
+   "id": "fil-019",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "%2F dans le chemin",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000080/a%2Fb.pdf\">x</a></p>"
+  },
+  {
+   "id": "fil-020",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "requête et fragment ignorés",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000081/req.pdf?x=1#frag\">x</a></p>"
+  },
+  {
+   "id": "fil-021",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "//autre-hote/uploads/… : chemin seul (H3-T4)",
+   "content": "<p><a href=\"//autre-hote.exemple.test/uploads/2026/12/a0000000000000000000000000000082/hote.pdf\">x</a></p>"
+  },
+  {
+   "id": "fil-022",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "https://autre-hote/uploads/… : chemin seul (H3-T4)",
+   "content": "<p><a href=\"https://autre-hote.exemple.test/uploads/2026/12/a0000000000000000000000000000083/https.pdf\">x</a></p>"
+  },
+  {
+   "id": "fil-023",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "saut de ligne dans l'URL d'un texte non HTML",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000084/a\nb.pdf\">x</a>"
+  },
+  {
+   "id": "fil-024",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "tabulation dans l'URL d'un texte non HTML",
+   "content": "voir <a href=\"/uploads/2026/12/a0000000000000000000000000000085/c\td.pdf\">x</a>"
+  },
+  {
+   "id": "fil-025",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "lien dans <template> (texte non HTML) : ignoré",
+   "content": "voir <template><a href=\"/uploads/2026/12/a0000000000000000000000000000086/tpl.pdf\">t</a></template>"
+  },
+  {
+   "id": "fil-026",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "clé connue à la casse près (casse de clé)",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000087/rapport.pdf\">x</a></p>"
+  },
+  {
+   "id": "fil-027",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "deux clés du même commentaire égales à la casse près",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000088/Doc.pdf\">A</a><a href=\"/uploads/2026/12/a0000000000000000000000000000088/doc.pdf\">B</a></p>"
+  },
+  {
+   "id": "fil-028",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "a sans href, img sans src",
+   "content": "<p><a>x</a><img alt=\"y\"></p>"
+  },
+  {
+   "id": "fil-029",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "lien sans texte → nom de base",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000089/vide.pdf\"></a></p>"
+  },
+  {
+   "id": "fil-030",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte « 📎 » entouré d'espaces",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000008a/esp.pdf\">  📎  nom espacé  </a></p>"
+  },
+  {
+   "id": "fil-031",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte « 📎 » seul → nom de base",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000008b/seul.pdf\">📎</a></p>"
+  },
+  {
+   "id": "fil-032",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte imbriqué (textContent)",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000008c/imb.pdf\"><strong>a</strong> <em>b</em>\n c</a></p>"
+  },
+  {
+   "id": "fil-033",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "type de plus de 120 caractères, taille au-delà de INT",
+   "content": "<p><a href=\"/uploads/2026/12/a000000000000000000000000000008d/type.bin\">t</a><a href=\"/uploads/2026/12/a000000000000000000000000000008e/taille.bin\">s</a></p>"
+  },
+  {
+   "id": "fil-034",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "alt « 📎 » seul",
+   "content": "<p><img src=\"/uploads/2026/12/a000000000000000000000000000008f.png\" alt=\"📎\"></p>"
+  },
+  {
+   "id": "fil-035",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "nom « .. » refusé, « a..b » permis",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000090/..\">x</a><a href=\"/uploads/2026/12/a0000000000000000000000000000090/a..b\">y</a></p>"
+  },
+  {
+   "id": "fil-036",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "image (src) et lien (href) vers la même clé : ordre du document",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000091/mixte.pdf\">lien</a><img src=\"/uploads/2026/12/a0000000000000000000000000000091/mixte.pdf\" alt=\"image\"></p>"
+  },
+  {
+   "id": "fil-037",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "schéma refusé par le nettoyeur",
+   "content": "<p><a href=\"javascript:/uploads/2026/12/a0000000000000000000000000000092/javascript.pdf\">x</a><a href=\"ftp://h/uploads/2026/12/a0000000000000000000000000000092/javascript.pdf\">y</a></p>"
+  },
+  {
+   "id": "fil-038",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "nom avec entités et nom avec < >",
+   "content": "<p><a href=\"/uploads/2026/12/a0000000000000000000000000000093/entite.pdf\">R&amp;D &lt;v2&gt; &nbsp;</a></p>"
+  },
+  {
+   "id": "fil-039",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "texte non HTML avec image et alt « 📎 » + U+00A0",
+   "content": "photo <img src=\"/uploads/2026/12/a0000000000000000000000000000094.png\" alt=\"📎 photo.png\">"
+  },
+  {
+   "id": "fil-040",
+   "group": "files",
+   "scenarios": [
+    "SC-COMMENT-007",
+    "SC-COMMENT-021"
+   ],
+   "comment": "URL avec schéma et hôte en majuscules",
+   "content": "<p><a href=\"HTTPS://AUTRE.EXEMPLE.TEST/uploads/2026/12/a0000000000000000000000000000095/maj.pdf\">x</a></p>"
+  },
+  {
+   "id": "url-001",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000c8.png"
+  },
+  {
+   "id": "url-002",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000c9/a.pdf"
+  },
+  {
+   "id": "url-003",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000ca.png\n"
+  },
+  {
+   "id": "url-004",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000cb/a.pdf\n"
+  },
+  {
+   "id": "url-005",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000cc.png?q#f"
+  },
+  {
+   "id": "url-006",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "https://h.exemple.test/uploads/2026/12/a00000000000000000000000000000cd.png"
+  },
+  {
+   "id": "url-007",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "//h.exemple.test/uploads/2026/12/a00000000000000000000000000000ce.png"
+  },
+  {
+   "id": "url-008",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/UPLOADS/2026/12/a00000000000000000000000000000cf.png"
+  },
+  {
+   "id": "url-009",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads//2026/12/a00000000000000000000000000000d0.png"
+  },
+  {
+   "id": "url-010",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d1/a.pdf/"
+  },
+  {
+   "id": "url-011",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d2/a.pdf/b"
+  },
+  {
+   "id": "url-012",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d3/-a.pdf"
+  },
+  {
+   "id": "url-013",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d4/a b.pdf"
+  },
+  {
+   "id": "url-014",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d5/a%20b.pdf"
+  },
+  {
+   "id": "url-015",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/1/a00000000000000000000000000000d6.png"
+  },
+  {
+   "id": "url-016",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d.png"
+  },
+  {
+   "id": "url-017",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d8.jpeg"
+  },
+  {
+   "id": "url-018",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000d9.webp"
+  },
+  {
+   "id": "url-019",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000da.gif"
+  },
+  {
+   "id": "url-020",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000db.jpg"
+  },
+  {
+   "id": "url-021",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "uploads/2026/12/a00000000000000000000000000000dc.png"
+  },
+  {
+   "id": "url-022",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/x/uploads/2026/12/a00000000000000000000000000000dd.png"
+  },
+  {
+   "id": "url-023",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000de.png\u0000"
+  },
+  {
+   "id": "url-024",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000df.png\t"
+  },
+  {
+   "id": "url-025",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e0.png\r\n"
+  },
+  {
+   "id": "url-026",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e1.png "
+  },
+  {
+   "id": "url-027",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "http:///uploads/2026/12/a00000000000000000000000000000e2.png"
+  },
+  {
+   "id": "url-028",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "http://h:99999/uploads/2026/12/a00000000000000000000000000000e3.png"
+  },
+  {
+   "id": "url-029",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "mailto:/uploads/2026/12/a00000000000000000000000000000e4.png"
+  },
+  {
+   "id": "url-030",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e5/é.pdf#"
+  },
+  {
+   "id": "url-031",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e6/é.pdf"
+  },
+  {
+   "id": "url-032",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": ""
+  },
+  {
+   "id": "url-033",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/"
+  },
+  {
+   "id": "url-034",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e7/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "url-035",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000e8/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "url-036",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": " /uploads/2026/12/a00000000000000000000000000000e9.png"
+  },
+  {
+   "id": "url-037",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000ea.png "
+  },
+  {
+   "id": "url-038",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/2026/12/a00000000000000000000000000000eb.png%0A"
+  },
+  {
+   "id": "url-039",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/a00000000000000000000000000000ec/_a.pdf"
+  },
+  {
+   "id": "url-040",
+   "group": "url",
+   "scenarios": [
+    "SC-COMMENT-021"
+   ],
+   "comment": "keyFromUrl",
+   "url": "/uploads/a00000000000000000000000000000ed/9.PDF"
+  }
+ ]
+}

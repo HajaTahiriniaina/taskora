@@ -3,6 +3,7 @@ package com.taskora.board.application.port.out;
 import com.taskora.board.domain.model.CardActivityDiff;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.UserId;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -23,6 +24,25 @@ public interface ActivityWriterPort {
    * @param data données dans l'ordre d'écriture ; vide = entrée sans donnée
    */
   void write(CardId card, @Nullable UserId actor, String type, Map<String, @Nullable Object> data);
+
+  /**
+   * Écrit une entrée d'historique à une date imposée (R4 : même date que le commentaire et ses
+   * pièces jointes, T4).
+   *
+   * @param card carte
+   * @param actor auteur, ou {@code null}
+   * @param type type d'entrée
+   * @param data données (encodées par {@code PhpJsonEncoder})
+   * @param at heure murale de Paris
+   */
+  default void write(
+      CardId card,
+      @Nullable UserId actor,
+      String type,
+      Map<String, @Nullable Object> data,
+      LocalDateTime at) {
+    throw new UnsupportedOperationException("BackCodeur");
+  }
 
   /**
    * Écrit les entrées d'un différentiel, dans l'ordre.

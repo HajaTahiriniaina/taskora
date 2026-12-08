@@ -2,11 +2,13 @@ package com.taskora.board.application.port.out;
 
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.ChecklistItemId;
+import com.taskora.board.domain.model.CommentId;
 import com.taskora.board.domain.model.CustomFieldId;
 import com.taskora.board.domain.model.LabelId;
 import com.taskora.board.domain.model.ListId;
 import com.taskora.board.domain.model.UserId;
 import com.taskora.board.domain.policy.ChildAccessView;
+import com.taskora.board.domain.policy.CommentAccessView;
 
 /**
  * Chargement des données d'accès à une ressource enfant par <b>une seule</b> requête (B-ADR-3
@@ -61,4 +63,17 @@ public interface ChildAccessQueryPort {
    * @return vue d'accès ({@link ChildAccessView#missing()} si l'élément n'existe pas)
    */
   ChildAccessView checklistItem(ChecklistItemId item, UserId caller);
+
+  /**
+   * Accès d'un appelant à un commentaire (T4) : indicateurs de sa carte, de sa liste et de son
+   * tableau, adhésion de l'appelant, auteur et carte du commentaire, par une seule requête.
+   *
+   * @param comment commentaire
+   * @param caller appelant
+   * @return vue d'accès ({@link ChildAccessView#missing()} et auteur {@code null} si le commentaire
+   *     n'existe pas)
+   */
+  default CommentAccessView comment(CommentId comment, UserId caller) {
+    throw new UnsupportedOperationException("BackCodeur");
+  }
 }
