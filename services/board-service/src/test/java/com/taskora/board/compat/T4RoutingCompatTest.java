@@ -17,8 +17,10 @@ import org.junit.jupiter.api.Test;
  * {@code ^/api/comments/[^/]+$}, board-migration.md §5.2) : identifiants non numériques compris,
  * vers board-service seulement si {@code -Dcompat.t4.enabled=true} et {@code
  * -Dcompat.board.t4=board} ; voisines (pièces jointes, téléversements, fichiers, chemins plus
- * longs) toujours Symfony, quelle que soit la passe. Complète {@code RoutingCompatTest#t4Routes} ;
- * les attendus de T1–T3 restent dans {@code RoutingCompatTest}, inchangés.
+ * longs) jamais sur l'amont de T4 : Symfony, sauf {@code POST /api/cards/comments}, capturée par
+ * l'expression T2 {@code ^/api/cards/[^/]+$} (frontend/nginx.conf) et donc sur l'amont de T2.
+ * Complète {@code RoutingCompatTest#t4Routes} ; les attendus de T1–T3 restent dans {@code
+ * RoutingCompatTest}, inchangés.
  */
 @Tag("compat")
 class T4RoutingCompatTest {
@@ -26,6 +28,10 @@ class T4RoutingCompatTest {
   private static final boolean T4_ON_BOARD =
       Boolean.getBoolean("compat.t4.enabled")
           && "board".equals(System.getProperty("compat.board.t4", "api"));
+
+  /** Même condition que {@code RoutingCompatTest} pour l'amont de T2. */
+  private static final boolean T2_ON_BOARD =
+      Boolean.getBoolean("compat.t2.enabled") && T2Compat.t2OnBoard();
 
   static Account alice;
 
@@ -62,7 +68,7 @@ class T4RoutingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-BOARD-022 (T4) — voisines des routes T4 toujours Symfony : pièces jointes, téléversements, /uploads/**, chemins plus longs")
+      "SC-BOARD-022 (T4) — voisines des routes T4 jamais sur l'amont T4 : pièces jointes, téléversements, /uploads/**, chemins plus longs → Symfony ; POST /api/cards/comments → amont T2 (^/api/cards/[^/]+$)")
   void t4NeighboursStaySymfony() {
     for (String[] r :
         List.of(
@@ -77,11 +83,17 @@ class T4RoutingCompatTest {
             new String[] {"DELETE", "/api/comments/999999/extra"},
             new String[] {"POST", "/api/cards/999999/comment"},
             new String[] {"DELETE", "/api/comment/999999"},
-            new String[] {"POST", "/api/cards/comments"},
             new String[] {"DELETE", "/api/trash/cards/999999"})) {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T4 sur %s)", r[0], r[1], System.getProperty("compat.board.t4", "api"))
           .isNull();
     }
+    // Capturée par l'expression T2 ^/api/cards/[^/]+$ (« comments » pris pour un identifiant) :
+    // suit l'amont de T2, jamais celui de T4.
+    assertThat(via("POST", "/api/cards/comments").getHeader(MARKER))
+        .as(
+            "POST /api/cards/comments → amont T2 (T2 sur %s, T4 sur %s)",
+            T2Compat.t2Upstream(), System.getProperty("compat.board.t4", "api"))
+        .isEqualTo(T2_ON_BOARD ? "board" : null);
   }
 }

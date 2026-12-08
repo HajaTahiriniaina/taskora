@@ -7,6 +7,7 @@ import static com.taskora.board.compat.CompatStack.send;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.compat.CompatStack.Account;
+import com.taskora.board.support.LotBHtmlTrees;
 import io.restassured.response.Response;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -21,7 +22,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Aides des tests de compatibilité de la tranche T4 (commentaires) : vrais téléversements par
  * Symfony ({@code POST /api/uploads} : les deux amonts inspectent le MÊME stockage), comparaison
  * des jumeaux avec, en plus de la normalisation de T2, les clés de stockage de chaque jumeau
- * remplacées par leur rang ({@code <key#0>}…), car chaque jumeau téléverse ses propres fichiers.
+ * remplacées par leur rang ({@code <key#0>}…), car chaque jumeau téléverse ses propres fichiers, et
+ * le {@code content} des commentaires comparé par arbre HTML ({@link #contentAsTree}).
  *
  * <p>Les classes {@code compat} de T4 ne jouent leurs routes que si {@code
  * -Dcompat.t4.enabled=true} (demande CI B10). Amont attendu des routes T4 derrière nginx : {@code
@@ -114,6 +116,41 @@ final class T4Compat {
     }
   }
 
+  /**
+   * Copie où chaque propriété chaîne {@code content} (HTML d'un commentaire : réponse de création,
+   * {@code comments[]} de la fiche) est remplacée par sa forme canonique {@link
+   * LotBHtmlTrees#canonical} (B-ADR-7 point 4, comme {@code CommentSanitizerCompatTest} :
+   * html-sanitizer de Symfony écrit {@code &#64;} ou {@code &#61;} là où board-service écrit
+   * {@code @} ou {@code =}). Tout le reste du corps reste comparé exactement ; un élément, un
+   * attribut, une valeur décodée ou un texte en plus ou en moins dans {@code content} fait toujours
+   * échouer.
+   */
+  static JsonNode contentAsTree(JsonNode n) {
+    if (n == null) {
+      return null;
+    }
+    JsonNode out = n.deepCopy();
+    canonicalContent(out);
+    return out;
+  }
+
+  private static void canonicalContent(JsonNode n) {
+    if (n instanceof ObjectNode o) {
+      for (String name : List.copyOf(o.propertyNames())) {
+        JsonNode child = o.get(name);
+        if ("content".equals(name) && child.isString()) {
+          o.put(name, "<arbre>" + LotBHtmlTrees.canonical(child.asString()));
+        } else {
+          canonicalContent(child);
+        }
+      }
+    } else if (n instanceof ArrayNode a) {
+      for (JsonNode child : a) {
+        canonicalContent(child);
+      }
+    }
+  }
+
   /** Étape d'un jumeau. */
   record Step(String label, int status, JsonNode body) {}
 
@@ -177,7 +214,11 @@ final class T4Compat {
       assertThat(b.status())
           .as("%s : statut (Symfony : %s)", s.label(), s.body())
           .isEqualTo(s.status());
-      assertThat(b.body()).as("%s : corps", s.label()).isEqualTo(s.body());
+      assertThat(contentAsTree(b.body()))
+          .as(
+              "%s : corps (content comparé par arbre HTML)\nSymfony : %s\nboard   : %s",
+              s.label(), s.body(), b.body())
+          .isEqualTo(contentAsTree(s.body()));
     }
     return sides;
   }
