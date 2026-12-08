@@ -92,7 +92,7 @@ class JdbcUnitOfWorkForeignKeyRetryTest {
   @DisplayName(
       "SC-CARD-045 (mineur 1) — 1452 citant une clé prévue (card_label.label_id, custom_field_value.field_id), FOREIGN_KEY déclaré : rejouable, directe ou enveloppée")
   void plannedForeignKeyIsReplayable(String constraint) {
-    String message = constraint.equals("FK_3693A12E33B92F39") ? LABEL_FK_MESSAGE : FIELD_FK_MESSAGE;
+    String message = "FK_3693A12E33B92F39".equals(constraint) ? LABEL_FK_MESSAGE : FIELD_FK_MESSAGE;
 
     assertThat(JdbcUnitOfWork.isExtraRetry(foreignKey(message), FOREIGN_KEY)).isTrue();
     assertThat(JdbcUnitOfWork.isExtraRetry(wrapped(foreignKey(message)), FOREIGN_KEY)).isTrue();
