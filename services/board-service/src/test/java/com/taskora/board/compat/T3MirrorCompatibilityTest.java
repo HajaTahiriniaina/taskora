@@ -27,7 +27,9 @@ import tools.jackson.databind.JsonNode;
  * aucune n'est jouée ici ({@code MirrorScopeTest#t3MirrorBodiesAvoidDivergences} vérifie les corps
  * de {@link #T3_MIRROR_BODIES}) : pas de suppression suivie d'un ajout (E25), pas de valeur
  * identique renvoyée ni d'effacement d'une valeur absente (E26), aucune valeur hors des types et
- * formats décidés (H1, H2, 500 de Symfony).
+ * formats décidés (H1, H2, 500 de Symfony). Les valeurs successives d'un même champ doivent donc
+ * différer APRÈS normalisation (E26) : {@code 2026-12-01T23:30:00-05:00} se normalise en {@code
+ * 2026-12-01}, d'où une date précédente {@code 2026-11-30}.
  *
  * <p>Joué avec {@code -Dcompat.t3.enabled=true}.
  */
@@ -328,7 +330,7 @@ public class T3MirrorCompatibilityTest {
           r.record("nombre 1e3", put(s, bob, c + number, value("1e3")));
           r.record("nombre JSON", put(s, bob, c + number, T3_MIRROR_BODIES.get(22)));
           r.record("nombre invalide", put(s, bob, c + number, value("abc")));
-          r.record("date", put(s, bob, c + date, value("2026-12-01")));
+          r.record("date", put(s, bob, c + date, value("2026-11-30")));
           r.record("date-heure", put(s, bob, c + date, value("2026-12-01T23:30:00-05:00")));
           r.record("coché", put(s, bob, c + check, T3_MIRROR_BODIES.get(20)));
           r.record("décoché", put(s, bob, c + check, T3_MIRROR_BODIES.get(21)));

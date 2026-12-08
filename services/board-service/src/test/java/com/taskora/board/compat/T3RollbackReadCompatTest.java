@@ -142,12 +142,20 @@ class T3RollbackReadCompatTest {
             "cf%5B" + check + "%5D=true",
             "cf%5B" + date + "%5D=2026-12-01",
             "q=1.0e%2B20",
-            "q=Deux",
+            "q=xxxxxxxxxx",
             "q=%C3%89tiquette")) {
       T3Compat.assertSame(alice, "GET", base + q, null);
       assertThat(json(send(SYMFONY, alice, "GET", base + q, null)).get("items"))
           .as("?%s trouve la carte", q)
           .isNotEmpty();
+    }
+    // q ne cherche ni dans la checklist ni dans les libellés d'option : titre, description,
+    // étiquettes, membres assignés, numéro et texte stocké des valeurs seulement
+    // (backend/src/Repository/CardRepository.php:201-210).
+    for (String upstream : new String[] {SYMFONY, BOARD}) {
+      assertThat(json(send(upstream, alice, "GET", base + "q=Deux", null)).get("items"))
+          .as("?q=Deux (élément de checklist) ne trouve rien sur %s", upstream)
+          .isEmpty();
     }
   }
 

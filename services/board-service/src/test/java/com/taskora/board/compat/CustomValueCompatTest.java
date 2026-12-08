@@ -112,6 +112,28 @@ class CustomValueCompatTest {
     return ids;
   }
 
+  /**
+   * Borne de la chaîne de requête des sondes {@code cf[…]} : sous la limite d'en-tête de Tomcat
+   * (U22) et sous celle de FrankenPHP, qui répond 431 à 24 Ko. Au-delà, la sonde {@code cf[…]} est
+   * remplacée par une sonde {@code q} sur un fragment des octets stockés.
+   */
+  private static final int CF_PROBE_MAX_QUERY = 4096;
+
+  /**
+   * Plus long fragment du JSON stocké (guillemets retirés) sans {@code \}, {@code %} ni {@code _}
+   * (échappements JSON et jokers de LIKE).
+   */
+  private static String longestPlainFragment(String stored) {
+    String inner = stored.substring(1, stored.length() - 1);
+    String best = "";
+    for (String part : inner.split("[\\\\%_]")) {
+      if (part.length() > best.length()) {
+        best = part;
+      }
+    }
+    return best;
+  }
+
   private static String enc(String s) {
     return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
   }
@@ -157,9 +179,23 @@ class CustomValueCompatTest {
           && !decoded.asString().isBlank()
           && !decoded.asString().contains(",")
           && decoded.asString().equals(decoded.asString().strip())) {
-        assertThat(found(reader, list, "cf%5B" + field + "%5D=" + enc(decoded.asString())))
-            .as("%s : cf exact sur les octets %s (%s)", id, stored, reader)
-            .containsExactlyInAnyOrder(bySymfony, byBoard);
+        String cf = "cf%5B" + field + "%5D=" + enc(decoded.asString());
+        if (cf.length() <= CF_PROBE_MAX_QUERY) {
+          assertThat(found(reader, list, cf))
+              .as("%s : cf exact sur les octets %s (%s)", id, stored, reader)
+              .containsExactlyInAnyOrder(bySymfony, byBoard);
+        } else {
+          String fragment = longestPlainFragment(stored);
+          assertThat(fragment)
+              .as("%s : fragment des octets stockés pour la sonde q (cf[…] trop long)", id)
+              .hasSizeGreaterThanOrEqualTo(4);
+          assertThat(found(reader, list, "q=" + enc(fragment)))
+              .as(
+                  "%s : q « %s » sur les octets stockés (%s) ; cf[…] de %s caractères au-delà de"
+                      + " %s (U22 de Tomcat ; FrankenPHP répond 431 à 24 Ko)",
+                  id, fragment, reader, cf.length(), CF_PROBE_MAX_QUERY)
+              .containsExactlyInAnyOrder(bySymfony, byBoard);
+        }
       } else if (decoded.isNumber() || decoded.isBoolean()) {
         assertThat(found(reader, list, "q=" + enc(stored)))
             .as("%s : q sur les octets %s (%s)", id, stored, reader)

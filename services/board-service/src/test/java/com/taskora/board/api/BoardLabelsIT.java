@@ -110,7 +110,7 @@ class BoardLabelsIT extends T3ApiTestBase {
     // L'espace insécable n'est pas retiré par trim de PHP.
     Response nbsp = t3.createLabel(owner(), BOARD, "{\"name\":\"\\u00a0Bug\"}");
     assertStatus(nbsp, 201);
-    assertThat(json(nbsp).get("name").asString()).isEqualTo(" Bug");
+    assertThat(json(nbsp).get("name").asString()).isEqualTo("\u00a0Bug");
   }
 
   @ParameterizedTest(name = "{0}")

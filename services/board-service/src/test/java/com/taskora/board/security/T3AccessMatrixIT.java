@@ -290,7 +290,7 @@ class T3AccessMatrixIT extends T3ApiTestBase {
   void archivedCardIsWritable() {
     int card = T3Fixture.CARD_ARCHIVED;
     assertStatus(t3.setRawValue(member(), card, T3Fixture.FIELD_F, "\"sur archivée\""), 200);
-    assertThat(storedValue(card, T3Fixture.FIELD_F)).isEqualTo("\"sur archivée\"");
+    assertThat(storedValue(card, T3Fixture.FIELD_F)).isEqualTo("\"sur archiv\\u00e9e\"");
     assertStatus(t3.addItem(member(), card, "{\"content\":\"Ajout archivée\"}"), 201);
     assertStatus(t3.updateItem(member(), T3Fixture.ITEM_OF_ARCHIVED_CARD, "{\"done\":true}"), 200);
     assertStatus(t3.deleteItem(member(), T3Fixture.ITEM_OF_ARCHIVED_CARD), 204);
