@@ -17,8 +17,9 @@ public interface UnitOfWorkPort {
      */
     CUSTOM_VALUE_DUPLICATE,
     /**
-     * 1452 (clé étrangère) : étiquette ou champ supprimé par Symfony entre la lecture et l'écriture
-     * ({@code setCustomValue}, {@code updateCard}).
+     * 1452 sur les seules clés étrangères {@code card_label.label_id} et {@code
+     * custom_field_value.field_id} : étiquette ou champ supprimé par Symfony entre la lecture et
+     * l'écriture ({@code setCustomValue}, {@code updateCard}). Toute autre 1452 est définitive.
      */
     FOREIGN_KEY
   }
