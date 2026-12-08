@@ -419,3 +419,19 @@ Les règles du §9.2 s'appliquent à l'identique : le dossier reste hors de `fro
   - le bloc T4 est déjà dans `nginx.conf`.
 - Déclencheurs inchangés (§9.6).
 - Les specs n'appellent que `web` : aucun accès aux ports 8081, 8083 ni 8088. Les fichiers des commentaires sont téléversés par `POST /api/uploads` à travers `web` (toujours Symfony).
+
+### 11.8 Réponse de Manuel (08/12/2026, branche `feat/board-t4`, non poussée)
+Statut : **implémentée** dans `.github/workflows/frontend.yml`, job renommé `frontend-e2e-board (C1, C4, C3, C2, C0)`. Ordre C1 → C4 → C3 → C2 → C0, celui de §11.1, accepté par Paul (D-F-T4-2).
+
+| Point | Réponse |
+|---|---|
+| 11.2 droit | `BOARD_GRANT_COMMENT_FILES: "on"` dans l'`env` du job : `db-init` accorde le droit dès le démarrage. Nouvelle étape avant C1 : exactement `INSERT,SELECT` pour `'board'@'%'` sur `taskora.attachment` (`information_schema`, aucun secret affiché). Stockage d'`api` : local. |
+| 11.3 commande | `E2E_BOARD_T4_BACKEND="$t4"` ajoutée à la commande Playwright ; `E2E_BOARD_T4_BACKEND: symfony` ajoutée à l'étape « Lister les tests @board » (C2). Le contrôle « exécutés = listés, 0 ignoré » s'applique aussi à C4. |
+| 11.4.1 script | Cinquième argument (amont de T4). Seules les cinq combinaisons du §11.1 sont acceptées. `BOARD_T4_UPSTREAM` est passé à `taskora-upstream set` ; la relecture utilise `^BOARD_T[1234]_UPSTREAM=` ; `BOARD_T4_UPSTREAM: api:80` est dans l'`env` de démarrage. |
+| 11.4.2 sondes | `GET /api/cards/999999/comments` est remplacée par `DELETE /api/comments/abc "$t4"`. Nouvelle voisine `GET /api/cards/999999/attachments symfony`. Les sondes T1, T2, T3 et `/api/notifications` sont inchangées. Le filtre `RoutingMarkerFilter` pose l'en-tête avant la chaîne, pour toute requête authentifiée (même mécanisme que la sonde T3, verte en CI). La 404 E12 de `DELETE /api/comments/abc` ne pourra être confirmée qu'avec l'implémentation de T4 ; si elle ne porte pas le marqueur, il faudra passer à `DELETE /api/comments/999999999`. |
+| 11.4.3 étapes | C1, C4, C3, C2, C0, chacune avec `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}`. |
+| 11.4.4 artefacts | `reports/board/C4/` est publié dans l'artefact `frontend-e2e-board`, sous le même chemin `frontend/reports/board/`. |
+| 11.4.5 fuite | Le contrôle des journaux compose, toujours exécuté et bloquant, échoue si `docker compose logs --no-color board` contient `t4-secret-`, quel que soit le niveau. Les journaux ne sont publiés qu'après ce contrôle. |
+| 11.6 durée | Mesurée sur 4 configurations : 12 min 11 à 12 min 22 (pile 2 min 53, configurations 2 min 01 à 2 min 13). Estimation avec C4 : 15 à 18 min pour une limite de 60 min. Aucun découpage. |
+
+Validation locale : `actionlint` 1.7.7 (shellcheck inclus) sur tous les workflows, 0 remarque. Au passage, la remarque SC2015 de l'étape « Lister les tests @board » est corrigée sans changer le comportement. Le script des configurations a été rejoué à vide : les 5 combinaisons sont acceptées, les autres refusées. La pile n'a pas été rejouée : C4 sera rouge tant que l'implémentation de T4 manque, ce qui est attendu (§11.6).
