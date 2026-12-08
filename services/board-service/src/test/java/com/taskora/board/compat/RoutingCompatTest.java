@@ -37,6 +37,14 @@ class RoutingCompatTest {
       Boolean.getBoolean("compat.t3.enabled")
           && "board".equals(System.getProperty("compat.board.t3", "api"));
 
+  /**
+   * T4 sur board-service : seulement avec -Dcompat.t4.enabled=true et -Dcompat.board.t4=board
+   * (défaut {@code api}, demande CI B10).
+   */
+  private static final boolean T4_ON_BOARD =
+      Boolean.getBoolean("compat.t4.enabled")
+          && "board".equals(System.getProperty("compat.board.t4", "api"));
+
   static Account alice;
   static int board;
 
@@ -205,9 +213,8 @@ class RoutingCompatTest {
             new String[] {"POST", "/api/import/trello"},
             new String[] {"GET", "/api/notifications"},
             new String[] {"GET", "/api/health"},
-            // T4, T5 : pas encore basculées (les routes T3 sont dans #t3Routes)
-            new String[] {"POST", "/api/cards/999999/comments"},
-            new String[] {"DELETE", "/api/comments/999999"},
+            // T5 : pas encore basculée (les routes T3 sont dans #t3Routes, celles de T4 dans
+            // #t4Routes)
             new String[] {"DELETE", "/api/trash/cards/999999"},
             new String[] {"DELETE", "/api/trash/lists/999999"},
             new String[] {"DELETE", "/api/trash/boards/999999"},
@@ -303,9 +310,7 @@ class RoutingCompatTest {
   void t3NeighboursStaySymfony() {
     for (String[] r :
         List.of(
-            // T4, T5 et « toujours Symfony »
-            new String[] {"POST", "/api/cards/999999/comments"},
-            new String[] {"DELETE", "/api/comments/999999"},
+            // T5 et « toujours Symfony » (les routes T4 sont dans #t4Routes)
             new String[] {"GET", "/api/cards/999999/attachments"},
             new String[] {"POST", "/api/cards/999999/attachments"},
             new String[] {"PATCH", "/api/attachments/999999"},
@@ -327,6 +332,25 @@ class RoutingCompatTest {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T3 sur %s)", r[0], r[1], System.getProperty("compat.board.t3", "api"))
           .isNull();
+    }
+  }
+
+  // ====================================================================== T4 (B-ADR-16)
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t4.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T4) — les 2 routes T4 → board-service si T4 basculée (-Dcompat.board.t4=board),"
+          + " sinon Symfony")
+  void t4Routes() {
+    String expected = T4_ON_BOARD ? "board" : null;
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/cards/999999/comments"},
+            new String[] {"DELETE", "/api/comments/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T4 sur %s)", r[0], r[1], System.getProperty("compat.board.t4", "api"))
+          .isEqualTo(expected);
     }
   }
 }
