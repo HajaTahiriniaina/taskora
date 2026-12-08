@@ -155,8 +155,8 @@ public final class CommentFiles {
       List<Found> candidates, Map<String, Optional<StoredObject>> inspected) {
     List<NewFile> out = new ArrayList<>();
     for (Found f : candidates) {
-      Optional<StoredObject> answer = inspected.get(f.key());
-      if (answer == null || answer.isEmpty()) {
+      Optional<StoredObject> answer = inspected.getOrDefault(f.key(), Optional.empty());
+      if (answer.isEmpty()) {
         continue;
       }
       StoredObject object = answer.get();

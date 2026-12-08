@@ -37,8 +37,24 @@ public class SymfonyStorageInspectionClient implements StorageInspectionPort {
   private final RestClient http;
   private final String secret;
 
-  /** Réponse brute : statut et corps. */
-  private record Answer(int status, byte[] body) {}
+  /** Réponse brute : statut et corps (classe et non record : le corps est un tableau). */
+  private static final class Answer {
+    private final int status;
+    private final byte[] body;
+
+    Answer(int status, byte[] body) {
+      this.status = status;
+      this.body = body;
+    }
+
+    int status() {
+      return status;
+    }
+
+    byte[] body() {
+      return body;
+    }
+  }
 
   /**
    * Crée le client avec les délais de B-ADR-16 (connexion 1 s, réponse 3 s).
