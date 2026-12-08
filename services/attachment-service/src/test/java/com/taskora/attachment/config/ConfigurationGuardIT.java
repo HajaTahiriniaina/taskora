@@ -8,9 +8,11 @@ import com.taskora.attachment.support.ChildJvm;
 import com.taskora.attachment.support.Sentinels;
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,9 +39,11 @@ class ConfigurationGuardIT extends AttachmentContextTestBase {
 
   @DynamicPropertySource
   static void acceptedConfiguration(DynamicPropertyRegistry r) {
-    r.add("STORAGE_DRIVER", () -> "");
-    r.add("AWS_ACCESS_KEY_ID", () -> "");
-    r.add("AWS_SECRET_ACCESS_KEY", () -> "");
+    Map<String, Supplier<Object>> overrides = new LinkedHashMap<>();
+    overrides.put("STORAGE_DRIVER", () -> "");
+    overrides.put("AWS_ACCESS_KEY_ID", () -> "");
+    overrides.put("AWS_SECRET_ACCESS_KEY", () -> "");
+    registerProperties(r, overrides);
   }
 
   @Autowired AttachmentProperties properties;

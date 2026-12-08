@@ -24,8 +24,11 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,6 +66,9 @@ class LogHygieneIT extends AttachmentContextTestBase {
           + Sentinels.TOKEN
           + "&X-Amz-Signature="
           + Sentinels.SIGNATURE;
+  // URL signée dans un corps XML bien formé (« & » échappé) : le SDK lit le message d'erreur et
+  // en extrait le code ; après analyse, le message contient l'URL signée exacte.
+  private static final String SIGNED_URL_XML = SIGNED_URL.replace("&", "&amp;");
 
   @LocalServerPort int port;
   @LocalManagementPort int managementPort;
@@ -81,20 +87,25 @@ class LogHygieneIT extends AttachmentContextTestBase {
 
   @DynamicPropertySource
   static void s3(DynamicPropertyRegistry r) {
-    r.add("STORAGE_DRIVER", () -> "s3");
-    r.add("AWS_S3_BUCKET", () -> Sentinels.BUCKET);
-    r.add("AWS_S3_REGION", () -> "eu-west-3");
-    r.add("AWS_S3_ENDPOINT", S3::baseUrl);
-    r.add("AWS_S3_PREFIX", () -> "/pref/");
-    r.add("logging.level.root", () -> "INFO");
-    r.add("logging.level.com.taskora", () -> "DEBUG");
+    Map<String, Supplier<Object>> overrides = new LinkedHashMap<>();
+    overrides.put("STORAGE_DRIVER", () -> "s3");
+    overrides.put("AWS_S3_BUCKET", () -> Sentinels.BUCKET);
+    overrides.put("AWS_S3_REGION", () -> "eu-west-3");
+    overrides.put("AWS_S3_ENDPOINT", S3::baseUrl);
+    overrides.put("AWS_S3_PREFIX", () -> "/pref/");
+    // Identifiants AWS du client S3 : sentinelles recherchées ensuite dans les journaux.
+    overrides.put("AWS_ACCESS_KEY_ID", () -> Sentinels.AWS_KEY_ID);
+    overrides.put("AWS_SECRET_ACCESS_KEY", () -> Sentinels.AWS_SECRET);
+    overrides.put("logging.level.root", () -> "INFO");
+    overrides.put("logging.level.com.taskora", () -> "DEBUG");
+    registerProperties(r, overrides);
   }
 
   private static String errorXml(String code) {
     return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Error><Code>"
         + code
         + "</Code><Message>Request failed for "
-        + SIGNED_URL
+        + SIGNED_URL_XML
         + "</Message><Key>"
         + KEY
         + "</Key><BucketName>"
@@ -136,7 +147,7 @@ class LogHygieneIT extends AttachmentContextTestBase {
                         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><DeleteResult><Error><Key>pref/"
                             + KEY
                             + "</Key><Code>AccessDenied</Code><Message>"
-                            + SIGNED_URL
+                            + SIGNED_URL_XML
                             + "</Message></Error></DeleteResult>")));
     StorageKey key = StorageKey.of(KEY);
     Path source = Files.createTempFile("att-hygiene-", ".pdf");
@@ -152,8 +163,8 @@ class LogHygieneIT extends AttachmentContextTestBase {
             StorageUnavailableException.class, () -> storage.deleteMany(List.of(key))));
 
     assertThat(errors).doesNotContainNull();
-    assertThat(errors.get(0).operation()).isEqualTo("put");
-    assertThat(errors.get(0).errorCode()).isEqualTo("AccessDenied");
+    assertThat(errors.getFirst().operation()).isEqualTo("put");
+    assertThat(errors.getFirst().errorCode()).isEqualTo("AccessDenied");
     assertThat(errors.get(1).operation()).isEqualTo("info");
     assertThat(errors.get(2).operation()).isEqualTo("deleteMany");
     assertThat(errors.get(2).keyCount()).isEqualTo(1);

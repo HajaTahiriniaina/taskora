@@ -7,7 +7,6 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +86,7 @@ public final class PhpOracle {
   /** Fichier du corpus synthétique ({@code src/test/resources/corpus/}). */
   public static Path corpus(String name) {
     try {
-      return Paths.get(
+      return Path.of(
           Objects.requireNonNull(PhpOracle.class.getResource("/corpus/" + name)).toURI());
     } catch (URISyntaxException e) {
       throw new IllegalStateException(e);

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -30,7 +29,7 @@ class ContractCoverageTest {
 
   @SuppressWarnings("unchecked")
   private static Map<String, Object> load(String file) throws IOException {
-    try (Reader r = Files.newBufferedReader(DIR.resolve(file), StandardCharsets.UTF_8)) {
+    try (Reader r = Files.newBufferedReader(DIR.resolve(file))) {
       return (Map<String, Object>) new Yaml().load(r);
     }
   }

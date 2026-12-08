@@ -35,12 +35,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -226,7 +226,7 @@ class StorageInteropCompatTest {
                   "touch '" + probe + "' && rm '" + probe + "'")
               .redirectErrorStream(true)
               .start();
-      assertThat(p.waitFor(60, TimeUnit.SECONDS)).isTrue();
+      assertThat(p.waitFor(Duration.ofMinutes(1))).isTrue();
       assertThat(p.exitValue())
           .as(
               "%s inscriptible par %s : %s",

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-ATTACH-019 (critique) — le démarrage du contexte complet (Flyway compris) ne touche pas au
@@ -16,6 +18,11 @@ import org.junit.jupiter.api.Test;
  * {@code attachment} (A-ATT-1 point 3).
  */
 class TaskoraSchemaUntouchedIT extends AttachmentContextTestBase {
+
+  @DynamicPropertySource
+  static void contextProperties(DynamicPropertyRegistry r) {
+    registerProperties(r, Map.of());
+  }
 
   @Test
   @DisplayName(

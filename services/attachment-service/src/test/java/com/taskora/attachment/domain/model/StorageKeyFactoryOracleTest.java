@@ -122,7 +122,7 @@ class StorageKeyFactoryOracleTest {
     assertThat(created.name()).as("nom affiché").isEqualTo(PhpOracle.str(v.get("name")));
     assertThat(created.image()).as("image").isEqualTo(v.get("image").asBoolean());
     assertThat(created.ext()).as("extension finale (jamais de divergence)").isEqualTo(expectedExt);
-    assertThat(created.key()).as("clé conforme au motif").matches(k -> KeyPattern.matches(k));
+    assertThat(created.key()).as("clé conforme au motif").matches(KeyPattern::matches);
     assertThat(created.key()).startsWith("2026/12/" + HEX + "/");
     if (slugTolerated(originalName)) {
       assertThat(created.key())

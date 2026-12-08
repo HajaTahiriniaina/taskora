@@ -112,7 +112,7 @@ class AttachmentViewOracleTest {
     assertThat(createdAt("2026-10-25 02:30:00")).isEqualTo("2026-10-25T02:30:00+01:00");
     JsonNode ambiguous =
         PhpOracle.results("t0-presenter.json").stream()
-            .filter(r -> r.get("row").get("createdAt").asString().equals("2026-10-25 02:30:00"))
+            .filter(r -> "2026-10-25 02:30:00".equals(r.get("row").get("createdAt").asString()))
             .findFirst()
             .orElseThrow();
     String json = AttachmentJson.write(AttachmentView.of(row(ambiguous.get("row")), PARIS));
