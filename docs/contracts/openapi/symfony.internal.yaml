@@ -108,13 +108,34 @@ paths:
   /internal/storage/inspect:
     post:
       operationId: inspectStorageObjects
-      summary: Existence, type et taille d'objets du stockage (T4, B-ADR-6)
+      summary: Existence, type et taille d'objets du stockage (T4, B-ADR-6, B-ADR-16)
       description: |
-        Lecture seule (`FileStorage::info`), sans effet. Au plus 50 clés ; chaque clé doit être une clé de
-        téléversement valide (`Uploads::keyFromUrl`), sinon `null`. Objet absent → `null`.
-        Appelé par board-service **avant** d'ouvrir la transaction d'un commentaire (délai 3 s) ; échec → board-service
-        répond 503 sans rien écrire (divergence voulue, décision U10).
-      x-scenarios: [SC-COMMENT-007, SC-COMMENT-013, U10]
+        **Lecture seule, sans effet** : ni écriture dans le stockage, ni écriture en base, ni reçu `eventId` (effet nul,
+        rejouable à volonté). Précisé par BackAli le 08/12/2026 (ordre de travail T4 §2 point 1, SC-COMMENT-023).
+        Ordre des contrôles :
+        1. secret `X-Internal-Secret` = `INTERNAL_SECRET_BOARD_TO_SYMFONY` (mécanisme `InternalCaller::requireBoard`,
+           `hash_equals`), **avant** toute lecture du corps ; absent, faux, `INTERNAL_API_SECRET`,
+           `INTERNAL_SECRET_IDENTITY_TO_BOARD`, ou variable vide → 401 `Accès interne refusé.` ;
+        2. corps : objet JSON, sinon 400 `JSON invalide.` ; `keys` absent ou `null` → 400 `Le champ "keys" est obligatoire.` ;
+           `keys` qui n'est pas une liste JSON, liste vide ou de plus de **50** éléments, élément qui n'est pas une chaîne,
+           chaîne vide ou de plus de **255** caractères, doublon (égalité d'octets) → 400 `Le champ "keys" est invalide.` ;
+           autres champs ignorés ;
+        3. pour chaque clé, dans l'ordre : clé qui n'est pas une clé de téléversement
+           (`Uploads::keyFromUrl('/uploads/'.$key) !== $key`, donc hors `Uploads::KEY_PATTERN`) → `null` **sans** appel au
+           stockage ; sinon `FileStorage::info($key)` : objet absent → `null` ; présent → `{type, size}` tels que renvoyés
+           par le stockage (type du stockage, `application/octet-stream` à défaut ; taille en octets), **sans** troncature ;
+        4. toute erreur du stockage autre qu'« objet absent » (S3 : exception autre que 404, réseau, droits) → 500
+           `Erreur interne du serveur.` pour toute la requête (jamais un `null` qui ferait ignorer un fichier existant) ;
+           board-service répond alors 503 sans rien écrire (U10).
+        Réponse : exactement une entrée par clé demandée, clé JSON = clé demandée octet pour octet ; `objects` est
+        **toujours un objet JSON** (`JSON_FORCE_OBJECT` ou `ArrayObject` : une clé numérique ne doit jamais produire une
+        liste). Journaux : jamais de clé ni de nom de fichier en `INFO` ; une erreur du stockage est journalisée en
+        `ERROR` avec le nombre de clés seulement. Les clés sont interrogées l'une après l'autre (au plus 50 `HEAD` S3) :
+        board-service attend au plus 3 s (connexion 1 s), puis répond 503.
+        Côté board-service, est **non conforme** (→ 503) : statut autre que 200, corps non JSON, `objects` absent ou
+        non objet, entrée manquante pour une clé demandée, entrée ni `null` ni `{type: chaîne, size: entier ≥ 0}`.
+        Une entrée pour une clé non demandée est ignorée.
+      x-scenarios: [SC-COMMENT-007, SC-COMMENT-013, SC-COMMENT-023, U10, U12]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody:
@@ -123,10 +144,12 @@ paths:
           application/json:
             schema:
               type: object
-              additionalProperties: false
               required: [keys]
               properties:
-                keys: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, maxLength: 255 } }
+                keys: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 255 } }
+            examples:
+              twoKeys:
+                value: { keys: ['2026/12/0123456789abcdef0123456789abcdef.png', '2026/12/fedcba9876543210fedcba9876543210/rapport.pdf'] }
       responses:
         '200':
           description: Une entrée par clé demandée
@@ -146,13 +169,23 @@ paths:
                           additionalProperties: false
                           required: [type, size]
                           properties:
-                            type: { type: string, maxLength: 120 }
-                            size: { type: integer, minimum: 0 }
+                            type: { type: string, description: 'type MIME du stockage, non tronqué (board-service tronque à 120 points de code, colonne attachment.mime_type)' }
+                            size: { type: integer, minimum: 0, description: 'octets ; au-delà de 2147483647, board-service ignore le fichier (colonne attachment.size INT)' }
+              examples:
+                found:
+                  value:
+                    objects:
+                      '2026/12/0123456789abcdef0123456789abcdef.png': { type: image/png, size: 48213 }
+                      '2026/12/fedcba9876543210fedcba9876543210/rapport.pdf': null
         '400':
-          description: Corps invalide
+          description: Corps invalide — board-service n'envoie jamais un tel corps (il répondrait 503 s'il recevait ce statut)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                missing: { value: { error: 'Le champ "keys" est obligatoire.' } }
+                invalid: { value: { error: 'Le champ "keys" est invalide.' } }
         '401': { $ref: '#/components/responses/Denied' }
         '500': { $ref: '#/components/responses/Internal' }
   /internal/storage/release:

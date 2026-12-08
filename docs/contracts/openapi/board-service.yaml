@@ -14,8 +14,12 @@ info:
     - **T3 (étiquettes, champs personnalisés et leurs valeurs, checklists) : détaillée ci-dessous (BackAli, 07/12/2026,
       ordre de travail `docs/specs/phase-3-board-workorder-t3.md`, B-ADR-15).** 10 opérations ; hypothèses H1–H5
       appliquées par défaut (D-T3-1 à D-T3-5 en attente de l'utilisateur).
-    - T4 et T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
-      rappelées) ; détaillées avant le début de chaque tranche.
+    - **T4 (commentaires, mentions, fichiers postés dans un commentaire) : détaillée ci-dessous (BackAli, 08/12/2026,
+      ordre de travail `docs/specs/phase-3-board-workorder-t4.md`, B-ADR-6 et B-ADR-16).** 2 opérations (`addComment`,
+      `deleteComment`) ; hypothèses H1-T4 à H3-T4 appliquées par défaut (D-T4-1 à D-T4-5 en attente de l'utilisateur).
+      Nouveau statut **503** (U10). Inspection du stockage : `symfony.internal.yaml#inspectStorageObjects`.
+    - T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
+      rappelées) ; détaillée avant le début de la tranche.
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony au 27/11/2026 (`backend/src/Controller`),
     **sauf** les divergences décidées par l'utilisateur (docs/specs/decisions.md), toutes exclues des tests miroir :
@@ -31,7 +35,8 @@ info:
     - **E28** : pas d'énumération des comptes : membre visé inexistant ou non membre → 404 `Membre introuvable.` ;
       invitation inexistante ou d'un autre tableau → 404 `Ressource introuvable.`
     - Concurrence : adhésions et invitations simultanées → 409 (messages actuels), jamais 500.
-    - T2+ : E8 (date invalide → 400 `Date invalide.`), E25, E26, E27, E31 (échéance en UTC), E32, E2 (403).
+    - T2+ : E8 (date invalide → 400 `Date invalide.`), E25, E26, E27, E31 (échéance en UTC), E32, E2 (403, T4).
+    - T4 : **U10** (503 `Service de fichiers indisponible, réessayez.` si l'inspection du stockage est impossible).
     Conservés (comportement actuel) : E13, E24 (rôle d'une invitation par e-mail non mémorisé), E29, E30.
 
     Règles transverses (identiques à Symfony sauf mention) :
@@ -68,6 +73,7 @@ tags:
   - name: labels
   - name: custom-fields
   - name: checklists
+  - name: comments
 security:
   - bearerAuth: []
 x-tranches:
@@ -139,15 +145,28 @@ x-tranches:
     pending-decision: [D-T3-1, D-T3-2, D-T3-3, D-T3-4, D-T3-5]
     scenarios: [SC-CARD-011, SC-CARD-012, SC-CARD-019, SC-CARD-020, SC-CARD-021, SC-CARD-022, SC-CARD-044, SC-CARD-045, SC-CARD-046, SC-CARD-047, SC-CARD-048, SC-CARD-049, SC-CARD-050, SC-CARD-051, SC-ACTIVITY-008]
   T4:
-    status: listé
+    status: publié (08/12/2026)
     routes:
       - POST /cards/{id}/comments
       - DELETE /comments/{id}
+    operations: [addComment, deleteComment]
+    internal:
+      - POST /internal/storage/inspect (symfony.internal.yaml#inspectStorageObjects, appelé par board-service)
+      - POST /internal/notifications (type card_comment, outbox)
     divergences:
-      - E2
-      - 'U10 / B-ADR-6 : commentaire contenant au moins un fichier /uploads/ inconnu et stockage Symfony injoignable (/internal/storage/inspect : erreur réseau, 5xx, délai) → 503 {"error":"Service de fichiers indisponible, réessayez."}, aucune écriture (Symfony ignorait le fichier en silence)'
-    scenarios-to-adjust:
-      - 'SC-COMMENT-013 : Paul ajoute le cas « stockage injoignable → 503, rien d''écrit » AVANT les tests de T4 (U10)'
+      - 'E2 : suppression par un membre ni auteur ni gestionnaire → 403 (Symfony 400), même message'
+      - 'E12 : identifiant non numérique → 404 Ressource introuvable.'
+      - 'U13 : corps JSON non objet → 400 JSON invalide.'
+      - 'E22 : content présent, non null et non chaîne → 400 Le champ "content" doit être une chaîne de caractères.'
+      - 'U10 / B-ADR-6 : au moins une clé /uploads/ inconnue et inspection impossible (réseau, délai 3 s, statut ≠ 200, corps non conforme) ou droit INSERT sur attachment absent (1142) → 503 {"error":"Service de fichiers indisponible, réessayez."}, rien d''écrit (Symfony : 500 si S3 échoue)'
+      - 'SYMFONY-500-NON-5XX / course storage_key : même clé nouvelle dans deux commentaires simultanés → une seule pièce jointe, jamais 500 (Symfony : 500 sur UNIQ_795FD9BB111795A5)'
+      - 'SYMFONY-500-NON-5XX / casse de clé : clé égale à une clé connue (ou à une clé précédente du même commentaire) selon la collation utf8mb4_unicode_ci mais pas à la casse près → ignorée (Symfony : 500 sur l''index unique) ; à confirmer par Paul dans §1.6'
+      - 'H1-T4 : nom de pièce jointe de plus de 255 points de code → tronqué à 255 (Symfony : 500) ; idem type MIME > 120 → tronqué, taille > 2147483647 → fichier ignoré (cas non atteints par l''application)'
+      - 'H2-T4 : mention en texte, casse : repli de casse simple d''Unicode comme mb_stripos ; tout écart mesuré par l''oracle listé avec son entrée'
+    conserved: [H3-T4 (tout hôte reconnu, chemin seul), carte archivée commentable, aucune activité pour un commentaire ni pour sa suppression, objets du stockage conservés à la suppression (E11), coupe à 50 avant le retrait des clés connues]
+    hypotheses: 'H1-T4 à H3-T4 de l''ordre de travail T4 §1.5, appliquées tant que l''utilisateur n''a pas tranché D-T4-1 à D-T4-5'
+    pending-decision: [D-T4-1, D-T4-2, D-T4-3, D-T4-4, D-T4-5, D-T4-6]
+    scenarios: [SC-COMMENT-001, SC-COMMENT-002, SC-COMMENT-003, SC-COMMENT-004, SC-COMMENT-005, SC-COMMENT-006, SC-COMMENT-007, SC-COMMENT-008, SC-COMMENT-009, SC-COMMENT-010, SC-COMMENT-012, SC-COMMENT-013, SC-COMMENT-014, SC-COMMENT-015, SC-COMMENT-016, SC-COMMENT-017, SC-COMMENT-018, SC-COMMENT-019, SC-COMMENT-020, SC-COMMENT-021, SC-COMMENT-022, SC-COMMENT-023, SC-ACTIVITY-008, SC-BOARD-022, SC-BOARD-023]
   T5:
     status: listé
     routes:
@@ -1550,6 +1569,123 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/ChildNotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T4 : commentaires
+  # Règles communes à T4 (ordre de travail T4 §1.3–§1.6, B-ADR-16, BackAli 08/12/2026) :
+  # - accès : tout membre (owner, admin, member), carte archivée permise ; ordre authentification → E12 → accès →
+  #   analyse du corps (U13) → validation → inspection du stockage (hors transaction) → transaction unique ;
+  # - jamais de 5xx sur une entrée client ; les 500 de Symfony deviennent des non-5xx (§1.4 point 6) ;
+  # - `activity.data` : encodage de Doctrine, octet pour octet (R5, PhpJsonEncoder) ; dates en heure murale de Paris,
+  #   la même pour `comment`, `attachment` et `activity` d'un même commentaire (R4) ;
+  # - le contenu d'un commentaire, un nom de fichier ou une clé de stockage n'est jamais journalisé en INFO.
+  /cards/{id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    post:
+      tags: [comments]
+      operationId: addComment
+      summary: Commenter une carte (tout membre, carte ouverte ou archivée) ; fichiers postés → pièces jointes
+      description: |
+        **Accès** : ChildNotFound, **avant** le corps (carte inexistante, d'un tableau dont l'appelant n'est pas membre,
+        ou E12 → `Ressource introuvable.` ; carte, liste ou tableau dans la corbeille → `Cet élément est dans la
+        corbeille.`). Carte archivée : permis (parité). Un refus n'appelle jamais le stockage.
+
+        **Contenu** (dans l'ordre, `CardController::comment`) :
+        1. corps : vide → `{}` ; non JSON ou non objet → 400 `JSON invalide.` (U13) ;
+        2. `content` présent, non `null` et non chaîne → 400 `Le champ "content" doit être une chaîne de caractères.` (E22) ;
+        3. `trim` de PHP (espace, \t, \n, \r, \0, \x0B ; **U+00A0 gardé**) ; vide, absent ou `null` → 400
+           `Le champ "content" est obligatoire.` ; puis tronqué à **100 000 points de code** (un emoji compte 1) ;
+        4. `RichText::clean` (B-ADR-7) : texte qui n'est pas du HTML de l'éditeur (`RichText::isHtml`) stocké tel quel ;
+           HTML tronqué à 200 000 octets puis nettoyé ; résultat vide (`<p></p>`, `<p><script>x</script></p>`) → 400
+           `Le commentaire est vide.` ;
+        5. valeurs dérivées, calculées sur le **contenu stocké** (oracle `php-oracle/t4-comments.json`, SC-COMMENT-021) :
+           - texte brut : `trim(html_entity_decode(strip_tags(str_replace(['</p>','<br>'], ' ', contenu))))`
+             (`ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401`) ; le HTML nettoyé s'écrit `<br />`, que le remplacement ne
+             touche pas ;
+           - mentions par puce : ids de `data-type="mention" … data-id="N"` ou `data-id="N" … data-type="mention"`
+             dans une même balise du contenu stocké ; seuls les **membres** du tableau sont retenus ;
+           - mentions en texte : membre dont `'@' + nom` apparaît dans le texte brut, sans casse (`mb_stripos`,
+             repli de casse simple d'Unicode ; « Dan » et « Dan Martin » tous deux trouvés par `@Dan Martin`) ;
+           - fichiers : éléments `a[href]` et `img[src]` du contenu stocké (analyse HTML5, ordre du document, y compris
+             pour un texte non HTML) dont l'URL a pour **chemin** `/uploads/<clé>` (`Uploads::keyFromUrl` : tout hôte,
+             requête et fragment ignorés, clé conforme à `Uploads::KEY_PATTERN`) ; première occurrence d'une clé
+             gagne ; nom = `alt` (image) ou texte (lien), `trim` de PHP, préfixe « 📎 » et ses espaces retirés,
+             `trim` ; vide ou `"0"` → nom de base de la clé ; nom de plus de **255** points de code → tronqué à 255
+             (H1-T4, Symfony : 500).
+        6. **Coupe à 50** : seules les 50 premières clés trouvées (connues comprises) sont considérées. Parmi elles,
+           une clé est **connue** si une ligne `attachment` (toutes cartes) a une `storage_key` égale selon la collation
+           `utf8mb4_unicode_ci` (casse ignorée ; Symfony compare à la casse près et répond 500 sur l'index unique) ;
+           connue → ignorée. Deux clés du même commentaire égales selon la collation → seule la première compte.
+        7. **Inspection** (B-ADR-6, U10) : s'il reste au moins une clé inconnue, board-service appelle
+           `POST /internal/storage/inspect` de Symfony **avant** d'ouvrir la transaction (connexion 1 s, réponse 3 s).
+           Objet absent (`null`) → clé ignorée. Inspection impossible (réseau, délai, statut autre que 200, corps non
+           conforme à `symfony.internal.yaml#inspectStorageObjects`) → **503** `Service de fichiers indisponible,
+           réessayez.`, rien d'écrit. Aucune clé inconnue → Symfony n'est **pas** appelé (201 même stockage injoignable).
+           Type de plus de 120 points de code → tronqué à 120 ; taille au-delà de 2 147 483 647 → fichier ignoré
+           (colonnes `mime_type` et `size` ; Symfony : 500 ; cas non atteint par les téléversements de l'application).
+
+        **Écriture** : une transaction (verrou `card` FOR UPDATE ; carte disparue → 404 `Ressource introuvable.`) :
+        `comment (card_id, author_id, content, created_at)` (`external_author` NULL) ; pour chaque fichier retenu, dans
+        l'ordre : `attachment (card_id, uploader_id = auteur, comment_id, name, storage_key, mime_type, size, created_at)`
+        (`thumb_key`, `preview_key` NULL) et activité `attachment {"name": …}` (acteur = auteur) ; messages d'outbox
+        (`card_comment`, `CommentPosted`, `MemberMentioned`, board-service.internal.yaml). Aucune activité pour le
+        commentaire lui-même. Clé insérée entre-temps par un autre écrivain (1062 sur `UNIQ_795FD9BB111795A5`) → la
+        transaction est rejouée (3 fois au plus) et la clé, devenue connue, est ignorée : jamais 500 (SC-COMMENT-019).
+        Droit `INSERT` sur `attachment` absent (erreur 1142, `BOARD_GRANT_COMMENT_FILES=off`) alors qu'un fichier doit
+        être créé → **503** (même message), rien d'écrit, journal `ERROR` sans contenu (SC-COMMENT-022, D-T4-3 défaut a).
+
+        **Notification** `card_comment` (outbox, `NotificationRequested`, destination `symfony-notifications`) :
+        destinataires = assignés de la carte (id croissant), puis créateur de la carte (ignoré s'il est nul), puis
+        membres mentionnés (puce ou texte, id croissant) ; auteur retiré ; doublons retirés (première occurrence) ;
+        aucun destinataire → aucun message ; plus de 500 → plusieurs messages de 500 au plus, dans l'ordre. Message :
+        `<nom de l'auteur> a commenté « <titre de la carte> » : <mb_strimwidth(texte brut, 0, 80, '…')>` (largeur :
+        caractère large = 2, `…` compte 1 et entre dans les 80 ; 474 caractères au plus). `actorId` = auteur, `boardId`,
+        `cardId` : Symfony en déduit le titre du push (titre du tableau), l'URL `/boards/{b}?card={c}` et l'étiquette
+        `card-{c}`.
+
+        **Réponse 201** : `{id, content, author, createdAt, attachments}` ; `content` = contenu stocké ; `attachments` =
+        pièces jointes créées, dans l'ordre de création (`commentId` = id du commentaire, `uploader` = auteur,
+        `thumbUrl` null, `createdAt` = celle du commentaire).
+      x-scenarios: [SC-COMMENT-001, SC-COMMENT-002, SC-COMMENT-003, SC-COMMENT-004, SC-COMMENT-005, SC-COMMENT-006, SC-COMMENT-007, SC-COMMENT-010, SC-COMMENT-012, SC-COMMENT-013, SC-COMMENT-014, SC-COMMENT-015, SC-COMMENT-017, SC-COMMENT-018, SC-COMMENT-019, SC-COMMENT-020, SC-COMMENT-021, SC-COMMENT-022, SC-ACTIVITY-008, U10, U13, E22]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCommentRequest' }
+      responses:
+        '201':
+          description: Commentaire créé, avec les pièces jointes créées à partir de ses fichiers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentCreated' }
+        '400': { $ref: '#/components/responses/CommentBodyInvalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/StorageUnavailable' }
+  /comments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CommentId'
+    delete:
+      tags: [comments]
+      operationId: deleteComment
+      summary: Supprimer un commentaire (son auteur, ou un owner ou admin du tableau)
+      description: |
+        **Accès** : ChildNotFound (commentaire inexistant, d'un tableau dont l'appelant n'est pas membre, ou E12 →
+        `Ressource introuvable.` ; carte, liste ou tableau dans la corbeille → `Cet élément est dans la corbeille.`).
+        Carte archivée : permis. Appelant ni auteur ni gestionnaire (`owner`, `admin`) → **403**
+        `Vous ne pouvez supprimer que vos propres commentaires.` (E2 corrigé ; Symfony : 400), rien n'est supprimé.
+        Auteur d'un commentaire importé de Trello = l'importateur (`author_id`) : il peut le supprimer.
+        Une transaction : verrou `card` FOR UPDATE, puis `DELETE FROM comment WHERE id = ?` ; 0 ligne (suppression
+        concurrente) → 404 `Ressource introuvable.`, jamais 5xx. Cascades InnoDB : pièces jointes du commentaire
+        supprimées (`attachment.comment_id`), puis `card.cover_attachment_id` et `trello_import_file.attachment_id` mis
+        à `NULL`. Objets du stockage **conservés** (E11) ; aucun appel à Symfony ; **aucune activité**. Corps ignoré.
+      x-scenarios: [SC-COMMENT-008, SC-COMMENT-009, SC-COMMENT-016, SC-COMMENT-017, SC-COMMENT-020, E2, E12]
+      responses:
+        '204': { description: Commentaire supprimé }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/CommentDeleteForbidden' }
+        '404': { $ref: '#/components/responses/ChildNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1604,6 +1740,12 @@ components:
       in: path
       required: true
       description: Identifiant d'élément de checklist. Non entier positif → 404 `Ressource introuvable.` (E12).
+      schema: { type: integer, format: int32, minimum: 1 }
+    CommentId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de commentaire. Non entier positif (`abc`, `0`, `-1`, > 2147483647) → 404 `Ressource introuvable.` (E12).
       schema: { type: integer, format: int32, minimum: 1 }
     Offset:
       name: offset
@@ -1794,6 +1936,38 @@ components:
             contentRequired: { value: { error: 'Le champ "content" est obligatoire.' } }
             contentNotString: { summary: E22, value: { error: 'Le champ "content" doit être une chaîne de caractères.' } }
             doneNotBoolean: { summary: 'E23 (`null` compris ; Symfony décoche)', value: { error: 'Le champ "done" doit être un booléen.' } }
+    CommentBodyInvalid:
+      description: |
+        Corps ou contenu invalide d'un commentaire (aucune écriture, aucun appel au stockage). Ordre : corps (U13), type
+        de `content` (E22), `content` obligatoire après `trim` de PHP, puis contenu vide après nettoyage.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            invalidJson: { value: { error: JSON invalide. } }
+            notAnObject: { summary: U13, value: { error: JSON invalide. } }
+            contentNotString: { summary: E22, value: { error: 'Le champ "content" doit être une chaîne de caractères.' } }
+            contentRequired: { summary: 'absent, null, vide ou blanc (trim de PHP) ; corps vide = {}', value: { error: 'Le champ "content" est obligatoire.' } }
+            emptyAfterCleaning: { summary: 'HTML sans texte ni img/hr/input après nettoyage', value: { error: Le commentaire est vide. } }
+    StorageUnavailable:
+      description: |
+        Divergence voulue U10 (B-ADR-6) : le commentaire contient au moins un fichier `/uploads/` inconnu et
+        l'inspection du stockage par Symfony est impossible (réseau, délai de 3 s, statut autre que 200, corps non
+        conforme), **ou** le compte MariaDB de board-service n'a pas le droit `INSERT` sur `attachment` (1142,
+        SC-COMMENT-022). Rien n'est écrit (ni commentaire, ni pièce jointe, ni activité, ni message d'outbox) ; le
+        client peut réessayer. Symfony répondait 500 quand le stockage S3 échouait (`S3FileStorage::info`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            unavailable: { value: { error: 'Service de fichiers indisponible, réessayez.' } }
+    CommentDeleteForbidden:
+      description: Membre qui n'est ni l'auteur du commentaire ni gestionnaire (`owner`, `admin`) du tableau — E2 corrigé (Symfony 400)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notAuthor: { summary: E2, value: { error: Vous ne pouvez supprimer que vos propres commentaires. } }
     NotInTrash:
       description: |
         Élément inexistant, pas lui-même dans la corbeille, ou appelant non membre → `Cet élément n’est pas dans la
@@ -2146,6 +2320,22 @@ components:
             - $ref: '#/components/schemas/ExternalOrDeletedActor'
             - type: 'null'
         createdAt: { type: string, format: date-time }
+    CommentCreated:
+      description: |
+        Réponse de `addComment` : `Presenter::comment` + `attachments` (pièces jointes créées par ce commentaire, ordre de
+        création, `Presenter::attachment`). L'auteur est l'appelant (jamais externe).
+      type: object
+      additionalProperties: false
+      required: [id, content, author, createdAt, attachments]
+      properties:
+        id: { type: integer, minimum: 1 }
+        content: { type: string, description: contenu stocké (HTML nettoyé, ou texte non HTML tel quel) }
+        author: { $ref: '#/components/schemas/UserSummary' }
+        createdAt: { type: string, format: date-time, description: 'ATOM, heure de Paris' }
+        attachments:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Attachment' }
     ChecklistItem:
       description: 'Élément de checklist (`Presenter::checklistItem`). Dans la fiche : tri `position, id` (positions héritées en doublon permises, E25).'
       type: object
@@ -2344,3 +2534,9 @@ components:
       properties:
         done: { type: boolean, description: 'présent → booléen JSON exigé, null compris (E23)' }
         content: { type: string, description: 'présent → obligatoire (null ou vide → 400) ; trim ; 255 (E22)' }
+    CreateCommentRequest:
+      type: object
+      properties:
+        content:
+          type: string
+          description: 'obligatoire ; non chaîne → 400 (E22) ; trim de PHP ; tronqué à 100 000 points de code avant le nettoyage HTML'
