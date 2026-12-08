@@ -75,7 +75,7 @@ Chaque tranche doit pouvoir :
 | **T1 — Tableaux et membres** | §2.1 lignes T1 | SC-BOARD-001 à 018 (019 est front seul, rejoué en e2e), SC-TRASH-007 (lecture et restauration), SC-IDENT-005 (inscription d'un invité) | SC-BOARD-029 à 035 | T0 vert |
 | **T2 — Listes, cartes, archives, corbeille douce, historique** | §2.1 lignes T2 | SC-LIST-001 à 010 ; SC-CARD-001 à 010, 013 à 018, 023 à 031 ; SC-ARCHIVE-001 à 007 ; SC-TRASH-001 à 004, 009, 010 ; SC-ACTIVITY-001 à 007 | SC-LIST-011 à 014 ; SC-CARD-032 à 043 ; SC-ACTIVITY-008 | T1 basculée et stable |
 | **T3 — Étiquettes, champs personnalisés, checklists** | §2.1 lignes T3 | SC-CARD-011, 012, 019 à 022 (et SC-CARD-025, 020 en non-régression des filtres) | SC-CARD-044 à 047 | T2 basculée |
-| **T4 — Commentaires et mentions** | §2.1 ligne T4 | SC-COMMENT-001 à 012 | SC-COMMENT-013 à 016 | T2 basculée ; ADR B-ADR-6 décidé |
+| **T4 — Commentaires et mentions** | §2.1 ligne T4 | SC-COMMENT-001 à 012 | SC-COMMENT-013 à 023 | T2 basculée ; ADR B-ADR-6 décidé |
 | **T5 — Suppression définitive et purge automatique** | §2.1 ligne T5 | SC-TRASH-005, 006, 008, SC-TRASH-007 (purge) | SC-TRASH-011 à 015 | T2 basculée |
 
 Ordre : T0 → T1 → T2 → (T3, T4, T5 dans cet ordre, ou T3 et T5 en parallèle une fois T2 stable). Une tranche n'est basculée que lorsque la précédente a passé **sa période d'observation** (proposition : 48 h sans 5xx ni retour arrière).
@@ -540,10 +540,12 @@ Validation : compatibilité (miroir, deux amonts sur la même base) [back] ; e2e
 ### 7.5 T4 — Commentaires et mentions
 
 ### SC-COMMENT-013 — Un commentaire et ses fichiers, tout ou rien (critique)
+*Ajusté par Paul le 08/12/2026 (décision U10, B-ADR-6), avant les tests de T4.*
 Étant donné deux fichiers téléversés (`POST /api/uploads`, Symfony)
-Quand Alice poste un commentaire qui les contient via board-service, d'abord normalement, puis avec une panne simulée après l'écriture du commentaire
-Alors cas normal : 201 avec `attachments` (identique à SC-COMMENT-007), activités `attachment {name}` ; cas de panne : aucun commentaire, aucune pièce jointe, aucune activité, aucune notification (ou, si B-ADR-6 retient une autre garantie, elle est écrite dans l'ADR et ce scénario est ajusté **avant** les tests)
-Validation : intégration (panne injectée), API, compatibilité [back] — Acceptation : jamais d'état partiel
+Quand Alice poste un commentaire qui les contient via board-service : (1) normalement ; (2) avec une panne simulée après l'écriture du commentaire (dans la transaction) ; (3) alors que `POST /internal/storage/inspect` de Symfony est injoignable, répond 5xx ou dépasse 3 s
+Alors (1) 201 avec `attachments` (identique à SC-COMMENT-007), activités `attachment {name}`, un message d'outbox `card_comment` ; (2) aucun commentaire, aucune pièce jointe, aucune activité, aucun message d'outbox ; (3) **503** `{"error":"Service de fichiers indisponible, réessayez."}`, rien d'écrit, aucun message (divergence voulue U10 : Symfony ignorait le fichier en silence)
+Limites : commentaire **sans** clé `/uploads/` inconnue (aucun fichier, ou seulement des clés déjà connues) → Symfony n'est **jamais** appelé, 201 même si le stockage est injoignable ; réponse d'inspection invalide (corps non conforme au contrat) → 503 ; aucune requête SQL d'écriture ni verrou ouvert pendant l'appel d'inspection
+Validation : intégration (panne injectée, WireMock pour Symfony), API, compatibilité [back] — Acceptation : jamais d'état partiel, jamais 500
 
 ### SC-COMMENT-014 — Nettoyage HTML des commentaires : parité (critique)
 Étant donné le corpus de SC-CARD-041 et les mentions (attributs dans les deux ordres)
@@ -559,11 +561,55 @@ Limites : créateur supprimé → ignoré ; deux commentaires simultanés → de
 Validation : unitaire (extraction), intégration (outbox) [back] — Acceptation : destinataires exacts
 
 ### SC-COMMENT-016 — Supprimer un commentaire : droits et fichiers (important)
-Étant donné un commentaire de Bob qui a créé deux pièces jointes
+Étant donné un commentaire de Bob qui a créé deux pièces jointes, dont l'une sert de couverture
 Quand Carla (membre) tente de le supprimer, puis un admin le supprime
-Alors Carla : selon E2 (400 actuel ou 403) ; admin : 204, les deux pièces jointes disparaissent de la carte (cascade), les objets restent dans le stockage (E11)
-Limites : non-membre → 404 (§5.3) ; commentaire d'une carte dans la corbeille → 404
+Alors Carla : **403** `{"error":"Vous ne pouvez supprimer que vos propres commentaires."}` (E2 corrigé, decisions.md), rien n'est supprimé ; admin : 204, les deux pièces jointes disparaissent de la carte (cascade InnoDB `attachment.comment_id`), la couverture est retirée (`card.cover_attachment_id` mis à `NULL` par cascade), les objets restent dans le stockage (E11), aucune entrée d'historique (parité)
+Limites : non-membre → 404 `Ressource introuvable.` (§5.3) ; commentaire d'une carte dans la corbeille → 404 `Cet élément est dans la corbeille.` ; carte archivée → suppression permise (parité) ; auteur sur un commentaire importé de Trello (auteur = importateur) → 204 ; deux suppressions simultanées → une 204, l'autre 404, jamais 5xx
 Validation : API, sécurité [back] — Acceptation : statuts conformes, cascade constatée
+
+### SC-COMMENT-017 — Commentaires : matrice d'accès de T4 (critique)
+Étant donné les deux opérations T4 du contrat
+Quand chacune est appelée par owner, admin, member, non-membre et anonyme, sur une ressource d'Alice, un id inexistant et un id non numérique (`abc`, `0`, `-1`, `99999999999`)
+Alors anonyme → 401 ; non-membre ≡ inexistant (même statut, corps et en-têtes) ; id non numérique → 404 `Ressource introuvable.` (E12) ; carte ou tableau dans la corbeille → 404 avec le message du §5.3 ; carte archivée → commentaire permis (parité) ; aucune écriture sur un refus ; la politique d'accès passe **avant** l'analyse du corps (un non-membre avec un corps invalide reçoit 404) ; aucun appel à `/internal/storage/inspect` sur un refus
+Validation : sécurité (matrice générée depuis le contrat) [back] — Acceptation : 0 fuite d'existence, 0 écriture
+
+### SC-COMMENT-018 — Commentaires : types JSON et corps (important)
+Étant donné `POST /api/cards/{id}/comments`
+Quand le corps n'est pas un objet (U13), `content` est absent, `null`, vide, blanc (PHP `trim`), ou n'est pas une chaîne (nombre, booléen, tableau, objet ; E22)
+Alors 400 `JSON invalide.` (U13), `Le champ "content" est obligatoire.` (absent, `null`, vide, blanc) ou `Le champ "content" doit être une chaîne de caractères.` (E22) ; corps vide → `{}` → `obligatoire` (parité) ; jamais de 5xx, aucune écriture
+Limites : U+00A0 seul n'est **pas** blanc pour le `trim` de PHP (texte non HTML stocké tel quel, parité) ; `content` de 150 000 points de code → 201 (SC-COMMENT-012) ; corps de plus de 24 Ko accepté par board-service (la limite 431 de FrankenPHP porte sur l'**en-tête**, pas sur le corps)
+Validation : API (paramétré) [back] — Acceptation : messages exacts, jamais de 5xx
+
+### SC-COMMENT-019 — Même fichier dans deux commentaires simultanés (important)
+Étant donné une clé `/uploads/…` existante dans le stockage et inconnue de la table `attachment`
+Quand deux commentaires qui la contiennent sont postés en même temps (100 exécutions)
+Alors 0 × 5xx ; deux commentaires créés ; une seule pièce jointe pour la clé (index unique `storage_key`), liée à l'un des deux ; une seule activité `attachment` pour cette clé ; la réponse de l'autre commentaire ne la contient pas ; `board_tx_retry_exhausted_total` = 0
+Validation : concurrence (`@Tag("concurrency")`) [back] — Acceptation : jamais de 500 ni de doublon (Symfony renvoyait 500 sur la contrainte unique)
+
+### SC-COMMENT-020 — Retour arrière de T4 : relecture par Symfony (critique)
+Étant donné des commentaires (HTML, mentions, texte non HTML, non-ASCII, emoji), leurs pièces jointes et leurs activités `attachment` écrits par board-service
+Quand T4 revient sur Symfony
+Alors `GET /api/cards/{id}` et `GET /api/cards/{id}/activity` de Symfony les affichent à l'identique (`comments`, `attachments[]` avec `commentId`, `attachmentCount`, `commentCount`) ; les lignes `attachment` créées par board-service ont **les mêmes colonnes** que celles de Symfony (`card_id`, `uploader_id`, `comment_id`, `name`, `storage_key`, `mime_type`, `size`, `created_at` en heure de Paris, `thumb_key` et `preview_key` à `NULL`) ; Symfony peut supprimer ces commentaires (cascade) et télécharger, renommer, supprimer ces pièces jointes, et en générer la miniature ; ensuite board-service relit les écritures de Symfony à l'identique
+Limites : `activity.data` octet pour octet (R5, non-ASCII `\uXXXX`, `/` → `\/`) ; `comment.created_at` en heure murale de Paris
+Validation : compatibilité (miroir, deux amonts sur la même base) [back] ; e2e C4 → C3 [front] ; RB5 de la répétition [CI] — Acceptation : corps identiques, colonnes identiques, aucune 5xx
+
+### SC-COMMENT-021 — Valeurs dérivées d'un commentaire : parité avec PHP (critique)
+Étant donné un corpus de contenus (celui de SC-CARD-041 et SC-COMMENT-014, plus mentions, `@Nom` en casse variée et non-ASCII, `&nbsp;`, `<br>`, `</p>`, emoji, caractères larges, liens et images `/uploads/` relatifs, absolus sur un autre hôte, avec requête ou fragment, clés invalides, doublons, `alt` ou texte vides, `"0"`, préfixe « 📎 » suivi d'espaces Unicode, 60 clés)
+Quand board-service calcule le texte de notification (`<Auteur> a commenté « <titre> » : <texte brut>`, `mb_strimwidth` à 80 avec `…`), les destinataires (assignés, créateur, membres mentionnés par puce ou par `@Nom`, sans l'auteur, sans doublon) et la liste ordonnée des fichiers (clé, nom) à créer
+Alors chaque valeur est identique à celle produite par le vrai code de Symfony (oracle PHP versionné `php-oracle/t4-comments.json`, généré par un conteneur jetable `--network none`), ou listée dans `T4_INTENTIONAL_DIVERGENCES` avec sa décision
+Validation : unitaire (paramétré par l'oracle), compatibilité [back] — Acceptation : 0 différence non listée
+
+### SC-COMMENT-022 — Droit d'écriture sur `attachment` absent (important)
+Étant donné board-service servant T4 avec un compte MariaDB **sans** `INSERT` sur `taskora.attachment` (`BOARD_GRANT_COMMENT_FILES=off`)
+Quand un membre poste un commentaire contenant un fichier nouveau, puis un commentaire sans fichier
+Alors premier : **503** `Service de fichiers indisponible, réessayez.`, rien d'écrit, journal `ERROR` sans contenu de commentaire ; second : 201
+Validation : intégration [back] — Acceptation : jamais de 500 ; la procédure de bascule exige `BOARD_GRANT_COMMENT_FILES=on` avant RB2/T0 (board-migration.md §6.1)
+
+### SC-COMMENT-023 — Inspection du stockage par Symfony (critique)
+Étant donné `POST /internal/storage/inspect` (symfony.internal.yaml)
+Quand board-service l'appelle avec le secret `INTERNAL_SECRET_BOARD_TO_SYMFONY` et 1 à 50 clés
+Alors 200 `{"objects":{"<clé>":{"type","size"}|null}}` : `null` pour un objet absent ou une clé qui n'est pas une clé de téléversement (`Uploads::KEY_PATTERN`) ; aucun effet sur le stockage ni la base ; autre secret ou secret absent → 401 ; 0 ou 51 clés, clé non chaîne, doublon, plus de 255 caractères → 400 ; erreur du stockage → 500 (board-service répond 503)
+Validation : PHPUnit (`backend/tests/Controller`, stockage enregistreur) [back] ; intégration WireMock (client) [back] — Acceptation : contrat respecté, aucune clé journalisée en `INFO`
 
 ### 7.6 T5 — Suppression définitive et purge automatique
 
