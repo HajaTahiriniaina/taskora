@@ -596,21 +596,49 @@ export async function waitNotifications(
   return items;
 }
 
+/** Préfixe des cartes témoins : leurs notifications ne comptent jamais parmi les attendues. */
+const SENTINEL = 'Témoin outbox';
+
 /**
- * Messages des notifications de ce tableau, une fois arrivée la notification « témoin » : une
- * carte neuve est assignée au destinataire **après** les actions observées (l'outbox livre dans
- * l'ordre), ce qui permet d'affirmer une absence sans attente fixe. La témoin est exclue.
+ * Affirme que le destinataire reçoit **exactement** les notifications attendues de ce type
+ * (messages triés : ensemble avec multiplicités, l'ordre de livraison n'est pas supposé).
+ *
+ * L'outbox de board-service ne garantit pas l'ordre : livraison au moins une fois, rejeu après
+ * 5 s sur un 5xx de Symfony, deux fils de livraison après commit et un relais en parallèle
+ * (`SKIP LOCKED`). D'où deux temps :
+ * 1. présence : attente (30 s au plus) que l'ensemble filtré soit égal à l'attendu — une
+ *    notification manquante, en trop ou en double fait échouer l'attente ;
+ * 2. absence : une carte témoin neuve est assignée au destinataire, puis, une fois sa
+ *    notification arrivée, l'ensemble relu doit être encore exactement l'attendu. La témoin
+ *    laisse aux livraisons en cours le temps d'un aller-retour complet par l'outbox ; elle ne
+ *    prouve pas un ordre.
+ * Les notifications des témoins (préfixe `SENTINEL`) sont exclues des deux comparaisons.
  */
-export async function notificationsAfterSentinel(
+export async function expectNotificationsExactly(
   request: APIRequestContext,
-  actor: TestAccount,
+  sentinel: { actor: TestAccount; listId: number },
   recipient: TestAccount,
   boardId: number,
-  listId: number,
-): Promise<Notice[]> {
-  const title = `Témoin ${suffix()}`;
-  const sentinel = await createCard(request, actor, listId, title);
-  await api(request, actor, 'POST', `/api/cards/${sentinel.id}/assignees`, 200, {
+  type: string,
+  expected: string[],
+  label: string,
+): Promise<void> {
+  const wanted = [...expected].sort();
+  const ofType = (items: Notice[]) =>
+    items
+      .filter((n) => n.type === type && !n.message.includes(`« ${SENTINEL} `))
+      .map((n) => n.message)
+      .sort();
+  await expect
+    .poll(async () => ofType(await boardNotifications(request, recipient, boardId)), {
+      message: `${label} : notifications ${type} attendues`,
+      timeout: 30_000,
+    })
+    .toEqual(wanted);
+
+  const title = `${SENTINEL} ${suffix()}`;
+  const card = await createCard(request, sentinel.actor, sentinel.listId, title);
+  await api(request, sentinel.actor, 'POST', `/api/cards/${card.id}/assignees`, 200, {
     userId: recipient.user.id,
   });
   let items: Notice[] = [];
@@ -618,12 +646,12 @@ export async function notificationsAfterSentinel(
     .poll(
       async () => {
         items = await boardNotifications(request, recipient, boardId);
-        return items.some((n) => n.message.includes(title));
+        return items.some((n) => n.message.includes(`« ${title} »`));
       },
-      { message: 'notification témoin livrée', timeout: 30_000 },
+      { message: `${label} : notification témoin livrée`, timeout: 30_000 },
     )
     .toBe(true);
-  return items.filter((n) => !n.message.includes(title));
+  expect(ofType(items), `${label} : rien de plus après la témoin`).toEqual(wanted);
 }
 
 /** Envoi d'un fichier par l'API (route toujours Symfony). */

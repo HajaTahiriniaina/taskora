@@ -22,10 +22,10 @@ import {
   dragAndDrop,
   expectError,
   expectNoMarker,
+  expectNotificationsExactly,
   expectT2Upstream,
   getCard,
   headings,
-  notificationsAfterSentinel,
   openBoard,
   openCardByUrl,
   openCardFromBoard,
@@ -372,8 +372,15 @@ test.describe('Cartes — cycle de vie', () => {
         contiguous(['Bravo', 'Alpha', 'Charlie', 'Delta', 'Echo']),
       );
       expect(await activitiesOfType(request, alice, bravo.id, 'moved')).toEqual([]);
-      const received = await notificationsAfterSentinel(request, alice, bob, board.id, lists[1].id);
-      expect(received.map((n) => n.type)).not.toContain('card_moved');
+      await expectNotificationsExactly(
+        request,
+        { actor: alice, listId: lists[1].id },
+        bob,
+        board.id,
+        'card_moved',
+        [],
+        'déplacement dans la même liste',
+      );
     },
   );
 
@@ -514,10 +521,24 @@ test.describe('Cartes — cycle de vie', () => {
       ]);
 
       // Désassigner ne notifie pas ; s'assigner soi-même ne notifie pas.
-      const forBob = await notificationsAfterSentinel(request, alice, bob, board.id, lists[1].id);
-      expect(forBob.filter((n) => n.type === 'card_assigned')).toEqual([assigned]);
-      const forAlice = await notificationsAfterSentinel(request, bob, alice, board.id, lists[1].id);
-      expect(forAlice.filter((n) => n.type === 'card_assigned')).toEqual([]);
+      await expectNotificationsExactly(
+        request,
+        { actor: alice, listId: lists[1].id },
+        bob,
+        board.id,
+        'card_assigned',
+        [assigned.message],
+        'Bob : une seule assignation',
+      );
+      await expectNotificationsExactly(
+        request,
+        { actor: bob, listId: lists[1].id },
+        alice,
+        board.id,
+        'card_assigned',
+        [],
+        'Alice : assignée par elle-même',
+      );
 
       await expectError(
         await call(request, alice, 'POST', url, { userId: eve.user.id }),

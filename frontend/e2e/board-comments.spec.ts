@@ -20,9 +20,9 @@ import {
   cardTile,
   createCard,
   expectError,
+  expectNotificationsExactly,
   getCard,
   gotoCard,
-  notificationsAfterSentinel,
   openBoard,
   openCardByUrl,
   pngFile,
@@ -126,18 +126,24 @@ test.describe('Commentaires et mentions', () => {
 
       const fromAlice = commentMessage(alice.name, title, created.content);
       const fromBob = commentMessage(bob.name, title, older.content);
-      const comments = async (actor: typeof alice, recipient: typeof alice) =>
-        (await notificationsAfterSentinel(request, actor, recipient, board.id, lists[0].id))
-          .filter((n) => n.type === 'card_comment')
-          .map((n) => n.message)
-          .sort();
-      expect(await comments(alice, bob), 'Bob (assigné, auteur du premier)').toEqual([fromAlice]);
-      expect(await comments(alice, carla), 'Carla (créatrice)').toEqual(
-        [fromAlice, fromBob].sort(),
-      );
-      expect(await comments(carla, alice), 'Alice (assignée, jamais pour elle-même)').toEqual([
-        fromBob,
-      ]);
+      const comments = (
+        actor: typeof alice,
+        recipient: typeof alice,
+        expected: string[],
+        label: string,
+      ) =>
+        expectNotificationsExactly(
+          request,
+          { actor, listId: lists[0].id },
+          recipient,
+          board.id,
+          'card_comment',
+          expected,
+          label,
+        );
+      await comments(alice, bob, [fromAlice], 'Bob (assigné, auteur du premier)');
+      await comments(alice, carla, [fromAlice, fromBob], 'Carla (créatrice)');
+      await comments(carla, alice, [fromBob], 'Alice (assignée, jamais pour elle-même)');
       expect(lonely.content).toBe('<p>Note t4-secret-001b</p>');
     },
   );
@@ -189,24 +195,27 @@ test.describe('Commentaires et mentions', () => {
           `${mentionChip({ id: dan.user.id, name: dan.name })}</p>`,
       );
 
-      const forDan = await notificationsAfterSentinel(request, alice, dan, board.id, lists[0].id);
-      expect(
-        forDan
-          .filter((n) => n.type === 'card_comment')
-          .map((n) => n.message)
-          .sort(),
-        'Dan : une notification par commentaire',
-      ).toEqual(
+      await expectNotificationsExactly(
+        request,
+        { actor: alice, listId: lists[0].id },
+        dan,
+        board.id,
+        'card_comment',
         [
           commentMessage(alice.name, title, first.content),
           commentMessage(alice.name, title, second.content),
-        ].sort(),
+        ],
+        'Dan : une notification par commentaire',
       );
-      const forBob = await notificationsAfterSentinel(request, alice, bob, board.id, lists[0].id);
-      expect(
-        forBob.filter((n) => n.type === 'card_comment'),
+      await expectNotificationsExactly(
+        request,
+        { actor: alice, listId: lists[0].id },
+        bob,
+        board.id,
+        'card_comment',
+        [],
         'Bob : ni assigné ni mentionné',
-      ).toEqual([]);
+      );
       expect(await apiAllNotifications(request, eve), 'Eve : non-membre, rien').toEqual([]);
     },
   );
