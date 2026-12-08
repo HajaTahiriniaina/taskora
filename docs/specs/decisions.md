@@ -102,3 +102,14 @@ Décision de l'utilisateur : **corriger** les trois points qui reprenaient encor
 |---|---|---|---|
 | P-T3-1 (q archives) | Le front coupe `q` de `GET /api/boards/{id}/archived` à 100 points de code (`effectiveKeyword`, PR #26). Symfony ne borne rien (`BoardController.php:187` : `trim` seul ; `CardRepository::archived` : `LIKE '%q%'` sur `title` (255) et `description` (texte), plus `number`). Couper côté serveur ne garde pas la parité : pour `q` de plus de 100 points de code, le motif tronqué est un préfixe, donc il trouve **au moins autant** de cartes que Symfony, parfois plus (titre de 101 à 255 caractères, description) ; `total` et `hasMore` différeraient aussi. Par le front, la requête fait toujours 100 points de code au plus : les deux serveurs répondent pareil | **Ne rien changer côté board-service** (parité Symfony). Le contrat décrit l'absence de borne serveur. La coupe pourra être reprise côté serveur après le retrait de Symfony, ou avec la gateway (même famille que P-T2-3). Seule limite effective : la ligne de requête de Tomcat (U22) | **En attente de Paul** ; aucun code modifié (08/12) |
 
+## 2026-12-08 : attachment-service, décisions de départ de T0 (phase 4)
+
+Décidées par l'utilisateur le 08/12/2026 : recommandations de Paul retenues ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Les autres décisions (D-ATT-4, 6 à 8, 10 à 12) restent ouvertes.
+
+| Réf. | Décision |
+|---|---|
+| D-ATT-1 | **a** : `taskora.attachment` partagée en place, plus un schéma technique `attachment` |
+| D-ATT-2 | **a** : contrôle d'accès par lecture SQL directe, colonne par colonne, pendant la cohabitation ; révise la phrase de l'ADR §2 de backend-hexagonal.md |
+| D-ATT-3 | **a** : historique par `INSERT` direct dans `taskora.activity`, dans la même transaction |
+| D-ATT-5 | **b** : adresse fixe `web:8088`, une recréation annoncée de board-service pour `STORAGE_INTERNAL_URL`, secret dédié `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (accepté aussi par Symfony pendant la transition) et clé AWS distincte |
+| D-ATT-9 | **a** : écarts tolérés sur le type MIME des fichiers non affichables, la translittération des noms et les octets des miniatures ; extension finale et drapeau `image` toujours identiques |
