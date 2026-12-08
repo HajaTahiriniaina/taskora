@@ -1,0 +1,331 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O5 Uploads::delivery"
+    },
+    "results": [
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.png",
+            "value": {
+                "inline": true,
+                "type": "image/png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.jpg",
+            "value": {
+                "inline": true,
+                "type": "image/jpeg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.gif",
+            "value": {
+                "inline": true,
+                "type": "image/gif"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.webp",
+            "value": {
+                "inline": true,
+                "type": "image/webp"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "value": {
+                "inline": true,
+                "type": "application/pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mp4",
+            "value": {
+                "inline": true,
+                "type": "video/mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.m4v",
+            "value": {
+                "inline": true,
+                "type": "video/mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mov",
+            "value": {
+                "inline": true,
+                "type": "video/mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.webm",
+            "value": {
+                "inline": true,
+                "type": "video/webm"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.ogv",
+            "value": {
+                "inline": true,
+                "type": "video/ogg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mp3",
+            "value": {
+                "inline": true,
+                "type": "audio/mpeg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.m4a",
+            "value": {
+                "inline": true,
+                "type": "audio/mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.aac",
+            "value": {
+                "inline": true,
+                "type": "audio/aac"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.wav",
+            "value": {
+                "inline": true,
+                "type": "audio/wav"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.oga",
+            "value": {
+                "inline": true,
+                "type": "audio/ogg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.ogg",
+            "value": {
+                "inline": true,
+                "type": "audio/ogg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.opus",
+            "value": {
+                "inline": true,
+                "type": "audio/ogg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.flac",
+            "value": {
+                "inline": true,
+                "type": "audio/flac"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.weba",
+            "value": {
+                "inline": true,
+                "type": "audio/webm"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.svg",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.html",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.htm",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.js",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.bin",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.xlsx",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.exe",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "value": {
+                "inline": true,
+                "type": "image/png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.Pdf",
+            "value": {
+                "inline": true,
+                "type": "application/pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.MP4",
+            "value": {
+                "inline": true,
+                "type": "video/mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "value": {
+                "inline": true,
+                "type": "image/webp"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+            "value": {
+                "inline": true,
+                "type": "application/pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "value": {
+                "inline": true,
+                "type": "image/png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef.jpg",
+            "value": {
+                "inline": true,
+                "type": "image/jpeg"
+            }
+        },
+        {
+            "input": "0000/00/0123456789abcdef0123456789abcdef.png",
+            "value": {
+                "inline": true,
+                "type": "image/png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/archive.tar.gz",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.pdf.exe",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+            "value": {
+                "inline": true,
+                "type": "application/pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.jpeg",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.webp.svg",
+            "value": {
+                "inline": false,
+                "type": "application/octet-stream"
+            }
+        }
+    ]
+}

@@ -1,0 +1,327 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "extracted": "$ext = pathinfo($attachment->getName(), PATHINFO_EXTENSION);\n        if ($ext && !pathinfo($name, PATHINFO_EXTENSION)) {\n            $name .= '.'.$ext;\n        }\n        $attachment->setName($name);",
+        "function": "O10 ApiController::body, ApiController::requireString, AttachmentController::rename (extrait), Attachment::setName"
+    },
+    "results": [
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"Rapport final\"}",
+            "value": "Rapport final.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"final.docx\"}",
+            "value": "final.docx"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"  espace  \"}",
+            "value": "espace.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+            "value": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"nom.\"}",
+            "value": "nom..pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\".cache\"}",
+            "value": ".cache"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"x.0\"}",
+            "value": "x.0.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"0\"}",
+            "value": "0.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"\"}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"   \"}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "[]",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "[\"a\"]",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":null}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":12}",
+            "value": "12.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":true}",
+            "value": "1.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":false}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Le champ \"name\" est obligatoire."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":[\"a\"]}",
+            "value": "Array.pdf",
+            "warnings": [
+                "Array to string conversion"
+            ]
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":{\"a\":1}}",
+            "value": "Array.pdf",
+            "warnings": [
+                "Array to string conversion"
+            ]
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":1.0}",
+            "value": "1.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":1.5}",
+            "value": "1.5"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":-0.0}",
+            "value": "-0.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+            "value": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.p"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+            "value": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd."
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+            "value": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"}",
+            "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.p"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"a/b\"}",
+            "value": "a/b.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"a\\\\b\"}",
+            "value": "a\\b.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"Rapport\\n\"}",
+            "value": "Rapport.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"nouveau.PDF\"}",
+            "value": "nouveau.PDF"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"\\u0000x\"}",
+            "value": "x.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"0.0\"}",
+            "value": "0.0.pdf"
+        },
+        {
+            "oldName": "rapport.pdf",
+            "body": "{\"name\":\"\\t nom \\t\"}",
+            "value": "nom.pdf"
+        },
+        {
+            "oldName": ".htaccess",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau.htaccess"
+        },
+        {
+            "oldName": ".htaccess",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": ".htaccess",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "Rapport",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau"
+        },
+        {
+            "oldName": "Rapport",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "Rapport",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "archive.tar.gz",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau.gz"
+        },
+        {
+            "oldName": "archive.tar.gz",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "archive.tar.gz",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "x.0",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau"
+        },
+        {
+            "oldName": "x.0",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "x.0",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "nom.",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau"
+        },
+        {
+            "oldName": "nom.",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "nom.",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "0",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau"
+        },
+        {
+            "oldName": "0",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "0",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+            "oldName": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+            "body": "{\"name\":\"Nouveau\"}",
+            "value": "Nouveau.docx"
+        },
+        {
+            "oldName": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+            "body": "{\"name\":\"Nouveau.txt\"}",
+            "value": "Nouveau.txt"
+        },
+        {
+            "oldName": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+            "body": "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+            "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+    ]
+}

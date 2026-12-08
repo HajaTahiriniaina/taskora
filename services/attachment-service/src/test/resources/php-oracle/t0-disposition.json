@@ -1,0 +1,747 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O7 HeaderUtils::makeDisposition($d, $name, Uploads::asciiFallback($name))"
+    },
+    "results": [
+        {
+            "input": "Rapport final.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=Rapport-final.pdf; filename*=utf-8''Rapport%20final.pdf"
+        },
+        {
+            "input": "Rapport final.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=Rapport-final.pdf; filename*=utf-8''Rapport%20final.pdf"
+        },
+        {
+            "input": "photo.png",
+            "disposition": "inline",
+            "value": "inline; filename=photo.png"
+        },
+        {
+            "input": "photo.png",
+            "disposition": "attachment",
+            "value": "attachment; filename=photo.png"
+        },
+        {
+            "input": "image.jpeg.exe",
+            "disposition": "inline",
+            "value": "inline; filename=image-jpeg.exe; filename*=utf-8''image.jpeg.exe"
+        },
+        {
+            "input": "image.jpeg.exe",
+            "disposition": "attachment",
+            "value": "attachment; filename=image-jpeg.exe; filename*=utf-8''image.jpeg.exe"
+        },
+        {
+            "input": "logo.svg",
+            "disposition": "inline",
+            "value": "inline; filename=logo.svg"
+        },
+        {
+            "input": "logo.svg",
+            "disposition": "attachment",
+            "value": "attachment; filename=logo.svg"
+        },
+        {
+            "input": ".htaccess",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.htaccess; filename*=utf-8''.htaccess"
+        },
+        {
+            "input": ".htaccess",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.htaccess; filename*=utf-8''.htaccess"
+        },
+        {
+            "input": "...",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''..."
+        },
+        {
+            "input": "...",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''..."
+        },
+        {
+            "input": "",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''"
+        },
+        {
+            "input": "",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''"
+        },
+        {
+            "input": "0",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''0"
+        },
+        {
+            "input": "0",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''0"
+        },
+        {
+            "input": "0.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.pdf; filename*=utf-8''0.pdf"
+        },
+        {
+            "input": "0.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.pdf; filename*=utf-8''0.pdf"
+        },
+        {
+            "input": "archive.0",
+            "disposition": "inline",
+            "value": "inline; filename=archive; filename*=utf-8''archive.0"
+        },
+        {
+            "input": "archive.0",
+            "disposition": "attachment",
+            "value": "attachment; filename=archive; filename*=utf-8''archive.0"
+        },
+        {
+            "input": "x.0",
+            "disposition": "inline",
+            "value": "inline; filename=x; filename*=utf-8''x.0"
+        },
+        {
+            "input": "x.0",
+            "disposition": "attachment",
+            "value": "attachment; filename=x; filename*=utf-8''x.0"
+        },
+        {
+            "input": "0.0",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''0.0"
+        },
+        {
+            "input": "0.0",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''0.0"
+        },
+        {
+            "input": "00",
+            "disposition": "inline",
+            "value": "inline; filename=00"
+        },
+        {
+            "input": "00",
+            "disposition": "attachment",
+            "value": "attachment; filename=00"
+        },
+        {
+            "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+        },
+        {
+            "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+        },
+        {
+            "input": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.pdf; filename*=utf-8''%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9.pdf"
+        },
+        {
+            "input": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.pdf; filename*=utf-8''%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9.pdf"
+        },
+        {
+            "input": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.pdf; filename*=utf-8''%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9.pdf"
+        },
+        {
+            "input": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.pdf; filename*=utf-8''%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9%C3%A9.pdf"
+        },
+        {
+            "input": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+            "disposition": "inline",
+            "value": "inline; filename=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+        },
+        {
+            "input": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+        },
+        {
+            "input": "x.abcdefghij",
+            "disposition": "inline",
+            "value": "inline; filename=x.abcdefghij"
+        },
+        {
+            "input": "x.abcdefghij",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.abcdefghij"
+        },
+        {
+            "input": "x.abcdefghijk",
+            "disposition": "inline",
+            "value": "inline; filename=x.abcdefghijk"
+        },
+        {
+            "input": "x.abcdefghijk",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.abcdefghijk"
+        },
+        {
+            "input": "x.abcdefghijklmno",
+            "disposition": "inline",
+            "value": "inline; filename=x.abcdefghijklmno"
+        },
+        {
+            "input": "x.abcdefghijklmno",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.abcdefghijklmno"
+        },
+        {
+            "input": "P.D.F",
+            "disposition": "inline",
+            "value": "inline; filename=P-D.F; filename*=utf-8''P.D.F"
+        },
+        {
+            "input": "P.D.F",
+            "disposition": "attachment",
+            "value": "attachment; filename=P-D.F; filename*=utf-8''P.D.F"
+        },
+        {
+            "input": "rapport.P.D.F",
+            "disposition": "inline",
+            "value": "inline; filename=rapport-P-D.F; filename*=utf-8''rapport.P.D.F"
+        },
+        {
+            "input": "rapport.P.D.F",
+            "disposition": "attachment",
+            "value": "attachment; filename=rapport-P-D.F; filename*=utf-8''rapport.P.D.F"
+        },
+        {
+            "input": "fichier.PDF",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.PDF"
+        },
+        {
+            "input": "fichier.PDF",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.PDF"
+        },
+        {
+            "input": "nom avec / barre.txt",
+            "disposition": "inline",
+            "exception": "InvalidArgumentException",
+            "message": "The filename and the fallback cannot contain the \"/\" and \"\\\" characters."
+        },
+        {
+            "input": "nom avec / barre.txt",
+            "disposition": "attachment",
+            "exception": "InvalidArgumentException",
+            "message": "The filename and the fallback cannot contain the \"/\" and \"\\\" characters."
+        },
+        {
+            "input": "a\\b.txt",
+            "disposition": "inline",
+            "exception": "InvalidArgumentException",
+            "message": "The filename and the fallback cannot contain the \"/\" and \"\\\" characters."
+        },
+        {
+            "input": "a\\b.txt",
+            "disposition": "attachment",
+            "exception": "InvalidArgumentException",
+            "message": "The filename and the fallback cannot contain the \"/\" and \"\\\" characters."
+        },
+        {
+            "input": "nul\u0000milieu.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=nul-milieu.pdf; filename*=utf-8''nul%00milieu.pdf"
+        },
+        {
+            "input": "nul\u0000milieu.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=nul-milieu.pdf; filename*=utf-8''nul%00milieu.pdf"
+        },
+        {
+            "input": "報告書.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=bao-gao-shu.pdf; filename*=utf-8''%E5%A0%B1%E5%91%8A%E6%9B%B8.pdf"
+        },
+        {
+            "input": "報告書.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=bao-gao-shu.pdf; filename*=utf-8''%E5%A0%B1%E5%91%8A%E6%9B%B8.pdf"
+        },
+        {
+            "input": "отчёт.docx",
+            "disposition": "inline",
+            "value": "inline; filename=otcet.docx; filename*=utf-8''%D0%BE%D1%82%D1%87%D1%91%D1%82.docx"
+        },
+        {
+            "input": "отчёт.docx",
+            "disposition": "attachment",
+            "value": "attachment; filename=otcet.docx; filename*=utf-8''%D0%BE%D1%82%D1%87%D1%91%D1%82.docx"
+        },
+        {
+            "input": "-_.debut.txt",
+            "disposition": "inline",
+            "value": "inline; filename=debut.txt; filename*=utf-8''-_.debut.txt"
+        },
+        {
+            "input": "-_.debut.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=debut.txt; filename*=utf-8''-_.debut.txt"
+        },
+        {
+            "input": "-.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.pdf; filename*=utf-8''-.pdf"
+        },
+        {
+            "input": "-.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.pdf; filename*=utf-8''-.pdf"
+        },
+        {
+            "input": "_.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.pdf; filename*=utf-8''_.pdf"
+        },
+        {
+            "input": "_.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.pdf; filename*=utf-8''_.pdf"
+        },
+        {
+            "input": "Échéancier été.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=Echeancier-ete.pdf; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.pdf"
+        },
+        {
+            "input": "Échéancier été.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=Echeancier-ete.pdf; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.pdf"
+        },
+        {
+            "input": "Échéancier été.xlsx",
+            "disposition": "inline",
+            "value": "inline; filename=Echeancier-ete.xlsx; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.xlsx"
+        },
+        {
+            "input": "Échéancier été.xlsx",
+            "disposition": "attachment",
+            "value": "attachment; filename=Echeancier-ete.xlsx; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.xlsx"
+        },
+        {
+            "input": "rapport \"final\".pdf",
+            "disposition": "inline",
+            "value": "inline; filename=rapport-final.pdf; filename*=utf-8''rapport%20%22final%22.pdf"
+        },
+        {
+            "input": "rapport \"final\".pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=rapport-final.pdf; filename*=utf-8''rapport%20%22final%22.pdf"
+        },
+        {
+            "input": "a;b.txt",
+            "disposition": "inline",
+            "value": "inline; filename=a-b.txt; filename*=utf-8''a%3Bb.txt"
+        },
+        {
+            "input": "a;b.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=a-b.txt; filename*=utf-8''a%3Bb.txt"
+        },
+        {
+            "input": "100%.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=100.pdf; filename*=utf-8''100%25.pdf"
+        },
+        {
+            "input": "100%.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=100.pdf; filename*=utf-8''100%25.pdf"
+        },
+        {
+            "input": "R&D.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=R-D.pdf; filename*=utf-8''R%26D.pdf"
+        },
+        {
+            "input": "R&D.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=R-D.pdf; filename*=utf-8''R%26D.pdf"
+        },
+        {
+            "input": "emoji 🙂.png",
+            "disposition": "inline",
+            "value": "inline; filename=emoji.png; filename*=utf-8''emoji%20%F0%9F%99%82.png"
+        },
+        {
+            "input": "emoji 🙂.png",
+            "disposition": "attachment",
+            "value": "attachment; filename=emoji.png; filename*=utf-8''emoji%20%F0%9F%99%82.png"
+        },
+        {
+            "input": "tab\tname.txt",
+            "disposition": "inline",
+            "value": "inline; filename=tab-name.txt; filename*=utf-8''tab%09name.txt"
+        },
+        {
+            "input": "tab\tname.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=tab-name.txt; filename*=utf-8''tab%09name.txt"
+        },
+        {
+            "input": "  espaces  .pdf",
+            "disposition": "inline",
+            "value": "inline; filename=espaces.pdf; filename*=utf-8''%20%20espaces%20%20.pdf"
+        },
+        {
+            "input": "  espaces  .pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=espaces.pdf; filename*=utf-8''%20%20espaces%20%20.pdf"
+        },
+        {
+            "input": "nom.",
+            "disposition": "inline",
+            "value": "inline; filename=nom; filename*=utf-8''nom."
+        },
+        {
+            "input": "nom.",
+            "disposition": "attachment",
+            "value": "attachment; filename=nom; filename*=utf-8''nom."
+        },
+        {
+            "input": ".cache",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.cache; filename*=utf-8''.cache"
+        },
+        {
+            "input": ".cache",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.cache; filename*=utf-8''.cache"
+        },
+        {
+            "input": "archive.tar.gz",
+            "disposition": "inline",
+            "value": "inline; filename=archive-tar.gz; filename*=utf-8''archive.tar.gz"
+        },
+        {
+            "input": "archive.tar.gz",
+            "disposition": "attachment",
+            "value": "attachment; filename=archive-tar.gz; filename*=utf-8''archive.tar.gz"
+        },
+        {
+            "input": "x.tar.GZ",
+            "disposition": "inline",
+            "value": "inline; filename=x-tar.GZ; filename*=utf-8''x.tar.GZ"
+        },
+        {
+            "input": "x.tar.GZ",
+            "disposition": "attachment",
+            "value": "attachment; filename=x-tar.GZ; filename*=utf-8''x.tar.GZ"
+        },
+        {
+            "input": "Rapport",
+            "disposition": "inline",
+            "value": "inline; filename=Rapport"
+        },
+        {
+            "input": "Rapport",
+            "disposition": "attachment",
+            "value": "attachment; filename=Rapport"
+        },
+        {
+            "input": "rapport.DOCX",
+            "disposition": "inline",
+            "value": "inline; filename=rapport.DOCX"
+        },
+        {
+            "input": "rapport.DOCX",
+            "disposition": "attachment",
+            "value": "attachment; filename=rapport.DOCX"
+        },
+        {
+            "input": {
+                "b64": "wygucGRm"
+            },
+            "disposition": "inline",
+            "exception": "Symfony\\Component\\String\\Exception\\InvalidArgumentException",
+            "message": "Invalid UTF-8 string."
+        },
+        {
+            "input": {
+                "b64": "wygucGRm"
+            },
+            "disposition": "attachment",
+            "exception": "Symfony\\Component\\String\\Exception\\InvalidArgumentException",
+            "message": "Invalid UTF-8 string."
+        },
+        {
+            "input": "ﬁchier.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=fichier.pdf; filename*=utf-8''%EF%AC%81chier.pdf"
+        },
+        {
+            "input": "ﬁchier.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier.pdf; filename*=utf-8''%EF%AC%81chier.pdf"
+        },
+        {
+            "input": "Straße.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=Strasse.pdf; filename*=utf-8''Stra%C3%9Fe.pdf"
+        },
+        {
+            "input": "Straße.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=Strasse.pdf; filename*=utf-8''Stra%C3%9Fe.pdf"
+        },
+        {
+            "input": "Œuvre.odt",
+            "disposition": "inline",
+            "value": "inline; filename=OEuvre.odt; filename*=utf-8''%C5%92uvre.odt"
+        },
+        {
+            "input": "Œuvre.odt",
+            "disposition": "attachment",
+            "value": "attachment; filename=OEuvre.odt; filename*=utf-8''%C5%92uvre.odt"
+        },
+        {
+            "input": "Ærøskøbing.txt",
+            "disposition": "inline",
+            "value": "inline; filename=AEroskobing.txt; filename*=utf-8''%C3%86r%C3%B8sk%C3%B8bing.txt"
+        },
+        {
+            "input": "Ærøskøbing.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=AEroskobing.txt; filename*=utf-8''%C3%86r%C3%B8sk%C3%B8bing.txt"
+        },
+        {
+            "input": "x.ext-tiret",
+            "disposition": "inline",
+            "value": "inline; filename=x.exttiret; filename*=utf-8''x.ext-tiret"
+        },
+        {
+            "input": "x.ext-tiret",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.exttiret; filename*=utf-8''x.ext-tiret"
+        },
+        {
+            "input": "x.é",
+            "disposition": "inline",
+            "value": "inline; filename=x; filename*=utf-8''x.%C3%A9"
+        },
+        {
+            "input": "x.é",
+            "disposition": "attachment",
+            "value": "attachment; filename=x; filename*=utf-8''x.%C3%A9"
+        },
+        {
+            "input": "a..b.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=a-b.pdf; filename*=utf-8''a..b.pdf"
+        },
+        {
+            "input": "a..b.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=a-b.pdf; filename*=utf-8''a..b.pdf"
+        },
+        {
+            "input": "x.pdf ",
+            "disposition": "inline",
+            "value": "inline; filename=x.pdf; filename*=utf-8''x.pdf%20"
+        },
+        {
+            "input": "x.pdf ",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.pdf; filename*=utf-8''x.pdf%20"
+        },
+        {
+            "input": "x .pdf",
+            "disposition": "inline",
+            "value": "inline; filename=x.pdf; filename*=utf-8''x%20.pdf"
+        },
+        {
+            "input": "x .pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.pdf; filename*=utf-8''x%20.pdf"
+        },
+        {
+            "input": " ",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''%20"
+        },
+        {
+            "input": " ",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''%20"
+        },
+        {
+            "input": "\n",
+            "disposition": "inline",
+            "value": "inline; filename=fichier; filename*=utf-8''%0A"
+        },
+        {
+            "input": "\n",
+            "disposition": "attachment",
+            "value": "attachment; filename=fichier; filename*=utf-8''%0A"
+        },
+        {
+            "input": "Москва.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=Moskva.pdf; filename*=utf-8''%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0.pdf"
+        },
+        {
+            "input": "Москва.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=Moskva.pdf; filename*=utf-8''%D0%9C%D0%BE%D1%81%D0%BA%D0%B2%D0%B0.pdf"
+        },
+        {
+            "input": "שלום.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=slwm.pdf; filename*=utf-8''%D7%A9%D7%9C%D7%95%D7%9D.pdf"
+        },
+        {
+            "input": "שלום.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=slwm.pdf; filename*=utf-8''%D7%A9%D7%9C%D7%95%D7%9D.pdf"
+        },
+        {
+            "input": "東京.png",
+            "disposition": "inline",
+            "value": "inline; filename=dong-jing.png; filename*=utf-8''%E6%9D%B1%E4%BA%AC.png"
+        },
+        {
+            "input": "東京.png",
+            "disposition": "attachment",
+            "value": "attachment; filename=dong-jing.png; filename*=utf-8''%E6%9D%B1%E4%BA%AC.png"
+        },
+        {
+            "input": "R&D @ maison.pdf",
+            "disposition": "inline",
+            "value": "inline; filename=R-D-maison.pdf; filename*=utf-8''R%26D%20%40%20maison.pdf"
+        },
+        {
+            "input": "R&D @ maison.pdf",
+            "disposition": "attachment",
+            "value": "attachment; filename=R-D-maison.pdf; filename*=utf-8''R%26D%20%40%20maison.pdf"
+        },
+        {
+            "input": "Ǆ.txt",
+            "disposition": "inline",
+            "value": "inline; filename=DZ.txt; filename*=utf-8''%C7%84.txt"
+        },
+        {
+            "input": "Ǆ.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=DZ.txt; filename*=utf-8''%C7%84.txt"
+        },
+        {
+            "input": "x́.txt",
+            "disposition": "inline",
+            "value": "inline; filename=x.txt; filename*=utf-8''x%CC%81.txt"
+        },
+        {
+            "input": "x́.txt",
+            "disposition": "attachment",
+            "value": "attachment; filename=x.txt; filename*=utf-8''x%CC%81.txt"
+        },
+        {
+            "input": "video.MP4",
+            "disposition": "inline",
+            "value": "inline; filename=video.MP4"
+        },
+        {
+            "input": "video.MP4",
+            "disposition": "attachment",
+            "value": "attachment; filename=video.MP4"
+        },
+        {
+            "input": "page.html",
+            "disposition": "inline",
+            "value": "inline; filename=page.html"
+        },
+        {
+            "input": "page.html",
+            "disposition": "attachment",
+            "value": "attachment; filename=page.html"
+        },
+        {
+            "input": "script.js",
+            "disposition": "inline",
+            "value": "inline; filename=script.js"
+        },
+        {
+            "input": "script.js",
+            "disposition": "attachment",
+            "value": "attachment; filename=script.js"
+        },
+        {
+            "input": "日本語のファイル名",
+            "disposition": "inline",
+            "value": "inline; filename=ri-ben-yunofairu-ming; filename*=utf-8''%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%E5%90%8D"
+        },
+        {
+            "input": "日本語のファイル名",
+            "disposition": "attachment",
+            "value": "attachment; filename=ri-ben-yunofairu-ming; filename*=utf-8''%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB%E5%90%8D"
+        }
+    ]
+}

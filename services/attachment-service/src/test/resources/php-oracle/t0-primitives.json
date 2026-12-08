@@ -1,0 +1,2061 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O13 pathinfo(EXTENSION), pathinfo(FILENAME), basename, trim, mb_substr($s, 0, 255)"
+    },
+    "results": [
+        {
+            "input": "Rapport final.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "Rapport final"
+            },
+            "basename": {
+                "value": "Rapport final.pdf"
+            },
+            "trim": {
+                "value": "Rapport final.pdf"
+            },
+            "mbSubstr255": {
+                "value": "Rapport final.pdf"
+            }
+        },
+        {
+            "input": "photo.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "photo"
+            },
+            "basename": {
+                "value": "photo.png"
+            },
+            "trim": {
+                "value": "photo.png"
+            },
+            "mbSubstr255": {
+                "value": "photo.png"
+            }
+        },
+        {
+            "input": "image.jpeg.exe",
+            "extension": {
+                "value": "exe"
+            },
+            "filename": {
+                "value": "image.jpeg"
+            },
+            "basename": {
+                "value": "image.jpeg.exe"
+            },
+            "trim": {
+                "value": "image.jpeg.exe"
+            },
+            "mbSubstr255": {
+                "value": "image.jpeg.exe"
+            }
+        },
+        {
+            "input": "logo.svg",
+            "extension": {
+                "value": "svg"
+            },
+            "filename": {
+                "value": "logo"
+            },
+            "basename": {
+                "value": "logo.svg"
+            },
+            "trim": {
+                "value": "logo.svg"
+            },
+            "mbSubstr255": {
+                "value": "logo.svg"
+            }
+        },
+        {
+            "input": ".htaccess",
+            "extension": {
+                "value": "htaccess"
+            },
+            "filename": {
+                "value": ""
+            },
+            "basename": {
+                "value": ".htaccess"
+            },
+            "trim": {
+                "value": ".htaccess"
+            },
+            "mbSubstr255": {
+                "value": ".htaccess"
+            }
+        },
+        {
+            "input": "...",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": ".."
+            },
+            "basename": {
+                "value": "..."
+            },
+            "trim": {
+                "value": "..."
+            },
+            "mbSubstr255": {
+                "value": "..."
+            }
+        },
+        {
+            "input": "",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": ""
+            },
+            "basename": {
+                "value": ""
+            },
+            "trim": {
+                "value": ""
+            },
+            "mbSubstr255": {
+                "value": ""
+            }
+        },
+        {
+            "input": "0",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "0"
+            },
+            "basename": {
+                "value": "0"
+            },
+            "trim": {
+                "value": "0"
+            },
+            "mbSubstr255": {
+                "value": "0"
+            }
+        },
+        {
+            "input": "0.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "0"
+            },
+            "basename": {
+                "value": "0.pdf"
+            },
+            "trim": {
+                "value": "0.pdf"
+            },
+            "mbSubstr255": {
+                "value": "0.pdf"
+            }
+        },
+        {
+            "input": "archive.0",
+            "extension": {
+                "value": "0"
+            },
+            "filename": {
+                "value": "archive"
+            },
+            "basename": {
+                "value": "archive.0"
+            },
+            "trim": {
+                "value": "archive.0"
+            },
+            "mbSubstr255": {
+                "value": "archive.0"
+            }
+        },
+        {
+            "input": "x.0",
+            "extension": {
+                "value": "0"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.0"
+            },
+            "trim": {
+                "value": "x.0"
+            },
+            "mbSubstr255": {
+                "value": "x.0"
+            }
+        },
+        {
+            "input": "0.0",
+            "extension": {
+                "value": "0"
+            },
+            "filename": {
+                "value": "0"
+            },
+            "basename": {
+                "value": "0.0"
+            },
+            "trim": {
+                "value": "0.0"
+            },
+            "mbSubstr255": {
+                "value": "0.0"
+            }
+        },
+        {
+            "input": "00",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "00"
+            },
+            "basename": {
+                "value": "00"
+            },
+            "trim": {
+                "value": "00"
+            },
+            "mbSubstr255": {
+                "value": "00"
+            }
+        },
+        {
+            "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "basename": {
+                "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+            },
+            "trim": {
+                "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+            },
+            "mbSubstr255": {
+                "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+            },
+            "basename": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            },
+            "trim": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            },
+            "mbSubstr255": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            }
+        },
+        {
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+            },
+            "basename": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            },
+            "trim": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            },
+            "mbSubstr255": {
+                "value": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+            }
+        },
+        {
+            "input": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+            },
+            "basename": {
+                "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+            },
+            "trim": {
+                "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+            },
+            "mbSubstr255": {
+                "value": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+            }
+        },
+        {
+            "input": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+            },
+            "basename": {
+                "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+            },
+            "trim": {
+                "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+            },
+            "mbSubstr255": {
+                "value": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pd"
+            }
+        },
+        {
+            "input": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+            },
+            "basename": {
+                "value": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+            },
+            "trim": {
+                "value": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+            },
+            "mbSubstr255": {
+                "value": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+            }
+        },
+        {
+            "input": "x.abcdefghij",
+            "extension": {
+                "value": "abcdefghij"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.abcdefghij"
+            },
+            "trim": {
+                "value": "x.abcdefghij"
+            },
+            "mbSubstr255": {
+                "value": "x.abcdefghij"
+            }
+        },
+        {
+            "input": "x.abcdefghijk",
+            "extension": {
+                "value": "abcdefghijk"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.abcdefghijk"
+            },
+            "trim": {
+                "value": "x.abcdefghijk"
+            },
+            "mbSubstr255": {
+                "value": "x.abcdefghijk"
+            }
+        },
+        {
+            "input": "x.abcdefghijklmno",
+            "extension": {
+                "value": "abcdefghijklmno"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.abcdefghijklmno"
+            },
+            "trim": {
+                "value": "x.abcdefghijklmno"
+            },
+            "mbSubstr255": {
+                "value": "x.abcdefghijklmno"
+            }
+        },
+        {
+            "input": "P.D.F",
+            "extension": {
+                "value": "F"
+            },
+            "filename": {
+                "value": "P.D"
+            },
+            "basename": {
+                "value": "P.D.F"
+            },
+            "trim": {
+                "value": "P.D.F"
+            },
+            "mbSubstr255": {
+                "value": "P.D.F"
+            }
+        },
+        {
+            "input": "rapport.P.D.F",
+            "extension": {
+                "value": "F"
+            },
+            "filename": {
+                "value": "rapport.P.D"
+            },
+            "basename": {
+                "value": "rapport.P.D.F"
+            },
+            "trim": {
+                "value": "rapport.P.D.F"
+            },
+            "mbSubstr255": {
+                "value": "rapport.P.D.F"
+            }
+        },
+        {
+            "input": "fichier.PDF",
+            "extension": {
+                "value": "PDF"
+            },
+            "filename": {
+                "value": "fichier"
+            },
+            "basename": {
+                "value": "fichier.PDF"
+            },
+            "trim": {
+                "value": "fichier.PDF"
+            },
+            "mbSubstr255": {
+                "value": "fichier.PDF"
+            }
+        },
+        {
+            "input": "nom avec / barre.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": " barre"
+            },
+            "basename": {
+                "value": " barre.txt"
+            },
+            "trim": {
+                "value": "nom avec / barre.txt"
+            },
+            "mbSubstr255": {
+                "value": "nom avec / barre.txt"
+            }
+        },
+        {
+            "input": "a\\b.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "a\\b"
+            },
+            "basename": {
+                "value": "a\\b.txt"
+            },
+            "trim": {
+                "value": "a\\b.txt"
+            },
+            "mbSubstr255": {
+                "value": "a\\b.txt"
+            }
+        },
+        {
+            "input": "nul\u0000milieu.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "nul\u0000milieu"
+            },
+            "basename": {
+                "value": "nul\u0000milieu.pdf"
+            },
+            "trim": {
+                "value": "nul\u0000milieu.pdf"
+            },
+            "mbSubstr255": {
+                "value": "nul\u0000milieu.pdf"
+            }
+        },
+        {
+            "input": "報告書.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "報告書"
+            },
+            "basename": {
+                "value": "報告書.pdf"
+            },
+            "trim": {
+                "value": "報告書.pdf"
+            },
+            "mbSubstr255": {
+                "value": "報告書.pdf"
+            }
+        },
+        {
+            "input": "отчёт.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "filename": {
+                "value": "отчёт"
+            },
+            "basename": {
+                "value": "отчёт.docx"
+            },
+            "trim": {
+                "value": "отчёт.docx"
+            },
+            "mbSubstr255": {
+                "value": "отчёт.docx"
+            }
+        },
+        {
+            "input": "-_.debut.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "-_.debut"
+            },
+            "basename": {
+                "value": "-_.debut.txt"
+            },
+            "trim": {
+                "value": "-_.debut.txt"
+            },
+            "mbSubstr255": {
+                "value": "-_.debut.txt"
+            }
+        },
+        {
+            "input": "-.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "-"
+            },
+            "basename": {
+                "value": "-.pdf"
+            },
+            "trim": {
+                "value": "-.pdf"
+            },
+            "mbSubstr255": {
+                "value": "-.pdf"
+            }
+        },
+        {
+            "input": "_.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "_"
+            },
+            "basename": {
+                "value": "_.pdf"
+            },
+            "trim": {
+                "value": "_.pdf"
+            },
+            "mbSubstr255": {
+                "value": "_.pdf"
+            }
+        },
+        {
+            "input": "Échéancier été.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "Échéancier été"
+            },
+            "basename": {
+                "value": "Échéancier été.pdf"
+            },
+            "trim": {
+                "value": "Échéancier été.pdf"
+            },
+            "mbSubstr255": {
+                "value": "Échéancier été.pdf"
+            }
+        },
+        {
+            "input": "Échéancier été.xlsx",
+            "extension": {
+                "value": "xlsx"
+            },
+            "filename": {
+                "value": "Échéancier été"
+            },
+            "basename": {
+                "value": "Échéancier été.xlsx"
+            },
+            "trim": {
+                "value": "Échéancier été.xlsx"
+            },
+            "mbSubstr255": {
+                "value": "Échéancier été.xlsx"
+            }
+        },
+        {
+            "input": "rapport \"final\".pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "rapport \"final\""
+            },
+            "basename": {
+                "value": "rapport \"final\".pdf"
+            },
+            "trim": {
+                "value": "rapport \"final\".pdf"
+            },
+            "mbSubstr255": {
+                "value": "rapport \"final\".pdf"
+            }
+        },
+        {
+            "input": "a;b.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "a;b"
+            },
+            "basename": {
+                "value": "a;b.txt"
+            },
+            "trim": {
+                "value": "a;b.txt"
+            },
+            "mbSubstr255": {
+                "value": "a;b.txt"
+            }
+        },
+        {
+            "input": "100%.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "100%"
+            },
+            "basename": {
+                "value": "100%.pdf"
+            },
+            "trim": {
+                "value": "100%.pdf"
+            },
+            "mbSubstr255": {
+                "value": "100%.pdf"
+            }
+        },
+        {
+            "input": "R&D.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "R&D"
+            },
+            "basename": {
+                "value": "R&D.pdf"
+            },
+            "trim": {
+                "value": "R&D.pdf"
+            },
+            "mbSubstr255": {
+                "value": "R&D.pdf"
+            }
+        },
+        {
+            "input": "emoji 🙂.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "emoji 🙂"
+            },
+            "basename": {
+                "value": "emoji 🙂.png"
+            },
+            "trim": {
+                "value": "emoji 🙂.png"
+            },
+            "mbSubstr255": {
+                "value": "emoji 🙂.png"
+            }
+        },
+        {
+            "input": "tab\tname.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "tab\tname"
+            },
+            "basename": {
+                "value": "tab\tname.txt"
+            },
+            "trim": {
+                "value": "tab\tname.txt"
+            },
+            "mbSubstr255": {
+                "value": "tab\tname.txt"
+            }
+        },
+        {
+            "input": "  espaces  .pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "  espaces  "
+            },
+            "basename": {
+                "value": "  espaces  .pdf"
+            },
+            "trim": {
+                "value": "espaces  .pdf"
+            },
+            "mbSubstr255": {
+                "value": "  espaces  .pdf"
+            }
+        },
+        {
+            "input": "nom.",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "nom"
+            },
+            "basename": {
+                "value": "nom."
+            },
+            "trim": {
+                "value": "nom."
+            },
+            "mbSubstr255": {
+                "value": "nom."
+            }
+        },
+        {
+            "input": ".cache",
+            "extension": {
+                "value": "cache"
+            },
+            "filename": {
+                "value": ""
+            },
+            "basename": {
+                "value": ".cache"
+            },
+            "trim": {
+                "value": ".cache"
+            },
+            "mbSubstr255": {
+                "value": ".cache"
+            }
+        },
+        {
+            "input": "archive.tar.gz",
+            "extension": {
+                "value": "gz"
+            },
+            "filename": {
+                "value": "archive.tar"
+            },
+            "basename": {
+                "value": "archive.tar.gz"
+            },
+            "trim": {
+                "value": "archive.tar.gz"
+            },
+            "mbSubstr255": {
+                "value": "archive.tar.gz"
+            }
+        },
+        {
+            "input": "x.tar.GZ",
+            "extension": {
+                "value": "GZ"
+            },
+            "filename": {
+                "value": "x.tar"
+            },
+            "basename": {
+                "value": "x.tar.GZ"
+            },
+            "trim": {
+                "value": "x.tar.GZ"
+            },
+            "mbSubstr255": {
+                "value": "x.tar.GZ"
+            }
+        },
+        {
+            "input": "Rapport",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "Rapport"
+            },
+            "basename": {
+                "value": "Rapport"
+            },
+            "trim": {
+                "value": "Rapport"
+            },
+            "mbSubstr255": {
+                "value": "Rapport"
+            }
+        },
+        {
+            "input": "rapport.DOCX",
+            "extension": {
+                "value": "DOCX"
+            },
+            "filename": {
+                "value": "rapport"
+            },
+            "basename": {
+                "value": "rapport.DOCX"
+            },
+            "trim": {
+                "value": "rapport.DOCX"
+            },
+            "mbSubstr255": {
+                "value": "rapport.DOCX"
+            }
+        },
+        {
+            "input": {
+                "b64": "wygucGRm"
+            },
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": {
+                    "b64": "wyg="
+                }
+            },
+            "basename": {
+                "value": {
+                    "b64": "wygucGRm"
+                }
+            },
+            "trim": {
+                "value": {
+                    "b64": "wygucGRm"
+                }
+            },
+            "mbSubstr255": {
+                "value": "?(.pdf"
+            }
+        },
+        {
+            "input": "ﬁchier.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "ﬁchier"
+            },
+            "basename": {
+                "value": "ﬁchier.pdf"
+            },
+            "trim": {
+                "value": "ﬁchier.pdf"
+            },
+            "mbSubstr255": {
+                "value": "ﬁchier.pdf"
+            }
+        },
+        {
+            "input": "Straße.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "Straße"
+            },
+            "basename": {
+                "value": "Straße.pdf"
+            },
+            "trim": {
+                "value": "Straße.pdf"
+            },
+            "mbSubstr255": {
+                "value": "Straße.pdf"
+            }
+        },
+        {
+            "input": "Œuvre.odt",
+            "extension": {
+                "value": "odt"
+            },
+            "filename": {
+                "value": "Œuvre"
+            },
+            "basename": {
+                "value": "Œuvre.odt"
+            },
+            "trim": {
+                "value": "Œuvre.odt"
+            },
+            "mbSubstr255": {
+                "value": "Œuvre.odt"
+            }
+        },
+        {
+            "input": "Ærøskøbing.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "Ærøskøbing"
+            },
+            "basename": {
+                "value": "Ærøskøbing.txt"
+            },
+            "trim": {
+                "value": "Ærøskøbing.txt"
+            },
+            "mbSubstr255": {
+                "value": "Ærøskøbing.txt"
+            }
+        },
+        {
+            "input": "x.ext-tiret",
+            "extension": {
+                "value": "ext-tiret"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.ext-tiret"
+            },
+            "trim": {
+                "value": "x.ext-tiret"
+            },
+            "mbSubstr255": {
+                "value": "x.ext-tiret"
+            }
+        },
+        {
+            "input": "x.é",
+            "extension": {
+                "value": "é"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.é"
+            },
+            "trim": {
+                "value": "x.é"
+            },
+            "mbSubstr255": {
+                "value": "x.é"
+            }
+        },
+        {
+            "input": "a..b.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "a..b"
+            },
+            "basename": {
+                "value": "a..b.pdf"
+            },
+            "trim": {
+                "value": "a..b.pdf"
+            },
+            "mbSubstr255": {
+                "value": "a..b.pdf"
+            }
+        },
+        {
+            "input": "x.pdf ",
+            "extension": {
+                "value": "pdf "
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.pdf "
+            },
+            "trim": {
+                "value": "x.pdf"
+            },
+            "mbSubstr255": {
+                "value": "x.pdf "
+            }
+        },
+        {
+            "input": "x .pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "x "
+            },
+            "basename": {
+                "value": "x .pdf"
+            },
+            "trim": {
+                "value": "x .pdf"
+            },
+            "mbSubstr255": {
+                "value": "x .pdf"
+            }
+        },
+        {
+            "input": " ",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": " "
+            },
+            "basename": {
+                "value": " "
+            },
+            "trim": {
+                "value": ""
+            },
+            "mbSubstr255": {
+                "value": " "
+            }
+        },
+        {
+            "input": "\n",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "\n"
+            },
+            "basename": {
+                "value": "\n"
+            },
+            "trim": {
+                "value": ""
+            },
+            "mbSubstr255": {
+                "value": "\n"
+            }
+        },
+        {
+            "input": "Москва.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "Москва"
+            },
+            "basename": {
+                "value": "Москва.pdf"
+            },
+            "trim": {
+                "value": "Москва.pdf"
+            },
+            "mbSubstr255": {
+                "value": "Москва.pdf"
+            }
+        },
+        {
+            "input": "שלום.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "שלום"
+            },
+            "basename": {
+                "value": "שלום.pdf"
+            },
+            "trim": {
+                "value": "שלום.pdf"
+            },
+            "mbSubstr255": {
+                "value": "שלום.pdf"
+            }
+        },
+        {
+            "input": "東京.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "東京"
+            },
+            "basename": {
+                "value": "東京.png"
+            },
+            "trim": {
+                "value": "東京.png"
+            },
+            "mbSubstr255": {
+                "value": "東京.png"
+            }
+        },
+        {
+            "input": "R&D @ maison.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "R&D @ maison"
+            },
+            "basename": {
+                "value": "R&D @ maison.pdf"
+            },
+            "trim": {
+                "value": "R&D @ maison.pdf"
+            },
+            "mbSubstr255": {
+                "value": "R&D @ maison.pdf"
+            }
+        },
+        {
+            "input": "Ǆ.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "Ǆ"
+            },
+            "basename": {
+                "value": "Ǆ.txt"
+            },
+            "trim": {
+                "value": "Ǆ.txt"
+            },
+            "mbSubstr255": {
+                "value": "Ǆ.txt"
+            }
+        },
+        {
+            "input": "x́.txt",
+            "extension": {
+                "value": "txt"
+            },
+            "filename": {
+                "value": "x́"
+            },
+            "basename": {
+                "value": "x́.txt"
+            },
+            "trim": {
+                "value": "x́.txt"
+            },
+            "mbSubstr255": {
+                "value": "x́.txt"
+            }
+        },
+        {
+            "input": "video.MP4",
+            "extension": {
+                "value": "MP4"
+            },
+            "filename": {
+                "value": "video"
+            },
+            "basename": {
+                "value": "video.MP4"
+            },
+            "trim": {
+                "value": "video.MP4"
+            },
+            "mbSubstr255": {
+                "value": "video.MP4"
+            }
+        },
+        {
+            "input": "page.html",
+            "extension": {
+                "value": "html"
+            },
+            "filename": {
+                "value": "page"
+            },
+            "basename": {
+                "value": "page.html"
+            },
+            "trim": {
+                "value": "page.html"
+            },
+            "mbSubstr255": {
+                "value": "page.html"
+            }
+        },
+        {
+            "input": "script.js",
+            "extension": {
+                "value": "js"
+            },
+            "filename": {
+                "value": "script"
+            },
+            "basename": {
+                "value": "script.js"
+            },
+            "trim": {
+                "value": "script.js"
+            },
+            "mbSubstr255": {
+                "value": "script.js"
+            }
+        },
+        {
+            "input": "日本語のファイル名",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "日本語のファイル名"
+            },
+            "basename": {
+                "value": "日本語のファイル名"
+            },
+            "trim": {
+                "value": "日本語のファイル名"
+            },
+            "mbSubstr255": {
+                "value": "日本語のファイル名"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.png"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.png"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.jpg",
+            "extension": {
+                "value": "jpg"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.jpg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.jpg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.jpg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.gif",
+            "extension": {
+                "value": "gif"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.gif"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.gif"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.gif"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.webp"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.webp"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.webp"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.pdf"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mp4",
+            "extension": {
+                "value": "mp4"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.mp4"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mp4"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mp4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.m4v",
+            "extension": {
+                "value": "m4v"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.m4v"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.m4v"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.m4v"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mov",
+            "extension": {
+                "value": "mov"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.mov"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mov"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mov"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.webm",
+            "extension": {
+                "value": "webm"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.webm"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.webm"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.webm"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.ogv",
+            "extension": {
+                "value": "ogv"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.ogv"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.ogv"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.ogv"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.mp3",
+            "extension": {
+                "value": "mp3"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.mp3"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mp3"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.mp3"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.m4a",
+            "extension": {
+                "value": "m4a"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.m4a"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.m4a"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.m4a"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.aac",
+            "extension": {
+                "value": "aac"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.aac"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.aac"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.aac"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.wav",
+            "extension": {
+                "value": "wav"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.wav"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.wav"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.wav"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.oga",
+            "extension": {
+                "value": "oga"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.oga"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.oga"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.oga"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.ogg",
+            "extension": {
+                "value": "ogg"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.ogg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.ogg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.ogg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.opus",
+            "extension": {
+                "value": "opus"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.opus"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.opus"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.opus"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.flac",
+            "extension": {
+                "value": "flac"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.flac"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.flac"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.flac"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/media.weba",
+            "extension": {
+                "value": "weba"
+            },
+            "filename": {
+                "value": "media"
+            },
+            "basename": {
+                "value": "media.weba"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.weba"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/media.weba"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.svg",
+            "extension": {
+                "value": "svg"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.svg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.svg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.svg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.html",
+            "extension": {
+                "value": "html"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.html"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.html"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.html"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.htm",
+            "extension": {
+                "value": "htm"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.htm"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.htm"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.htm"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.js",
+            "extension": {
+                "value": "js"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.js"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.js"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.js"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.bin",
+            "extension": {
+                "value": "bin"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.bin"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.bin"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.bin"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.xlsx",
+            "extension": {
+                "value": "xlsx"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.xlsx"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.xlsx"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.xlsx"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.docx"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.exe",
+            "extension": {
+                "value": "exe"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.exe"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.exe"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.exe"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "sans-extension"
+            },
+            "basename": {
+                "value": "sans-extension"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "PNG"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.PNG"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.Pdf",
+            "extension": {
+                "value": "Pdf"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.Pdf"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.Pdf"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.Pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.MP4",
+            "extension": {
+                "value": "MP4"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.MP4"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.MP4"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.MP4"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "filename": {
+                "value": "thumb"
+            },
+            "basename": {
+                "value": "thumb.webp"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "apercu"
+            },
+            "basename": {
+                "value": "apercu.pdf"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "0123456789abcdef0123456789abcdef"
+            },
+            "basename": {
+                "value": "0123456789abcdef0123456789abcdef.png"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef.png"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef.png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef.jpg",
+            "extension": {
+                "value": "jpg"
+            },
+            "filename": {
+                "value": "0123456789abcdef0123456789abcdef"
+            },
+            "basename": {
+                "value": "0123456789abcdef0123456789abcdef.jpg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef.jpg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef.jpg"
+            }
+        },
+        {
+            "input": "0000/00/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "filename": {
+                "value": "0123456789abcdef0123456789abcdef"
+            },
+            "basename": {
+                "value": "0123456789abcdef0123456789abcdef.png"
+            },
+            "trim": {
+                "value": "0000/00/0123456789abcdef0123456789abcdef.png"
+            },
+            "mbSubstr255": {
+                "value": "0000/00/0123456789abcdef0123456789abcdef.png"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/archive.tar.gz",
+            "extension": {
+                "value": "gz"
+            },
+            "filename": {
+                "value": "archive.tar"
+            },
+            "basename": {
+                "value": "archive.tar.gz"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/archive.tar.gz"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/archive.tar.gz"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.pdf.exe",
+            "extension": {
+                "value": "exe"
+            },
+            "filename": {
+                "value": "x.pdf"
+            },
+            "basename": {
+                "value": "x.pdf.exe"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.pdf.exe"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.pdf.exe"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x."
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x."
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x."
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "filename": {
+                "value": "Rapport-final"
+            },
+            "basename": {
+                "value": "Rapport-final.pdf"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.jpeg",
+            "extension": {
+                "value": "jpeg"
+            },
+            "filename": {
+                "value": "x"
+            },
+            "basename": {
+                "value": "x.jpeg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.jpeg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.jpeg"
+            }
+        },
+        {
+            "input": "2026/11/0123456789abcdef0123456789abcdef/x.webp.svg",
+            "extension": {
+                "value": "svg"
+            },
+            "filename": {
+                "value": "x.webp"
+            },
+            "basename": {
+                "value": "x.webp.svg"
+            },
+            "trim": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.webp.svg"
+            },
+            "mbSubstr255": {
+                "value": "2026/11/0123456789abcdef0123456789abcdef/x.webp.svg"
+            }
+        }
+    ]
+}

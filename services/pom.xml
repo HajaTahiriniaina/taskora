@@ -128,6 +128,9 @@
     <compat.board.t1>api</compat.board.t1>
     <!-- U14 : écoute interne de nginx (adresse fixe du claim), publiée par docker-compose.board-dev.yml -->
     <compat.claim.url>http://localhost:8088</compat.claim.url>
+    <!-- attachment-service (phase 4, A-ATT-7) : port de développement 8084 ; pilote de SC-ATTACH-025 (s3 ou local) -->
+    <compat.attachment.url>http://localhost:8084</compat.attachment.url>
+    <compat.storage.driver>s3</compat.storage.driver>
   </properties>
 
   <dependencyManagement>
@@ -240,6 +243,8 @@
               <compat.board.url>${compat.board.url}</compat.board.url>
               <compat.board.t1>${compat.board.t1}</compat.board.t1>
               <compat.claim.url>${compat.claim.url}</compat.claim.url>
+              <compat.attachment.url>${compat.attachment.url}</compat.attachment.url>
+              <compat.storage.driver>${compat.storage.driver}</compat.storage.driver>
             </systemPropertyVariables>
           </configuration>
         </plugin>
@@ -260,6 +265,8 @@
               <compat.board.url>${compat.board.url}</compat.board.url>
               <compat.board.t1>${compat.board.t1}</compat.board.t1>
               <compat.claim.url>${compat.claim.url}</compat.claim.url>
+              <compat.attachment.url>${compat.attachment.url}</compat.attachment.url>
+              <compat.storage.driver>${compat.storage.driver}</compat.storage.driver>
             </systemPropertyVariables>
           </configuration>
           <executions>
@@ -480,6 +487,17 @@
   </build>
 
   <profiles>
+    <!--
+      attachment-service (A-ATT-8) : module déclaré par un profil activé par la présence de son pom.xml.
+      Les contextes de construction des images de board et d'identity ne copient pas ce fichier : le profil y
+      reste inactif et leur réacteur est inchangé.
+    -->
+    <profile>
+      <id>attachment-module</id>
+      <activation><file><exists>${basedir}/attachment-service/pom.xml</exists></file></activation>
+      <modules><module>attachment-service</module></modules>
+    </profile>
+
     <!-- Contrôles de qualité (BackReviewer) : Spotless, Checkstyle Google, Nullness Checker sur src/main -->
     <profile>
       <id>quality</id>

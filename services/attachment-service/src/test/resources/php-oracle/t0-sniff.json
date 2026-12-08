@@ -1,0 +1,373 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O4 finfo(FILEINFO_MIME_TYPE)->file, @getimagesize, mime_content_type"
+    },
+    "results": [
+        {
+            "file": "aleatoire.bin",
+            "description": "binaire pseudo-aléatoire (graine 20261208)",
+            "sha256": "d388466443b435107700c173178841e54590a80ec3cee418d4c94aa50da60194",
+            "bytes": 4096,
+            "finfo": "application/octet-stream",
+            "getimagesize": false,
+            "mimeContentType": "application/octet-stream"
+        },
+        {
+            "file": "archive.zip",
+            "description": "ZIP (ZipArchive)",
+            "sha256": "84dacf44235169df6a89734878090633dc467900c5b3650e3dd0049e68169c5d",
+            "bytes": 130,
+            "finfo": "application/zip",
+            "getimagesize": false,
+            "mimeContentType": "application/zip"
+        },
+        {
+            "file": "audio.mp3",
+            "description": "MP3 (ID3v2.3 vide + 3 trames MPEG-1 Layer III)",
+            "sha256": "f1927c9ad88428637620171a1f03fe31494742bcf208a4c74bc5f44f0b80e310",
+            "bytes": 1261,
+            "finfo": "audio/mpeg",
+            "getimagesize": false,
+            "mimeContentType": "audio/mpeg"
+        },
+        {
+            "file": "classeur.xlsx",
+            "description": "XLSX minimal (ZipArchive)",
+            "sha256": "23705d1b0db82e9548153a9e97e59a5671e4b0aa4fcba75825e7e3d2af1da464",
+            "bytes": 849,
+            "finfo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "getimagesize": false,
+            "mimeContentType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        },
+        {
+            "file": "document.docx",
+            "description": "DOCX minimal (ZipArchive)",
+            "sha256": "5af4088ed0c119151aa962e0a986c1a9a3a347a405053f203d94bc75514eac11",
+            "bytes": 876,
+            "finfo": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "getimagesize": false,
+            "mimeContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        },
+        {
+            "file": "donnees.csv",
+            "description": "CSV",
+            "sha256": "fe72cee9cd8436ebb3a0ee2a75a6807d23dd09757ab0d5ef1adfe8ec16be6aed",
+            "bytes": 54,
+            "finfo": "text/plain",
+            "getimagesize": false,
+            "mimeContentType": "text/plain"
+        },
+        {
+            "file": "donnees.json",
+            "description": "JSON",
+            "sha256": "c86bf256274a95a7cf6ea06162b0f49a79e18209638247638ea99bf744e7da02",
+            "bytes": 39,
+            "finfo": "application/json",
+            "getimagesize": false,
+            "mimeContentType": "application/json"
+        },
+        {
+            "file": "gif-renomme.webp",
+            "description": "GIF renommé .webp",
+            "sha256": "0eafecd911954dda63e032d28cebe4a5492a8a939ee80d16a17541454cef2b07",
+            "bytes": 35,
+            "finfo": "image/gif",
+            "getimagesize": [
+                2,
+                2,
+                1
+            ],
+            "mimeContentType": "image/gif"
+        },
+        {
+            "file": "gif87a.gif",
+            "description": "GIF87a 5 × 7 (octets écrits à la main)",
+            "sha256": "38233486e677ca681b9fca34e1fcb750c15a72fcd6a2f9f6bc265362671626e7",
+            "bytes": 35,
+            "finfo": "image/gif",
+            "getimagesize": [
+                5,
+                7,
+                1
+            ],
+            "mimeContentType": "image/gif"
+        },
+        {
+            "file": "gif89a.gif",
+            "description": "GIF89a 9 × 3 (octets écrits à la main)",
+            "sha256": "a7ec4cda6989fc1be8fe60cd8974e0a769dcc7df18a0acbe60b0ee9b576f0bd9",
+            "bytes": 35,
+            "finfo": "image/gif",
+            "getimagesize": [
+                9,
+                3,
+                1
+            ],
+            "mimeContentType": "image/gif"
+        },
+        {
+            "file": "html-renomme.pdf",
+            "description": "HTML renommé .pdf",
+            "sha256": "085efe1220f8b1e4bf12cd0633c7cdbbe096985efbb13b1e1a65465c6649db13",
+            "bytes": 97,
+            "finfo": "text/html",
+            "getimagesize": false,
+            "mimeContentType": "text/html"
+        },
+        {
+            "file": "image-sans-decl.svg",
+            "description": "SVG sans déclaration XML",
+            "sha256": "ade38c8ba07ffcc0c23ae204abdb1ee3d6aecc2211e7bdeb1c95754eb8795961",
+            "bytes": 100,
+            "finfo": "image/svg+xml",
+            "getimagesize": false,
+            "mimeContentType": "image/svg+xml"
+        },
+        {
+            "file": "image.svg",
+            "description": "SVG avec déclaration XML",
+            "sha256": "0bd61383dc6e5234906f67f4c5a2b26db20e6b487fbbf9616c0190c3df9bca28",
+            "bytes": 134,
+            "finfo": "image/svg+xml",
+            "getimagesize": false,
+            "mimeContentType": "image/svg+xml"
+        },
+        {
+            "file": "jpeg-exif.jpg",
+            "description": "JPEG avec APP1 Exif (orientation 6) puis APP1 de 60 Kio avant SOF0",
+            "sha256": "5cc503ac0c080ff6e640e4cb29fcfd368100d5674075478b7336ee290a7e0285",
+            "bytes": 62226,
+            "finfo": "image/jpeg",
+            "getimagesize": [
+                8,
+                6,
+                2
+            ],
+            "mimeContentType": "image/jpeg"
+        },
+        {
+            "file": "jpeg-renomme.png",
+            "description": "JPEG renommé .png",
+            "sha256": "af64d33382b881166131711c67220e8d498409215d1006af36a5a2abbee272f3",
+            "bytes": 746,
+            "finfo": "image/jpeg",
+            "getimagesize": [
+                8,
+                6,
+                2
+            ],
+            "mimeContentType": "image/jpeg"
+        },
+        {
+            "file": "jpeg-sans-exif.jpg",
+            "description": "JPEG 8 × 6 (GD), sans Exif",
+            "sha256": "af64d33382b881166131711c67220e8d498409215d1006af36a5a2abbee272f3",
+            "bytes": 746,
+            "finfo": "image/jpeg",
+            "getimagesize": [
+                8,
+                6,
+                2
+            ],
+            "mimeContentType": "image/jpeg"
+        },
+        {
+            "file": "message.eml",
+            "description": "courriel (EML)",
+            "sha256": "b576ee0385444eea9109ac9dfb63a18d5f81749d14c98f299af78f60f87b101d",
+            "bytes": 230,
+            "finfo": "message/rfc822",
+            "getimagesize": false,
+            "mimeContentType": "message/rfc822"
+        },
+        {
+            "file": "page.html",
+            "description": "HTML",
+            "sha256": "085efe1220f8b1e4bf12cd0633c7cdbbe096985efbb13b1e1a65465c6649db13",
+            "bytes": 97,
+            "finfo": "text/html",
+            "getimagesize": false,
+            "mimeContentType": "text/html"
+        },
+        {
+            "file": "pdf-bom.pdf",
+            "description": "PDF précédé d'un BOM UTF-8",
+            "sha256": "52396bdff5d0277daed380bf570b7909e239372a1c9ce907b1508091320ba59e",
+            "bytes": 196,
+            "finfo": "application/pdf",
+            "getimagesize": false,
+            "mimeContentType": "application/pdf"
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "description": "PDF minimal",
+            "sha256": "794abaa4f6f06fc519895c22944a0ab43ad02b4fb32bdefa1952ce81613cb47b",
+            "bytes": 193,
+            "finfo": "application/pdf",
+            "getimagesize": false,
+            "mimeContentType": "application/pdf"
+        },
+        {
+            "file": "pdf-renomme.jpg",
+            "description": "PDF renommé .jpg",
+            "sha256": "794abaa4f6f06fc519895c22944a0ab43ad02b4fb32bdefa1952ce81613cb47b",
+            "bytes": 193,
+            "finfo": "application/pdf",
+            "getimagesize": false,
+            "mimeContentType": "application/pdf"
+        },
+        {
+            "file": "png-geant.png",
+            "description": "PNG 10 000 × 7 000 déclaré dans IHDR, sans IDAT",
+            "sha256": "a19ec059691ab46c801e2c5d5b01615d719e761db076f08cb540b745bae5ea4e",
+            "bytes": 45,
+            "finfo": "image/png",
+            "getimagesize": [
+                10000,
+                7000,
+                3
+            ],
+            "mimeContentType": "image/png"
+        },
+        {
+            "file": "png-tronque-apres-ihdr.png",
+            "description": "PNG coupé après IHDR (en-tête complet)",
+            "sha256": "3f315809182f1edbaa9b140a22969c0c22e0adbc92d4771fe1fffab1962e5f72",
+            "bytes": 33,
+            "finfo": "image/png",
+            "getimagesize": [
+                33,
+                17,
+                3
+            ],
+            "mimeContentType": "image/png"
+        },
+        {
+            "file": "png-tronque-dans-ihdr.png",
+            "description": "PNG coupé au milieu de IHDR",
+            "sha256": "30188ad79779aa1ccbd6d9c05106cbc6a42919a5b8c54e28d70eb7ca23388a6a",
+            "bytes": 18,
+            "finfo": "image/png",
+            "getimagesize": false,
+            "mimeContentType": "image/png"
+        },
+        {
+            "file": "png.png",
+            "description": "PNG 4 × 3 (GD)",
+            "sha256": "9fdd18f8f75b8fb4961257b5e568aa9588ef73c4997ace08f1058be17762e4db",
+            "bytes": 104,
+            "finfo": "image/png",
+            "getimagesize": [
+                4,
+                3,
+                3
+            ],
+            "mimeContentType": "image/png"
+        },
+        {
+            "file": "texte-utf8.txt",
+            "description": "texte UTF-8",
+            "sha256": "3e41f1dc932d33276baa9b33f04f719557b52a9d5bc365870fdc09b9e7045c67",
+            "bytes": 72,
+            "finfo": "text/plain",
+            "getimagesize": false,
+            "mimeContentType": "text/plain"
+        },
+        {
+            "file": "texte.odt",
+            "description": "ODT minimal (ZipArchive, mimetype non compressé en tête)",
+            "sha256": "8d16b0983f7ef442ff36d34160c19d2672a0bd82182a21e6a9112925fe96f2c2",
+            "bytes": 652,
+            "finfo": "application/vnd.oasis.opendocument.text",
+            "getimagesize": false,
+            "mimeContentType": "application/vnd.oasis.opendocument.text"
+        },
+        {
+            "file": "vide.bin",
+            "description": "fichier vide",
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "bytes": 0,
+            "finfo": "application/x-empty",
+            "getimagesize": false,
+            "mimeContentType": "application/x-empty"
+        },
+        {
+            "file": "video.mp4",
+            "description": "MP4 (boîte ftyp isom)",
+            "sha256": "b2a4bb5242a6eaf2e939f2cf06dd7aa193c4dddc9eb1d7525eb963e4c5f3589a",
+            "bytes": 60,
+            "finfo": "video/mp4",
+            "getimagesize": false,
+            "mimeContentType": "video/mp4"
+        },
+        {
+            "file": "webp-vp8.webp",
+            "description": "WebP avec perte VP8 16 × 12 (GD)",
+            "sha256": "05eef1c75d496d99e48f06ad668365634cd4fe398b34178fcbe7262ddf294635",
+            "bytes": 162,
+            "finfo": "image/webp",
+            "getimagesize": [
+                16,
+                12,
+                18
+            ],
+            "mimeContentType": "image/webp"
+        },
+        {
+            "file": "webp-vp8l.webp",
+            "description": "WebP sans perte VP8L 10 × 6 (GD)",
+            "sha256": "1443e49767b8def072bf62ce07ba2f590792b0a8d5fbc1c8149f09cb1438bdaf",
+            "bytes": 50,
+            "finfo": "image/webp",
+            "getimagesize": [
+                10,
+                6,
+                18
+            ],
+            "mimeContentType": "image/webp"
+        },
+        {
+            "file": "webp-vp8x.webp",
+            "description": "WebP étendu VP8X 300 × 200 (octets écrits à la main) + VP8",
+            "sha256": "2e578239e4ee115ccf68a9304cab57dd0075adde60ec734734498ab45d916422",
+            "bytes": 180,
+            "finfo": "image/webp",
+            "getimagesize": [
+                300,
+                200,
+                18
+            ],
+            "mimeContentType": "image/webp"
+        }
+    ]
+}

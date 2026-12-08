@@ -1,0 +1,452 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "extracted": "match ($key) {\n            $a->getStorageKey() => $a->getName(),\n            $a->getPreviewKey() => pathinfo($a->getName(), PATHINFO_FILENAME).'.pdf',\n            default => pathinfo($a->getName(), PATHINFO_FILENAME).'.webp',\n        }",
+        "function": "O11 AttachmentRepository::downloadName (match extrait), basename($key) sans ligne (UploadController::show)"
+    },
+    "results": [
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000000d0/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e0/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f0/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d0/original.bin",
+            "value": "archive.tar.gz"
+        },
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000000d0/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e0/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f0/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D0/ORIGINAL.BIN",
+            "value": "archive.tar.webp"
+        },
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000000d0/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e0/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f0/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e0/thumb.webp",
+            "value": "archive.tar.webp"
+        },
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000000d0/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e0/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f0/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f0/apercu.pdf",
+            "value": "archive.tar.pdf"
+        },
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000001d0/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d0/original.bin",
+            "value": "archive.tar.gz"
+        },
+        {
+            "row": {
+                "name": "archive.tar.gz",
+                "storageKey": "2026/11/000000000000000000000000000001d0/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D0/ORIGINAL.BIN",
+            "value": "archive.tar.webp"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000000d1/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e1/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f1/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d1/original.bin",
+            "value": ".htaccess"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000000d1/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e1/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f1/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D1/ORIGINAL.BIN",
+            "value": ".webp"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000000d1/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e1/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f1/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e1/thumb.webp",
+            "value": ".webp"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000000d1/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e1/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f1/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f1/apercu.pdf",
+            "value": ".pdf"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000001d1/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d1/original.bin",
+            "value": ".htaccess"
+        },
+        {
+            "row": {
+                "name": ".htaccess",
+                "storageKey": "2026/11/000000000000000000000000000001d1/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D1/ORIGINAL.BIN",
+            "value": ".webp"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000000d2/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e2/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f2/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d2/original.bin",
+            "value": "Rapport"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000000d2/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e2/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f2/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D2/ORIGINAL.BIN",
+            "value": "Rapport.webp"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000000d2/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e2/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f2/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e2/thumb.webp",
+            "value": "Rapport.webp"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000000d2/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e2/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f2/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f2/apercu.pdf",
+            "value": "Rapport.pdf"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000001d2/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d2/original.bin",
+            "value": "Rapport"
+        },
+        {
+            "row": {
+                "name": "Rapport",
+                "storageKey": "2026/11/000000000000000000000000000001d2/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D2/ORIGINAL.BIN",
+            "value": "Rapport.webp"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000000d3/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e3/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f3/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d3/original.bin",
+            "value": "Échéancier été.xlsx"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000000d3/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e3/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f3/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D3/ORIGINAL.BIN",
+            "value": "Échéancier été.webp"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000000d3/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e3/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f3/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e3/thumb.webp",
+            "value": "Échéancier été.webp"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000000d3/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e3/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f3/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f3/apercu.pdf",
+            "value": "Échéancier été.pdf"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000001d3/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d3/original.bin",
+            "value": "Échéancier été.xlsx"
+        },
+        {
+            "row": {
+                "name": "Échéancier été.xlsx",
+                "storageKey": "2026/11/000000000000000000000000000001d3/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D3/ORIGINAL.BIN",
+            "value": "Échéancier été.webp"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000000d4/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e4/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f4/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d4/original.bin",
+            "value": "0"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000000d4/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e4/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f4/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D4/ORIGINAL.BIN",
+            "value": "0.webp"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000000d4/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e4/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f4/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e4/thumb.webp",
+            "value": "0.webp"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000000d4/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e4/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f4/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f4/apercu.pdf",
+            "value": "0.pdf"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000001d4/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d4/original.bin",
+            "value": "0"
+        },
+        {
+            "row": {
+                "name": "0",
+                "storageKey": "2026/11/000000000000000000000000000001d4/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D4/ORIGINAL.BIN",
+            "value": "0.webp"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000000d5/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e5/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f5/apercu.pdf"
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000000d5/original.bin",
+            "value": "x.0"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000000d5/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e5/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f5/apercu.pdf"
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000000D5/ORIGINAL.BIN",
+            "value": "x.webp"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000000d5/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e5/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f5/apercu.pdf"
+            },
+            "kind": "miniature",
+            "key": "2026/11/000000000000000000000000000000e5/thumb.webp",
+            "value": "x.webp"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000000d5/original.bin",
+                "thumbKey": "2026/11/000000000000000000000000000000e5/thumb.webp",
+                "previewKey": "2026/11/000000000000000000000000000000f5/apercu.pdf"
+            },
+            "kind": "apercu",
+            "key": "2026/11/000000000000000000000000000000f5/apercu.pdf",
+            "value": "x.pdf"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000001d5/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "original",
+            "key": "2026/11/000000000000000000000000000001d5/original.bin",
+            "value": "x.0"
+        },
+        {
+            "row": {
+                "name": "x.0",
+                "storageKey": "2026/11/000000000000000000000000000001d5/original.bin",
+                "thumbKey": null,
+                "previewKey": null
+            },
+            "kind": "casse",
+            "key": "2026/11/000000000000000000000000000001D5/ORIGINAL.BIN",
+            "value": "x.webp"
+        },
+        {
+            "row": null,
+            "kind": "aucune-ligne",
+            "key": "2026/11/0123456789abcdef0123456789abcdef/inconnu.pdf",
+            "value": "inconnu.pdf"
+        },
+        {
+            "row": null,
+            "kind": "aucune-ligne",
+            "key": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "value": "0123456789abcdef0123456789abcdef.png"
+        },
+        {
+            "row": null,
+            "kind": "aucune-ligne",
+            "key": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+            "value": "Rapport-final.pdf"
+        }
+    ]
+}
