@@ -37,6 +37,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -208,30 +209,76 @@ class StorageInteropCompatTest {
     String month = key.substring(0, 7);
     String containerDir = System.getProperty("compat.local.container.dir", "/srv/uploads");
     String project = System.getProperty("compat.compose.project", "taskora-att-t0-compat");
-    for (String user : List.of("10003", "www-data")) {
-      String probe = containerDir + "/" + month + "/.sonde-" + user;
-      Process p =
-          new ProcessBuilder(
-                  "docker",
-                  "compose",
-                  "-p",
-                  project,
-                  "exec",
-                  "-T",
-                  "-u",
-                  user,
-                  "api",
-                  "sh",
-                  "-c",
-                  "touch '" + probe + "' && rm '" + probe + "'")
-              .redirectErrorStream(true)
-              .start();
-      assertThat(p.waitFor(Duration.ofMinutes(1))).isTrue();
-      assertThat(p.exitValue())
-          .as(
-              "%s inscriptible par %s : %s",
-              month, user, new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8))
+    // Utilisateur effectif d'api, lu dynamiquement : backend/Dockerfile ne déclare aucun USER et
+    // backend/docker/entrypoint.sh finit par « exec docker-php-entrypoint » sans changer
+    // d'utilisateur ; FrankenPHP/Symfony écrit donc avec l'uid du processus (root aujourd'hui,
+    // mesure M11), jamais en www-data. Le lire ici évite de figer une hypothèse fausse.
+    Exec id = exec(project, null, "id -u");
+    assertThat(id.exit()).as("id -u dans api : %s", id.output()).isZero();
+    String apiUser = id.output().strip();
+    assertThat(apiUser).as("uid effectif d'api").matches("\\d+");
+    String attachmentUser = "10003";
+    String monthDir = containerDir + "/" + month;
+
+    // Sens 1 : le dossier AAAA/MM créé par api (téléversement Symfony) est inscriptible par
+    // l'uid d'attachment-service, et toujours par api lui-même.
+    for (String user : List.of(attachmentUser, apiUser)) {
+      String probe = monthDir + "/.sonde-" + user;
+      Exec touched = exec(project, user, "touch '" + probe + "' && rm '" + probe + "'");
+      assertThat(touched.exit())
+          .as("%s (créé par api) inscriptible par l'uid %s : %s", month, user, touched.output())
           .isZero();
     }
+
+    // Sens 2 : un sous-dossier créé par l'uid d'attachment-service est inscriptible par
+    // l'utilisateur effectif d'api (création de fichier et de sous-dossier).
+    String probeDir = monthDir + "/.sonde-dossier-" + attachmentUser;
+    try {
+      Exec created = exec(project, attachmentUser, "mkdir '" + probeDir + "'");
+      assertThat(created.exit())
+          .as("sous-dossier sonde créé par l'uid %s : %s", attachmentUser, created.output())
+          .isZero();
+      Exec written =
+          exec(
+              project,
+              apiUser,
+              "touch '"
+                  + probeDir
+                  + "/.sonde-"
+                  + apiUser
+                  + "' && mkdir '"
+                  + probeDir
+                  + "/sous-"
+                  + apiUser
+                  + "'");
+      assertThat(written.exit())
+          .as(
+              "sous-dossier créé par l'uid %s inscriptible par l'uid %s d'api : %s",
+              attachmentUser, apiUser, written.output())
+          .isZero();
+    } finally {
+      // Nettoyage : les sondes ne doivent pas rester dans le volume partagé.
+      exec(project, apiUser, "rm -rf '" + probeDir + "'");
+      exec(project, attachmentUser, "rm -rf '" + probeDir + "'");
+    }
+    Exec gone = exec(project, apiUser, "test ! -e '" + probeDir + "'");
+    assertThat(gone.exit()).as("sonde %s supprimée : %s", probeDir, gone.output()).isZero();
+  }
+
+  private record Exec(int exit, String output) {}
+
+  /** Exécute {@code script} dans le service api ; {@code user} nul : utilisateur par défaut. */
+  private static Exec exec(String project, String user, String script)
+      throws IOException, InterruptedException {
+    List<String> command = new ArrayList<>(List.of("docker", "compose", "-p", project));
+    command.addAll(List.of("exec", "-T"));
+    if (user != null) {
+      command.addAll(List.of("-u", user));
+    }
+    command.addAll(List.of("api", "sh", "-c", script));
+    Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+    String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    assertThat(p.waitFor(Duration.ofMinutes(1))).as("docker compose exec %s", script).isTrue();
+    return new Exec(p.exitValue(), output);
   }
 }
