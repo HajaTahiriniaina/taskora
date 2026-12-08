@@ -120,3 +120,83 @@ Dans les nouveaux fichiers, le seul délai est `expect.poll(…, { timeout: 10_0
 
 ## 8. Remarque de contexte
 Pendant cette revue, la copie de travail contient une modification non commitée qui ne relève pas de cette revue : `services/board-service/src/main/java/com/taskora/board/domain/model/PhpHtmlText.java`. Elle n'a été ni lue ni incluse dans le commit de ce rapport.
+
+## Boucle 2 — commit `54fa400` (FrontTesteur, autorisé par Paul)
+
+Relecteur : FrontReviewer, 08/12/2026. Branche `feat/board-t4` (HEAD `da95406`, non poussée).
+Objet : `notificationsAfterSentinel` remplacé par `expectNotificationsExactly` (`frontend/e2e/support/cards.ts:600-655`). L'ancien helper reposait sur une hypothèse FIFO de l'outbox, qui est fausse. Le nouveau est appliqué à `board-comments.spec.ts`, `board-cards.spec.ts` et `board-card-fields.spec.ts`. Contexte : échec CI C4 (run 48059392034) de SC-COMMENT-001 et SC-COMMENT-003. La cause côté Symfony est corrigée à part (`da95406`).
+
+### B2.1 Verdict
+
+**ACCEPTÉ.** Aucun point bloquant, aucun point majeur, deux points mineurs.
+
+### B2.2 Résultats des outils (Node v24.23.0, depuis `frontend/`)
+
+| Contrôle | Commande | Résultat |
+|---|---|---|
+| Lint | `npm run lint -- --max-warnings=761` | **vert** : 0 erreur, 759 avertissements, inchangé depuis la boucle 1 |
+| Formatage | `npx prettier --check .` | **vert** |
+| Types (e2e) | `npx tsc -p e2e` | **vert** |
+| Listage Playwright | `npx playwright test --grep @board --project=chromium --list`, variables du §11.3 (C1, C4, C3, C2, C0) | **73 tests dans 18 fichiers dans chaque configuration**. Listes identiques une fois `[Cx]` retiré. SC-COMMENT-001, SC-COMMENT-003, SC-CARD-006, SC-CARD-009 et SC-CARD-013 sont présents partout. |
+| e2e exécutés | — | Non joués ici (aucun Docker). Le verdict viendra du job CI. |
+
+### B2.3 Comparaison avec `16c6010` / `aefd378` (`git diff aefd378 54fa400 -- frontend/e2e`)
+
+`54fa400` est le seul commit qui touche `frontend/e2e` entre `aefd378` et HEAD. `git diff 54fa400 HEAD -- frontend` est vide.
+
+| Site | Avant | Après | Jugement |
+|---|---|---|---|
+| SC-COMMENT-001 (Bob, Carla, Alice) | messages `card_comment` triés `toEqual` après la témoin | même ensemble exact, attendu en présence (poll) puis relu après la témoin | équivalent ; Alice n'est toujours jamais notifiée pour elle-même |
+| SC-COMMENT-003 Dan | ensemble trié de 2 messages | identique | équivalent |
+| SC-COMMENT-003 Bob | `toEqual([])` | ensemble attendu `[]` | équivalent ; Eve (`apiAllNotifications` → `[]`) inchangée |
+| SC-CARD-006 | `not.toContain('card_moved')` | `card_moved` attendu `[]` | équivalent |
+| SC-CARD-009 Bob | `card_assigned` `toEqual([assigned])` (type et message) | `[assigned.message]` filtré sur le type | équivalent |
+| SC-CARD-009 Alice | `card_assigned` `toEqual([])` | `[]` | équivalent |
+| SC-CARD-013 après retrait | `toEqual([dueNotice])` | `[dueNotice.message]` × 1 | équivalent |
+| SC-CARD-013 même date ×2 | `toHaveLength(expected.notices)` | `expected.notices` messages **identiques** | **renforcé** : le nombre devient un multi-ensemble de messages exacts |
+
+Points vérifiés :
+
+- **Ensemble exact avec multiplicités.** Les messages sont triés et comparés par `toEqual`. Une notification manquante, en trop ou en double fait échouer l'assertion, aussi bien pendant la présence (l. 632-637) qu'après la témoin (l. 654).
+- **Absence prouvée après la témoin.** Avec un attendu vide, le poll de présence passe tout de suite. La preuve d'absence repose alors entièrement sur la relecture après la témoin, comme avant.
+- **Aucun attendu retiré.** Tous les attendus précédents sont présents, et aucun n'est relâché.
+- **Délais.** Seuls deux délais apparaissent : `timeout: 30_000` pour le poll de présence (nouveau) et pour la témoin (déjà présent). Aucun dépasse 30 s, et il n'y a ni `waitForTimeout` ni `setTimeout`.
+- **Pas de `skip`/`only`/`fixme`/`xit`.** Aucun n'a été ajouté. Il ne reste aucune référence à `notificationsAfterSentinel` ni à l'hypothèse FIFO.
+- **Filtre des témoins.** Le filtre `« Témoin outbox ` ne peut exclure qu'une carte témoin : aucune carte des scénarios ne porte ce préfixe. L'attente de la témoin cherche `« ${title} »`. Ce format est celui de `NotificationTexts.cardAssigned` (board-service) et celui de Symfony (`vous a assigné la carte « … »`).
+
+**La limite reconnue est-elle plus faible que l'ancien comportement ? Non.**
+- **Ce qui ne change pas.** Une notification en trop livrée après la témoin échappe aux deux versions. L'ancienne la manquait aussi, et prétendait à tort l'exclure grâce à l'ordre FIFO. Le nouveau commentaire décrit honnêtement ce que la témoin prouve : un délai d'un aller-retour par l'outbox, pas un ordre.
+- **Ce qui change.** Une notification attendue mais livrée après la témoin (cas C4) faisait échouer l'ancien test à tort. Elle est maintenant acceptée dans la fenêtre de 30 s, et sa présence reste obligatoire.
+- **Le cas d'un rejeu.** Un rejeu du même événement après un 5xx ne peut pas créer de doublon : `POST /internal/notifications` est idempotent par `eventId` (`backend/src/Controller/InternalNotificationController.php:30-31`, `internal_event_receipt`). La limite ne concerne donc qu'un événement distinct produit à tort et livré tardivement. Ce risque est le même qu'avant.
+
+### B2.4 `card_due` : « 2 côté board, 3 côté Symfony »
+
+La séquence du test : échéance fixée par la fiche, retrait, puis deux PATCH successifs avec la même date. Bob est assigné et Alice est l'actrice.
+
+- **Symfony** (`backend/src/Controller/CardController.php:73-77`) : il notifie `card_due` dès que `dueDate` est non nul, sans comparer avec la valeur précédente. Le retrait ne notifie pas. Total : 1 + 0 + 1 + 1 = **3**. `Notifier::notify` exclut l'actrice et dédoublonne les destinataires. Le message utilise `format('d/m/Y')` sur l'instant `2026-12-01T16:00Z` et donne `01/12/2026` : les trois messages sont identiques à `dueNotice.message`.
+- **board-service** (`UpdateCardService.notifyDue`, l. 279-310) : il ne notifie que si l'échéance après le PATCH est non nulle **et** différente, à la seconde près, de la précédente (E32), et jamais pour un retrait. Le premier PATCH suit le retrait (avant = null) et notifie. Le second ne notifie pas. Total : 1 + 0 + 1 + 0 = **2**. Le texte `NotificationTexts.cardDue` est formaté en UTC : il donne aussi `01/12/2026`.
+
+Les deux attendus sont **exacts**. Passer d'un décompte à un multi-ensemble de messages identiques renforce l'assertion : un `card_due` dont la date ou la carte serait fausse est désormais détecté.
+
+### B2.5 Points bloquants
+
+Aucun.
+
+### B2.6 Points majeurs
+
+Aucun.
+
+### B2.7 Points mineurs
+
+1. **`frontend/e2e/support/cards.ts:654` : fenêtre d'absence non bornée explicitement.** Après la témoin, la relecture ne couvre que le temps d'un aller-retour de l'outbox. Ce temps peut être plus court que le délai de rejeu de 5 s après un 5xx. Une notification en trop, produite par un événement distinct puis rejouée, passerait donc inaperçue. C'est une limite déjà présente avant ce commit, et elle est documentée dans le JSDoc. Aucune action n'est exigée en T4. Si on veut la fermer un jour, il faudra une garantie côté serveur, par exemple un état « outbox vide » exposé aux tests, et non une attente fixe.
+2. **Cartes témoins.** Chaque appel crée une carte « Témoin outbox … » dans la liste de témoins (`lists[0]` pour les commentaires). Les assertions de positions de SC-CARD-006 sont faites avant la création de la témoin, donc le test n'est pas touché. Les futurs scénarios qui compteraient les cartes de la liste après un appel au helper devront en tenir compte. Ajouter une phrase dans le JSDoc suffirait.
+
+### B2.8 Intégrité des tests
+
+| Contrôle | Résultat |
+|---|---|
+| Commits e2e depuis `aefd378` | `54fa400` uniquement, autorisé par Paul |
+| `git diff 54fa400 HEAD -- frontend` | **vide** |
+| `xit`, `fit`, `.skip(`, `.only(`, `.fixme(`, `waitForTimeout` ajoutés | aucun |
+| Délais ajoutés | un seul, `expect.poll` de présence à 30 s. Aucun délai existant relevé. |
+| Attendus | aucun retiré ; SC-CARD-013 renforcé |
