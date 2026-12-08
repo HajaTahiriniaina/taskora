@@ -60,9 +60,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 public class AddCommentService implements AddCommentUseCase {
   private static final System.Logger LOG = System.getLogger(AddCommentService.class.getName());
 
-  /** B-ADR-16 point 4 : course sur {@code storage_key} (1062) et carte supprimée (1452). */
-  private static final Set<ExtraRetry> RETRY =
-      Set.of(ExtraRetry.ATTACHMENT_STORAGE_KEY_DUPLICATE, ExtraRetry.FOREIGN_KEY);
+  /**
+   * B-ADR-16 point 4 : course sur {@code storage_key} (1062). Aucune 1452 n'est rejouée : la carte
+   * est verrouillée {@code FOR UPDATE} avant toute insertion (disparue : 404 sans 1452), un auteur
+   * supprimé ne réapparaît pas au rejeu et {@code attachment.comment_id} vise le commentaire inséré
+   * dans la même transaction ; {@code JdbcUnitOfWork} ne reprend d'ailleurs 1452 que sur {@code
+   * card_label.label_id} et {@code custom_field_value.field_id}.
+   */
+  private static final Set<ExtraRetry> RETRY = Set.of(ExtraRetry.ATTACHMENT_STORAGE_KEY_DUPLICATE);
 
   private static final String CONTENT = "content";
 
