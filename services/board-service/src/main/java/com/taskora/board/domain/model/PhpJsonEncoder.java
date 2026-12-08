@@ -1,13 +1,19 @@
 package com.taskora.board.domain.model;
 
+import java.util.List;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Encodage JSON identique à {@code json_encode} de PHP sans option (R5) : {@code /} échappé, tout
- * point de code non ASCII en {@code \\uXXXX} minuscules (paires de substitution comprises), table
- * vide encodée {@code []}. Ne porte que ce que board-service encode (chaînes, {@code null}, tables
- * à clés nommées de l'historique) ; tout autre type est refusé. Aucune dépendance à un cadriciel.
+ * Encodage JSON identique au type {@code json} de Doctrine DBAL 4 (R5 corrigée, B-ADR-15 point 3 :
+ * {@code json_encode($v, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION)}, {@code
+ * serialize_precision = -1}) : {@code /} échappé, tout point de code non ASCII en {@code \\uXXXX}
+ * minuscules (paires de substitution comprises), table vide encodée {@code []}, {@code true}/{@code
+ * false}/{@code null} littéraux, entiers en décimal (jamais par un {@code double}), flottants au
+ * format de PHP ({@link PhpFloatFormat#json(double)} : {@code 1000.0}, {@code 1.0e+20}), listes
+ * {@code [a,b]}. Les chaînes et les tables de l'historique s'encodent comme avant (sans option,
+ * l'écriture est la même). Tout autre type est refusé, de même que l'infini et NaN ({@code
+ * json_encode} échoue). Aucune dépendance à un cadriciel.
  */
 public final class PhpJsonEncoder {
   private static final char[] HEX = "0123456789abcdef".toCharArray();
@@ -15,12 +21,12 @@ public final class PhpJsonEncoder {
   private PhpJsonEncoder() {}
 
   /**
-   * Encode une valeur (chaîne, {@code null} ou table ordonnée).
+   * Encode une valeur (chaîne, booléen, entier, flottant, {@code null}, liste ou table ordonnée).
    *
    * @param value valeur
    * @return texte JSON
-   * @throws IllegalArgumentException type non encodable ou chaîne qui n'est pas de l'UTF-16 valide
-   *     ({@code json_encode} échoue de même)
+   * @throws IllegalArgumentException type non encodable, flottant infini ou NaN, ou chaîne qui
+   *     n'est pas de l'UTF-16 valide ({@code json_encode} échoue de même)
    */
   public static String encode(@Nullable Object value) {
     StringBuilder out = new StringBuilder();
@@ -32,11 +38,31 @@ public final class PhpJsonEncoder {
     switch (value) {
       case null -> out.append("null");
       case String s -> string(out, s);
+      case Boolean b -> out.append(b ? "true" : "false");
+      case Integer i -> out.append(i.intValue());
+      case Long l -> out.append(l.longValue());
+      case Short s -> out.append(s.shortValue());
+      case Byte b -> out.append(b.byteValue());
+      case Double d -> out.append(PhpFloatFormat.json(d));
       case Map<?, ?> map -> map(out, map);
+      case List<?> list -> list(out, list);
       default ->
           throw new IllegalArgumentException(
               "Type non encodable en JSON : " + value.getClass().getName());
     }
+  }
+
+  private static void list(StringBuilder out, List<?> list) {
+    out.append('[');
+    boolean first = true;
+    for (Object item : list) {
+      if (!first) {
+        out.append(',');
+      }
+      first = false;
+      write(out, item);
+    }
+    out.append(']');
   }
 
   private static void map(StringBuilder out, Map<?, ?> map) {

@@ -262,4 +262,149 @@ class CrossWritesCompatTest {
     // de la ligne de base prise avant toute écriture du test (B-ADR-14 point 15).
     T2Compat.assertCardSeqRepaired(verifyBefore, verifyBefore, verifyAfter);
   }
+
+  // ====================================================================== T3
+
+  private static Response ok(String base, String method, String path, String body) {
+    Response r = send(base, alice, method, path, body);
+    assertThat(r.statusCode())
+        .as("%s %s %s : %s", base, method, path, r.asString())
+        .isLessThan(300);
+    return r;
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-023 (T3) — champ créé par board-service, valeur posée par Symfony ; champ créé par"
+          + " Symfony, valeur posée par board-service : fiches et tableau identiques des deux côtés"
+          + " (nombres par valeur), options non ASCII relues, verify sans hausse")
+  void t3FieldAndValueAcrossUpstreams() {
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
+    int board = T2Compat.createBoard(SYMFONY, alice, "Croisé T3");
+    int list = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board)).getFirst();
+    int card = T2Compat.createCard(SYMFONY, alice, list, "Carte croisée T3").get("id").asInt();
+    int byBoard =
+        T3Compat.createField(
+                BOARD,
+                alice,
+                board,
+                "{\"name\":\"Région é\",\"type\":\"select\",\"options\":[{\"id\":\"rég\",\"label\":\"Île / 漢\"}]}")
+            .get("id")
+            .asInt();
+    int bySymfony =
+        T3Compat.createField(SYMFONY, alice, board, "{\"name\":\"Nombre\",\"type\":\"number\"}")
+            .get("id")
+            .asInt();
+    ok(SYMFONY, "PUT", "/api/cards/" + card + "/custom-fields/" + byBoard, "{\"value\":\"rég\"}");
+    ok(BOARD, "PUT", "/api/cards/" + card + "/custom-fields/" + bySymfony, "{\"value\":\"1e3\"}");
+    JsonNode detail = T2Compat.getCard(BOARD, alice, card).get("customValues");
+    assertThat(detail.get(String.valueOf(byBoard)).asString()).isEqualTo("rég");
+    assertThat(detail.get(String.valueOf(bySymfony)).decimalValue()).isEqualByComparingTo("1000");
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card, null);
+    T3Compat.assertSame(alice, "GET", "/api/boards/" + board, null);
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card + "/activity", null);
+    // Chacun relit puis modifie la valeur posée par l'autre.
+    ok(BOARD, "PUT", "/api/cards/" + card + "/custom-fields/" + byBoard, "{\"value\":null}");
+    ok(
+        SYMFONY,
+        "PUT",
+        "/api/cards/" + card + "/custom-fields/" + bySymfony,
+        "{\"value\":\"12.50\"}");
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card, null);
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card + "/activity", null);
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, T2Compat.verifyCounters());
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-023 (T3) — tableau importé de Trello par Symfony (étiquettes, checklist) :"
+          + " étiquettes renommées, créées, supprimées, champ créé, valeur posée, checklist complétée"
+          + " et cochée par board-service ; Symfony relit à l'identique ; verify avant et après sans"
+          + " hausse")
+  void t3ImportedBoardEditedByBoardService() {
+    String export =
+        "{\"name\":\"Importé T3 "
+            + System.nanoTime()
+            + "\",\"labels\":[{\"id\":\"lab1\",\"name\":\"Importée é\",\"color\":\"green\"},"
+            + "{\"id\":\"lab2\",\"name\":\"Bug\",\"color\":\"red\"}],"
+            + "\"lists\":[{\"id\":\"l1\",\"name\":\"À faire\",\"pos\":1}],"
+            + "\"cards\":[{\"id\":\"c1\",\"idList\":\"l1\",\"name\":\"Importée T3\",\"idShort\":5,"
+            + "\"pos\":1,\"idLabels\":[\"lab1\",\"lab2\"]}],"
+            + "\"checklists\":[{\"id\":\"cl1\",\"idCard\":\"c1\",\"checkItems\":["
+            + "{\"id\":\"i1\",\"name\":\"Un\",\"state\":\"complete\",\"pos\":1},"
+            + "{\"id\":\"i2\",\"name\":\"Deux\",\"state\":\"incomplete\",\"pos\":2}]}],"
+            + "\"actions\":[]}";
+    int board = T2Compat.importTrello(alice, export);
+    T2Compat.assertInvariants(BOARD, alice, board); // avant
+    Map<String, Long> verifyBefore = T2Compat.verifyCounters();
+    JsonNode b = T2Compat.getBoard(BOARD, alice, board);
+    Map<String, Integer> labels = new LinkedHashMap<>();
+    b.get("labels").forEach(l -> labels.put(l.get("name").asString(), l.get("id").asInt()));
+    assertThat(labels).containsOnlyKeys("Importée é", "Bug");
+    int list = T2Compat.listIds(b).getFirst();
+    int card =
+        json(send(BOARD, alice, "GET", "/api/lists/" + list + "/cards", null))
+            .get("items")
+            .get(0)
+            .get("id")
+            .asInt();
+    JsonNode imported = T2Compat.getCard(BOARD, alice, card);
+    List<Integer> items = new ArrayList<>();
+    imported.get("checklist").forEach(i -> items.add(i.get("id").asInt()));
+    assertThat(items).hasSize(2);
+
+    ok(
+        BOARD,
+        "PATCH",
+        "/api/labels/" + labels.get("Importée é"),
+        "{\"name\":\"Renommée é\",\"color\":\"#111111\"}");
+    ok(BOARD, "DELETE", "/api/labels/" + labels.get("Bug"), null);
+    int created =
+        json(ok(BOARD, "POST", "/api/boards/" + board + "/labels", "{\"name\":\"Nouvelle\"}"))
+            .get("id")
+            .asInt();
+    ok(
+        BOARD,
+        "PATCH",
+        "/api/cards/" + card,
+        "{\"labelIds\":[" + labels.get("Importée é") + "," + created + "]}");
+    int field =
+        json(ok(
+                BOARD,
+                "POST",
+                "/api/boards/" + board + "/custom-fields",
+                "{\"name\":\"Lien\",\"type\":\"url\"}"))
+            .get("id")
+            .asInt();
+    ok(
+        BOARD,
+        "PUT",
+        "/api/cards/" + card + "/custom-fields/" + field,
+        "{\"value\":\"https://exemple.fr/a\"}");
+    JsonNode added =
+        json(ok(BOARD, "POST", "/api/cards/" + card + "/checklist", "{\"content\":\"Trois\"}"));
+    assertThat(added.get("position").asInt())
+        .as("max + 1 après les positions importées 0, 1")
+        .isEqualTo(2);
+    ok(BOARD, "PATCH", "/api/checklist/" + items.get(1), "{\"done\":true}");
+    ok(
+        BOARD,
+        "PATCH",
+        "/api/checklist/" + items.getFirst(),
+        "{\"done\":false,\"content\":\"Un renommé\"}");
+
+    T3Compat.assertSame(alice, "GET", "/api/boards/" + board, null);
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card, null);
+    T3Compat.assertSame(alice, "GET", "/api/cards/" + card + "/activity", null);
+    T3Compat.assertSame(alice, "GET", "/api/lists/" + list + "/cards", null);
+    JsonNode viaSymfony = T2Compat.getCard(SYMFONY, alice, card);
+    assertThat(viaSymfony.get("labelIds").size()).isEqualTo(2);
+    assertThat(viaSymfony.get("checklistTotal").asInt()).isEqualTo(3);
+    assertThat(viaSymfony.get("checklistDone").asInt()).isEqualTo(1);
+    T2Compat.assertInvariants(BOARD, alice, board); // après
+    T2Compat.assertInvariants(SYMFONY, alice, board);
+    T2Compat.assertNoNewViolationsExceptSymfonyWrites(verifyBefore, T2Compat.verifyCounters());
+  }
 }

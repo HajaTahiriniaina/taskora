@@ -238,6 +238,121 @@ class MixedActivityCompatTest {
     }
   }
 
+  // ====================================================================== T3
+
+  /** Même suite d'écritures T3 sur une carte, par un amont (checklist puis valeurs). */
+  private static void t3Writes(String base, int t3Card, int[] fields) {
+    String add = "/api/cards/" + t3Card + "/checklist";
+    Response first = send(base, alice, "POST", add, T3Compat.body("content", "Café / 😀 \"q\""));
+    assertThat(first.statusCode()).as("%s : %s", base, first.asString()).isEqualTo(201);
+    int one = json(first).get("id").asInt();
+    Response second = send(base, alice, "POST", add, T3Compat.body("content", "Deux"));
+    assertThat(second.statusCode()).isEqualTo(201);
+    int two = json(second).get("id").asInt();
+    List<String[]> writes =
+        List.of(
+            new String[] {
+              "PATCH", "/api/checklist/" + one, "{\"done\":true,\"content\":\"Renommé é\"}"
+            },
+            new String[] {"PATCH", "/api/checklist/" + one, "{\"done\":false}"},
+            new String[] {"DELETE", "/api/checklist/" + two, null},
+            new String[] {
+              "PUT",
+              "/api/cards/" + t3Card + "/custom-fields/" + fields[0],
+              T3Compat.body("value", "Texte / é 😀 \\ \"x\"")
+            },
+            new String[] {
+              "PUT", "/api/cards/" + t3Card + "/custom-fields/" + fields[1], "{\"value\":\"1e3\"}"
+            },
+            new String[] {
+              "PUT", "/api/cards/" + t3Card + "/custom-fields/" + fields[1], "{\"value\":0.1}"
+            },
+            new String[] {
+              "PUT", "/api/cards/" + t3Card + "/custom-fields/" + fields[2], "{\"value\":\"rég\"}"
+            },
+            new String[] {
+              "PUT",
+              "/api/cards/" + t3Card + "/custom-fields/" + fields[3],
+              "{\"value\":\"2026-12-01\"}"
+            },
+            new String[] {
+              "PUT", "/api/cards/" + t3Card + "/custom-fields/" + fields[4], "{\"value\":true}"
+            },
+            new String[] {
+              "PUT",
+              "/api/cards/" + t3Card + "/custom-fields/" + fields[5],
+              "{\"value\":\"https://exemple.fr/a?b=1\"}"
+            },
+            new String[] {
+              "PUT", "/api/cards/" + t3Card + "/custom-fields/" + fields[0], "{\"value\":null}"
+            });
+    for (String[] w : writes) {
+      Response r = send(base, alice, w[0], w[1], w[2]);
+      assertThat(r.statusCode())
+          .as("%s %s %s : %s", base, w[0], w[1], r.asString())
+          .isLessThan(300);
+    }
+  }
+
+  /**
+   * Entrées checklist_* et field_* d'une carte, de la plus ancienne à la plus récente : « type data
+   * ».
+   */
+  private static List<String> t3Entries(String reader, int t3Card) {
+    JsonNode page =
+        json(send(reader, alice, "GET", "/api/cards/" + t3Card + "/activity?limit=100", null));
+    List<JsonNode> items = new ArrayList<>(items(page));
+    items.sort(Comparator.comparingInt(i -> i.get("id").asInt()));
+    List<String> out = new ArrayList<>();
+    for (JsonNode i : items) {
+      String type = i.get("type").asString();
+      if (type.startsWith("checklist_") || type.startsWith("field_")) {
+        out.add(type + " " + i.get("data").toString());
+      }
+    }
+    return out;
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-ACTIVITY-008 (T3) — mêmes écritures de checklist et de valeurs (non ASCII, « / »,"
+          + " guillemets, emoji, nombres, option, date, case, URL, effacement) sur une carte par"
+          + " Symfony et sur sa jumelle par board-service : data des entrées checklist_* et field_*"
+          + " identiques octet pour octet, lues par les deux amonts")
+  void t3ChecklistAndFieldDataIdentical() {
+    int board = T2Compat.createBoard(SYMFONY, alice, "Historique T3 " + System.nanoTime());
+    int list = T2Compat.listIds(T2Compat.getBoard(SYMFONY, alice, board)).getFirst();
+    int bySymfony = T2Compat.createCard(SYMFONY, alice, list, "S").get("id").asInt();
+    int byBoard = T2Compat.createCard(SYMFONY, alice, list, "B").get("id").asInt();
+    String[] bodies = {
+      "{\"name\":\"Notes / é\"}",
+      "{\"name\":\"Nombre\",\"type\":\"number\"}",
+      "{\"name\":\"Région\",\"type\":\"select\",\"options\":[{\"id\":\"rég\",\"label\":\"Île-de-France / 漢\"}]}",
+      "{\"name\":\"Échéance\",\"type\":\"date\"}",
+      "{\"name\":\"Validé\",\"type\":\"checkbox\"}",
+      "{\"name\":\"Lien\",\"type\":\"url\"}"
+    };
+    int[] fields = new int[bodies.length];
+    for (int i = 0; i < bodies.length; i++) {
+      fields[i] = T3Compat.createField(SYMFONY, alice, board, bodies[i]).get("id").asInt();
+    }
+    t3Writes(SYMFONY, bySymfony, fields);
+    t3Writes(BOARD, byBoard, fields);
+    List<String> expected = t3Entries(SYMFONY, bySymfony);
+    // 2 checklist_added, checklist_done, checklist_undone, checklist_removed, 7 field_set,
+    // field_cleared.
+    assertThat(expected).hasSize(13);
+    for (String reader : new String[] {SYMFONY, BOARD}) {
+      assertThat(t3Entries(reader, byBoard))
+          .as("entrées écrites par board-service, lues par %s", reader)
+          .containsExactlyElementsOf(expected);
+      assertThat(t3Entries(reader, bySymfony))
+          .as("entrées écrites par Symfony, lues par %s", reader)
+          .containsExactlyElementsOf(expected);
+    }
+  }
+
   @Test
   @DisplayName(
       "SC-ACTIVITY-008 — limite de page : limit borné à [1, 100], mêmes pages des deux côtés")

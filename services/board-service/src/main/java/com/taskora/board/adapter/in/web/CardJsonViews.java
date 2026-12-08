@@ -132,7 +132,7 @@ public final class CardJsonViews {
     return out;
   }
 
-  private static Map<String, @Nullable Object> checklistItem(ChecklistItemView item) {
+  static Map<String, @Nullable Object> checklistItem(ChecklistItemView item) {
     Map<String, @Nullable Object> out = new LinkedHashMap<>();
     out.put("id", item.id());
     out.put("content", item.content());

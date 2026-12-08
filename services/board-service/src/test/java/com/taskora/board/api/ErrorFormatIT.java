@@ -6,6 +6,8 @@ import com.taskora.board.support.ApiTestBase;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.Fixture;
 import com.taskora.board.support.LotDMatrix;
+import com.taskora.board.support.T3Fixture;
+import com.taskora.board.support.T3Matrix;
 import io.restassured.response.Response;
 import java.util.ArrayList;
 import java.util.List;
@@ -278,5 +280,88 @@ class ErrorFormatIT extends ApiTestBase {
     assertAuthError(
         send(op.method(), null, t2Path(op, "abc"), op.body("valide")), "JWT Token not found");
     assertT2RouteExists(op);
+  }
+
+  // ====================================================================== T3
+
+  /**
+   * Jeu de référence rechargé, puis jeux T2 et T3 par-dessus (cette classe n'étend pas
+   * T3ApiTestBase) : appelable plusieurs fois dans un même test.
+   */
+  private static void loadT3() {
+    BoardDatabase.loadReference();
+    BoardDatabase.loadT2();
+    T3Fixture.load();
+  }
+
+  /**
+   * Témoin : la route T3 existe (le propriétaire obtient le statut nominal sur la ressource
+   * d'Alice). Joué en dernier : l'appel nominal écrit.
+   */
+  private void assertT3RouteExists(T3Matrix.Op op) {
+    loadT3();
+    assertStatus(
+        send(op.method(), alice(), op.alicePath(), op.body("valide")), op.spec().nominalStatus());
+  }
+
+  /**
+   * Identifiant invalide × opération T3 × position ({@code id}, ou {@code fieldId} de {@code
+   * setCustomValue} avec une carte valide).
+   */
+  static Stream<Arguments> t3BadIds() {
+    List<Arguments> out = new ArrayList<>();
+    for (String id : List.of("abc", "0", "-1", "99999999999", "1.5", "1e3", "%20", "0x10")) {
+      for (T3Matrix.Op op : T3Matrix.operations()) {
+        out.add(Arguments.of(id, op.operationId() + " {id}", op, op.path(id, op.spec().fieldId())));
+        if (op.hasFieldId()) {
+          out.add(
+              Arguments.of(
+                  id, op.operationId() + " {fieldId}", op, op.path(op.spec().aliceId(), id)));
+        }
+      }
+    }
+    return out.stream();
+  }
+
+  @ParameterizedTest(name = "{1} — id = {0}")
+  @MethodSource("t3BadIds")
+  @DisplayName(
+      "SC-CARD-050 (E12) — identifiant non entier positif (abc, 0, -1, 99999999999…) sur chaque"
+          + " route T3, fieldId compris → 404 Ressource introuvable., jamais 500, 0 écriture (la"
+          + " route existe)")
+  void t3BadIdIsNotFound(String id, String where, T3Matrix.Op op, String path) {
+    loadT3();
+    Map<String, Object> before = BoardDatabase.dataFingerprint();
+    Response r = send(op.method(), alice(), path, op.body("valide"));
+    assertError(r, 404, "Ressource introuvable.");
+    assertThat(BoardDatabase.dataFingerprint()).isEqualTo(before);
+    assertT3RouteExists(op);
+  }
+
+  @ParameterizedTest(name = "{1} — id = {0}")
+  @MethodSource("t3BadIds")
+  @DisplayName(
+      "SC-CARD-050 (E12) — non-membre et corps non JSON : l'identifiant invalide est refusé"
+          + " d'abord, 404 Ressource introuvable. (jamais 400, jamais 500)")
+  void t3BadIdBeforeBodyAndAccess(String id, String where, T3Matrix.Op op, String path) {
+    loadT3();
+    Response r = send(op.method(), nadia(), path, op.hasBody() ? "{" : null);
+    assertError(r, 404, "Ressource introuvable.");
+    assertT3RouteExists(op);
+  }
+
+  static Stream<Arguments> t3Operations() {
+    return T3Matrix.operations().stream().map(op -> Arguments.of(op.operationId(), op));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("t3Operations")
+  @DisplayName(
+      "SC-CARD-050 — sans jeton valide, un identifiant non numérique T3 reçoit d'abord 401 (la"
+          + " route existe)")
+  void t3AuthBeforeBadId(String operationId, T3Matrix.Op op) {
+    assertAuthError(
+        send(op.method(), null, op.path("abc", "abc"), op.body("valide")), "JWT Token not found");
+    assertT3RouteExists(op);
   }
 }

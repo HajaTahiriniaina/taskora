@@ -254,3 +254,75 @@ Statut : **implémentée** sur la branche `feat/board-t2-ci-complements` (`.gith
 Complément hors demande : le job appelle désormais `.github/actions/maven-mirror` (`wrapper: "false"`) avant de construire `board` et `identity` (HTTP 429 de Maven Central, [../README.md](../README.md#maven--résistance-aux-http-429-de-maven-central)).
 
 Validation locale : `actionlint` 1.7.12 sur tous les workflows, 0 remarque ; `shellcheck` sur le script des configurations, 0 remarque. Étapes de liste et script extraits du workflow, rejoués avec `docker`, `curl` et `npx` factices : succès sur 55/55 ; échec sur un test ignoré, 54 ou 56 exécutés pour 55 listés, total ou attribut absent, rapport absent, Playwright en échec ; mêmes verdicts sur des JUnit produits par Playwright 1.65.1 (avec et sans `test.skip`). Liste réelle : 55 tests dans 14 fichiers en C1, C2 et C0. Images `board` et `identity` construites par compose avec le miroir. La pile complète C1 → C2 → C0 n'a pas été rejouée ici (résultats du §9.5).
+
+
+## 10. Demande `frontend-e2e-board` : configuration C3 (phase 3, T3) — FrontPierre → Manuel, 07/12/2026
+
+Statut : **ouverte**.
+
+Références : ordre de travail [phase-3-board-workorder-t3.md](../../specs/phase-3-board-workorder-t3.md) §1 (porte P2-T3), §5 point 3, §7 et §9 ; scénario SC-CARD-051 ([phase-3-board-service.md](../../specs/phase-3-board-service.md) §7.4, volet « e2e C3 → C2 [front] ») ; job actuel `frontend-e2e-board` de `.github/workflows/frontend.yml` (§9.6). Les specs T3 arrivent sur `feat/board-t3` (commit de FrontTesteur, à venir) ; **aucun fichier de `frontend/src/**` ne change**.
+
+### 10.1 Principe
+- **Toujours un seul job**, renommé `frontend-e2e-board (C1, C3, C2, C0)`, une seule pile, mêmes profils, secrets, `BOARD_ROUTING_MARKER=on`, commutation par `taskora-upstream set` (lot N2) sans recréer ni redémarrer `web`, contrôle d'identity inchangé.
+- **Ordre obligatoire : C1 → C3 → C2 → C0.**
+  - SC-CARD-051 (critique) : C1 écrit des données T3 par Symfony ; C3 les relit et modifie par board-service, puis écrit son propre jeu ; C2 (retour arrière de T3 seule) relit le jeu de C3, puis le modifie par Symfony ; C0 relit tout par Symfony.
+  - SC-BOARD-023 : C1 et C2 restent avant C0 ; C3 ajoute une entrée relue en C0.
+  - Le saut C1 → C3 (T2 et T3 commutées ensemble) n'existe qu'en CI : il n'est jamais joué en exploitation, mais il n'enfreint pas la règle LIFO. Le retour suit C3 → C2 → C0, donc T3 revient avant T2 et T1.
+- Amonts (aucune autre combinaison ; les specs refusent « T2 Symfony, T3 board » et « T1 Symfony, T3 board ») :
+
+| Config | `BOARD_T1_UPSTREAM` | `BOARD_T2_UPSTREAM` | `BOARD_T3_UPSTREAM` | `E2E_BOARD_BACKEND` | `E2E_BOARD_T2_BACKEND` | `E2E_BOARD_T3_BACKEND` |
+|---|---|---|---|---|---|---|
+| C1 | `board:8080` | `api:80` | `api:80` | `board` | `symfony` | `symfony` |
+| C3 | `board:8080` | `board:8080` | `board:8080` | `board` | `board` | `board` |
+| C2 | `board:8080` | `board:8080` | `api:80` | `board` | `board` | `symfony` |
+| C0 | `api:80` | `api:80` | `api:80` | `symfony` | `symfony` | `symfony` |
+
+### 10.2 Commande exacte, à chaque configuration (depuis `frontend/`)
+```bash
+E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
+  E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
+  E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
+  npx playwright test --grep @board --project=chromium
+```
+- `E2E_BOARD_T3_BACKEND` est **nouvelle et obligatoire** pour toutes les configurations. Si elle manque, ou si elle ne concorde pas avec `E2E_BOARD_CONFIG`, les tests échouent avec un message explicite (même règle que T2).
+- **Conséquence** : tant que le workflow ne fournit pas cette variable, le job actuel échoue sur `feat/board-t3`. Le commit de tests T3 et la mise à jour du workflow doivent donc être dans la même PR.
+- Étape « Lister les tests @board » : ajouter `E2E_BOARD_T3_BACKEND: symfony` à côté de la configuration C2 déjà utilisée. Le nombre de tests est **le même dans les quatre configurations** : chaque test choisit son comportement selon la configuration, sans `skip`. Le contrôle « exécutés = listés, 0 ignoré » du §9.6 s'applique donc tel quel à C3.
+
+### 10.3 Changements demandés au script `e2e-board-config.sh`
+1. **Quatrième argument**, l'amont de T3. Il est passé explicitement dans les quatre étapes :
+   - `C1 board:8080 api:80 api:80`
+   - `C3 board:8080 board:8080 board:8080`
+   - `C2 board:8080 board:8080 api:80`
+   - `C0 api:80 api:80 api:80`
+
+   `BOARD_T3_UPSTREAM` est ajouté à `taskora-upstream set`. La relecture contrôle les trois lignes avec `grep -E '^BOARD_T[123]_UPSTREAM='`. Ajouter `BOARD_T3_UPSTREAM: api:80` à l'`env` de démarrage du job (C1).
+2. **Sonde de marqueur T3**, sans aucune écriture. Les routes T3 n'ont pas de `GET`, donc il faut une requête qui ne peut rien modifier, par exemple `DELETE /api/labels/abc` avec le jeton de sonde. Sur board, E12 donne 404 `Ressource introuvable.` avant toute lecture ; sur Symfony, la route ne correspond pas.
+   - Attendu : marqueur `board` si et seulement si T3 est sur board.
+   - **À vérifier par Manuel** : board-service pose bien le marqueur sur cette 404, comme il le fait sur `GET /api/cards/999999`. Si ce n'est pas le cas, prendre `DELETE /api/checklist/999999999` (inexistant, aucune écriture).
+
+   Les sondes T1, T2 et « toujours Symfony » (`/api/notifications`) restent inchangées. Ajouter une voisine T4, `GET /api/cards/999999/comments`, qui ne doit pas avoir de marqueur.
+3. Étapes du job : `C1`, puis `C3`, puis `C2`, puis `C0`. Chacune a `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}`, comme aujourd'hui : un échec en amont n'arrête pas les suivantes, et les tests d'enchaînement échouent alors avec un message explicite. **Ne rien sauter.**
+4. Artefacts : `reports/board/C3/`, en plus des trois dossiers existants. Il n'y a pas de nouvel artefact.
+
+### 10.4 État partagé entre configurations
+`E2E_BOARD_STATE_DIR` contient désormais deux fichiers : `sc-board-023.json` (existant, plus une entrée `C3`) et `sc-card-051.json` (nouveau).
+- Contenu de `sc-card-051.json` :
+  - comptes synthétiques `@exemple.test` et leurs mots de passe aléatoires ;
+  - identifiants des tableaux, cartes, étiquettes, champs et éléments de checklist ;
+  - textes attendus à l'écran : noms et valeurs **synthétiques** non-ASCII.
+- **Aucun jeton.** Fichier en mode `0600`.
+- Mêmes règles que le §9.2 : le dossier reste **hors de `frontend/reports/`**, n'est jamais publié ni mis en cache, et disparaît avec le runner.
+- Le contrôle de fuite reste inchangé : neuf secrets, motif `eyJ….eyJ…`, sur `frontend/reports/`.
+
+### 10.5 Durée et seuils
+- Aujourd'hui : 59 tests par configuration, 133 à 153 s en local. T3 ajoute de l'ordre de 6 à 10 tests (nombre exact donné par FrontTesteur).
+- Estimation : 4 × 3 min environ, plus la construction de la pile. Les **60 min** du job devraient suffire ; à mesurer au premier passage. Si ce n'est pas le cas, proposer un découpage à Paul (ordre de travail T3 §5 point 3), **sans retirer de configuration**.
+- Toujours 0 `retries`, 0 relèvement de délai, 0 test ignoré.
+- **C3 sera rouge tant que l'implémentation T3 de board-service (étape 2 de l'ordre de travail) n'est pas sur la branche.** C'est attendu : pas de `continue-on-error`, pas d'exclusion. C0, C1 et C2 doivent rester verts dès le commit de tests.
+
+### 10.6 Rien d'autre à modifier
+- Ni `docker-compose*.yml`, ni `frontend/nginx.conf`, ni `frontend/docker/**` :
+  - `BOARD_T3_UPSTREAM` est déjà dans le compose (défaut `api:80`) et dans les clés de `taskora-upstream` ;
+  - le bloc T3 est déjà dans `nginx.conf`.
+- Déclencheurs inchangés (§9.6).
+- Les specs n'appellent que `web` : aucun accès aux ports 8081, 8083 ni 8088.

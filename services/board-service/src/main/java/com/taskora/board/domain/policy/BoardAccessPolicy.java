@@ -92,6 +92,30 @@ public final class BoardAccessPolicy {
   }
 
   /**
+   * Accès d'un membre à un enfant rattaché <b>directement</b> au tableau (étiquette, champ
+   * personnalisé, T3) : {@code ApiController::findForMember} de Symfony, où {@code
+   * Trash::isTrashed} ne voit pas ces enfants. Inexistant ou tableau d'un non-membre → {@code
+   * Ressource introuvable.} (même chemin) ; membre et tableau dans la corbeille → {@code Ce tableau
+   * est dans la corbeille.}
+   *
+   * @param view données d'accès
+   * @return rôle de l'appelant
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException inexistant ou non-membre
+   * @throws com.taskora.board.domain.exception.BoardInTrashException membre, tableau dans la
+   *     corbeille
+   */
+  public Role requireMemberOfBoardChild(ChildAccessView view) {
+    Role role = view.callerRole();
+    if (!view.exists() || role == null) {
+      throw new ResourceNotFoundException();
+    }
+    if (view.boardTrashed()) {
+      throw new BoardInTrashException();
+    }
+    return role;
+  }
+
+  /**
    * Restauration d'une carte ou d'une liste de la corbeille.
    *
    * <p>Routes {@code /api/trash/cards/{id}/restore} et {@code /api/trash/lists/{id}/restore} :

@@ -115,7 +115,7 @@ Pourquoi ce découpage :
 | R2 | Utilisateur MariaDB `board` : `SELECT, INSERT, UPDATE, DELETE` sur `board`, `board_list`, `board_member`, `invitation`, `card`, `card_assignee`, `card_label`, `label`, `custom_field`, `custom_field_value`, `checklist_item`, `comment`, `activity` ; `SELECT` seul sur `user`, `attachment`, `trello_import_file` ; tous droits sur le schéma `board`. Jamais `DELETE` sur `user`. (Les cascades InnoDB vers `attachment`, `notification`, `trello_import_file` s'appliquent sans droit sur ces tables : à confirmer par un test d'intégration) | Script d'initialisation (Manuel) ; test d'intégration des droits |
 | R3 | Identifiants : `INT` auto-incrémentés existants, exposés tels quels ; aucune ré-identification | Tests miroir |
 | R4 | Dates : écrites et lues en heure murale `Europe/Paris` comme PHP (même règle que l'ADR A9), **sauf** `card.due_date` (selon E31) | SC-BOARD-028, SC-CARD-042 |
-| R5 | Encodages JSON identiques à ceux de PHP (`json_encode` sans option : `/` échappé, non-ASCII en `\uXXXX`, entiers sans `.0`) pour `custom_field_value.value`, `custom_field.options`, `activity.data` : l'autre backend doit relire, filtrer et afficher les mêmes valeurs | SC-CARD-044, SC-ACTIVITY-008 |
+| R5 | Encodages JSON identiques à ceux de Symfony (type `json` de Doctrine : `json_encode` avec `JSON_PRESERVE_ZERO_FRACTION` : `/` échappé, non-ASCII en `\uXXXX`, entiers sans `.0`, flottants à partie fractionnaire nulle avec `.0` ; précision du 07/12/2026) pour `custom_field_value.value`, `custom_field.options`, `activity.data` : l'autre backend doit relire, filtrer et afficher les mêmes valeurs | SC-CARD-044, SC-ACTIVITY-008 |
 | R6 | Numérotation : uniquement par l'incrément atomique sur `board.card_seq` (même requête ou `SELECT … FOR UPDATE` sur la ligne `board`) | SC-CARD-002, 003, 032 |
 | R7 | Positions des cartes : après la bascule de T2, board-service est le **seul** écrivain de positions sur les tableaux existants (l'import ne crée que des tableaux neufs). Il sérialise par liste (verrou de ligne `board_list` pris dans l'ordre croissant des ids) | SC-CARD-033, 034 |
 | R8 | Ordre déterministe partout où Symfony ne l'est pas : `position, id` (listes, cartes, checklist, champs) ; membres par identifiant d'utilisateur (`board_member.user_id`, ordre constaté de Symfony) ; tableaux par `created_at DESC, id ASC` ; corbeille par `deleted_at DESC, id ASC` (ordres de Symfony constatés par le miroir, ordre de travail T0–T1 §13 ; l'hypothèse initiale `id DESC` / `board_member.id` est réfutée) | SC-BOARD-029, SC-LIST-014 |
@@ -487,7 +487,7 @@ Validation : intégration, compatibilité [back] — Acceptation : listes identi
 ### SC-CARD-044 — Encodage des valeurs de champs compatible (critique)
 Étant donné un champ de chaque type
 Quand board-service enregistre `12`, `"12.50"`, `"1e3"`, une option `"a1b2c3d4"`, `true`, `"2026-12-01T10:00:00Z"`, un texte avec `/`, accents et emoji
-Alors `custom_field_value.value` contient exactement ce qu'écrirait PHP (`12`, `12.5`, `1000`, `"a1b2c3d4"`, `true`, `"2026-12-01"`, texte avec `\/` et `\uXXXX`) ; les filtres `cf[...]` trouvent ces cartes sur les deux amonts ; Symfony les affiche à l'identique après retour arrière
+Alors `custom_field_value.value` contient exactement ce qu'écrirait Symfony, c'est-à-dire Doctrine avec `JSON_PRESERVE_ZERO_FRACTION` (`12`, `12.5`, `1000.0` — correction du 07/12/2026, l'oracle PHP fait foi —, `"a1b2c3d4"`, `true`, `"2026-12-01"`, texte avec `\/` et `\uXXXX`) ; les filtres `cf[...]` trouvent ces cartes sur les deux amonts ; Symfony les affiche à l'identique après retour arrière
 Limites : valeurs héritées écrites par Symfony relues et filtrées par board-service ; options sans `id` → identifiant de 8 caractères hexadécimaux
 Validation : unitaire (encodeur), intégration, compatibilité [back] — Acceptation : octets identiques pour chaque cas du tableau
 
@@ -508,6 +508,34 @@ Validation : API [back] — Acceptation : conforme à la décision, ordre identi
 Quand on renvoie ACME, puis on efface un champ vide
 Alors selon E26 : option b → aucune entrée d'historique ; option a → `field_set` puis `field_cleared` comme aujourd'hui
 Validation : API [back] — Acceptation : conforme à la décision
+
+Scénarios ajoutés le 07/12/2026 (Paul, [ordre de travail T3](phase-3-board-workorder-t3.md), qui fixe aussi le comportement de Symfony constaté et les hypothèses H1 à H5) :
+
+### SC-CARD-048 — Accès aux routes de T3 (critique)
+Étant donné Alice propriétaire du tableau A (étiquette, champ, carte avec checklist et valeur), Bob membre, Carla admin, Eve non membre
+Quand chacun appelle chacune des 10 routes T3 sur les ressources de A, sur un identifiant inexistant et sur un identifiant non numérique
+Alors owner, admin et member : statut nominal (aucun contrôle de rôle) ; non-membre : réponse identique à l'identifiant inexistant (404 `Tableau introuvable.` sur `/boards/{id}/…`, `Ressource introuvable.` ailleurs) ; anonyme : 401 ; non numérique : 404 `Ressource introuvable.` (E12)
+Limites : tableau dans la corbeille → 404 `Ce tableau est dans la corbeille.` (membre) ; carte ou liste dans la corbeille → 404 `Cet élément est dans la corbeille.` ; carte archivée → modifiable ; étiquette, champ ou élément de checklist d'un autre tableau par sa propre route → 404 ; un refus n'écrit rien ; l'accès est contrôlé avant l'analyse du corps
+Validation : sécurité (matrice générée depuis le contrat) [back] — Acceptation : 0 écart, 0 écriture sur refus
+
+### SC-CARD-049 — Écritures concurrentes de valeurs, champs et checklist (important)
+Étant donné une carte sans valeur pour le champ F
+Quand deux membres envoient en même temps `PUT` sur F (valeurs différentes), puis dix ajouts de checklist et dix créations de champs partent en parallèle
+Alors 0 × 5xx ; une seule ligne `custom_field_value` pour (carte, F), égale à la dernière écriture ; une entrée d'historique par écriture effective ; positions de checklist et de champs toutes distinctes (E25)
+Validation : intégration (concurrence, 100 exécutions) [back] — Acceptation : 0 × 5xx, aucun doublon, aucune reprise abandonnée
+
+### SC-CARD-050 — Types JSON et identifiants sur les routes de T3 (important)
+Étant donné les 10 routes T3
+Quand on envoie un corps non objet, un identifiant non numérique, `{"name":12}`, `{"color":"#0123456789abcdef01234"}`, `{"options":"x"}`, `{"showOnCard":"oui"}`, `{"done":null}`, `{"content":["x"]}`, `{"value":{"a":1}}`
+Alors 400 ou 404 avec le message exact du contrat (U13, E12, E22, E23, H1) ; aucune écriture partielle ; jamais de 5xx
+Validation : API (paramétré) [back] — Acceptation : jamais de 5xx, messages exacts
+
+### SC-CARD-051 — Retour arrière de T3 : relecture par Symfony (critique)
+Étant donné des étiquettes, des champs à options non-ASCII, une valeur de chaque type, une checklist et leurs entrées d'historique écrits par board-service
+Quand T3 revient sur Symfony
+Alors Symfony affiche à l'identique la fiche, le tableau, l'historique et les résultats des filtres `cf[...]` et `q` ; il peut ensuite modifier ces données, et board-service relit ses écritures à l'identique
+Limites : valeur d'option orpheline ; flottant au format exponentiel ; texte de 2 000 points de code avec emoji ; positions de checklist issues de E25 puis complétées par Symfony (comptage) : Symfony trie par `position` seule (`Card.php`), l'ordre des doublons n'y est pas déterministe ; constat consigné en RB5, sans attendu e2e (revue FrontReviewer du 07/12/2026, m2)
+Validation : compatibilité (miroir, deux amonts sur la même base) [back] ; e2e C3 → C2 [front] ; RB5 de la répétition [CI] — Acceptation : corps identiques, aucune 5xx
 
 ### 7.5 T4 — Commentaires et mentions
 

@@ -29,6 +29,14 @@ class RoutingCompatTest {
   private static final boolean T2_ON_BOARD =
       Boolean.getBoolean("compat.t2.enabled") && T2Compat.t2OnBoard();
 
+  /**
+   * T3 sur board-service : seulement avec -Dcompat.t3.enabled=true et -Dcompat.board.t3=board
+   * (défaut {@code api}, demande CI B9).
+   */
+  private static final boolean T3_ON_BOARD =
+      Boolean.getBoolean("compat.t3.enabled")
+          && "board".equals(System.getProperty("compat.board.t3", "api"));
+
   static Account alice;
   static int board;
 
@@ -197,16 +205,7 @@ class RoutingCompatTest {
             new String[] {"POST", "/api/import/trello"},
             new String[] {"GET", "/api/notifications"},
             new String[] {"GET", "/api/health"},
-            // T3, T4, T5 : pas encore basculées
-            new String[] {"POST", "/api/boards/" + board + "/labels"},
-            new String[] {"PATCH", "/api/labels/999999"},
-            new String[] {"DELETE", "/api/labels/999999"},
-            new String[] {"POST", "/api/boards/" + board + "/custom-fields"},
-            new String[] {"PATCH", "/api/custom-fields/999999"},
-            new String[] {"PUT", "/api/cards/999999/custom-fields/1"},
-            new String[] {"POST", "/api/cards/999999/checklist"},
-            new String[] {"PATCH", "/api/checklist/999999"},
-            new String[] {"DELETE", "/api/checklist/999999"},
+            // T4, T5 : pas encore basculées (les routes T3 sont dans #t3Routes)
             new String[] {"POST", "/api/cards/999999/comments"},
             new String[] {"DELETE", "/api/comments/999999"},
             new String[] {"DELETE", "/api/trash/cards/999999"},
@@ -222,6 +221,111 @@ class RoutingCompatTest {
             new String[] {"POST", "/api/trash/other/999999/restore"})) {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T2 sur %s)", r[0], r[1], T2Compat.t2Upstream())
+          .isNull();
+    }
+  }
+
+  // ====================================================================== T3 (B-ADR-15)
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T3) — les 10 routes T3 → board-service si T3 basculée (-Dcompat.board.t3=board),"
+          + " sinon Symfony")
+  void t3Routes() {
+    String expected = T3_ON_BOARD ? "board" : null;
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/boards/" + board + "/labels"},
+            new String[] {"PATCH", "/api/labels/999999"},
+            new String[] {"DELETE", "/api/labels/999999"},
+            new String[] {"POST", "/api/boards/" + board + "/custom-fields"},
+            new String[] {"PATCH", "/api/custom-fields/999999"},
+            new String[] {"DELETE", "/api/custom-fields/999999"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields/1"},
+            new String[] {"POST", "/api/cards/999999/checklist"},
+            new String[] {"PATCH", "/api/checklist/999999"},
+            new String[] {"DELETE", "/api/checklist/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T3 sur %s)", r[0], r[1], System.getProperty("compat.board.t3", "api"))
+          .isEqualTo(expected);
+    }
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T3) — routes T3 à identifiant non numérique (fieldId compris) : suivent la"
+          + " tranche (E12 une fois basculée) ; T1 et T2 gardent leur amont")
+  void t3RoutesWithNonNumericIds() {
+    String expected = T3_ON_BOARD ? "board" : null;
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/boards/abc/labels"},
+            new String[] {"PATCH", "/api/labels/abc"},
+            new String[] {"DELETE", "/api/labels/abc"},
+            new String[] {"POST", "/api/boards/abc/custom-fields"},
+            new String[] {"PATCH", "/api/custom-fields/abc"},
+            new String[] {"DELETE", "/api/custom-fields/abc"},
+            new String[] {"PUT", "/api/cards/abc/custom-fields/1"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields/abc"},
+            new String[] {"POST", "/api/cards/abc/checklist"},
+            new String[] {"PATCH", "/api/checklist/abc"},
+            new String[] {"DELETE", "/api/checklist/abc"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T3 sur %s)", r[0], r[1], System.getProperty("compat.board.t3", "api"))
+          .isEqualTo(expected);
+    }
+    for (String[] r :
+        List.of(
+            new String[] {"GET", "/api/boards/" + board},
+            new String[] {"GET", "/api/trash/boards"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("T1 : %s %s", r[0], r[1])
+          .isEqualTo(T1_ON_BOARD ? "board" : null);
+    }
+    for (String[] r :
+        List.of(
+            new String[] {"GET", "/api/cards/999999"},
+            new String[] {"GET", "/api/lists/999999/cards"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("T2 : %s %s", r[0], r[1])
+          .isEqualTo(T2_ON_BOARD ? "board" : null);
+    }
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t3.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T3) — voisins de T3 : commentaires, pièces jointes, T5, GET sur les routes"
+          + " d'écriture T3 et chemins presque identiques restent sur Symfony, quelle que soit la"
+          + " passe")
+  void t3NeighboursStaySymfony() {
+    for (String[] r :
+        List.of(
+            // T4, T5 et « toujours Symfony »
+            new String[] {"POST", "/api/cards/999999/comments"},
+            new String[] {"DELETE", "/api/comments/999999"},
+            new String[] {"GET", "/api/cards/999999/attachments"},
+            new String[] {"POST", "/api/cards/999999/attachments"},
+            new String[] {"PATCH", "/api/attachments/999999"},
+            new String[] {"GET", "/api/attachments/999999/content"},
+            new String[] {"DELETE", "/api/trash/cards/999999"},
+            new String[] {"DELETE", "/api/trash/boards/999999"},
+            // Chemins qu'aucune expression de T3 ne doit capturer
+            new String[] {"GET", "/api/labels/999999/extra"},
+            new String[] {"PATCH", "/api/labels/999999/extra"},
+            new String[] {"PATCH", "/api/custom-fields/999999/extra"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields/1/extra"},
+            new String[] {"PUT", "/api/cards/999999/custom-fields"},
+            new String[] {"POST", "/api/cards/999999/checklist/extra"},
+            new String[] {"PATCH", "/api/checklist/999999/extra"},
+            new String[] {"POST", "/api/boards/" + board + "/labels/extra"},
+            new String[] {"POST", "/api/boards/" + board + "/custom-fields/extra"},
+            new String[] {"PATCH", "/api/checklists/999999"},
+            new String[] {"PATCH", "/api/label/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T3 sur %s)", r[0], r[1], System.getProperty("compat.board.t3", "api"))
           .isNull();
     }
   }

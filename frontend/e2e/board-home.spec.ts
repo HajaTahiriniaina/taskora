@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { APIResponse, expect, test } from '@playwright/test';
 
 import {
   apiAddExistingMember,
@@ -14,7 +14,7 @@ import {
   suffix,
   waitApi,
 } from './support/boards';
-import { boardConfig, expectT2Upstream } from './support/cards';
+import { boardConfig, expectT2Upstream, expectT3Upstream, sliceOf } from './support/cards';
 import { storeSession } from './support/session';
 
 // Accueil /boards (boards-members.md §3, phase-3-board-service.md §7.2), tranche T1.
@@ -161,7 +161,7 @@ test.describe('Accueil des tableaux — /boards', () => {
   );
 
   test(
-    "SC-BOARD-022 — routage de la tranche T1 : routes T1 servies par l'amont attendu, routes voisines toujours par Symfony",
+    "SC-BOARD-022 — routage des tranches T1, T2 et T3 : chaque route servie par l'amont attendu, routes voisines (T4 comprise) toujours par Symfony",
     { tag: '@board' },
     async ({ request }) => {
       boardConfig();
@@ -197,25 +197,87 @@ test.describe('Accueil des tableaux — /boards', () => {
       expectT2Upstream(created);
       const card = (await created.json()) as { id: number };
 
-      // Routes voisines : Symfony (pièces jointes de la carte, route de T3, notifications) et
-      // /api/me, jamais marquées, quelle que soit la configuration.
-      const others = [
-        [200, await request.get(`/api/cards/${card.id}/attachments`, { headers })],
-        [
+      // Routes de la tranche T3 (les 10 du contrat) : amont T3 (marqueur si et seulement si T3
+      // est sur board). Chaque chemin relève bien du bloc T3 copié de nginx.conf.
+      const t3: [number, APIResponse][] = [];
+      const t3Call = async (status: number, response: APIResponse) => {
+        t3.push([status, response]);
+        expect(response.status(), response.url()).toBe(status);
+        return response;
+      };
+      const label = (await (
+        await t3Call(
           201,
           await request.post(`/api/boards/${board.id}/labels`, {
             data: { name: 'Voisine' },
             headers,
           }),
-        ],
+        )
+      ).json()) as { id: number };
+      await t3Call(
+        200,
+        await request.patch(`/api/labels/${label.id}`, { data: { name: 'Routage' }, headers }),
+      );
+      await t3Call(204, await request.delete(`/api/labels/${label.id}`, { headers }));
+      const field = (await (
+        await t3Call(
+          201,
+          await request.post(`/api/boards/${board.id}/custom-fields`, {
+            data: { name: 'Routage', type: 'text' },
+            headers,
+          }),
+        )
+      ).json()) as { id: number };
+      await t3Call(
+        200,
+        await request.patch(`/api/custom-fields/${field.id}`, {
+          data: { showOnCard: false },
+          headers,
+        }),
+      );
+      await t3Call(
+        200,
+        await request.put(`/api/cards/${card.id}/custom-fields/${field.id}`, {
+          data: { value: 'Routage' },
+          headers,
+        }),
+      );
+      await t3Call(204, await request.delete(`/api/custom-fields/${field.id}`, { headers }));
+      const item = (await (
+        await t3Call(
+          201,
+          await request.post(`/api/cards/${card.id}/checklist`, {
+            data: { content: 'Routage' },
+            headers,
+          }),
+        )
+      ).json()) as { id: number };
+      await t3Call(
+        200,
+        await request.patch(`/api/checklist/${item.id}`, { data: { done: true }, headers }),
+      );
+      await t3Call(204, await request.delete(`/api/checklist/${item.id}`, { headers }));
+      expect(t3).toHaveLength(10);
+      for (const [, response] of t3) {
+        expect(sliceOf(response.url()), response.url()).toBe('t3');
+        expectT3Upstream(response);
+      }
+
+      // Routes voisines : Symfony (pièces jointes de la carte, commentaires de T4, notifications)
+      // et /api/me, jamais marquées, quelle que soit la configuration. GET n'existe pas sur
+      // /api/cards/{id}/comments (POST seulement, T4) : 405 de Symfony, sans marqueur.
+      const others = [
+        [200, await request.get(`/api/cards/${card.id}/attachments`, { headers })],
+        [405, await request.get(`/api/cards/${card.id}/comments`, { headers })],
         [200, await request.get('/api/notifications', { headers })],
         [200, await request.get('/api/me', { headers })],
       ] as const;
       for (const [status, response] of others) {
         expect(response.status(), response.url()).toBe(status);
+        expect(sliceOf(response.url()), response.url()).toBe('other');
         expect(
           response.headers()[ROUTING_MARKER],
-          `${response.url()} hors T1 et T2`,
+          `${response.url()} hors T1, T2 et T3`,
         ).toBeUndefined();
       }
     },

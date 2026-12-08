@@ -7,6 +7,7 @@ import com.taskora.board.support.ApiTestBase;
 import com.taskora.board.support.BoardDatabase;
 import com.taskora.board.support.Fixture;
 import com.taskora.board.support.SymfonyStub;
+import com.taskora.board.support.T3Fixture;
 import io.restassured.response.Response;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -91,5 +92,93 @@ class LogHygieneIT extends ApiTestBase {
         assertThat(line).as("e-mail en INFO").doesNotContainPattern("[\\w.+-]+@[\\w-]+\\.[\\w.]+");
       }
     }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-CARD-048 / SC-BOARD-026 — parcours T3 (étiquettes, champs, options, valeurs de chaque"
+          + " type, checklist, refus 400 et 404) : aucun contenu marqué t3-secret- dans les"
+          + " journaux (nom, couleur, option, valeur, élément, corps refusé), 0 jeton, 0 × 5xx")
+  void t3Journey(CapturedOutput output) {
+    BoardDatabase.loadT2();
+    T3Fixture.load();
+    String m = "t3-secret-" + UUID.randomUUID();
+    String alice = alice();
+    List<Response> responses = new ArrayList<>();
+    int board = T3Fixture.BOARD;
+    int card = T3Fixture.CARD_BLANK;
+    Response label =
+        post(
+            alice,
+            "/api/boards/" + board + "/labels",
+            "{\"name\":\"" + m + "-label\",\"color\":\"#000000\"}");
+    responses.add(label);
+    int labelId = json(label).path("id").asInt();
+    responses.add(patch(alice, "/api/labels/" + labelId, "{\"name\":\"" + m + "-label2\"}"));
+    responses.add(
+        patch(alice, "/api/labels/" + labelId, "{\"color\":\"" + m + "-couleur-trop-longue\"}"));
+    Response field =
+        post(
+            alice,
+            "/api/boards/" + board + "/custom-fields",
+            "{\"name\":\""
+                + m
+                + "-champ\",\"type\":\"select\",\"options\":[{\"id\":\""
+                + m
+                + "-opt\",\"label\":\""
+                + m
+                + "-libelle\"}]}");
+    responses.add(field);
+    int fieldId = json(field).path("id").asInt();
+    responses.add(
+        post(
+            alice,
+            "/api/boards/" + board + "/custom-fields",
+            "{\"name\":\"x\",\"type\":\"" + m + "-type\"}"));
+    String values = "/api/cards/" + card + "/custom-fields/";
+    responses.add(send("PUT", alice, values + fieldId, "{\"value\":\"" + m + "-opt\"}"));
+    responses.add(send("PUT", alice, values + fieldId, "{\"value\":\"" + m + "-inconnue\"}"));
+    responses.add(
+        send("PUT", alice, values + T3Fixture.FIELD_TEXT, "{\"value\":\"" + m + "-texte\"}"));
+    responses.add(
+        send(
+            "PUT",
+            alice,
+            values + T3Fixture.FIELD_URL,
+            "{\"value\":\"https://" + m + ".exemple.fr/\"}"));
+    responses.add(
+        send("PUT", alice, values + T3Fixture.FIELD_URL, "{\"value\":\"javascript:" + m + "\"}"));
+    responses.add(send("PUT", alice, values + T3Fixture.FIELD_NUMBER, "{\"value\":\"" + m + "\"}"));
+    responses.add(send("PUT", alice, values + T3Fixture.FIELD_DATE, "{\"value\":\"" + m + "\"}"));
+    responses.add(
+        send("PUT", alice, values + T3Fixture.FIELD_CHECKBOX, "{\"value\":\"" + m + "\"}"));
+    responses.add(send("PUT", alice, values + T3Fixture.FIELD_B, "{\"value\":\"" + m + "\"}"));
+    responses.add(send("PUT", nadia(), values + T3Fixture.FIELD_TEXT, "{\"value\":\"" + m + "\"}"));
+    responses.add(send("PUT", alice, values + T3Fixture.FIELD_TEXT, "[\"" + m + "\"]"));
+    responses.add(send("PUT", alice, values + T3Fixture.FIELD_TEXT, "{\"" + m));
+    Response item =
+        post(alice, "/api/cards/" + card + "/checklist", "{\"content\":\"" + m + "-item\"}");
+    responses.add(item);
+    int itemId = json(item).path("id").asInt();
+    responses.add(
+        patch(
+            alice, "/api/checklist/" + itemId, "{\"done\":true,\"content\":\"" + m + "-item2\"}"));
+    responses.add(patch(alice, "/api/checklist/" + itemId, "{\"done\":\"" + m + "\"}"));
+    responses.add(delete(alice, "/api/checklist/" + itemId));
+    responses.add(
+        patch(
+            alice, "/api/custom-fields/" + fieldId, "{\"options\":[{\"label\":\"" + m + "-l\"}]}"));
+    responses.add(delete(alice, "/api/custom-fields/" + fieldId));
+    responses.add(delete(alice, "/api/labels/" + labelId));
+    responses.add(
+        post(
+            alice, "/api/boards/" + board + "/labels", "{\"name\":\"x\",\"color\":\"" + m + "\"}"));
+
+    assertThat(responses)
+        .allSatisfy(r -> assertThat(r.statusCode()).as(r.asString()).isLessThan(500));
+    assertThat(label.statusCode()).as("la route existe").isEqualTo(201);
+    String all = output.getAll();
+    assertThat(all).doesNotContain(m).doesNotContain("t3-secret-");
+    assertThat(JWT.matcher(all).find()).as("aucun jeton dans les journaux").isFalse();
   }
 }

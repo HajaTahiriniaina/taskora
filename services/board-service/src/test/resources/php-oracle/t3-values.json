@@ -1,0 +1,2915 @@
+{
+    "header": {
+        "generator": "services/board-service/src/test/resources/php-oracle/generate.sh",
+        "mode": "values",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "doctrineDbal": "4.6.0",
+        "serializePrecision": "-1",
+        "precision": "14",
+        "timezone": "Europe/Paris",
+        "mbstring": "8.4.28",
+        "sources": {
+            "src/Controller/CardController.php": "a02c99d9b9116d3aaa14e96991c45996ef424793c699d1c9fd38722cf2fc7610",
+            "src/Controller/CustomFieldController.php": "e5befec9eedc0c8ed4010041f55c7ff13bd7e1457cf830d8f4fbccfa4545b4dd",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Entity/CustomField.php": "f6749138a08312f8e6efefa0e80e7989b25d358ac6d647e192fadf044ea50993",
+            "src/Entity/Board.php": "ccb0a9638f7a98b7636bc998b0a657461a482b5b9c4e05b4596b6f6f87937426"
+        },
+        "oracleSha256": "7049cf5a028a8c4d9ac0eb41f1e40c537ce15e49f8417e7d92c5692813123cf1",
+        "corpusSha256": "923478c15d01c8634aa92896fd5b78550ccb72e35018df47a86267c2c3a706c9"
+    },
+    "fieldName": "Champ t3-secret-nom",
+    "selectOptions": [
+        {
+            "id": "a1b2c3d4",
+            "label": "Société",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "dup",
+            "label": "Premier",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "dup",
+            "label": "Second",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "",
+            "label": "Vide",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "opt_é",
+            "label": "Étiquette é",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "漢",
+            "label": "漢字",
+            "color": "#94a3b8"
+        },
+        {
+            "id": "12",
+            "label": "Douze",
+            "color": "#94a3b8"
+        },
+        {
+            "label": "sans id",
+            "color": "#94a3b8"
+        }
+    ],
+    "results": [
+        {
+            "id": "num-001",
+            "type": "number",
+            "body": "{\"value\":\"12\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-002",
+            "type": "number",
+            "body": "{\"value\":12}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-003",
+            "type": "number",
+            "body": "{\"value\":\"12.50\"}",
+            "status": "set",
+            "stored": "12.5",
+            "display": "12.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12.5\"}"
+        },
+        {
+            "id": "num-004",
+            "type": "number",
+            "body": "{\"value\":12.5}",
+            "status": "set",
+            "stored": "12.5",
+            "display": "12.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12.5\"}"
+        },
+        {
+            "id": "num-005",
+            "type": "number",
+            "body": "{\"value\":12.50}",
+            "status": "set",
+            "stored": "12.5",
+            "display": "12.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12.5\"}"
+        },
+        {
+            "id": "num-006",
+            "type": "number",
+            "body": "{\"value\":\"1e3\"}",
+            "status": "set",
+            "stored": "1000.0",
+            "display": "1000",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1000\"}"
+        },
+        {
+            "id": "num-007",
+            "type": "number",
+            "body": "{\"value\":1e3}",
+            "status": "set",
+            "stored": "1000.0",
+            "display": "1000",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1000\"}"
+        },
+        {
+            "id": "num-008",
+            "type": "number",
+            "body": "{\"value\":\" 12\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-009",
+            "type": "number",
+            "body": "{\"value\":\"12 \"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-010",
+            "type": "number",
+            "body": "{\"value\":\"\\t12\\n\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-011",
+            "type": "number",
+            "body": "{\"value\":\".5\"}",
+            "status": "set",
+            "stored": "0.5",
+            "display": "0.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.5\"}"
+        },
+        {
+            "id": "num-012",
+            "type": "number",
+            "body": "{\"value\":\"-0\"}",
+            "status": "set",
+            "stored": "0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-013",
+            "type": "number",
+            "body": "{\"value\":\"-0.0\"}",
+            "status": "set",
+            "stored": "0.0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-014",
+            "type": "number",
+            "body": "{\"value\":-0.0}",
+            "status": "set",
+            "stored": "0.0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-015",
+            "type": "number",
+            "body": "{\"value\":0}",
+            "status": "set",
+            "stored": "0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-016",
+            "type": "number",
+            "body": "{\"value\":\"0\"}",
+            "status": "set",
+            "stored": "0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-017",
+            "type": "number",
+            "body": "{\"value\":\"007\"}",
+            "status": "set",
+            "stored": "7",
+            "display": "7",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"7\"}"
+        },
+        {
+            "id": "num-018",
+            "type": "number",
+            "body": "{\"value\":\"9007199254740993\"}",
+            "status": "set",
+            "stored": "9007199254740993",
+            "display": "9007199254740993",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9007199254740993\"}"
+        },
+        {
+            "id": "num-019",
+            "type": "number",
+            "body": "{\"value\":9007199254740993}",
+            "status": "set",
+            "stored": "9007199254740993",
+            "display": "9007199254740993",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9007199254740993\"}"
+        },
+        {
+            "id": "num-020",
+            "type": "number",
+            "body": "{\"value\":\"9223372036854775807\"}",
+            "status": "set",
+            "stored": "9223372036854775807",
+            "display": "9223372036854775807",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9223372036854775807\"}"
+        },
+        {
+            "id": "num-021",
+            "type": "number",
+            "body": "{\"value\":9223372036854775807}",
+            "status": "set",
+            "stored": "9223372036854775807",
+            "display": "9223372036854775807",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9223372036854775807\"}"
+        },
+        {
+            "id": "num-022",
+            "type": "number",
+            "body": "{\"value\":\"9223372036854775808\"}",
+            "status": "set",
+            "stored": "9.223372036854776e+18",
+            "display": "9.2233720368548E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9.2233720368548E+18\"}"
+        },
+        {
+            "id": "num-023",
+            "type": "number",
+            "body": "{\"value\":9223372036854775808}",
+            "status": "set",
+            "stored": "9.223372036854776e+18",
+            "display": "9.2233720368548E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"9.2233720368548E+18\"}"
+        },
+        {
+            "id": "num-024",
+            "type": "number",
+            "body": "{\"value\":\"-9223372036854775808\"}",
+            "status": "set",
+            "stored": "-9223372036854775808",
+            "display": "-9223372036854775808",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-9223372036854775808\"}"
+        },
+        {
+            "id": "num-025",
+            "type": "number",
+            "body": "{\"value\":-9223372036854775808}",
+            "status": "set",
+            "stored": "-9223372036854775808",
+            "display": "-9223372036854775808",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-9223372036854775808\"}"
+        },
+        {
+            "id": "num-026",
+            "type": "number",
+            "body": "{\"value\":\"-9223372036854775809\"}",
+            "status": "set",
+            "stored": "-9.223372036854776e+18",
+            "display": "-9.2233720368548E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-9.2233720368548E+18\"}"
+        },
+        {
+            "id": "num-027",
+            "type": "number",
+            "body": "{\"value\":-9223372036854775809}",
+            "status": "set",
+            "stored": "-9.223372036854776e+18",
+            "display": "-9.2233720368548E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-9.2233720368548E+18\"}"
+        },
+        {
+            "id": "num-028",
+            "type": "number",
+            "body": "{\"value\":\"-1.5e-7\"}",
+            "status": "set",
+            "stored": "-1.5e-7",
+            "display": "-1.5E-7",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-1.5E-7\"}"
+        },
+        {
+            "id": "num-029",
+            "type": "number",
+            "body": "{\"value\":-1.5e-7}",
+            "status": "set",
+            "stored": "-1.5e-7",
+            "display": "-1.5E-7",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-1.5E-7\"}"
+        },
+        {
+            "id": "num-030",
+            "type": "number",
+            "body": "{\"value\":1e20}",
+            "status": "set",
+            "stored": "1.0e+20",
+            "display": "1.0E+20",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+20\"}"
+        },
+        {
+            "id": "num-031",
+            "type": "number",
+            "body": "{\"value\":\"1e20\"}",
+            "status": "set",
+            "stored": "1.0e+20",
+            "display": "1.0E+20",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+20\"}"
+        },
+        {
+            "id": "num-032",
+            "type": "number",
+            "body": "{\"value\":\"1e14\"}",
+            "status": "set",
+            "stored": "100000000000000.0",
+            "display": "1.0E+14",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+14\"}"
+        },
+        {
+            "id": "num-033",
+            "type": "number",
+            "body": "{\"value\":1e14}",
+            "status": "set",
+            "stored": "100000000000000.0",
+            "display": "1.0E+14",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+14\"}"
+        },
+        {
+            "id": "num-034",
+            "type": "number",
+            "body": "{\"value\":\"1e15\"}",
+            "status": "set",
+            "stored": "1000000000000000.0",
+            "display": "1.0E+15",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+15\"}"
+        },
+        {
+            "id": "num-035",
+            "type": "number",
+            "body": "{\"value\":1e15}",
+            "status": "set",
+            "stored": "1000000000000000.0",
+            "display": "1.0E+15",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+15\"}"
+        },
+        {
+            "id": "num-036",
+            "type": "number",
+            "body": "{\"value\":\"1e16\"}",
+            "status": "set",
+            "stored": "10000000000000000.0",
+            "display": "1.0E+16",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+16\"}"
+        },
+        {
+            "id": "num-037",
+            "type": "number",
+            "body": "{\"value\":1e16}",
+            "status": "set",
+            "stored": "10000000000000000.0",
+            "display": "1.0E+16",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+16\"}"
+        },
+        {
+            "id": "num-038",
+            "type": "number",
+            "body": "{\"value\":\"1e17\"}",
+            "status": "set",
+            "stored": "1.0e+17",
+            "display": "1.0E+17",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+17\"}"
+        },
+        {
+            "id": "num-039",
+            "type": "number",
+            "body": "{\"value\":1e17}",
+            "status": "set",
+            "stored": "1.0e+17",
+            "display": "1.0E+17",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+17\"}"
+        },
+        {
+            "id": "num-040",
+            "type": "number",
+            "body": "{\"value\":\"1e18\"}",
+            "status": "set",
+            "stored": "1.0e+18",
+            "display": "1.0E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+18\"}"
+        },
+        {
+            "id": "num-041",
+            "type": "number",
+            "body": "{\"value\":1e18}",
+            "status": "set",
+            "stored": "1.0e+18",
+            "display": "1.0E+18",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+18\"}"
+        },
+        {
+            "id": "num-042",
+            "type": "number",
+            "body": "{\"value\":\"1e19\"}",
+            "status": "set",
+            "stored": "1.0e+19",
+            "display": "1.0E+19",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+19\"}"
+        },
+        {
+            "id": "num-043",
+            "type": "number",
+            "body": "{\"value\":1e19}",
+            "status": "set",
+            "stored": "1.0e+19",
+            "display": "1.0E+19",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+19\"}"
+        },
+        {
+            "id": "num-044",
+            "type": "number",
+            "body": "{\"value\":\"1e20\"}",
+            "status": "set",
+            "stored": "1.0e+20",
+            "display": "1.0E+20",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+20\"}"
+        },
+        {
+            "id": "num-045",
+            "type": "number",
+            "body": "{\"value\":1e20}",
+            "status": "set",
+            "stored": "1.0e+20",
+            "display": "1.0E+20",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+20\"}"
+        },
+        {
+            "id": "num-046",
+            "type": "number",
+            "body": "{\"value\":\"1e21\"}",
+            "status": "set",
+            "stored": "1.0e+21",
+            "display": "1.0E+21",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+21\"}"
+        },
+        {
+            "id": "num-047",
+            "type": "number",
+            "body": "{\"value\":1e21}",
+            "status": "set",
+            "stored": "1.0e+21",
+            "display": "1.0E+21",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+21\"}"
+        },
+        {
+            "id": "num-048",
+            "type": "number",
+            "body": "{\"value\":\"1e-3\"}",
+            "status": "set",
+            "stored": "0.001",
+            "display": "0.001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.001\"}"
+        },
+        {
+            "id": "num-049",
+            "type": "number",
+            "body": "{\"value\":1e-3}",
+            "status": "set",
+            "stored": "0.001",
+            "display": "0.001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.001\"}"
+        },
+        {
+            "id": "num-050",
+            "type": "number",
+            "body": "{\"value\":\"1e-4\"}",
+            "status": "set",
+            "stored": "0.0001",
+            "display": "0.0001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.0001\"}"
+        },
+        {
+            "id": "num-051",
+            "type": "number",
+            "body": "{\"value\":1e-4}",
+            "status": "set",
+            "stored": "0.0001",
+            "display": "0.0001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.0001\"}"
+        },
+        {
+            "id": "num-052",
+            "type": "number",
+            "body": "{\"value\":\"1e-5\"}",
+            "status": "set",
+            "stored": "1.0e-5",
+            "display": "1.0E-5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-5\"}"
+        },
+        {
+            "id": "num-053",
+            "type": "number",
+            "body": "{\"value\":1e-5}",
+            "status": "set",
+            "stored": "1.0e-5",
+            "display": "1.0E-5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-5\"}"
+        },
+        {
+            "id": "num-054",
+            "type": "number",
+            "body": "{\"value\":\"1e-6\"}",
+            "status": "set",
+            "stored": "1.0e-6",
+            "display": "1.0E-6",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-6\"}"
+        },
+        {
+            "id": "num-055",
+            "type": "number",
+            "body": "{\"value\":1e-6}",
+            "status": "set",
+            "stored": "1.0e-6",
+            "display": "1.0E-6",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-6\"}"
+        },
+        {
+            "id": "num-056",
+            "type": "number",
+            "body": "{\"value\":\"5.\"}",
+            "status": "set",
+            "stored": "5.0",
+            "display": "5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"5\"}"
+        },
+        {
+            "id": "num-057",
+            "type": "number",
+            "body": "{\"value\":\"+5\"}",
+            "status": "set",
+            "stored": "5",
+            "display": "5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"5\"}"
+        },
+        {
+            "id": "num-058",
+            "type": "number",
+            "body": "{\"value\":\"-.5e-3\"}",
+            "status": "set",
+            "stored": "-0.0005",
+            "display": "-0.0005",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-0.0005\"}"
+        },
+        {
+            "id": "num-059",
+            "type": "number",
+            "body": "{\"value\":\"1e\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-060",
+            "type": "number",
+            "body": "{\"value\":\"١\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-061",
+            "type": "number",
+            "body": "{\"value\":\"0x1A\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-062",
+            "type": "number",
+            "body": "{\"value\":\"1_000\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-063",
+            "type": "number",
+            "body": "{\"value\":true}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-064",
+            "type": "number",
+            "body": "{\"value\":false}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-065",
+            "type": "number",
+            "body": "{\"value\":\"1e400\"}",
+            "status": "500:Doctrine\\DBAL\\Types\\Exception\\SerializationFailed"
+        },
+        {
+            "id": "num-066",
+            "type": "number",
+            "body": "{\"value\":1e400}",
+            "status": "500:Doctrine\\DBAL\\Types\\Exception\\SerializationFailed"
+        },
+        {
+            "id": "num-067",
+            "type": "number",
+            "body": "{\"value\":\"-1e400\"}",
+            "status": "500:Doctrine\\DBAL\\Types\\Exception\\SerializationFailed"
+        },
+        {
+            "id": "num-068",
+            "type": "number",
+            "body": "{\"value\":-1e400}",
+            "status": "500:Doctrine\\DBAL\\Types\\Exception\\SerializationFailed"
+        },
+        {
+            "id": "num-069",
+            "type": "number",
+            "body": "{\"value\":\"abc\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-070",
+            "type": "number",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "num-071",
+            "type": "number",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "num-072",
+            "type": "number",
+            "body": "{\"value\":[]}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-073",
+            "type": "number",
+            "body": "{\"value\":{\"a\":1}}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-074",
+            "type": "number",
+            "body": "{\"value\":[1]}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-075",
+            "type": "number",
+            "body": "{\"value\":\"0.1\"}",
+            "status": "set",
+            "stored": "0.1",
+            "display": "0.1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.1\"}"
+        },
+        {
+            "id": "num-076",
+            "type": "number",
+            "body": "{\"value\":0.30000000000000004}",
+            "status": "set",
+            "stored": "0.30000000000000004",
+            "display": "0.3",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.3\"}"
+        },
+        {
+            "id": "num-077",
+            "type": "number",
+            "body": "{\"value\":\"0.30000000000000004\"}",
+            "status": "set",
+            "stored": "0.30000000000000004",
+            "display": "0.3",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.3\"}"
+        },
+        {
+            "id": "num-078",
+            "type": "number",
+            "body": "{\"value\":\"123.456\"}",
+            "status": "set",
+            "stored": "123.456",
+            "display": "123.456",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"123.456\"}"
+        },
+        {
+            "id": "num-079",
+            "type": "number",
+            "body": "{\"value\":\"1.5e300\"}",
+            "status": "set",
+            "stored": "1.5e+300",
+            "display": "1.5E+300",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.5E+300\"}"
+        },
+        {
+            "id": "num-080",
+            "type": "number",
+            "body": "{\"value\":\"100000000000000\"}",
+            "status": "set",
+            "stored": "100000000000000",
+            "display": "100000000000000",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"100000000000000\"}"
+        },
+        {
+            "id": "num-081",
+            "type": "number",
+            "body": "{\"value\":1e15}",
+            "status": "set",
+            "stored": "1000000000000000.0",
+            "display": "1.0E+15",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+15\"}"
+        },
+        {
+            "id": "num-082",
+            "type": "number",
+            "body": "{\"value\":\"1.0\"}",
+            "status": "set",
+            "stored": "1.0",
+            "display": "1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1\"}"
+        },
+        {
+            "id": "num-083",
+            "type": "number",
+            "body": "{\"value\":1.0}",
+            "status": "set",
+            "stored": "1.0",
+            "display": "1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1\"}"
+        },
+        {
+            "id": "num-084",
+            "type": "number",
+            "body": "{\"value\":\"  \"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-085",
+            "type": "number",
+            "body": "{\"value\":\" 1 2\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-086",
+            "type": "number",
+            "body": "{\"value\":\"NaN\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-087",
+            "type": "number",
+            "body": "{\"value\":\"INF\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-088",
+            "type": "number",
+            "body": "{\"value\":\"1e+2\"}",
+            "status": "set",
+            "stored": "100.0",
+            "display": "100",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"100\"}"
+        },
+        {
+            "id": "num-089",
+            "type": "number",
+            "body": "{\"value\":\"1E2\"}",
+            "status": "set",
+            "stored": "100.0",
+            "display": "100",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"100\"}"
+        },
+        {
+            "id": "num-090",
+            "type": "number",
+            "body": "{\"value\":\"0.000021\"}",
+            "status": "set",
+            "stored": "2.1e-5",
+            "display": "2.1E-5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"2.1E-5\"}"
+        },
+        {
+            "id": "num-091",
+            "type": "number",
+            "body": "{\"value\":\"2.5e-5\"}",
+            "status": "set",
+            "stored": "2.5e-5",
+            "display": "2.5E-5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"2.5E-5\"}"
+        },
+        {
+            "id": "num-092",
+            "type": "number",
+            "body": "{\"value\":1.7976931348623157e308}",
+            "status": "set",
+            "stored": "1.7976931348623157e+308",
+            "display": "1.7976931348623E+308",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.7976931348623E+308\"}"
+        },
+        {
+            "id": "num-093",
+            "type": "number",
+            "body": "{\"value\":5e-324}",
+            "status": "set",
+            "stored": "5.0e-324",
+            "display": "4.9406564584125E-324",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"4.9406564584125E-324\"}"
+        },
+        {
+            "id": "num-094",
+            "type": "number",
+            "body": "{\"value\":\"4.9e-324\"}",
+            "status": "set",
+            "stored": "5.0e-324",
+            "display": "4.9406564584125E-324",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"4.9406564584125E-324\"}"
+        },
+        {
+            "id": "num-095",
+            "type": "number",
+            "body": "{\"value\":\"12abc\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-096",
+            "type": "number",
+            "body": "{\"value\":\" 12\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-097",
+            "type": "number",
+            "body": "{\"value\":\"\\u000b12\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-098",
+            "type": "number",
+            "body": "{\"value\":\"\\f12\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-099",
+            "type": "number",
+            "body": "{\"value\":\"12\\f\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-100",
+            "type": "number",
+            "body": "{\"value\":\"\\r12\\r\"}",
+            "status": "set",
+            "stored": "12",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-101",
+            "type": "number",
+            "body": "{\"value\":\"1.\"}",
+            "status": "set",
+            "stored": "1.0",
+            "display": "1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1\"}"
+        },
+        {
+            "id": "num-102",
+            "type": "number",
+            "body": "{\"value\":\".\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-103",
+            "type": "number",
+            "body": "{\"value\":\"-\"}",
+            "status": "400:Valeur numérique attendue."
+        },
+        {
+            "id": "num-104",
+            "type": "number",
+            "body": "{\"value\":\"+.5\"}",
+            "status": "set",
+            "stored": "0.5",
+            "display": "0.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.5\"}"
+        },
+        {
+            "id": "num-105",
+            "type": "number",
+            "body": "{\"value\":\"0e0\"}",
+            "status": "set",
+            "stored": "0.0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-106",
+            "type": "number",
+            "body": "{\"value\":\"-0e0\"}",
+            "status": "set",
+            "stored": "0.0",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "num-107",
+            "type": "number",
+            "body": "{\"value\":123456789012345678}",
+            "status": "set",
+            "stored": "123456789012345678",
+            "display": "123456789012345678",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"123456789012345678\"}"
+        },
+        {
+            "id": "num-108",
+            "type": "number",
+            "body": "{\"value\":\"0.1e1\"}",
+            "status": "set",
+            "stored": "1.0",
+            "display": "1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1\"}"
+        },
+        {
+            "id": "num-109",
+            "type": "number",
+            "body": "{\"value\":\"1e-7\"}",
+            "status": "set",
+            "stored": "1.0e-7",
+            "display": "1.0E-7",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-7\"}"
+        },
+        {
+            "id": "num-110",
+            "type": "number",
+            "body": "{\"value\":0.00001}",
+            "status": "set",
+            "stored": "1.0e-5",
+            "display": "1.0E-5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-5\"}"
+        },
+        {
+            "id": "num-111",
+            "type": "number",
+            "body": "{\"value\":\"12.000\"}",
+            "status": "set",
+            "stored": "12.0",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-112",
+            "type": "number",
+            "body": "{\"value\":12.000}",
+            "status": "set",
+            "stored": "12.0",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "num-113",
+            "type": "number",
+            "body": "{\"value\":\"-12\"}",
+            "status": "set",
+            "stored": "-12",
+            "display": "-12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-12\"}"
+        },
+        {
+            "id": "num-114",
+            "type": "number",
+            "body": "{\"value\":-12}",
+            "status": "set",
+            "stored": "-12",
+            "display": "-12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"-12\"}"
+        },
+        {
+            "id": "num-115",
+            "type": "number",
+            "body": "{\"value\":\"2147483647\"}",
+            "status": "set",
+            "stored": "2147483647",
+            "display": "2147483647",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"2147483647\"}"
+        },
+        {
+            "id": "num-116",
+            "type": "number",
+            "body": "{\"value\":2147483648}",
+            "status": "set",
+            "stored": "2147483648",
+            "display": "2147483648",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"2147483648\"}"
+        },
+        {
+            "id": "num-117",
+            "type": "number",
+            "body": "{\"value\":\"1.23456789012345678\"}",
+            "status": "set",
+            "stored": "1.2345678901234567",
+            "display": "1.2345678901235",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.2345678901235\"}"
+        },
+        {
+            "id": "num-118",
+            "type": "number",
+            "body": "{\"value\":0.1}",
+            "status": "set",
+            "stored": "0.1",
+            "display": "0.1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.1\"}"
+        },
+        {
+            "id": "num-119",
+            "type": "number",
+            "body": "{\"value\":\"3.14159265358979\"}",
+            "status": "set",
+            "stored": "3.14159265358979",
+            "display": "3.1415926535898",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"3.1415926535898\"}"
+        },
+        {
+            "id": "num-120",
+            "type": "number",
+            "body": "{\"value\":\"1e-10\"}",
+            "status": "set",
+            "stored": "1.0e-10",
+            "display": "1.0E-10",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E-10\"}"
+        },
+        {
+            "id": "num-121",
+            "type": "number",
+            "body": "{}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "num-122",
+            "type": "number",
+            "body": "",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "chk-001",
+            "type": "checkbox",
+            "body": "{\"value\":true}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-002",
+            "type": "checkbox",
+            "body": "{\"value\":false}",
+            "status": "set",
+            "stored": "false",
+            "display": "Non",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Non\"}"
+        },
+        {
+            "id": "chk-003",
+            "type": "checkbox",
+            "body": "{\"value\":1}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-004",
+            "type": "checkbox",
+            "body": "{\"value\":0}",
+            "status": "set",
+            "stored": "false",
+            "display": "Non",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Non\"}"
+        },
+        {
+            "id": "chk-005",
+            "type": "checkbox",
+            "body": "{\"value\":\"0\"}",
+            "status": "set",
+            "stored": "false",
+            "display": "Non",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Non\"}"
+        },
+        {
+            "id": "chk-006",
+            "type": "checkbox",
+            "body": "{\"value\":\"1\"}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-007",
+            "type": "checkbox",
+            "body": "{\"value\":\"false\"}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-008",
+            "type": "checkbox",
+            "body": "{\"value\":\"true\"}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-009",
+            "type": "checkbox",
+            "body": "{\"value\":[]}",
+            "status": "set",
+            "stored": "false",
+            "display": "Non",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Non\"}"
+        },
+        {
+            "id": "chk-010",
+            "type": "checkbox",
+            "body": "{\"value\":[0]}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-011",
+            "type": "checkbox",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "chk-012",
+            "type": "checkbox",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "chk-013",
+            "type": "checkbox",
+            "body": "{\"value\":\"x\"}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-014",
+            "type": "checkbox",
+            "body": "{\"value\":0.0}",
+            "status": "set",
+            "stored": "false",
+            "display": "Non",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Non\"}"
+        },
+        {
+            "id": "chk-015",
+            "type": "checkbox",
+            "body": "{\"value\":{\"a\":1}}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-016",
+            "type": "checkbox",
+            "body": "{\"value\":-1}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "chk-017",
+            "type": "checkbox",
+            "body": "{\"value\":\" \"}",
+            "status": "set",
+            "stored": "true",
+            "display": "Oui",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Oui\"}"
+        },
+        {
+            "id": "date-001",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-002",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-003",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T23:30:00-05:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-004",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00+14:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-005",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T00:30:00+01:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-006",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-007",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00.123456789Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-008",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00.5+01:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-009",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-010",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01 10:00:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-011",
+            "type": "date",
+            "body": "{\"value\":\"01/12/2026\"}",
+            "status": "set",
+            "stored": "\"2026-01-12\"",
+            "display": "12/01/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\\/01\\/2026\"}"
+        },
+        {
+            "id": "date-012",
+            "type": "date",
+            "body": "{\"value\":\"2026-02-30\"}",
+            "status": "set",
+            "stored": "\"2026-03-02\"",
+            "display": "02/03/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"02\\/03\\/2026\"}"
+        },
+        {
+            "id": "date-013",
+            "type": "date",
+            "body": "{\"value\":\"2026-02-29\"}",
+            "status": "set",
+            "stored": "\"2026-03-01\"",
+            "display": "01/03/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/03\\/2026\"}"
+        },
+        {
+            "id": "date-014",
+            "type": "date",
+            "body": "{\"value\":\"2024-02-29\"}",
+            "status": "set",
+            "stored": "\"2024-02-29\"",
+            "display": "29/02/2024",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"29\\/02\\/2024\"}"
+        },
+        {
+            "id": "date-015",
+            "type": "date",
+            "body": "{\"value\":\"12\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-016",
+            "type": "date",
+            "body": "{\"value\":\"pas-une-date\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-017",
+            "type": "date",
+            "body": "{\"value\":\"@0\"}",
+            "status": "set",
+            "stored": "\"1970-01-01\"",
+            "display": "01/01/1970",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/01\\/1970\"}"
+        },
+        {
+            "id": "date-018",
+            "type": "date",
+            "body": "{\"value\":\"2026-13-01\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-019",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-32\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-020",
+            "type": "date",
+            "body": "{\"value\":20261201}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-021",
+            "type": "date",
+            "body": "{\"value\":true}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-022",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01t10:00:00z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-023",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00+0100\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-024",
+            "type": "date",
+            "body": "{\"value\":\"+2026-12-01\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-025",
+            "type": "date",
+            "body": "{\"value\":\"0001-01-01\"}",
+            "status": "set",
+            "stored": "\"0001-01-01\"",
+            "display": "01/01/0001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/01\\/0001\"}"
+        },
+        {
+            "id": "date-026",
+            "type": "date",
+            "body": "{\"value\":\"9999-12-31\"}",
+            "status": "set",
+            "stored": "\"9999-12-31\"",
+            "display": "31/12/9999",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"31\\/12\\/9999\"}"
+        },
+        {
+            "id": "date-027",
+            "type": "date",
+            "body": "{\"value\":\" 2026-12-01\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-028",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01 \"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-029",
+            "type": "date",
+            "body": "{\"value\":\"2026-1-1\"}",
+            "status": "set",
+            "stored": "\"2026-01-01\"",
+            "display": "01/01/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/01\\/2026\"}"
+        },
+        {
+            "id": "date-030",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T24:00:00Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-02\"",
+            "display": "02/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"02\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-031",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:60:00Z\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-032",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00.Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-033",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00.1234567890Z\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-034",
+            "type": "date",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "date-035",
+            "type": "date",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "date-036",
+            "type": "date",
+            "body": "{\"value\":[\"2026-12-01\"]}",
+            "status": "500:DateMalformedStringException",
+            "warnings": [
+                "Array to string conversion"
+            ]
+        },
+        {
+            "id": "date-037",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00+01\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-038",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00-00:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-039",
+            "type": "date",
+            "body": "{\"value\":\"20261201\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-040",
+            "type": "date",
+            "body": "{\"value\":\"2026/12/01\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-041",
+            "type": "date",
+            "body": "{\"value\":\"1 décembre 2026\"}",
+            "status": "500:DateMalformedStringException"
+        },
+        {
+            "id": "date-042",
+            "type": "date",
+            "body": "{\"value\":\"2026-W49\"}",
+            "status": "set",
+            "stored": "\"2026-11-30\"",
+            "display": "30/11/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"30\\/11\\/2026\"}"
+        },
+        {
+            "id": "date-043",
+            "type": "date",
+            "body": "{\"value\":\"2026-12-01T10:00:00+24:00\"}",
+            "status": "set",
+            "stored": "\"2026-12-01\"",
+            "display": "01/12/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/12\\/2026\"}"
+        },
+        {
+            "id": "date-044",
+            "type": "date",
+            "body": "{\"value\":\"1900-02-29\"}",
+            "status": "set",
+            "stored": "\"1900-03-01\"",
+            "display": "01/03/1900",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/03\\/1900\"}"
+        },
+        {
+            "id": "date-045",
+            "type": "date",
+            "body": "{\"value\":\"2000-02-29\"}",
+            "status": "set",
+            "stored": "\"2000-02-29\"",
+            "display": "29/02/2000",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"29\\/02\\/2000\"}"
+        },
+        {
+            "id": "date-046",
+            "type": "date",
+            "body": "{\"value\":\"2026-00-10\"}",
+            "status": "set",
+            "stored": "\"2025-12-10\"",
+            "display": "10/12/2025",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"10\\/12\\/2025\"}"
+        },
+        {
+            "id": "date-047",
+            "type": "date",
+            "body": "{\"value\":\"2026-04-31\"}",
+            "status": "set",
+            "stored": "\"2026-05-01\"",
+            "display": "01/05/2026",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"01\\/05\\/2026\"}"
+        },
+        {
+            "id": "date-048",
+            "type": "date",
+            "body": "{\"value\":\"tomorrow\"}",
+            "volatile": true,
+            "status": "set"
+        },
+        {
+            "id": "date-049",
+            "type": "date",
+            "body": "{\"value\":\"now\"}",
+            "volatile": true,
+            "status": "set"
+        },
+        {
+            "id": "date-050",
+            "type": "date",
+            "body": "{\"value\":\"yesterday\"}",
+            "volatile": true,
+            "status": "set"
+        },
+        {
+            "id": "date-051",
+            "type": "date",
+            "body": "{\"value\":\"next monday\"}",
+            "volatile": true,
+            "status": "set"
+        },
+        {
+            "id": "date-052",
+            "type": "date",
+            "body": "{\"value\":\"+1 day\"}",
+            "volatile": true,
+            "status": "set"
+        },
+        {
+            "id": "sel-001",
+            "type": "select",
+            "body": "{\"value\":\"a1b2c3d4\"}",
+            "status": "set",
+            "stored": "\"a1b2c3d4\"",
+            "display": "Société",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Soci\\u00e9t\\u00e9\"}"
+        },
+        {
+            "id": "sel-002",
+            "type": "select",
+            "body": "{\"value\":\"dup\"}",
+            "status": "set",
+            "stored": "\"dup\"",
+            "display": "Second",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Second\"}"
+        },
+        {
+            "id": "sel-003",
+            "type": "select",
+            "body": "{\"value\":\"opt_é\"}",
+            "status": "set",
+            "stored": "\"opt_\\u00e9\"",
+            "display": "Étiquette é",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u00c9tiquette \\u00e9\"}"
+        },
+        {
+            "id": "sel-004",
+            "type": "select",
+            "body": "{\"value\":\"漢\"}",
+            "status": "set",
+            "stored": "\"\\u6f22\"",
+            "display": "漢字",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u6f22\\u5b57\"}"
+        },
+        {
+            "id": "sel-005",
+            "type": "select",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "sel-006",
+            "type": "select",
+            "body": "{\"value\":\"A1B2C3D4\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-007",
+            "type": "select",
+            "body": "{\"value\":\" a1b2c3d4\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-008",
+            "type": "select",
+            "body": "{\"value\":\"inconnu\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-009",
+            "type": "select",
+            "body": "{\"value\":12}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-010",
+            "type": "select",
+            "body": "{\"value\":\"12\"}",
+            "status": "set",
+            "stored": "\"12\"",
+            "display": "Douze",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Douze\"}"
+        },
+        {
+            "id": "sel-011",
+            "type": "select",
+            "body": "{\"value\":true}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-012",
+            "type": "select",
+            "body": "{\"value\":[\"a1b2c3d4\"]}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-013",
+            "type": "select",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "sel-014",
+            "type": "select",
+            "body": "{\"value\":\"sans id\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-015",
+            "type": "select",
+            "body": "{\"value\":\"Société\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-016",
+            "type": "select",
+            "body": "{\"value\":\"0\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-017",
+            "type": "select",
+            "body": "{\"value\":0}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-018",
+            "type": "select",
+            "body": "{\"value\":\"a1b2c3d4 \"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "sel-019",
+            "type": "select",
+            "body": "{\"value\":\"opt_é\"}",
+            "status": "400:Option inconnue."
+        },
+        {
+            "id": "url-001",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\"",
+            "display": "https://exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\"}"
+        },
+        {
+            "id": "url-002",
+            "type": "url",
+            "body": "{\"value\":\"http://a\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/a\"",
+            "display": "http://a",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/a\"}"
+        },
+        {
+            "id": "url-003",
+            "type": "url",
+            "body": "{\"value\":\"mailto:x@y.z\"}",
+            "status": "set",
+            "stored": "\"mailto:x@y.z\"",
+            "display": "mailto:x@y.z",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"mailto:x@y.z\"}"
+        },
+        {
+            "id": "url-004",
+            "type": "url",
+            "body": "{\"value\":\"ftp://a.b/c\"}",
+            "status": "set",
+            "stored": "\"ftp:\\/\\/a.b\\/c\"",
+            "display": "ftp://a.b/c",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"ftp:\\/\\/a.b\\/c\"}"
+        },
+        {
+            "id": "url-005",
+            "type": "url",
+            "body": "{\"value\":\"http://[::1]/\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/[::1]\\/\"",
+            "display": "http://[::1]/",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/[::1]\\/\"}"
+        },
+        {
+            "id": "url-006",
+            "type": "url",
+            "body": "{\"value\":\"javascript:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-007",
+            "type": "url",
+            "body": "{\"value\":\"JavaScript:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-008",
+            "type": "url",
+            "body": "{\"value\":\"JAVASCRIPT:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-009",
+            "type": "url",
+            "body": "{\"value\":\" javascript:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-010",
+            "type": "url",
+            "body": "{\"value\":\"javascript://exemple.fr/%0aalert(1)\"}",
+            "status": "set",
+            "stored": "\"javascript:\\/\\/exemple.fr\\/%0aalert(1)\"",
+            "display": "javascript://exemple.fr/%0aalert(1)",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"javascript:\\/\\/exemple.fr\\/%0aalert(1)\"}"
+        },
+        {
+            "id": "url-011",
+            "type": "url",
+            "body": "{\"value\":\"data:text/html,abc\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-012",
+            "type": "url",
+            "body": "{\"value\":\"exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-013",
+            "type": "url",
+            "body": "{\"value\":\"http://exemple .fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-014",
+            "type": "url",
+            "body": "{\"value\":\"http://exémple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-015",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/é\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-016",
+            "type": "url",
+            "body": "{\"value\":\"http://xn--exmple-cva.fr\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/xn--exmple-cva.fr\"",
+            "display": "http://xn--exmple-cva.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/xn--exmple-cva.fr\"}"
+        },
+        {
+            "id": "url-017",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:8443/a?b=c#d\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr:8443\\/a?b=c#d\"",
+            "display": "https://exemple.fr:8443/a?b=c#d",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr:8443\\/a?b=c#d\"}"
+        },
+        {
+            "id": "url-018",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:0\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr:0\"",
+            "display": "https://exemple.fr:0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr:0\"}"
+        },
+        {
+            "id": "url-019",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:65535\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr:65535\"",
+            "display": "https://exemple.fr:65535",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr:65535\"}"
+        },
+        {
+            "id": "url-020",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:65536\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-021",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:-1\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-022",
+            "type": "url",
+            "body": "{\"value\":\"https://user:pass@exemple.fr\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/user:pass@exemple.fr\"",
+            "display": "https://user:pass@exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/user:pass@exemple.fr\"}"
+        },
+        {
+            "id": "url-023",
+            "type": "url",
+            "body": "{\"value\":\"https://user@exemple.fr\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/user@exemple.fr\"",
+            "display": "https://user@exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/user@exemple.fr\"}"
+        },
+        {
+            "id": "url-024",
+            "type": "url",
+            "body": "{\"value\":\"http://127.0.0.1\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/127.0.0.1\"",
+            "display": "http://127.0.0.1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/127.0.0.1\"}"
+        },
+        {
+            "id": "url-025",
+            "type": "url",
+            "body": "{\"value\":\"http://256.1.1.1\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/256.1.1.1\"",
+            "display": "http://256.1.1.1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/256.1.1.1\"}"
+        },
+        {
+            "id": "url-026",
+            "type": "url",
+            "body": "{\"value\":\"http://[::1]:80/\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/[::1]:80\\/\"",
+            "display": "http://[::1]:80/",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/[::1]:80\\/\"}"
+        },
+        {
+            "id": "url-027",
+            "type": "url",
+            "body": "{\"value\":\"http://[2001:db8::1]/\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/[2001:db8::1]\\/\"",
+            "display": "http://[2001:db8::1]/",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/[2001:db8::1]\\/\"}"
+        },
+        {
+            "id": "url-028",
+            "type": "url",
+            "body": "{\"value\":\"http://[::ffff:127.0.0.1]/\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/[::ffff:127.0.0.1]\\/\"",
+            "display": "http://[::ffff:127.0.0.1]/",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/[::ffff:127.0.0.1]\\/\"}"
+        },
+        {
+            "id": "url-029",
+            "type": "url",
+            "body": "{\"value\":\"http://[fe80::1%25eth0]/\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-030",
+            "type": "url",
+            "body": "{\"value\":\"http://[::1\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-031",
+            "type": "url",
+            "body": "{\"value\":\"http://exemple.fr/a b\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-032",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/<script>\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\\/<script>\"",
+            "display": "https://exemple.fr/<script>",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\\/<script>\"}"
+        },
+        {
+            "id": "url-033",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/\\\"\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\\/\\\"\"",
+            "display": "https://exemple.fr/\"",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\\/\\\"\"}"
+        },
+        {
+            "id": "url-034",
+            "type": "url",
+            "body": "{\"value\":\"file:///etc/passwd\"}",
+            "status": "set",
+            "stored": "\"file:\\/\\/\\/etc\\/passwd\"",
+            "display": "file:///etc/passwd",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"file:\\/\\/\\/etc\\/passwd\"}"
+        },
+        {
+            "id": "url-035",
+            "type": "url",
+            "body": "{\"value\":\"file://localhost/etc\"}",
+            "status": "set",
+            "stored": "\"file:\\/\\/localhost\\/etc\"",
+            "display": "file://localhost/etc",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"file:\\/\\/localhost\\/etc\"}"
+        },
+        {
+            "id": "url-036",
+            "type": "url",
+            "body": "{\"value\":\"tel:+33123456789\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-037",
+            "type": "url",
+            "body": "{\"value\":\"urn:isbn:0451450523\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-038",
+            "type": "url",
+            "body": "{\"value\":\"news:comp.lang\"}",
+            "status": "set",
+            "stored": "\"news:comp.lang\"",
+            "display": "news:comp.lang",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"news:comp.lang\"}"
+        },
+        {
+            "id": "url-039",
+            "type": "url",
+            "body": "{\"value\":\"ssh://user@exemple.fr\"}",
+            "status": "set",
+            "stored": "\"ssh:\\/\\/user@exemple.fr\"",
+            "display": "ssh://user@exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"ssh:\\/\\/user@exemple.fr\"}"
+        },
+        {
+            "id": "url-040",
+            "type": "url",
+            "body": "{\"value\":\"https:exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-041",
+            "type": "url",
+            "body": "{\"value\":\"https:/exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-042",
+            "type": "url",
+            "body": "{\"value\":\"https:///exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-043",
+            "type": "url",
+            "body": "{\"value\":\"//exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-044",
+            "type": "url",
+            "body": "{\"value\":\"https://\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-045",
+            "type": "url",
+            "body": "{\"value\":\"https://-exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-046",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple-.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-047",
+            "type": "url",
+            "body": "{\"value\":\"https://ex_ample.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-048",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple..fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-049",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr.\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr.\"",
+            "display": "https://exemple.fr.",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr.\"}"
+        },
+        {
+            "id": "url-050",
+            "type": "url",
+            "body": "{\"value\":\"https://a.b.c.d.e.f\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/a.b.c.d.e.f\"",
+            "display": "https://a.b.c.d.e.f",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/a.b.c.d.e.f\"}"
+        },
+        {
+            "id": "url-051",
+            "type": "url",
+            "body": "{\"value\":\"HTTPS://EXEMPLE.FR\"}",
+            "status": "set",
+            "stored": "\"HTTPS:\\/\\/EXEMPLE.FR\"",
+            "display": "HTTPS://EXEMPLE.FR",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"HTTPS:\\/\\/EXEMPLE.FR\"}"
+        },
+        {
+            "id": "url-052",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/%zz\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\\/%zz\"",
+            "display": "https://exemple.fr/%zz",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\\/%zz\"}"
+        },
+        {
+            "id": "url-053",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/%41\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\\/%41\"",
+            "display": "https://exemple.fr/%41",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\\/%41\"}"
+        },
+        {
+            "id": "url-054",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr?a\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr?a\"",
+            "display": "https://exemple.fr?a",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr?a\"}"
+        },
+        {
+            "id": "url-055",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr#\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr#\"",
+            "display": "https://exemple.fr#",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr#\"}"
+        },
+        {
+            "id": "url-056",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr\\n\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-057",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr\\t\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-058",
+            "type": "url",
+            "body": "{\"value\":\"\\thttps://exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-059",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/\\u0000\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-060",
+            "type": "url",
+            "body": "{\"value\":\"mailto:\"}",
+            "status": "set",
+            "stored": "\"mailto:\"",
+            "display": "mailto:",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"mailto:\"}"
+        },
+        {
+            "id": "url-061",
+            "type": "url",
+            "body": "{\"value\":\"mailto:a\"}",
+            "status": "set",
+            "stored": "\"mailto:a\"",
+            "display": "mailto:a",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"mailto:a\"}"
+        },
+        {
+            "id": "url-062",
+            "type": "url",
+            "body": "{\"value\":\"http://localhost\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/localhost\"",
+            "display": "http://localhost",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/localhost\"}"
+        },
+        {
+            "id": "url-063",
+            "type": "url",
+            "body": "{\"value\":\"http://localhost:8080/x\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/localhost:8080\\/x\"",
+            "display": "http://localhost:8080/x",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/localhost:8080\\/x\"}"
+        },
+        {
+            "id": "url-064",
+            "type": "url",
+            "body": "{\"value\":\"http://1\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/1\"",
+            "display": "http://1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/1\"}"
+        },
+        {
+            "id": "url-065",
+            "type": "url",
+            "body": "{\"value\":\"http://a/b/../c\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/a\\/b\\/..\\/c\"",
+            "display": "http://a/b/../c",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/a\\/b\\/..\\/c\"}"
+        },
+        {
+            "id": "url-066",
+            "type": "url",
+            "body": "{\"value\":\"https://ex%41mple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-067",
+            "type": "url",
+            "body": "{\"value\":\"vbscript:msgbox(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-068",
+            "type": "url",
+            "body": "{\"value\":\"jav&#x09;ascript:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-069",
+            "type": "url",
+            "body": "{\"value\":\"java\\tscript:alert(1)\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-070",
+            "type": "url",
+            "body": "{\"value\":\"x:y\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-071",
+            "type": "url",
+            "body": "{\"value\":\"a:b:c\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-072",
+            "type": "url",
+            "body": "{\"value\":\"http://exemple.fr:80:80\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-073",
+            "type": "url",
+            "body": "{\"value\":\"http://[::1]x/\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-074",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/emoji😀\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-075",
+            "type": "url",
+            "body": "{\"value\":\"https://😀.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-076",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+            "display": "https://exemple.fr/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\u2026\"}"
+        },
+        {
+            "id": "url-077",
+            "type": "url",
+            "body": "{\"value\":\"http://a.b-c.d\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/a.b-c.d\"",
+            "display": "http://a.b-c.d",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/a.b-c.d\"}"
+        },
+        {
+            "id": "url-078",
+            "type": "url",
+            "body": "{\"value\":\"http://a.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b.b\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-079",
+            "type": "url",
+            "body": "{\"value\":\"http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-080",
+            "type": "url",
+            "body": "{\"value\":\"http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"}",
+            "status": "set",
+            "stored": "\"http:\\/\\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"",
+            "display": "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"http:\\/\\/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.fr\"}"
+        },
+        {
+            "id": "url-081",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr:\"",
+            "display": "https://exemple.fr:",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr:\"}"
+        },
+        {
+            "id": "url-082",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr:/x\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr:\\/x\"",
+            "display": "https://exemple.fr:/x",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr:\\/x\"}"
+        },
+        {
+            "id": "url-083",
+            "type": "url",
+            "body": "{\"value\":\"http://[v1.fe]/\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-084",
+            "type": "url",
+            "body": "{\"value\":\"http://[::1]:65536/\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-085",
+            "type": "url",
+            "body": "{\"value\":\"https://exemple.fr/?q=a%20b&r=é\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-086",
+            "type": "url",
+            "body": "{\"value\":\"irc://exemple.fr/chan\"}",
+            "status": "set",
+            "stored": "\"irc:\\/\\/exemple.fr\\/chan\"",
+            "display": "irc://exemple.fr/chan",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"irc:\\/\\/exemple.fr\\/chan\"}"
+        },
+        {
+            "id": "url-087",
+            "type": "url",
+            "body": "{\"value\":\"svn+ssh://exemple.fr/x\"}",
+            "status": "set",
+            "stored": "\"svn+ssh:\\/\\/exemple.fr\\/x\"",
+            "display": "svn+ssh://exemple.fr/x",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"svn+ssh:\\/\\/exemple.fr\\/x\"}"
+        },
+        {
+            "id": "url-088",
+            "type": "url",
+            "body": "{\"value\":\"h-t.t+p://exemple.fr\"}",
+            "status": "set",
+            "stored": "\"h-t.t+p:\\/\\/exemple.fr\"",
+            "display": "h-t.t+p://exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"h-t.t+p:\\/\\/exemple.fr\"}"
+        },
+        {
+            "id": "url-089",
+            "type": "url",
+            "body": "{\"value\":\"1http://exemple.fr\"}",
+            "status": "set",
+            "stored": "\"1http:\\/\\/exemple.fr\"",
+            "display": "1http://exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1http:\\/\\/exemple.fr\"}"
+        },
+        {
+            "id": "url-090",
+            "type": "url",
+            "body": "{\"value\":\"http://exemple.fr\\\\a\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-091",
+            "type": "url",
+            "body": "{\"value\":\"http:\\\\\\\\exemple.fr\"}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-092",
+            "type": "url",
+            "body": "{\"value\":123}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-093",
+            "type": "url",
+            "body": "{\"value\":true}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-094",
+            "type": "url",
+            "body": "{\"value\":[\"https://exemple.fr\"]}",
+            "status": "400:URL invalide."
+        },
+        {
+            "id": "url-095",
+            "type": "url",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "url-096",
+            "type": "url",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "txt-001",
+            "type": "text",
+            "body": "{\"value\":\"simple\"}",
+            "status": "set",
+            "stored": "\"simple\"",
+            "display": "simple",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"simple\"}"
+        },
+        {
+            "id": "txt-002",
+            "type": "text",
+            "body": "{\"value\":\"a/b\"}",
+            "status": "set",
+            "stored": "\"a\\/b\"",
+            "display": "a/b",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"a\\/b\"}"
+        },
+        {
+            "id": "txt-003",
+            "type": "text",
+            "body": "{\"value\":\"é à ç\"}",
+            "status": "set",
+            "stored": "\"\\u00e9 \\u00e0 \\u00e7\"",
+            "display": "é à ç",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u00e9 \\u00e0 \\u00e7\"}"
+        },
+        {
+            "id": "txt-004",
+            "type": "text",
+            "body": "{\"value\":\"😀 emoji\"}",
+            "status": "set",
+            "stored": "\"\\ud83d\\ude00 emoji\"",
+            "display": "😀 emoji",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\ud83d\\ude00 emoji\"}"
+        },
+        {
+            "id": "txt-005",
+            "type": "text",
+            "body": "{\"value\":\"漢字\"}",
+            "status": "set",
+            "stored": "\"\\u6f22\\u5b57\"",
+            "display": "漢字",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u6f22\\u5b57\"}"
+        },
+        {
+            "id": "txt-006",
+            "type": "text",
+            "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+            "status": "set",
+            "stored": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+            "display": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u2026\"}"
+        },
+        {
+            "id": "txt-007",
+            "type": "text",
+            "body": "{\"value\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+            "status": "set",
+            "stored": "\"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\"",
+            "display": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\u2026\"}"
+        },
+        {
+            "id": "txt-008",
+            "type": "text",
+            "body": "{\"value\":\"  espaces  \"}",
+            "status": "set",
+            "stored": "\"  espaces  \"",
+            "display": "  espaces  ",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"  espaces  \"}"
+        },
+        {
+            "id": "txt-009",
+            "type": "text",
+            "body": "{\"value\":\"\\u0000ctrl\\u0001\"}",
+            "status": "set",
+            "stored": "\"\\u0000ctrl\\u0001\"",
+            "display": "\u0000ctrl\u0001",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u0000ctrl\\u0001\"}"
+        },
+        {
+            "id": "txt-010",
+            "type": "text",
+            "body": "{\"value\":\"\\n\"}",
+            "status": "set",
+            "stored": "\"\\n\"",
+            "display": "\n",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\n\"}"
+        },
+        {
+            "id": "txt-011",
+            "type": "text",
+            "body": "{\"value\":\"<script>alert(1)</script>\"}",
+            "status": "set",
+            "stored": "\"<script>alert(1)<\\/script>\"",
+            "display": "<script>alert(1)</script>",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"<script>alert(1)<\\/script>\"}"
+        },
+        {
+            "id": "txt-012",
+            "type": "text",
+            "body": "{\"value\":\"\\\\\"}",
+            "status": "set",
+            "stored": "\"\\\\\"",
+            "display": "\\",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\\\\"}"
+        },
+        {
+            "id": "txt-013",
+            "type": "text",
+            "body": "{\"value\":\"\\\"\"}",
+            "status": "set",
+            "stored": "\"\\\"\"",
+            "display": "\"",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\\"\"}"
+        },
+        {
+            "id": "txt-014",
+            "type": "text",
+            "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+            "status": "set",
+            "stored": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+            "display": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"
+        },
+        {
+            "id": "txt-015",
+            "type": "text",
+            "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+            "status": "set",
+            "stored": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+            "display": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u2026\"}"
+        },
+        {
+            "id": "txt-016",
+            "type": "text",
+            "body": "{\"value\":\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}",
+            "status": "set",
+            "stored": "\"\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\"",
+            "display": "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u2026\"}"
+        },
+        {
+            "id": "txt-017",
+            "type": "text",
+            "body": "{\"value\":\"漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}",
+            "status": "set",
+            "stored": "\"\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\"",
+            "display": "漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\"}"
+        },
+        {
+            "id": "txt-018",
+            "type": "text",
+            "body": "{\"value\":\"a漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢\"}",
+            "status": "set",
+            "stored": "\"a\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\"",
+            "display": "a漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢漢…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"a\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u6f22\\u2026\"}"
+        },
+        {
+            "id": "txt-019",
+            "type": "text",
+            "body": "{\"value\":\"\u2028\u2029\"}",
+            "status": "set",
+            "stored": "\"\\u2028\\u2029\"",
+            "display": "\u2028\u2029",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\u2028\\u2029\"}"
+        },
+        {
+            "id": "txt-020",
+            "type": "text",
+            "body": "{\"value\":\"é\"}",
+            "status": "set",
+            "stored": "\"e\\u0301\"",
+            "display": "é",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"e\\u0301\"}"
+        },
+        {
+            "id": "txt-021",
+            "type": "text",
+            "body": "{\"value\":\"ﾊﾝｶｸ\"}",
+            "status": "set",
+            "stored": "\"\\uff8a\\uff9d\\uff76\\uff78\"",
+            "display": "ﾊﾝｶｸ",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\uff8a\\uff9d\\uff76\\uff78\"}"
+        },
+        {
+            "id": "txt-022",
+            "type": "text",
+            "body": "{\"value\":\"Ａ全角\"}",
+            "status": "set",
+            "stored": "\"\\uff21\\u5168\\u89d2\"",
+            "display": "Ａ全角",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\uff21\\u5168\\u89d2\"}"
+        },
+        {
+            "id": "txt-023",
+            "type": "text",
+            "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx漢\"}",
+            "status": "set",
+            "stored": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u6f22\"",
+            "display": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u2026\"}"
+        },
+        {
+            "id": "txt-024",
+            "type": "text",
+            "body": "{\"value\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+            "status": "set",
+            "stored": "\"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\"",
+            "display": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\ud83d\\ude00\\u2026\"}"
+        },
+        {
+            "id": "txt-025",
+            "type": "text",
+            "body": "{\"value\":\"\\t\\r\"}",
+            "status": "set",
+            "stored": "\"\\t\\r\"",
+            "display": "\t\r",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\\t\\r\"}"
+        },
+        {
+            "id": "txt-026",
+            "type": "text",
+            "body": "{\"value\":\"https://exemple.fr\"}",
+            "status": "set",
+            "stored": "\"https:\\/\\/exemple.fr\"",
+            "display": "https://exemple.fr",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"https:\\/\\/exemple.fr\"}"
+        },
+        {
+            "id": "txt-027",
+            "type": "text",
+            "body": "{\"value\":\"t3-secret-texte\"}",
+            "status": "set",
+            "stored": "\"t3-secret-texte\"",
+            "display": "t3-secret-texte",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"t3-secret-texte\"}"
+        },
+        {
+            "id": "txt-028",
+            "type": "text",
+            "body": "{\"value\":\"0\"}",
+            "status": "set",
+            "stored": "\"0\"",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "txt-029",
+            "type": "text",
+            "body": "{\"value\":\" \"}",
+            "status": "set",
+            "stored": "\" \"",
+            "display": " ",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\" \"}"
+        },
+        {
+            "id": "txt-030",
+            "type": "text",
+            "body": "{\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+            "status": "set",
+            "stored": "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+            "display": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\u2026\"}"
+        },
+        {
+            "id": "txt-031",
+            "type": "text",
+            "body": "{\"value\":12}",
+            "status": "set",
+            "stored": "\"12\"",
+            "display": "12",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12\"}"
+        },
+        {
+            "id": "txt-032",
+            "type": "text",
+            "body": "{\"value\":12.5}",
+            "status": "set",
+            "stored": "\"12.5\"",
+            "display": "12.5",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"12.5\"}"
+        },
+        {
+            "id": "txt-033",
+            "type": "text",
+            "body": "{\"value\":true}",
+            "status": "set",
+            "stored": "\"1\"",
+            "display": "1",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1\"}"
+        },
+        {
+            "id": "txt-034",
+            "type": "text",
+            "body": "{\"value\":false}",
+            "status": "set",
+            "stored": "\"\"",
+            "display": "",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"\"}"
+        },
+        {
+            "id": "txt-035",
+            "type": "text",
+            "body": "{\"value\":[]}",
+            "status": "set",
+            "stored": "\"Array\"",
+            "display": "Array",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Array\"}",
+            "warnings": [
+                "Array to string conversion"
+            ]
+        },
+        {
+            "id": "txt-036",
+            "type": "text",
+            "body": "{\"value\":1e20}",
+            "status": "set",
+            "stored": "\"1.0E+20\"",
+            "display": "1.0E+20",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"1.0E+20\"}"
+        },
+        {
+            "id": "txt-037",
+            "type": "text",
+            "body": "{\"value\":0}",
+            "status": "set",
+            "stored": "\"0\"",
+            "display": "0",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0\"}"
+        },
+        {
+            "id": "txt-038",
+            "type": "text",
+            "body": "{\"value\":{\"a\":1}}",
+            "status": "set",
+            "stored": "\"Array\"",
+            "display": "Array",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"Array\"}",
+            "warnings": [
+                "Array to string conversion"
+            ]
+        },
+        {
+            "id": "txt-039",
+            "type": "text",
+            "body": "{\"value\":\"\"}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "txt-040",
+            "type": "text",
+            "body": "{\"value\":null}",
+            "status": "clear",
+            "stored": null,
+            "display": null,
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":null}"
+        },
+        {
+            "id": "txt-041",
+            "type": "text",
+            "body": "{\"value\":0.30000000000000004}",
+            "status": "set",
+            "stored": "\"0.3\"",
+            "display": "0.3",
+            "activityData": "{\"field\":\"Champ t3-secret-nom\",\"value\":\"0.3\"}"
+        }
+    ]
+}
