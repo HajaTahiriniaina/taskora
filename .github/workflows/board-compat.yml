@@ -57,10 +57,10 @@ jobs:
       # conservé au retour arrière, D-T4-4). Stockage d'api : pilote local (volume uploads), sans S3.
       BOARD_GRANT_COMMENT_FILES: "on"
       # Garde « tests réellement exécutés » de la passe 1 (§B8, §B9 point 3, §B10 point 4) : classes
-      # compat dont le rapport Surefire doit exister, avec au moins un test et aucun ignoré. Noms des
-      # classes T4 à aligner sur le commit de BackTesteur (une seule ligne à modifier).
+      # compat dont le rapport Surefire doit exister, avec au moins un test et aucun ignoré. Classes T4
+      # de BackTesteur (services/board-service/src/test/java/com/taskora/board/compat/).
       COMPAT_REQUIRED_T2_T3: T2MirrorCompatibilityTest T3MirrorCompatibilityTest T3RollbackReadCompatTest CustomValueCompatTest
-      COMPAT_REQUIRED_T4: T4MirrorCompatibilityTest T4RollbackReadCompatTest CommentSanitizerCompatTest
+      COMPAT_REQUIRED_T4: T4MirrorCompatibilityTest T4RollbackReadCompatTest T4MixedActivityCompatTest T4CrossWritesCompatTest T4RoutingCompatTest CommentSanitizerCompatTest
       # /api/auth/ et /api/me → identity-service (inscription réelle de F1, U14).
       IDENTITY_UPSTREAM: identity:8080
     steps:
@@ -236,7 +236,8 @@ jobs:
       # ne trouve rien), GET /api/cards/999999/attachments et GET /api/notifications, toujours Symfony,
       # jamais marquées. L'expression T4 capture toutes les méthodes (§B10 point 1). board-service
       # ne marque pas ses 401 : compte de sonde éphémère @exemple.test (identity), jeton masqué et
-      # jamais écrit. RoutingCompatTest et ClaimFixedAddressCompatTest contrôlent ensuite le détail.
+      # jamais écrit. RoutingCompatTest, T4RoutingCompatTest et ClaimFixedAddressCompatTest
+      # contrôlent ensuite le détail.
       - name: Préparer la commutation de web (rechargement nginx) et les passes de routage
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
@@ -323,9 +324,10 @@ jobs:
           echo "web ($mode) : T1 → $1, T2 → $2, T3 → $3, T4 → $4."
           SCRIPT
 
-          # Passes 2 à 7 : RoutingCompatTest et ClaimFixedAddressCompatTest, T2, T3 et T4 activées ;
-          # garde : RoutingCompatTest présent, au moins un test, aucun ignoré (méthodes T2, T3 et T4
-          # jouées : elles exigent -Dcompat.t2.enabled, -Dcompat.t3.enabled et -Dcompat.t4.enabled).
+          # Passes 2 à 7 : RoutingCompatTest, T4RoutingCompatTest (voisines T4 et identifiants non
+          # numériques, revue T4 §3.1) et ClaimFixedAddressCompatTest, T2, T3 et T4 activées ;
+          # garde : RoutingCompatTest et T4RoutingCompatTest présents, au moins un test, aucun ignoré
+          # (méthodes T2, T3 et T4 jouées : -Dcompat.t2.enabled, -Dcompat.t3.enabled, -Dcompat.t4.enabled).
           cat > "$RUNNER_TEMP/compat-pass.sh" <<'SCRIPT'
           #!/usr/bin/env bash
           # usage : compat-pass.sh <suffixe du rapport> <T1 api|board> <T2 api|board> <T3 api|board> <T4 api|board>
@@ -334,7 +336,7 @@ jobs:
           [ "$#" -eq 5 ] || fail "compat-pass.sh : suffixe et quatre amonts attendus"
           cd "$GITHUB_WORKSPACE/services"
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
-            -Dtest=RoutingCompatTest,ClaimFixedAddressCompatTest "-Dsurefire.reportNameSuffix=$1" \
+            -Dtest=RoutingCompatTest,T4RoutingCompatTest,ClaimFixedAddressCompatTest "-Dsurefire.reportNameSuffix=$1" \
             -Dcompat.symfony.url=http://127.0.0.1:8081 \
             -Dcompat.board.url=http://127.0.0.1:8083 \
             -Dcompat.web.url=http://127.0.0.1:8080 \
@@ -346,10 +348,12 @@ jobs:
             -Dcompat.t2.enabled=true \
             -Dcompat.t3.enabled=true \
             -Dcompat.t4.enabled=true
-          report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.RoutingCompatTest-$1.xml"
-          head="$(grep -m1 '<testsuite ' "$report")" || fail "rapport de routage absent ($1)"
-          grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || fail "RoutingCompatTest ($1) : aucun test exécuté"
-          grep -q ' skipped="0"' <<<"$head" || fail "RoutingCompatTest ($1) : tests ignorés (routes T2, T3 ou T4 non jouées)"
+          for class in RoutingCompatTest T4RoutingCompatTest; do
+            report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.$class-$1.xml"
+            head="$(grep -m1 '<testsuite ' "$report")" || fail "$class : rapport de routage absent ($1)"
+            grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || fail "$class ($1) : aucun test exécuté"
+            grep -q ' skipped="0"' <<<"$head" || fail "$class ($1) : tests ignorés (routes T2, T3 ou T4 non jouées)"
+          done
           echo "Passe $1 : T1 $2, T2 $3, T3 $4, T4 $5 ; routage et claim joués."
           SCRIPT
 
