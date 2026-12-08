@@ -77,7 +77,8 @@ public final class CustomValueNormalizer {
 
   private static Set text(Object value) {
     String text = PhpString.truncate(requireString(value), TEXT_MAX);
-    return new Set(PhpJsonEncoder.encode(text), PhpDisplayWidth.trim(text, DISPLAY_WIDTH));
+    String display = PhpDisplayWidth.trim(text, DISPLAY_WIDTH);
+    return new Set(PhpJsonEncoder.encode(text), display);
   }
 
   private static Set url(Object value) {
