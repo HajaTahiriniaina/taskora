@@ -1,6 +1,15 @@
 package com.taskora.attachment.config;
 
+import com.taskora.attachment.adapter.in.cli.StorageCheckRunner;
+import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.RandomHexPort;
+import com.taskora.attachment.application.service.StorageCheckService;
+import java.nio.file.Path;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * Point d'entrée d'attachment-service (phase 4, A-ATT-1 à A-ATT-10).
@@ -20,7 +29,10 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *       {@code /actuator/health} seulement.
  * </ul>
  */
-@SpringBootApplication
+// Pas d'utilisateur en mémoire ni de mot de passe généré : aucune route authentifiée en T0.
+@SpringBootApplication(
+    excludeName =
+        "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration")
 public class AttachmentServiceApplication {
 
   /**
@@ -29,6 +41,37 @@ public class AttachmentServiceApplication {
    * @param args arguments
    */
   public static void main(String[] args) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (StorageCheckRunner.requested(args)) {
+      System.exit(storageCheck(args));
+    }
+    try {
+      SpringApplication.run(AttachmentServiceApplication.class, args);
+    } catch (RuntimeException e) {
+      // Déjà rapporté par Spring Boot (analyseur d'échec) ; code de sortie non nul.
+      System.exit(1);
+    }
+  }
+
+  /**
+   * Contrôle du stockage dans un contexte minimal.
+   *
+   * @param args arguments
+   * @return code de sortie (0 ou 1)
+   */
+  static int storageCheck(String... args) {
+    try (ConfigurableApplicationContext context =
+        new SpringApplicationBuilder(StorageCheckContext.class)
+            .web(WebApplicationType.NONE)
+            .logStartupInfo(false)
+            .run(args)) {
+      StorageCheckService service =
+          new StorageCheckService(
+              context.getBean(ObjectStoragePort.class), context.getBean(RandomHexPort.class));
+      return new StorageCheckRunner(service, System.out)
+          .run(Path.of(System.getProperty("java.io.tmpdir")));
+    } catch (RuntimeException e) {
+      // Configuration refusée : déjà rapportée par Spring Boot, sans valeur.
+      return 1;
+    }
   }
 }

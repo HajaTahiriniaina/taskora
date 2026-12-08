@@ -1,8 +1,10 @@
 package com.taskora.attachment.config;
 
+import java.io.Serial;
+
 /** Configuration refusée au démarrage (A-ATT-7) : message explicite, sans aucune valeur. */
 public class ConfigurationException extends RuntimeException {
-  private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
   /**
    * Crée l'exception.

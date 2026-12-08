@@ -1,9 +1,18 @@
 package com.taskora.attachment.config;
 
+import com.taskora.attachment.adapter.out.detection.TikaContentTypeDetector;
+import com.taskora.attachment.adapter.out.random.SecureRandomHex;
+import com.taskora.attachment.adapter.out.storage.LocalObjectStorage;
+import com.taskora.attachment.adapter.out.storage.S3ObjectStorage;
+import com.taskora.attachment.adapter.out.storage.S3StorageSettings;
+import com.taskora.attachment.adapter.out.text.IcuAsciiSlugger;
 import com.taskora.attachment.application.port.out.ContentTypeDetectorPort;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.RandomHexPort;
 import com.taskora.attachment.domain.model.Slugger;
+import java.net.URI;
+import java.security.SecureRandom;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -22,7 +31,27 @@ public class StorageConfig {
   @Bean
   public ObjectStoragePort objectStorage(
       AttachmentProperties properties, ContentTypeDetectorPort detector, Slugger slugger) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (properties.storageDriver() == AttachmentProperties.StorageDriver.S3) {
+      return new S3ObjectStorage(
+          S3StorageSettings.of(
+              orEmpty(properties.s3Bucket()),
+              orEmpty(properties.s3Region()),
+              properties.s3AccessKeyId(),
+              properties.s3SecretAccessKey(),
+              text(properties.s3Endpoint()),
+              properties.s3Prefix(),
+              text(properties.s3PublicUrl())),
+          slugger);
+    }
+    return new LocalObjectStorage(properties.localDir(), detector, slugger);
+  }
+
+  private static String orEmpty(@Nullable String value) {
+    return value == null ? "" : value;
+  }
+
+  private static @Nullable String text(@Nullable URI uri) {
+    return uri == null ? null : uri.toString();
   }
 
   /**
@@ -32,7 +61,7 @@ public class StorageConfig {
    */
   @Bean
   public ContentTypeDetectorPort contentTypeDetector() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new TikaContentTypeDetector();
   }
 
   /**
@@ -42,7 +71,7 @@ public class StorageConfig {
    */
   @Bean
   public Slugger slugger() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new IcuAsciiSlugger();
   }
 
   /**
@@ -52,6 +81,6 @@ public class StorageConfig {
    */
   @Bean
   public RandomHexPort randomHex() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new SecureRandomHex(new SecureRandom());
   }
 }

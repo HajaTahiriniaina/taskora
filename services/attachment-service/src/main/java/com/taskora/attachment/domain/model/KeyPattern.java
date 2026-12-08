@@ -1,6 +1,8 @@
 package com.taskora.attachment.domain.model;
 
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Motif des clés de stockage ({@code Uploads::KEY_PATTERN}, A-ATT-4 point 1) : seule défense de
@@ -14,6 +16,15 @@ public final class KeyPattern {
   public static final String REGEX =
       "\\d{4}/\\d{2}/[a-f0-9]{32}(?:\\.(?:png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119})";
 
+  private static final Pattern KEY = Pattern.compile(REGEX);
+
+  /**
+   * {@code #^/uploads/(motif)$#} sans {@code D} : {@code $} accepte un {@code \n} final, et lui
+   * seul ({@code UNIX_LINES}, comme PCRE).
+   */
+  private static final Pattern FROM_URL =
+      Pattern.compile("^/uploads/(" + REGEX + ")$", Pattern.UNIX_LINES);
+
   private KeyPattern() {}
 
   /**
@@ -24,7 +35,7 @@ public final class KeyPattern {
    * @return vrai si la clé satisfait le motif
    */
   public static boolean matches(String key) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return KEY.matcher(key).matches();
   }
 
   /**
@@ -35,6 +46,11 @@ public final class KeyPattern {
    * @return clé, ou vide
    */
   public static Optional<String> fromUrl(String url) {
-    throw new UnsupportedOperationException("BackCodeur");
+    Matcher m = FROM_URL.matcher(PhpUrlPath.of(url));
+    if (!m.find()) {
+      return Optional.empty();
+    }
+    // DV-1 : la sécurité passe d'abord, une sortie hors motif strict n'est jamais rendue.
+    return Optional.ofNullable(m.group(1)).filter(KeyPattern::matches);
   }
 }

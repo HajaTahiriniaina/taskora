@@ -1,5 +1,6 @@
 package com.taskora.attachment.domain.model;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -7,7 +8,17 @@ import java.util.Optional;
  * {@code IMAGES} et image valide seulement si l'en-tête est lisible.
  */
 public final class DetectedContent {
-  private DetectedContent() {}
+  /** {@code Uploads::IMAGES} : type → extension forcée. */
+  private static final Map<String, String> IMAGES =
+      Map.of("image/png", "png", "image/jpeg", "jpg", "image/gif", "gif", "image/webp", "webp");
+
+  private final String mime;
+  private final boolean image;
+
+  private DetectedContent(String mime, boolean image) {
+    this.mime = mime;
+    this.image = image;
+  }
 
   /**
    * Construit le résultat d'une détection.
@@ -17,7 +28,8 @@ public final class DetectedContent {
    * @return contenu détecté
    */
   public static DetectedContent of(String mime, Optional<ImageDimensions> dimensions) {
-    throw new UnsupportedOperationException("BackCodeur");
+    // $image = $imageExt && false !== @getimagesize($path)
+    return new DetectedContent(mime, IMAGES.containsKey(mime) && dimensions.isPresent());
   }
 
   /**
@@ -26,7 +38,7 @@ public final class DetectedContent {
    * @return type MIME
    */
   public String mime() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return mime;
   }
 
   /**
@@ -35,7 +47,7 @@ public final class DetectedContent {
    * @return vrai pour une image
    */
   public boolean image() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return image;
   }
 
   /**
@@ -44,6 +56,6 @@ public final class DetectedContent {
    * @return extension, ou vide si le type n'est pas une image de la table
    */
   public Optional<String> imageExtension() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return Optional.ofNullable(IMAGES.get(mime));
   }
 }

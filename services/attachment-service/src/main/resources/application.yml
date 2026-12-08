@@ -1,0 +1,50 @@
+# attachment-service (A-ATT-7) : la configuration métier est lue par les noms d'A-ATT-7
+# (ATTACHMENT_DB_URL, STORAGE_DRIVER, AWS_S3_BUCKET…) et validée par ConfigurationGuard avant toute
+# connexion. Aucun secret ici : rien que des réglages techniques.
+spring:
+  application:
+    name: attachment-service
+  main:
+    banner-mode: "off"
+  flyway:
+    # Flyway ne gère que le schéma attachment, créé par l'init SQL (aucun DDL sur taskora).
+    schemas: attachment
+    default-schema: attachment
+    create-schemas: false
+    clean-disabled: true
+    locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Tout sur disque (java.io.tmpdir, volume attachment_tmp), jamais en mémoire (T2).
+      file-size-threshold: 0
+  web:
+    # Erreurs : jamais de trace, de message ni d'exception.
+    error:
+      include-stacktrace: never
+      include-message: never
+      include-binding-errors: never
+      include-exception: false
+      whitelabel:
+        enabled: false
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  server:
+    # /actuator/health pour le healthcheck Docker, jamais publié ni routé par nginx.
+    port: 8091
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    # Les journaux du SDK peuvent contenir des URL, des clés ou des en-têtes signés.
+    software.amazon.awssdk: WARN

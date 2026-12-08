@@ -1,3 +1,12 @@
+/*
+ * Copie de LegacyClock.java de board-service
+ * (services/board-service/src/main/java/com/taskora/board/adapter/out/persistence/,
+ * commit b418c96507fb24a5fec339b497a215b994c214ef), A-ATT-5 : copie plutôt que
+ * module partagé tant que board-service est gelé (PR #30). Différences : ligne package et ajout de
+ * month() (préfixe AAAA/MM des clés, date('Y/m')). Toute correction est à reporter dans les deux
+ * copies (job attachment-quality).
+ */
+
 package com.taskora.attachment.adapter.out.persistence;
 
 import java.time.Clock;
@@ -6,14 +15,19 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
- * Heure murale des colonnes {@code DATETIME} (B-ADR-11). Copie prévue de {@code
- * services/board-service/src/main/java/com/taskora/board/adapter/out/persistence/LegacyClock.java}
- * (A-ATT-5), mention d'origine à reprendre par BackCodeur ; ajout : {@link #month()} (préfixe
- * {@code AAAA/MM} des clés, {@code date('Y/m')}).
+ * Heure murale des colonnes {@code DATETIME} (B-ADR-11) : écrites et lues en {@code Europe/Paris}
+ * (sauf {@code card.due_date}, UTC, T2), secondes entières, heure ambiguë d'octobre → décalage le
+ * plus ancien, heure inexistante de mars → décalée vers l'avant (comme PHP).
  */
 public class LegacyClock {
+  /** Rétention de la corbeille ({@code Trash::RETENTION_DAYS}). */
+  static final int PURGE_DAYS = 30;
+
   private final Clock clock;
   private final ZoneId zone;
 
@@ -34,7 +48,7 @@ public class LegacyClock {
    * @return valeur à écrire
    */
   public LocalDateTime nowWall() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return toWall(clock.instant());
   }
 
   /**
@@ -44,18 +58,19 @@ public class LegacyClock {
    * @return valeur à écrire
    */
   public LocalDateTime toWall(Instant instant) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return LocalDateTime.ofInstant(instant.truncatedTo(ChronoUnit.SECONDS), zone);
   }
 
   /**
-   * Heure murale lue → date avec décalage (heure ambiguë : décalage le plus ancien ; inexistante :
-   * vers l'avant).
+   * Heure murale lue → date exposée avec son décalage (ATOM).
    *
    * @param wall valeur lue
    * @return date avec décalage
    */
   public OffsetDateTime fromWall(LocalDateTime wall) {
-    throw new UnsupportedOperationException("BackCodeur");
+    // Sans décalage préféré : heure ambiguë → décalage le plus ancien ; heure inexistante → vers
+    // l'avant (comportement de PHP).
+    return ZonedDateTime.of(wall.truncatedTo(ChronoUnit.SECONDS), zone).toOffsetDateTime();
   }
 
   /**
@@ -65,37 +80,39 @@ public class LegacyClock {
    * @return instant
    */
   public Instant instantOf(LocalDateTime wall) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return fromWall(wall).toInstant();
   }
 
   /**
-   * Heure murale UTC lue → date {@code …+00:00}.
+   * {@code card.due_date} lue (heure murale <b>UTC</b>, E31) → date exposée {@code …+00:00}.
    *
    * @param utcWall valeur lue
    * @return date au décalage {@code +00:00}
    */
   public static OffsetDateTime fromUtcWall(LocalDateTime utcWall) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return utcWall.truncatedTo(ChronoUnit.SECONDS).atOffset(ZoneOffset.UTC);
   }
 
   /**
-   * Instant → heure murale UTC, tronquée à la seconde.
+   * Instant → valeur à écrire dans {@code card.due_date} (heure murale <b>UTC</b>, E31), tronquée à
+   * la seconde.
    *
-   * @param instant instant
+   * @param instant échéance reçue
    * @return valeur à écrire
    */
   public static LocalDateTime toUtcWall(Instant instant) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return LocalDateTime.ofInstant(instant.truncatedTo(ChronoUnit.SECONDS), ZoneOffset.UTC);
   }
 
   /**
-   * {@code deletedAt} + 30 jours calendaires dans le fuseau historique.
+   * {@code purgeAt} ={@code deletedAt} + 30 jours calendaires dans le fuseau historique ({@code
+   * modify('+30 days')}).
    *
    * @param deletedAtWall {@code deleted_at} lu
    * @return date de purge avec décalage
    */
   public OffsetDateTime purgeAt(LocalDateTime deletedAtWall) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return fromWall(deletedAtWall.plusDays(PURGE_DAYS));
   }
 
   /**
@@ -104,6 +121,6 @@ public class LegacyClock {
    * @return mois
    */
   public YearMonth month() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return YearMonth.from(nowWall());
   }
 }

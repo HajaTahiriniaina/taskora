@@ -1,5 +1,6 @@
 package com.taskora.attachment.application.port.out;
 
+import java.io.Serial;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -7,7 +8,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * ni URL, ni identifiant, ni nom de bucket : une opération, un nombre de clés et un code.
  */
 public class StorageUnavailableException extends RuntimeException {
-  private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
   private final String operation;
   private final int keyCount;

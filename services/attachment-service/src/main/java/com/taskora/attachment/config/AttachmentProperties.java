@@ -58,6 +58,6 @@ public record AttachmentProperties(
 
   @Override
   public String toString() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return "AttachmentProperties[valeurs masquées]";
   }
 }

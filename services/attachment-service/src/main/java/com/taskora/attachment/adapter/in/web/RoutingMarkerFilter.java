@@ -33,6 +33,10 @@ public final class RoutingMarkerFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (enabled) {
+      // Posé avant la chaîne : présent même si la réponse est validée par une erreur.
+      response.setHeader(HEADER, VALUE);
+    }
+    chain.doFilter(request, response);
   }
 }

@@ -34,16 +34,21 @@ public final class StorageCheckRunner {
    * @return code de sortie (0 ou 1)
    */
   public int run(Path workDir) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return service.run(workDir, out::println);
   }
 
   /**
-   * L'argument de la commande est-il présent ?
+   * Indique si l'argument de la commande est présent.
    *
    * @param args arguments de {@code main}
    * @return vrai si {@link #FLAG} est présent
    */
   public static boolean requested(String... args) {
-    throw new UnsupportedOperationException("BackCodeur");
+    for (String arg : args) {
+      if (FLAG.equals(arg)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

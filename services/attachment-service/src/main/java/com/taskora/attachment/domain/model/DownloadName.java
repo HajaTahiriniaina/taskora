@@ -17,6 +17,14 @@ public final class DownloadName {
    * @return nom de téléchargement
    */
   public static String of(@Nullable AttachmentRow row, String key) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (row == null) {
+      return PhpPathinfo.basename(key);
+    }
+    // match ($key) { storageKey => nom, previewKey => .pdf, default => .webp } (===)
+    if (key.equals(row.storageKey())) {
+      return row.name();
+    }
+    String stem = PhpPathinfo.filename(row.name());
+    return key.equals(row.previewKey()) ? stem + ".pdf" : stem + ".webp";
   }
 }

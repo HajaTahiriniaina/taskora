@@ -12,6 +12,8 @@ public final class AsciiFallback {
    * @return slug du nom sans extension ({@code fichier} à défaut) et extension nettoyée
    */
   public static String of(String name, Slugger slugger) {
-    throw new UnsupportedOperationException("BackCodeur");
+    String ascii = slugger.slug(PhpPathinfo.filename(name));
+    String ext = PhpString.asciiAlnumOnly(PhpPathinfo.extension(name));
+    return (PhpString.falsy(ascii) ? "fichier" : ascii) + (PhpString.falsy(ext) ? "" : "." + ext);
   }
 }

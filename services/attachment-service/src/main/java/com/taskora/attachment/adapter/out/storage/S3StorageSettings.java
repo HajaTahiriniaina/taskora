@@ -65,6 +65,6 @@ public record S3StorageSettings(
 
   @Override
   public String toString() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return "S3StorageSettings[valeurs masquées]";
   }
 }
