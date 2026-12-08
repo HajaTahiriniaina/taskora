@@ -34,6 +34,7 @@ Le découpage suit les contextes métier déjà présents dans le code Symfony.
 
 Communication :
 - **Synchrone** (REST interne, via le réseau Docker) uniquement pour les lectures indispensables, par exemple le contrôle d'accès à un tableau depuis `attachment-service`.
+  **Révisé (D-ATT-2 = a, 08/12/2026)** : pendant la cohabitation, `attachment-service` contrôle l'accès par **lecture SQL directe, colonne par colonne** (`card`, `board_list`, `board`, `board_member`), sans appel à board-service (A-ATT-6). L'appel synchrone à board-service est reporté à la fin de la cohabitation.
 - **Asynchrone** (RabbitMQ) pour tout le reste. Événements principaux : `CardAssigned`, `CommentPosted`, `MemberMentioned`, `CardMoved`, `BoardTrashed`, `BoardPurged`, `AttachmentUploaded`, `TrelloImportCompleted`.
 - Chaque service possède ses données ; aucun service ne lit la base d'un autre.
 
@@ -124,6 +125,10 @@ Règle : une version gérée par le BOM Spring Boot n'est **jamais** surchargée
 | Sonar | `sonar-maven-plugin` **5.9.0.7382** | |
 | OWASP | `dependency-check-maven` **13.0.0** | clé NVD par secret CI `NVD_API_KEY` |
 | Enforcer | `maven-enforcer-plugin` **3.7.0** | `requireJavaVersion [25,)`, `requireMavenVersion [3.9,)`, `dependencyConvergence` |
+| attachment-service : détection du type | `org.apache.tika:tika-core` **4.2.0** (épinglée) | vérifiée sur Maven Central le 08/12/2026 (`release` = 4.2.0, publiée le 23/11/2026) ; A-ATT-3 |
+| attachment-service : translittération | `com.ibm.icu:icu4j` **79.1** (épinglée) | vérifiée le 08/12/2026 (`release` = 79.1) ; A-ATT-4 |
+| attachment-service : stockage S3 | BOM `software.amazon.awssdk:bom` **2.60.1** (importé dans le module, pas dans le parent) : `s3`, `apache-client` ; `netty-nio-client` exclu | vérifiée le 08/12/2026 (`release` = 2.60.1) ; A-ATT-2 |
+| attachment-service : émulateur S3 des tests | image `adobe/s3mock:5.2.3` (épinglée **par digest**, digest relevé par BackTesteur via `docker buildx imagetools inspect`) en `GenericContainer` ; **pas** de module `s3mock-testcontainers` (Kotlin, convergence) | étiquette 5.2.3 vérifiée sur Docker Hub le 08/12/2026 ; A-ATT-9 |
 | Tests PHP (endpoint transitoire) | `phpunit/phpunit` 13.4.x, `symfony/browser-kit` 8.1.* (require-dev) | le backend Symfony n'a aujourd'hui **aucune** infrastructure de test |
 
 ## 8. Faits vérifiés sur le système réel (étape 0 identity, 26/11/2026)
@@ -623,3 +628,203 @@ Numérotation de Paul (§6.3 de la spec) conservée pour B-ADR-1 à 10 ; B-ADR-1
   - Divergences T4 dans une constante **distincte**, `T4MirrorCompatibilityTest.T4_INTENTIONAL_DIVERGENCES` (§1.6 de l'ordre de travail, plus « casse de clé » sous la règle « 500 de Symfony → non-5xx », §1.4 point 6, à confirmer par Paul) ; constantes T1, T2, T3 inchangées.
   - Le miroir joue `addComment` avec de **vrais** téléversements (`POST /api/uploads` de Symfony) : les deux amonts inspectent le même stockage. Les cas qui font répondre 500 à Symfony (course, casse de clé, nom > 255) ne sont pas joués par le miroir : ils sont prouvés par les IT de board-service.
   - Risque suivi en RB3 : 50 `HEAD` S3 successifs dans la limite de 3 s. Si la latence S3 de production le rend probable, la parade est côté Symfony (requêtes S3 parallèles dans l'endpoint), sans changer le contrat.
+
+## 11. Décisions d'architecture d'attachment-service (phase 4)
+
+Statut : **acceptées** (BackAli, 08/12/2026, étape 0 de la tranche T0), après les décisions de l'utilisateur D-ATT-1 = a, D-ATT-2 = a, D-ATT-3 = a, D-ATT-5 = b, D-ATT-9 = a ([decisions.md](../specs/decisions.md), 08/12/2026). Faits : [attachment-migration.md](attachment-migration.md) §1, vérification de BackAli au §1.6. Ordre de travail : [phase-4-attachment-workorder-t0.md](../specs/phase-4-attachment-workorder-t0.md). L'avis d'infrastructure de Manuel (08/12/2026) est intégré dans A-ATT-7 à A-ATT-9.
+Les ADR A1–A18 et B-ADR-1 à 15 s'appliquent à attachment-service sauf mention contraire (A4 format des erreurs, A12 seuils, A13 secrets ; **aucune exclusion Sonar** sans nouvelle ADR). Les décisions encore ouvertes (D-ATT-4, 6 à 8, 10 à 12, Q1–Q3) ne sont tranchées ici que là où T0 en dépend, avec la valeur la plus réversible, marquée « par défaut, à confirmer » (A-ATT-10).
+
+### A-ATT-1 — Structure hexagonale, JDBC, aucun Spring Data REST
+- **Décision** :
+  1. Module `services/attachment-service`, paquet racine `com.taskora.attachment`, couches du §3 : `domain` (Java pur), `application` (`port.in`, `port.out`, `service`, et `tx`, voir point 4), `adapter` (`in.web`, `in.web.security`, `in.cli`, `in.scheduling`, `out.persistence`, `out.storage`, `out.detection`, `out.text`, `out.random`, `out.gotenberg` en T3), `config`.
+  2. **Ni JPA ni Hibernate, ni Spring Data REST**, pour les mêmes raisons que B-ADR-1 et B-ADR-8 : un `UPDATE` ne touche que les colonnes du cas d'utilisation, aucun cache, réponses identiques à Symfony, toutes les lectures passent par la politique d'accès. Persistance par `JdbcClient` dans `adapter.out.persistence`, SQL écrit à la main, paramètres liés. `spring-boot-starter-data-jpa`, `spring-boot-starter-data-rest` et `hibernate-*` sont interdits (ArchUnit et classpath).
+  3. Une seule `DataSource` (compte `attachment`, base par défaut `taskora`). Les tables techniques sont qualifiées : `attachment.outbox_message`, `attachment.internal_event_receipt`, `attachment.scheduler_lock`. Attention au nom : `attachment` **non qualifié** désigne la table `taskora.attachment` (base par défaut) ; une table du schéma technique s'écrit **toujours** `attachment.<table>`. Flyway : `spring.flyway.schemas=attachment`, `default-schema=attachment`, `create-schemas=false`, `clean-disabled=true`, migrations `V1__create_outbox_message.sql`, `V2__create_internal_event_receipt.sql`, `V3__create_scheduler_lock.sql` (modèles de `board`, attachment-migration.md §4.1). **Aucun DDL sur `taskora`.** `sql_mode` lu au démarrage : refus de démarrer sans `STRICT_TRANS_TABLES` (B-ADR-1 point 5).
+  4. **Aucun appel réseau dans une transaction** (B-ADR-4 point 5, R-ATT7), garanti statiquement : `UnitOfWorkPort.inTransaction(TransactionalWork<T>)` n'est appelé **que** depuis `..application.tx..`, et `..application.tx..` ne dépend d'aucun port ni adaptateur réseau (`ObjectStoragePort`, `ContentTypeDetectorPort`, `PreviewConverterPort` en T3, `..adapter.out.storage..`, `..adapter.out.gotenberg..`, `java.net.http..`, `org.springframework.web.client..`, `software.amazon.awssdk..`). Les règles ArchUnit portent `allowEmptyShould(true)`, puisqu'il n'y a aucun code transactionnel en T0.
+  5. Règles ArchUnit en plus des cinq du §3 (la règle 4 est remplacée comme dans B-ADR-1) : `domain` sans Spring, `java.sql`, JDBC, AWS SDK, Jackson, Tika ni ICU ; `software.amazon.awssdk` confiné à `..adapter.out.storage..` et `..config..` ; `org.apache.tika` confiné à `..adapter.out.detection..` ; `com.ibm.icu` confiné à `..adapter.out.text..` ; aucun `getRequestURI()`/`getServletPath()`/`getPathInfo()` dans `..security..` (B-ADR-5 point 5) ; aucun objet de `..config..` annoté `@ConfigurationProperties` passé à un journal (SC-ATTACH-028) ; aucune `RepositoryRestResource`.
+- **Conséquences** : SC-ATTACH-032 (`ArchitectureTest`) ; module Maven déclaré selon A-ATT-8.
+
+### A-ATT-2 — Port `ObjectStoragePort` et ses deux adaptateurs
+- **Contexte** : AF12, AF13, AF18, AF19, AF24 ; `S3FileStorage`, `LocalFileStorage`, `StorageFactory`. Le motif de clé est la seule défense de `/uploads` (E5).
+- **Décision** :
+  1. Port (`application.port.out`) à clés typées. `StorageKey` (domaine) ne se construit que par `StorageKey.of(String)`, qui exige `KeyPattern.matches` (A-ATT-4) : **une clé hors motif ne peut jamais atteindre un adaptateur**, la garde est portée par le type.
+     ```java
+     void put(StorageKey key, Path source, String contentType);          // écrit (ou remplace) l'objet
+     boolean exists(StorageKey key);
+     Optional<ObjectInfo> info(StorageKey key);                          // ObjectInfo(long size, String type)
+     void delete(StorageKey key);                                        // absent = succès
+     void deleteMany(Collection<StorageKey> keys);                       // dédoublonnées, lots de 1 000
+     void download(StorageKey key, Path target);
+     InputStream openStream(StorageKey key);                             // flux, jamais chargé en mémoire
+     Delivery deliveryFor(StorageKey key, String filename, boolean inline, String contentType);
+     String describe();                                                  // « s3://<bucket>/<préfixe> » ou « local:<racine> », sans secret
+     ```
+     `Delivery` est scellé : `Redirect(int status, URI location, String cacheControl)` ou `LocalFile(Path path, String contentType, String contentDisposition, String cacheControl)`. Erreurs : `ObjectNotFoundException` (objet absent, pour `download`, `openStream` et `deliveryFor` en local seulement) et `StorageUnavailableException(String operation, int keyCount, String errorCode)` pour **toute autre** erreur. Le message de cette exception ne contient ni clé, ni URL, ni identifiant, ni nom de bucket.
+  2. **« Absent » n'est pas « erreur »** (contrat de T4 de board) : pour `info`, un 404 du stockage (ou un fichier absent) donne `Optional.empty()` ; toute autre erreur (403, 5xx, délai, bucket inexistant, connexion refusée) lève `StorageUnavailableException`, **jamais** « absent ». Pour `exists` : 2xx → vrai, 404 → faux, **toute autre erreur → exception**. C'est une divergence voulue (DV-3) : `doesObjectExistV2` de PHP renvoie faux sur une 4xx autre que 404. `exists` ne sert qu'au contrôle du stockage.
+  3. **`S3ObjectStorage`** (`adapter.out.storage`, AWS SDK v2 synchrone, client HTTP `apache-client`, `netty-nio-client` exclu) :
+     - `S3Client` construit comme dans `StorageFactory` : région `AWS_S3_REGION` ; identifiants statiques **seulement si** `AWS_ACCESS_KEY_ID` **et** `AWS_SECRET_ACCESS_KEY` sont tous deux non vides, sinon `DefaultCredentialsProvider` ; si `AWS_S3_ENDPOINT` est renseigné, `endpointOverride` et `forcePathStyle(true)` (aussi pour le `S3Presigner`). On fixe `requestChecksumCalculation(WHEN_REQUIRED)` et `responseChecksumValidation(WHEN_REQUIRED)`, pour ne pas envoyer d'`aws-chunked` à un service compatible S3 (Q1 inconnue). Délais : connexion 5 s, socket 60 s, tentative d'API 300 s ; nouvelles tentatives par défaut du SDK.
+     - Préfixe : `AWS_S3_PREFIX` rogné de `/` aux deux bouts, puis suivi d'un `/` s'il n'est pas vide (`trim($prefix, '/').'/'`) ; clé de l'objet = préfixe + clé.
+     - `put` : `PutObject` avec `ContentType` = type détecté, `CacheControl: public, max-age=31536000, immutable`, `ServerSideEncryption: AES256`, corps `RequestBody.fromFile(path)` (taille connue, aucun tampon de la taille de l'objet).
+     - `info` : `HeadObject` (`ContentLength`, et `ContentType` ou `application/octet-stream`).
+     - `deleteMany` : clés dédoublonnées (ordre conservé), lots de **1 000** (`DeleteObjects`, `quiet=true`) ; liste vide → aucun appel ; `Errors` non vide → `StorageUnavailableException("deleteMany", <nombre d'erreurs>, <code de la première>)`.
+     - `download` : `GetObject` vers un fichier (`ResponseTransformer.toFile`) ; `openStream` : `ResponseInputStream` ; `NoSuchKey` ou 404 → `ObjectNotFoundException`.
+     - `deliveryFor` : si `AWS_S3_PUBLIC_URL` est renseignée **et** `inline` est vrai → `Redirect(301, <publicUrl sans / final>/<préfixe><clé>, "public, max-age=86400")`. Sinon, URL présignée par `S3Presigner` (`GetObject`, durée **60 min**, `responseContentDisposition` = `ContentDisposition.make(inline ? "inline" : "attachment", filename, AsciiFallback.of(filename))`, `responseContentType` = type) → `Redirect(302, url, "private, max-age=600")`. **Aucun contrôle d'existence** (AF18). Les paramètres signés et leur ordre peuvent différer de ceux de PHP : les tests comparent les paramètres décodés, pas les octets de l'URL.
+  4. **`LocalObjectStorage`** (`adapter.out.storage`, racine `ATTACHMENT_LOCAL_DIR`) :
+     - chemin = `<racine>/<clé>`. La clé étant conforme au motif, aucune traversée n'est possible ; on contrôle en plus `normalize().startsWith(racine)` ;
+     - `put` crée les dossiers (`Files.createDirectories`, droits demandés `rwxrwxr-x` comme `mkdir 0775` ; le masque du processus s'applique, comme en PHP), puis copie en remplaçant ;
+     - `info` : taille, et type par le détecteur d'A-ATT-3 (équivalent de `mime_content_type`) ;
+     - `delete` : absent = succès ; `deleteMany` : `delete` clé par clé ;
+     - `deliveryFor` : objet absent → `ObjectNotFoundException` (404) ; sinon `LocalFile(path, type, ContentDisposition…, "private, max-age=2592000")`. En T1, la diffusion gère `Range` (206), `Accept-Ranges: bytes` et `Last-Modified`, comme `BinaryFileResponse` (attachment-migration.md §1.6, C-AF18).
+  5. **Libération (T4, rappel)** : `/internal/storage/release` ne transmet au port que les clés conformes au motif. Une clé hors motif est ignorée et comptée à part. C'est une divergence voulue (DV-6), à mesurer par M3 : Symfony l'aurait supprimée, avec un risque de traversée en pilote local.
+- **Conséquences** : SC-ATTACH-024 (`S3ObjectStorageIT`, `LocalObjectStorageIT`), SC-ATTACH-025 (`StorageInteropCompatTest`), SC-ATTACH-026, SC-ATTACH-028.
+
+### A-ATT-3 — Détection du type sur le contenu (D-ATT-9 = a)
+- **Contexte** : `finfo` (libmagic) et `getimagesize` (AF15). D-ATT-9 = a : des écarts sont tolérés sur le type MIME des fichiers **non affichables** ; l'extension finale et le drapeau `image` sont **toujours** identiques.
+- **Décision** :
+  1. Port `ContentTypeDetectorPort.detect(Path) → String` : type MIME, jamais nul ; un échec donne `application/octet-stream` (comme `?: 'application/octet-stream'`). Adaptateur `adapter.out.detection.TikaContentTypeDetector` : **`org.apache.tika:tika-core` 4.2.0** seul (détection par signatures, `TikaConfig` par défaut, **aucun** analyseur de contenu, aucun module `tika-parsers-*`), lecture bornée au début du fichier. Raisons : Java pur (aucune bibliothèque native dans une image en lecture seule), maintenu, sans dépendance transitive lourde. libmagic par JNI et la commande `file` dans l'image sont écartés (D-ATT-9 = a).
+  2. **Règles de parité stricte dans le domaine**, quel que soit le détecteur. `DetectedContent` (domaine) applique la table `IMAGES` (`image/png→png`, `image/jpeg→jpg`, `image/gif→gif`, `image/webp→webp`) et la table `INLINE` de `Uploads`. Le drapeau `image` vaut vrai si le type est une image **et** si `ImageHeaderProbe.probe(InputStream)` n'est pas vide. `ImageHeaderProbe` (domaine, Java pur, sans décompression) reproduit `getimagesize` de PHP 8.4 (`ext/standard/image.c`) pour **PNG** (signature et `IHDR`), **GIF** (`GIF87a`/`GIF89a` et écran logique), **JPEG** (marqueurs jusqu'au premier `SOFn`, y compris après un `APP1` Exif de 64 Kio) et **WebP** (`VP8 `, `VP8L`, `VP8X`). Il ne lit que les en-têtes, comme PHP : un PNG tronqué après `IHDR` est donc une image valide pour `getimagesize` (§12 d'attachment-migration.md, corpus `png-tronque-*`).
+  3. Si l'oracle révèle un écart d'extension ou d'`image` dû à Tika sur un type **affichable** (images, PDF), BackCodeur le corrige par une règle de signature **dans l'adaptateur**, jamais en affaiblissant le test, et l'écrit dans son rapport. Les écarts de type sur les fichiers non affichables sont listés dans la constante `TYPE_DIVERGENCES` du test (`ContentSniffingOracleTest`), avec l'entrée du corpus, et relus par Paul (critère de sortie 2).
+  4. Le `mime_type` enregistré (T2) reste le type détecté, tronqué à 120 points de code, comme aujourd'hui.
+- **Conséquences** : SC-ATTACH-021, SC-ATTACH-023. Les miniatures (décodage sous-échantillonné, encodeur WebP) feront l'objet d'une ADR de T2, hors T0.
+
+### A-ATT-4 — Motif de clé, noms de fichiers, translittération, `Content-Disposition`
+- **Décision** : des fonctions pures du domaine, chacune testée contre l'oracle PHP (§12 d'attachment-migration.md).
+  1. `KeyPattern` : `\d{4}/\d{2}/[a-f0-9]{32}(?:\.(?:png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119})`, où `\d` = `[0-9]` (ASCII seul : sans le modificateur `u`, PHP ne reconnaît pas les chiffres Unicode ; en Java, `Pattern` sans `UNICODE_CHARACTER_CLASS`).
+     - `matches(String)` exige une correspondance **totale** (`\A…\z`). C'est la règle de la route `/uploads/{key}` : Symfony compile les exigences de route avec le modificateur `D`, donc un `\n` final ne passe pas. Le chemin est comparé **après** décodage des `%xx` (comme `UrlMatcher`, par `rawurldecode`).
+     - `fromUrl(String)` reproduit `Uploads::keyFromUrl` : partie chemin de `parse_url` (port de `php_url_parse_ex2`, y compris le remplacement des caractères de contrôle par `_` si l'oracle le confirme), puis `#^/uploads/(…)$#` **sans** `D` : PCRE accepte un `\n` final, qui reste hors du groupe capturé. Parité stricte, avec un invariant : toute sortie de `fromUrl` satisfait `matches`. Si l'oracle produit une sortie qui ne le satisfait pas, Java renvoie vide et l'entrée est listée en divergence voulue (DV-1) : la sécurité passe d'abord.
+  2. `StorageKeyFactory.create(originalName, DetectedContent, String randomHex, YearMonth parisMonth, Slugger)` → `NewObject(name, ext, image, key)`, port exact de la partie déterministe de `Uploads::storeLocal` :
+     - retrait de `\0`, `/` et `\`, puis `trim` de PHP (` \t\n\r\0\x0B`) ; une chaîne vide **ou `"0"`** (faux en PHP) devient `fichier` ;
+     - extension = `pathinfo` nettoyée par `[^A-Za-z0-9]`, en minuscules, coupée à 10 octets ; une image force l'extension ; une extension de `INLINE` dont le contenu diffère devient `bin` ;
+     - base = `Slugger.slug(pathinfo FILENAME)` coupée à 100, puis `ltrim('.-_')` ; vide ou `"0"` → `fichier` ;
+     - extension `""` **ou `"0"`** → aucun suffixe ; clé = `AAAA/MM/<hex>/<base>[.<ext>]` ; nom affiché = 255 premiers points de code ;
+     - `randomHex` : 16 octets de `SecureRandom` en hexadécimal minuscule (`adapter.out.random`) ; `AAAA/MM` : `LegacyClock` (A-ATT-5), en heure de Paris.
+  3. `Slugger` est une interface du domaine. Son implémentation `adapter.out.text.IcuAsciiSlugger` reproduit `AsciiSlugger::slug` sans locale (Symfony String 8.1). `UnicodeString::ascii()` enchaîne NFD, la table `latin-ascii` de Symfony (copiée, licence MIT, mention en tête), **ICU4J 79.1** `Any-Latin/BGN`, NFKD et le retrait de `\p{Mn}` ; tout caractère non ASCII restant devient `?`. Ensuite `[^A-Za-z0-9]++` est remplacé par `-`, et le résultat est rogné de `-`. La casse est **conservée** (`AsciiSlugger` ne met pas en minuscules). Écarts tolérés (D-ATT-9 = a, DV-2) **seulement** pour des noms à écriture non latine ou à symboles hors table, listés dans le test. Aucun écart n'est toléré sur les noms latins du corpus (accents, ligatures, `ß`, `Æ`, `Œ`).
+  4. `AsciiFallback.of(name)` reproduit `Uploads::asciiFallback` : slug du nom sans extension, `fichier` si vide ou `"0"`, extension nettoyée sans passage en minuscules. `ContentDisposition.make(disposition, filename, fallback)` reproduit `HeaderUtils::makeDisposition` de Symfony 8.1, **y compris ses refus** (`IllegalArgumentException` avec les mêmes messages : repli non ASCII, `%` dans le repli, `/` ou `\` dans l'un ou l'autre) et les guillemets de `HeaderUtils::quote`. `filename*=utf-8''` suivi de `rawurlencode` (RFC 3986, `~` non encodé) n'est ajouté que si le nom diffère du repli.
+  5. Autres fonctions pures :
+     - `PhpPathinfo` : `PATHINFO_EXTENSION`, `PATHINFO_FILENAME` et `basename`, avec la sémantique PHP octet par octet en locale C ;
+     - `AttachmentNaming.extension(name, storageKey)` (`getExtension`, avec le piège de `"0"`) et `AttachmentNaming.isImage(storageKey)` (`/\.(png|jpg|gif|webp)$/`, sensible à la casse) ;
+     - `OfficePreview.supports(extension)` : les 27 extensions de `DocumentPreview::OFFICE` ;
+     - `DeliveryRules.of(storageKey)` : `Uploads::delivery` ;
+     - `DownloadName.of(row, requestedKey)`, avec les comparaisons **strictes** de PHP : une clé qui ne diffère que par la casse, retrouvée par la collation SQL, tombe dans la branche « miniature » (`.webp`) ;
+     - `RenameRule.apply(oldName, rawName)` : AF11, parité stricte par défaut (A-ATT-10).
+- **Conséquences** : SC-ATTACH-020, 021, 022, 030, 031.
+
+### A-ATT-5 — Horloge `LegacyClock` et encodeur JSON PHP : copie, pas de module partagé
+- **Décision** : `LegacyClock` (B-ADR-11, `adapter.out.persistence`) et `PhpJsonEncoder` (B-ADR-15 point 3, `domain.model`) sont **copiés** depuis board-service dans `com.taskora.attachment`, avec en tête de chaque fichier une mention d'origine (chemin et commit de board). `PhpString` est copié si BackCodeur en a besoin (`trim`, `mb_substr`).
+- **Justification** :
+  - (a) `services/board-service/**` est gelé en T0 (PR #30) ; un module partagé obligerait à modifier le `pom.xml` et les imports de board ;
+  - (b) c'est le choix de B-ADR-2 point 2 pour le filtre JWT : duplication tenue équivalente par des tests, extraction en bibliothèque commune avec la gateway ;
+  - (c) attachment-service n'écrit que des chaînes dans `activity.data` (`{name}`), un sous-ensemble déjà couvert par les vecteurs de board.
+- **Équivalence** : BackTesteur reprend dans attachment-service les vecteurs de `PhpJsonEncoderTest` et de `LegacyClockTest` de board (board en lecture seule), plus des cas propres (noms avec `/`, `"`, `\`, U+2028, emoji, `é`). Le job `attachment-quality` signale, sans bloquer, toute différence entre les deux copies, hors ligne `package` et commentaire d'origine.
+- **Conséquences** : SC-ATTACH-021 (mois de Paris), SC-ATTACH-029 (ATOM avec le décalage de Paris) ; R-ATT5, R-ATT8.
+
+### A-ATT-6 — Politique d'accès (D-ATT-2 = a), requêtes exactes, messages d'U8-a
+- **Décision** :
+  1. **Lecture SQL directe**, colonne par colonne, sans appel à board-service et sans cache (R-ATT6). **Une** requête par contrôle, et le même nombre de requêtes pour « inexistant » et pour « non-membre » (B-ADR-3 point 5).
+  2. Requête pour une carte (`GET|POST /api/cards/{id}/attachments`, T2) :
+     ```sql
+     SELECT c.id, c.deleted_at AS card_deleted_at, l.deleted_at AS list_deleted_at,
+            lb.deleted_at AS list_board_deleted_at, b.deleted_at AS board_deleted_at, m.role
+     FROM card c
+     JOIN board_list l ON l.id = c.list_id
+     JOIN board lb     ON lb.id = l.board_id
+     JOIN board b      ON b.id = c.board_id
+     LEFT JOIN board_member m ON m.board_id = c.board_id AND m.user_id = :userId
+     WHERE c.id = :cardId
+     ```
+     Pour une pièce jointe (`PATCH|DELETE /api/attachments/{id}`, `…/content`, `…/preview`) : même requête, partant de `FROM attachment a JOIN card c ON c.id = a.card_id … WHERE a.id = :attachmentId`, avec les colonnes de `a` (`id, card_id, uploader_id, comment_id, name, storage_key, mime_type, size, thumb_key, preview_key, created_at`).
+  3. Décision dans le domaine (`AttachmentAccessPolicy`), dans l'ordre d'`ApiController::findForMember` :
+     - aucune ligne → 404 `Ressource introuvable.` ;
+     - `m.role` nul (non-membre) → 404 `Ressource introuvable.` ;
+     - carte, liste, ou tableau **de la liste** dans la corbeille (`Trash::isTrashed` suit `card → list → board`) → 404 `Cet élément est dans la corbeille.` ;
+     - tableau **de la carte** dans la corbeille → 404 `Ce tableau est dans la corbeille.` (branche atteignable seulement si `card.board_id` ≠ `board_list.board_id`, reproduite quand même) ;
+     - carte archivée → accès normal.
+  4. Garde de modification (T2, AF8) : `a.uploader_id = :userId` ou `m.role IN ('owner','admin')`, sinon 400 `Seul l’auteur de la pièce jointe ou un administrateur du tableau peut la modifier.` Parité tant que D-ATT-6 n'est pas décidée ; 403 si D-ATT-6 = b.
+  5. Résolution de l'utilisateur (T1) : filtre JWT **copié** de board (B-ADR-2), lecture de `taskora.user` (`id`, `email`, `name`, `avatar_color`) à chaque requête ; clé **publique** seule.
+  6. Historique (D-ATT-3 = a, T2) : `INSERT INTO activity (card_id, actor_id, type, data, created_at) VALUES (?, ?, ?, ?, ?)` dans la transaction de la pièce jointe ; `type` ∈ {`attachment`, `attachment_removed`} ; `data` = `PhpJsonEncoder.encode({"name": <nom>})` ; `created_at` donné par `LegacyClock`.
+  7. Droits MariaDB : exactement ceux du §4.4 d'attachment-migration.md, et aucun autre (preuve : `AttachmentDbPrivilegesIT`).
+- **Conséquences** : SC-ATTACH-019 en T0 ; matrices d'accès de T1 et T2.
+
+### A-ATT-7 — Configuration, refus de démarrer, variables (noms seulement)
+- **Décision** : `AttachmentProperties` (`@ConfigurationProperties`, `record` dont le `toString()` est redéfini sans aucune valeur) est validé par `ConfigurationGuard` **avant** toute connexion. En cas d'échec, le service s'arrête avec un message explicite **sans valeur** (ni secret, ni URL, ni chemin).
+
+  | Variable | Règle |
+  |---|---|
+  | `ATTACHMENT_DB_URL` | défaut `jdbc:mariadb://database:3306/taskora` |
+  | `ATTACHMENT_DB_USER` | défaut `attachment` |
+  | `ATTACHMENT_DB_PASSWORD` | obligatoire et non vide, sinon refus `ATTACHMENT_DB_PASSWORD est obligatoire.` |
+  | `LEGACY_ZONE` | défaut `Europe/Paris` |
+  | `STORAGE_DRIVER` | `s3` (rogné, insensible à la casse) → S3 ; vide ou toute autre valeur → `local` (comme `StorageFactory`) |
+  | `AWS_S3_BUCKET`, `AWS_S3_REGION` | obligatoires avec S3, sinon refus `STORAGE_DRIVER=s3 requiert AWS_S3_BUCKET et AWS_S3_REGION.` (message repris tel quel) |
+  | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | tous deux non vides → identifiants statiques ; sinon chaîne d'identifiants par défaut, sans erreur. Côté hôte, Manuel les alimente depuis `ATTACHMENT_AWS_ACCESS_KEY_ID` et `ATTACHMENT_AWS_SECRET_ACCESS_KEY` (clé distincte de celle d'`api`, D-ATT-5) |
+  | `AWS_S3_ENDPOINT` | vide, ou URL absolue `http(s)` avec hôte, sinon refus `AWS_S3_ENDPOINT doit être une URL absolue.` |
+  | `AWS_S3_PREFIX` | normalisé comme dans Symfony (A-ATT-2 point 3) |
+  | `AWS_S3_PUBLIC_URL` | vide, ou URL absolue `http(s)`, sinon refus `AWS_S3_PUBLIC_URL doit être une URL absolue.` Symfony ne la contrôle pas : divergence voulue DV-5, sans effet sur une configuration valide |
+  | `ATTACHMENT_LOCAL_DIR` | défaut `/srv/uploads` (pilote local) |
+  | `GOTENBERG_URL` | absente ou vide → `http://converter:3000` (T3) |
+  | `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` | obligatoire, au moins 32 caractères, différent d'`ATTACHMENT_DB_PASSWORD` et d'`AWS_SECRET_ACCESS_KEY`, sinon refus `INTERNAL_SECRET_BOARD_TO_ATTACHMENT est vide, trop court ou réutilisé.` |
+  | `INTERNAL_API_SECRET`, `INTERNAL_SECRET_BOARD_TO_SYMFONY`, `INTERNAL_SECRET_IDENTITY_TO_BOARD`, `JWT_PASSPHRASE`, `JWT_SECRET_KEY` | **ne doivent pas** être fournis (moindre privilège, U12). Présents et non vides → refus `<NOM> ne doit pas être fourni à attachment-service.` |
+  | `JWT_PUBLIC_KEY_PATH` | défaut `/run/taskora/jwt/public.pem` ; chargé à partir de T1 (aucune route sécurisée en T0) |
+  | `ATTACHMENT_ROUTING_MARKER` | `on` → en-tête `X-Taskora-Backend: attachment` sur toute réponse du port 8080 ; défaut `off` |
+  | `ATTACHMENT_UPLOAD_CONCURRENCY` | défaut 4. En T0 : contrôle au démarrage que l'espace libre de `java.io.tmpdir` atteint N × 2 × 105 Mo, sinon refus `Espace temporaire insuffisant pour les téléversements.` En T2 : sémaphore des téléversements |
+
+- **Ports** : 8080 (API) et **8091** (gestion : `/actuator/health` seul, jamais publié) ; port de développement publié **8084** (127.0.0.1, surcouche `attachment-dev`). La santé ne dépend **pas** du stockage (§10 de l'ordre de travail).
+- **`--attachment.storage-check`** :
+  - détecté dans `main` ; contexte **sans serveur web, sans `DataSource` ni Flyway** (aucune base touchée) ;
+  - mêmes étapes et mêmes sorties qu'`app:storage:check` : `Stockage : …`, `✔ écriture`, `✔ lecture`, `✔ URL de livraison : …`, `✔ suppression`, puis `Le stockage fonctionne.` ou `Échec : <message sans secret>` ; objet `0000/00/<32 hex>.png` (PNG 1×1 de Symfony) ;
+  - l'objet est **supprimé dans tous les cas où il a été écrit**, et dans l'URL affichée `X-Amz-Signature`, `X-Amz-Credential` et `X-Amz-Security-Token` sont masqués par `…`. Divergence voulue DV-4 : Symfony laisse l'objet en cas d'échec après l'écriture et ne masque que la signature ;
+  - code de sortie 0 ou 1.
+- **Dossier temporaire** : `java.io.tmpdir`, `spring.servlet.multipart.location` et le `basedir` de Tomcat sous `/tmp` (volume disque `attachment_tmp`, pas de `tmpfs`) ; seuil multipart à 0 (tout sur disque, T2).
+- **Justification de `mem_limit: 1g`** :
+  - `-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError` donne un tas d'environ 768 Mio et environ 256 Mio hors tas ;
+  - budget de tas : flux par tampons de 64 Kio (`RequestBody.fromFile`, `ResponseInputStream`, aucune copie de l'objet en mémoire) ; client `apache-client` (pas de mémoire directe Netty) ; au plus 4 téléversements simultanés (T2) ; miniatures (T2) décodées **sous-échantillonnées** (`ImageReadParam.setSourceSubsampling`, jamais 60 Mpx pleins, qui pèseraient environ 240 Mo), avec un sémaphore de 2 ;
+  - pic attendu inférieur à 400 Mio. Manuel valide sur une pile jetable : un objet de 100 Mo et deux miniatures de 60 Mpx simultanées, seuil = pic + 30 %. Au-delà de 1g, il remonte à BackAli.
+- **Conséquences** : SC-ATTACH-026, 027, 028, 033 ; `.env.example` (valeurs factices) par Manuel.
+
+### A-ATT-8 — Module Maven sans casser les images de board et d'identity
+- **Contexte** : les Dockerfiles de board et d'identity copient les `pom.xml` de **tous** les modules déclarés dans `services/pom.xml`. Ajouter `<module>attachment-service</module>` casserait leur construction (« Child module … does not exist »), alors que `services/board-service/**` est gelé (PR #30). Avis de Manuel §0.1.
+- **Décision** : le module est déclaré dans un **profil activé par la présence du fichier**, dans `services/pom.xml` :
+  ```xml
+  <profile>
+    <id>attachment-module</id>
+    <activation><file><exists>${basedir}/attachment-service/pom.xml</exists></file></activation>
+    <modules><module>attachment-service</module></modules>
+  </profile>
+  ```
+  `${basedir}` est la variable de projet que Maven 3 interpole dans l'activation par fichier. Si la vérification ci-dessous échoue, essayer `${project.basedir}` et le noter dans le rapport. Dans les contextes de construction de board et d'identity, `attachment-service/pom.xml` n'est pas copié : le profil est inactif et leurs images ne changent pas. Dans le dépôt complet et dans le Dockerfile d'attachment (qui copie les trois `pom.xml`), il est actif.
+- **Propriété** (révise le §1.1 de l'ordre de travail, sur le modèle de board T0) : `services/attachment-service/pom.xml` et ce profil sont **créés par BackTesteur** à l'étape 1, car les tests doivent compiler. BackCodeur peut **ajouter** des dépendances. Ni l'un ni l'autre ne touche aux seuils JaCoCo, à Surefire/Failsafe, ni aux profils `compat`, `quality` et `security-scan` (hérités du parent). `services/attachment-service/Dockerfile` revient à Manuel.
+- **Preuves** (étape 1, BackTesteur ; rejouées par BackReviewer) :
+  - (a) dépôt complet : `./mvnw -B validate` liste `attachment-service` dans le réacteur ;
+  - (b) copie jetable de `services/` **sans** `attachment-service/` (comme le contexte Docker de board) : `./mvnw -B -pl board-service -am validate` est vert ;
+  - (c) en CI, `board-image` et `identity-image` restent verts (P2-T0).
+
+### A-ATT-9 — Infrastructure de test : émulateur S3, pannes, schéma `taskora`
+- **Décision** :
+  1. **Émulateur S3** : **`adobe/s3mock` 5.2.3, épinglé par digest**, en `GenericContainer` (Testcontainers 2.0.5 du BOM, sans le module `s3mock-testcontainers`), pour `S3ObjectStorageIT`, `StorageCheckCommandIT`, `LogHygieneIT` et la pile `attachment-compat`. **LocalStack est écarté** (jeton exigé, PR de fork en échec) ; **MinIO aussi** (plus d'image publiée, plus de correctifs). Paul remplace « LocalStack (ou MinIO) » par « émulateur S3 (A-ATT-9) » dans SC-ATTACH-024 et dans attachments.md.
+  2. **Pannes déterministes par WireMock** (`wiremock-standalone` 3.13.2, déjà épinglé, dans la JVM de test), qui joue le rôle de S3 par `AWS_S3_ENDPOINT` : 403 `AccessDenied`, 500, `DeleteObjects` partiel (`Errors` non vide), délai (`withFixedDelay`) et coupure (`Fault.CONNECTION_RESET_BY_PEER`). WireMock **intercepte** aussi les requêtes, pour vérifier les lots de 1 000 (1 001 clés → 2 requêtes, 1 000 puis 1) et les en-têtes de `PutObject` (`Content-Type`, `Cache-Control`, `x-amz-server-side-encryption: AES256`) si s3mock ne les restitue pas par `HeadObject`. Toxiproxy n'est pas nécessaire.
+  3. **Schéma `taskora` des IT** : `services/attachment-service/src/test/resources/schema/taskora-schema.sql`, **généré** par `docker/mariadb/tools/taskora-schema.sh --output …` (outil existant, non modifié) et contrôlé en CI (`--check`). Le fichier de board n'est **pas** lu. Comptes : le vrai `docker/mariadb/initdb.d/10-taskora-init.sh` est copié dans `/docker-entrypoint-initdb.d/`, comme dans `BoardDbPrivilegesIT`. MariaDB : même digest que compose.
+  4. **Mémoire bornée** pour l'objet de 100 Mo : l'écart de `com.sun.management.ThreadMXBean#getCurrentThreadAllocatedBytes` reste sous 32 Mio pendant le `put`, puis pendant la lecture complète d'`openStream` par tampons de 64 Kio (fichier source creux de 100 Mo).
+- **Conséquences** : SC-ATTACH-019, 024, 026, 028 ; demande CI (backend.md, AT2 à AT4).
+
+### A-ATT-10 — Divergences voulues et décisions par défaut de T0
+- **Divergences voulues** (liste de départ, tenue dans les tests et relue par Paul) :
+
+  | Réf. | Comportement de Symfony | attachment-service | Base |
+  |---|---|---|---|
+  | DV-1 | `keyFromUrl` : le `$` de PCRE accepte un `\n` final, laissé hors du groupe capturé | **parité**, puisque la clé renvoyée satisfait le motif strict. Seule exception : une sortie de l'oracle qui ne satisferait pas `KeyPattern.matches` → vide | A-ATT-4 ; sécurité de `/uploads` |
+  | DV-2 | translittération par `AsciiSlugger` (ICU de l'image Alpine) | même chaîne avec ICU4J 79.1 ; écarts tolérés **seulement** pour les noms à écriture non latine ou à symboles hors table, listés | D-ATT-9 = a |
+  | DV-3 | `exists` : une 4xx autre que 404 donne faux | exception | A-ATT-2 point 2 |
+  | DV-4 | `storage:check` laisse l'objet en cas d'échec après l'écriture et affiche `X-Amz-Credential` | objet toujours supprimé ; signature, identifiant et jeton masqués | SC-ATTACH-026, 028 |
+  | DV-5 | `AWS_S3_PUBLIC_URL` non contrôlée | URL absolue exigée au démarrage | A-ATT-7 |
+  | DV-6 | `release` (T4) transmet toute clé au stockage | clés hors motif ignorées et comptées | A-ATT-2 point 5 |
+  | DV-7 | type MIME des fichiers non affichables (libmagic) | type donné par Tika ; extension et `image` identiques | D-ATT-9 = a |
+  | DV-8 | troncature au renommage (AF11 : au-delà de 255, l'extension peut se perdre) | **parité stricte en T0** ; règle corrigée ajoutée en T2 seulement si D-ATT-7 = a | D-ATT-7 ouverte |
+
+- **Décisions par défaut, à confirmer** (règle 10 des consignes de T0) :
+  1. **D-ATT-7 (SC-ATTACH-031)** : `RenameRule` reproduit **strictement** AF11 ; l'oracle fait foi, troncature comprise. C'est la valeur la plus réversible : la règle de Symfony reste la référence tant que Symfony peut reprendre la route. Si D-ATT-7 = a, T2 ajoute `RenameRule.corrected` (extension conservée) **à côté** de la règle de parité, et la divergence est listée dans le miroir de T2. Dans les deux cas, aucun test de T0 n'est à réécrire.
+  2. **D-ATT-4** : aucune bascule en T0 ; profil compose `attachment` non activé ; `ATTACHMENT_T1_UPSTREAM` à `T4` valent `api:80` ; aucun calendrier de bascule n'est présumé.
+  3. **Q1, Q2, Q3** :
+     - Q1 (pilote d'exploitation) : les deux adaptateurs sont livrés et testés ; aucune surcouche (`attachment-s3`, `attachment-local`) n'est activée par défaut ;
+     - Q2 (`AWS_S3_PUBLIC_URL`) : les deux chemins (301 et 302) sont implémentés et testés ;
+     - Q3 (droits IAM) : on attend une clé distincte (D-ATT-5) avec les droits `s3:PutObject`, `s3:GetObject` et `s3:DeleteObject` sur `<bucket>/<préfixe>*`. Sans `s3:ListBucket`, S3 répond **403 au lieu de 404** à un `HeadObject` sur un objet absent : « absent » deviendrait « erreur », et l'inspection de board répondrait 503. **À vérifier sur la clé réelle à P3-T0** ; si c'est le cas, accorder `s3:ListBucket` limité au préfixe (condition `s3:prefix`).
+  4. **D-ATT-6** (E3), **D-ATT-8** (502 de l'aperçu) et **E12** (identifiant non numérique) : sans objet en T0 (aucune route) ; la parité reste la référence jusqu'à leur décision.
+  5. **D-ATT-12** : les échecs de suppression sont journalisés en `WARN` avec un nombre et un code seulement.

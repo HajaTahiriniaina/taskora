@@ -1,0 +1,133 @@
+openapi: 3.1.0
+info:
+  title: Taskora attachment-service — endpoints internes (port de stockage de board-service)
+  version: 0.1.0
+  summary: Reprise, au même contrat, des trois endpoints de stockage que board-service appelle aujourd'hui chez Symfony
+  description: |
+    **Non public.** Tranche **T4** de la phase 4 (attachment-migration.md §6) ; listés dès T0, non servis avant T4.
+    **Même contrat** que [symfony.internal.yaml](symfony.internal.yaml) pour `ensureThumbnail`, `inspectStorageObjects`
+    et `releaseStorageKeys` : corps de requête et réponses sont **référencés** depuis ce fichier, jamais recopiés.
+    Seuls changent l'appelé et le secret (D-ATT-5 = b, décision du 08/12/2026) :
+    - board-service appelle **toujours** l'adresse fixe `http://web:8088` (variable de board `STORAGE_INTERNAL_URL`,
+      positionnée une fois, recréation annoncée) ; nginx achemine vers `$upstream_attachment_t4` (`api:80` ou
+      `attachment:8080`), commuté par `taskora-upstream set ATTACHMENT_T4_UPSTREAM=…` (attachment-migration.md §7.2) ;
+    - secret **dédié** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, en-tête `X-Internal-Secret`, comparé en temps constant ;
+      attachment-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;
+    - pendant la transition, Symfony accepte **aussi** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` sur ces trois endpoints
+      (changement de Symfony à faire en T4, **avant** que board-service ne l'envoie) ; `symfony.internal.yaml` sera
+      mis à jour à ce moment (pas en T0, pour ne pas entrer en conflit avec la PR #30).
+    Règles propres à attachment-service (A-ATT-1, A-ATT-2) :
+    - chaîne de sécurité `/internal/**` sur le chemin décodé et normalisé, refus par défaut (B-ADR-5 point 5) ; jamais
+      de JWT ; secret vide, de moins de 32 caractères ou réutilisé → refus de démarrer (A-ATT-7) ;
+    - `inspect` : une clé hors motif (`KeyPattern.fromUrl` puis `matches`) → `null` **sans appel** au stockage ; objet
+      absent → `null` ; **toute autre erreur du stockage → 500 global** (jamais `null`) ;
+    - `release` : idempotent par `eventId` (`attachment.internal_event_receipt`, reçu écrit **après** la suppression
+      réussie de toutes les clés) ; objet absent = succès ; clé hors motif ignorée et non comptée (DV-6) ; erreur →
+      500, rejouée par l'outbox de board ;
+    - `thumbnail` : aucune écriture en base pendant un appel au stockage (A-ATT-1 point 4) ; mise à jour de
+      `thumb_key` seulement si elle est encore nulle.
+    Limites de l'écoute 8088 de nginx, par emplacement (le serveur impose 16 Kio par défaut ; avis de Manuel §7.4) :
+    | Emplacement | Corps | Délai de lecture | Délai côté board |
+    |---|---|---|---|
+    | `= /internal/storage/inspect` | 32 Kio | 5 s | 3 s |
+    | `~ ^/internal/attachments/[0-9]+/thumbnail$` | 4 Kio | 10 s | 5 s |
+    | `= /internal/storage/release` | 2 Mio (5 000 clés de 255 octets) | 120 s | 3 s puis rejeu (outbox) |
+    Méthode `POST` seule, URI fixe transmise sans chaîne de requête, journal sans en-têtes ni corps.
+    Délai côté board pour `release` : la lecture de 3 s de l'outbox (B-ADR-5) peut expirer avant la fin d'une
+    suppression de 5 000 objets ; le rejeu est sans effet grâce à l'idempotence. À réexaminer en T4 (lots plus petits
+    côté board, ou délai porté à 120 s pour cette destination).
+servers:
+  - url: http://web:8088
+    description: Adresse fixe appelée par board-service (`STORAGE_INTERNAL_URL`), commutée par nginx (T4)
+  - url: http://attachment:8080
+    description: attachment-service sur le réseau `backend` (tests, et amont de nginx après la bascule de T4)
+security:
+  - boardToAttachment: []
+x-tranche: T4
+x-same-contract-as: symfony.internal.yaml
+paths:
+  /internal/attachments/{id}/thumbnail:
+    post:
+      operationId: ensureThumbnail
+      summary: Garantir la miniature d'une pièce jointe image (même contrat que Symfony)
+      x-tranche: T4
+      x-scenarios: [SC-CARD-018, SC-CARD-037]
+      parameters:
+        - $ref: '#/components/parameters/InternalSecret'
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Clé de la miniature (ou null) ; identique à `ensureThumbnail` de symfony.internal.yaml
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [thumbKey]
+                properties:
+                  thumbKey: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Denied' }
+        '404':
+          description: Pièce jointe inexistante (identique à symfony.internal.yaml)
+          content:
+            application/json:
+              schema: { $ref: 'symfony.internal.yaml#/components/schemas/Error' }
+              examples:
+                notFound: { value: { error: Ressource introuvable. } }
+        '500': { $ref: '#/components/responses/Internal' }
+  /internal/storage/inspect:
+    post:
+      operationId: inspectStorageObjects
+      summary: Existence, type et taille d'objets du stockage (même contrat que Symfony)
+      x-tranche: T4
+      x-scenarios: [SC-COMMENT-007, SC-COMMENT-013, U10]
+      parameters:
+        - $ref: '#/components/parameters/InternalSecret'
+      requestBody: { $ref: '#/components/requestBodies/Inspect' }
+      responses:
+        '200': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/200' }
+        '400': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/400' }
+        '401': { $ref: '#/components/responses/Denied' }
+        '500': { $ref: '#/components/responses/Internal' }
+  /internal/storage/release:
+    post:
+      operationId: releaseStorageKeys
+      summary: Supprimer des objets du stockage après une purge (même contrat que Symfony)
+      x-tranche: T4
+      x-scenarios: [SC-TRASH-011]
+      x-divergence: [DV-6]
+      parameters:
+        - $ref: '#/components/parameters/InternalSecret'
+      requestBody: { $ref: '#/components/requestBodies/Release' }
+      responses:
+        '200': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/responses/200' }
+        '400': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/responses/400' }
+        '401': { $ref: '#/components/responses/Denied' }
+        '500': { $ref: '#/components/responses/Internal' }
+components:
+  securitySchemes:
+    boardToAttachment:
+      type: apiKey
+      in: header
+      name: X-Internal-Secret
+      description: Secret `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (board-service → attachment-service), variable d'environnement, jamais commité (U12, D-ATT-5 = b)
+  parameters:
+    InternalSecret:
+      name: X-Internal-Secret
+      in: header
+      required: true
+      description: '`INTERNAL_SECRET_BOARD_TO_ATTACHMENT` uniquement ; `INTERNAL_SECRET_BOARD_TO_SYMFONY`, `INTERNAL_API_SECRET` ou `INTERNAL_SECRET_IDENTITY_TO_BOARD` → 401'
+      schema: { type: string, minLength: 32 }
+  requestBodies:
+    Inspect:
+      $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/requestBody'
+    Release:
+      $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/requestBody'
+  responses:
+    Denied:
+      $ref: 'symfony.internal.yaml#/components/responses/Denied'
+    Internal:
+      $ref: 'symfony.internal.yaml#/components/responses/Internal'
