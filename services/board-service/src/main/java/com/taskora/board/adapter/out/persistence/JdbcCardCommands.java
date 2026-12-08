@@ -20,6 +20,20 @@ import org.springframework.jdbc.support.KeyHolder;
  * Paris ({@link LegacyClock}), valeurs toujours liées.
  */
 public class JdbcCardCommands implements CardCommandPort {
+  /**
+   * Accès imposé par l'index {@code IDX_161498D33DAE168B (list_id)} (Doctrine) aux lectures
+   * verrouillantes et aux décalages d'une liste (B-ADR-4 : verrous de cartes pris sous le seul
+   * verrou de <b>leur</b> liste). Sans lui, l'optimiseur choisit le parcours complet de la clé
+   * primaire dès que la liste pèse lourd dans la table : le décompte {@code LOCK IN SHARE MODE} ou
+   * le décalage d'une liste verrouille alors les cartes de toutes les listes, et deux écritures sur
+   * deux listes différentes s'interbloquent (1213). Recherche par égalité sur {@code list_id} :
+   * seules les entrées de la liste sont verrouillées, plus un verrou d'intervalle seul (qui
+   * n'attend jamais) avant la première entrée de la liste suivante. Les entrées de cet index ne
+   * changent qu'à l'insertion d'une carte et au changement de liste (les deux listes sont alors
+   * verrouillées), jamais au simple changement de position.
+   */
+  private static final String BY_LIST = "card FORCE INDEX (IDX_161498D33DAE168B)";
+
   private final JdbcClient jdbc;
   private final LegacyClock clock;
 
@@ -64,8 +78,10 @@ public class JdbcCardCommands implements CardCommandPort {
     // Lecture verrouillante (état courant) : une lecture cohérente ouvrirait un instantané qui peut
     // ignorer la validation de la transaction précédente, puis refuser nos UPDATE (1020).
     return jdbc.sql(
-            "SELECT COUNT(*) FROM card WHERE list_id = ? AND archived_at IS NULL"
-                + " AND deleted_at IS NULL LOCK IN SHARE MODE")
+            "SELECT COUNT(*) FROM "
+                + BY_LIST
+                + " WHERE list_id = ? AND archived_at IS NULL AND deleted_at IS NULL"
+                + " LOCK IN SHARE MODE")
         .param(list.value())
         .query(Integer.class)
         .single();
@@ -121,7 +137,9 @@ public class JdbcCardCommands implements CardCommandPort {
   @Override
   public void shift(ListId list, PositionShift.Shift shift, CardId except) {
     jdbc.sql(
-            "UPDATE card SET position = position + ? WHERE list_id = ? AND archived_at IS NULL"
+            "UPDATE "
+                + BY_LIST
+                + " SET position = position + ? WHERE list_id = ? AND archived_at IS NULL"
                 + " AND deleted_at IS NULL AND position >= ? AND position <= ? AND id <> ?")
         .param(shift.delta())
         .param(list.value())
