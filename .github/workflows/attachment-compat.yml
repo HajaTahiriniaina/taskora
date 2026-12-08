@@ -233,6 +233,10 @@ jobs:
           ATTACHMENT_CI_STORAGE_DRIVER: local
         run: |
           set -euo pipefail
+          # uploads-acl n'existe que dans la surcouche locale : son image n'a pas été construite au
+          # démarrage de la pile (« up --no-build » échouerait : No such image). api et attachment
+          # gardent leurs images déjà construites.
+          $COMPOSE -f docker-compose.attachment-local.yml build uploads-acl
           $COMPOSE -f docker-compose.attachment-local.yml up -d --no-build api uploads-acl attachment
           [ "$(docker inspect -f '{{.State.ExitCode}}' "$($COMPOSE -f docker-compose.attachment-local.yml ps -aq uploads-acl)")" = 0 ] \
             || { echo "::error::uploads-acl en échec"; exit 1; }
