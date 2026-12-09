@@ -113,3 +113,21 @@ Décidées par l'utilisateur le 08/12/2026 : recommandations de Paul retenues ([
 | D-ATT-3 | **a** : historique par `INSERT` direct dans `taskora.activity`, dans la même transaction |
 | D-ATT-5 | **b** : adresse fixe `web:8088`, une recréation annoncée de board-service pour `STORAGE_INTERNAL_URL`, secret dédié `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (accepté aussi par Symfony pendant la transition) et clé AWS distincte |
 | D-ATT-9 | **a** : écarts tolérés sur le type MIME des fichiers non affichables, la translittération des noms et les octets des miniatures ; extension finale et drapeau `image` toujours identiques |
+
+### Valeurs par défaut de T0 et questions nouvelles (Paul, 09/12/2026) — **à confirmer par l'utilisateur**
+Prises pendant le circuit de T0 parce que T0 en dépendait, avec la valeur la plus réversible (A-ATT-10, A-ATT-12 de backend-hexagonal.md ; procès-verbal `docs/reviews/2026-12-09-attachment-t0-recette.md` §4). Aucune n'a d'effet sur l'exploitation : aucune route n'est basculée.
+
+| Réf. | Valeur par défaut retenue | Pourquoi elle est réversible |
+|---|---|---|
+| D-ATT-7 (renommage, SC-ATTACH-031) | parité stricte avec Symfony, troncature à 255 comprise (DV-8) | si D-ATT-7 = a, la règle corrigée s'ajoute en T2 à côté de la règle de parité, sans réécrire de test T0 |
+| D-ATT-4 (calendrier) | aucune bascule ; profil compose `attachment` non activé ; `ATTACHMENT_T1…T4_UPSTREAM` = `api:80` | rien n'est routé |
+| Q1, Q2 (pilote, URL publique) | les deux pilotes (`s3`, `local`) et les deux modes de diffusion (301 et 302) livrés, aucune surcouche activée | choix de configuration à P3-T0 |
+| Q3 (droits IAM) | `PutObject`, `GetObject`, `DeleteObject` sur le préfixe ; **sans `s3:ListBucket`, un objet absent donne 403 au lieu de 404**, donc « erreur » et non « absent » : à vérifier à P3-T0 | droit ajoutable sans code |
+| D-ATT-6, D-ATT-8, E12 | parité (aucune route en T0) | décidées avant T2/T3 |
+| D-ATT-12 | échecs de suppression journalisés en `WARN` (nombre et code seulement) | journalisation seule |
+| Emplacements 8088 (inspect, release, thumbnail) | reportés à T4 d'attachment (A-ATT-12) : en T0 nginx répond 404 sur ces chemins ; le test U14-T2 de board sera amendé en T4 avec autorisation | aucun appelant en T0 : board appelle Symfony par `SYMFONY_INTERNAL_URL` |
+| Espace temporaire | 2 × 105 Mio (2²⁰ octets par Mo), refus de démarrer en dessous ; `ATTACHMENT_UPLOAD_CONCURRENCY` = 4 ; `mem_limit` 1 Gio (pic mesuré ≈ 325 Mio au repos, à remesurer sous charge en T2) | variables de configuration |
+
+Questions **nouvelles**, à trancher avant T2 (non bloquantes pour T0) :
+- **Q-T0-1 — type MIME des bureautiques.** Avec Tika 4.2.0 (D-ATT-9 = a), DOCX et XLSX sont détectés `application/x-tika-ooxml` (libmagic : types Office exacts), JSON `text/plain`, MP4 `video/quicktime`. Aucun type affichable n'est touché et la diffusion dépend de l'extension de la clé, mais `mime` est stocké et renvoyé au front à partir de T2. Options : a. accepter l'écart (D-ATT-9 tel quel) ; b. affiner le type par l'extension finale quand Tika rend un type générique (`x-tika-ooxml`, `text/plain`), ce qui rapproche de Symfony sans libmagic. Recommandation de Paul : **b**.
+- **Q-T0-2 — heure ambiguë du changement d'heure d'octobre.** Pour `2026-10-25 02:30` (heure locale ambiguë à Paris), l'oracle (Doctrine `datetime_immutable`, utilisé par `Presenter::attachment`) donne **+01:00** ; SC-BOARD-028 attend **+02:00** « comme PHP », et la copie de `LegacyClock` garde +02:00. attachment-service suit l'oracle pour la représentation (SC-ATTACH-029). Recommandation de Paul : vérifier SC-BOARD-028 contre le même oracle (board est peut-être concerné), puis aligner les deux services sur le comportement mesuré.
