@@ -14,7 +14,9 @@ info:
     - Les schémas `NotificationRequested` et les événements de domaine décrivent les charges écrites dans
       `board.outbox_message.payload` : `NotificationRequested` (destination `symfony-notifications`) est le corps de
       `POST /internal/notifications` de Symfony (symfony.internal.yaml) ; les événements (destination `broker`)
-      sont écrits en `HELD` (pas de RabbitMQ en phase 3, U7-a).
+      sont écrits en `HELD` (pas de RabbitMQ en phase 3, U7-a). T5 : `StorageKeysReleased` (destination
+      `symfony-storage`) est le corps de `POST /internal/storage/release` de Symfony ; `CardPurged`, `ListPurged`,
+      `BoardPurged` en `HELD`.
     Sécurité (U12 : un secret **par appelant**) : en-tête `X-Internal-Secret`. board-service n'accepte sur
     `/internal/invitations/claim` **que** `INTERNAL_SECRET_IDENTITY_TO_BOARD` (identity → board), comparé en temps
     constant ; tout autre secret (dont `INTERNAL_SECRET_BOARD_TO_SYMFONY` et `INTERNAL_API_SECRET`) → 401. Secret vide
@@ -241,4 +243,58 @@ components:
             cardId: { type: integer, minimum: 1 }
             commentId: { type: integer, minimum: 1 }
             mentionedUserIds: { type: array, minItems: 1, items: { type: integer, minimum: 1 } }
+      unevaluatedProperties: false
+    StorageKeysReleased:
+      description: |
+        T5 (B-ADR-5, B-ADR-17) : clés de stockage à supprimer après une purge. Écrit dans la transaction de la purge
+        (destination `symfony-storage`, statut `PENDING`, `type` = `StorageKeysReleased`, `aggregate_id` = tableau) et
+        envoyé **tel quel** à `POST /internal/storage/release` de Symfony. Clés non nulles, ni `''` ni `'0'`,
+        dédoublonnées sur toute la purge, ordre stable (id de pièce jointe, puis original, miniature, aperçu), 5 000 au
+        plus par message (plusieurs messages, chacun avec son `eventId`, dans la même transaction). Aucun message si la
+        purge n'a aucune clé. Jamais journalisé.
+      x-schema-id: taskora.board.StorageKeysReleased/v1
+      type: object
+      additionalProperties: false
+      required: [eventId, keys]
+      properties:
+        eventId: { type: string, format: uuid }
+        keys: { type: array, minItems: 1, maxItems: 5000, uniqueItems: true, items: { type: string, minLength: 1, maxLength: 255 } }
+    PurgeTrigger:
+      type: string
+      enum: [user, schedule]
+      description: '`user` : route DELETE /api/trash/… (acteur = appelant) ; `schedule` : purge planifiée (acteur null)'
+    CardPurged:
+      description: T5 — carte supprimée définitivement (route ou purge planifiée). `HELD`, dans la transaction de la purge.
+      allOf:
+        - $ref: '#/components/schemas/BoardEventEnvelope'
+        - type: object
+          required: [type, cardId, trigger]
+          properties:
+            type: { const: CardPurged }
+            cardId: { type: integer, minimum: 1 }
+            trigger: { $ref: '#/components/schemas/PurgeTrigger' }
+      unevaluatedProperties: false
+    ListPurged:
+      description: T5 — liste supprimée définitivement avec ses cartes (aucun `CardPurged` par carte emportée). `HELD`.
+      allOf:
+        - $ref: '#/components/schemas/BoardEventEnvelope'
+        - type: object
+          required: [type, listId, cardCount, trigger]
+          properties:
+            type: { const: ListPurged }
+            listId: { type: integer, minimum: 1 }
+            cardCount: { type: integer, minimum: 0, description: cartes emportées (toutes, E30) }
+            trigger: { $ref: '#/components/schemas/PurgeTrigger' }
+      unevaluatedProperties: false
+    BoardPurged:
+      description: T5 — tableau supprimé définitivement avec tout son contenu (aucun événement par liste ni carte). `HELD`.
+      allOf:
+        - $ref: '#/components/schemas/BoardEventEnvelope'
+        - type: object
+          required: [type, listCount, cardCount, trigger]
+          properties:
+            type: { const: BoardPurged }
+            listCount: { type: integer, minimum: 0 }
+            cardCount: { type: integer, minimum: 0 }
+            trigger: { $ref: '#/components/schemas/PurgeTrigger' }
       unevaluatedProperties: false
