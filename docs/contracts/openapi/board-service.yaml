@@ -1771,7 +1771,7 @@ paths:
         sérialisée par les verrous (`board`, puis `board_list`, puis cartes).
       x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
       responses:
-        '204': { description: Liste supprimée définitivement, avec ses cartes (sans corps) }
+        '204': { description: 'Liste supprimée définitivement, avec ses cartes (sans corps)' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/PurgeForbidden' }
         '404': { $ref: '#/components/responses/NotInTrash' }
@@ -1796,7 +1796,7 @@ paths:
         jamais un tableau restauré partiellement vidé, jamais 5xx.
       x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
       responses:
-        '204': { description: Tableau supprimé définitivement, avec tout son contenu (sans corps) }
+        '204': { description: 'Tableau supprimé définitivement, avec tout son contenu (sans corps)' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: Membre non propriétaire (admin compris)
