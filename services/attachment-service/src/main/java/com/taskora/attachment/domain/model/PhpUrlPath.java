@@ -44,6 +44,17 @@ final class PhpUrlPath {
   private PhpUrlPath() {}
 
   /**
+   * {@code rawurldecode} : chaque {@code %xx} devient l'octet correspondant (UTF-8), {@code +} reste
+   * {@code +}, un {@code %} mal formé reste tel quel (A-ATT-13 point 1). Squelette de T1.
+   *
+   * @param raw chemin brut
+   * @return chemin décodé
+   */
+  static String rawUrlDecode(String raw) {
+    throw new UnsupportedOperationException("T1 : PhpUrlPath.rawUrlDecode");
+  }
+
+  /**
    * Chemin de l'URL, ou chaîne vide (absent ou URL refusée).
    *
    * @param url URL
