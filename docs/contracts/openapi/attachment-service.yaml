@@ -1,16 +1,22 @@
 openapi: 3.1.0
 info:
   title: Taskora attachment-service
-  version: 0.1.0
+  version: 0.2.0
   summary: Pièces jointes des cartes, fichiers du texte riche, diffusion `/uploads`, aperçus PDF
   description: |
     Contrat **public** d'attachment-service (phase 4). Publié **avant** le code (BackAli, 08/12/2026, étape 0 de T0).
     Statut par tranche (`x-tranches`) :
     - **T0 (socle)** : aucune route servie ; les 8 routes (9 opérations, `GET` et `HEAD` de `/uploads/{key}`) sont
       **listées** pour la garde de couverture du contrat. Tout reste servi par Symfony (`ATTACHMENT_Tn_UPSTREAM=api:80`).
-    - **T1** (diffusion et lecture), **T2** (pièces jointes et téléversements), **T3** (aperçus) : comportements décrits
-      ci-dessous d'après le code de Symfony au 08/12/2026 ; ils sont **détaillés et figés par le miroir** avant les tests de
-      chaque tranche (corps exacts, en-têtes, cas limites).
+    - **T1 (diffusion et lecture) : publiée le 09/12/2026** (BackAli, étape 0 de T1) pour `deliverUpload`,
+      `deliverUploadHead` et `getAttachmentContent`. Statuts, corps et **tous** les en-têtes sont ceux **constatés par le
+      miroir exploratoire** du 09/12/2026 (pile jetable `taskora-att-t1-mirror`, image `api` de `main`, sources Symfony
+      identiques au dépôt par sha256, deux pilotes, émulateur S3 `adobe/s3mock` 5.2.3, mode 301 public compris ;
+      faits AF-T1-1 à AF-T1-14 d'attachment-migration.md §1.7). Un comportement marqué « à confirmer par le miroir CI »
+      est lu dans le code (vendor de l'image) sans avoir été joué : `T1MirrorCompatibilityTest` le fige en CI.
+      Fichiers de référence exacts (octets) : `docs/contracts/fixtures/attachment-service/t1/`.
+    - **T2** (pièces jointes et téléversements), **T3** (aperçus) : comportements décrits d'après le code de Symfony au
+      08/12/2026 ; ils seront **détaillés et figés par le miroir** avant les tests de chaque tranche.
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony (`AttachmentController`, `UploadController`,
     `Uploads`, `DocumentPreview`, `S3FileStorage`, `LocalFileStorage`), **sauf** les divergences décidées
@@ -23,13 +29,20 @@ info:
     Règles transverses (identiques à Symfony) :
     - `/api/**` : `Authorization: Bearer <JWT RS256>` émis par identity-service ou Symfony (validation par clé publique,
       B-ADR-2 repris) ; erreurs au format Lexik `{"code":401,"message":…}` + `WWW-Authenticate: Bearer`.
-    - `/uploads/**` : **public**, sans authentification (E5, D-ATT-11 = conservé par défaut) ; la clé doit satisfaire
+    - `/uploads/**` : **public**, sans authentification (E5, D-ATT-11 = a, décidée le 09/12/2026) ; la clé doit satisfaire
       `KeyPattern` (A-ATT-4), sinon 404 **HTML** (route hors `/api`).
+    - Pages d'erreur hors `/api` (`/uploads/**`) : pages HTML de Symfony en production (gabarit unique, statut dans le
+      titre et le `h2`), `Content-Type: text/html; charset=UTF-8`, `Cache-Control: no-cache, private`, **sans**
+      `X-Content-Type-Options` applicatif ; octets exacts dans `docs/contracts/fixtures/attachment-service/t1/`.
     - Accès (U8-a, A-ATT-6) : carte ou pièce jointe inexistante, ou non-membre → 404 `Ressource introuvable.` ; carte,
       liste ou tableau dans la corbeille (après le contrôle d'appartenance) → 404 `Cet élément est dans la corbeille.` ;
       carte archivée → accès normal.
     - Dates : ATOM avec le décalage de Paris (`2026-12-01T17:00:00+01:00`), secondes entières (B-ADR-11).
     - 5xx → `{"error":"Erreur interne du serveur."}` (le message réel est remplacé, AF10).
+    - Corps JSON d'erreur : encodage de `JsonResponse` de Symfony (`é`, `\/`, `"`, R5 de board,
+      `PhpJsonEncoder`), `Content-Type: application/json`, `Cache-Control: no-cache, private`.
+    - `Cache-Control` : directives triées par ordre alphabétique et séparées par `, `, comme `ResponseHeaderBag`
+      (`max-age=600, private`, `max-age=86400, public`, `max-age=2592000, private`, `max-age=3600, private`).
     - Limites de nginx (inchangées) : corps 105 Mo (`413` HTML au-delà), `client_body_timeout 300s`.
     - En-têtes de sécurité de `/uploads/` (`nosniff`, CSP `default-src 'none'; img-src 'self'`) : posés par nginx,
       **conservés dans nginx** ; `X-Content-Type-Options: nosniff` est aussi posé par le service (comme Symfony, C-AF18).
@@ -50,10 +63,26 @@ x-tranches:
     routes: []
     scenarios: [SC-ATTACH-018, SC-ATTACH-019, SC-ATTACH-020, SC-ATTACH-021, SC-ATTACH-022, SC-ATTACH-023, SC-ATTACH-024, SC-ATTACH-025, SC-ATTACH-026, SC-ATTACH-027, SC-ATTACH-028, SC-ATTACH-029, SC-ATTACH-030, SC-ATTACH-031, SC-ATTACH-032, SC-ATTACH-033]
   T1:
-    status: listée (détaillée avant les tests de T1, après le miroir)
+    status: publiée (09/12/2026, après le miroir exploratoire) ; aucune route basculée (ATTACHMENT_T1_UPSTREAM=api:80)
     upstream: ATTACHMENT_T1_UPSTREAM
     operations: [deliverUpload, deliverUploadHead, getAttachmentContent]
-    scenarios: [SC-ATTACH-006, SC-ATTACH-007, SC-ATTACH-009, SC-ATTACH-015, SC-ATTACH-017]
+    scenarios: [SC-ATTACH-006, SC-ATTACH-007, SC-ATTACH-009, SC-ATTACH-015, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-034, SC-ATTACH-035, SC-ATTACH-036, SC-ATTACH-037, SC-ATTACH-038, SC-ATTACH-039, SC-ATTACH-040, SC-ATTACH-041, SC-ATTACH-043]
+    mirror:
+      description: |
+        Règles de comparaison de `T1MirrorCompatibilityTest` (SC-ATTACH-037), Symfony (`http://api:80`) contre
+        attachment-service (`http://attachment:8080`), même base, même stockage, mêmes requêtes :
+        - statut égal ; en-têtes comparés **sans tenir compte de la casse du nom ni de l'ordre**, valeur exacte ;
+        - en-têtes de transport **hors comparaison** : `Date`, `Server`, `X-Powered-By`, `Vary`, `Connection`,
+          `Keep-Alive`, `Transfer-Encoding`, `Content-Encoding`, `X-Taskora-Backend` (marqueur), et `Content-Length`
+          des pages d'erreur et des redirections (FrankenPHP compresse et découpe à sa guise ; corps comparés **après
+          décodage**) ;
+        - `Content-Length` **comparé** sur les réponses 200/206 de fichiers et sur `/content` ;
+        - redirection S3 : `Location` comparée sans signature ni date (voir `components.headers.PresignedLocation`) ;
+          le corps HTML de la redirection est comparé après remplacement de l'URL échappée par celle de `Location` ;
+        - pilote `local` : référence = `UploadController` (D-ATT-13 par défaut b, voir `x-divergences.DV-10`),
+          jouée côté Symfony par `GET|HEAD /index.php/uploads/<clé>` (FrankenPHP sert sinon le fichier lui-même) ;
+        - divergences exclues **nommément** (une par cas du corpus) : DV-9 à DV-13 ci-dessous ; aucune autre.
+      excludedHeaders: [Date, Server, X-Powered-By, Vary, Connection, Keep-Alive, Transfer-Encoding, Content-Encoding, X-Taskora-Backend]
   T2:
     status: listée
     upstream: ATTACHMENT_T2_UPSTREAM
@@ -73,9 +102,15 @@ x-divergences:
   DV-2: { statut: décidée (D-ATT-9 = a), objet: translittération des noms non latins dans la clé et le repli ASCII, valeur: écarts listés }
   DV-7: { statut: décidée (D-ATT-9 = a), objet: type MIME des fichiers non affichables, valeur: type de Tika ; extension et `image` identiques }
   E3: { statut: ouverte (D-ATT-6), objet: renommer ou supprimer la pièce jointe d'un autre, valeur par défaut: 400 (parité) ; 403 si D-ATT-6 = b }
-  D-ATT-7: { statut: ouverte, objet: 'corps non objet, `name` non chaîne, identifiant non numérique, troncature du renommage, objet S3 absent sur /content', valeur par défaut: parité }
+  D-ATT-7: { statut: 'décidée le 09/12/2026 (a)', objet: 'T1 : objet absent sur /content (DV-11), identifiant de chemin hors E12 (DV-12) ; T2 : corps non objet, `name` non chaîne, troncature du renommage', valeur: 'T1 : 404 `Ressource introuvable.` ; T2 : corrections, détaillées avant les tests de T2' }
   D-ATT-8: { statut: ouverte, objet: message du 502 de l'aperçu, valeur par défaut: 'parité (`Erreur interne du serveur.`)' }
-  AF31: { statut: à décider avec D-ATT-7, objet: 'nom renommé contenant `/` ou `\` → 500 sur /uploads', valeur par défaut: parité }
+  D-ATT-11: { statut: 'décidée le 09/12/2026 (a)', objet: '`/uploads` public (E5), `/api/uploads` sans tableau (E6)', valeur: conservés en phase 4 }
+  AF31: { statut: 'décidée le 09/12/2026 (D-ATT-7 = a) : parité en T1', objet: 'nom contenant `/` ou `\` → 500 HTML sur /uploads (302 présigné et pilote local) ; le 301 public ne construit pas de Content-Disposition et répond 301', valeur: 'parité ; le renommage est corrigé en T2' }
+  DV-9: { statut: 'décidée (BackAli, A-ATT-13, sécurité)', objet: 'pilote local : lien symbolique dans le volume', symfony: 'suivi, même hors de la racine (constaté : `/etc/passwd` servi, 200)', valeur: '404 HTML (page `error-404.html`) dès que le chemin réel sort de la racine ; jamais suivi' }
+  DV-10: { statut: 'ouverte (D-ATT-13), défaut b', objet: 'pilote local : référence de parité de /uploads', symfony: 'FrankenPHP (Caddy `php_server`) sert lui-même tout fichier existant sous `public/uploads` : ni `Content-Disposition`, ni `Cache-Control`, ni `nosniff` applicatif, `?download` ignoré, type par extension (SVG et HTML affichés), `ETag` et 304, plages multiples et 416 de Go, 405 `Allow: GET, HEAD` ; `UploadController` ne répond que si le fichier est absent', valeur: 'b : comportement d''`UploadController` (`BinaryFileResponse`), décrit par SC-ATTACH-034 et constaté par `/index.php/uploads/<clé>` ; a : reproduire Caddy' }
+  DV-11: { statut: 'décidée (D-ATT-7 = a)', objet: 'GET|HEAD /api/attachments/{id}/content, objet absent du stockage', symfony: 'S3 : 500 `Erreur interne du serveur.` ; local : 404 `{"error":"Erreur"}`', valeur: '404 `{"error":"Ressource introuvable."}` (S3 `NoSuchKey`/404, fichier local absent) ; S3 403, 5xx, délai : 500 inchangé' }
+  DV-12: { statut: 'décidée (D-ATT-7 = a, E12 comme board)', objet: 'identifiant de chemin de /content hors `[1-9][0-9]{0,9}` ≤ 2147483647', symfony: '`abc`, `1abc` → 404 `The value for the \"id\" route parameter is invalid.` ; `01`, `1.5`, `%201` → traités comme 1 ; `0`, `-1`, `99999999999` → 404 `Ressource introuvable.`', valeur: '404 `Ressource introuvable.` pour tout segment hors règle, **après** l''authentification (401 d''abord), aucune requête SQL ni lecture du stockage' }
+  DV-13: { statut: 'décidée (BackAli, A-ATT-14, conséquence du flux)', objet: '/content : panne du stockage **après** l''envoi des en-têtes', symfony: 'jamais observable : le SDK PHP télécharge tout l''objet avant de répondre (500 avant les en-têtes)', valeur: 'connexion interrompue (corps incomplet), aucun 500 tardif ; une panne **avant** le premier octet reste 404 ou 500 comme ci-dessus' }
 tags:
   - name: attachments
     description: Pièces jointes d'une carte
@@ -211,24 +246,68 @@ paths:
       tags: [attachments]
       summary: Octets bruts pour les visionneuses de la page
       description: |
-        Membre. Flux par blocs de 64 Kio ; `Content-Type: application/octet-stream` ; `Content-Length` = `attachment.size`
-        **en base** ; `X-Content-Type-Options: nosniff` ; `Cache-Control: max-age=3600, private`. Objet absent : 404
-        `{"error":"Erreur"}` en local (C-AF19), 500 en S3 (AF19, D-ATT-7 ouverte).
+        **Constaté au miroir (09/12/2026), identique avec les deux pilotes.** Ordre des contrôles :
+        1. méthode : seules `GET` et `HEAD` sont servies ; toute autre méthode (`POST`, `PUT`, `PATCH`, `DELETE`,
+           `OPTIONS`) → **405 avant l'authentification**, corps JSON
+           `{"error":"No route found for \"<MÉTHODE> <schéma>://<hôte><chemin>\": Method Not Allowed (Allow: GET)"}`
+           encodé par `PhpJsonEncoder` (`"`, `\/`), **sans** en-tête `Allow` ; `<chemin>` = chemin brut reçu ;
+           `<schéma>` = `http` et `<hôte>` = en-tête `Host` reçu (Symfony ne fait confiance à aucun mandataire) : à
+           confirmer par le miroir CI **à travers `web`** ;
+        2. jeton (B-ADR-2 repris) : 401 Lexik (`JWT Token not found` si absent, schéma autre que `Bearer` ou
+           `Bearer ` vide ; `Invalid JWT Token` ; `Expired JWT Token`), **avant** le contrôle de l'identifiant ;
+        3. identifiant (DV-12, E12) : segment `[1-9][0-9]{0,9}` et ≤ 2147483647, sinon 404 `Ressource introuvable.` ;
+        4. accès (A-ATT-6, une requête) : inexistant ou non-membre → 404 `Ressource introuvable.` (statut, corps et
+           en-têtes identiques) ; corbeille de la carte, de la liste ou du tableau de la liste → 404
+           `Cet élément est dans la corbeille.` ; carte archivée → accès normal ; **aucune lecture du stockage** ;
+        5. stockage : objet absent → 404 `Ressource introuvable.` (DV-11) ; S3 403, 5xx, délai, connexion refusée → 500
+           `Erreur interne du serveur.` ; tant qu'aucun octet n'est envoyé ;
+        6. 200 : en-têtes ci-dessous, puis flux par blocs de 64 Kio, mémoire bornée (A-ATT-14).
+        `Range`, `If-Range`, `If-Modified-Since`, `If-None-Match` : **ignorés** (200 complet). `HEAD` : mêmes contrôles
+        et mêmes en-têtes, sans corps ; en S3 l'existence est lue par `HeadObject` (pas de téléchargement).
+        `Content-Length` = `attachment.size` **en base** (AF19). Si la taille de l'objet diffère (constat consigné,
+        parité) : objet **plus grand** → en-têtes envoyés puis **0 octet** et connexion fermée ; objet **plus petit**
+        → tous ses octets puis connexion fermée (corps incomplet dans les deux cas, comme Symfony). Panne du stockage
+        après les en-têtes : connexion interrompue (DV-13). `GET /api/attachments/{id}/content/` (barre finale) ne
+        correspond pas à l'emplacement nginx de T1 et reste servi par Symfony (301).
       x-tranche: T1
-      x-compat: [AF19, C-AF19]
-      x-divergence: [D-ATT-7]
-      x-scenarios: [SC-ATTACH-009]
+      x-compat: [AF7, AF19, C-AF7, AF-T1-9, AF-T1-10, AF-T1-11, AF-T1-12]
+      x-divergence: [DV-11, DV-12, DV-13]
+      x-scenarios: [SC-ATTACH-009, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-038, SC-ATTACH-039, SC-ATTACH-040, SC-ATTACH-041]
+      x-head: 'servi (Symfony sert `HEAD` sur toute route `GET`) : mêmes statuts et en-têtes que `GET`, sans corps'
       responses:
         '200':
-          description: Octets de l'objet
+          description: Octets de l'objet (en-têtes exacts, dans cet ordre indifférent)
           headers:
-            Content-Length: { schema: { type: integer, minimum: 0 } }
+            Cache-Control: { schema: { type: string, const: 'max-age=3600, private' } }
+            Content-Length: { description: '`attachment.size` en base', schema: { type: integer, minimum: 0 } }
+            Content-Type: { schema: { type: string, const: application/octet-stream } }
             X-Content-Type-Options: { schema: { type: string, const: nosniff } }
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            Identifiant hors E12, inexistant, non-membre, objet absent (`Ressource introuvable.`), ou corbeille
+            (`Cet élément est dans la corbeille.`, après le contrôle d'appartenance). Corps exacts (octets) :
+            `{"error":"Ressource introuvable."}` (34 octets) ; `{"error":"Cet élément est dans la corbeille."}` (56 octets).
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notFound: { value: { error: Ressource introuvable. } }
+                trashed: { value: { error: Cet élément est dans la corbeille. } }
+        '405':
+          description: Méthode autre que GET/HEAD, avant l'authentification (corps décrit ci-dessus, sans `Allow`)
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                post: { value: { error: 'No route found for "POST http://taskora.exemple.test/api/attachments/4/content": Method Not Allowed (Allow: GET)' } }
         '500': { $ref: '#/components/responses/InternalError' }
   /api/attachments/{id}/preview:
     parameters:
@@ -309,43 +388,71 @@ paths:
       summary: Diffuser un fichier (public)
       security: []
       description: |
-        **Public** (E5). Nom de téléchargement : `DownloadName` (AF17, C-AF17), sinon `basename(clé)`. Règles de diffusion
-        `DeliveryRules` (`png jpg gif webp pdf` et 14 extensions audio/vidéo en `inline` avec type forcé ; sinon
-        `attachment` + `application/octet-stream`) ; `?download=1` (booléen de Symfony) force le téléchargement.
-        - S3 : `302` vers une URL présignée de 60 min (`response-content-disposition`, `response-content-type`),
-          `Cache-Control: max-age=600, private` ; avec `AWS_S3_PUBLIC_URL` et contenu affichable non forcé : `301`
-          public, `max-age=86400`. Aucun contrôle d'existence.
-        - Local : `200` (ou `206` avec `Range`), `Content-Disposition` de `HeaderUtils::makeDisposition`,
-          `Cache-Control: max-age=2592000, private`, `Last-Modified`, `Accept-Ranges: bytes` ; objet absent → 404 HTML.
-        - Clé hors motif → 404 HTML. Nom contenant `/` ou `\` (renommage) → 500 HTML (C-AF18, AF31).
-        Une requête SQL (`storage_key = :k OR preview_key = :k OR thumb_key = :k`), aucun cache.
+        **Public** (E5, D-ATT-11 = a), sans jeton, sans listage. **Constaté au miroir (09/12/2026).** Ordre exact :
+        1. **Clé** : chemin **brut** après `/uploads/`, décodé des `%xx` comme `rawurldecode` (un `%2F` devient `/`),
+           puis `KeyPattern.matches` (correspondance totale) **avant tout accès** à la base ou au stockage. Hors motif
+           (traversées `../` et `%2e%2e`, `//`, `%0A` final, hexadécimal en majuscules, nom de 121 caractères, `.htaccess`,
+           `/uploads/`, `/uploads/2026/`, `/uploads/2026/12/`, `/uploads/<AAAA>/<MM>/<hex>/`) → **404 HTML**. Toute
+           méthode autre que `GET`/`HEAD`, même sur une clé valide → **404 HTML** (la route de repli de Symfony accepte
+           toutes les méthodes ; aucun 405).
+        2. **Nom** : **une** requête, sans cache ni `ORDER BY` :
+           `SELECT name, storage_key, preview_key, thumb_key FROM attachment WHERE storage_key = :k OR preview_key = :k OR thumb_key = :k LIMIT 1`
+           (collation de la colonne, donc insensible à la casse) ; `DownloadName` (comparaisons strictes, C-AF17 : une
+           clé de casse différente tombe dans la branche « miniature », `<nom sans extension>.webp`) ; aucune ligne →
+           `basename(clé)`. Base indisponible → 500 HTML (à confirmer par le miroir CI).
+        3. **`download`** : booléen de Symfony (`InputBag::getBoolean`, `FILTER_VALIDATE_BOOL`, `FILTER_REQUIRE_SCALAR`,
+           `FILTER_NULL_ON_FAILURE`) lu sur la chaîne de requête selon les règles de PHP (dernière occurrence gagnante,
+           `download[]=…` = tableau) : `1`, `true`, `on`, `yes` (casse et espaces indifférents) → téléchargement ; `0`,
+           `false`, `off`, `no`, vide, paramètre sans valeur ou absent → non ; **toute autre valeur ou un tableau → 400
+           HTML** (`error-400.html`), avant le stockage.
+        4. **Règle** `DeliveryRules.of(clé)` : `png jpg gif webp pdf` et 14 extensions audio/vidéo → `inline` avec le type
+           de l'extension ; sinon `attachment` + `application/octet-stream` (SVG, HTML, DOCX, CSV, JSON, EML… jamais
+           affichés). `inline` effectif = règle **et** non `download`.
+        5. **Diffusion** selon le pilote (détail dans les réponses) :
+           - S3, `AWS_S3_PUBLIC_URL` renseignée **et** `inline` effectif → **301** vers `<AWS_S3_PUBLIC_URL sans / final>/<préfixe><clé>`
+             (aucun `Content-Disposition` calculé : un nom avec `/` répond 301) ;
+           - S3 sinon → **302** présignée, **aucun contrôle d'existence** (objet absent, émulateur arrêté : 302) ;
+           - local → **`UploadController`** (D-ATT-13 = b par défaut, DV-10) : fichier absent → 404 HTML ; sinon 200/206.
+        6. `Content-Disposition` (`ContentDisposition.make`, repli `AsciiFallback`) : nom contenant `/` ou `\` → **500
+           HTML** (AF31, parité en T1) pour le 302 et le pilote local.
+        `X-Content-Type-Options: nosniff` est posé par le service sur 200, 206, 301 et 302 (pas sur les pages
+        d'erreur) ; nginx ajoute `nosniff` et `Content-Security-Policy: default-src 'none'; img-src 'self'` sur toute
+        réponse de `/uploads/` (inchangé).
       x-tranche: T1
-      x-compat: [AF9, AF17, AF18, C-AF17, C-AF18]
-      x-divergence: [AF31]
-      x-scenarios: [SC-ATTACH-007, SC-ATTACH-015]
+      x-compat: [AF9, AF17, AF18, C-AF17, C-AF18, AF-T1-1, AF-T1-2, AF-T1-3, AF-T1-4, AF-T1-5, AF-T1-6, AF-T1-7, AF-T1-8]
+      x-divergence: [AF31, DV-9, DV-10]
+      x-scenarios: [SC-ATTACH-006, SC-ATTACH-007, SC-ATTACH-015, SC-ATTACH-034, SC-ATTACH-035, SC-ATTACH-036, SC-ATTACH-037, SC-ATTACH-038, SC-ATTACH-041, SC-ATTACH-043]
       parameters:
         - $ref: '#/components/parameters/Download'
       responses:
         '200': { $ref: '#/components/responses/LocalFile' }
-        '206': { $ref: '#/components/responses/LocalFile' }
+        '206': { $ref: '#/components/responses/LocalFilePartial' }
         '301': { $ref: '#/components/responses/PublicRedirect' }
         '302': { $ref: '#/components/responses/PresignedRedirect' }
+        '400': { $ref: '#/components/responses/HtmlBadRequest' }
         '404': { $ref: '#/components/responses/HtmlNotFound' }
+        '416': { $ref: '#/components/responses/LocalRangeNotSatisfiable' }
         '500': { $ref: '#/components/responses/HtmlError' }
     head:
       operationId: deliverUploadHead
       tags: [uploads]
       summary: Comme `GET`, sans corps
+      description: |
+        Mêmes contrôles, mêmes statuts et mêmes en-têtes que `GET`, sans corps. Pilote local : `Range` **ignoré** en
+        `HEAD` (200 avec `Content-Length` = taille complète), `Accept-Ranges: bytes`.
       security: []
       x-tranche: T1
-      x-compat: [AF18]
+      x-compat: [AF18, AF-T1-4]
+      x-scenarios: [SC-ATTACH-006, SC-ATTACH-034, SC-ATTACH-037]
       parameters:
         - $ref: '#/components/parameters/Download'
       responses:
-        '200': { description: Comme GET (local) }
+        '200': { description: 'Pilote local : en-têtes de `LocalFile`, sans corps' }
         '301': { $ref: '#/components/responses/PublicRedirect' }
         '302': { $ref: '#/components/responses/PresignedRedirect' }
-        '404': { description: Clé hors motif ou objet absent (local) }
+        '400': { description: '`download` invalide (en-têtes de `HtmlBadRequest`, sans corps)' }
+        '404': { description: 'Clé hors motif, méthode refusée ou fichier local absent (en-têtes de `HtmlNotFound`, sans corps)' }
+        '500': { description: 'Nom avec `/` ou `\` (en-têtes de `HtmlError`, sans corps)' }
 components:
   securitySchemes:
     bearerAuth:
@@ -363,8 +470,11 @@ components:
       name: id
       in: path
       required: true
-      description: Identifiant de pièce jointe. Comportement d'un identifiant non numérique à figer par le miroir (AF6, D-ATT-7).
-      schema: { type: integer, format: int32, minimum: 1 }
+      description: |
+        Identifiant de pièce jointe. T1 (`/content`, D-ATT-7 = a, E12 comme `PathIdConverter` de board) : segment
+        `[1-9][0-9]{0,9}` et ≤ 2147483647, sinon 404 `Ressource introuvable.` après l'authentification (DV-12).
+        T2 et T3 : même règle, confirmée avant leurs tests.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
     StorageKey:
       name: key
       in: path
@@ -381,7 +491,11 @@ components:
       name: download
       in: query
       required: false
-      description: Booléen de Symfony (`1`, `true`, `on`, `yes`) → téléchargement forcé
+      description: |
+        Booléen de Symfony (`getBoolean`) : `1`, `true`, `on`, `yes` → téléchargement forcé ; `0`, `false`, `off`, `no`,
+        vide, sans valeur ou absent → non ; casse et espaces de bord indifférents ; dernière occurrence gagnante ;
+        autre valeur ou tableau (`download[]=1`) → 400 HTML. Constaté : `1`, `true`, `TRUE`, `on`, `yes` → oui ;
+        `0`, `false`, vide, sans valeur → non ; `abc` → 400. Les autres cas sont lus dans le code (oracle O15).
       schema: { type: string }
   responses:
     Unauthorized:
@@ -412,35 +526,130 @@ components:
         text/html:
           schema: { type: string }
     LocalFile:
-      description: Pilote local, octets de l'objet
+      description: |
+        Pilote local, `BinaryFileResponse` d'`UploadController` (D-ATT-13 = b par défaut ; constaté par
+        `/index.php/uploads/<clé>`). Exactement ces en-têtes (hors transport) ; **ni `ETag`, ni 304** :
+        `If-Modified-Since`, `If-None-Match` sont ignorés (200 complet). Le fichier est lu sous la racine
+        `ATTACHMENT_LOCAL_DIR` sans jamais suivre un lien qui en sort (DV-9).
+        Exemples constatés : `photo.png` → `inline; filename=photo.png`, `image/png` ; `Échéancier été.pdf` →
+        `inline; filename=Echeancier-ete.pdf; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.pdf`,
+        `application/pdf` ; même chose avec `?download=1` → `attachment; …` ; miniature de `grande image.png` →
+        `inline; filename=grande-image.webp; filename*=utf-8''grande%20image.webp`, `image/webp` ; aperçu de
+        `Rapport.docx` → `inline; filename=Rapport.pdf` ; `logo.svg` → `attachment; filename=logo.svg`,
+        `application/octet-stream` ; fichier vide → `Content-Length: 0`.
       headers:
-        Content-Type: { schema: { type: string } }
-        Content-Disposition: { schema: { type: string } }
-        Cache-Control: { schema: { type: string, examples: ['max-age=2592000, private'] } }
+        Accept-Ranges: { schema: { type: string, const: bytes } }
+        Cache-Control: { schema: { type: string, const: 'max-age=2592000, private' } }
+        Content-Disposition: { description: '`ContentDisposition.make(inline ? "inline" : "attachment", nom, AsciiFallback.of(nom))`', schema: { type: string } }
+        Content-Length: { description: taille du fichier, schema: { type: integer, minimum: 0 } }
+        Content-Type: { description: 'type de `DeliveryRules` (forcé), jamais deviné', schema: { type: string } }
+        Last-Modified: { description: 'date de modification du fichier, `D, d M Y H:i:s GMT`', schema: { type: string } }
         X-Content-Type-Options: { schema: { type: string, const: nosniff } }
       content:
         '*/*':
           schema: { type: string, format: binary }
+    LocalFilePartial:
+      description: |
+        Pilote local, `GET` seulement, `Range` traité **seulement** si `If-Range` est absent ou égal **exactement** à
+        la valeur de `Last-Modified`. Règle de Symfony 8.1 (`BinaryFileResponse::prepare`) : expression
+        `^bytes=(\d*)-(\d*)$` (insensible à la casse), au moins une borne ; suffixe `-n` → début = max(0, taille − n),
+        fin = taille − 1 ; sinon fin vide = taille − 1 ; si début ≤ fin : fin = min(fin, taille − 1), puis début > fin →
+        416, sinon **206**. Tout autre cas (plages multiples `0-9,20-29`, `abc`, `5-1`, `400000-` au-delà de la fin,
+        unité autre que `bytes`) → **200 complet**. Constaté (fichier de 300 000 octets) : `0-99` → 206 `bytes 0-99/300000` ;
+        `-100` → 206 `bytes 299900-299999/300000` ; `0-0` → 206 `bytes 0-0/300000` ; `299990-400000` → 206
+        `bytes 299990-299999/300000` ; `0-9,20-29`, `abc`, `5-1`, `400000-`, `If-Range` ancienne → 200.
+      headers:
+        Accept-Ranges: { schema: { type: string, const: bytes } }
+        Cache-Control: { schema: { type: string, const: 'max-age=2592000, private' } }
+        Content-Disposition: { schema: { type: string } }
+        Content-Length: { description: fin − début + 1, schema: { type: integer, minimum: 1 } }
+        Content-Range: { description: '`bytes <début>-<fin>/<taille>`', schema: { type: string } }
+        Content-Type: { schema: { type: string } }
+        Last-Modified: { schema: { type: string } }
+        X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+      content:
+        '*/*':
+          schema: { type: string, format: binary }
+    LocalRangeNotSatisfiable:
+      description: |
+        Pilote local, `Range` valide dont le début dépasse la fin du fichier après bornage (exemple `bytes=400000-500000`
+        sur 300 000 octets) : 416, `Content-Range: bytes */<taille>`, corps vide, autres en-têtes de `LocalFile`.
+        **Lu dans le code, à confirmer par le miroir CI** (non joué le 09/12/2026), y compris le `Content-Length`
+        (Symfony laisse la taille complète : à exclure de la comparaison si le miroir le confirme).
+      headers:
+        Content-Range: { schema: { type: string } }
     PresignedRedirect:
-      description: S3, redirection vers une URL présignée de 60 min
+      description: |
+        S3, redirection vers une URL présignée de **60 min** (`X-Amz-Expires=3600`), **sans contrôle d'existence**.
+        En-têtes exacts : `Cache-Control: max-age=600, private`, `Content-Type: text/html; charset=utf-8`, `Location`,
+        `X-Content-Type-Options: nosniff`. Corps : gabarit de `RedirectResponse` (`redirect.html.tmpl`, URL échappée par
+        `htmlspecialchars(…, ENT_QUOTES)` : `&` → `&amp;`). La réponse de S3 à l'URL porte `Content-Disposition` et
+        `Content-Type` demandés, et le `Cache-Control: public, max-age=31536000, immutable` de l'écriture (constaté sur
+        l'émulateur).
       headers:
-        Location: { schema: { type: string, format: uri } }
-        Cache-Control: { schema: { type: string, examples: ['max-age=600, private'] } }
+        Location: { $ref: '#/components/headers/PresignedLocation' }
+        Cache-Control: { schema: { type: string, const: 'max-age=600, private' } }
+        Content-Type: { schema: { type: string, const: text/html; charset=utf-8 } }
+        X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+      content:
+        text/html:
+          schema: { type: string }
     PublicRedirect:
-      description: S3 avec `AWS_S3_PUBLIC_URL`, contenu affichable non forcé en téléchargement
+      description: |
+        S3 avec `AWS_S3_PUBLIC_URL` (barre finale retirée) et `inline` effectif : 301 vers
+        `<AWS_S3_PUBLIC_URL>/<préfixe><clé>` (constaté : `https://cdn.exemple.test/pfx/2026/12/<hex>/photo.png`).
+        En-têtes exacts : `Cache-Control: max-age=86400, public`, `Content-Type: text/html; charset=utf-8`, `Location`,
+        `X-Content-Type-Options: nosniff`. Corps : gabarit de `RedirectResponse` (`redirect-301-exemple.html`).
+        Téléchargement forcé ou type non affichable : 302 présignée, comme sans `AWS_S3_PUBLIC_URL`.
       headers:
         Location: { schema: { type: string, format: uri } }
-        Cache-Control: { schema: { type: string, examples: ['max-age=86400, public'] } }
+        Cache-Control: { schema: { type: string, const: 'max-age=86400, public' } }
+        Content-Type: { schema: { type: string, const: text/html; charset=utf-8 } }
+        X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+      content:
+        text/html:
+          schema: { type: string }
     HtmlNotFound:
-      description: "Hors `/api` : page HTML d'erreur de Symfony (AF9)"
+      description: |
+        Page d'erreur de Symfony en production, octet pour octet : `fixtures/attachment-service/t1/error-404.html`
+        (993 octets). `Cache-Control: no-cache, private`, `Content-Type: text/html; charset=UTF-8`, aucun `nosniff`
+        applicatif. Clé hors motif, méthode autre que GET/HEAD, fichier local absent, lien sortant de la racine (DV-9).
+      headers:
+        Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+        Content-Type: { schema: { type: string, const: text/html; charset=UTF-8 } }
+      content:
+        text/html:
+          schema: { type: string }
+    HtmlBadRequest:
+      description: '`download` invalide : `error-400.html` (997 octets), mêmes en-têtes que `HtmlNotFound`'
+      headers:
+        Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+        Content-Type: { schema: { type: string, const: text/html; charset=UTF-8 } }
       content:
         text/html:
           schema: { type: string }
     HtmlError:
-      description: "Hors `/api` : page HTML d'erreur"
+      description: |
+        `error-500.html` (1017 octets), mêmes en-têtes que `HtmlNotFound` : nom avec `/` ou `\` (AF31), base
+        indisponible, toute erreur imprévue. Jamais de détail (ni clé, ni nom, ni pile).
+      headers:
+        Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+        Content-Type: { schema: { type: string, const: text/html; charset=UTF-8 } }
       content:
         text/html:
           schema: { type: string }
+  headers:
+    PresignedLocation:
+      description: |
+        URL présignée (SigV4, requête `GET`, en-tête signé `host`). Avec `AWS_S3_ENDPOINT` : `<endpoint>/<bucket>/<préfixe><clé>`
+        (adressage par chemin) ; sans : hôte virtuel AWS. Paramètres **exigés et comparés** (décodés, ordre
+        indifférent) : `response-content-disposition` (= `Content-Disposition` de `LocalFile`), `response-content-type`
+        (type de `DeliveryRules`), `X-Amz-Algorithm=AWS4-HMAC-SHA256`, `X-Amz-Expires=3600`, `X-Amz-SignedHeaders=host`.
+        **Hors comparaison** : `X-Amz-Signature`, `X-Amz-Date`, `X-Amz-Credential` (date et identifiant),
+        `X-Amz-Content-Sha256` (posé par le SDK PHP, `UNSIGNED-PAYLOAD`), `X-Amz-Security-Token`. Constaté :
+        `http://s3:9090/taskora/pfx/2026/12/<hex>/Echeancier-ete.pdf?response-content-disposition=inline%3B%20filename%3DEcheancier-ete.pdf%3B%20filename%2A%3Dutf-8%27%27%25C3%2589ch%25C3%25A9ancier%2520%25C3%25A9t%25C3%25A9.pdf&response-content-type=application%2Fpdf&…&X-Amz-Expires=3600&X-Amz-Signature=…`
+        (`AWS_S3_PREFIX=/pfx/` normalisé en `pfx/`). Jamais journalisée.
+      schema: { type: string, format: uri }
   schemas:
     Error:
       type: object
