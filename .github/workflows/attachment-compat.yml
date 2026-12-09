@@ -105,11 +105,12 @@ jobs:
           done
 
       # Dépôt Maven préchauffé sur le runner (réseau) : les tests compat tournent ensuite HORS LIGNE dans
-      # le conteneur attaché au réseau interne « backend ». -Dtest inexistant : Surefire et son
-      # fournisseur JUnit sont résolus sans lancer de test.
+      # le conteneur attaché au réseau interne « backend ». Un test unitaire pur existant (PhpPathinfoTest)
+      # est exécuté pour que Surefire résolve son fournisseur JUnit : avec un -Dtest sans correspondance,
+      # Surefire sort avant de le résoudre et le runner hors ligne échouerait (surefire-junit-platform absent).
       - name: Préchauffage Maven (hors ligne ensuite)
         working-directory: services
-        run: ./mvnw -B -ntp -pl attachment-service -am verify -Pcompat -DskipITs -Dtest=PrechauffageSansTest
+        run: ./mvnw -B -ntp -pl attachment-service -am verify -Pcompat -DskipITs -Dtest=PhpPathinfoTest
       - name: Conteneur des tests compat (JDK + client Docker)
         run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
 
@@ -159,10 +160,17 @@ jobs:
           suffix="$1"; driver="$2"; class="$3"; shift 3
           vols=()
           if [ "$driver" = local ]; then vols=(-v "${PROJECT}_uploads:/srv/uploads"); fi
+          # Même contexte de dépôt que le préchauffage (Maven 3.9+ refuse hors ligne un artefact venu d'un
+          # dépôt « central-mirror » absent du contexte courant) : miroir, réglages (chemin du conteneur,
+          # le workspace y est monté en /w) et URL du wrapper (clé du répertoire wrapper/dists).
+          menv=()
+          if [ -n "${MAVEN_ARGS:-}" ]; then menv+=(-e "MAVEN_ARGS=${MAVEN_ARGS//$GITHUB_WORKSPACE//w}"); fi
+          if [ -n "${MAVEN_MIRROR_URL:-}" ]; then menv+=(-e "MAVEN_MIRROR_URL=$MAVEN_MIRROR_URL"); fi
+          if [ -n "${MVNW_REPOURL:-}" ]; then menv+=(-e "MVNW_REPOURL=$MVNW_REPOURL"); fi
           # Identifiants S3 des tests : FACTICES (l'émulateur ne contrôle pas les signatures).
           docker run --rm --network "${PROJECT}_backend" \
             -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 "${vols[@]}" \
+            -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 "${vols[@]}" "${menv[@]}" \
             -e AWS_ACCESS_KEY_ID=compat-test-access-key-factice -e AWS_SECRET_ACCESS_KEY=compat-test-secret-key-factice \
             "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl attachment-service verify -Pcompat -DskipITs \
             "-Dtest=$class" "-Dsurefire.reportNameSuffix=$suffix" \
@@ -173,7 +181,7 @@ jobs:
             "-Dcompat.s3.prefix=$ATTACHMENT_CI_S3_PREFIX" -Dcompat.local.dir=/srv/uploads \
             -Dcompat.local.container.dir=/app/public/uploads "-Dcompat.compose.project=$PROJECT" "$@"
           # Garde « tests réellement exécutés » (AT3 point 6) : rapport présent, au moins un test, aucun ignoré.
-          report="attachment-service/target/surefire-reports/TEST-com.taskora.attachment.compat.$class-$suffix.xml"
+          report="services/attachment-service/target/surefire-reports/TEST-com.taskora.attachment.compat.$class-$suffix.xml"
           head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport $class ($suffix) absent"; exit 1; }
           grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || { echo "::error::$class ($suffix) : aucun test exécuté"; exit 1; }
           grep -q ' skipped="0"' <<<"$head" || { echo "::error::$class ($suffix) : tests ignorés"; exit 1; }
