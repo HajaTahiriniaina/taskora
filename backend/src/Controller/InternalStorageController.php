@@ -61,6 +61,16 @@ class InternalStorageController
         return $response;
     }
 
+    /**
+     * Libération des objets du stockage après une purge (T5, B-ADR-17 point 7), contrat
+     * symfony.internal.yaml#releaseStorageKeys. Squelette (BackTesteur) : écrit par BackCodeur.
+     */
+    #[Route('/internal/storage/release', methods: ['POST'])]
+    public function release(Request $request): JsonResponse
+    {
+        throw new \LogicException('BackCodeur');
+    }
+
     /** @return array{type: string, size: int}|null */
     private function info(string $key): ?array
     {
