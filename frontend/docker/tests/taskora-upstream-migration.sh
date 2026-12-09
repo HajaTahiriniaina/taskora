@@ -134,7 +134,8 @@ logs="$(docker exec "$PREFIX-a" sh -c 'taskora-upstream set TRASH_PURGE_OWNER=bo
 grep -q "commuter BOARD_T5_UPSTREAM et TRASH_PURGE_OWNER ensemble" <<< "$logs" || fail "(g) message de cohérence attendu absent"
 docker exec "$PREFIX-a" taskora-upstream set BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board > /dev/null \
   || fail "(h) set des deux clés refusé"
-shown_has BOARD_T5_UPSTREAM=board:8080 && shown_has TRASH_PURGE_OWNER=board || fail "(h) valeurs non appliquées"
+shown_has BOARD_T5_UPSTREAM=board:8080 || fail "(h) route T5 non appliquée"
+shown_has TRASH_PURGE_OWNER=board || fail "(h) purge non appliquée"
 refused "(g)" BOARD_T5_UPSTREAM=api:80
 refused "(g)" TRASH_PURGE_OWNER=api
 docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=none > /dev/null || fail "(h) none refusé avec T5 sur board"
@@ -142,7 +143,8 @@ shown_has TRASH_PURGE_OWNER=none || fail "(h) none non appliqué (T5 sur board)"
 docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=board > /dev/null || fail "(h) retour à board refusé"
 docker exec "$PREFIX-a" taskora-upstream set BOARD_T5_UPSTREAM=api:80 TRASH_PURGE_OWNER=api > /dev/null \
   || fail "(h) retour aux deux clés refusé"
-shown_has BOARD_T5_UPSTREAM=api:80 && shown_has TRASH_PURGE_OWNER=api || fail "(h) retour non appliqué"
+shown_has BOARD_T5_UPSTREAM=api:80 || fail "(h) retour de la route T5 non appliqué"
+shown_has TRASH_PURGE_OWNER=api || fail "(h) retour de la purge non appliqué"
 docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=none > /dev/null || fail "(h) none refusé avec T5 sur api"
 shown_has TRASH_PURGE_OWNER=none || fail "(h) none non appliqué (T5 sur api)"
 docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=api > /dev/null || fail "(h) retour à api refusé"
