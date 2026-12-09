@@ -1,0 +1,377 @@
+# attachment-service : schéma taskora des IT, build/tests, qualité, Sonar, image
+# (docs/ci/requests/backend.md, partie attachment-service AT2 et AT4 ; ordre de travail phase 4 T0 §5).
+name: attachment-service
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « attachment_service » du job « changes » :
+# services/attachment-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
+# contrats attachment-service*.yaml et symfony.internal.yaml, docker/mariadb/** (schéma taskora des IT,
+# script d'init exécuté par AttachmentDbPrivilegesIT), ce fichier ; PR et push sur main.
+# Aucune publication d'image en T0.
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        description: "Jeton Sonar (facultatif : attachment-sonar est ignoré s'il manque)"
+        required: false
+
+permissions: {}
+
+defaults:
+  run:
+    working-directory: services
+
+jobs:
+  attachment-build:
+    name: attachment-build (verify)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+      # AT4 : le schéma taskora des IT d'attachment-service (fichier propre au module, celui de board
+      # n'est pas lu) doit être exactement celui des migrations Doctrine. Code 1 + diff si dérive :
+      # régénérer avec docker/mariadb/tools/taskora-schema.sh --output <ce fichier> (BackTesteur).
+      - name: Schéma taskora des IT à jour (migrations Doctrine)
+        working-directory: .
+        run: docker/mariadb/tools/taskora-schema.sh --check --output services/attachment-service/src/test/resources/schema/taskora-schema.sql
+      # Images des IT par digest seul (Testcontainers refuse « étiquette@digest ») : MariaDB (même digest
+      # que compose) et adobe/s3mock 5.2.3 (A-ATT-9, digest inscrit dans le code de test). WireMock tourne
+      # dans la JVM de test.
+      - name: Pré-tirer les images Testcontainers
+        env:
+          ATTACHMENT_IT_MARIADB_IMAGE: mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          ATTACHMENT_IT_S3MOCK_IMAGE: adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+        run: |
+          docker pull "$ATTACHMENT_IT_MARIADB_IMAGE"
+          docker pull "$ATTACHMENT_IT_S3MOCK_IMAGE"
+      # Oracles PHP lus depuis les JSON versionnés (la CI ne relance jamais PHP) ; compat exclu (pile
+      # compose : attachment-compat).
+      - name: Unitaires, ArchUnit, oracles, intégration (Testcontainers), JaCoCo
+        run: ./mvnw -B -ntp -pl attachment-service -am verify
+      - name: Rapports JUnit et couverture
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attachment-test-reports
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            services/attachment-service/target/surefire-reports/
+            services/attachment-service/target/failsafe-reports/
+            services/attachment-service/target/site/jacoco/
+
+  # Publication des résultats JUnit dans l'onglet Checks : seul job avec checks: write,
+  # ignoré pour les PR venant d'un fork (jeton en lecture seule).
+  attachment-test-report:
+    needs: attachment-build
+    if: >-
+      always() && needs.attachment-build.result != 'skipped' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+    steps:
+      # dorny/test-reporter lists the repository files (git ls-files) to link test results to sources.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: attachment-test-reports
+          path: reports
+      - uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        with:
+          name: attachment-service tests
+          path: "reports/**/TEST-*.xml"
+          reporter: java-junit
+          fail-on-error: false
+          fail-on-empty: false
+
+  attachment-quality:
+    name: attachment-quality (Spotless, Checkstyle, Nullness, OpenRewrite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+      - name: Profil quality
+        # -DskipITs : -DskipTests ne saute pas Failsafe ici. « clean » d'abord : les classes compilées
+        # en -Pquality ne sont jamais testées (A12).
+        run: ./mvnw -B -ntp -pl attachment-service -am clean -Pquality verify -DskipTests -DskipITs
+      - name: OpenRewrite (dryRun, patch vide attendu)
+        run: |
+          ./mvnw -B -ntp -pl attachment-service rewrite:dryRun
+          patch=attachment-service/target/rewrite/rewrite.patch
+          if [ -s "$patch" ]; then
+            echo "::error::OpenRewrite propose des changements (voir l'artefact attachment-quality-reports)"
+            exit 1
+          fi
+      # A-ATT-5 : PhpJsonEncoder et LegacyClock sont des COPIES de celles de board-service. Écart signalé,
+      # non bloquant (une correction d'un côté doit être reportée de l'autre) : comparaison après
+      # retrait de la ligne « package », des imports du paquet propre au service et du commentaire
+      # d'origine (« Copie de … »).
+      - name: Copies A-ATT-5 alignées sur board-service (non bloquant)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          norm() {
+            sed -E -e '/^package /d' -e 's/com\.taskora\.(board|attachment)\./com.taskora.SERVICE./g' \
+              -e '/Copie de|Copié de|copie de|copié de|Origine :|Source :/d' "$1"
+          }
+          status=0
+          {
+            echo "### Copies A-ATT-5 (PhpJsonEncoder, LegacyClock)"
+            for pair in \
+              "board-service/src/main/java/com/taskora/board/domain/model/PhpJsonEncoder.java attachment-service/src/main/java/com/taskora/attachment/domain/model/PhpJsonEncoder.java" \
+              "board-service/src/main/java/com/taskora/board/adapter/out/persistence/LegacyClock.java attachment-service/src/main/java/com/taskora/attachment/adapter/out/persistence/LegacyClock.java"; do
+              read -r board copy <<< "$pair"
+              if diff -u <(norm "$board") <(norm "$copy") > "$RUNNER_TEMP/copie.diff"; then
+                echo "- \`$(basename "$copy")\` : identique à board-service."
+              else
+                status=1
+                echo "- \`$(basename "$copy")\` : **diffère** de board-service ($(grep -c '^[-+][^-+]' "$RUNNER_TEMP/copie.diff") lignes) :"
+                echo '```diff'
+                cat "$RUNNER_TEMP/copie.diff"
+                echo '```'
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo "::warning::Une copie A-ATT-5 diffère de board-service (voir le résumé du job)."
+          fi
+          exit "$status"
+      - name: Rapports qualité
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attachment-quality-reports
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            services/attachment-service/target/checkstyle-result.xml
+            services/attachment-service/target/rewrite/rewrite.patch
+
+  # Actif seulement si le secret SONAR_TOKEN et la variable de dépôt SONAR_HOST_URL existent
+  # (absents pour les PR de fork : le job passe en « ignoré » sans échouer).
+  attachment-sonar:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+      # SonarQube Cloud seulement (facultatifs pour un serveur SonarQube auto-hébergé).
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+      # Projet Sonar distinct (AT2) : variable SONAR_ATTACHMENT_PROJECT_KEY, sinon taskora-attachment-service.
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_ATTACHMENT_PROJECT_KEY || 'taskora-attachment-service' }}
+    steps:
+      - name: Sonar configuré ?
+        id: cfg
+        working-directory: .
+        run: |
+          if [ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_HOST_URL" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Analyse Sonar ignorée : SONAR_TOKEN (secret) ou SONAR_HOST_URL (variable) absent."
+          fi
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - if: steps.cfg.outputs.enabled == 'true'
+        uses: ./.github/actions/maven-mirror
+      - if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          docker pull mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          docker pull adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+      # Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
+      - if: steps.cfg.outputs.enabled == 'true'
+        name: Analyse Sonar (quality gate attendu)
+        run: |
+          args=(-Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.qualitygate.wait=true)
+          if [ -n "$SONAR_ORGANIZATION" ]; then args+=(-Dsonar.organization="$SONAR_ORGANIZATION"); fi
+          args+=(-Dsonar.projectKey="$SONAR_PROJECT_KEY")
+          ./mvnw -B -ntp -pl attachment-service -am verify sonar:sonar "${args[@]}"
+
+  # Build puis analyse Trivy de la même image, sans push (identique à board-image). Plus : l'image
+  # tourne sous l'utilisateur 10003:10003 (jamais root, AT2) et /tmp garde le mode 1777 de l'image de base.
+  attachment-image:
+    name: attachment-image (build, Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # aquasec/trivy:0.76.2 ; même index multi-architecture sur Docker Hub et sur GHCR
+      # (vérifié par docker buildx imagetools inspect sur les deux).
+      TRIVY_IMAGE_DIGEST: sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      TRIVY_IMAGES: docker.io/aquasec/trivy:0.76.2 ghcr.io/aquasecurity/trivy:0.76.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      # Build seulement : aucune publication de registre sans accord de l'utilisateur.
+      - name: docker build
+        working-directory: .
+        run: docker build --build-arg MAVEN_MIRROR_URL -f services/attachment-service/Dockerfile -t taskora/attachment-service:ci services/
+      - name: Utilisateur non root et /tmp de l'image
+        working-directory: .
+        run: |
+          user="$(docker image inspect --format '{{.Config.User}}' taskora/attachment-service:ci)"
+          [ "$user" = "10003:10003" ] || { echo "::error::USER de l'image « $user », attendu 10003:10003."; exit 1; }
+          mode="$(docker run --rm --network none --entrypoint stat taskora/attachment-service:ci -c '%a' /tmp)"
+          [ "$mode" = 1777 ] || { echo "::error::/tmp de l'image en mode $mode, attendu 1777 (volume attachment_tmp)."; exit 1; }
+          echo "USER $user, /tmp $mode."
+      - name: Archive de l'image et image Trivy (figée par digest)
+        working-directory: .
+        run: |
+          TRIVY_WORK="$RUNNER_TEMP/trivy"
+          TRIVY_CACHE="$RUNNER_TEMP/trivy-cache"
+          echo "TRIVY_WORK=$TRIVY_WORK" >> "$GITHUB_ENV"
+          echo "TRIVY_CACHE=$TRIVY_CACHE" >> "$GITHUB_ENV"
+          mkdir -p "$TRIVY_WORK" "$TRIVY_CACHE"
+          docker save -o "$TRIVY_WORK/attachment-image.tar" taskora/attachment-service:ci
+          for attempt in 1 2 3; do
+            for ref in $TRIVY_IMAGES; do
+              if docker pull -q "$ref@$TRIVY_IMAGE_DIGEST"; then
+                echo "TRIVY_REF=$ref@$TRIVY_IMAGE_DIGEST" >> "$GITHUB_ENV"
+                exit 0
+              fi
+            done
+            sleep $((attempt * 15))
+          done
+          echo "::error::Image Trivy introuvable (Docker Hub et GHCR)."
+          exit 1
+      - name: Jour (clé de cache Trivy)
+        id: day
+        working-directory: .
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Cache des bases Trivy (restauration)
+        id: trivy-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: trivy-db-
+      # Base mise à jour si le cache a plus de 6 h (métadonnées Trivy). Dépôts de repli dans l'ordre,
+      # trois tentatives : un échec de téléchargement fait échouer le job (pas d'analyse sur une base périmée).
+      - name: Bases Trivy (vulnérabilités, Java)
+        id: trivy-db
+        working-directory: .
+        run: |
+          trivy() {
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$TRIVY_CACHE":/cache -v "$TRIVY_WORK":/work -v "$GITHUB_WORKSPACE":/repo:ro \
+              -e TRIVY_CACHE_DIR=/cache -e TRIVY_NO_PROGRESS=true \
+              -e TRIVY_DB_REPOSITORY=mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2 \
+              -e TRIVY_JAVA_DB_REPOSITORY=mirror.gcr.io/aquasec/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1 \
+              "$TRIVY_REF" "$@"
+          }
+          for db in --download-db-only --download-java-db-only; do
+            ok=false
+            for attempt in 1 2 3; do
+              if trivy image "$db"; then ok=true; break; fi
+              echo "::warning::trivy image $db : tentative $attempt en échec."
+              sleep $((attempt * 20))
+            done
+            [ "$ok" = true ] || { echo "::error::Base Trivy indisponible ($db)."; exit 1; }
+          done
+      # Seuil : HIGH/CRITICAL corrigeables (--ignore-unfixed), paquets OS et bibliothèques Java.
+      # Exceptions : services/attachment-service/.trivyignore (justification et « exp: », docs/ci/README.md).
+      - name: Trivy (HIGH/CRITICAL corrigeables bloquants)
+        working-directory: .
+        run: |
+          ignore=()
+          if [ -f services/attachment-service/.trivyignore ]; then
+            ignore=(--ignorefile /repo/services/attachment-service/.trivyignore)
+          else
+            ignore=(--ignorefile "")
+          fi
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$TRIVY_CACHE":/cache -v "$TRIVY_WORK":/work -v "$GITHUB_WORKSPACE":/repo:ro \
+            -e TRIVY_CACHE_DIR=/cache -e TRIVY_NO_PROGRESS=true \
+            "$TRIVY_REF" image --input /work/attachment-image.tar \
+            --scanners vuln --pkg-types os,library \
+            --severity HIGH,CRITICAL --ignore-unfixed "${ignore[@]}" \
+            --skip-db-update --skip-java-db-update \
+            --format json --output /work/trivy-attachment-image.json --exit-code 1
+          status=$?
+          set -e
+          if [ -s "$TRIVY_WORK/trivy-attachment-image.json" ]; then
+            docker run --rm --user "$(id -u):$(id -g)" -v "$TRIVY_WORK":/work -e TRIVY_CACHE_DIR=/tmp \
+              "$TRIVY_REF" convert --scanners vuln --format table --output /work/trivy-attachment-image.txt /work/trivy-attachment-image.json
+            cat "$TRIVY_WORK/trivy-attachment-image.txt"
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Trivy : vulnérabilité HIGH/CRITICAL corrigeable dans l'image attachment-service (code $status, voir l'artefact attachment-image-trivy)."
+          fi
+          exit "$status"
+      - name: Cache des bases Trivy (sauvegarde)
+        if: always() && steps.trivy-db.outcome == 'success' && steps.trivy-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+      # Les rapports ne contiennent que des métadonnées de paquets ; contrôle de fuite par principe
+      # (même motif que board-image) avant toute publication.
+      - name: Contrôle de fuite du rapport Trivy
+        id: scan-report
+        if: always()
+        working-directory: .
+        run: |
+          rm -f "$TRIVY_WORK/attachment-image.tar"
+          if grep -rqaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$TRIVY_WORK"; then
+            rm -rf "$TRIVY_WORK"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Le rapport Trivy contient un jeton ou une clé privée : non publié."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Rapport Trivy
+        if: always() && steps.scan-report.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: attachment-image-trivy
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/trivy/trivy-attachment-image.json
+            ${{ runner.temp }}/trivy/trivy-attachment-image.txt

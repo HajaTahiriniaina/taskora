@@ -1,0 +1,36 @@
+# Pilote local d'attachment-service : même volume « uploads » que Symfony (api, /app/public/uploads).
+#   docker compose -f docker-compose.yml -f docker-compose.attachment-local.yml --profile attachment up -d
+# api tourne en root : ses dossiers AAAA/MM/<hex> sont créés en root 0755 (M11). uploads-acl pose une
+# ACL POSIX, y compris PAR DÉFAUT sur chaque dossier, pour l'uid 10003 d'attachment-service : les
+# dossiers et fichiers créés ensuite par api en héritent (lecture, écriture, suppression). Idempotent ;
+# retrait : setfacl -R -b. Sur le volume RÉEL de la pile taskora : à P3-T0 seulement, avec accord
+# (modifie les métadonnées du volume), et après la mesure M11.
+services:
+  uploads-acl:
+    build:
+      context: ./docker/attachment-init
+    profiles: [attachment]
+    restart: "no"
+    user: "0:0"
+    read_only: true
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # FOWNER : ACL d'entrées créées par l'uid 10003 ; DAC_READ_SEARCH : parcours de tout dossier.
+    cap_add: [FOWNER, DAC_READ_SEARCH]
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        setfacl -R -m u:10003:rwX,m::rwX /srv/uploads
+        && find /srv/uploads -type d -exec setfacl -d -m u:10003:rwX,m::rwX {} +
+        && echo "uploads-acl : ACL de l'uid 10003 posées."
+    volumes:
+      - uploads:/srv/uploads
+
+  attachment:
+    depends_on:
+      uploads-acl:
+        condition: service_completed_successfully
+    volumes:
+      - uploads:/srv/uploads

@@ -17,11 +17,15 @@ ENV IDENTITY_UPSTREAM=api:80 \
     BOARD_T2_UPSTREAM=api:80 \
     BOARD_T3_UPSTREAM=api:80 \
     BOARD_T4_UPSTREAM=api:80 \
-    BOARD_T5_UPSTREAM=api:80
+    BOARD_T5_UPSTREAM=api:80 \
+    ATTACHMENT_T1_UPSTREAM=api:80 \
+    ATTACHMENT_T2_UPSTREAM=api:80 \
+    ATTACHMENT_T3_UPSTREAM=api:80 \
+    ATTACHMENT_T4_UPSTREAM=api:80
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 docker/taskora-upstream /usr/local/bin/taskora-upstream
 COPY --chmod=0755 docker/15-taskora-upstreams.sh /docker-entrypoint.d/15-taskora-upstreams.sh
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
-# 80 : écoute publique ; 8088 : écoute interne du claim des invitations (U14), jamais publiée par
-# docker-compose.yml (documentaire).
+# 80 : écoute publique ; 8088 : écoute interne du claim des invitations (U14) et du port de stockage
+# de board-service (T4 d'attachment), jamais publiée par docker-compose.yml (documentaire).
 EXPOSE 80 8088

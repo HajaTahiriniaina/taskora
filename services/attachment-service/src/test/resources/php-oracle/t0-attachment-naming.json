@@ -1,0 +1,2626 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O8 Attachment::getExtension, Attachment::isImage ; O9 DocumentPreview::supports"
+    },
+    "results": [
+        {
+            "name": "Rapport final.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "photo.png",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "image.jpeg.exe",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "exe"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "logo.svg",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "svg"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".htaccess",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "htaccess"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "00",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.abcdefghij",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "abcdefghij"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.abcdefghijk",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "abcdefghijk"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.abcdefghijklmno",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "abcdefghijklmno"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "P.D.F",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "f"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "rapport.P.D.F",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "f"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "fichier.PDF",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom avec / barre.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "a\\b.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nul\u0000milieu.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "報告書.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "отчёт.docx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "-_.debut.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "-.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "_.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Échéancier été.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Échéancier été.xlsx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "xlsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "rapport \"final\".pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "a;b.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "100%.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "R&D.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "emoji 🙂.png",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "tab\tname.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "  espaces  .pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.tar.gz",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "gz"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.tar.GZ",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "gz"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "rapport.DOCX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": {
+                "b64": "wygucGRm"
+            },
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "ﬁchier.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Straße.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Œuvre.odt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "odt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "Ærøskøbing.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.ext-tiret",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "ext-tiret"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.é",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "é"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "a..b.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.pdf ",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf "
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x .pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": " ",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "\n",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Москва.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "שלום.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "東京.png",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "R&D @ maison.pdf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Ǆ.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x́.txt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "txt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "video.MP4",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "mp4"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "page.html",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "html"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "script.js",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "js"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "日本語のファイル名",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "extension": {
+                "value": "pdf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "Rapport",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "nom.",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "x.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "...",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": ".cache",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": "cache"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "extension": {
+                "value": "webp"
+            },
+            "isImage": {
+                "value": true
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+            "extension": {
+                "value": "png"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "archive.0",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.",
+            "extension": {
+                "value": ""
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": false
+            }
+        },
+        {
+            "name": "document.doc",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "doc"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.DOC",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "doc"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.doc",
+            "extension": {
+                "value": "doc"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.docx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.DOCX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.docx",
+            "extension": {
+                "value": "docx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.docm",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "docm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.DOCM",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "docm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.docm",
+            "extension": {
+                "value": "docm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.dot",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "dot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.DOT",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "dot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.dot",
+            "extension": {
+                "value": "dot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.dotx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "dotx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.DOTX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "dotx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.dotx",
+            "extension": {
+                "value": "dotx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.odt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "odt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ODT",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "odt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.odt",
+            "extension": {
+                "value": "odt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ott",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ott"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.OTT",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ott"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.ott",
+            "extension": {
+                "value": "ott"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.rtf",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "rtf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.RTF",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "rtf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.rtf",
+            "extension": {
+                "value": "rtf"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.wpd",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "wpd"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.WPD",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "wpd"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.wpd",
+            "extension": {
+                "value": "wpd"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.pages",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pages"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PAGES",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pages"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.pages",
+            "extension": {
+                "value": "pages"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ppt",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ppt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PPT",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ppt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.ppt",
+            "extension": {
+                "value": "ppt"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.pptx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pptx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PPTX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pptx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.pptx",
+            "extension": {
+                "value": "pptx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.pptm",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pptm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PPTM",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pptm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.pptm",
+            "extension": {
+                "value": "pptm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.pps",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pps"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PPS",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pps"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.pps",
+            "extension": {
+                "value": "pps"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ppsx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ppsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.PPSX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ppsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.ppsx",
+            "extension": {
+                "value": "ppsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.pot",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.POT",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "pot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.pot",
+            "extension": {
+                "value": "pot"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.potx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "potx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.POTX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "potx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.potx",
+            "extension": {
+                "value": "potx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.odp",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "odp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ODP",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "odp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.odp",
+            "extension": {
+                "value": "odp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.otp",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "otp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.OTP",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "otp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.otp",
+            "extension": {
+                "value": "otp"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.key",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "key"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.KEY",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "key"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.key",
+            "extension": {
+                "value": "key"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.xls",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xls"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.XLS",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xls"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.xls",
+            "extension": {
+                "value": "xls"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.xlsx",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.XLSX",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.xlsx",
+            "extension": {
+                "value": "xlsx"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.xlsm",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.XLSM",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.xlsm",
+            "extension": {
+                "value": "xlsm"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.xlsb",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsb"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.XLSB",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "xlsb"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.xlsb",
+            "extension": {
+                "value": "xlsb"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ods",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ods"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ODS",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ods"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.ods",
+            "extension": {
+                "value": "ods"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.ots",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ots"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.OTS",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "ots"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.ots",
+            "extension": {
+                "value": "ots"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.numbers",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "numbers"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "document.NUMBERS",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.bin",
+            "extension": {
+                "value": "numbers"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        },
+        {
+            "name": "",
+            "storageKey": "2026/11/0123456789abcdef0123456789abcdef/document.numbers",
+            "extension": {
+                "value": "numbers"
+            },
+            "isImage": {
+                "value": false
+            },
+            "supports": {
+                "value": true
+            }
+        }
+    ]
+}

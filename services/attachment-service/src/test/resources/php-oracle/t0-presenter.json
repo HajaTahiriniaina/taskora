@@ -1,0 +1,267 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O12 new JsonResponse(Presenter::attachment($a))->getContent() (created_at hydraté par le type datetime_immutable de Doctrine)"
+    },
+    "results": [
+        {
+            "row": {
+                "id": 1,
+                "name": "photo.png",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.png",
+                "mimeType": "image/png",
+                "size": 1234,
+                "thumbKey": "2026/11/00000000000000000000000000000001/thumb.webp",
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-07-01 12:00:00"
+            },
+            "value": "{\"id\":1,\"name\":\"photo.png\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/photo.png\",\"mime\":\"image\\/png\",\"size\":1234,\"image\":true,\"thumbUrl\":\"\\/uploads\\/2026\\/11\\/00000000000000000000000000000001\\/thumb.webp\",\"ext\":\"png\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-07-01T12:00:00+02:00\"}"
+        },
+        {
+            "row": {
+                "id": 2,
+                "name": "photo.jpg",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.jpg",
+                "mimeType": "image/jpeg",
+                "size": 0,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-12-31 23:59:59"
+            },
+            "value": "{\"id\":2,\"name\":\"photo.jpg\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/photo.jpg\",\"mime\":\"image\\/jpeg\",\"size\":0,\"image\":true,\"thumbUrl\":null,\"ext\":\"jpg\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-12-31T23:59:59+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 3,
+                "name": "Rapport final.pdf",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+                "mimeType": "application/pdf",
+                "size": 2147483647,
+                "thumbKey": null,
+                "previewKey": "2026/11/00000000000000000000000000000003/apercu.pdf",
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-03-29 02:30:00"
+            },
+            "value": "{\"id\":3,\"name\":\"Rapport final.pdf\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/Rapport-final.pdf\",\"mime\":\"application\\/pdf\",\"size\":2147483647,\"image\":false,\"thumbUrl\":null,\"ext\":\"pdf\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-03-29T03:30:00+02:00\"}"
+        },
+        {
+            "row": {
+                "id": 4,
+                "name": "photo.png",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.bin",
+                "mimeType": "text/html",
+                "size": 10,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-10-25 02:30:00"
+            },
+            "value": "{\"id\":4,\"name\":\"photo.png\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/photo.bin\",\"mime\":\"text\\/html\",\"size\":10,\"image\":false,\"thumbUrl\":null,\"ext\":\"png\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-10-25T02:30:00+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 5,
+                "name": "capture.png",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/capture.png",
+                "mimeType": "image/png",
+                "size": 99,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": 42,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-10-25 01:30:00"
+            },
+            "value": "{\"id\":5,\"name\":\"capture.png\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/capture.png\",\"mime\":\"image\\/png\",\"size\":99,\"image\":true,\"thumbUrl\":null,\"ext\":\"png\",\"commentId\":42,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-10-25T01:30:00+02:00\"}"
+        },
+        {
+            "row": {
+                "id": 6,
+                "name": "orphelin.txt",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/orphelin.txt",
+                "mimeType": "text/plain",
+                "size": 5,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": null,
+                "createdAt": "2026-10-25 03:30:00"
+            },
+            "value": "{\"id\":6,\"name\":\"orphelin.txt\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/orphelin.txt\",\"mime\":\"text\\/plain\",\"size\":5,\"image\":false,\"thumbUrl\":null,\"ext\":\"txt\",\"commentId\":null,\"uploader\":null,\"createdAt\":\"2026-10-25T03:30:00+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 7,
+                "name": "rapport.DOCX",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/rapport.docx",
+                "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "size": 4096,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-01-01 00:00:00"
+            },
+            "value": "{\"id\":7,\"name\":\"rapport.DOCX\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/rapport.docx\",\"mime\":\"application\\/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"size\":4096,\"image\":false,\"thumbUrl\":null,\"ext\":\"docx\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-01-01T00:00:00+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 8,
+                "name": "Rapport",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Rapport.pdf",
+                "mimeType": "application/pdf",
+                "size": 1,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-03-29 01:59:59"
+            },
+            "value": "{\"id\":8,\"name\":\"Rapport\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/Rapport.pdf\",\"mime\":\"application\\/pdf\",\"size\":1,\"image\":false,\"thumbUrl\":null,\"ext\":\"pdf\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-03-29T01:59:59+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 9,
+                "name": "ancienne.png",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+                "mimeType": "image/png",
+                "size": 77,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-03-29 03:00:00"
+            },
+            "value": "{\"id\":9,\"name\":\"ancienne.png\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef.png\",\"mime\":\"image\\/png\",\"size\":77,\"image\":true,\"thumbUrl\":null,\"ext\":\"png\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-03-29T03:00:00+02:00\"}"
+        },
+        {
+            "row": {
+                "id": 10,
+                "name": "Échéancier été <&> \"q\" / \u2028.xlsx",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Echeancier-ete.xlsx",
+                "mimeType": "application/octet-stream",
+                "size": 3,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": 43,
+                "uploader": {
+                    "id": 8,
+                    "name": "Bruno '<script>'",
+                    "email": "bruno@exemple.test",
+                    "avatarColor": "#94a3b8"
+                },
+                "createdAt": "2026-11-30 08:00:00"
+            },
+            "value": "{\"id\":10,\"name\":\"\\u00c9ch\\u00e9ancier \\u00e9t\\u00e9 \\u003C\\u0026\\u003E \\u0022q\\u0022 \\/ \\u2028.xlsx\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/Echeancier-ete.xlsx\",\"mime\":\"application\\/octet-stream\",\"size\":3,\"image\":false,\"thumbUrl\":null,\"ext\":\"xlsx\",\"commentId\":43,\"uploader\":{\"id\":8,\"name\":\"Bruno \\u0027\\u003Cscript\\u003E\\u0027\",\"email\":\"bruno@exemple.test\",\"avatarColor\":\"#94a3b8\"},\"createdAt\":\"2026-11-30T08:00:00+01:00\"}"
+        },
+        {
+            "row": {
+                "id": 11,
+                "name": "x.0",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+                "mimeType": "image/png",
+                "size": 12,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": {
+                    "id": 7,
+                    "name": "Alice Été / \"<b>&\"",
+                    "email": "alice+tést@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "createdAt": "2026-06-15 10:20:30"
+            },
+            "value": "{\"id\":11,\"name\":\"x.0\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/x.PNG\",\"mime\":\"image\\/png\",\"size\":12,\"image\":false,\"thumbUrl\":null,\"ext\":\"png\",\"commentId\":null,\"uploader\":{\"id\":7,\"name\":\"Alice \\u00c9t\\u00e9 \\/ \\u0022\\u003Cb\\u003E\\u0026\\u0022\",\"email\":\"alice+t\\u00e9st@exemple.test\",\"avatarColor\":\"#6366f1\"},\"createdAt\":\"2026-06-15T10:20:30+02:00\"}"
+        },
+        {
+            "row": {
+                "id": 12,
+                "name": "",
+                "storageKey": "2026/11/0123456789abcdef0123456789abcdef/fichier",
+                "mimeType": "application/octet-stream",
+                "size": 0,
+                "thumbKey": null,
+                "previewKey": null,
+                "commentId": null,
+                "uploader": null,
+                "createdAt": "2026-02-28 23:00:00"
+            },
+            "value": "{\"id\":12,\"name\":\"\",\"url\":\"\\/uploads\\/2026\\/11\\/0123456789abcdef0123456789abcdef\\/fichier\",\"mime\":\"application\\/octet-stream\",\"size\":0,\"image\":false,\"thumbUrl\":null,\"ext\":\"\",\"commentId\":null,\"uploader\":null,\"createdAt\":\"2026-02-28T23:00:00+01:00\"}"
+        }
+    ]
+}

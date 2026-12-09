@@ -4,7 +4,7 @@
 
 # ---------------------------------------------------------------- build
 # JDK Temurin 25 + wrapper Maven (mêmes images épinglées qu'identity-service).
-FROM eclipse-temurin:25-jdk@sha256:ce2ef9d2d67a68de5e196d4de9d743327c44a10b57fe02ec39f572c652cacfd3 AS build
+FROM eclipse-temurin:25-jdk@sha256:52caa0722fa695e3a66e032aaae9d3aac46662fdb8b63dfa81456050226eed75 AS build
 WORKDIR /build
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
@@ -19,7 +19,13 @@ RUN --mount=type=cache,target=/root/.m2 sh config/maven/mvnw-retry.sh -B -ntp -q
  && java -Djarmode=tools -jar /build/app.jar extract --layers --launcher --destination /build/extracted
 
 # ---------------------------------------------------------------- exécution
-FROM eclipse-temurin:25-jre@sha256:4ed132f6832e9804b123e89a849a7b4502756ae64a4ee08ebab939d9d5d0a9fa
+FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d6318a02a4f893931658
+# CVE-2026-136270 (glibc, HIGH, corrigé en 2.43-2ubuntu2.8) : l'étiquette 25-jre n'est pas encore
+# reconstruite par Adoptium (digest du 09/12/2026 encore en 2.43-2ubuntu2.7). Mise à niveau ciblée des
+# seuls paquets glibc ; sans effet une fois l'image de base reconstruite : retirer ce bloc à ce moment-là.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system --gid 10001 board \
  && useradd --system --uid 10001 --gid board --no-create-home --shell /usr/sbin/nologin board
 WORKDIR /app

@@ -1,0 +1,501 @@
+openapi: 3.1.0
+info:
+  title: Taskora attachment-service
+  version: 0.1.0
+  summary: Pièces jointes des cartes, fichiers du texte riche, diffusion `/uploads`, aperçus PDF
+  description: |
+    Contrat **public** d'attachment-service (phase 4). Publié **avant** le code (BackAli, 08/12/2026, étape 0 de T0).
+    Statut par tranche (`x-tranches`) :
+    - **T0 (socle)** : aucune route servie ; les 8 routes (9 opérations, `GET` et `HEAD` de `/uploads/{key}`) sont
+      **listées** pour la garde de couverture du contrat. Tout reste servi par Symfony (`ATTACHMENT_Tn_UPSTREAM=api:80`).
+    - **T1** (diffusion et lecture), **T2** (pièces jointes et téléversements), **T3** (aperçus) : comportements décrits
+      ci-dessous d'après le code de Symfony au 08/12/2026 ; ils sont **détaillés et figés par le miroir** avant les tests de
+      chaque tranche (corps exacts, en-têtes, cas limites).
+
+    Les routes, statuts, corps et messages sont ceux du backend Symfony (`AttachmentController`, `UploadController`,
+    `Uploads`, `DocumentPreview`, `S3FileStorage`, `LocalFileStorage`), **sauf** les divergences décidées
+    (docs/specs/decisions.md). Extensions :
+    - `x-tranche` : tranche qui bascule l'opération ;
+    - `x-compat` : comportement de Symfony **reproduit** (référence au fait AF de attachment-migration.md §1) ;
+    - `x-divergence` : écart possible avec Symfony, avec son statut (`décidée` ou `ouverte`) et la valeur appliquée
+      **par défaut** tant qu'il est ouvert (toujours la parité, A-ATT-10).
+
+    Règles transverses (identiques à Symfony) :
+    - `/api/**` : `Authorization: Bearer <JWT RS256>` émis par identity-service ou Symfony (validation par clé publique,
+      B-ADR-2 repris) ; erreurs au format Lexik `{"code":401,"message":…}` + `WWW-Authenticate: Bearer`.
+    - `/uploads/**` : **public**, sans authentification (E5, D-ATT-11 = conservé par défaut) ; la clé doit satisfaire
+      `KeyPattern` (A-ATT-4), sinon 404 **HTML** (route hors `/api`).
+    - Accès (U8-a, A-ATT-6) : carte ou pièce jointe inexistante, ou non-membre → 404 `Ressource introuvable.` ; carte,
+      liste ou tableau dans la corbeille (après le contrôle d'appartenance) → 404 `Cet élément est dans la corbeille.` ;
+      carte archivée → accès normal.
+    - Dates : ATOM avec le décalage de Paris (`2026-12-01T17:00:00+01:00`), secondes entières (B-ADR-11).
+    - 5xx → `{"error":"Erreur interne du serveur."}` (le message réel est remplacé, AF10).
+    - Limites de nginx (inchangées) : corps 105 Mo (`413` HTML au-delà), `client_body_timeout 300s`.
+    - En-têtes de sécurité de `/uploads/` (`nosniff`, CSP `default-src 'none'; img-src 'self'`) : posés par nginx,
+      **conservés dans nginx** ; `X-Content-Type-Options: nosniff` est aussi posé par le service (comme Symfony, C-AF18).
+    - Marqueur de test : `X-Taskora-Backend: attachment` si `ATTACHMENT_ROUTING_MARKER=on` (CI et recette seulement).
+
+    Références : docs/specs/attachments.md, docs/specs/phase-4-attachment-workorder-t0.md,
+    docs/architecture/attachment-migration.md, docs/architecture/backend-hexagonal.md §11 (A-ATT-1 à A-ATT-10),
+    docs/contracts/openapi/attachment-service.internal.yaml.
+servers:
+  - url: /
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers attachment-service (`ATTACHMENT_Tn_UPSTREAM`)
+security:
+  - bearerAuth: []
+x-route-count: 8
+x-tranches:
+  T0:
+    status: socle, aucune route servie
+    routes: []
+    scenarios: [SC-ATTACH-018, SC-ATTACH-019, SC-ATTACH-020, SC-ATTACH-021, SC-ATTACH-022, SC-ATTACH-023, SC-ATTACH-024, SC-ATTACH-025, SC-ATTACH-026, SC-ATTACH-027, SC-ATTACH-028, SC-ATTACH-029, SC-ATTACH-030, SC-ATTACH-031, SC-ATTACH-032, SC-ATTACH-033]
+  T1:
+    status: listée (détaillée avant les tests de T1, après le miroir)
+    upstream: ATTACHMENT_T1_UPSTREAM
+    operations: [deliverUpload, deliverUploadHead, getAttachmentContent]
+    scenarios: [SC-ATTACH-006, SC-ATTACH-007, SC-ATTACH-009, SC-ATTACH-015, SC-ATTACH-017]
+  T2:
+    status: listée
+    upstream: ATTACHMENT_T2_UPSTREAM
+    operations: [listCardAttachments, uploadCardAttachment, renameAttachment, deleteAttachment, uploadRichTextFile]
+    scenarios: [SC-ATTACH-001, SC-ATTACH-002, SC-ATTACH-003, SC-ATTACH-004, SC-ATTACH-005, SC-ATTACH-011, SC-ATTACH-012, SC-ATTACH-013, SC-ATTACH-014, SC-ATTACH-016, SC-ATTACH-017]
+  T3:
+    status: listée
+    upstream: ATTACHMENT_T3_UPSTREAM
+    operations: [getAttachmentPreview]
+    scenarios: [SC-ATTACH-008]
+  T4:
+    status: endpoints internes, voir attachment-service.internal.yaml
+    upstream: ATTACHMENT_T4_UPSTREAM
+    operations: []
+x-divergences:
+  DV-1: { statut: décidée (A-ATT-10), objet: 'keyFromUrl et `\n` final', valeur: parité ; sortie hors motif strict → aucune clé }
+  DV-2: { statut: décidée (D-ATT-9 = a), objet: translittération des noms non latins dans la clé et le repli ASCII, valeur: écarts listés }
+  DV-7: { statut: décidée (D-ATT-9 = a), objet: type MIME des fichiers non affichables, valeur: type de Tika ; extension et `image` identiques }
+  E3: { statut: ouverte (D-ATT-6), objet: renommer ou supprimer la pièce jointe d'un autre, valeur par défaut: 400 (parité) ; 403 si D-ATT-6 = b }
+  D-ATT-7: { statut: ouverte, objet: 'corps non objet, `name` non chaîne, identifiant non numérique, troncature du renommage, objet S3 absent sur /content', valeur par défaut: parité }
+  D-ATT-8: { statut: ouverte, objet: message du 502 de l'aperçu, valeur par défaut: 'parité (`Erreur interne du serveur.`)' }
+  AF31: { statut: à décider avec D-ATT-7, objet: 'nom renommé contenant `/` ou `\` → 500 sur /uploads', valeur par défaut: parité }
+tags:
+  - name: attachments
+    description: Pièces jointes d'une carte
+  - name: uploads
+    description: Téléversement et diffusion des fichiers
+paths:
+  /api/cards/{id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    get:
+      operationId: listCardAttachments
+      tags: [attachments]
+      summary: Pièces jointes d'une carte, plus récentes d'abord
+      x-tranche: T2
+      x-compat: [AF7, 'ordre `created_at` décroissant puis `id` décroissant (AttachmentRepository::forCard)']
+      x-scenarios: [SC-ATTACH-006, SC-ATTACH-017]
+      responses:
+        '200':
+          description: Liste (éventuellement vide)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      operationId: uploadCardAttachment
+      tags: [attachments]
+      summary: Joindre un fichier à une carte (100 Mo)
+      description: |
+        Membre du tableau. Multipart, champ `file`. Type détecté sur le contenu (A-ATT-3), clé générée (A-ATT-4),
+        objet écrit **avant** la transaction ; miniature si image (T2, ADR à venir) ; ligne `attachment` et activité
+        `attachment {name}` dans la même transaction (D-ATT-3 = a).
+      x-tranche: T2
+      x-compat: [AF13, AF14, AF15, AF16, AF20]
+      x-divergence: [E3, D-ATT-7]
+      x-scenarios: [SC-ATTACH-001, SC-ATTACH-002, SC-ATTACH-003, SC-ATTACH-004]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, maxLength: 104857600 }
+      responses:
+        '201':
+          description: Pièce jointe créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+        '400':
+          description: Fichier absent ou refusé par PHP au-delà de 100 Mio (AF16, à confirmer par le miroir)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                missing: { value: { error: Fichier manquant ou trop volumineux (100 Mo max). } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/NginxTooLarge' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/attachments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentId'
+    patch:
+      operationId: renameAttachment
+      tags: [attachments]
+      summary: Renommer une pièce jointe
+      description: |
+        Auteur ou gestionnaire (`owner`, `admin`). Corps vide = `{}`. `name` : conversion `(string)`, `trim` PHP,
+        obligatoire, 255 points de code ; l'extension de l'ancien nom est ajoutée si le nouveau n'en a pas, **après** la
+        troncature, puis le tout est retronqué à 255 (AF11, `RenameRule`, parité stricte par défaut : DV-8).
+      x-tranche: T2
+      x-compat: [AF8, AF11]
+      x-divergence: [E3, D-ATT-7, AF31]
+      x-scenarios: [SC-ATTACH-011, SC-ATTACH-012]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+      responses:
+        '200':
+          description: Pièce jointe renommée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+        '400':
+          description: Corps ou nom invalide, ou appelant ni auteur ni gestionnaire (E3)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                required: { value: { error: Le champ "name" est obligatoire. } }
+                invalidJson: { value: { error: JSON invalide. } }
+                notAuthor: { value: { error: Seul l’auteur de la pièce jointe ou un administrateur du tableau peut la modifier. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      operationId: deleteAttachment
+      tags: [attachments]
+      summary: Supprimer une pièce jointe
+      description: |
+        Auteur ou gestionnaire. Activité `attachment_removed {name}`, ligne supprimée (la couverture est retirée par la
+        clé étrangère, AF2), puis **après validation** suppression de la miniature, de l'aperçu et de l'original sauf
+        pour une pièce jointe de commentaire (AF26) ; échec de suppression : journal `WARN` (nombre seulement), réponse
+        inchangée (D-ATT-12).
+      x-tranche: T2
+      x-compat: [AF2, AF8, AF25, AF26]
+      x-divergence: [E3]
+      x-scenarios: [SC-ATTACH-013, SC-ATTACH-014]
+      responses:
+        '204': { description: Supprimée }
+        '400':
+          description: Appelant ni auteur ni gestionnaire (E3)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/attachments/{id}/content:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentId'
+    get:
+      operationId: getAttachmentContent
+      tags: [attachments]
+      summary: Octets bruts pour les visionneuses de la page
+      description: |
+        Membre. Flux par blocs de 64 Kio ; `Content-Type: application/octet-stream` ; `Content-Length` = `attachment.size`
+        **en base** ; `X-Content-Type-Options: nosniff` ; `Cache-Control: max-age=3600, private`. Objet absent : 404
+        `{"error":"Erreur"}` en local (C-AF19), 500 en S3 (AF19, D-ATT-7 ouverte).
+      x-tranche: T1
+      x-compat: [AF19, C-AF19]
+      x-divergence: [D-ATT-7]
+      x-scenarios: [SC-ATTACH-009]
+      responses:
+        '200':
+          description: Octets de l'objet
+          headers:
+            Content-Length: { schema: { type: integer, minimum: 0 } }
+            X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/attachments/{id}/preview:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentId'
+    get:
+      operationId: getAttachmentPreview
+      tags: [attachments]
+      summary: Aperçu PDF d'un document bureautique (converti au premier appel)
+      description: |
+        Membre. `preview_key` connue → renvoyée (même si l'extension n'est plus prise en charge) ; sinon extension du nom
+        (puis de la clé) parmi les 27 de `DocumentPreview::OFFICE`, conversion par Gotenberg (240 s, connexion 5 s),
+        PDF écrit puis `preview_key` mise à jour. Aucun appel à Gotenberg ni au stockage dans une transaction (A-ATT-1).
+      x-tranche: T3
+      x-compat: [AF10, AF21]
+      x-divergence: [D-ATT-8]
+      x-scenarios: [SC-ATTACH-008]
+      responses:
+        '200':
+          description: URL du PDF
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreviewResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Type non pris en charge
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                unsupported: { value: { error: Aucun aperçu PDF pour ce type de fichier. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '502':
+          description: Conversion en échec. Parité par défaut (AF10) ; message de la spec seulement si D-ATT-8 = b
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                parity: { value: { error: Erreur interne du serveur. } }
+  /api/uploads:
+    post:
+      operationId: uploadRichTextFile
+      tags: [uploads]
+      summary: Téléverser un fichier du texte riche (image ou fichier de commentaire)
+      description: Tout utilisateur connecté, sans tableau (E6, D-ATT-11 = conservé par défaut). Aucune ligne en base (AF28).
+      x-tranche: T2
+      x-compat: [AF9, AF14, AF15, AF16, AF28]
+      x-scenarios: [SC-ATTACH-005, SC-ATTACH-016]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, maxLength: 104857600 }
+      responses:
+        '201':
+          description: Fichier stocké
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UploadResult' }
+        '400':
+          description: Fichier absent ou trop volumineux
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/NginxTooLarge' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /uploads/{key}:
+    parameters:
+      - $ref: '#/components/parameters/StorageKey'
+    get:
+      operationId: deliverUpload
+      tags: [uploads]
+      summary: Diffuser un fichier (public)
+      security: []
+      description: |
+        **Public** (E5). Nom de téléchargement : `DownloadName` (AF17, C-AF17), sinon `basename(clé)`. Règles de diffusion
+        `DeliveryRules` (`png jpg gif webp pdf` et 14 extensions audio/vidéo en `inline` avec type forcé ; sinon
+        `attachment` + `application/octet-stream`) ; `?download=1` (booléen de Symfony) force le téléchargement.
+        - S3 : `302` vers une URL présignée de 60 min (`response-content-disposition`, `response-content-type`),
+          `Cache-Control: max-age=600, private` ; avec `AWS_S3_PUBLIC_URL` et contenu affichable non forcé : `301`
+          public, `max-age=86400`. Aucun contrôle d'existence.
+        - Local : `200` (ou `206` avec `Range`), `Content-Disposition` de `HeaderUtils::makeDisposition`,
+          `Cache-Control: max-age=2592000, private`, `Last-Modified`, `Accept-Ranges: bytes` ; objet absent → 404 HTML.
+        - Clé hors motif → 404 HTML. Nom contenant `/` ou `\` (renommage) → 500 HTML (C-AF18, AF31).
+        Une requête SQL (`storage_key = :k OR preview_key = :k OR thumb_key = :k`), aucun cache.
+      x-tranche: T1
+      x-compat: [AF9, AF17, AF18, C-AF17, C-AF18]
+      x-divergence: [AF31]
+      x-scenarios: [SC-ATTACH-007, SC-ATTACH-015]
+      parameters:
+        - $ref: '#/components/parameters/Download'
+      responses:
+        '200': { $ref: '#/components/responses/LocalFile' }
+        '206': { $ref: '#/components/responses/LocalFile' }
+        '301': { $ref: '#/components/responses/PublicRedirect' }
+        '302': { $ref: '#/components/responses/PresignedRedirect' }
+        '404': { $ref: '#/components/responses/HtmlNotFound' }
+        '500': { $ref: '#/components/responses/HtmlError' }
+    head:
+      operationId: deliverUploadHead
+      tags: [uploads]
+      summary: Comme `GET`, sans corps
+      security: []
+      x-tranche: T1
+      x-compat: [AF18]
+      parameters:
+        - $ref: '#/components/parameters/Download'
+      responses:
+        '200': { description: Comme GET (local) }
+        '301': { $ref: '#/components/responses/PublicRedirect' }
+        '302': { $ref: '#/components/responses/PresignedRedirect' }
+        '404': { description: Clé hors motif ou objet absent (local) }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (RS256, émis par identity-service ou Symfony)
+  parameters:
+    CardId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de carte. Comportement d'un identifiant non numérique à figer par le miroir (AF6, D-ATT-7).
+      schema: { type: integer, format: int32, minimum: 1 }
+    AttachmentId:
+      name: id
+      in: path
+      required: true
+      description: Identifiant de pièce jointe. Comportement d'un identifiant non numérique à figer par le miroir (AF6, D-ATT-7).
+      schema: { type: integer, format: int32, minimum: 1 }
+    StorageKey:
+      name: key
+      in: path
+      required: true
+      description: |
+        Clé de stockage, **barres obliques comprises** (le paramètre couvre le reste du chemin ; les valideurs de chemin
+        OpenAPI ne savent pas l'apparier : les tests de `/uploads` désignent l'opération explicitement). Comparée après
+        décodage des `%xx`, correspondance totale (`\A…\z`, A-ATT-4).
+      schema:
+        type: string
+        maxLength: 255
+        pattern: '^\d{4}/\d{2}/[a-f0-9]{32}(?:\.(?:png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119})$'
+    Download:
+      name: download
+      in: query
+      required: false
+      description: Booléen de Symfony (`1`, `true`, `on`, `yes`) → téléchargement forcé
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: JWT absent, invalide ou expiré (format Lexik)
+      headers:
+        WWW-Authenticate: { schema: { type: string, const: Bearer } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AuthError' }
+    NotFound:
+      description: Inexistant, non-membre, ou dans la corbeille (U8-a, A-ATT-6)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notFound: { value: { error: Ressource introuvable. } }
+            trashed: { value: { error: Cet élément est dans la corbeille. } }
+    InternalError:
+      description: Erreur interne (stockage indisponible compris)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            internal: { value: { error: Erreur interne du serveur. } }
+    NginxTooLarge:
+      description: Corps de plus de 105 Mo, refusé par nginx (page HTML)
+      content:
+        text/html:
+          schema: { type: string }
+    LocalFile:
+      description: Pilote local, octets de l'objet
+      headers:
+        Content-Type: { schema: { type: string } }
+        Content-Disposition: { schema: { type: string } }
+        Cache-Control: { schema: { type: string, examples: ['max-age=2592000, private'] } }
+        X-Content-Type-Options: { schema: { type: string, const: nosniff } }
+      content:
+        '*/*':
+          schema: { type: string, format: binary }
+    PresignedRedirect:
+      description: S3, redirection vers une URL présignée de 60 min
+      headers:
+        Location: { schema: { type: string, format: uri } }
+        Cache-Control: { schema: { type: string, examples: ['max-age=600, private'] } }
+    PublicRedirect:
+      description: S3 avec `AWS_S3_PUBLIC_URL`, contenu affichable non forcé en téléchargement
+      headers:
+        Location: { schema: { type: string, format: uri } }
+        Cache-Control: { schema: { type: string, examples: ['max-age=86400, public'] } }
+    HtmlNotFound:
+      description: "Hors `/api` : page HTML d'erreur de Symfony (AF9)"
+      content:
+        text/html:
+          schema: { type: string }
+    HtmlError:
+      description: "Hors `/api` : page HTML d'erreur"
+      content:
+        text/html:
+          schema: { type: string }
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string }
+    AuthError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: integer, const: 401 }
+        message: { type: string }
+    UserSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, avatarColor]
+      properties:
+        id: { type: integer, minimum: 1 }
+        name: { type: string }
+        email: { type: string }
+        avatarColor: { type: string }
+    Attachment:
+      description: |
+        `Presenter::attachment` (SC-ATTACH-029). Même forme que `Attachment` de board-service.yaml (fiche de carte) ;
+        toute évolution de l'un s'applique à l'autre.
+      type: object
+      additionalProperties: false
+      required: [id, name, url, mime, size, image, thumbUrl, ext, commentId, uploader, createdAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        name: { type: string, maxLength: 255 }
+        url: { type: string, description: '`/uploads/<storage_key>`' }
+        mime: { type: string, maxLength: 120 }
+        size: { type: integer }
+        image: { type: boolean, description: '`storage_key` finit par `.png`, `.jpg`, `.gif` ou `.webp` (sensible à la casse)' }
+        thumbUrl: { type: [string, 'null'], description: '`/uploads/<thumb_key>` ou null' }
+        ext: { type: string, description: 'extension en minuscules du nom, sinon de la clé (`getExtension`, piège `"0"`)' }
+        commentId: { type: [integer, 'null'] }
+        uploader: { oneOf: [{ $ref: '#/components/schemas/UserSummary' }, { type: 'null' }] }
+        createdAt: { type: string, format: date-time, description: ATOM, heure de Paris }
+    UploadResult:
+      type: object
+      additionalProperties: false
+      required: [url, name, mime, size, image]
+      properties:
+        url: { type: string }
+        name: { type: string, maxLength: 255 }
+        mime: { type: string }
+        size: { type: integer, minimum: 0 }
+        image: { type: boolean, description: 'type image **et** `getimagesize` valide (AF15) ; peut différer de `Attachment.image`' }
+    PreviewResult:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: { type: string, description: '`/uploads/<preview_key>`' }

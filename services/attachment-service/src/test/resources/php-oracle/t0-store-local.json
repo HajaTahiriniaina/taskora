@@ -1,0 +1,1497 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "function": "O3 Uploads::storeLocal (FileStorage bouchon ; AAAA/MM contrôlé puis retiré, <hex> contrôlé puis retiré)"
+    },
+    "results": [
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "Rapport final.pdf",
+            "value": {
+                "name": "Rapport final.pdf",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "Rapport-final.pdf"
+            }
+        },
+        {
+            "file": "page.html",
+            "input": "photo.png",
+            "value": {
+                "name": "photo.png",
+                "mime": "text/html",
+                "size": 97,
+                "image": false,
+                "keyTail": "photo.bin"
+            }
+        },
+        {
+            "file": "jpeg-sans-exif.jpg",
+            "input": "image.jpeg.exe",
+            "value": {
+                "name": "image.jpeg.exe",
+                "mime": "image/jpeg",
+                "size": 746,
+                "image": true,
+                "keyTail": "image-jpeg.jpg"
+            }
+        },
+        {
+            "file": "image.svg",
+            "input": "logo.svg",
+            "value": {
+                "name": "logo.svg",
+                "mime": "image/svg+xml",
+                "size": 134,
+                "image": false,
+                "keyTail": "logo.svg"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": ".htaccess",
+            "value": {
+                "name": ".htaccess",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.htaccess"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "...",
+            "value": {
+                "name": "...",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "",
+            "value": {
+                "name": "fichier",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "value": {
+                "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.abcdefghijklmno",
+            "value": {
+                "name": "x.abcdefghijklmno",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.abcdefghij"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "P.D.F",
+            "value": {
+                "name": "P.D.F",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "P-D.f"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "rapport.P.D.F",
+            "value": {
+                "name": "rapport.P.D.F",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "rapport-P-D.f"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "nom avec / barre.txt",
+            "value": {
+                "name": "nom avec  barre.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "nom-avec-barre.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "a\\b.txt",
+            "value": {
+                "name": "ab.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "ab.txt"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "nul\u0000milieu.pdf",
+            "value": {
+                "name": "nulmilieu.pdf",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "nulmilieu.pdf"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "報告書.pdf",
+            "value": {
+                "name": "報告書.pdf",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "bao-gao-shu.pdf"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "отчёт.docx",
+            "value": {
+                "name": "отчёт.docx",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "otcet.docx"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "-_.debut.txt",
+            "value": {
+                "name": "-_.debut.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "debut.txt"
+            }
+        },
+        {
+            "file": "png.png",
+            "input": "photo.jpg",
+            "value": {
+                "name": "photo.jpg",
+                "mime": "image/png",
+                "size": 104,
+                "image": true,
+                "keyTail": "photo.png"
+            }
+        },
+        {
+            "file": "png.png",
+            "input": "image",
+            "value": {
+                "name": "image",
+                "mime": "image/png",
+                "size": 104,
+                "image": true,
+                "keyTail": "image.png"
+            }
+        },
+        {
+            "file": "gif89a.gif",
+            "input": "anim.webp",
+            "value": {
+                "name": "anim.webp",
+                "mime": "image/gif",
+                "size": 35,
+                "image": true,
+                "keyTail": "anim.gif"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "doc.PDF",
+            "value": {
+                "name": "doc.PDF",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "doc.pdf"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "doc.pdf",
+            "value": {
+                "name": "doc.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "doc.bin"
+            }
+        },
+        {
+            "file": "png-tronque-dans-ihdr.png",
+            "input": "casse.png",
+            "value": {
+                "name": "casse.png",
+                "mime": "image/png",
+                "size": 18,
+                "image": false,
+                "keyTail": "casse.png"
+            }
+        },
+        {
+            "file": "png-tronque-apres-ihdr.png",
+            "input": "tronque.png",
+            "value": {
+                "name": "tronque.png",
+                "mime": "image/png",
+                "size": 33,
+                "image": true,
+                "keyTail": "tronque.png"
+            }
+        },
+        {
+            "file": "png-geant.png",
+            "input": "geant.png",
+            "value": {
+                "name": "geant.png",
+                "mime": "image/png",
+                "size": 45,
+                "image": true,
+                "keyTail": "geant.png"
+            }
+        },
+        {
+            "file": "jpeg-renomme.png",
+            "input": "jpeg-renomme.png",
+            "value": {
+                "name": "jpeg-renomme.png",
+                "mime": "image/jpeg",
+                "size": 746,
+                "image": true,
+                "keyTail": "jpeg-renomme.jpg"
+            }
+        },
+        {
+            "file": "pdf-renomme.jpg",
+            "input": "pdf-renomme.jpg",
+            "value": {
+                "name": "pdf-renomme.jpg",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "pdf-renomme.bin"
+            }
+        },
+        {
+            "file": "html-renomme.pdf",
+            "input": "html-renomme.pdf",
+            "value": {
+                "name": "html-renomme.pdf",
+                "mime": "text/html",
+                "size": 97,
+                "image": false,
+                "keyTail": "html-renomme.bin"
+            }
+        },
+        {
+            "file": "gif-renomme.webp",
+            "input": "gif-renomme.webp",
+            "value": {
+                "name": "gif-renomme.webp",
+                "mime": "image/gif",
+                "size": 35,
+                "image": true,
+                "keyTail": "gif-renomme.gif"
+            }
+        },
+        {
+            "file": "vide.bin",
+            "input": "vide.png",
+            "value": {
+                "name": "vide.png",
+                "mime": "application/x-empty",
+                "size": 0,
+                "image": false,
+                "keyTail": "vide.bin"
+            }
+        },
+        {
+            "file": "vide.bin",
+            "input": "vide.txt",
+            "value": {
+                "name": "vide.txt",
+                "mime": "application/x-empty",
+                "size": 0,
+                "image": false,
+                "keyTail": "vide.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Rapport final.pdf",
+            "value": {
+                "name": "Rapport final.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Rapport-final.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "photo.png",
+            "value": {
+                "name": "photo.png",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "photo.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "image.jpeg.exe",
+            "value": {
+                "name": "image.jpeg.exe",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "image-jpeg.exe"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "logo.svg",
+            "value": {
+                "name": "logo.svg",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "logo.svg"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": ".htaccess",
+            "value": {
+                "name": ".htaccess",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.htaccess"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "...",
+            "value": {
+                "name": "...",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "",
+            "value": {
+                "name": "fichier",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "0",
+            "value": {
+                "name": "fichier",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "0.pdf",
+            "value": {
+                "name": "0.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "archive.0",
+            "value": {
+                "name": "archive.0",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "archive"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.0",
+            "value": {
+                "name": "x.0",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "0.0",
+            "value": {
+                "name": "0.0",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "00",
+            "value": {
+                "name": "00",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "00"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+            "value": {
+                "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "value": {
+                "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+            "value": {
+                "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "value": {
+                "name": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+            "value": {
+                "name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pd",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+            "value": {
+                "name": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.abcdefghij",
+            "value": {
+                "name": "x.abcdefghij",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.abcdefghij"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.abcdefghijk",
+            "value": {
+                "name": "x.abcdefghijk",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.abcdefghij"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.abcdefghijklmno",
+            "value": {
+                "name": "x.abcdefghijklmno",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.abcdefghij"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "P.D.F",
+            "value": {
+                "name": "P.D.F",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "P-D.f"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "rapport.P.D.F",
+            "value": {
+                "name": "rapport.P.D.F",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "rapport-P-D.f"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "fichier.PDF",
+            "value": {
+                "name": "fichier.PDF",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "nom avec / barre.txt",
+            "value": {
+                "name": "nom avec  barre.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "nom-avec-barre.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "a\\b.txt",
+            "value": {
+                "name": "ab.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "ab.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "nul\u0000milieu.pdf",
+            "value": {
+                "name": "nulmilieu.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "nulmilieu.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "報告書.pdf",
+            "value": {
+                "name": "報告書.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "bao-gao-shu.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "отчёт.docx",
+            "value": {
+                "name": "отчёт.docx",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "otcet.docx"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "-_.debut.txt",
+            "value": {
+                "name": "-_.debut.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "debut.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "-.pdf",
+            "value": {
+                "name": "-.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "_.pdf",
+            "value": {
+                "name": "_.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Échéancier été.pdf",
+            "value": {
+                "name": "Échéancier été.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Echeancier-ete.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Échéancier été.xlsx",
+            "value": {
+                "name": "Échéancier été.xlsx",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Echeancier-ete.xlsx"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "rapport \"final\".pdf",
+            "value": {
+                "name": "rapport \"final\".pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "rapport-final.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "a;b.txt",
+            "value": {
+                "name": "a;b.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "a-b.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "100%.pdf",
+            "value": {
+                "name": "100%.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "100.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "R&D.pdf",
+            "value": {
+                "name": "R&D.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "R-D.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "emoji 🙂.png",
+            "value": {
+                "name": "emoji 🙂.png",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "emoji.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "tab\tname.txt",
+            "value": {
+                "name": "tab\tname.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "tab-name.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "  espaces  .pdf",
+            "value": {
+                "name": "espaces  .pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "espaces.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "nom.",
+            "value": {
+                "name": "nom.",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "nom"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": ".cache",
+            "value": {
+                "name": ".cache",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.cache"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "archive.tar.gz",
+            "value": {
+                "name": "archive.tar.gz",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "archive-tar.gz"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.tar.GZ",
+            "value": {
+                "name": "x.tar.GZ",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x-tar.gz"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Rapport",
+            "value": {
+                "name": "Rapport",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Rapport"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "rapport.DOCX",
+            "value": {
+                "name": "rapport.DOCX",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "rapport.docx"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": {
+                "b64": "wygucGRm"
+            },
+            "exception": "Symfony\\Component\\String\\Exception\\InvalidArgumentException",
+            "message": "Invalid UTF-8 string."
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "ﬁchier.pdf",
+            "value": {
+                "name": "ﬁchier.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Straße.pdf",
+            "value": {
+                "name": "Straße.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Strasse.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Œuvre.odt",
+            "value": {
+                "name": "Œuvre.odt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "OEuvre.odt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Ærøskøbing.txt",
+            "value": {
+                "name": "Ærøskøbing.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "AEroskobing.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.ext-tiret",
+            "value": {
+                "name": "x.ext-tiret",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.exttiret"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.é",
+            "value": {
+                "name": "x.é",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "a..b.pdf",
+            "value": {
+                "name": "a..b.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "a-b.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x.pdf ",
+            "value": {
+                "name": "x.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x .pdf",
+            "value": {
+                "name": "x .pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": " ",
+            "value": {
+                "name": "fichier",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "\n",
+            "value": {
+                "name": "fichier",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "fichier"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Москва.pdf",
+            "value": {
+                "name": "Москва.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "Moskva.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "שלום.pdf",
+            "value": {
+                "name": "שלום.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "slwm.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "東京.png",
+            "value": {
+                "name": "東京.png",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "dong-jing.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "R&D @ maison.pdf",
+            "value": {
+                "name": "R&D @ maison.pdf",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "R-D-maison.bin"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "Ǆ.txt",
+            "value": {
+                "name": "Ǆ.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "DZ.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "x́.txt",
+            "value": {
+                "name": "x́.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "x.txt"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "video.MP4",
+            "value": {
+                "name": "video.MP4",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "video.mp4"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "page.html",
+            "value": {
+                "name": "page.html",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "page.html"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "script.js",
+            "value": {
+                "name": "script.js",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "script.js"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "日本語のファイル名",
+            "value": {
+                "name": "日本語のファイル名",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "ri-ben-yunofairu-ming"
+            }
+        },
+        {
+            "file": "aleatoire.bin",
+            "input": "aleatoire.bin",
+            "value": {
+                "name": "aleatoire.bin",
+                "mime": "application/octet-stream",
+                "size": 4096,
+                "image": false,
+                "keyTail": "aleatoire.bin"
+            }
+        },
+        {
+            "file": "archive.zip",
+            "input": "archive.zip",
+            "value": {
+                "name": "archive.zip",
+                "mime": "application/zip",
+                "size": 130,
+                "image": false,
+                "keyTail": "archive.zip"
+            }
+        },
+        {
+            "file": "audio.mp3",
+            "input": "audio.mp3",
+            "value": {
+                "name": "audio.mp3",
+                "mime": "audio/mpeg",
+                "size": 1261,
+                "image": false,
+                "keyTail": "audio.mp3"
+            }
+        },
+        {
+            "file": "classeur.xlsx",
+            "input": "classeur.xlsx",
+            "value": {
+                "name": "classeur.xlsx",
+                "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "size": 849,
+                "image": false,
+                "keyTail": "classeur.xlsx"
+            }
+        },
+        {
+            "file": "document.docx",
+            "input": "document.docx",
+            "value": {
+                "name": "document.docx",
+                "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "size": 876,
+                "image": false,
+                "keyTail": "document.docx"
+            }
+        },
+        {
+            "file": "donnees.csv",
+            "input": "donnees.csv",
+            "value": {
+                "name": "donnees.csv",
+                "mime": "text/plain",
+                "size": 54,
+                "image": false,
+                "keyTail": "donnees.csv"
+            }
+        },
+        {
+            "file": "donnees.json",
+            "input": "donnees.json",
+            "value": {
+                "name": "donnees.json",
+                "mime": "application/json",
+                "size": 39,
+                "image": false,
+                "keyTail": "donnees.json"
+            }
+        },
+        {
+            "file": "gif-renomme.webp",
+            "input": "gif-renomme.webp",
+            "value": {
+                "name": "gif-renomme.webp",
+                "mime": "image/gif",
+                "size": 35,
+                "image": true,
+                "keyTail": "gif-renomme.gif"
+            }
+        },
+        {
+            "file": "gif87a.gif",
+            "input": "gif87a.gif",
+            "value": {
+                "name": "gif87a.gif",
+                "mime": "image/gif",
+                "size": 35,
+                "image": true,
+                "keyTail": "gif87a.gif"
+            }
+        },
+        {
+            "file": "gif89a.gif",
+            "input": "gif89a.gif",
+            "value": {
+                "name": "gif89a.gif",
+                "mime": "image/gif",
+                "size": 35,
+                "image": true,
+                "keyTail": "gif89a.gif"
+            }
+        },
+        {
+            "file": "html-renomme.pdf",
+            "input": "html-renomme.pdf",
+            "value": {
+                "name": "html-renomme.pdf",
+                "mime": "text/html",
+                "size": 97,
+                "image": false,
+                "keyTail": "html-renomme.bin"
+            }
+        },
+        {
+            "file": "image-sans-decl.svg",
+            "input": "image-sans-decl.svg",
+            "value": {
+                "name": "image-sans-decl.svg",
+                "mime": "image/svg+xml",
+                "size": 100,
+                "image": false,
+                "keyTail": "image-sans-decl.svg"
+            }
+        },
+        {
+            "file": "image.svg",
+            "input": "image.svg",
+            "value": {
+                "name": "image.svg",
+                "mime": "image/svg+xml",
+                "size": 134,
+                "image": false,
+                "keyTail": "image.svg"
+            }
+        },
+        {
+            "file": "jpeg-exif.jpg",
+            "input": "jpeg-exif.jpg",
+            "value": {
+                "name": "jpeg-exif.jpg",
+                "mime": "image/jpeg",
+                "size": 62226,
+                "image": true,
+                "keyTail": "jpeg-exif.jpg"
+            }
+        },
+        {
+            "file": "jpeg-renomme.png",
+            "input": "jpeg-renomme.png",
+            "value": {
+                "name": "jpeg-renomme.png",
+                "mime": "image/jpeg",
+                "size": 746,
+                "image": true,
+                "keyTail": "jpeg-renomme.jpg"
+            }
+        },
+        {
+            "file": "jpeg-sans-exif.jpg",
+            "input": "jpeg-sans-exif.jpg",
+            "value": {
+                "name": "jpeg-sans-exif.jpg",
+                "mime": "image/jpeg",
+                "size": 746,
+                "image": true,
+                "keyTail": "jpeg-sans-exif.jpg"
+            }
+        },
+        {
+            "file": "message.eml",
+            "input": "message.eml",
+            "value": {
+                "name": "message.eml",
+                "mime": "message/rfc822",
+                "size": 230,
+                "image": false,
+                "keyTail": "message.eml"
+            }
+        },
+        {
+            "file": "page.html",
+            "input": "page.html",
+            "value": {
+                "name": "page.html",
+                "mime": "text/html",
+                "size": 97,
+                "image": false,
+                "keyTail": "page.html"
+            }
+        },
+        {
+            "file": "pdf-bom.pdf",
+            "input": "pdf-bom.pdf",
+            "value": {
+                "name": "pdf-bom.pdf",
+                "mime": "application/pdf",
+                "size": 196,
+                "image": false,
+                "keyTail": "pdf-bom.pdf"
+            }
+        },
+        {
+            "file": "pdf-minimal.pdf",
+            "input": "pdf-minimal.pdf",
+            "value": {
+                "name": "pdf-minimal.pdf",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "pdf-minimal.pdf"
+            }
+        },
+        {
+            "file": "pdf-renomme.jpg",
+            "input": "pdf-renomme.jpg",
+            "value": {
+                "name": "pdf-renomme.jpg",
+                "mime": "application/pdf",
+                "size": 193,
+                "image": false,
+                "keyTail": "pdf-renomme.bin"
+            }
+        },
+        {
+            "file": "png-geant.png",
+            "input": "png-geant.png",
+            "value": {
+                "name": "png-geant.png",
+                "mime": "image/png",
+                "size": 45,
+                "image": true,
+                "keyTail": "png-geant.png"
+            }
+        },
+        {
+            "file": "png-tronque-apres-ihdr.png",
+            "input": "png-tronque-apres-ihdr.png",
+            "value": {
+                "name": "png-tronque-apres-ihdr.png",
+                "mime": "image/png",
+                "size": 33,
+                "image": true,
+                "keyTail": "png-tronque-apres-ihdr.png"
+            }
+        },
+        {
+            "file": "png-tronque-dans-ihdr.png",
+            "input": "png-tronque-dans-ihdr.png",
+            "value": {
+                "name": "png-tronque-dans-ihdr.png",
+                "mime": "image/png",
+                "size": 18,
+                "image": false,
+                "keyTail": "png-tronque-dans-ihdr.png"
+            }
+        },
+        {
+            "file": "png.png",
+            "input": "png.png",
+            "value": {
+                "name": "png.png",
+                "mime": "image/png",
+                "size": 104,
+                "image": true,
+                "keyTail": "png.png"
+            }
+        },
+        {
+            "file": "texte-utf8.txt",
+            "input": "texte-utf8.txt",
+            "value": {
+                "name": "texte-utf8.txt",
+                "mime": "text/plain",
+                "size": 72,
+                "image": false,
+                "keyTail": "texte-utf8.txt"
+            }
+        },
+        {
+            "file": "texte.odt",
+            "input": "texte.odt",
+            "value": {
+                "name": "texte.odt",
+                "mime": "application/vnd.oasis.opendocument.text",
+                "size": 652,
+                "image": false,
+                "keyTail": "texte.odt"
+            }
+        },
+        {
+            "file": "vide.bin",
+            "input": "vide.bin",
+            "value": {
+                "name": "vide.bin",
+                "mime": "application/x-empty",
+                "size": 0,
+                "image": false,
+                "keyTail": "vide.bin"
+            }
+        },
+        {
+            "file": "video.mp4",
+            "input": "video.mp4",
+            "value": {
+                "name": "video.mp4",
+                "mime": "video/mp4",
+                "size": 60,
+                "image": false,
+                "keyTail": "video.mp4"
+            }
+        },
+        {
+            "file": "webp-vp8.webp",
+            "input": "webp-vp8.webp",
+            "value": {
+                "name": "webp-vp8.webp",
+                "mime": "image/webp",
+                "size": 162,
+                "image": true,
+                "keyTail": "webp-vp8.webp"
+            }
+        },
+        {
+            "file": "webp-vp8l.webp",
+            "input": "webp-vp8l.webp",
+            "value": {
+                "name": "webp-vp8l.webp",
+                "mime": "image/webp",
+                "size": 50,
+                "image": true,
+                "keyTail": "webp-vp8l.webp"
+            }
+        },
+        {
+            "file": "webp-vp8x.webp",
+            "input": "webp-vp8x.webp",
+            "value": {
+                "name": "webp-vp8x.webp",
+                "mime": "image/webp",
+                "size": 180,
+                "image": true,
+                "keyTail": "webp-vp8x.webp"
+            }
+        }
+    ]
+}

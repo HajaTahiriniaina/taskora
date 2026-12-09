@@ -1,0 +1,45 @@
+# CI et piles jetables SEULEMENT (attachment-compat, taskora-att-t0-*) : émulateur S3 (A-ATT-9, adobe/s3mock
+# 5.2.3 épinglé par digest) sur le réseau interne « backend », et MÊME stockage pour api et attachment
+# (même bucket, même préfixe, même point d'accès : R-ATT2, SC-ATTACH-025). Jamais dans la pile taskora.
+#   docker compose -p taskora-ci-attachment -f docker-compose.yml -f docker-compose.board-dev.yml \
+#     -f docker-compose.attachment-dev.yml -f docker-compose.attachment-ci.yml \
+#     --profile identity --profile board --profile attachment up -d --build
+# Passe « pilote local » : ATTACHMENT_CI_STORAGE_DRIVER=local et -f docker-compose.attachment-local.yml
+# en plus, puis recréation d'api et d'attachment.
+# Identifiants : valeurs FACTICES (s3mock ne contrôle pas les signatures), distinctes pour api et attachment.
+services:
+  s3:
+    image: adobe/s3mock:5.2.3@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+    profiles: [attachment]
+    restart: "no"
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${ATTACHMENT_CI_S3_BUCKET:-taskora-ci}
+      COM_ADOBE_TESTING_S3MOCK_STORE_REGION: ${ATTACHMENT_CI_S3_REGION:-eu-west-3}
+      # Objet de 100 Mo (mesure mémoire) : la limite par défaut de l'émulateur est 10 Mo.
+      COM_ADOBE_TESTING_S3MOCK_MAX_PAYLOAD_SIZE: 110MB
+    networks: [backend]
+
+  api:
+    environment:
+      STORAGE_DRIVER: ${ATTACHMENT_CI_STORAGE_DRIVER:-s3}
+      AWS_S3_BUCKET: ${ATTACHMENT_CI_S3_BUCKET:-taskora-ci}
+      AWS_S3_REGION: ${ATTACHMENT_CI_S3_REGION:-eu-west-3}
+      AWS_S3_ENDPOINT: http://s3:9090
+      AWS_S3_PREFIX: ${ATTACHMENT_CI_S3_PREFIX:-/ci-pref/}
+      AWS_S3_PUBLIC_URL: ""
+      AWS_ACCESS_KEY_ID: ci-api-access-key-factice
+      AWS_SECRET_ACCESS_KEY: ci-api-secret-key-factice
+
+  attachment:
+    depends_on:
+      s3:
+        condition: service_started
+    environment:
+      STORAGE_DRIVER: ${ATTACHMENT_CI_STORAGE_DRIVER:-s3}
+      AWS_S3_BUCKET: ${ATTACHMENT_CI_S3_BUCKET:-taskora-ci}
+      AWS_S3_REGION: ${ATTACHMENT_CI_S3_REGION:-eu-west-3}
+      AWS_S3_ENDPOINT: http://s3:9090
+      AWS_S3_PREFIX: ${ATTACHMENT_CI_S3_PREFIX:-/ci-pref/}
+      AWS_S3_PUBLIC_URL: ""
+      AWS_ACCESS_KEY_ID: ci-attachment-access-key-factice
+      AWS_SECRET_ACCESS_KEY: ci-attachment-secret-key-factice

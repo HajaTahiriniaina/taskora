@@ -1,0 +1,2 @@
+Bonjour, ceci est un texte UTF-8 : é à ü ß 東京.
+Deuxième ligne.

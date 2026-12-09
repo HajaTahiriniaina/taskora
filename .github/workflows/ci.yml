@@ -36,6 +36,9 @@ jobs:
       board_service: ${{ steps.diff.outputs.board_service }}
       board_security: ${{ steps.diff.outputs.board_security }}
       board_compat: ${{ steps.diff.outputs.board_compat }}
+      attachment_service: ${{ steps.diff.outputs.attachment_service }}
+      attachment_security: ${{ steps.diff.outputs.attachment_security }}
+      attachment_compat: ${{ steps.diff.outputs.attachment_compat }}
       frontend: ${{ steps.diff.outputs.frontend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,22 +88,33 @@ jobs:
           backend="$(match '^(backend/|docker-compose\.yml$|docker/mariadb/|docs/contracts/openapi/symfony\.internal\.yaml$|\.github/workflows/backend\.yml$)')"
           identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
           identity_security="$(match '^(services/(.*/)?pom\.xml$|\.github/workflows/identity-security\.yml$)')"
-          identity_compat="$(match '^(services/identity-service/|backend/|docker-compose\.yml$|docker-compose\.identity-dev\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/identity-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # frontend/docker/ (taskora-upstream) ajouté à identity_compat, board_compat et frontend (AT1) :
+          # une modification du script d'amonts de nginx relance leurs tests de routage.
+          identity_compat="$(match '^(services/identity-service/|backend/|docker-compose\.yml$|docker-compose\.identity-dev\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/workflows/identity-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # board-service (phase 3, demande §B1) ; board_service inclut backend/migrations/ et
           # docker/mariadb/ (schéma taskora des IT et script d'init, §B6).
           board_service="$(match '^(services/board-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|backend/migrations/|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
           board_security="$(match '^(services/board-service/pom\.xml$|services/pom\.xml$|\.github/workflows/board-security\.yml$)')"
-          board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|\.github/workflows/board-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/workflows/board-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # attachment-service (phase 4, demande AT1) ; attachment_service inclut docker/mariadb/ (vrai
+          # script d'init exécuté par AttachmentDbPrivilegesIT) et les contrats du service.
+          attachment_service="$(match '^(services/attachment-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docker/mariadb/|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
+          attachment_security="$(match '^(services/attachment-service/pom\.xml$|services/pom\.xml$|\.github/workflows/attachment-security\.yml$)')"
+          # attachment_compat : zone AT1, plus l'outillage propre au job (docker/attachment-init/,
+          # docker/compat-runner/, .github/scripts/attachment-compose-check.sh).
+          attachment_compat="$(match '^(services/attachment-service/|services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/attachment-compose-check\.sh$|\.github/workflows/attachment-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
-          # board-security et board-compat : PR seulement aussi (§B1).
+          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1).
           if [ "$EVENT" = push ]; then
             backend=false
             identity_security=false
             identity_compat=false
             board_security=false
             board_compat=false
+            attachment_security=false
+            attachment_compat=false
           fi
 
           {
@@ -111,6 +125,9 @@ jobs:
             echo "board_service=$board_service"
             echo "board_security=$board_security"
             echo "board_compat=$board_compat"
+            echo "attachment_service=$attachment_service"
+            echo "attachment_security=$attachment_security"
+            echo "attachment_compat=$attachment_compat"
             echo "frontend=$frontend"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -179,6 +196,35 @@ jobs:
       contents: read
     uses: ./.github/workflows/board-compat.yml
 
+  attachment-service:
+    needs: changes
+    if: needs.changes.outputs.attachment_service == 'true'
+    permissions:
+      contents: read
+      actions: read # attachment-test-report
+      checks: write # attachment-test-report (seul job appelé qui l'utilise)
+    uses: ./.github/workflows/attachment-service.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  attachment-security:
+    needs: changes
+    if: needs.changes.outputs.attachment_security == 'true'
+    permissions:
+      contents: read
+      actions: read # upload-sarif
+      security-events: write # upload-sarif
+    uses: ./.github/workflows/attachment-security.yml
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  attachment-compat:
+    needs: changes
+    if: needs.changes.outputs.attachment_compat == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/attachment-compat.yml
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -192,7 +238,7 @@ jobs:
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, frontend]
+    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, frontend]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

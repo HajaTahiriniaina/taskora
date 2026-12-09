@@ -1,0 +1,2019 @@
+{
+ "comment": "Entrées de l'oracle PHP de T0 (attachment-migration.md §12.3). Chaînes non UTF-8 : {\"b64\": …}.",
+ "hex": "0123456789abcdef0123456789abcdef",
+ "U": [
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpg",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.gif",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.webp",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpeg",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.PNG",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png.exe",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png/x",
+  "/uploads/0000/00/0123456789abcdef0123456789abcdef.png",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+  "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "https://taskora.exemple.test/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "HTTPS://TASKORA.EXEMPLE.TEST/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "https://hote.exemple.test:8443/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "http://[::1]/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "//hote.exemple.test/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "javascript:/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "javascript:alert(1)",
+  "mailto:/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf?download=1",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf#x",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf?download=1#x",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf;jsessionid=1",
+  "/uploads/../uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/../x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/..%2fx.pdf",
+  "/uploads/%2e%2e/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/%2e%2e",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/..",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/a..b",
+  "/uploads/2026/11/abc/x",
+  "/uploads/0123456789abcdef0123456789abcdef/.htaccess",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/.htaccess",
+  "/uploads/2026/11/0123456789ABCDEF0123456789ABCDEF/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcde/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef0/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/.x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/-x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/_x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%00.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\u0000.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\u0000",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%00",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/éx.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/xé.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x東.pdf",
+  "/uploads/٢٠٢٦/١١/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/２０２６/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\n",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\r\n",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png\n",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0A",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0D%0A",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf ",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\t",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\u000b",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf ",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\ty.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\u0001.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "  /uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/",
+  "/uploads",
+  "",
+  "/uploads//2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/UPLOADS/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/x/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/02026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/1/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/111/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf/",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%20y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x+y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\\y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/%78.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef%2Fx.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%2Fy.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/name.with.many.dots.tar.gz"
+ ],
+ "routes": [
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpg",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.gif",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.webp",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpeg",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.PNG",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png.exe",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png/x",
+  "/uploads/0000/00/0123456789abcdef0123456789abcdef.png",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf;jsessionid=1",
+  "/uploads/../uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/../x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/..%2fx.pdf",
+  "/uploads/%2e%2e/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/%2e%2e",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/..",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/a..b",
+  "/uploads/2026/11/abc/x",
+  "/uploads/0123456789abcdef0123456789abcdef/.htaccess",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/.htaccess",
+  "/uploads/2026/11/0123456789ABCDEF0123456789ABCDEF/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcde/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef0/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/.x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/-x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/_x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%00.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%00",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/%C3%A9x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%C3%A9.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%E6%9D%B1.pdf",
+  "/uploads/%D9%A2%D9%A0%D9%A2%D9%A6/%D9%A1%D9%A1/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/%EF%BC%92%EF%BC%90%EF%BC%92%EF%BC%96/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0A",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0D%0A",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef.png%0A",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%20",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%09",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0B",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%E2%80%A8",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%09y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%01.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%7F.pdf",
+  "/uploads/",
+  "/uploads",
+  "/uploads//2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/UPLOADS/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/x/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/02026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/1/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/111/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf/",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%20y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x+y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\\y.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/%78.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef%2Fx.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%2Fy.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/name.with.many.dots.tar.gz",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0a",
+  "/uploads/2026%2F11/0123456789abcdef0123456789abcdef/x.pdf",
+  "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%252e.pdf",
+  "/uploads/%2e%2e/%2e%2e/etc/passwd"
+ ],
+ "N": [
+  "Rapport final.pdf",
+  "photo.png",
+  "image.jpeg.exe",
+  "logo.svg",
+  ".htaccess",
+  "...",
+  "",
+  "0",
+  "0.pdf",
+  "archive.0",
+  "x.0",
+  "0.0",
+  "00",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+  "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+  "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+  "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+  "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+  "x.abcdefghij",
+  "x.abcdefghijk",
+  "x.abcdefghijklmno",
+  "P.D.F",
+  "rapport.P.D.F",
+  "fichier.PDF",
+  "nom avec / barre.txt",
+  "a\\b.txt",
+  "nul\u0000milieu.pdf",
+  "報告書.pdf",
+  "отчёт.docx",
+  "-_.debut.txt",
+  "-.pdf",
+  "_.pdf",
+  "Échéancier été.pdf",
+  "Échéancier été.xlsx",
+  "rapport \"final\".pdf",
+  "a;b.txt",
+  "100%.pdf",
+  "R&D.pdf",
+  "emoji 🙂.png",
+  "tab\tname.txt",
+  "  espaces  .pdf",
+  "nom.",
+  ".cache",
+  "archive.tar.gz",
+  "x.tar.GZ",
+  "Rapport",
+  "rapport.DOCX",
+  {
+   "b64": "wygucGRm"
+  },
+  "ﬁchier.pdf",
+  "Straße.pdf",
+  "Œuvre.odt",
+  "Ærøskøbing.txt",
+  "x.ext-tiret",
+  "x.é",
+  "a..b.pdf",
+  "x.pdf ",
+  "x .pdf",
+  " ",
+  "\n",
+  "Москва.pdf",
+  "שלום.pdf",
+  "東京.png",
+  "R&D @ maison.pdf",
+  "Ǆ.txt",
+  "x́.txt",
+  "video.MP4",
+  "page.html",
+  "script.js",
+  "日本語のファイル名"
+ ],
+ "K": [
+  "2026/11/0123456789abcdef0123456789abcdef/x.png",
+  "2026/11/0123456789abcdef0123456789abcdef/x.jpg",
+  "2026/11/0123456789abcdef0123456789abcdef/x.gif",
+  "2026/11/0123456789abcdef0123456789abcdef/x.webp",
+  "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+  "2026/11/0123456789abcdef0123456789abcdef/media.mp4",
+  "2026/11/0123456789abcdef0123456789abcdef/media.m4v",
+  "2026/11/0123456789abcdef0123456789abcdef/media.mov",
+  "2026/11/0123456789abcdef0123456789abcdef/media.webm",
+  "2026/11/0123456789abcdef0123456789abcdef/media.ogv",
+  "2026/11/0123456789abcdef0123456789abcdef/media.mp3",
+  "2026/11/0123456789abcdef0123456789abcdef/media.m4a",
+  "2026/11/0123456789abcdef0123456789abcdef/media.aac",
+  "2026/11/0123456789abcdef0123456789abcdef/media.wav",
+  "2026/11/0123456789abcdef0123456789abcdef/media.oga",
+  "2026/11/0123456789abcdef0123456789abcdef/media.ogg",
+  "2026/11/0123456789abcdef0123456789abcdef/media.opus",
+  "2026/11/0123456789abcdef0123456789abcdef/media.flac",
+  "2026/11/0123456789abcdef0123456789abcdef/media.weba",
+  "2026/11/0123456789abcdef0123456789abcdef/x.svg",
+  "2026/11/0123456789abcdef0123456789abcdef/x.html",
+  "2026/11/0123456789abcdef0123456789abcdef/x.htm",
+  "2026/11/0123456789abcdef0123456789abcdef/x.js",
+  "2026/11/0123456789abcdef0123456789abcdef/x.bin",
+  "2026/11/0123456789abcdef0123456789abcdef/x.xlsx",
+  "2026/11/0123456789abcdef0123456789abcdef/x.docx",
+  "2026/11/0123456789abcdef0123456789abcdef/x.exe",
+  "2026/11/0123456789abcdef0123456789abcdef/sans-extension",
+  "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+  "2026/11/0123456789abcdef0123456789abcdef/x.Pdf",
+  "2026/11/0123456789abcdef0123456789abcdef/x.MP4",
+  "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+  "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+  "2026/11/0123456789abcdef0123456789abcdef.png",
+  "2026/11/0123456789abcdef0123456789abcdef.jpg",
+  "0000/00/0123456789abcdef0123456789abcdef.png",
+  "2026/11/0123456789abcdef0123456789abcdef/archive.tar.gz",
+  "2026/11/0123456789abcdef0123456789abcdef/x.pdf.exe",
+  "2026/11/0123456789abcdef0123456789abcdef/x.",
+  "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+  "2026/11/0123456789abcdef0123456789abcdef/x.jpeg",
+  "2026/11/0123456789abcdef0123456789abcdef/x.webp.svg"
+ ],
+ "couples": [
+  [
+   "Rapport final.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "photo.png",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "image.jpeg.exe",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "logo.svg",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   ".htaccess",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "0.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "0.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "00",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.abcdefghij",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.abcdefghijk",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.abcdefghijklmno",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "P.D.F",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "rapport.P.D.F",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "fichier.PDF",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "nom avec / barre.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "a\\b.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "nul\u0000milieu.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "報告書.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "отчёт.docx",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "-_.debut.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "-.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "_.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Échéancier été.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Échéancier été.xlsx",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "rapport \"final\".pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "a;b.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "100%.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "R&D.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "emoji 🙂.png",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "tab\tname.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "  espaces  .pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "archive.tar.gz",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.tar.GZ",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "rapport.DOCX",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   {
+    "b64": "wygucGRm"
+   },
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "ﬁchier.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Straße.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Œuvre.odt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Ærøskøbing.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.ext-tiret",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.é",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "a..b.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x.pdf ",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x .pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   " ",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "\n",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Москва.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "שלום.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "東京.png",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "R&D @ maison.pdf",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Ǆ.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "x́.txt",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "video.MP4",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "page.html",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "script.js",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "日本語のファイル名",
+   "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "Rapport",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "nom.",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "0",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "x.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "...",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   ".cache",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef.png"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/sans-extension"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/thumb.webp"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.PNG"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x.docx"
+  ],
+  [
+   "archive.0",
+   "2026/11/0123456789abcdef0123456789abcdef/x."
+  ]
+ ],
+ "officeCouples": [
+  [
+   "document.doc",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.DOC",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.doc"
+  ],
+  [
+   "document.docx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.DOCX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.docx"
+  ],
+  [
+   "document.docm",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.DOCM",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.docm"
+  ],
+  [
+   "document.dot",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.DOT",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.dot"
+  ],
+  [
+   "document.dotx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.DOTX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.dotx"
+  ],
+  [
+   "document.odt",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.ODT",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.odt"
+  ],
+  [
+   "document.ott",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.OTT",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.ott"
+  ],
+  [
+   "document.rtf",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.RTF",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.rtf"
+  ],
+  [
+   "document.wpd",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.WPD",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.wpd"
+  ],
+  [
+   "document.pages",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PAGES",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.pages"
+  ],
+  [
+   "document.ppt",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PPT",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.ppt"
+  ],
+  [
+   "document.pptx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PPTX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.pptx"
+  ],
+  [
+   "document.pptm",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PPTM",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.pptm"
+  ],
+  [
+   "document.pps",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PPS",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.pps"
+  ],
+  [
+   "document.ppsx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.PPSX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.ppsx"
+  ],
+  [
+   "document.pot",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.POT",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.pot"
+  ],
+  [
+   "document.potx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.POTX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.potx"
+  ],
+  [
+   "document.odp",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.ODP",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.odp"
+  ],
+  [
+   "document.otp",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.OTP",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.otp"
+  ],
+  [
+   "document.key",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.KEY",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.key"
+  ],
+  [
+   "document.xls",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.XLS",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.xls"
+  ],
+  [
+   "document.xlsx",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.XLSX",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.xlsx"
+  ],
+  [
+   "document.xlsm",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.XLSM",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.xlsm"
+  ],
+  [
+   "document.xlsb",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.XLSB",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.xlsb"
+  ],
+  [
+   "document.ods",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.ODS",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.ods"
+  ],
+  [
+   "document.ots",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.OTS",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.ots"
+  ],
+  [
+   "document.numbers",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "document.NUMBERS",
+   "2026/11/0123456789abcdef0123456789abcdef/document.bin"
+  ],
+  [
+   "",
+   "2026/11/0123456789abcdef0123456789abcdef/document.numbers"
+  ]
+ ],
+ "R": [
+  [
+   "rapport.pdf",
+   "{\"name\":\"Rapport final\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"final.docx\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"  espace  \"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"nom.\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\".cache\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"x.0\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"0\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"   \"}"
+  ],
+  [
+   "rapport.pdf",
+   "{}"
+  ],
+  [
+   "rapport.pdf",
+   ""
+  ],
+  [
+   "rapport.pdf",
+   "[]"
+  ],
+  [
+   "rapport.pdf",
+   "[\"a\"]"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":null}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":12}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":true}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":false}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":[\"a\"]}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":{\"a\":1}}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":1.0}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":1.5}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":-0.0}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"a/b\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"a\\\\b\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"Rapport\\n\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"nouveau.PDF\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"\\u0000x\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"0.0\"}"
+  ],
+  [
+   "rapport.pdf",
+   "{\"name\":\"\\t nom \\t\"}"
+  ],
+  [
+   ".htaccess",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   ".htaccess",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   ".htaccess",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "Rapport",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "Rapport",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "Rapport",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "archive.tar.gz",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "archive.tar.gz",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "archive.tar.gz",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "x.0",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "x.0",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "x.0",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "nom.",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "nom.",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "nom.",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "0",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "0",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "0",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ],
+  [
+   "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+   "{\"name\":\"Nouveau\"}"
+  ],
+  [
+   "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+   "{\"name\":\"Nouveau.txt\"}"
+  ],
+  [
+   "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.docx",
+   "{\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}"
+  ]
+ ],
+ "D": [
+  {
+   "name": "archive.tar.gz",
+   "storageKey": "2026/11/000000000000000000000000000000d0/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e0/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f0/apercu.pdf"
+  },
+  {
+   "name": "archive.tar.gz",
+   "storageKey": "2026/11/000000000000000000000000000001d0/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  },
+  {
+   "name": ".htaccess",
+   "storageKey": "2026/11/000000000000000000000000000000d1/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e1/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f1/apercu.pdf"
+  },
+  {
+   "name": ".htaccess",
+   "storageKey": "2026/11/000000000000000000000000000001d1/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  },
+  {
+   "name": "Rapport",
+   "storageKey": "2026/11/000000000000000000000000000000d2/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e2/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f2/apercu.pdf"
+  },
+  {
+   "name": "Rapport",
+   "storageKey": "2026/11/000000000000000000000000000001d2/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  },
+  {
+   "name": "Échéancier été.xlsx",
+   "storageKey": "2026/11/000000000000000000000000000000d3/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e3/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f3/apercu.pdf"
+  },
+  {
+   "name": "Échéancier été.xlsx",
+   "storageKey": "2026/11/000000000000000000000000000001d3/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  },
+  {
+   "name": "0",
+   "storageKey": "2026/11/000000000000000000000000000000d4/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e4/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f4/apercu.pdf"
+  },
+  {
+   "name": "0",
+   "storageKey": "2026/11/000000000000000000000000000001d4/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  },
+  {
+   "name": "x.0",
+   "storageKey": "2026/11/000000000000000000000000000000d5/original.bin",
+   "thumbKey": "2026/11/000000000000000000000000000000e5/thumb.webp",
+   "previewKey": "2026/11/000000000000000000000000000000f5/apercu.pdf"
+  },
+  {
+   "name": "x.0",
+   "storageKey": "2026/11/000000000000000000000000000001d5/original.bin",
+   "thumbKey": null,
+   "previewKey": null
+  }
+ ],
+ "unknownKeys": [
+  "2026/11/0123456789abcdef0123456789abcdef/inconnu.pdf",
+  "2026/11/0123456789abcdef0123456789abcdef.png",
+  "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf"
+ ],
+ "P": [
+  {
+   "id": 1,
+   "name": "photo.png",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.png",
+   "mimeType": "image/png",
+   "size": 1234,
+   "thumbKey": "2026/11/00000000000000000000000000000001/thumb.webp",
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-07-01 12:00:00"
+  },
+  {
+   "id": 2,
+   "name": "photo.jpg",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.jpg",
+   "mimeType": "image/jpeg",
+   "size": 0,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-12-31 23:59:59"
+  },
+  {
+   "id": 3,
+   "name": "Rapport final.pdf",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+   "mimeType": "application/pdf",
+   "size": 2147483647,
+   "thumbKey": null,
+   "previewKey": "2026/11/00000000000000000000000000000003/apercu.pdf",
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-03-29 02:30:00"
+  },
+  {
+   "id": 4,
+   "name": "photo.png",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/photo.bin",
+   "mimeType": "text/html",
+   "size": 10,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-10-25 02:30:00"
+  },
+  {
+   "id": 5,
+   "name": "capture.png",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/capture.png",
+   "mimeType": "image/png",
+   "size": 99,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": 42,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-10-25 01:30:00"
+  },
+  {
+   "id": 6,
+   "name": "orphelin.txt",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/orphelin.txt",
+   "mimeType": "text/plain",
+   "size": 5,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": null,
+   "createdAt": "2026-10-25 03:30:00"
+  },
+  {
+   "id": 7,
+   "name": "rapport.DOCX",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/rapport.docx",
+   "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "size": 4096,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-01-01 00:00:00"
+  },
+  {
+   "id": 8,
+   "name": "Rapport",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Rapport.pdf",
+   "mimeType": "application/pdf",
+   "size": 1,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-03-29 01:59:59"
+  },
+  {
+   "id": 9,
+   "name": "ancienne.png",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef.png",
+   "mimeType": "image/png",
+   "size": 77,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-03-29 03:00:00"
+  },
+  {
+   "id": 10,
+   "name": "Échéancier été <&> \"q\" /  .xlsx",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/Echeancier-ete.xlsx",
+   "mimeType": "application/octet-stream",
+   "size": 3,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": 43,
+   "uploader": {
+    "id": 8,
+    "name": "Bruno '<script>'",
+    "email": "bruno@exemple.test",
+    "avatarColor": "#94a3b8"
+   },
+   "createdAt": "2026-11-30 08:00:00"
+  },
+  {
+   "id": 11,
+   "name": "x.0",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/x.PNG",
+   "mimeType": "image/png",
+   "size": 12,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": {
+    "id": 7,
+    "name": "Alice Été / \"<b>&\"",
+    "email": "alice+tést@exemple.test",
+    "avatarColor": "#6366f1"
+   },
+   "createdAt": "2026-06-15 10:20:30"
+  },
+  {
+   "id": 12,
+   "name": "",
+   "storageKey": "2026/11/0123456789abcdef0123456789abcdef/fichier",
+   "mimeType": "application/octet-stream",
+   "size": 0,
+   "thumbKey": null,
+   "previewKey": null,
+   "commentId": null,
+   "uploader": null,
+   "createdAt": "2026-02-28 23:00:00"
+  }
+ ],
+ "store": [
+  [
+   "pdf-minimal.pdf",
+   "Rapport final.pdf"
+  ],
+  [
+   "page.html",
+   "photo.png"
+  ],
+  [
+   "jpeg-sans-exif.jpg",
+   "image.jpeg.exe"
+  ],
+  [
+   "image.svg",
+   "logo.svg"
+  ],
+  [
+   "texte-utf8.txt",
+   ".htaccess"
+  ],
+  [
+   "texte-utf8.txt",
+   "..."
+  ],
+  [
+   "texte-utf8.txt",
+   ""
+  ],
+  [
+   "pdf-minimal.pdf",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.abcdefghijklmno"
+  ],
+  [
+   "pdf-minimal.pdf",
+   "P.D.F"
+  ],
+  [
+   "pdf-minimal.pdf",
+   "rapport.P.D.F"
+  ],
+  [
+   "texte-utf8.txt",
+   "nom avec / barre.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "a\\b.txt"
+  ],
+  [
+   "pdf-minimal.pdf",
+   "nul\u0000milieu.pdf"
+  ],
+  [
+   "pdf-minimal.pdf",
+   "報告書.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "отчёт.docx"
+  ],
+  [
+   "texte-utf8.txt",
+   "-_.debut.txt"
+  ],
+  [
+   "png.png",
+   "photo.jpg"
+  ],
+  [
+   "png.png",
+   "image"
+  ],
+  [
+   "gif89a.gif",
+   "anim.webp"
+  ],
+  [
+   "pdf-minimal.pdf",
+   "doc.PDF"
+  ],
+  [
+   "texte-utf8.txt",
+   "doc.pdf"
+  ],
+  [
+   "png-tronque-dans-ihdr.png",
+   "casse.png"
+  ],
+  [
+   "png-tronque-apres-ihdr.png",
+   "tronque.png"
+  ],
+  [
+   "png-geant.png",
+   "geant.png"
+  ],
+  [
+   "jpeg-renomme.png",
+   "jpeg-renomme.png"
+  ],
+  [
+   "pdf-renomme.jpg",
+   "pdf-renomme.jpg"
+  ],
+  [
+   "html-renomme.pdf",
+   "html-renomme.pdf"
+  ],
+  [
+   "gif-renomme.webp",
+   "gif-renomme.webp"
+  ],
+  [
+   "vide.bin",
+   "vide.png"
+  ],
+  [
+   "vide.bin",
+   "vide.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "Rapport final.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "photo.png"
+  ],
+  [
+   "texte-utf8.txt",
+   "image.jpeg.exe"
+  ],
+  [
+   "texte-utf8.txt",
+   "logo.svg"
+  ],
+  [
+   "texte-utf8.txt",
+   ".htaccess"
+  ],
+  [
+   "texte-utf8.txt",
+   "..."
+  ],
+  [
+   "texte-utf8.txt",
+   ""
+  ],
+  [
+   "texte-utf8.txt",
+   "0"
+  ],
+  [
+   "texte-utf8.txt",
+   "0.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "archive.0"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.0"
+  ],
+  [
+   "texte-utf8.txt",
+   "0.0"
+  ],
+  [
+   "texte-utf8.txt",
+   "00"
+  ],
+  [
+   "texte-utf8.txt",
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.abcdefghij"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.abcdefghijk"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.abcdefghijklmno"
+  ],
+  [
+   "texte-utf8.txt",
+   "P.D.F"
+  ],
+  [
+   "texte-utf8.txt",
+   "rapport.P.D.F"
+  ],
+  [
+   "texte-utf8.txt",
+   "fichier.PDF"
+  ],
+  [
+   "texte-utf8.txt",
+   "nom avec / barre.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "a\\b.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "nul\u0000milieu.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "報告書.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "отчёт.docx"
+  ],
+  [
+   "texte-utf8.txt",
+   "-_.debut.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "-.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "_.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "Échéancier été.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "Échéancier été.xlsx"
+  ],
+  [
+   "texte-utf8.txt",
+   "rapport \"final\".pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "a;b.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "100%.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "R&D.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "emoji 🙂.png"
+  ],
+  [
+   "texte-utf8.txt",
+   "tab\tname.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "  espaces  .pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "nom."
+  ],
+  [
+   "texte-utf8.txt",
+   ".cache"
+  ],
+  [
+   "texte-utf8.txt",
+   "archive.tar.gz"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.tar.GZ"
+  ],
+  [
+   "texte-utf8.txt",
+   "Rapport"
+  ],
+  [
+   "texte-utf8.txt",
+   "rapport.DOCX"
+  ],
+  [
+   "texte-utf8.txt",
+   {
+    "b64": "wygucGRm"
+   }
+  ],
+  [
+   "texte-utf8.txt",
+   "ﬁchier.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "Straße.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "Œuvre.odt"
+  ],
+  [
+   "texte-utf8.txt",
+   "Ærøskøbing.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.ext-tiret"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.é"
+  ],
+  [
+   "texte-utf8.txt",
+   "a..b.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "x.pdf "
+  ],
+  [
+   "texte-utf8.txt",
+   "x .pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   " "
+  ],
+  [
+   "texte-utf8.txt",
+   "\n"
+  ],
+  [
+   "texte-utf8.txt",
+   "Москва.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "שלום.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "東京.png"
+  ],
+  [
+   "texte-utf8.txt",
+   "R&D @ maison.pdf"
+  ],
+  [
+   "texte-utf8.txt",
+   "Ǆ.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "x́.txt"
+  ],
+  [
+   "texte-utf8.txt",
+   "video.MP4"
+  ],
+  [
+   "texte-utf8.txt",
+   "page.html"
+  ],
+  [
+   "texte-utf8.txt",
+   "script.js"
+  ],
+  [
+   "texte-utf8.txt",
+   "日本語のファイル名"
+  ]
+ ],
+ "slugExtra": [
+  "R&D @ maison",
+  "Ærøskøbing",
+  "Straße",
+  "Œuvre",
+  "Ǆ",
+  "ﬁchier",
+  "Москва",
+  "東京",
+  "שלום",
+  "🙂 smile",
+  "x́",
+  "Café crème brûlée",
+  "naïve ça",
+  "åäö ÅÄÖ",
+  "Łódź",
+  "ĐðÞþ",
+  "½ ¼",
+  "™ © ®",
+  "--a--b--",
+  "  a  b  ",
+  "Αθήνα",
+  "مرحبا",
+  "한국어"
+ ]
+}

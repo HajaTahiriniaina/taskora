@@ -15,7 +15,7 @@ Branche : feat/attachment-t0 depuis main, aucun push sans accord de l'utilisateu
 4. Manuel        — §5 : service compose, compte MariaDB, routage par défaut, jobs CI ; dès l'étape 1
 5. BackAli       — recette (§9), puis Paul — validation
 ```
-Auteur : Paul, 08/12/2026. **Statut : prêt à démarrer (D-ATT-1, 2, 3, 5 et 9 décidées le 08/12/2026, voir decisions.md)** ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Modèle : [ordre de travail T0–T1 de board](phase-3-board-workorder-t0-t1.md) et [T3](phase-3-board-workorder-t3.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés pour le détail.
+Auteur : Paul, 08/12/2026. **Statut (09/12/2026) : circuit de développement terminé, P1-T0 validée par Paul** (revue `docs/reviews/2026-12-08-attachment-t0.md` boucle 3 ACCEPTÉE, recette `docs/reviews/2026-12-09-attachment-t0-recette.md`, matrice `traceability.md` à jour) ; P2-T0 (CI sur la PR) et P3-T0 attendent l'accord de l'utilisateur. Statut initial : prêt à démarrer (D-ATT-1, 2, 3, 5 et 9 décidées le 08/12/2026, voir decisions.md)** ([attachment-migration.md §11](../architecture/attachment-migration.md#11-décisions-à-soumettre-à-lutilisateur)). Modèle : [ordre de travail T0–T1 de board](phase-3-board-workorder-t0-t1.md) et [T3](phase-3-board-workorder-t3.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés pour le détail.
 
 ## 1. Prérequis et portes
 
@@ -46,7 +46,7 @@ Aucune mesure sur la base de travail n'est nécessaire en T0 ; les mesures M1–
 
 ### 1.2 Interdits
 - Ne jamais lire, afficher ni commiter `.env` ou `backend/.env`. Aucun secret réel dans le dépôt, les tests, les journaux ou les rapports ; les clés AWS ne sont citées que par leur nom de variable.
-- **Ne jamais interroger ni modifier la base `taskora`**, ni le bucket ou le volume `uploads` réels, ni les conteneurs des piles `taskora` et `taskora-e2e`, hors P3-T0 avec accord. Tests : Testcontainers (MariaDB, LocalStack ou MinIO), ou une pile jetable au nom distinct (`-p taskora-att-t0-<usage>`), données synthétiques `@exemple.test`, supprimée à la fin.
+- **Ne jamais interroger ni modifier la base `taskora`**, ni le bucket ou le volume `uploads` réels, ni les conteneurs des piles `taskora` et `taskora-e2e`, hors P3-T0 avec accord. Tests : Testcontainers (MariaDB, émulateur S3 adobe/s3mock, A-ATT-9), ou une pile jetable au nom distinct (`-p taskora-att-t0-<usage>`), données synthétiques `@exemple.test`, supprimée à la fin.
 - Oracle PHP : conteneur jetable depuis l'image `api` existante, `--network none`, sans variable d'environnement ni base (méthode de board-migration.md §1.1 point 2).
 - attachment-service n'exécute **aucun DDL** sur `taskora` (R1 de board). Aucune migration Doctrine, aucun `doctrine:migrations:diff`.
 - Aucun appel réseau dans une transaction (B-ADR-4 point 5). En T0, aucune route métier n'est implémentée au-delà des fonctions pures et des adaptateurs.
@@ -63,7 +63,7 @@ Aucune mesure sur la base de travail n'est nécessaire en T0 ; les mesures M1–
 2. **Contrats** : `attachment-service.yaml` (8 routes publiques, `x-tranches` T1–T3, `x-compat` pour les comportements reproduits, `x-divergence` pour ceux décidés par D-ATT-6 à 8) et `attachment-service.internal.yaml` (référence à symfony.internal.yaml pour inspect, release, thumbnail : **même contrat**, seuls l'appelé et le secret changent selon D-ATT-5). Publiés avant les tests de T1 ; en T0, seules les opérations sont listées (garde de couverture du contrat).
 3. **Droits MariaDB exacts** (attachment-migration.md §4.2, ajustés aux décisions) transmis à Manuel.
 4. **Oracle PHP** : script lancé dans le conteneur jetable, qui produit en JSON, pour des entrées synthétiques : `Uploads::keyFromUrl`, `Uploads::delivery`, `Uploads::asciiFallback`, la clé et le nom produits par `storeLocal` **sans stockage** (partie déterministe : nom, extension, `image`, `mime`, en remplaçant l'aléa et la date par des valeurs fixes), `finfo` sur le corpus, `HeaderUtils::makeDisposition`, `Attachment::getExtension`, `isImage`, `DocumentPreview::supports`, la règle de renommage (AF11), `AttachmentRepository::downloadName` (mapping pur), `Presenter::attachment` sur des lignes synthétiques. BackAli fixe la liste ; BackTesteur écrit le script.
-5. **Demandes CI** (`docs/ci/requests/backend.md`) : 4 jobs sur le modèle de board (`attachment-service` : unitaires et IT avec Testcontainers MariaDB + LocalStack ou MinIO ; `attachment-security` ; `attachment-quality` ; `attachment-compat` : oracle et routage).
+5. **Demandes CI** (`docs/ci/requests/backend.md`) : 4 jobs sur le modèle de board (`attachment-service` : unitaires et IT avec Testcontainers MariaDB + émulateur S3 adobe/s3mock (A-ATT-9) ; `attachment-security` ; `attachment-quality` ; `attachment-compat` : oracle et routage).
 6. Vérifier la liste des faits AF1–AF30 ; toute correction est signalée à Paul (pas de modification silencieuse du cadrage).
 
 ## 3. Scénarios de T0 et tests (BackTesteur)
@@ -73,7 +73,7 @@ Les scénarios fonctionnels SC-ATTACH-001 à 017 ne sont **pas** couverts en T0 
 ### SC-ATTACH-018 — Aucune route basculée au démarrage (critique)
 Étant donné la pile jetable avec attachment-service démarré et `ATTACHMENT_ROUTING_MARKER=on`
 Quand on appelle chacune des 8 routes publiques (AF6), `HEAD /uploads/<clé>`, et les trois internes par l'écoute 8088
-Alors toutes sont servies par Symfony (aucun en-tête `X-Taskora-Backend: attachment`) ; `taskora-upstream show` affiche `ATTACHMENT_T1_UPSTREAM` … `ATTACHMENT_T4_UPSTREAM` = `api:80` ; les routes de board (T1–T5) et d'identity gardent leur amont
+Alors aucune réponse ne porte l'en-tête `X-Taskora-Backend: attachment` : les routes publiques et `/uploads/` sont servies par Symfony ; les trois internes reçoivent en T0 le 404 de nginx, car leurs emplacements sur l'écoute 8088 sont reportés à T4 d'attachment (A-ATT-12, commit `b133a21` ; `NginxClaimListenerStaticTest#onlyClaimIsRelayed` de board exige le seul claim sur 8088, board appelle encore Symfony par `SYMFONY_INTERNAL_URL`) (reformulé par Paul le 09/12/2026, comportement inchangé pour l'exploitation) ; `taskora-upstream show` affiche `ATTACHMENT_T1_UPSTREAM` … `ATTACHMENT_T4_UPSTREAM` = `api:80` ; les routes de board (T1–T5) et d'identity gardent leur amont
 Limites : identifiant non numérique (`/api/attachments/abc/content`), chemin avec `%2F`, `/uploads/` vide ; valeur hors liste fermée (`attachment:9999`) refusée par `taskora-upstream` sans rechargement
 Validation : compatibilité (`AttachmentRoutingCompatTest#t0AllOnSymfony`, `#boardAndIdentityUnchanged`) [back, exécuté par Manuel] — Acceptation : 100 % des requêtes sur l'amont attendu
 
@@ -109,7 +109,7 @@ Alors pour **chaque** fichier, l'extension finale et le drapeau `image` sont ide
 Validation : unitaire paramétré (`ContentSniffingOracleTest`) [back] — Acceptation : 0 écart d'extension ou d'`image` ; liste d'écarts de type relue par Paul
 
 ### SC-ATTACH-024 — Adaptateurs de stockage S3 et local (critique)
-Étant donné LocalStack (ou MinIO) en Testcontainers avec un préfixe `pref/` (et `/pref/` en configuration), et un dossier local temporaire
+Étant donné l’émulateur S3 adobe/s3mock (A-ATT-9) en Testcontainers avec un préfixe `pref/` (et `/pref/` en configuration), et un dossier local temporaire
 Quand on exerce `put`, `exists`, `info`, `download`, `openStream`, `delete`, `deleteMany` (0, 1, 1 001 clés, clés absentes), `deliveryFor`
 Alors S3 : objet écrit avec `ContentType`, `CacheControl: public, max-age=31536000, immutable`, `ServerSideEncryption: AES256` ; `info` absent → vide, autre erreur (droits refusés, délai) → exception, **jamais** « absent » ; `deleteMany` par lots de 1 000, objets absents ignorés, erreur partielle → exception ; diffusion : 302 vers une URL présignée de 60 min portant `response-content-disposition` et `response-content-type`, `Cache-Control: private, max-age=600` ; avec URL publique et contenu affichable : 301 `public, max-age=86400` ; adressage par chemin si un point d'accès est configuré. Local : chemins `<racine>/<clé>`, dossiers créés, absent → introuvable, diffusion 200 avec `Range` (206), `private, max-age=2592000`
 Limites : objet de 100 Mo lu en flux (mémoire du test bornée) ; clé hors motif jamais transmise au stockage (garde du port)

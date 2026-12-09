@@ -1,0 +1,715 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:489b2ad2303435d82687aa151be1725626923e819e34324408c721ba77083299",
+        "php": "8.4.28",
+        "fileinfo": "8.4.28",
+        "libmagic": "545",
+        "gd": "2.0.35",
+        "icu": "78.1",
+        "packages": {
+            "doctrine/dbal": "4.6.0",
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/routing": "v8.1.12",
+            "symfony/string": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "oracleSha256": "f3868fe0fec013a153a9d960b1dfd136c79a0d5fc229216feb39b432b0e82c97",
+        "casesSha256": "ae6af337970cc07df682b9afb922967c1b04a09336db240ace998f024ebb1c30",
+        "routes": {
+            "app_upload_upload": {
+                "path": "/api/uploads",
+                "methods": [
+                    "POST"
+                ],
+                "requirements": [],
+                "regex": "{^/api/uploads$}sD"
+            },
+            "app_upload_show": {
+                "path": "/uploads/{key}",
+                "methods": [
+                    "GET",
+                    "HEAD"
+                ],
+                "requirements": {
+                    "key": "\\d{4}/\\d{2}/[a-f0-9]{32}(?:\\.(?:png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119})"
+                },
+                "regex": "{^/uploads/(?P<key>\\d{4}/\\d{2}/[a-f0-9]{32}(?:\\.(?:png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119}))$}sD"
+            },
+            "app_upload_notfound": {
+                "path": "/uploads/{any}",
+                "methods": [],
+                "requirements": {
+                    "any": ".*"
+                },
+                "regex": "{^/uploads/(?P<any>.*)$}sD"
+            }
+        },
+        "showRoute": "app_upload_show",
+        "function": "O2 CompiledUrlMatcher (routes d'UploadController, GET)"
+    },
+    "results": [
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/Rapport-final.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.png",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef.png",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpg",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef.jpg",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.gif",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef.gif",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.webp",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef.webp",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.jpeg",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef.jpeg"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.PNG",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef.PNG"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.png.exe",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef.png.exe"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.png/x",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef.png/x"
+            }
+        },
+        {
+            "input": "/uploads/0000/00/0123456789abcdef0123456789abcdef.png",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "0000/00/0123456789abcdef0123456789abcdef.png",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/thumb.webp",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/apercu.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf;jsessionid=1",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf;jsessionid=1"
+            }
+        },
+        {
+            "input": "/uploads/../uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "../uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/../x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/../x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/..%2fx.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/../x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/%2e%2e/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "../2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/%2e%2e",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/.."
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/..",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/.."
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/a..b",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/a..b",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/abc/x",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/abc/x"
+            }
+        },
+        {
+            "input": "/uploads/0123456789abcdef0123456789abcdef/.htaccess",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "0123456789abcdef0123456789abcdef/.htaccess"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/.htaccess",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/.htaccess"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789ABCDEF0123456789ABCDEF/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789ABCDEF0123456789ABCDEF/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcde/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcde/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef0/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef0/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/.x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/.x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/-x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/-x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/_x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/_x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%00.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x\u0000.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%00",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\u0000"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/%C3%A9x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/éx.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%C3%A9.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/xé.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%E6%9D%B1.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x東.pdf"
+            }
+        },
+        {
+            "input": "/uploads/%D9%A2%D9%A0%D9%A2%D9%A6/%D9%A1%D9%A1/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "٢٠٢٦/١١/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/%EF%BC%92%EF%BC%90%EF%BC%92%EF%BC%96/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "２０２６/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0A",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\n"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0D%0A",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\r\n"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef.png%0A",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef.png\n"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%20",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf "
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%09",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\t"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0B",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\u000b"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%E2%80%A8",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\u2028"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%09y.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x\ty.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%01.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x\u0001.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%7F.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": ""
+            }
+        },
+        {
+            "input": "/uploads",
+            "show": false,
+            "exception": "Symfony\\Component\\Routing\\Exception\\ResourceNotFoundException",
+            "message": "No routes found for \"/uploads\"."
+        },
+        {
+            "input": "/uploads//2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "/2026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/UPLOADS/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "exception": "Symfony\\Component\\Routing\\Exception\\ResourceNotFoundException",
+            "message": "No routes found for \"/UPLOADS/2026/11/0123456789abcdef0123456789abcdef/x.pdf\"."
+        },
+        {
+            "input": "/x/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "exception": "Symfony\\Component\\Routing\\Exception\\ResourceNotFoundException",
+            "message": "No routes found for \"/x/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf\"."
+        },
+        {
+            "input": "/uploads/026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/02026/11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "02026/11/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/1/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/1/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/111/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/111/0123456789abcdef0123456789abcdef/x.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf/",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf/"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%20y.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x y.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x+y.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x+y.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x\\y.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x\\y.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/%78.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef%2Fx.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%2Fy.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x/y.pdf"
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/name.with.many.dots.tar.gz",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/name.with.many.dots.tar.gz",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x.pdf%0a",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x.pdf\n"
+            }
+        },
+        {
+            "input": "/uploads/2026%2F11/0123456789abcdef0123456789abcdef/x.pdf",
+            "show": true,
+            "value": {
+                "route": "app_upload_show",
+                "key": "2026/11/0123456789abcdef0123456789abcdef/x.pdf",
+                "any": null
+            }
+        },
+        {
+            "input": "/uploads/2026/11/0123456789abcdef0123456789abcdef/x%252e.pdf",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "2026/11/0123456789abcdef0123456789abcdef/x%2e.pdf"
+            }
+        },
+        {
+            "input": "/uploads/%2e%2e/%2e%2e/etc/passwd",
+            "show": false,
+            "value": {
+                "route": "app_upload_notfound",
+                "key": null,
+                "any": "../../etc/passwd"
+            }
+        }
+    ]
+}

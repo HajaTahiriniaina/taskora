@@ -1,0 +1,14 @@
+# Pilote S3 d'attachment-service (AF23, SC-ATTACH-033) : seule sortie réseau du service, vers le stockage.
+#   docker compose -f docker-compose.yml -f docker-compose.attachment-s3.yml --profile attachment up -d
+# En exploitation, l'ajouter par COMPOSE_FILE dans le .env racine. Oubliée, la commande
+# « --attachment.storage-check » échoue (échec fermé), au lieu de passer en silence.
+# Limite : un réseau bridge non interne ouvre tout Internet (compose ne filtre pas par domaine) ; un
+# mandataire limité au point d'accès S3 est à décider après Q1. Avec un émulateur S3 sur « backend »
+# (CI, piles jetables : docker-compose.attachment-ci.yml), cette surcouche est inutile.
+services:
+  attachment:
+    networks: [backend, converter, storage_egress]
+
+networks:
+  # Réseau dédié, non interne, auquel SEUL attachment est attaché (aucun voisin, contrairement à « default »).
+  storage_egress:

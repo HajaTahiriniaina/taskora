@@ -49,7 +49,7 @@ Code actuel : `AttachmentController`, `UploadController`, `Uploads`, `DocumentPr
 Étant donné un membre et un fichier `Rapport final.pdf` de 2 Mo (vrai PDF)
 Quand il l'envoie en multipart
 Alors 201 ; `name` = `Rapport final.pdf`, `mime` = `application/pdf`, `ext` = `pdf`, `url` = `/uploads/AAAA/MM/<hex>/Rapport-final.pdf` ; activité `attachment` ; `attachmentCount` +1
-Validation : API, intégration (LocalStack) [back] ; e2e bouton « Pièce jointe » avec barre de progression [front] — Acceptation : objet présent dans le bucket, métadonnées exactes
+Validation : API, intégration (émulateur S3, A-ATT-9) [back] ; e2e bouton « Pièce jointe » avec barre de progression [front] — Acceptation : objet présent dans le bucket, métadonnées exactes
 
 ### SC-ATTACH-002 — Limite de 100 Mo (critique)
 Étant donné des fichiers de 100 Mo exactement, 100 Mo + 1 octet et 0 octet
@@ -82,7 +82,7 @@ Validation : unitaire, intégration [back] — Acceptation : dimensions et absen
 Quand on demande `GET /uploads/<clé d'un PDF>` puis `?download=1`
 Alors 302 vers une URL présignée (expiration 1 h) dont la réponse S3 porte `Content-Disposition: inline; filename=…` puis `attachment` ; `Content-Type: application/pdf`
 Limites : nom avec accents `Échéancier été.pdf` → `filename*=UTF-8''…` et repli ASCII ; `AWS_S3_PUBLIC_URL` défini → 301 pour un contenu affichable, présignée pour un téléchargement
-Validation : intégration (LocalStack), API [back] — Acceptation : en-têtes exacts
+Validation : intégration (émulateur S3, A-ATT-9), API [back] — Acceptation : en-têtes exacts
 
 ### SC-ATTACH-007 — Clé invalide (important)
 Étant donné n'importe qui
@@ -133,7 +133,7 @@ Alors 204 ; original, miniature et aperçu supprimés du stockage ; la carte n'a
 Quand on supprime la seconde
 Alors 204 ; l'original reste sur le stockage (le commentaire l'affiche toujours)
 Limites : panne de stockage → 204, fichiers orphelins tolérés
-Validation : intégration (LocalStack), API [back] — Acceptation : objets supprimés / conservés comme attendu
+Validation : intégration (émulateur S3, A-ATT-9), API [back] — Acceptation : objets supprimés / conservés comme attendu
 
 ### SC-ATTACH-014 — Glisser-déposer et progression (important)
 Étant donné la fiche carte ouverte
