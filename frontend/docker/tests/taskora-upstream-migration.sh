@@ -7,7 +7,14 @@
 #   (c) « set ATTACHMENT_T1_UPSTREAM=attachment:9999 » est refusé, sans rechargement ni écriture ;
 #   (d) « set ATTACHMENT_T1_UPSTREAM=board:8080 » est refusé (liste fermée par famille), de même
 #       que « set BOARD_T1_UPSTREAM=attachment:8080 » et une clé inconnue ;
-#   (e) « set ATTACHMENT_T1_UPSTREAM=attachment:8080 » est accepté puis annulé (la clé fonctionne).
+#   (e) « set ATTACHMENT_T1_UPSTREAM=attachment:8080 » est accepté puis annulé (la clé fonctionne) ;
+#   (f) (T5, D-T5-1 = b) un fichier à 11 clés (image antérieure à TRASH_PURGE_OWNER) est migré, la clé
+#       étant DÉDUITE de BOARD_T5_UPSTREAM (api, puis board), jamais de l'environnement ;
+#   (g) la route T5 seule, le propriétaire de la purge seul incohérent, et une valeur hors liste sont
+#       refusés, sans écriture ni rechargement ;
+#   (h) les deux clés ensemble sont acceptées (aller et retour) ; « none » est accepté dans les deux états ;
+#   (i) volume neuf avec TRASH_PURGE_OWNER=board et BOARD_T5_UPSTREAM=api:80 dans l'environnement :
+#       web ne démarre pas.
 # Usage : taskora-upstream-migration.sh <image web> [préfixe des ressources jetables]
 # Conteneurs et volumes jetables (préfixe), supprimés à la fin ; aucune pile compose, aucun réseau.
 # « api » est résolu vers 127.0.0.1 pour « nginx -t » (proxy_pass statique de /api/).
@@ -20,14 +27,14 @@ fail() {
   exit 1
 }
 cleanup() {
-  docker rm -f "$PREFIX-a" "$PREFIX-b" > /dev/null 2>&1 || true
-  docker volume rm -f "$PREFIX-va" "$PREFIX-vb" > /dev/null 2>&1 || true
+  docker rm -f "$PREFIX-a" "$PREFIX-b" "$PREFIX-f" "$PREFIX-i" > /dev/null 2>&1 || true
+  docker volume rm -f "$PREFIX-va" "$PREFIX-vb" "$PREFIX-vf" "$PREFIX-vg" "$PREFIX-vi" > /dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
 HEADER='# Géré par taskora-upstream (frontend/docker/taskora-upstream). Ne pas modifier à la main :
 # commuter par « docker compose exec web taskora-upstream set CLE=valeur ».'
-# Fichier exactement tel que l'écrivait l'image antérieure (7 clés). Les « $ » sont des variables
+# Fichier exactement tel que l'écrivait l'image antérieure (7 clés ; 11 clés avec « attachment »). Les « $ » sont des variables
 # nginx, littérales ici.
 # shellcheck disable=SC2016
 old_file() {
@@ -38,7 +45,13 @@ old_file() {
   printf 'map "" $upstream_board_t2 { default "api:80"; }\n'
   [ "${2:-}" = sans-t3 ] || printf 'map "" $upstream_board_t3 { default "api:80"; }\n'
   printf 'map "" $upstream_board_t4 { default "api:80"; }\n'
-  printf 'map "" $upstream_board_t5 { default "api:80"; }\n'
+  printf 'map "" $upstream_board_t5 { default "%s"; }\n' "${3:-api:80}"
+}
+# Fichier de l'image précédente (11 clés, sans TRASH_PURGE_OWNER) : $1 = amont de T5.
+# shellcheck disable=SC2016
+file_11_keys() {
+  old_file api:80 avec-t3 "$1"
+  for n in 1 2 3 4; do printf 'map "" $upstream_attachment_t%s { default "api:80"; }\n' "$n"; done
 }
 seed() { # volume, contenu sur l'entrée standard
   docker volume create "$1" > /dev/null
@@ -66,14 +79,14 @@ running "$PREFIX-a" || {
   fail "(a) web n'a pas démarré sur un fichier d'image antérieure"
 }
 shown="$(docker exec "$PREFIX-a" taskora-upstream show | tr '\n' ' ')"
-want="IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=off BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=api:80 BOARD_T3_UPSTREAM=api:80 BOARD_T4_UPSTREAM=api:80 BOARD_T5_UPSTREAM=api:80 ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80 "
+want="IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=off BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=api:80 BOARD_T3_UPSTREAM=api:80 BOARD_T4_UPSTREAM=api:80 BOARD_T5_UPSTREAM=api:80 ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80 TRASH_PURGE_OWNER=api "
 [ "$shown" = "$want" ] || fail "(a) amonts après migration « $shown », attendu « $want »"
 # Journaux lus d'abord (pas de « docker logs | grep -q » : SIGPIPE avec pipefail).
 logs="$(docker logs "$PREFIX-a" 2>&1)"
 grep -q "MIGRÉ" <<< "$logs" || fail "(a) WARN de migration absent des journaux"
 grep -q "ATTACHMENT_T1_UPSTREAM=attachment:8080 (environnement) IGNORÉ" <<< "$logs" \
   || fail "(a) la valeur d'environnement d'ATTACHMENT_T1_UPSTREAM n'est pas signalée comme ignorée"
-echo "(a) OK : fichier antérieur migré, BOARD_T1 conservé (board:8080), ATTACHMENT_T1..T4 = api:80 (environnement ignoré)."
+echo "(a) OK : fichier antérieur migré, BOARD_T1 conservé (board:8080), ATTACHMENT_T1..T4 = api:80, TRASH_PURGE_OWNER=api (environnement ignoré)."
 
 # Redémarrage : le fichier migré est accepté tel quel (pas de seconde migration).
 docker restart "$PREFIX-a" > /dev/null
@@ -109,6 +122,57 @@ grep -qx 'ATTACHMENT_T1_UPSTREAM=attachment:8080' <<< "$(docker exec "$PREFIX-a"
 docker exec "$PREFIX-a" taskora-upstream set ATTACHMENT_T1_UPSTREAM=api:80 > /dev/null || fail "(e) retour à api:80 refusé"
 echo "(e) OK : ATTACHMENT_T1_UPSTREAM commuté vers attachment:8080 puis rendu à api:80."
 
+# ---------------------------------------------------------------- (g), (h) interrupteur de la purge (T5)
+# « $PREFIX-a » porte BOARD_T5_UPSTREAM=api:80 et TRASH_PURGE_OWNER=api.
+shown_has() { grep -qx "$1" <<< "$(docker exec "$PREFIX-a" taskora-upstream show)"; }
+refused "(g)" BOARD_T5_UPSTREAM=board:8080
+refused "(g)" TRASH_PURGE_OWNER=board
+refused "(g)" TRASH_PURGE_OWNER=maybe
+refused "(g)" BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=api
+refused "(g)" BOARD_T5_UPSTREAM=api:80 TRASH_PURGE_OWNER=board
+logs="$(docker exec "$PREFIX-a" sh -c 'taskora-upstream set TRASH_PURGE_OWNER=board 2>&1 || true')"
+grep -q "commuter BOARD_T5_UPSTREAM et TRASH_PURGE_OWNER ensemble" <<< "$logs" || fail "(g) message de cohérence attendu absent"
+docker exec "$PREFIX-a" taskora-upstream set BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board > /dev/null \
+  || fail "(h) set des deux clés refusé"
+shown_has BOARD_T5_UPSTREAM=board:8080 || fail "(h) route T5 non appliquée"
+shown_has TRASH_PURGE_OWNER=board || fail "(h) purge non appliquée"
+refused "(g)" BOARD_T5_UPSTREAM=api:80
+refused "(g)" TRASH_PURGE_OWNER=api
+docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=none > /dev/null || fail "(h) none refusé avec T5 sur board"
+shown_has TRASH_PURGE_OWNER=none || fail "(h) none non appliqué (T5 sur board)"
+docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=board > /dev/null || fail "(h) retour à board refusé"
+docker exec "$PREFIX-a" taskora-upstream set BOARD_T5_UPSTREAM=api:80 TRASH_PURGE_OWNER=api > /dev/null \
+  || fail "(h) retour aux deux clés refusé"
+shown_has BOARD_T5_UPSTREAM=api:80 || fail "(h) retour de la route T5 non appliqué"
+shown_has TRASH_PURGE_OWNER=api || fail "(h) retour de la purge non appliqué"
+docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=none > /dev/null || fail "(h) none refusé avec T5 sur api"
+shown_has TRASH_PURGE_OWNER=none || fail "(h) none non appliqué (T5 sur api)"
+docker exec "$PREFIX-a" taskora-upstream set TRASH_PURGE_OWNER=api > /dev/null || fail "(h) retour à api refusé"
+shown_has TRASH_PURGE_OWNER=api || fail "(h) api non rétabli"
+echo "(g) OK : route T5 seule, purge seule et valeur hors liste refusées sans effet."
+echo "(h) OK : les deux clés commutées ensemble (aller et retour) ; none accepté dans les deux états."
+
+# ---------------------------------------------------------------- (f) migration depuis 11 clés
+migrated() { # suffixe, amont T5, valeur attendue de TRASH_PURGE_OWNER, variable d'environnement parasite
+  file_11_keys "$2" | seed "$PREFIX-v$1"
+  docker run -d --name "$PREFIX-$1" --network none --add-host api:127.0.0.1 \
+    -e TRASH_PURGE_OWNER="$4" -e BOARD_T5_UPSTREAM=api:80 \
+    -v "$PREFIX-v$1":/etc/nginx/taskora-upstreams "$IMAGE" > /dev/null
+  sleep 3
+  running "$PREFIX-$1" || {
+    docker logs "$PREFIX-$1" >&2 || true
+    fail "(f) web n'a pas démarré sur un fichier à 11 clés (T5 $2)"
+  }
+  got="$(docker exec "$PREFIX-$1" taskora-upstream show | grep -x -e "BOARD_T5_UPSTREAM=.*" -e "TRASH_PURGE_OWNER=.*" | tr '\n' ' ')"
+  [ "$got" = "BOARD_T5_UPSTREAM=$2 TRASH_PURGE_OWNER=$3 " ] || fail "(f) « $got » après migration (T5 $2), attendu TRASH_PURGE_OWNER=$3"
+  logs="$(docker logs "$PREFIX-$1" 2>&1)"
+  grep -q "MIGRÉ" <<< "$logs" || fail "(f) WARN de migration absent (T5 $2)"
+  echo "(f) OK : fichier à 11 clés migré, BOARD_T5_UPSTREAM=$2 → TRASH_PURGE_OWNER=$3 (environnement « $4 » ignoré)."
+}
+migrated f api:80 api board
+docker rm -f "$PREFIX-f" > /dev/null
+migrated f board:8080 board api
+
 # ---------------------------------------------------------------- (b) clé BOARD manquante
 old_file api:80 sans-t3 | seed "$PREFIX-vb"
 before="$(file_of "$PREFIX-vb")"
@@ -125,4 +189,22 @@ grep -q "BOARD_T3_UPSTREAM absente ou invalide" <<< "$logs" || fail "(b) message
 [ "$(file_of "$PREFIX-vb")" = "$before" ] || fail "(b) fichier modifié malgré le refus"
 echo "(b) OK : clé BOARD manquante, démarrage refusé, fichier intact."
 
-echo "taskora-upstream : tests (a) à (e) réussis."
+
+# ---------------------------------------------------------------- (i) volume neuf incohérent
+docker volume create "$PREFIX-vi" > /dev/null
+docker run -d --name "$PREFIX-i" --network none --add-host api:127.0.0.1 \
+  -e TRASH_PURGE_OWNER=board -e BOARD_T5_UPSTREAM=api:80 \
+  -v "$PREFIX-vi":/etc/nginx/taskora-upstreams "$IMAGE" > /dev/null
+for _ in $(seq 1 50); do
+  running "$PREFIX-i" || break
+  sleep 0.2
+done
+if running "$PREFIX-i"; then
+  fail "(i) web démarre avec TRASH_PURGE_OWNER=board et BOARD_T5_UPSTREAM=api:80"
+fi
+logs="$(docker logs "$PREFIX-i" 2>&1)"
+grep -q "commuter BOARD_T5_UPSTREAM et TRASH_PURGE_OWNER ensemble" <<< "$logs" || fail "(i) message de cohérence attendu absent"
+[ -z "$(docker run --rm --network none -v "$PREFIX-vi":/d:ro --entrypoint ls "$IMAGE" /d)" ] || fail "(i) fichier écrit malgré le refus"
+echo "(i) OK : volume neuf incohérent, démarrage refusé, aucun fichier écrit."
+
+echo "taskora-upstream : tests (a) à (i) réussis."

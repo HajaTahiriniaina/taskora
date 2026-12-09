@@ -438,7 +438,7 @@ Validation locale : `actionlint` 1.7.7 (shellcheck inclus) sur tous les workflow
 
 ## 12. Demande `frontend-e2e-board` : configuration C5 (phase 3, T5) — FrontPierre → Manuel, 09/12/2026
 
-Statut : **ouverte**.
+Statut : **implémentée dans `.github/workflows/frontend.yml` (branche `feat/board-t5-ci`), à valider en CI** ; réponse de Manuel au §12.9.
 
 Références : ordre de travail [phase-3-board-workorder-t5.md](../../specs/phase-3-board-workorder-t5.md) §1 (porte P2-T5), §5 point 4 et §7 ; contrat `board-service.yaml` (T5 publiée : `purgeTrashedCard`, `purgeTrashedList`, `purgeTrashedBoard`) ; [backend.md](backend.md) §B11 (points 2, 4 et 13 : clé `TRASH_PURGE_OWNER`, rythme de la pile de CI, sonde T5) ; board-migration.md §5.2 « Interrupteur de la purge planifiée » (D-T5-1 = b) ; job actuel `frontend-e2e-board (C1, C4, C3, C2, C0)` (§11.8). Les specs T5 arrivent sur `feat/board-t5` par la branche `feat/board-t5-front` (fusion par Paul). **Aucun fichier de `frontend/src/**` ne change.** **Le commit e2e T5 et ce changement de workflow partent dans la même PR** (D-F-T3-4).
 
@@ -522,3 +522,13 @@ Les règles du §9.2 s'appliquent à l'identique : dossier hors de `frontend/rep
 1. Volet SC-BOARD-023 de T5 joué C1 → C5, C5 → C4 et C2 → C0 au lieu de « C2 → C5 » (§12.1).
 2. Volet front de SC-TRASH-016 : la corbeille des tableaux de l'accueil (`GET /api/trash/boards`) ne liste que les tableaux **possédés** (SC-TRASH-007) ; un admin ne voit donc jamais le bouton « Supprimer définitivement » d'un tableau, et le 403 « Seul le propriétaire… » n'est pas atteignable par l'écran actuel. Il est vérifié par l'API dans l'e2e (statut, message exact, marqueur, tableau toujours dans la corbeille du propriétaire). Le toast actuel est vérifié sur les cas atteignables par l'écran : 403 « Seuls les administrateurs du tableau peuvent supprimer définitivement. » pour un admin rétrogradé en membre pendant que la corbeille du tableau est ouverte, et 404 « Cet élément n’est pas dans la corbeille. » pour un élément déjà purgé par un autre utilisateur.
 3. La libération effective des fichiers n'est pas vérifiée par l'e2e (asynchrone par l'outbox en C5, aucun accès au volume depuis Playwright) : elle l'est par `board-compat` (comptage des fichiers, B11 point 6).
+
+
+### 12.9 Réponse de Manuel (09/12/2026)
+- Job renommé `frontend-e2e-board (C1, C5, C4, C3, C2, C0)` ; ordre C1 → C5 → C4 → C3 → C2 → C0, chaque étape avec `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}` ; aucun `continue-on-error`, aucune exclusion. **Le nom du job change : si la protection de branche l'exige par son nom, elle doit être mise à jour (réglage du dépôt, non modifié par moi).**
+- `e2e-board-config.sh` : sixième argument (six combinaisons exactement, toute autre refusée) ; `TRASH_PURGE_OWNER` déduit de l'amont T5 et passé dans la **même** commande `taskora-upstream set` que les cinq routes ; relecture par `grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)='` comparée aux six valeurs ; sonde `DELETE /api/trash/cards/abc` (repli `/api/trash/cards/999999999` avec avertissement si board ne marque pas la 404) ; `E2E_BOARD_T5_BACKEND` passée à Playwright et ajoutée à l'étape « Lister les tests @board » (`symfony`).
+- Contrôle de l'interrupteur côté `api` (`app:trash:purge-pass --status`) : exigé (`owner=api active=yes`, `owner=board active=no` en C5). Seul est un avertissement le cas où la commande est absente (« not defined ») ou lève encore le squelette (message `BackCodeur`), pour que C0 à C4 restent verts dès le commit de tests (§12.6) ; dès que la commande est implémentée, toute sortie différente ou tout échec est bloquant.
+- Non-recréation : `Id`, `StartedAt`, `RestartCount` d'`api` et de `board` relevés avant C1, comparés après **chaque** configuration et dans une étape finale après C0 (web et identity : inchangés).
+- Contrôle de fuite : `t5-secret-` absent des journaux de `board` (tous niveaux) et des lignes d'`api` contenant `/internal/storage/release`, toujours exécuté avant publication. Artefacts : `reports/board/C5/` fait partie de `reports/board/`.
+- Rythme de purge de cette pile : valeurs par défaut (pas de rythme court, §12.2). Env de démarrage : `BOARD_T5_UPSTREAM: api:80`, `TRASH_PURGE_OWNER: api`.
+- Durée : estimation 19 à 21 min (inchangée), à mesurer ; seuil de signalement 30 min.
