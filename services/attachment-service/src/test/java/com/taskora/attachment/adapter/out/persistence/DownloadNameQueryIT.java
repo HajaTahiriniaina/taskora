@@ -19,11 +19,11 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-ATTACH-035 (important) — nom de téléchargement servi (A-ATT-13 point 2), lu dans {@code
- * response-content-disposition} de la redirection présignée (pilote S3, sans contrôle d'existence) :
- * original → {@code name}, aperçu → {@code <nom sans extension>.pdf}, miniature → {@code <nom sans
- * extension>.webp}, ancienne clé, clé sans ligne → {@code basename}, casse différente → branche
- * miniature (collation de la colonne, C-AF17), miniature partagée par deux lignes → nom de l'une
- * d'elles. <b>Exactement une requête SQL</b>, paramétrée, sans {@code ORDER BY}, sans cache.
+ * response-content-disposition} de la redirection présignée (pilote S3, sans contrôle d'existence)
+ * : original → {@code name}, aperçu → {@code <nom sans extension>.pdf}, miniature → {@code <nom
+ * sans extension>.webp}, ancienne clé, clé sans ligne → {@code basename}, casse différente →
+ * branche miniature (collation de la colonne, C-AF17), miniature partagée par deux lignes → nom de
+ * l'une d'elles. <b>Exactement une requête SQL</b>, paramétrée, sans {@code ORDER BY}, sans cache.
  */
 class DownloadNameQueryIT extends T1WebTestBase {
   private static final AtomicInteger IDS = new AtomicInteger(9400 + 600);
@@ -129,8 +129,7 @@ class DownloadNameQueryIT extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName(
-      "SC-ATTACH-035 — nom contenant « \\ » : 500 HTML (parité AF31), comme « / »")
+  @DisplayName("SC-ATTACH-035 — nom contenant « \\ » : 500 HTML (parité AF31), comme « / »")
   void backslashInName() {
     String key = T1Data.key("x.pdf");
     T1Data.attachment(nextId(), 9501, "a\\b.pdf", key, 1);

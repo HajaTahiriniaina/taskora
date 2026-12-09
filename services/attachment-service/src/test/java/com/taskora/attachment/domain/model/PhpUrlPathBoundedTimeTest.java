@@ -23,7 +23,8 @@ class PhpUrlPathBoundedTimeTest {
 
   static Stream<Arguments> shapes() {
     return Stream.of(
-        Arguments.of("a: répétés", (java.util.function.IntFunction<String>) n -> "a:".repeat(n / 2)),
+        Arguments.of(
+            "a: répétés", (java.util.function.IntFunction<String>) n -> "a:".repeat(n / 2)),
         Arguments.of(": répétés", (java.util.function.IntFunction<String>) ":"::repeat),
         Arguments.of("a puis :", (java.util.function.IntFunction<String>) n -> "a".repeat(n) + ":"),
         Arguments.of(
@@ -51,7 +52,8 @@ class PhpUrlPathBoundedTimeTest {
     assertTimeoutPreemptively(
         Duration.ofMillis(100), () -> assertThat(PhpUrlPath.of(small)).isNotNull());
     String large = shape.apply(KIO_64);
-    assertTimeoutPreemptively(Duration.ofSeconds(1), () -> assertThat(PhpUrlPath.of(large)).isNotNull());
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(1), () -> assertThat(PhpUrlPath.of(large)).isNotNull());
   }
 
   @Test

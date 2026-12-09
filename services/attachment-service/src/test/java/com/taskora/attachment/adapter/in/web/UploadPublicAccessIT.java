@@ -18,8 +18,8 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * SC-ATTACH-015 (critique), 041 — {@code /uploads/**} est public (pare-feu {@code PUBLIC_ACCESS} de
  * Symfony, E6) : aucun jeton exigé, un jeton invalide, expiré ou falsifié est ignoré (même réponse
- * qu'anonyme, jamais 401), une pièce de carte en corbeille ou d'un tableau en corbeille reste servie
- * (aucun contrôle d'accès, parité), et aucune requête d'authentification n'est faite.
+ * qu'anonyme, jamais 401), une pièce de carte en corbeille ou d'un tableau en corbeille reste
+ * servie (aucun contrôle d'accès, parité), et aucune requête d'authentification n'est faite.
  */
 class UploadPublicAccessIT extends T1WebTestBase {
   private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
@@ -73,12 +73,15 @@ class UploadPublicAccessIT extends T1WebTestBase {
       Response r = get(upload(key), h);
       assertThat(r.status()).as(h).isEqualTo(200);
       assertThat(r.body()).as(h).isEqualTo(anonymous.body());
-      assertThat(r.header("Content-Disposition")).as(h).isEqualTo(anonymous.header("Content-Disposition"));
+      assertThat(r.header("Content-Disposition"))
+          .as(h)
+          .isEqualTo(anonymous.header("Content-Disposition"));
     }
   }
 
   @Test
-  @DisplayName("SC-ATTACH-015 — jeton valide : même réponse qu'anonyme (aucun traitement par compte)")
+  @DisplayName(
+      "SC-ATTACH-015 — jeton valide : même réponse qu'anonyme (aucun traitement par compte)")
   void validTokenSameAsAnonymous() {
     Response anonymous = get(upload(key));
     Response alice = getAs(T1Data.ALICE, upload(key));

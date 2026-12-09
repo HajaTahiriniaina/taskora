@@ -28,9 +28,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * SC-ATTACH-007 (important), 015, 036 — la garde {@code KeyPattern} de {@code /uploads/<clé>}
- * rejouée sur le jeu U d'O1/O2 ({@code t0-route-match.json}, chemins bruts encodés) : toute clé hors
- * motif (traversées brutes et encodées, {@code //}, {@code %0A}, hexadécimal en majuscules, nom de
- * 121 caractères, listages, {@code .htaccess}…) → 404 HTML de Symfony octet pour octet, <b>0
+ * rejouée sur le jeu U d'O1/O2 ({@code t0-route-match.json}, chemins bruts encodés) : toute clé
+ * hors motif (traversées brutes et encodées, {@code //}, {@code %0A}, hexadécimal en majuscules,
+ * nom de 121 caractères, listages, {@code .htaccess}…) → 404 HTML de Symfony octet pour octet, <b>0
  * requête SQL, 0 appel au stockage</b> ; les clés valides (dont {@code %2F} décodé) sont servies
  * après une requête de nom ; toute méthode autre que GET/HEAD → 404 HTML ; jamais une page 400 ou
  * 500 de Spring ou de Tomcat.
@@ -49,7 +49,9 @@ class UploadPathSecurityIT extends T1WebTestBase {
     T1Data.Store store = T1Data.local();
     for (JsonNode r : PhpOracle.results("t0-route-match.json")) {
       if (r.get("show").asBoolean()) {
-        store.put(PhpOracle.str(PhpOracle.value(r).get("key")), "contenu".getBytes(StandardCharsets.US_ASCII));
+        store.put(
+            PhpOracle.str(PhpOracle.value(r).get("key")),
+            "contenu".getBytes(StandardCharsets.US_ASCII));
       }
     }
     // Un fichier existe sous un nom proche d'une traversée : il ne doit jamais être atteint.
@@ -65,7 +67,10 @@ class UploadPathSecurityIT extends T1WebTestBase {
     return PhpOracle.results("t0-route-match.json").stream()
         // %00 : refusé par nginx lui-même (400 des deux côtés), comparé à travers web seulement
         // (T1WebPathCompatTest), jamais en direct (A-ATT-13 point 1).
-        .filter(r -> !r.get("show").asBoolean() && inZone(r) && !PhpOracle.str(r.get("input")).contains("%00"))
+        .filter(r ->
+            !r.get("show").asBoolean()
+                && inZone(r)
+                && !PhpOracle.str(r.get("input")).contains("%00"))
         .map(r -> Arguments.of(PhpOracle.str(r.get("input")).replace("\u007f", "<DEL>")));
   }
 
@@ -86,7 +91,10 @@ class UploadPathSecurityIT extends T1WebTestBase {
     T1Assert.assertHtml404(r);
     assertThat(T1Instrumentation.sqlCount()).as("SQL pour %s", path).isZero();
     assertThat(T1Instrumentation.storageCalls()).as("stockage pour %s", path).isEmpty();
-    assertThat(r.text()).doesNotContain("Whitelabel").doesNotContain("Apache Tomcat").doesNotContain("HTTP Status");
+    assertThat(r.text())
+        .doesNotContain("Whitelabel")
+        .doesNotContain("Apache Tomcat")
+        .doesNotContain("HTTP Status");
   }
 
   @ParameterizedTest(name = "HEAD {0}")
@@ -130,8 +138,7 @@ class UploadPathSecurityIT extends T1WebTestBase {
         "/uploads/2026/12/0123456789ABCDEF0123456789ABCDEF/x.pdf",
         "/uploads/2026/12/0123456789abcdef0123456789abcdef/x.pdf%0A",
         "/uploads/2026/12/0123456789abcdef0123456789abcdef.png%0a",
-        "/uploads/2026/12/0123456789abcdef0123456789abcdef/x.pdf/",
-        "/uploads/2026/12/0123456789abcdef0123456789abcdef/x.pdf?download=1&../../x"
+        "/uploads/2026/12/0123456789abcdef0123456789abcdef/x.pdf/"
       })
   @DisplayName("SC-ATTACH-007 — listages, traversées et variantes : 404 HTML, 0 SQL, 0 stockage")
   void extraRejected(String path) {
@@ -139,6 +146,20 @@ class UploadPathSecurityIT extends T1WebTestBase {
     T1Assert.assertHtml404(get(path));
     assertThat(T1Instrumentation.sqlCount()).isZero();
     assertThat(T1Instrumentation.storageCalls()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-007 — chaîne de requête hors chemin : la clé reste valide, une seule requête de nom,"
+          + " la requête n'altère pas la clé")
+  void queryStringDoesNotAlterKey() {
+    String key = "2026/12/" + HEX + "/x.pdf";
+    T1Data.local().put(key, "x".getBytes(StandardCharsets.US_ASCII));
+    T1Instrumentation.reset();
+    Response r = get("/uploads/" + key + "?download=1&../../x");
+    assertThat(r.status()).isEqualTo(200);
+    assertThat(T1Instrumentation.sqlCount()).isEqualTo(1);
+    assertThat(T1Instrumentation.storageCalls()).containsExactly("deliveryFor");
   }
 
   @Test
@@ -162,8 +183,7 @@ class UploadPathSecurityIT extends T1WebTestBase {
       "SC-ATTACH-007 — octets non ASCII bruts dans la cible (UTF-8 non encodé) : 404 HTML, jamais"
           + " une page 400 de Tomcat")
   void rawNonAsciiBytes() {
-    byte[] target =
-        ("/uploads/2026/12/" + HEX + "/é東.pdf").getBytes(StandardCharsets.UTF_8);
+    byte[] target = ("/uploads/2026/12/" + HEX + "/é東.pdf").getBytes(StandardCharsets.UTF_8);
     T1Instrumentation.reset();
     Response r = RawHttp.send(port, "GET", target);
     T1Assert.assertHtml404(r);
@@ -197,10 +217,18 @@ class UploadPathSecurityIT extends T1WebTestBase {
   void neverFrameworkErrorPage() {
     List<String> hostile =
         List.of(
-            "/uploads/..", "/uploads/.", "/uploads/;",
-            "/uploads/;x=1/2026/12/" + HEX + "/x.pdf", "/uploads/\\..\\..\\x",
-            "/uploads/2026/12/" + HEX + "/x.pdf%2F..%2F..", "/uploads/?", "/uploads/*",
-            "/uploads/%2e", "/uploads/%2e%2e", "/uploads/%2E%2E%2F", "/uploads/..;/..;/x",
+            "/uploads/..",
+            "/uploads/.",
+            "/uploads/;",
+            "/uploads/;x=1/2026/12/" + HEX + "/x.pdf",
+            "/uploads/\\..\\..\\x",
+            "/uploads/2026/12/" + HEX + "/x.pdf%2F..%2F..",
+            "/uploads/?",
+            "/uploads/*",
+            "/uploads/%2e",
+            "/uploads/%2e%2e",
+            "/uploads/%2E%2E%2F",
+            "/uploads/..;/..;/x",
             "/uploads/2026/12/" + HEX + "/" + "x".repeat(300));
     for (String path : hostile) {
       Response r = get(path);

@@ -30,9 +30,9 @@ import org.springframework.test.context.DynamicPropertySource;
  * BinaryFileResponse} d'{@code UploadController} (D-ATT-13 = b, DV-10) : en-têtes exacts (type
  * forcé, {@code Content-Disposition} avec repli ASCII et {@code filename*}, {@code Cache-Control:
  * max-age=2592000, private}, {@code Last-Modified}, {@code Accept-Ranges}, {@code nosniff}), ni
- * {@code ETag} ni 304, objet absent → 404 HTML, lien symbolique hors de la racine → 404 HTML (DV-9),
- * fichier de 100 Mio en flux ({@code @Tag("volume")}). La table {@code Range} est dans {@code
- * LocalRangeOracleIT}.
+ * {@code ETag} ni 304, objet absent → 404 HTML, lien symbolique hors de la racine → 404 HTML
+ * (DV-9), fichier de 100 Mio en flux ({@code @Tag("volume")}). La table {@code Range} est dans
+ * {@code LocalRangeOracleIT}.
  */
 class LocalDeliveryIT extends T1WebTestBase {
   private static final AtomicInteger IDS = new AtomicInteger(9900);
@@ -100,7 +100,8 @@ class LocalDeliveryIT extends T1WebTestBase {
   void pdfWithAccents() {
     byte[] pdf = "%PDF-1.4 factice".getBytes(StandardCharsets.US_ASCII);
     String key = seed("Échéancier été.pdf", "Echeancier-ete.pdf", pdf);
-    String name = "filename=Echeancier-ete.pdf; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.pdf";
+    String name =
+        "filename=Echeancier-ete.pdf; filename*=utf-8''%C3%89ch%C3%A9ancier%20%C3%A9t%C3%A9.pdf";
     Response inline = get(upload(key));
     assertThat(inline.header("Content-Disposition")).isEqualTo("inline; " + name);
     assertThat(inline.header("Content-Type")).isEqualTo("application/pdf");
@@ -124,7 +125,8 @@ class LocalDeliveryIT extends T1WebTestBase {
       assertThat(r.header("Content-Disposition")).isEqualTo("attachment; filename=" + name);
       assertThat(r.header("Content-Type")).isEqualTo("application/octet-stream");
     }
-    Response mp4 = get(upload(seed("film.mp4", "film.mp4", new byte[] {0, 0, 0, 8, 'f', 't', 'y', 'p'})));
+    Response mp4 =
+        get(upload(seed("film.mp4", "film.mp4", new byte[] {0, 0, 0, 8, 'f', 't', 'y', 'p'})));
     assertThat(mp4.header("Content-Disposition")).isEqualTo("inline; filename=film.mp4");
     assertThat(mp4.header("Content-Type")).isEqualTo("video/mp4");
   }
@@ -134,7 +136,11 @@ class LocalDeliveryIT extends T1WebTestBase {
       "SC-ATTACH-034 — le type est forcé, jamais deviné : du HTML nommé .pdf est servi en"
           + " application/pdf (et nosniff)")
   void typeNeverSniffed() {
-    String key = seed("faux.pdf", "faux.pdf", "<html><script>1</script></html>".getBytes(StandardCharsets.UTF_8));
+    String key =
+        seed(
+            "faux.pdf",
+            "faux.pdf",
+            "<html><script>1</script></html>".getBytes(StandardCharsets.UTF_8));
     Response r = get(upload(key));
     assertThat(r.header("Content-Type")).isEqualTo("application/pdf");
     assertThat(r.header("X-Content-Type-Options")).isEqualTo("nosniff");
@@ -212,8 +218,13 @@ class LocalDeliveryIT extends T1WebTestBase {
       assertThat(head.body()).isEmpty();
       for (String h :
           new String[] {
-            "Accept-Ranges", "Cache-Control", "Content-Disposition", "Content-Length",
-            "Content-Type", "Last-Modified", "X-Content-Type-Options"
+            "Accept-Ranges",
+            "Cache-Control",
+            "Content-Disposition",
+            "Content-Length",
+            "Content-Type",
+            "Last-Modified",
+            "X-Content-Type-Options"
           }) {
         assertThat(head.header(h)).as("%s %s", range, h).isEqualTo(get.header(h));
       }
@@ -300,8 +311,7 @@ class LocalDeliveryIT extends T1WebTestBase {
     Path target = outside.resolve("dossier");
     Files.createDirectories(target);
     Files.writeString(target.resolve("dans-dossier.pdf"), "contenu-hors-racine");
-    Path hexDir = LOCAL_DIR
-        .resolve(key).getParent();
+    Path hexDir = LOCAL_DIR.resolve(key).getParent();
     Files.createDirectories(hexDir.getParent());
     Files.createSymbolicLink(hexDir, target);
     Response r = get(upload(key));
@@ -399,7 +409,8 @@ class LocalDeliveryIT extends T1WebTestBase {
   void noCspFromService() {
     String key = seed("photo.png", "photo.png", PNG);
     Response r = get(upload(key));
-    assertThat(r.names()).doesNotContain("content-security-policy", "x-frame-options", "pragma", "expires");
+    assertThat(r.names())
+        .doesNotContain("content-security-policy", "x-frame-options", "pragma", "expires");
     assertThat(Set.copyOf(r.names())).contains("x-content-type-options");
   }
 }

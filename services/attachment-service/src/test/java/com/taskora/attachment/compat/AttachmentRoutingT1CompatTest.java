@@ -38,7 +38,8 @@ class AttachmentRoutingT1CompatTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-018 — t1Routes : GET et HEAD de /uploads/<clé> et de /content servis par attachment")
+  @DisplayName(
+      "SC-ATTACH-018 — t1Routes : GET et HEAD de /uploads/<clé> et de /content servis par attachment")
   void t1Routes() {
     for (String[] r :
         new String[][] {

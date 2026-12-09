@@ -3,9 +3,9 @@ package com.taskora.attachment.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.attachment.support.PhpOracle;
-import com.taskora.attachment.support.T1Oracle;
 import com.taskora.attachment.support.RawHttp.Response;
 import com.taskora.attachment.support.T1Data;
+import com.taskora.attachment.support.T1Oracle;
 import com.taskora.attachment.support.T1WebTestBase;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -36,8 +36,13 @@ import tools.jackson.databind.JsonNode;
  */
 class LocalRangeOracleIT extends T1WebTestBase {
   private static final String[] COMPARED = {
-    "accept-ranges", "content-length", "content-range", "last-modified", "content-type",
-    "content-disposition", "cache-control"
+    "accept-ranges",
+    "content-length",
+    "content-range",
+    "last-modified",
+    "content-type",
+    "content-disposition",
+    "cache-control"
   };
   private static String mainKey;
   private static String emptyKey;
@@ -109,13 +114,13 @@ class LocalRangeOracleIT extends T1WebTestBase {
     }
     assertThat(r.header("ETag")).as(label).isNull();
     assertThat(r.body()).as(label).hasSize(expected.get("bodyLength").asInt());
-    String sha =
-        HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(r.body()));
+    String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(r.body()));
     assertThat(sha).as(label).isEqualTo(expected.get("bodySha256").asString());
   }
 
   @Test
-  @DisplayName("SC-ATTACH-034 — O18 : le jeu G est complet (au moins 120 combinaisons) et couvre 206, 416, 200")
+  @DisplayName(
+      "SC-ATTACH-034 — O18 : le jeu G est complet (au moins 120 combinaisons) et couvre 206, 416, 200")
   void oracleCoversTheMatrix() {
     List<JsonNode> results = T1Oracle.results("t1-local-range.json");
     assertThat(results).hasSizeGreaterThanOrEqualTo(120);

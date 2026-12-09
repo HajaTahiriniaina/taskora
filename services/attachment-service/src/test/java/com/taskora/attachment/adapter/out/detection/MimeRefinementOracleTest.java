@@ -16,8 +16,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Q-T0-1 = b (A-ATT-16 point 3) — pour chaque fichier du corpus, {@code
- * refine(TikaContentTypeDetector.detect(f), extension finale du nom)} égale {@code finfo} (O4), sauf
- * {@link #REMAINING_DIVERGENCES}, qui ne peut que <b>raccourcir</b> {@code
+ * refine(TikaContentTypeDetector.detect(f), extension finale du nom)} égale {@code finfo} (O4),
+ * sauf {@link #REMAINING_DIVERGENCES}, qui ne peut que <b>raccourcir</b> {@code
  * ContentSniffingOracleTest.TYPE_DIVERGENCES} (attendu : {@code vide.bin}, libmagic {@code
  * application/x-empty}). {@code TikaContentTypeDetector} reste inchangé.
  */

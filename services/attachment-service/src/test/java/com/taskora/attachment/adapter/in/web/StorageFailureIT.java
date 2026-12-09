@@ -39,8 +39,7 @@ class StorageFailureIT extends T1WebTestBase {
   private static final String OBJECTS = "/" + T1Data.BUCKET + "/pfx/.*";
   private static final String ERROR_BODY = "{\"error\":\"Erreur interne du serveur.\"}";
   private static final WireMockServer WIRE =
-      new WireMockServer(
-          WireMockConfiguration.options().port(freePort()).bindAddress("127.0.0.1"));
+      new WireMockServer(WireMockConfiguration.options().port(freePort()).bindAddress("127.0.0.1"));
   private static int attachmentId;
 
   static {
@@ -94,14 +93,16 @@ class StorageFailureIT extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — stockage S3 : 403 : 500 JSON « Erreur interne du serveur. » sans détail")
+  @DisplayName(
+      "SC-ATTACH-041 — stockage S3 : 403 : 500 JSON « Erreur interne du serveur. » sans détail")
   void forbidden(CapturedOutput output) {
     WIRE.stubFor(any(urlPathMatching(OBJECTS)).willReturn(aResponse().withStatus(403)));
     assertInternalError(fetch(), output);
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — stockage S3 : 503 (après les nouvelles tentatives du SDK) : 500 JSON")
+  @DisplayName(
+      "SC-ATTACH-041 — stockage S3 : 503 (après les nouvelles tentatives du SDK) : 500 JSON")
   void unavailable(CapturedOutput output) {
     WIRE.stubFor(any(urlPathMatching(OBJECTS)).willReturn(aResponse().withStatus(503)));
     assertInternalError(fetch(), output);
@@ -115,7 +116,8 @@ class StorageFailureIT extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — objet absent (NoSuchKey, 404) : 404 « Ressource introuvable. » et non 500 (DV-11)")
+  @DisplayName(
+      "SC-ATTACH-041 — objet absent (NoSuchKey, 404) : 404 « Ressource introuvable. » et non 500 (DV-11)")
   void noSuchKey() {
     WIRE.stubFor(
         any(urlPathMatching(OBJECTS))
@@ -130,7 +132,8 @@ class StorageFailureIT extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — réponse vide fermée par le serveur (connexion réinitialisée) avant les en-têtes : 500 JSON")
+  @DisplayName(
+      "SC-ATTACH-041 — réponse vide fermée par le serveur (connexion réinitialisée) avant les en-têtes : 500 JSON")
   void connectionReset(CapturedOutput output) {
     WIRE.stubFor(
         any(urlPathMatching(OBJECTS))
@@ -145,7 +148,8 @@ class StorageFailureIT extends T1WebTestBase {
           + " configurables : test lent)")
   void slowStorage(CapturedOutput output) {
     WIRE.stubFor(
-        any(urlPathMatching(OBJECTS)).willReturn(aResponse().withStatus(200).withFixedDelay(75_000)));
+        any(urlPathMatching(OBJECTS))
+            .willReturn(aResponse().withStatus(200).withFixedDelay(75_000)));
     assertInternalError(fetch(), output);
   }
 

@@ -28,6 +28,7 @@ public final class T1Data {
   public static final int EVE = 9503;
   public static final String BUCKET = "att-t1-it";
   public static final String PREFIX = "pfx/";
+
   /** Date de modification des fichiers locaux : mardi 1er décembre 2026, 10:00:00 GMT. */
   public static final Instant MTIME = Instant.parse("2026-12-01T10:00:00Z");
 
@@ -261,8 +262,7 @@ public final class T1Data {
   }
 
   /** Carte ; archivée et/ou dans la corbeille. */
-  public static void card(
-      int id, int boardId, int listId, boolean archived, boolean trashed) {
+  public static void card(int id, int boardId, int listId, boolean archived, boolean trashed) {
     exec(
         List.of(
             "INSERT INTO taskora.card (id, title, position, completed, priority, created_at,"
@@ -297,10 +297,10 @@ public final class T1Data {
     try {
       Connection c = root();
       try (PreparedStatement ps =
-            c.prepareStatement(
-                "INSERT INTO taskora.attachment (id, name, storage_key, mime_type, size,"
-                    + " created_at, card_id, uploader_id, thumb_key, preview_key) VALUES (?, ?, ?,"
-                    + " 'application/octet-stream', ?, '2026-12-01 10:00:00', ?, ?, ?, ?)")) {
+          c.prepareStatement(
+              "INSERT INTO taskora.attachment (id, name, storage_key, mime_type, size,"
+                  + " created_at, card_id, uploader_id, thumb_key, preview_key) VALUES (?, ?, ?,"
+                  + " 'application/octet-stream', ?, '2026-12-01 10:00:00', ?, ?, ?, ?)")) {
         ps.setInt(1, id);
         ps.setString(2, name);
         ps.setString(3, storageKey);

@@ -123,7 +123,8 @@ public final class Jwt {
     return symfony("inconnu-" + Sentinels.hex(4) + "@attachment-it.exemple.test");
   }
 
-  private static String sign(Map<String, Object> header, Map<String, Object> claims, PrivateKey key) {
+  private static String sign(
+      Map<String, Object> header, Map<String, Object> claims, PrivateKey key) {
     String signingInput = encode(header) + "." + encode(claims);
     try {
       Signature s = Signature.getInstance("SHA256withRSA");

@@ -25,7 +25,9 @@ import org.springframework.test.context.DynamicPropertySource;
 class T1AccessMatrixIT extends T1WebTestBase {
   private static final byte[] BYTES = "octets".getBytes(StandardCharsets.US_ASCII);
   private static final String NOT_FOUND = "{\"error\":\"Ressource introuvable.\"}";
-  private static final String TRASH = "{\"error\":\"Cet élément est dans la corbeille.\"}";
+  // JsonResponse de Symfony (flags par défaut) : é échappé en \u00e9, 56 octets (contrat).
+  private static final String TRASH =
+      "{\"error\":\"Cet \\u00e9l\\u00e9ment est dans la corbeille.\"}";
 
   @DynamicPropertySource
   static void props(DynamicPropertyRegistry r) {
@@ -41,9 +43,12 @@ class T1AccessMatrixIT extends T1WebTestBase {
     T1Data.list(9510, 9510, false);
     T1Data.card(9510, 9510, 9510, false, false);
     T1Data.Store store = T1Data.local();
-    // 9701 normale, 9702 archivée, 9703 carte corbeille, 9704 liste corbeille, 9705 tableau corbeille,
+    // 9701 normale, 9702 archivée, 9703 carte corbeille, 9704 liste corbeille, 9705 tableau
+    // corbeille,
     // 9710 tableau d'Eve.
-    int[][] map = {{9701, 9501}, {9702, 9502}, {9703, 9503}, {9704, 9504}, {9705, 9505}, {9710, 9510}};
+    int[][] map = {
+      {9701, 9501}, {9702, 9502}, {9703, 9503}, {9704, 9504}, {9705, 9505}, {9710, 9510}
+    };
     for (int[] m : map) {
       String key = T1Data.key("f" + m[0] + ".pdf");
       T1Data.attachment(m[0], m[1], "f" + m[0] + ".pdf", key, BYTES.length);
@@ -133,7 +138,8 @@ class T1AccessMatrixIT extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-038 — l'accès se fait en une requête sur les tables de la tranche (A-ATT-6)")
+  @DisplayName(
+      "SC-ATTACH-038 — l'accès se fait en une requête sur les tables de la tranche (A-ATT-6)")
   void oneAccessQuery() {
     T1Instrumentation.reset();
     assertThat(getAs(T1Data.ALICE, content(9701)).status()).isEqualTo(200);

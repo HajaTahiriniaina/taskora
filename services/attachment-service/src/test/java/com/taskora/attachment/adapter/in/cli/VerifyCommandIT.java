@@ -55,7 +55,8 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   @BeforeEach
   void cleanWorld() {
     T1Data.accessWorld();
-    // Base de test jetable : aucune ligne héritée d'autres classes ne doit fausser les compteurs absolus.
+    // Base de test jetable : aucune ligne héritée d'autres classes ne doit fausser les compteurs
+    // absolus.
     AttachmentDatabase.rootExecute(
         List.of("DELETE FROM taskora.attachment", "DELETE FROM attachment.outbox_message"));
   }
@@ -72,7 +73,9 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   private static boolean stalled;
 
   private ChildJvm.Result run(String... args) {
-    assertThat(stalled).as("une exécution précédente n'a pas pris fin : commande absente").isFalse();
+    assertThat(stalled)
+        .as("une exécution précédente n'a pas pris fin : commande absente")
+        .isFalse();
     ChildJvm.Result r =
         ChildJvm.run(env(AttachmentDatabase.jdbcUrl("taskora")), SYS, TIMEOUT_SECONDS, args);
     stalled = r.timedOut();
@@ -80,7 +83,9 @@ class VerifyCommandIT extends AttachmentContextTestBase {
     return r;
   }
 
-  /** Fichier d'état d'une base propre, produit par la commande (une seule exécution de baseline). */
+  /**
+   * Fichier d'état d'une base propre, produit par la commande (une seule exécution de baseline).
+   */
   private Path cleanBaselineFile() throws IOException {
     if (cleanBaseline == null || !Files.exists(cleanBaseline)) {
       Path f = Files.createTempFile("att-baseline-", ".json");
@@ -104,7 +109,8 @@ class VerifyCommandIT extends AttachmentContextTestBase {
     return m;
   }
 
-  private static void insertRow(int id, String storageKey, String thumb, String preview, long size) {
+  private static void insertRow(
+      int id, String storageKey, String thumb, String preview, long size) {
     T1Data.attachment(id, 9501, "ligne" + id + ".pdf", storageKey, size, thumb, preview);
   }
 
@@ -136,13 +142,14 @@ class VerifyCommandIT extends AttachmentContextTestBase {
             "V-ATT5.outbox_pending_1min",
             "V-ATT5.outbox_failed");
     assertThat(out.get("V-ATT3")).isEqualTo("non mesuré");
-    out.forEach(
-        (k, v) -> {
-          if (!"V-ATT3".equals(k)) {
-            assertThat(v).as(k).matches("[0-9]+");
-          }
-        });
-    assertThat(c.output()).doesNotContain("jdbc:").doesNotContain(AttachmentDatabase.ATTACHMENT_PASSWORD);
+    out.forEach((k, v) -> {
+      if (!"V-ATT3".equals(k)) {
+        assertThat(v).as(k).matches("[0-9]+");
+      }
+    });
+    assertThat(c.output())
+        .doesNotContain("jdbc:")
+        .doesNotContain(AttachmentDatabase.ATTACHMENT_PASSWORD);
     assertThat(AttachmentDatabase.taskoraSchemaFingerprint()).isEqualTo(before);
   }
 
@@ -153,9 +160,12 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   void increaseIsExit2() throws Exception {
     Path file = cleanBaselineFile();
     insertRow(9930, "2026/12/" + HEX.toUpperCase() + "/majuscule.pdf", null, null, 1);
-    insertRow(9931, "2026/12/" + HEX.substring(0, 31) + "a/ok.pdf", "dossier-libre/t.webp", null, 1);
-    insertRow(9932, "2026/12/" + HEX.substring(0, 30) + "bb/ok.pdf", "2026/12/" + HEX + ".webp", null, 1);
-    insertRow(9933, "2026/12/" + HEX.substring(0, 30) + "cc/ok.pdf", "2026/12/" + HEX + ".webp", null, 1);
+    insertRow(
+        9931, "2026/12/" + HEX.substring(0, 31) + "a/ok.pdf", "dossier-libre/t.webp", null, 1);
+    insertRow(
+        9932, "2026/12/" + HEX.substring(0, 30) + "bb/ok.pdf", "2026/12/" + HEX + ".webp", null, 1);
+    insertRow(
+        9933, "2026/12/" + HEX.substring(0, 30) + "cc/ok.pdf", "2026/12/" + HEX + ".webp", null, 1);
     AttachmentDatabase.rootExecute(
         List.of("UPDATE taskora.attachment SET size = -5 WHERE id = 9931"));
     long rows = AttachmentDatabase.count("SELECT COUNT(*) FROM taskora.attachment");
@@ -188,7 +198,8 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-028 — outbox FAILED : invariant absolu, check renvoie 2 même sans hausse d'un autre compteur")
+  @DisplayName(
+      "SC-ATTACH-028 — outbox FAILED : invariant absolu, check renvoie 2 même sans hausse d'un autre compteur")
   void outboxFailedIsExit2() throws Exception {
     Path file = cleanBaselineFile();
     outbox("FAILED", "UTC_TIMESTAMP(6)");
@@ -198,7 +209,8 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-028 — outbox PENDING depuis plus d'une minute : check renvoie 2 ; PENDING récent : 0")
+  @DisplayName(
+      "SC-ATTACH-028 — outbox PENDING depuis plus d'une minute : check renvoie 2 ; PENDING récent : 0")
   void outboxPendingIsExit2() throws Exception {
     Path file = cleanBaselineFile();
     outbox("PENDING", "UTC_TIMESTAMP(6)");
@@ -224,11 +236,17 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-028 — base injoignable : code 1 (erreur technique), sans adresse ni mot de passe dans la sortie")
+  @DisplayName(
+      "SC-ATTACH-028 — base injoignable : code 1 (erreur technique), sans adresse ni mot de passe dans la sortie")
   void databaseDown() throws Exception {
     Path file = cleanBaselineFile();
     ChildJvm.Result r =
-        ChildJvm.run(env("jdbc:mariadb://127.0.0.1:9/taskora"), SYS, TIMEOUT_SECONDS, CHECK, FILE_ARG + file);
+        ChildJvm.run(
+            env("jdbc:mariadb://127.0.0.1:9/taskora"),
+            SYS,
+            TIMEOUT_SECONDS,
+            CHECK,
+            FILE_ARG + file);
     assertThat(r.timedOut()).isFalse();
     assertThat(r.exitCode()).as(r.output()).isEqualTo(1);
     assertThat(r.output()).doesNotContain(AttachmentDatabase.ATTACHMENT_PASSWORD);
@@ -248,7 +266,10 @@ class VerifyCommandIT extends AttachmentContextTestBase {
     AttachmentDatabase.rootExecute(
         List.of(
             "DROP TABLE IF EXISTS " + schema + ".fsh_bak",
-            "CREATE TABLE " + schema + ".fsh_bak AS SELECT * FROM " + history
+            "CREATE TABLE "
+                + schema
+                + ".fsh_bak AS SELECT * FROM "
+                + history
                 + " WHERE version = '3'",
             "DELETE FROM " + history + " WHERE version = '3'"));
     try {
@@ -267,7 +288,8 @@ class VerifyCommandIT extends AttachmentContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-028 — fichier d'état absent ou illisible en check : code 1 ; sans --baseline-file : code 1")
+  @DisplayName(
+      "SC-ATTACH-028 — fichier d'état absent ou illisible en check : code 1 ; sans --baseline-file : code 1")
   void stateFileProblems() throws Exception {
     ChildJvm.Result missing = run(CHECK, FILE_ARG + tmp.resolve("absent.json"));
     assertThat(missing.exitCode()).as(missing.output()).isEqualTo(1);
@@ -303,9 +325,7 @@ class VerifyCommandIT extends AttachmentContextTestBase {
     ChildJvm.Result c = run(CHECK, FILE_ARG + file);
     assertThat(b.exitCode()).as(b.output()).isZero();
     assertThat(c.exitCode()).as(c.output()).isZero();
-    assertThat(b.output() + c.output())
-        .doesNotContain("Tomcat started")
-        .doesNotContain(key);
+    assertThat(b.output() + c.output()).doesNotContain("Tomcat started").doesNotContain(key);
     assertThat(AttachmentDatabase.count("SELECT COUNT(*) FROM taskora.attachment"))
         .isEqualTo(attachments);
     assertThat(AttachmentDatabase.count("SELECT COUNT(*) FROM attachment.outbox_message"))

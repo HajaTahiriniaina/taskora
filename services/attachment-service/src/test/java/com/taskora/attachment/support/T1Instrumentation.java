@@ -16,10 +16,10 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Instrumentation des tests de T1 : (1) compteur de requêtes SQL (datasource-proxy), pour prouver
- * « une requête de nom par diffusion », « 0 requête avant la garde de clé » et « même nombre de
- * requêtes pour inexistant et non-membre » ; (2) enregistreur du port de stockage, pour prouver
- * « 0 appel au stockage sur un refus ». Les compteurs sont statiques : remis à zéro par {@link
+ * Instrumentation des tests de T1 : (1) compteur de requêtes SQL (datasource-proxy), pour prouver «
+ * une requête de nom par diffusion », « 0 requête avant la garde de clé » et « même nombre de
+ * requêtes pour inexistant et non-membre » ; (2) enregistreur du port de stockage, pour prouver « 0
+ * appel au stockage sur un refus ». Les compteurs sont statiques : remis à zéro par {@link
  * #reset()} avant chaque requête mesurée.
  */
 @TestConfiguration(proxyBeanMethods = false)

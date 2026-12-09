@@ -41,7 +41,8 @@ class RedirectBodyOracleTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-037 — O17 : le jeu L contient une URL de plus de 1 500 caractères (présignée réelle : 275)")
+  @DisplayName(
+      "SC-ATTACH-037 — O17 : le jeu L contient une URL de plus de 1 500 caractères (présignée réelle : 275)")
   void longUrlIsCovered() {
     assertThat(T1Oracle.results("t1-redirect-body.json"))
         .anyMatch(r -> r.get("input").asString().length() > 1500);

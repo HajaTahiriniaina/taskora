@@ -72,7 +72,8 @@ public final class T1Assert {
   public static void assertErrorPage(RawHttp.Response r, int status, String file, boolean head) {
     assertThat(r.status()).isEqualTo(status);
     assertThat(r.header("Cache-Control")).isEqualTo("no-cache, private");
-    assertThat(normalizedContentType(r.header("Content-Type"))).isEqualTo("text/html;charset=utf-8");
+    assertThat(normalizedContentType(r.header("Content-Type")))
+        .isEqualTo("text/html;charset=utf-8");
     assertThat(r.header("X-Content-Type-Options")).as("pas de nosniff applicatif").isNull();
     assertOnlyHeaders(r, "cache-control", "content-type");
     if (head) {

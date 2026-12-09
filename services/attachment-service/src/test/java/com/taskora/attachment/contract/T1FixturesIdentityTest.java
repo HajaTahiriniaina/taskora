@@ -19,8 +19,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * SC-ATTACH-037 — les pages de référence de T1 ({@code docs/contracts/fixtures/attachment-service/
- * t1/}) sont <b>copiées</b> sans modification dans {@code src/test/resources/t1/} : même ensemble de
- * fichiers, mêmes octets. Tailles et empreintes (16 premiers hex) de la table du README du dossier.
+ * t1/}) sont <b>copiées</b> sans modification dans {@code src/test/resources/t1/} : même ensemble
+ * de fichiers, mêmes octets. Tailles et empreintes (16 premiers hex) de la table du README du
+ * dossier.
  */
 class T1FixturesIdentityTest {
   private static final Path REFERENCE =
@@ -56,7 +57,8 @@ class T1FixturesIdentityTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-037 — src/test/resources/t1 contient exactement les fichiers de référence")
+  @DisplayName(
+      "SC-ATTACH-037 — src/test/resources/t1 contient exactement les fichiers de référence")
   void sameFileSet() throws IOException {
     Path copy = Path.of("src", "test", "resources", "t1");
     assertThat(names(copy)).isEqualTo(names(REFERENCE));

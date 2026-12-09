@@ -3,10 +3,10 @@ package com.taskora.attachment.adapter.in.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.attachment.support.PhpOracle;
-import com.taskora.attachment.support.T1Oracle;
 import com.taskora.attachment.support.RawHttp.Response;
 import com.taskora.attachment.support.T1Data;
 import com.taskora.attachment.support.T1Instrumentation;
+import com.taskora.attachment.support.T1Oracle;
 import com.taskora.attachment.support.T1WebTestBase;
 import java.util.List;
 import java.util.stream.Stream;

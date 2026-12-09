@@ -17,10 +17,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * SC-ATTACH-006 (critique), 037 — pilote S3 avec {@code AWS_S3_PUBLIC_URL=https://cdn.exemple.test/}
- * : 301 vers {@code <URL publique sans / final>/<préfixe><clé>} pour un contenu affichable non
- * téléchargé ({@code max-age=86400, public}, aucun {@code Content-Disposition} calculé : un nom avec
- * {@code /} répond 301) ; retour à la 302 présignée si {@code download=1} ou type non affichable.
+ * SC-ATTACH-006 (critique), 037 — pilote S3 avec {@code
+ * AWS_S3_PUBLIC_URL=https://cdn.exemple.test/} : 301 vers {@code <URL publique sans /
+ * final>/<préfixe><clé>} pour un contenu affichable non téléchargé ({@code max-age=86400, public},
+ * aucun {@code Content-Disposition} calculé : un nom avec {@code /} répond 301) ; retour à la 302
+ * présignée si {@code download=1} ou type non affichable.
  */
 class S3PublicDeliveryIT extends T1WebTestBase {
   private static final AtomicInteger IDS = new AtomicInteger(9800);
@@ -68,7 +69,8 @@ class S3PublicDeliveryIT extends T1WebTestBase {
           + " (même forme, URL de l'exemple remplacée)")
   void publicRedirectBodyMatchesReference() {
     String key = seed("photo.png", "photo.png");
-    String example = new String(T1Assert.reference("redirect-301-exemple.html"), StandardCharsets.UTF_8);
+    String example =
+        new String(T1Assert.reference("redirect-301-exemple.html"), StandardCharsets.UTF_8);
     String url = "https://cdn.exemple.test/pfx/2026/12/df4f17b824e84d71e3d68f6024279a25/photo.png";
     assertThat(example).contains(url);
     String expected = example.replace(url, "https://cdn.exemple.test/pfx/" + key);

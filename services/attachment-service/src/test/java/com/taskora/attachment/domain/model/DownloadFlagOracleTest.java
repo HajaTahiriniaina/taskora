@@ -39,7 +39,8 @@ class DownloadFlagOracleTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-006 — O15 : le jeu Q contient les 38 entrées de l'ordre (jamais retirées)")
+  @DisplayName(
+      "SC-ATTACH-006 — O15 : le jeu Q contient les 38 entrées de l'ordre (jamais retirées)")
   void caseSetIsComplete() {
     assertThat(T1Oracle.results("t1-download-flag.json")).hasSizeGreaterThanOrEqualTo(38);
   }

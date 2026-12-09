@@ -15,7 +15,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * Q-T0-1 = b (A-ATT-16) — {@link MimeRefinement#refine(String, String)} : table fermée indexée par
  * le type générique, invariants (jamais vers un type affichable, ni l'extension ni le drapeau
- * {@code image} ne changent), tout autre couple inchangé. Règle pure livrée en T1 et branchée en T2.
+ * {@code image} ne changent), tout autre couple inchangé. Règle pure livrée en T1 et branchée en
+ * T2.
  */
 class MimeRefinementTest {
   private static final String OOXML = "application/x-tika-ooxml";
@@ -68,22 +69,19 @@ class MimeRefinementTest {
 
   static Stream<Arguments> table() {
     java.util.ArrayList<Arguments> out = new java.util.ArrayList<>();
-    OFFICE.forEach(
-        (ext, type) -> {
-          out.add(Arguments.of(OOXML, ext, type));
-          out.add(Arguments.of(ZIP, ext, type));
-          out.add(Arguments.of(OCTET, ext, type));
-        });
-    OPEN_DOCUMENT.forEach(
-        (ext, type) -> {
-          out.add(Arguments.of(ZIP, ext, type));
-          out.add(Arguments.of(OCTET, ext, type));
-        });
-    OLE.forEach(
-        (ext, type) -> {
-          out.add(Arguments.of(MSOFFICE, ext, type));
-          out.add(Arguments.of(OCTET, ext, type));
-        });
+    OFFICE.forEach((ext, type) -> {
+      out.add(Arguments.of(OOXML, ext, type));
+      out.add(Arguments.of(ZIP, ext, type));
+      out.add(Arguments.of(OCTET, ext, type));
+    });
+    OPEN_DOCUMENT.forEach((ext, type) -> {
+      out.add(Arguments.of(ZIP, ext, type));
+      out.add(Arguments.of(OCTET, ext, type));
+    });
+    OLE.forEach((ext, type) -> {
+      out.add(Arguments.of(MSOFFICE, ext, type));
+      out.add(Arguments.of(OCTET, ext, type));
+    });
     out.add(Arguments.of("text/plain", "json", "application/json"));
     out.add(Arguments.of("video/quicktime", "mp4", "video/mp4"));
     out.add(Arguments.of(OCTET, "mp4", "video/mp4"));
@@ -92,7 +90,8 @@ class MimeRefinementTest {
 
   @ParameterizedTest(name = "{0} + .{1} → {2}")
   @MethodSource("table")
-  @DisplayName("Q-T0-1 — affinage : type générique + extension finale → type officiel (table A-ATT-16)")
+  @DisplayName(
+      "Q-T0-1 — affinage : type générique + extension finale → type officiel (table A-ATT-16)")
   void refines(String detected, String ext, String expected) {
     assertThat(MimeRefinement.refine(detected, ext)).isEqualTo(expected);
   }
@@ -131,7 +130,8 @@ class MimeRefinementTest {
 
   @ParameterizedTest(name = "{0} + .{1} inchangé")
   @MethodSource("unchanged")
-  @DisplayName("Q-T0-1 — affinage : tout autre couple (type précis ou extension hors table) inchangé")
+  @DisplayName(
+      "Q-T0-1 — affinage : tout autre couple (type précis ou extension hors table) inchangé")
   void unchangedPairs(String detected, String ext) {
     assertThat(MimeRefinement.refine(detected, ext)).isEqualTo(detected);
   }
@@ -162,7 +162,8 @@ class MimeRefinementTest {
           + " générique) n'est jamais modifié")
   void preciseTypesNeverChange() {
     for (String precise :
-        List.of("image/png", "image/jpeg", "application/pdf", "audio/mpeg", "video/mp4", "text/csv")) {
+        List.of(
+            "image/png", "image/jpeg", "application/pdf", "audio/mpeg", "video/mp4", "text/csv")) {
       for (String ext : List.of("docx", "json", "mp4", "odt", "xls", "png")) {
         assertThat(MimeRefinement.refine(precise, ext)).isEqualTo(precise);
       }

@@ -26,9 +26,9 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * SC-ATTACH-006 (critique), 037, 041 — {@code GET|HEAD /uploads/<clé>} avec le pilote S3 (s3mock,
  * préfixe {@code pfx/}, {@code AWS_S3_PUBLIC_URL} absente) : 302 présignée de 60 minutes sans
- * contrôle d'existence, en-têtes exacts du contrat (aucun en-tête de plus), {@code Location} décodée
- * sans signature, corps = gabarit de {@code RedirectResponse} avec l'URL échappée, réponse de S3 à
- * l'URL (disposition et type demandés), retour des erreurs HTML de Symfony.
+ * contrôle d'existence, en-têtes exacts du contrat (aucun en-tête de plus), {@code Location}
+ * décodée sans signature, corps = gabarit de {@code RedirectResponse} avec l'URL échappée, réponse
+ * de S3 à l'URL (disposition et type demandés), retour des erreurs HTML de Symfony.
  */
 class S3DeliveryIT extends T1WebTestBase {
   private static final AtomicInteger IDS = new AtomicInteger(9700);
@@ -81,8 +81,7 @@ class S3DeliveryIT extends T1WebTestBase {
   void presignedLocationDecoded() {
     String key = seed("Échéancier été.pdf", "Echeancier-ete.pdf", PDF);
     URI location = URI.create(get(upload(key)).header("Location"));
-    assertThat(location.getScheme() + "://" + location.getAuthority())
-        .isEqualTo(S3Mock.endpoint());
+    assertThat(location.getScheme() + "://" + location.getAuthority()).isEqualTo(S3Mock.endpoint());
     assertThat(location.getRawPath()).isEqualTo("/" + T1Data.BUCKET + "/" + T1Data.PREFIX + key);
     Map<String, String> q = T1Assert.query(location);
     assertThat(q)
@@ -133,7 +132,8 @@ class S3DeliveryIT extends T1WebTestBase {
     URI location = URI.create(get(upload(key)).header("Location"));
     HttpResponse<byte[]> s3 =
         HttpClient.newHttpClient()
-            .send(HttpRequest.newBuilder(location).build(), HttpResponse.BodyHandlers.ofByteArray());
+            .send(
+                HttpRequest.newBuilder(location).build(), HttpResponse.BodyHandlers.ofByteArray());
     assertThat(s3.statusCode()).isEqualTo(200);
     assertThat(s3.headers().firstValue("Content-Disposition"))
         .contains(
@@ -193,7 +193,8 @@ class S3DeliveryIT extends T1WebTestBase {
     }
     Map<String, String> g = T1Assert.query(URI.create(get.header("Location")));
     Map<String, String> h = T1Assert.query(URI.create(head.header("Location")));
-    for (String k : new String[] {"response-content-disposition", "response-content-type", "X-Amz-Expires"}) {
+    for (String k :
+        new String[] {"response-content-disposition", "response-content-type", "X-Amz-Expires"}) {
       assertThat(h.get(k)).as(k).isEqualTo(g.get(k));
     }
   }

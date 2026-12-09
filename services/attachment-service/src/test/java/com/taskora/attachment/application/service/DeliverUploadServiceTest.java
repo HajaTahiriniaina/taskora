@@ -64,8 +64,18 @@ class DeliverUploadServiceTest {
   private static AttachmentRow row(
       String name, String storageKey, String previewKey, String thumbKey) {
     return new AttachmentRow(
-        1, 1, null, null, name, storageKey, "application/octet-stream", 10, thumbKey, previewKey,
-        NOW, null);
+        1,
+        1,
+        null,
+        null,
+        name,
+        storageKey,
+        "application/octet-stream",
+        10,
+        thumbKey,
+        previewKey,
+        NOW,
+        null);
   }
 
   @Test
@@ -75,8 +85,7 @@ class DeliverUploadServiceTest {
     when(names.findForDelivery(k))
         .thenReturn(Optional.of(row("Échéancier été.pdf", k.value(), null, null)));
     UploadDelivery out = service.deliver(k, null);
-    assertThat(out)
-        .isEqualTo(new UploadDelivery.Redirect(302, PRESIGNED, "private, max-age=600"));
+    assertThat(out).isEqualTo(new UploadDelivery.Redirect(302, PRESIGNED, "private, max-age=600"));
     verify(storage).deliveryFor(k, "Échéancier été.pdf", true, "application/pdf");
   }
 
@@ -84,7 +93,8 @@ class DeliverUploadServiceTest {
   @DisplayName("SC-ATTACH-006 — ?download=1 : inline faux, type de la règle conservé")
   void downloadForcesAttachment() {
     StorageKey k = key("/Rapport.pdf");
-    when(names.findForDelivery(k)).thenReturn(Optional.of(row("Rapport.pdf", k.value(), null, null)));
+    when(names.findForDelivery(k))
+        .thenReturn(Optional.of(row("Rapport.pdf", k.value(), null, null)));
     service.deliver(k, "download=1");
     verify(storage).deliveryFor(k, "Rapport.pdf", false, "application/pdf");
   }
@@ -169,7 +179,8 @@ class DeliverUploadServiceTest {
   @DisplayName("SC-ATTACH-035 — ancienne clé d'image (AAAA/MM/<hex>.png) : nom de la ligne")
   void legacyKey() {
     StorageKey k = StorageKey.of("2026/12/" + HEX + ".png");
-    when(names.findForDelivery(k)).thenReturn(Optional.of(row("ancienne.png", k.value(), null, null)));
+    when(names.findForDelivery(k))
+        .thenReturn(Optional.of(row("ancienne.png", k.value(), null, null)));
     service.deliver(k, null);
     verify(storage).deliveryFor(k, "ancienne.png", true, "image/png");
   }
@@ -236,7 +247,8 @@ class DeliverUploadServiceTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-034 — fichier local absent (ObjectNotFoundException) : NotFound (404 HTML)")
+  @DisplayName(
+      "SC-ATTACH-034 — fichier local absent (ObjectNotFoundException) : NotFound (404 HTML)")
   void objectNotFound() {
     StorageKey k = key("/photo.png");
     when(names.findForDelivery(k)).thenReturn(Optional.empty());

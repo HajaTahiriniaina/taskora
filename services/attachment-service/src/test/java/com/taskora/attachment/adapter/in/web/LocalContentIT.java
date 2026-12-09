@@ -5,7 +5,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** SC-ATTACH-009, 017, 039 — {@code /content} avec le pilote local (contrat de {@link ContentContract}). */
+/**
+ * SC-ATTACH-009, 017, 039 — {@code /content} avec le pilote local (contrat de {@link
+ * ContentContract}).
+ */
 class LocalContentIT extends ContentContract {
   @DynamicPropertySource
   static void props(DynamicPropertyRegistry r) {

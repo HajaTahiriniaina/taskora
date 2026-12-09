@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** SC-ATTACH-009, 017, 039, 040 — {@code /content} avec le pilote S3 (s3mock, préfixe {@code pfx/}). */
+/**
+ * SC-ATTACH-009, 017, 039, 040 — {@code /content} avec le pilote S3 (s3mock, préfixe {@code pfx/}).
+ */
 class S3ContentIT extends ContentContract {
   @DynamicPropertySource
   static void props(DynamicPropertyRegistry r) {
@@ -37,7 +39,8 @@ class S3ContentIT extends ContentContract {
     int id = seed("a.pdf", BYTES, BYTES.length);
     T1Instrumentation.reset();
     var r =
-        RawHttp.send(port, "HEAD", content(id), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
+        RawHttp.send(
+            port, "HEAD", content(id), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
     assertThat(r.status()).isEqualTo(200);
     assertThat(T1Instrumentation.storageCalls()).doesNotContain("read");
   }

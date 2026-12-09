@@ -11,15 +11,16 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * SC-ATTACH-037 — périmètre du miroir : échoue si un cas du corpus n'est ni comparé ni rattaché à une
- * divergence nommée (DV-9 à DV-13), si une divergence inconnue est invoquée, ou si le corpus ne
+ * SC-ATTACH-037 — périmètre du miroir : échoue si un cas du corpus n'est ni comparé ni rattaché à
+ * une divergence nommée (DV-9 à DV-13), si une divergence inconnue est invoquée, ou si le corpus ne
  * couvre pas les trois opérations (GET et HEAD de {@code /uploads}, {@code /content}) et les refus
  * (401, 404, 405, 400).
  */
 @Tag("compat")
 class MirrorScopeTest {
   @Test
-  @DisplayName("SC-ATTACH-037 — chaque cas est comparé ou rattaché à une divergence nommée du contrat")
+  @DisplayName(
+      "SC-ATTACH-037 — chaque cas est comparé ou rattaché à une divergence nommée du contrat")
   void everyCaseIsComparedOrNamed() {
     List<Case> cases = T1MirrorSeed.seed().cases();
     assertThat(cases).hasSizeGreaterThanOrEqualTo(30);
@@ -31,7 +32,8 @@ class MirrorScopeTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-037 — le corpus couvre GET et HEAD de /uploads et /content, les refus 401, 404, 405 et 400")
+  @DisplayName(
+      "SC-ATTACH-037 — le corpus couvre GET et HEAD de /uploads et /content, les refus 401, 404, 405 et 400")
   void corpusCoversTheOperations() {
     Set<String> labels =
         T1MirrorSeed.seed().cases().stream().map(Case::label).collect(Collectors.toSet());

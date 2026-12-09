@@ -73,7 +73,7 @@ abstract class ContentContract extends T1WebTestBase {
   void memberAndArchived() {
     int id = seed("a.pdf", BYTES, BYTES.length);
     assertThat(getAs(T1Data.BOB, content(id)).status()).isEqualTo(200);
-    int archived = 9650;
+    int archived = 9990;
     String key = T1Data.key("archive.pdf");
     T1Data.attachment(archived, 9502, "archive.pdf", key, BYTES.length);
     store().put(key, BYTES);
@@ -88,15 +88,20 @@ abstract class ContentContract extends T1WebTestBase {
     int id = seed("a.pdf", BYTES, BYTES.length);
     Response get = getAs(T1Data.ALICE, content(id));
     Response head =
-        RawHttp.send(port, "HEAD", content(id), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
+        RawHttp.send(
+            port, "HEAD", content(id), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
     assertThat(head.status()).isEqualTo(200);
     assertThat(head.body()).isEmpty();
-    for (String h : new String[] {"Cache-Control", "Content-Length", "Content-Type", "X-Content-Type-Options"}) {
+    for (String h :
+        new String[] {
+          "Cache-Control", "Content-Length", "Content-Type", "X-Content-Type-Options"
+        }) {
       assertThat(head.header(h)).as(h).isEqualTo(get.header(h));
     }
     int absent = seed("absent.pdf", null, 10);
     Response h2 =
-        RawHttp.send(port, "HEAD", content(absent), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
+        RawHttp.send(
+            port, "HEAD", content(absent), "Authorization: Bearer " + T1Data.token(T1Data.ALICE));
     assertThat(h2.status()).isEqualTo(404);
     assertThat(h2.body()).isEmpty();
   }
@@ -175,9 +180,19 @@ abstract class ContentContract extends T1WebTestBase {
     assertThat(T1Instrumentation.storageCalls()).isEmpty();
   }
 
+  @Test
+  @DisplayName(
+      "SC-ATTACH-039 — schéma en minuscules (strcasecmp de Lexik) : « bearer x » est extrait, 401"
+          + " « Invalid JWT Token »")
+  void lowercaseSchemeIsExtracted() {
+    int id = seed("a.pdf", BYTES, BYTES.length);
+    assertLexik401(get(content(id), "Authorization: bearer x"), "Invalid JWT Token");
+  }
+
   @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"Basic abc", "Bearer", "Bearer ", "bearer x", "Token abc"})
-  @DisplayName("SC-ATTACH-039 — schéma autre que Bearer ou jeton vide : 401 « JWT Token not found »")
+  @ValueSource(strings = {"Basic abc", "Bearer", "Bearer ", "Token abc"})
+  @DisplayName(
+      "SC-ATTACH-039 — schéma autre que Bearer ou jeton vide : 401 « JWT Token not found »")
   void badScheme(String authorization) {
     int id = seed("a.pdf", BYTES, BYTES.length);
     assertLexik401(get(content(id), "Authorization: " + authorization), "JWT Token not found");
@@ -222,8 +237,22 @@ abstract class ContentContract extends T1WebTestBase {
 
   @ParameterizedTest(name = "{0}")
   @ValueSource(
-      strings = {"abc", "1abc", "01", "1.5", "%201", "+1", "0", "-1", "99999999999",
-          "2147483648", "1e3", "0x1", "%00", "1%00"})
+      strings = {
+        "abc",
+        "1abc",
+        "01",
+        "1.5",
+        "%201",
+        "+1",
+        "0",
+        "-1",
+        "99999999999",
+        "2147483648",
+        "1e3",
+        "0x1",
+        "%00",
+        "1%00"
+      })
   @DisplayName(
       "SC-ATTACH-009 — DV-12 : identifiant hors E12 : 404 « Ressource introuvable. », aucune requête"
           + " d'accès ni lecture du stockage (même « 01 », « 1.5 », « %201 » que Symfony prenait pour 1)")

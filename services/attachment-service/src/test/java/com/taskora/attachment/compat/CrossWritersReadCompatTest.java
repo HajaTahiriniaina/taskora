@@ -40,7 +40,8 @@ class CrossWritersReadCompatTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — renommage par Symfony : le nom servi par /uploads change sans redémarrage")
+  @DisplayName(
+      "SC-ATTACH-041 — renommage par Symfony : le nom servi par /uploads change sans redémarrage")
   void renameIsVisible() {
     Response rename =
         as(SYMFONY, seed.alice)
@@ -55,7 +56,8 @@ class CrossWritersReadCompatTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-041 — suppression par Symfony : /content répond 404 « Ressource introuvable. »")
+  @DisplayName(
+      "SC-ATTACH-041 — suppression par Symfony : /content répond 404 « Ressource introuvable. »")
   void deleteIsVisible() {
     Response delete = as(SYMFONY, seed.alice).delete("/api/attachments/" + seed.csv.id());
     assertThat(delete.statusCode()).isIn(200, 204);

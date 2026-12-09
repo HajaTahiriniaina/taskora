@@ -6,8 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaCall;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,8 +20,8 @@ import org.slf4j.Logger;
 /**
  * SC-ATTACH-032 (critique), SC-ATTACH-036, 028 — règles d'architecture ajoutées par T1
  * (backend-hexagonal.md §11 T1, A-ATT-13/14/15) ; les cinq règles de T0 restent dans {@link
- * ArchitectureTest}. Rouge tant que {@code UploadDeliveryController}, les ports d'invariants et
- * les adaptateurs JDBC n'existent pas.
+ * ArchitectureTest}. Rouge tant que {@code UploadDeliveryController}, les ports d'invariants et les
+ * adaptateurs JDBC n'existent pas.
  */
 class ArchitectureT1Test {
   private static final String ROOT = "com.taskora.attachment";
@@ -40,7 +40,8 @@ class ArchitectureT1Test {
     return DescribedPredicate.describe(
         "appel de " + owner.getSimpleName() + "." + method,
         call ->
-            call.getTargetOwner().isEquivalentTo(owner) && call.getTarget().getName().equals(method));
+            call.getTargetOwner().isEquivalentTo(owner)
+                && call.getTarget().getName().equals(method));
   }
 
   @Test
@@ -70,7 +71,8 @@ class ArchitectureT1Test {
   void controllersDependOnlyOnUseCases() {
     List<JavaClass> controllers =
         classes.stream()
-            .filter(c -> c.getPackageName().startsWith(WEB) && c.getSimpleName().endsWith("Controller"))
+            .filter(
+                c -> c.getPackageName().startsWith(WEB) && c.getSimpleName().endsWith("Controller"))
             .toList();
     assertThat(controllers).as("contrôleurs de T1").isNotEmpty();
     noClasses()
@@ -90,7 +92,8 @@ class ArchitectureT1Test {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-032 — les interfaces *Port résident dans application.port.out, les *UseCase dans application.port.in")
+  @DisplayName(
+      "SC-ATTACH-032 — les interfaces *Port résident dans application.port.out, les *UseCase dans application.port.in")
   void portsAndUseCasesPlacement() {
     classes()
         .that()
@@ -122,7 +125,8 @@ class ArchitectureT1Test {
     assertThat(classes.contain(ROOT + ".adapter.out.persistence.JdbcDownloadNameQuery")).isTrue();
     assertThat(classes.contain(ROOT + ".adapter.out.persistence.JdbcInvariantQuery")).isTrue();
     assertThat(classes.contain(ROOT + ".adapter.in.cli.VerifyCommandRunner")).isTrue();
-    assertThat(classes.contain(ROOT + ".application.port.in.VerifyAttachmentInvariantsUseCase")).isTrue();
+    assertThat(classes.contain(ROOT + ".application.port.in.VerifyAttachmentInvariantsUseCase"))
+        .isTrue();
   }
 
   @Test
@@ -179,6 +183,10 @@ class ArchitectureT1Test {
                   && List.of("trace", "debug", "info", "warn", "error")
                       .contains(call.getTarget().getName());
             });
-    noClasses().should().callMethodWhere(logWithThrowable).as("pas de Logger.x(String, Throwable)").check(classes);
+    noClasses()
+        .should()
+        .callMethodWhere(logWithThrowable)
+        .as("pas de Logger.x(String, Throwable)")
+        .check(classes);
   }
 }

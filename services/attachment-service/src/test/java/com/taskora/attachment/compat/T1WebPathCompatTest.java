@@ -29,7 +29,8 @@ class T1WebPathCompatTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("paths")
-  @DisplayName("SC-ATTACH-036 — chemin brut à travers web : jamais 5xx, 404 HTML de Symfony ou fichier")
+  @DisplayName(
+      "SC-ATTACH-036 — chemin brut à travers web : jamais 5xx, 404 HTML de Symfony ou fichier")
   void throughWeb(String path) {
     Response r = as(WEB, null).header("Host", T1MirrorSeed.HOST).get(path);
     assertThat(r.statusCode()).as(path).isLessThan(500);

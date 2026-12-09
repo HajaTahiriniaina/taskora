@@ -15,9 +15,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * SC-ATTACH-037 (critique) — miroir de T1 : Symfony ({@code api:80}) contre attachment-service
  * ({@code attachment:8080}), même base, même stockage, mêmes requêtes (corpus semé par l'API
- * Symfony), règles de comparaison de {@code x-tranches.T1.mirror}. Trois passes de stockage
- * ({@code local}, {@code s3}, {@code s3} avec {@code AWS_S3_PUBLIC_URL}) : {@code
- * -Dcompat.storage.driver}. Exécuté par Manuel (tag {@code compat}).
+ * Symfony), règles de comparaison de {@code x-tranches.T1.mirror}. Trois passes de stockage ({@code
+ * local}, {@code s3}, {@code s3} avec {@code AWS_S3_PUBLIC_URL}) : {@code -Dcompat.storage.driver}.
+ * Exécuté par Manuel (tag {@code compat}).
  */
 @Tag("compat")
 class T1MirrorCompatibilityTest {

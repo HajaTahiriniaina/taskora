@@ -25,19 +25,27 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Corpus de miroir de T1 (A-ATT-17 point 1) : semé <b>par l'API Symfony</b> (téléversements réels),
- * rejoué contre {@code http://api:80} (Symfony) et {@code http://attachment:8080} avec le même en-tête
- * {@code Host}. Règles de comparaison : {@code x-tranches.T1.mirror} du contrat. Chaque cas est soit
- * comparé, soit rattaché à une divergence nommée de {@link #NAMED_DIVERGENCES} (aucune autre).
+ * rejoué contre {@code http://api:80} (Symfony) et {@code http://attachment:8080} avec le même
+ * en-tête {@code Host}. Règles de comparaison : {@code x-tranches.T1.mirror} du contrat. Chaque cas
+ * est soit comparé, soit rattaché à une divergence nommée de {@link #NAMED_DIVERGENCES} (aucune
+ * autre).
  */
 final class T1MirrorSeed {
   static final String HOST = "taskora.exemple.test";
-  static final Set<String> NAMED_DIVERGENCES =
-      Set.of("DV-9", "DV-10", "DV-11", "DV-12", "DV-13");
+  static final Set<String> NAMED_DIVERGENCES = Set.of("DV-9", "DV-10", "DV-11", "DV-12", "DV-13");
+
   /** En-têtes de transport hors comparaison. */
   static final Set<String> EXCLUDED =
       Set.of(
-          "date", "server", "x-powered-by", "vary", "connection", "keep-alive",
-          "transfer-encoding", "content-encoding", "x-taskora-backend");
+          "date",
+          "server",
+          "x-powered-by",
+          "vary",
+          "connection",
+          "keep-alive",
+          "transfer-encoding",
+          "content-encoding",
+          "x-taskora-backend");
 
   /** Cas du corpus ; {@code divergence} non nul : exclu de la comparaison, nommé. */
   record Case(
@@ -97,23 +105,70 @@ final class T1MirrorSeed {
       }
     }
     c.add(new Case("download=abc", "GET", "/uploads/" + png.key() + "?download=abc", null, null));
-    c.add(new Case("clé absente", "GET", "/uploads/2026/12/0123456789abcdef0123456789abcdef/absent.pdf", null, null));
-    c.add(new Case("clé hors motif", "GET", "/uploads/2026/12/0123456789ABCDEF0123456789ABCDEF/x.pdf", null, null));
+    c.add(
+        new Case(
+            "clé absente",
+            "GET",
+            "/uploads/2026/12/0123456789abcdef0123456789abcdef/absent.pdf",
+            null,
+            null));
+    c.add(
+        new Case(
+            "clé hors motif",
+            "GET",
+            "/uploads/2026/12/0123456789ABCDEF0123456789ABCDEF/x.pdf",
+            null,
+            null));
     c.add(new Case("listage", "GET", "/uploads/", null, null));
     c.add(new Case("%2F décodé", "GET", "/uploads/" + png.key().replace("/", "%2F"), null, null));
     for (String m : List.of("GET", "HEAD")) {
-      c.add(new Case(m + " /content membre", m, "/api/attachments/" + png.id() + "/content", "alice", null));
-      c.add(new Case(m + " /content non-membre", m, "/api/attachments/" + png.id() + "/content", "eve", null));
-      c.add(new Case(m + " /content inexistant", m, "/api/attachments/999999999/content", "alice", null));
-      c.add(new Case(m + " /content sans jeton", m, "/api/attachments/" + png.id() + "/content", null, null));
+      c.add(
+          new Case(
+              m + " /content membre",
+              m,
+              "/api/attachments/" + png.id() + "/content",
+              "alice",
+              null));
+      c.add(
+          new Case(
+              m + " /content non-membre",
+              m,
+              "/api/attachments/" + png.id() + "/content",
+              "eve",
+              null));
+      c.add(
+          new Case(
+              m + " /content inexistant", m, "/api/attachments/999999999/content", "alice", null));
+      c.add(
+          new Case(
+              m + " /content sans jeton",
+              m,
+              "/api/attachments/" + png.id() + "/content",
+              null,
+              null));
     }
-    c.add(new Case("/content jeton invalide", "GET", "/api/attachments/" + png.id() + "/content", "bad", null));
-    c.add(new Case("/content Range ignoré", "GET", "/api/attachments/" + png.id() + "/content", "alice", null, "Range: bytes=0-3"));
+    c.add(
+        new Case(
+            "/content jeton invalide",
+            "GET",
+            "/api/attachments/" + png.id() + "/content",
+            "bad",
+            null));
+    c.add(
+        new Case(
+            "/content Range ignoré",
+            "GET",
+            "/api/attachments/" + png.id() + "/content",
+            "alice",
+            null,
+            "Range: bytes=0-3"));
     for (String m : List.of("POST", "PUT", "PATCH", "DELETE", "OPTIONS")) {
       c.add(new Case("405 " + m, m, "/api/attachments/" + png.id() + "/content", "alice", null));
     }
     c.add(new Case("DV-12 abc", "GET", "/api/attachments/abc/content", "alice", "DV-12"));
-    c.add(new Case("DV-12 01", "GET", "/api/attachments/0" + png.id() + "/content", "alice", "DV-12"));
+    c.add(
+        new Case(
+            "DV-12 01", "GET", "/api/attachments/0" + png.id() + "/content", "alice", "DV-12"));
     c.add(new Case("DV-12 0", "GET", "/api/attachments/0/content", "alice", "DV-12"));
     return c;
   }
@@ -149,7 +204,8 @@ final class T1MirrorSeed {
     return new Response[] {sf, at};
   }
 
-  private static final Pattern SIGNED = Pattern.compile("([?&])(X-Amz-(?:Signature|Date|Security-Token))=[^&]*");
+  private static final Pattern SIGNED =
+      Pattern.compile("([?&])(X-Amz-(?:Signature|Date|Security-Token))=[^&]*");
 
   /** {@code Location} présignée sans signature, date ni jeton, et crédentiel sans date. */
   static String unsigned(String location) {
@@ -190,8 +246,11 @@ final class T1MirrorSeed {
   }
 
   private static String escape(String s) {
-    return s.replace("&", "&amp;").replace("\"", "&quot;").replace("'", "&#039;")
-        .replace("<", "&lt;").replace(">", "&gt;");
+    return s.replace("&", "&amp;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#039;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;");
   }
 
   private static Map<String, String> headers(Response r) {

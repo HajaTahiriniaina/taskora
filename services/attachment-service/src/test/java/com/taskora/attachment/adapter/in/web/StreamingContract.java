@@ -32,10 +32,10 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * SC-ATTACH-040 (critique) — {@code /content} en flux avec un fichier de 100 Mio ({@code
- * @Tag("volume")}) : empreinte sha256 identique, mémoire (tas ancien) bornée, 20 téléchargements
- * simultanés, coupure du client (flux abandonné, aucune ligne {@code ERROR}, threads et connexions
- * revenus à leur niveau).
+ * SC-ATTACH-040 (critique) — {@code /content} en flux avec un fichier de 100 Mio
+ * ({@code @Tag("volume")}) : empreinte sha256 identique, mémoire (tas ancien) bornée, 20
+ * téléchargements simultanés, coupure du client (flux abandonné, aucune ligne {@code ERROR},
+ * threads et connexions revenus à leur niveau).
  */
 @Tag("volume")
 @ExtendWith(OutputCaptureExtension.class)
@@ -90,7 +90,8 @@ abstract class StreamingContract extends T1WebTestBase {
   private static long oldGenUsed() {
     long sum = 0;
     for (MemoryPoolMXBean p : ManagementFactory.getMemoryPoolMXBeans()) {
-      if (p.getType() == MemoryType.HEAP && (p.getName().contains("Old") || p.getName().contains("Tenured"))) {
+      if (p.getType() == MemoryType.HEAP
+          && (p.getName().contains("Old") || p.getName().contains("Tenured"))) {
         sum += p.getUsage().getUsed();
       }
     }
@@ -114,13 +115,12 @@ abstract class StreamingContract extends T1WebTestBase {
     Thread sampler =
         Thread.ofPlatform()
             .daemon()
-            .start(
-                () -> {
-                  while (!stop.get()) {
-                    peak.accumulateAndGet(oldGenUsed(), Math::max);
-                    Thread.onSpinWait();
-                  }
-                });
+            .start(() -> {
+              while (!stop.get()) {
+                peak.accumulateAndGet(oldGenUsed(), Math::max);
+                Thread.onSpinWait();
+              }
+            });
     RawHttp.Streamed s;
     try {
       s = RawHttp.stream(port, "GET", content(id), 0, auth());
@@ -137,7 +137,8 @@ abstract class StreamingContract extends T1WebTestBase {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-040 — 20 téléchargements simultanés de 100 Mio : tous complets, empreintes identiques")
+  @DisplayName(
+      "SC-ATTACH-040 — 20 téléchargements simultanés de 100 Mio : tous complets, empreintes identiques")
   void twentyConcurrent() throws Exception {
     int id = attachment();
     try (ExecutorService pool = Executors.newFixedThreadPool(20)) {
@@ -169,7 +170,8 @@ abstract class StreamingContract extends T1WebTestBase {
     }
     Awaitility.await()
         .atMost(Duration.ofSeconds(30))
-        .untilAsserted(() -> assertThat(Thread.activeCount()).isLessThanOrEqualTo(threadsBefore + 2));
+        .untilAsserted(
+            () -> assertThat(Thread.activeCount()).isLessThanOrEqualTo(threadsBefore + 2));
     assertThat(output.getAll()).doesNotContain(" ERROR ");
     RawHttp.Streamed again = RawHttp.stream(port, "GET", content(id), 0, auth());
     assertThat(again.complete()).isTrue();
