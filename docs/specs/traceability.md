@@ -35,6 +35,7 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
   - **ce que `validé` ne couvre pas** : la répétition RB0–RB9 de T2, la mini-répétition de T1, les portes P2 à P9 et les critères 6, 9 et 10 du §10 de l'ordre de travail restent exigés avant la sortie et la bascule de T2. La CI de `main` sur `dfdb4b1` (run `47273876910`) était en cours au moment de la validation : elle n'est pas citée comme preuve.
 
 - **Phase 4, T0 d'attachment-service (Paul, 09/12/2026)** : lignes SC-ATTACH-018 à 033 renseignées depuis les `@DisplayName` de `services/attachment-service/src/test/java` (branche `feat/attachment-t0`, chemins abrégés `…/` = `services/attachment-service/src/test/java/com/taskora/attachment/`). Statut `vert (local)` : `clean verify` complet vert (identity 737/257, board 4 948/3 257, attachment 1 347/78, 0 ignoré), qualité et `rewrite:dryRun` sans changement, Sonar 0 bug 0 vulnérabilité, revue BackReviewer boucle 3 ACCEPTÉE (`docs/reviews/2026-12-08-attachment-t0.md`), recette BackAli (`docs/reviews/2026-12-09-attachment-t0-recette.md`), compat 018/025 verts sur pile jetable. Intégrité vérifiée par Paul : depuis `f1367c5` (commit des tests), seuls `873cca1` et `7b0f47a` touchent les tests, autorisés par écrit, sans affaiblissement (assertions retirées remplacées à l'identique par les recettes OpenRewrite ; défaut d'ordre de `@DynamicPropertySource`, XML de fixture invalide, utilisateur effectif d'`api`). Passage à `validé` : après CI verte sur la PR (P2-T0, push soumis à l'accord de l'utilisateur).
+- **Ordres de travail du 09/12/2026 (Paul)** : T5 de board (`phase-3-board-workorder-t5.md`) ajoute SC-TRASH-016 à 019 ; T1 d'attachment-service (`phase-4-attachment-workorder-t1.md`) ajoute SC-ATTACH-034 à 043. Surcharges pour attachment-service (E1/U8-a, comme le §5.5 pour board) : l'attendu « 403 » des non-membres de SC-ATTACH-009 et SC-ATTACH-017 devient **404** `Ressource introuvable.`
 
 ## Synthèse au 04/12/2026
 
@@ -47,12 +48,12 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | COMMENT | comments-mentions.md (001–012), phase-3-board-service.md (013–016) | 16 | 8 | 5 | 3 | à écrire |
 | ACTIVITY | activity.md (001–007), phase-3-board-service.md (008) | 8 | 3 | 4 | 1 | T2 (04/12/2026) : 7 `validé` ; à écrire : 006 |
 | ARCHIVE | archives-trash.md | 7 | 3 | 3 | 1 | T2 (04/12/2026) : 7 `validé` (007 côté serveur seulement) |
-| TRASH | archives-trash.md (001–010), phase-3-board-service.md (011–015) | 15 | 10 | 3 | 2 | SC-TRASH-007 (T1) : `validé` (01/12/2026, R2) ; T2 (04/12/2026) : 001 à 004, 009, 010 `validé` (010 côté serveur seulement) ; à écrire : 005, 006, 008, 011 à 015 (T5) |
-| ATTACH | attachments.md (001–017), phase-4-attachment-workorder-t0.md (018–033) | 33 | 17 | 15 | 1 | 001–017 : à écrire (T1 à T3) ; T0 (Paul, 09/12/2026) : 018–033 `vert (local)`, P1-T0 validée, `validé` après CI verte sur la PR (P2-T0) |
+| TRASH | archives-trash.md (001–010), phase-3-board-service.md (011–015), phase-3-board-workorder-t5.md (016–019) | 19 | 12 | 5 | 2 | SC-TRASH-007 (T1) : `validé` (01/12/2026, R2) ; T2 (04/12/2026) : 001 à 004, 009, 010 `validé` (010 côté serveur seulement) ; à écrire : 005, 006, 008, 011 à 019 (T5, ordre de travail du 09/12/2026) |
+| ATTACH | attachments.md (001–017), phase-4-attachment-workorder-t0.md (018–033), phase-4-attachment-workorder-t1.md (034–043) | 43 | 23 | 19 | 1 | 001–017 : à écrire (T1 à T3) ; T0 (Paul, 09/12/2026) : 018–033 `vert (local)`, P1-T0 validée, `validé` après CI verte sur la PR (P2-T0) |
 | NOTIF | notifications-push.md | 7 | 3 | 3 | 1 | à écrire |
 | PUSH | notifications-push.md | 10 | 5 | 5 | 0 | à écrire |
 | IMPORT | trello-import.md | 16 | 9 | 6 | 1 | à écrire |
-| **Total** | | **244** | **117** | **96** | **31** | |
+| **Total** | | **258** | **125** | **102** | **31** | |
 
 ## Matrice détaillée
 
@@ -365,6 +366,10 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | SC-TRASH-013 | Restauration pendant la purge | important | board-service | phase 3 T5 : intégration (concurrence) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | SC-TRASH-014 | Purge d'un grand tableau sans bloquer les autres | important | board-service | phase 3 T5 : intégration (volume) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | SC-TRASH-015 | Purge en cascade d'éléments plus récents | secondaire | board-service | phase 3 T5 : intégration (selon E30) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-TRASH-016 | Contrôles d'accès de la suppression définitive | critique | board-service | phase 3 T5 : sécurité (matrice), API, concurrence, compatibilité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-TRASH-017 | Libération des objets par Symfony (`POST /internal/storage/release`) | critique | board-service / Symfony | phase 3 T5 : PHPUnit, intégration (WireMock, client) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-TRASH-018 | Clés à libérer : collecte, déduplication, découpage | important | board-service | phase 3 T5 : intégration | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-TRASH-019 | Bail de l'outbox vérifié | important | board-service | phase 3 T5 : intégration (horloge injectée) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | SC-ATTACH-001 | Joindre un fichier à une carte | critique | attachment-service | API, intégration (émulateur S3, A-ATT-9) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | e2e bouton « Pièce jointe » avec barre de progression | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-ATTACH-002 | Limite de 100 Mo | critique | attachment-service | API, intégration | Backend (BackTesteur) | à définir par le Testeur | à écrire |
@@ -407,6 +412,16 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | SC-ATTACH-031 | Règle de renommage | important | attachment-service | T0 : unitaire paramétré | Backend (BackTesteur) | `…/domain/model/RenameRuleOracleTest#likeSymfony` | vert (local) ; parité stricte par défaut (DV-8, D-ATT-7 ouverte) |
 | SC-ATTACH-032 | Architecture hexagonale | critique | attachment-service | T0 : unitaire (ArchUnit) | Backend (BackTesteur) | `…/architecture/ArchitectureTest#rule` (24 règles) | vert (local) — `validé` après CI verte (P2-T0) |
 | SC-ATTACH-033 | Conteneur et réseaux | important | attachment-service | T0 : CI (`attachment-compose-check`), revue de compose | DevOps (Manuel) | `.github/scripts/attachment-compose-check.sh` (job `attachment-compose-check`) ; inspection du conteneur dans la pile jetable | vert (local : `compose-check` OK=85 KO=0, inspection conforme) — à constater en CI (P2-T0) |
+| SC-ATTACH-034 | Diffusion avec le pilote local | critique | attachment-service | T1 : intégration, compatibilité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-035 | Nom de téléchargement servi | important | attachment-service | T1 : intégration, compatibilité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-036 | Routage de T1 | critique | attachment-service | T1 : compatibilité (exécuté par Manuel) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-037 | Miroir de T1 | critique | attachment-service | T1 : compatibilité (deux pilotes) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-038 | Fichiers des autres écrivains servis immédiatement | critique | attachment-service | T1 : compatibilité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-039 | Accès de `/content` : jeton, corbeille, archives, identifiants | critique | attachment-service | T1 : sécurité (matrice), API | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-040 | Flux, coupures et charge | important | attachment-service | T1 : intégration (volume) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-041 | Pannes du stockage | important | attachment-service | T1 : intégration, sécurité (journaux) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-ATTACH-042 | Retour arrière de T1 sans effet | critique | attachment-service | T1 : répétition (Manuel, BackAli) | DevOps (Manuel) | à définir par le Testeur | à écrire |
+| SC-ATTACH-043 | Latence de `/uploads/` | important | attachment-service | T1 : mesure (Manuel) | DevOps (Manuel) | à définir par le Testeur | à écrire |
 | SC-NOTIF-001 | Recevoir et lister ses notifications | critique | notification-service | API, sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | e2e panneau 🔔 (badge, filtre « non lues ») | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-NOTIF-002 | Jamais l'acteur, jamais en double | critique | notification-service | unitaire (calcul des destinataires) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
