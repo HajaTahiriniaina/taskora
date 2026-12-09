@@ -24,8 +24,11 @@ public class DatabaseStartupCheck {
   /** Lève une exception si le mode SQL du serveur ne convient pas. */
   public void verify() {
     String sqlMode =
-        Objects.requireNonNullElse(
-            jdbc.sql("SELECT @@sql_mode").query(String.class).optional().orElse(null), "");
+        jdbc.sql("SELECT @@sql_mode")
+            .query(String.class)
+            .optional()
+            .filter(Objects::nonNull)
+            .orElse("");
     if (Arrays.stream(sqlMode.split(",")).noneMatch("STRICT_TRANS_TABLES"::equals)) {
       throw new IllegalStateException(
           "sql_mode du serveur sans STRICT_TRANS_TABLES : démarrage refusé (A-ATT-1).");

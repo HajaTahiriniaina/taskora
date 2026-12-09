@@ -8,7 +8,6 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.function.Function;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -91,8 +90,10 @@ public final class ConfigurationGuard {
     }
 
     String gotenberg = orDefault(variables, "GOTENBERG_URL", "http://converter:3000");
-    URI gotenbergUrl =
-        Objects.requireNonNull(absoluteUrl(gotenberg, "GOTENBERG_URL doit être une URL absolue."));
+    URI gotenbergUrl = absoluteUrl(gotenberg, "GOTENBERG_URL doit être une URL absolue.");
+    if (gotenbergUrl == null) {
+      throw new ConfigurationException("GOTENBERG_URL doit être une URL absolue.");
+    }
 
     return new AttachmentProperties(
         orDefault(variables, "ATTACHMENT_DB_URL", "jdbc:mariadb://database:3306/taskora"),
