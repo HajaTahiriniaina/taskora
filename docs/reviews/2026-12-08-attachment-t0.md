@@ -259,3 +259,55 @@ Inchangés par rapport à la boucle 1 : 4 (note A-ATT-7, faite dans 6d2a432), 5 
 - `git diff 8ec276d..HEAD -- services/board-service` : **vide**.
 
 Verdict final de la boucle 2 : **REFUSÉ** (B2, B1 reste), levée attendue en boucle 3.
+
+---
+
+# Boucle 3 (2026-12-09) — verdict final
+
+Revue de HEAD (correctif 000d034 sur 8c08a2e). Aucune modification du code, des tests ni du `pom.xml` par le reviewer.
+
+## Verdict : **ACCEPTÉ**
+
+Aucun point bloquant, aucun point majeur. B2 et B1 (reste) sont levés.
+
+## 1. Résultats des outils
+
+| Contrôle | Commande | Statut | Problèmes |
+|---|---|---|---|
+| Profil `quality`, tous modules, **avec `clean`** | `clean -Pquality verify -DskipTests -DskipITs` (sans `-pl`) | vert, `BUILD SUCCESS` (parent, identity, board, attachment) | Checker : compilation de 97, 299 et 59 sources sans erreur ; Spotless 0 à corriger (attachment : 92 fichiers propres) ; Checkstyle 0 violation dans les 4 modules |
+| Tests et couverture, tous modules | `clean verify` (sans `-pl`) | vert, `BUILD SUCCESS` (identity 3 min 23, board 7 min 47, attachment 1 min 00) | 0 échec, 0 erreur, 0 ignoré ; JaCoCo « All coverage checks have been met » ×3 |
+| Refactorings et dépréciations | `rewrite:dryRun` | vert | `Applying recipes would make no changes` |
+| Analyse statique | SonarQube 26.10 Community jetable `taskora-att-t0-sonar` (supprimé : conteneur et réseau), scanner Maven, copie sans `.git`, **sans aucune retouche du code** | vert, porte de qualité OK | **0 bug, 0 vulnérabilité, 0 security hotspot**, 2 code smells connus (`PhpUrlPath.java:38` S8786, `AttachmentDbPrivilegesIT.java:249` S2699). Couverture 87,8 %, duplication 0 %, 2 292 lignes |
+| Dépendances | arbre vérifié en boucle 2 (aucun changement de dépendance depuis) ; OWASP en CI (`attachment-security`) | inchangé | voir boucle 2, §5 |
+
+**Compteurs du `clean verify` complet** :
+
+| Module | Surefire | Failsafe | JaCoCo |
+|---|---|---|---|
+| identity-service | 737 / 0 échec | 257 / 0 échec | seuils atteints |
+| board-service | 4 948 / 0 échec | 3 257 / 0 échec | seuils atteints |
+| attachment-service | 1 347 / 0 échec | 78 / 0 échec | seuils atteints |
+
+## 2. Contrôle des correctifs de 000d034
+
+Le commit ne touche que deux fichiers (9 insertions, 5 suppressions).
+- **B2 levé** : `ConfigurationGuard.java` remplace `Objects.requireNonNull(absoluteUrl(...))` par un `if (gotenbergUrl == null) throw new ConfigurationException(...)` au message inchangé ; l'import `Objects` inutile est retiré. Le Checker passe à 0 erreur avec `clean`.
+- **B1 levé** : `DatabaseStartupCheck.java` utilise `.optional().filter(Objects::nonNull).orElse("")`. Comportement inchangé (ligne absente ou nulle donne `""`, donc refus). Sonar : 0 bug. Le Checker reste à 0 erreur sur le même commit.
+- Exclusions Sonar : toujours `e1,e2,b1…b11,a1,a2,a3,a4`, aucune nouvelle. Aucun `NOSONAR` ni `@SuppressWarnings` en code de production (les `@SuppressWarnings` restants sont dans les tests, hérités et déjà admis).
+
+## 3. Points bloquants et majeurs
+Aucun.
+
+## 4. Points mineurs restants (non bloquants)
+- 4 (note A-ATT-7, faite dans 6d2a432), 5 et 6 (T2 et T1, sur demande écrite), 7, 8, 12 (P3-T0), 13 : inchangés.
+- Code smells Sonar connus : `PhpUrlPath` S8786 (`PhpUrlPath.java:38`) et S2699 sur `AttachmentDbPrivilegesIT.java:249` (test, hors périmètre de modification de BackCodeur ; à traiter via BackTesteur).
+- httpclient 4.x en portée `test` (rest-assured) : à surveiller par le job CI `attachment-security`.
+- Passe compat de Manuel (018, 025) non rejouée par le reviewer.
+- Preuve des prochaines tranches : toujours joindre `clean` à la commande du profil `quality`.
+
+## 5. Contrôle d'intégrité des tests (boucle 3)
+- `git log f1367c5..HEAD -- services/attachment-service/src/test` : exactement **873cca1** et **7b0f47a**. Aucun autre commit ; 000d034 ne touche aucun test.
+- Aucun `@Disabled` ajouté, seuils JaCoCo, exclusions Surefire et Failsafe inchangés.
+- `git diff 8ec276d..HEAD -- services/board-service` : **vide**.
+
+Verdict final : **ACCEPTÉ**.
