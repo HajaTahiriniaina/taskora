@@ -5,12 +5,15 @@ import static com.taskora.board.compat.CompatStack.SYMFONY;
 import static com.taskora.board.compat.CompatStack.json;
 import static com.taskora.board.compat.CompatStack.send;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import com.taskora.board.compat.CompatStack.Account;
 import com.taskora.board.support.LotBHtmlTrees;
 import io.restassured.response.Response;
 import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -151,6 +154,68 @@ final class T4Compat {
     }
   }
 
+  /**
+   * Fiche ({@code comments[]}) : ordre et canonicalisation, AVANT la normalisation des dates de
+   * {@link T2Compat#normalized}. Symfony trie {@code comments} par {@code createdAt DESC} seul
+   * (Card.php l. 87), board-service par {@code created_at DESC, id ASC} ; {@code created_at} est à
+   * la seconde et les jumeaux sont joués l'un après l'autre : à règle identique, l'ordre observé
+   * peut différer selon la seconde où tombent les commentaires. Donc :
+   *
+   * <ol>
+   *   <li>la règle d'ordre est vérifiée sur le corps BRUT de chaque jumeau : {@code createdAt} non
+   *       croissant et, à {@code createdAt} égal, {@code id} strictement croissant ;
+   *   <li>puis {@code comments} est réordonné par {@code id} croissant (ordre de création, le même
+   *       dans les deux jumeaux puisque le script est le même), indépendant de l'horloge.
+   * </ol>
+   *
+   * Un corps sans tableau {@code comments} est rendu tel quel.
+   *
+   * @param side amont du jumeau (pour le message d'échec)
+   * @param step étape (pour le message d'échec)
+   * @param raw corps brut
+   * @return copie canonique, ou {@code raw} s'il ne porte pas de tableau {@code comments}
+   */
+  static JsonNode canonicalComments(String side, String step, JsonNode raw) {
+    if (!(raw instanceof ObjectNode) || !(raw.get("comments") instanceof ArrayNode comments)) {
+      return raw;
+    }
+    assertCommentOrder(side, step, comments);
+    List<JsonNode> sorted = new ArrayList<>();
+    comments.forEach(sorted::add);
+    sorted.sort(Comparator.comparingLong(c -> c.path("id").asLong()));
+    ObjectNode out = (ObjectNode) raw.deepCopy();
+    ArrayNode canonical = out.putArray("comments");
+    sorted.forEach(c -> canonical.add(c.deepCopy()));
+    return out;
+  }
+
+  /** Règle d'ordre de {@code comments[]} : {@code createdAt} non croissant, puis {@code id} ASC. */
+  private static void assertCommentOrder(String side, String step, ArrayNode comments) {
+    for (int i = 1; i < comments.size(); i++) {
+      JsonNode before = comments.get(i - 1);
+      JsonNode after = comments.get(i);
+      OffsetDateTime b = OffsetDateTime.parse(before.path("createdAt").asString());
+      OffsetDateTime a = OffsetDateTime.parse(after.path("createdAt").asString());
+      boolean later = a.toInstant().isAfter(b.toInstant());
+      boolean tieNotAscending =
+          a.toInstant().equals(b.toInstant())
+              && after.path("id").asLong() <= before.path("id").asLong();
+      if (later || tieNotAscending) {
+        fail(
+            "%s, étape « %s » : ordre de comments[] contraire à createdAt DESC puis id ASC entre"
+                + " les rangs %d et %d : id %d (%s) puis id %d (%s)",
+            side,
+            step,
+            i - 1,
+            i,
+            before.path("id").asLong(),
+            before.path("createdAt").asString(),
+            after.path("id").asLong(),
+            after.path("createdAt").asString());
+      }
+    }
+  }
+
   /** Étape d'un jumeau. */
   record Step(String label, int status, JsonNode body) {}
 
@@ -158,10 +223,16 @@ final class T4Compat {
   static final class Recorder {
     final List<Step> steps = new ArrayList<>();
     final List<String> keys = new ArrayList<>();
+    private final String side;
+
+    Recorder(String side) {
+      this.side = side;
+    }
 
     Response record(String label, Response r) {
       JsonNode body = r.asString() == null || r.asString().isEmpty() ? null : json(r);
-      steps.add(new Step(label, r.statusCode(), T2Compat.normalized(byKeyRank(body, keys))));
+      JsonNode canonical = canonicalComments(side, label, body);
+      steps.add(new Step(label, r.statusCode(), T2Compat.normalized(byKeyRank(canonical, keys))));
       return r;
     }
 
@@ -185,8 +256,8 @@ final class T4Compat {
    * étape. Rend les côtés (Symfony puis board-service).
    */
   static List<Side> twin(String title, Account owner, Account member, Script script) {
-    Recorder onSymfony = new Recorder();
-    Recorder onBoard = new Recorder();
+    Recorder onSymfony = new Recorder(SYMFONY);
+    Recorder onBoard = new Recorder(BOARD);
     List<Side> sides = new ArrayList<>();
     for (String base : new String[] {SYMFONY, BOARD}) {
       int board = T2Compat.createBoard(SYMFONY, owner, title);
