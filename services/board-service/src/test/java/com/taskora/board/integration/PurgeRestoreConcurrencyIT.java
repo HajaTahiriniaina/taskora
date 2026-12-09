@@ -49,7 +49,7 @@ class PurgeRestoreConcurrencyIT extends T5ApiTestBase {
                       raw("DELETE", alice(), "/api/trash/cards/" + T5Fixture.CARD_TRASHED, null)
                           .status()));
       String what = "exécution " + run + " : " + codes;
-      boolean restoreWon = codes.get(0) == 200;
+      boolean restoreWon = codes.getFirst() == 200;
       if (restoreWon) {
         restored++;
         assertThat(codes).as(what).containsExactly(200, 404);

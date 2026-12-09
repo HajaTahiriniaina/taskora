@@ -42,18 +42,26 @@ class PurgeCascadeIT extends T5ApiTestBase {
     }
     assertThat(count("SELECT COUNT(*) FROM taskora.notification WHERE board_id = 52101")).isZero();
     assertThat(
-            count("SELECT COUNT(*) FROM taskora.attachment WHERE card_id BETWEEN 52301 AND 52307"))
-        .isZero();
-    assertThat(count("SELECT COUNT(*) FROM taskora.activity WHERE card_id BETWEEN 52301 AND 52307"))
+            count(
+                "SELECT COUNT(*) FROM taskora.attachment WHERE card_id IN (52301, 52302, 52303, 52305, 52306, 52307)"))
         .isZero();
     assertThat(
             count(
-                "SELECT COUNT(*) FROM taskora.checklist_item WHERE card_id BETWEEN 52301 AND 52307"))
+                "SELECT COUNT(*) FROM taskora.activity WHERE card_id IN (52301, 52302, 52303, 52305, 52306, 52307)"))
         .isZero();
-    assertThat(count("SELECT COUNT(*) FROM taskora.comment WHERE card_id BETWEEN 52301 AND 52307"))
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM taskora.checklist_item WHERE card_id IN (52301, 52302, 52303, 52305, 52306, 52307)"))
+        .isZero();
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM taskora.comment WHERE card_id IN (52301, 52302, 52303, 52305, 52306, 52307)"))
         .isZero();
     assertThat(count("SELECT COUNT(*) FROM taskora.custom_field_value WHERE field_id = 52801"))
         .isZero();
+    assertThat(exists("attachment", 52508))
+        .as("pièce jointe de la carte 52304, tableau B")
+        .isTrue();
   }
 
   @Test

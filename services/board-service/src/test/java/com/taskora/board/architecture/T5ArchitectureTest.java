@@ -209,7 +209,7 @@ class T5ArchitectureTest {
       offenders =
           files
               .filter(p -> p.toString().endsWith(".java"))
-              .filter(p -> !p.getFileName().toString().equals("MariaDbNamedLock.java"))
+              .filter(p -> !"MariaDbNamedLock.java".equals(p.getFileName().toString()))
               .filter(T5ArchitectureTest::namesLockFunction)
               .map(p -> MAIN.relativize(p).toString())
               .toList();

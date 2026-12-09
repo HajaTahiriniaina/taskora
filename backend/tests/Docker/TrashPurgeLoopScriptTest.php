@@ -21,6 +21,10 @@ final class TrashPurgeLoopScriptTest extends TestCase
 {
     private const SCRIPT = __DIR__.'/../../docker/trash-purge-loop.sh';
     private const ENTRYPOINT = __DIR__.'/../../docker/entrypoint.sh';
+    // Numéros de signaux littéraux : la constante SIGTERM n'existe qu'avec l'extension pcntl,
+    // absente de l'image api.
+    private const SIGNAL_TERM = 15;
+    private const SIGNAL_KILL = 9;
     private const TICK = 1;
     private const FIRST_DELAY = 3;
 
@@ -43,7 +47,7 @@ final class TrashPurgeLoopScriptTest extends TestCase
         touch($this->log);
         file_put_contents(
             $this->dir.'/bin/php',
-            "#!/bin/bash\necho \"\$(date +%s%3N) \$*\" >> \"\$T5_FAKE_LOG\"\necho \"FAKE-PHP \$*\"\nexit 0\n"
+            "#!/bin/bash\nts=\"\$EPOCHREALTIME\"\necho \"\${ts/,/.} \$*\" >> \"\$T5_FAKE_LOG\"\necho \"FAKE-PHP \$*\"\nexit 0\n"
         );
         chmod($this->dir.'/bin/php', 0700);
     }
@@ -102,13 +106,13 @@ final class TrashPurgeLoopScriptTest extends TestCase
         if ($status['running']) {
             // le script et ses éventuels sous-processus (sleep) : on termine tout le groupe visible
             @exec('pkill -TERM -P '.(int) $status['pid'].' 2>/dev/null');
-            proc_terminate($this->proc, SIGTERM);
+            proc_terminate($this->proc, self::SIGNAL_TERM);
             $deadline = microtime(true) + 3;
             while (microtime(true) < $deadline && proc_get_status($this->proc)['running']) {
                 usleep(50_000);
             }
             if (proc_get_status($this->proc)['running']) {
-                proc_terminate($this->proc, SIGKILL);
+                proc_terminate($this->proc, self::SIGNAL_KILL);
             }
         }
         foreach ($this->pipes as $p) {
@@ -132,13 +136,13 @@ final class TrashPurgeLoopScriptTest extends TestCase
         return null !== $this->proc && proc_get_status($this->proc)['running'];
     }
 
-    /** @return list<array{at: float, args: string}> appels du `php` factice, heure en secondes */
+    /** @return list<array{at: float, args: string}> appels du `php` factice, heure en secondes (EPOCHREALTIME de bash) */
     private function calls(): array
     {
         $out = [];
         foreach (file($this->log, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-            [$ms, $args] = array_pad(explode(' ', $line, 2), 2, '');
-            $out[] = ['at' => ((int) $ms) / 1000, 'args' => $args];
+            [$at, $args] = array_pad(explode(' ', $line, 2), 2, '');
+            $out[] = ['at' => (float) $at, 'args' => $args];
         }
 
         return $out;

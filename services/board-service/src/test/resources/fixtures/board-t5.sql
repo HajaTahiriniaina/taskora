@@ -6,7 +6,7 @@
 --
 -- Tableau 52101 : Alice (1) owner, Bruno (2) admin, Carla (3) member, Marc (4) member ; Nadia (5) non-membre.
 -- Tableau 52102 (B) : Ève (7) owner, Dora (6) member.
--- Tableau 52103 : dans la corbeille (Alice owner, Bruno admin, Carla member), contenu vivant (liste 52204, cartes
+-- Tableau 52103 : dans la corbeille (Alice owner, Bruno admin, Carla et Marc members), contenu vivant (liste 52204, cartes
 --   52308 vivante et 52309 elle-même dans la corbeille).
 -- Tableau 52104 : dans la corbeille (Alice owner), contient une liste dans la corbeille (52205) et une carte dans la
 --   corbeille (52310), pour une purge de tableau qui emporte des éléments déjà dans la corbeille (E30).
@@ -38,6 +38,7 @@ INSERT INTO board_member (id, role, favorite, joined_at, board_id, user_id) VALU
   (52117, 'owner', 0, '2026-11-01 09:00:00', 52103, 1),
   (52118, 'admin', 0, '2026-11-01 09:05:00', 52103, 2),
   (52119, 'member', 0, '2026-11-01 09:10:00', 52103, 3),
+  (52121, 'member', 0, '2026-11-01 09:15:00', 52103, 4),
   (52120, 'owner', 0, '2026-11-01 09:00:00', 52104, 1);
 
 INSERT INTO board_list (id, title, position, color, board_id, archived_at, deleted_at, deleted_by_id) VALUES

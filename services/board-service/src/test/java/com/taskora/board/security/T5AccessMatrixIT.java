@@ -38,6 +38,7 @@ class T5AccessMatrixIT extends T5ApiTestBase {
   private static final String OWNER_ONLY =
       "Seul le propriétaire du tableau peut le restaurer ou le supprimer.";
   private static final int MISSING = 8_888_888;
+  private static final String FIREWALL_REJECTED_ID = "1;DROP%20TABLE%20card";
 
   /** Opération T5 jouée par la matrice. */
   record Op(String operationId, String method, String template) {
@@ -245,7 +246,7 @@ class T5AccessMatrixIT extends T5ApiTestBase {
   @ParameterizedTest(name = "{0}")
   @MethodSource("ops")
   @DisplayName(
-      "SC-TRASH-016 — identifiant non numérique, hors bornes (E12) ou chargé d'injection → 404 Ressource introuvable., 0 écriture")
+      "SC-TRASH-016 — identifiant non numérique, hors bornes (E12) ou chargé d'injection → 404 Ressource introuvable. (400 du pare-feu pour le point-virgule), 0 écriture ni message d'outbox")
   void invalidIds(String operationId, Op op) {
     Map<String, Object> before = BoardDatabase.dataFingerprint();
     for (String id :
@@ -257,11 +258,16 @@ class T5AccessMatrixIT extends T5ApiTestBase {
             "99999999999",
             "1e3",
             "1%20OR%201=1",
-            "1;DROP%20TABLE%20card",
+            FIREWALL_REJECTED_ID,
             "%27%20OR%20%271%27=%271")) {
       RawResponse r = raw(op.method(), alice(), op.path(id), null);
-      assertThat(r.status()).as("%s %s", operationId, id).isEqualTo(404);
-      assertThat(r.body()).as("%s %s", operationId, id).contains(NOT_FOUND).doesNotContain("SQL");
+      if (FIREWALL_REJECTED_ID.equals(id)) {
+        // le point-virgule est refusé par StrictHttpFirewall avant le contrôleur (400, voulu)
+        assertThat(r.status()).as("%s %s", operationId, id).isEqualTo(400);
+      } else {
+        assertThat(r.status()).as("%s %s", operationId, id).isEqualTo(404);
+        assertThat(r.body()).as("%s %s", operationId, id).contains(NOT_FOUND).doesNotContain("SQL");
+      }
     }
     assertThat(BoardDatabase.dataFingerprint()).isEqualTo(before);
   }

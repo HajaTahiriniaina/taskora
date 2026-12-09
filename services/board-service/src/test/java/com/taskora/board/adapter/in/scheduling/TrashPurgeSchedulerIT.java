@@ -32,12 +32,17 @@ import tools.jackson.databind.JsonNode;
 class TrashPurgeSchedulerIT extends T5SchedulerTestBase {
   private static final String EXECUTED_PREFIX = "trash-purge pass side=board outcome=executed";
 
-  /** Carte, liste et tableau échus ; carte à la seconde du seuil, et après le seuil, conservées. */
+  /**
+   * Carte, liste et tableau échus ; carte à la seconde du seuil de la passe, et après le seuil,
+   * conservées. La première passe tourne à {@code NOW + FIRST_DELAY} : son seuil est celui de
+   * {@link T5Fixture#bound()} décalé de {@code FIRST_DELAY}.
+   */
   private void arrangeExpiredAndKept() {
     expire("card", T5Fixture.CARD_TRASHED);
     expire("board_list", T5Fixture.LIST_TRASHED);
     expire("board", T5Fixture.BOARD_TRASHED);
-    T5Fixture.trashedBeforeBound("card", T5Fixture.CARD_TRASHED_NO_FILES, 0); // = seuil : conservée
+    T5Fixture.trashedBeforeBound(
+        "card", T5Fixture.CARD_TRASHED_NO_FILES, -FIRST_DELAY.toMinutes()); // = seuil : conservée
     T5Fixture.trashedBeforeBound("card", T5Fixture.CARD_EMPTY_KEYS, -1440); // 29 jours : conservée
   }
 
@@ -67,13 +72,13 @@ class TrashPurgeSchedulerIT extends T5SchedulerTestBase {
     assertThat(exists("card", T5Fixture.CARD_EMPTY_KEYS)).as("29 jours").isTrue();
     assertThat(exists("card", T5Fixture.CARD_LIVE)).isTrue();
     assertThat(exists("board", T5Fixture.BOARD_TRASHED_2)).isTrue();
-    assertThat(r.keys()).isEqualTo(9);
+    assertThat(r.keys()).isEqualTo(10);
     assertThat(r.messages()).isEqualTo(3);
-    assertThat(storageKeys()).hasSize(9).contains(T5Fixture.KEY_PHOTO, T5Fixture.KEY_LIST_LIVE);
+    assertThat(storageKeys()).hasSize(10).contains(T5Fixture.KEY_PHOTO, T5Fixture.KEY_LIST_LIVE);
     assertThat(output.getOut())
         .contains(
             EXECUTED_PREFIX
-                + " boards=1 lists=1 cards=1 keys=9 messages=3 failed=0 interrupted=no");
+                + " boards=1 lists=1 cards=1 keys=10 messages=3 failed=0 interrupted=no");
   }
 
   @Test
@@ -252,8 +257,10 @@ class TrashPurgeSchedulerIT extends T5SchedulerTestBase {
   void switchMalformedSkips() {
     arrangeExpiredAndKept();
     writeSwitchFile(
-        "map \"\" $trash_purge_owner { default \"board\"; }\n"
-            + "map \"\" $trash_purge_owner { default \"board\"; }\n");
+        """
+        map "" $trash_purge_owner { default "board"; }
+        map "" $trash_purge_owner { default "board"; }
+        """);
     TrashPurgePassReport r = tickAfter(FIRST_DELAY).orElseThrow();
     assertThat(r.reason()).isEqualTo("switch-unreadable");
     assertThat(exists("card", T5Fixture.CARD_TRASHED)).isTrue();
@@ -362,10 +369,14 @@ class TrashPurgeSchedulerIT extends T5SchedulerTestBase {
     arrangeExpiredAndKept();
     executed(tickAfter(FIRST_DELAY));
     try (Connection symfony = BoardDatabase.rootConnection();
-        Statement st = symfony.createStatement();
-        ResultSet rs = st.executeQuery("SELECT GET_LOCK('taskora.trash-purge', 0)")) {
-      rs.next();
-      assertThat(rs.getInt(1)).as("GET_LOCK").isEqualTo(1);
+        Statement st = symfony.createStatement()) {
+      try (ResultSet rs = st.executeQuery("SELECT GET_LOCK('taskora.trash-purge', 0)")) {
+        rs.next();
+        assertThat(rs.getInt(1)).as("GET_LOCK").isEqualTo(1);
+      } finally {
+        // la connexion retourne au pool : sans RELEASE_LOCK, le verrou fuit vers les autres tests
+        st.execute("DO RELEASE_LOCK('taskora.trash-purge')");
+      }
     }
   }
 

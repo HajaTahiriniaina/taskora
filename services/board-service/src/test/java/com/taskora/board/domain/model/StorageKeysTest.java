@@ -86,7 +86,7 @@ class StorageKeysTest {
     assertThat(StorageKeys.split(keys(5_000))).hasSize(1);
     List<List<String>> two = StorageKeys.split(keys(5_001));
     assertThat(two).hasSize(2);
-    assertThat(two.get(0)).hasSize(5_000).startsWith("k0");
+    assertThat(two.getFirst()).hasSize(5_000).startsWith("k0");
     assertThat(two.get(1)).containsExactly("k5000");
     List<List<String>> three = StorageKeys.split(keys(10_001));
     assertThat(three).extracting(List::size).containsExactly(5_000, 5_000, 1);

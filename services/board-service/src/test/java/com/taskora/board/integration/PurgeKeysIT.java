@@ -56,12 +56,12 @@ class PurgeKeysIT extends T5ApiTestBase {
     assertStatus(t5.purgeCard(alice(), T5Fixture.CARD_TRASHED), 204);
     List<Map<String, Object>> messages = storageMessages();
     assertThat(messages).hasSize(2);
-    JsonNode first = payload(messages.get(0));
+    JsonNode first = payload(messages.getFirst());
     JsonNode second = payload(messages.get(1));
     assertThat(first.get("keys")).hasSize(5_000);
     assertThat(second.get("keys")).hasSize(1);
     assertThat(first.get("eventId").asText()).isNotEqualTo(second.get("eventId").asText());
-    assertThat(String.valueOf(messages.get(0).get("event_id")))
+    assertThat(String.valueOf(messages.getFirst().get("event_id")))
         .isEqualTo(first.get("eventId").asText());
     assertThat(first.propertyNames()).containsExactlyInAnyOrder("eventId", "keys");
     assertThat(second.propertyNames()).containsExactlyInAnyOrder("eventId", "keys");

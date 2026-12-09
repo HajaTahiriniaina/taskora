@@ -62,7 +62,7 @@ class LargeBoardPurgeIT extends T5ApiTestBase {
     List<Map<String, Object>> messages = storageMessages();
     assertThat(messages).hasSize(2);
     assertThat(storageKeys()).containsExactlyElementsOf(expected);
-    assertThat(payload(messages.get(0)).get("keys")).hasSize(5_000);
+    assertThat(payload(messages.getFirst()).get("keys")).hasSize(5_000);
     assertThat(payload(messages.get(1)).get("keys")).hasSize(CARDS + 2 - 5_000);
     List<Map<String, Object>> events = heldEvents("BoardPurged");
     assertThat(events).hasSize(1);

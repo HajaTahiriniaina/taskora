@@ -89,7 +89,7 @@ class PurgeOutboxAtomicityIT extends T5ApiTestBase {
     assertThat(cardExists(T5Fixture.CARD_LIVE_IN_TRASHED_BOARD)).isTrue();
     assertThat(cardExists(T5Fixture.CARD_TRASHED_IN_TRASHED_BOARD)).isTrue();
     assertThat(count("SELECT COUNT(*) FROM taskora.board_member WHERE board_id = 52103"))
-        .isEqualTo(3);
+        .isEqualTo(4);
     assertThat(outbox()).isEmpty();
   }
 
