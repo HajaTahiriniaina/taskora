@@ -76,7 +76,7 @@ function statePath(): string {
   const directory = process.env['E2E_BOARD_STATE_DIR'];
   if (!directory) {
     throw new Error(
-      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C0, ordre C1 → C4 → C3 → C2 → C0) est ' +
+      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C0, ordre C1 → C5 → C4 → C3 → C2 → C0) est ' +
         'obligatoire pour SC-COMMENT-020.',
     );
   }
@@ -116,7 +116,7 @@ export function requireT4Dataset(
     const writer = key === 's' ? 'C1' : 'C4';
     throw new Error(
       `SC-COMMENT-020 [${current}] : jeu écrit en ${writer} absent de E2E_BOARD_STATE_DIR/` +
-        `${STATE_FILE}. Jouer C1 → C4 → C3 → C2 → C0 dans la même pile, sans sauter de ` +
+        `${STATE_FILE}. Jouer C1 → C5 → C4 → C3 → C2 → C0 dans la même pile, sans sauter de ` +
         'configuration.',
     );
   }
