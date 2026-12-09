@@ -3,13 +3,18 @@ package com.taskora.board.adapter.out.persistence;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.PendingMessage;
 import com.taskora.board.domain.event.BoardCreated;
+import com.taskora.board.domain.event.BoardPurged;
+import com.taskora.board.domain.event.CardPurged;
 import com.taskora.board.domain.event.CommentPosted;
 import com.taskora.board.domain.event.DomainEvent;
+import com.taskora.board.domain.event.ListPurged;
 import com.taskora.board.domain.event.MemberAdded;
 import com.taskora.board.domain.event.MemberMentioned;
 import com.taskora.board.domain.event.MemberRemoved;
 import com.taskora.board.domain.event.MemberRoleChanged;
 import com.taskora.board.domain.event.NotificationRequested;
+import com.taskora.board.domain.event.PurgeTrigger;
+import com.taskora.board.domain.event.StorageKeysReleased;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.UserId;
 import java.time.Clock;
@@ -21,9 +26,12 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.checkerframework.checker.nullness.qual.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -37,11 +45,13 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public class JdbcOutbox implements OutboxPort {
   static final String NOTIFICATIONS = "symfony-notifications";
+  static final String STORAGE = "symfony-storage";
   static final String BROKER = "broker";
 
   /** Bail d'un message réservé par un relais (bien au-delà du délai de lecture de 3 s). */
   static final Duration LEASE = Duration.ofSeconds(30);
 
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcOutbox.class);
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String DELIVERY_SCHEDULED = JdbcOutbox.class.getName() + ".delivery";
 
@@ -101,6 +111,20 @@ public class JdbcOutbox implements OutboxPort {
         payload.put(
             "mentionedUserIds", mentioned.mentionedUserIds().stream().map(UserId::value).toList());
       }
+      case CardPurged purged -> {
+        payload.put("cardId", purged.cardId().value());
+        payload.put("trigger", trigger(purged.trigger()));
+      }
+      case ListPurged purged -> {
+        payload.put("listId", purged.listId().value());
+        payload.put("cardCount", purged.cardCount());
+        payload.put("trigger", trigger(purged.trigger()));
+      }
+      case BoardPurged purged -> {
+        payload.put("listCount", purged.listCount());
+        payload.put("cardCount", purged.cardCount());
+        payload.put("trigger", trigger(purged.trigger()));
+      }
       default -> {
         // BoardTrashed, BoardRestored : enveloppe seule.
       }
@@ -148,6 +172,28 @@ public class JdbcOutbox implements OutboxPort {
         now,
         "PENDING");
     scheduleDeliveryAfterCommit();
+  }
+
+  @Override
+  public void append(StorageKeysReleased released) {
+    // Charge = contrat StorageKeysReleased (eventId, keys) : envoyée telle quelle à Symfony.
+    Map<String, @Nullable Object> payload = new LinkedHashMap<>();
+    payload.put("eventId", released.eventId().toString());
+    payload.put("keys", released.keys());
+    insert(
+        released.eventId(),
+        "StorageKeysReleased",
+        STORAGE,
+        released.boardId(),
+        JSON.writeValueAsString(payload),
+        released.occurredAt(),
+        "PENDING");
+    // Pas de livraison après validation : la libération des clés n'est pas urgente et une purge de
+    // 100 éléments ne doit pas lancer 100 appels ; le relais planifié (5 s) s'en charge.
+  }
+
+  private static String trigger(PurgeTrigger trigger) {
+    return trigger.name().toLowerCase(Locale.ROOT);
   }
 
   private void insert(
@@ -202,13 +248,17 @@ public class JdbcOutbox implements OutboxPort {
    */
   @Override
   public List<PendingMessage> lockDue(Instant now, int limit) {
+    // Jeton de bail = available_at posé, tronqué à la microseconde : l'égalité sur DATETIME(6)
+    // échouerait sinon (B-ADR-17 point 7).
+    Instant lease = now.plus(LEASE).truncatedTo(ChronoUnit.MICROS);
     List<PendingMessage> due =
         jdbc.sql(
                 "SELECT id, event_id, type, destination, payload, attempts"
                     + " FROM board.outbox_message"
-                    + " WHERE destination = ? AND status = 'PENDING' AND available_at <= ?"
+                    + " WHERE destination IN (?, ?) AND status = 'PENDING' AND available_at <= ?"
                     + " ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED")
             .param(NOTIFICATIONS)
+            .param(STORAGE)
             .param(utc(now))
             .param(limit)
             .query((rs, n) ->
@@ -218,9 +268,10 @@ public class JdbcOutbox implements OutboxPort {
                     SqlRows.text(rs, "type"),
                     SqlRows.text(rs, "destination"),
                     SqlRows.text(rs, "payload"),
-                    rs.getInt("attempts")))
+                    rs.getInt("attempts"),
+                    lease))
             .list();
-    LocalDateTime leaseEnd = utc(now.plus(LEASE));
+    LocalDateTime leaseEnd = utc(lease);
     for (PendingMessage message : due) {
       jdbc.sql("UPDATE board.outbox_message SET available_at = ? WHERE id = ?")
           .param(leaseEnd)
@@ -231,34 +282,53 @@ public class JdbcOutbox implements OutboxPort {
   }
 
   @Override
-  public void markDelivered(long id, Instant at) {
-    jdbc.sql(
-            "UPDATE board.outbox_message SET status = 'DELIVERED', delivered_at = ?,"
-                + " attempts = attempts + 1, last_error = NULL WHERE id = ?")
-        .param(utc(at))
-        .param(id)
-        .update();
+  public boolean markDelivered(PendingMessage message, Instant at) {
+    int updated =
+        jdbc.sql(
+                "UPDATE board.outbox_message SET status = 'DELIVERED', delivered_at = ?,"
+                    + " attempts = attempts + 1, last_error = NULL"
+                    + " WHERE id = ? AND status = 'PENDING' AND available_at = ?")
+            .param(utc(at))
+            .param(message.id())
+            .param(utc(message.lease()))
+            .update();
+    return applied(updated, message);
   }
 
   @Override
-  public void markFailed(long id, String error) {
-    jdbc.sql(
-            "UPDATE board.outbox_message SET status = 'FAILED', attempts = attempts + 1,"
-                + " last_error = ? WHERE id = ? AND status = 'PENDING'")
-        .param(error)
-        .param(id)
-        .update();
+  public boolean markFailed(PendingMessage message, String error) {
+    int updated =
+        jdbc.sql(
+                "UPDATE board.outbox_message SET status = 'FAILED', attempts = attempts + 1,"
+                    + " last_error = ? WHERE id = ? AND status = 'PENDING' AND available_at = ?")
+            .param(error)
+            .param(message.id())
+            .param(utc(message.lease()))
+            .update();
+    return applied(updated, message);
   }
 
   @Override
-  public void reschedule(long id, Instant next, String error) {
-    jdbc.sql(
-            "UPDATE board.outbox_message SET available_at = ?, attempts = attempts + 1,"
-                + " last_error = ? WHERE id = ? AND status = 'PENDING'")
-        .param(utc(next))
-        .param(error)
-        .param(id)
-        .update();
+  public boolean reschedule(PendingMessage message, Instant next, String error) {
+    int updated =
+        jdbc.sql(
+                "UPDATE board.outbox_message SET available_at = ?, attempts = attempts + 1,"
+                    + " last_error = ? WHERE id = ? AND status = 'PENDING' AND available_at = ?")
+            .param(utc(next.truncatedTo(ChronoUnit.MICROS)))
+            .param(error)
+            .param(message.id())
+            .param(utc(message.lease()))
+            .update();
+    return applied(updated, message);
+  }
+
+  /** 0 ligne : le bail a expiré et un autre relais a repris le message : abandon silencieux. */
+  private static boolean applied(int updated, PendingMessage message) {
+    if (updated == 0) {
+      LOG.debug("Bail perdu sur le message d'outbox {} : abandon", message.id());
+      return false;
+    }
+    return true;
   }
 
   @Override

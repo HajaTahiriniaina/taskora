@@ -1,6 +1,10 @@
 package com.taskora.board.domain.model;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Clés de stockage à libérer après une purge (B-ADR-17 point 4, SC-TRASH-018) : exclusion de {@code
@@ -21,7 +25,19 @@ public final class StorageKeys {
    * @return clés à libérer
    */
   public static List<String> collect(List<AttachmentFileKeys> rows) {
-    throw new UnsupportedOperationException("BackCodeur");
+    Set<String> distinct = new LinkedHashSet<>();
+    for (AttachmentFileKeys row : rows) {
+      addIfUsable(distinct, row.original());
+      addIfUsable(distinct, row.thumbnail());
+      addIfUsable(distinct, row.preview());
+    }
+    return List.copyOf(distinct);
+  }
+
+  private static void addIfUsable(Set<String> into, @Nullable String key) {
+    if (key != null && !key.isEmpty() && !"0".equals(key)) {
+      into.add(key);
+    }
   }
 
   /**
@@ -31,7 +47,12 @@ public final class StorageKeys {
    * @return un bloc par message
    */
   public static List<List<String>> split(List<String> keys) {
-    throw new UnsupportedOperationException("BackCodeur");
+    List<List<String>> blocks = new ArrayList<>();
+    for (int from = 0; from < keys.size(); from += MAX_PER_MESSAGE) {
+      int to = Math.min(keys.size(), from + MAX_PER_MESSAGE);
+      blocks.add(List.copyOf(keys.subList(from, to)));
+    }
+    return List.copyOf(blocks);
   }
 
   /**

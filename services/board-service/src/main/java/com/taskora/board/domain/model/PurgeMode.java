@@ -20,6 +20,9 @@ public enum PurgeMode {
    * @return vrai si l'élément doit être purgé
    */
   public boolean purgeable(@Nullable LocalDateTime deletedAt, LocalDateTime bound) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (deletedAt == null) {
+      return false;
+    }
+    return this == USER || deletedAt.isBefore(bound);
   }
 }

@@ -2,6 +2,7 @@ package com.taskora.board.domain.model;
 
 import java.time.Duration;
 import java.time.Instant;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Cadence de la purge planifiée (B-ADR-17 point 5), machine à états pure, horloge injectée : au
@@ -12,6 +13,10 @@ import java.time.Instant;
  * tic en retard ne rattrape jamais plusieurs passes.
  */
 public final class PurgeCadence {
+  private final Duration firstDelay;
+  private final Duration interval;
+  private Instant nextPass;
+  private @Nullable Boolean previousActive;
 
   /**
    * Crée la cadence.
@@ -21,7 +26,9 @@ public final class PurgeCadence {
    * @param interval délai entre deux passes (6 h)
    */
   public PurgeCadence(Instant startedAt, Duration firstDelay, Duration interval) {
-    throw new UnsupportedOperationException("BackCodeur");
+    this.firstDelay = firstDelay;
+    this.interval = interval;
+    this.nextPass = startedAt.plus(firstDelay);
   }
 
   /**
@@ -31,8 +38,18 @@ public final class PurgeCadence {
    * @param active état effectif de la purge (autorisation locale et interrupteur)
    * @return vrai si une passe doit être jouée maintenant
    */
-  public boolean tick(Instant now, boolean active) {
-    throw new UnsupportedOperationException("BackCodeur");
+  public synchronized boolean tick(Instant now, boolean active) {
+    @Nullable Boolean before = previousActive;
+    previousActive = active;
+    if (active && before != null && !before) {
+      nextPass = now.plus(firstDelay);
+      return false;
+    }
+    if (now.isBefore(nextPass)) {
+      return false;
+    }
+    nextPass = now.plus(interval);
+    return true;
   }
 
   /**
@@ -40,7 +57,7 @@ public final class PurgeCadence {
    *
    * @return instant
    */
-  public Instant nextPassAt() {
-    throw new UnsupportedOperationException("BackCodeur");
+  public synchronized Instant nextPassAt() {
+    return nextPass;
   }
 }

@@ -2,19 +2,38 @@ package com.taskora.board.application.service;
 
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.TrashPurgeCommandPort;
+import com.taskora.board.application.port.out.TrashPurgeCommandPort.LockedItem;
+import com.taskora.board.application.port.out.TrashPurgeCommandPort.Removed;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
+import com.taskora.board.domain.event.BoardPurged;
+import com.taskora.board.domain.event.CardPurged;
+import com.taskora.board.domain.event.DomainEvent;
+import com.taskora.board.domain.event.ListPurged;
 import com.taskora.board.domain.event.PurgeTrigger;
+import com.taskora.board.domain.event.StorageKeysReleased;
+import com.taskora.board.domain.exception.BoardInTrashException;
+import com.taskora.board.domain.model.BoardId;
+import com.taskora.board.domain.model.CardId;
+import com.taskora.board.domain.model.ListId;
 import com.taskora.board.domain.model.PurgeMode;
 import com.taskora.board.domain.model.PurgeTarget;
+import com.taskora.board.domain.model.StorageKeys;
 import com.taskora.board.domain.model.UserId;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Cœur partagé par les routes et le planificateur (B-ADR-17 point 3) : une transaction par élément,
  * Java pur (aucune dépendance Spring).
+ *
+ * <p>Dans la transaction : verrous et relecture de {@code deleted_at}, lecture des clés de
+ * stockage, suppression, puis messages {@code StorageKeysReleased} et événement {@code HELD}. Rien
+ * ne part vers le réseau : la libération des fichiers passe par l'outbox, après validation.
  */
 public class TrashPurger {
   private final TrashPurgeCommandPort commands;
@@ -66,6 +85,54 @@ public class TrashPurger {
       PurgeTrigger trigger,
       @Nullable UserId actor,
       LocalDateTime bound) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return unitOfWork.inTransaction(
+        () -> purgeInTransaction(target, id, mode, trigger, actor, bound));
+  }
+
+  private Optional<Purged> purgeInTransaction(
+      PurgeTarget target,
+      int id,
+      PurgeMode mode,
+      PurgeTrigger trigger,
+      @Nullable UserId actor,
+      LocalDateTime bound) {
+    Optional<LockedItem> locked = commands.lock(target, id, mode, bound);
+    if (locked.isEmpty()) {
+      return Optional.empty();
+    }
+    LockedItem item = locked.get();
+    if (mode == PurgeMode.USER && item.boardInTrash() && target != PurgeTarget.BOARD) {
+      // Tableau mis dans la corbeille entre le contrôle d'accès et le verrou.
+      throw new BoardInTrashException();
+    }
+    List<List<String>> keyBlocks = StorageKeys.messages(commands.readKeys(item));
+    Removed removed = commands.delete(item);
+    Instant now = clock.instant();
+    BoardId board = new BoardId(item.boardId());
+    int keys = 0;
+    for (List<String> block : keyBlocks) {
+      outbox.append(new StorageKeysReleased(UUID.randomUUID(), now, board, block));
+      keys += block.size();
+    }
+    outbox.append(event(target, id, board, actor, trigger, removed, now));
+    return Optional.of(new Purged(removed.lists(), removed.cards(), keys, keyBlocks.size()));
+  }
+
+  private static DomainEvent event(
+      PurgeTarget target,
+      int id,
+      BoardId board,
+      @Nullable UserId actor,
+      PurgeTrigger trigger,
+      Removed removed,
+      Instant now) {
+    UUID eventId = UUID.randomUUID();
+    return switch (target) {
+      case CARD -> new CardPurged(eventId, now, board, actor, new CardId(id), trigger);
+      case LIST ->
+          new ListPurged(eventId, now, board, actor, new ListId(id), removed.cards(), trigger);
+      case BOARD ->
+          new BoardPurged(eventId, now, board, actor, removed.lists(), removed.cards(), trigger);
+    };
   }
 }

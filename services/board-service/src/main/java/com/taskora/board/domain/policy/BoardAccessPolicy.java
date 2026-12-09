@@ -7,6 +7,7 @@ import com.taskora.board.domain.exception.ForbiddenException;
 import com.taskora.board.domain.exception.NotInTrashException;
 import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.model.Role;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Politique d'accès (B-ADR-3, spec §5.3), Java pur. Un non-membre est traité exactement comme un
@@ -152,11 +153,47 @@ public final class BoardAccessPolicy {
    *     tableau peut le restaurer ou le supprimer.}
    */
   public void requireOwnerOfTrashedBoard(BoardAccessView view) {
-    if (!view.exists() || view.callerRole() == null || view.deletedAt() == null) {
+    requireOwnerOfTrashedBoard(view.exists(), view.deletedAt() != null, view.callerRole());
+  }
+
+  /**
+   * Restauration ou suppression définitive d'un tableau : propriétaire d'un tableau dans la
+   * corbeille (même texte de refus, T5 : {@code DELETE /api/trash/boards/{id}}).
+   *
+   * @param exists le tableau existe
+   * @param inTrash le tableau est lui-même dans la corbeille
+   * @param callerRole rôle de l'appelant, ou {@code null} s'il n'est pas membre
+   * @throws com.taskora.board.domain.exception.NotInTrashException absent de la corbeille,
+   *     inexistant ou non-membre
+   * @throws com.taskora.board.domain.exception.ForbiddenException {@code Seul le propriétaire du
+   *     tableau peut le restaurer ou le supprimer.}
+   */
+  public void requireOwnerOfTrashedBoard(
+      boolean exists, boolean inTrash, @Nullable Role callerRole) {
+    if (!exists || callerRole == null || !inTrash) {
       throw new NotInTrashException();
     }
-    if (view.callerRole() != Role.OWNER) {
+    if (callerRole != Role.OWNER) {
       throw new ForbiddenException(DomainMessages.OWNER_ONLY_RESTORE);
+    }
+  }
+
+  /**
+   * Suppression définitive d'une carte ou d'une liste de la corbeille (T5, ordre de §1.3 de l'ordre
+   * de travail) : inexistante, pas elle-même dans la corbeille ou appelant non membre → {@code Cet
+   * élément n’est pas dans la corbeille.} ; tableau dans la corbeille → {@code Ce tableau est dans
+   * la corbeille.} ; simple membre → 403.
+   *
+   * @param view données d'accès
+   * @throws com.taskora.board.domain.exception.ResourceNotFoundException {@code Cet élément n’est
+   *     pas dans la corbeille.}
+   * @throws com.taskora.board.domain.exception.BoardInTrashException membre, tableau dans la
+   *     corbeille
+   * @throws com.taskora.board.domain.exception.ForbiddenException simple membre
+   */
+  public void requireManagerOfTrashedChild(ChildAccessView view) {
+    if (!requireTrashedChild(view).canManage()) {
+      throw new ForbiddenException(DomainMessages.ADMIN_ONLY_PURGE);
     }
   }
 }
