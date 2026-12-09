@@ -184,3 +184,78 @@ Correction attendue :
 - **Aucune assertion supprimée ni affaiblie** : les valeurs attendues sont inchangées. Les assertions sur les sentinelles, le bucket, la clé et l'URL dans `LogHygieneIT` sont intactes.
 - **Aucune autre forme d'affaiblissement** : aucun `@Disabled`, `assume*` ni `@EnabledIf`, seulement `@Tag("compat")` d'origine. Aucune exclusion Surefire ou Failsafe. Seuils JaCoCo inchangés. Aucun code de production conditionné aux tests.
 - **Conclusion** : intégrité **prouvée**. La correction de `2025730` n'affaiblit aucune assertion.
+
+---
+
+# Boucle 2 (2026-12-09)
+
+Périmètre : 6d2a432, b191e3a, 10694ce. Branche rebasée sur origin/main 8ec276d. Tous les outils tournent en conteneur sous le verrou Docker partagé (verrou libéré, piles jetables supprimées).
+
+## 1. Verdict boucle 2
+
+**REFUSÉ**, avec **2 points bloquants**, tous deux introduits par 10694ce et petits à corriger :
+- **B2** : le Nullness Checker échoue sur `ConfigurationGuard.java:95` (erreur de compilation du profil `quality`) ;
+- **B1 (reste)** : Sonar signale encore 1 bug, `java:S2259`, sur la réécriture de `DatabaseStartupCheck.java:29`.
+
+Tout le reste est conforme : exclusions a1–a4 effectives, Apache 5, mineurs 2, 3, 9 et 11, intégrité des tests, `clean verify` complet, Spotless, Checkstyle, OpenRewrite. C'est la boucle 2 sur 3 : une boucle 3 courte suffira (compilation Checker + Sonar).
+
+## 2. Résultats des outils
+
+| Contrôle | Commande | Statut | Problèmes |
+|---|---|---|---|
+| Tests et couverture, **tous modules** | `./mvnw -B -ntp clean verify -Dmaven.compiler.showDeprecation=true` (sans `-pl`) | **vert**, `BUILD SUCCESS` (parent 4,7 s, identity 4 min 58 s, board 11 min 24 s, attachment 1 min 5 s) | 0 échec, 0 erreur, 0 ignoré ; JaCoCo « All coverage checks have been met » (identity, board, attachment) |
+| Formatage et style, attachment | `-Pquality -pl attachment-service spotless:check checkstyle:check` | vert | Spotless 92 fichiers propres, 0 à corriger ; Checkstyle 0 violation |
+| Profil `quality` complet | `-Pquality clean verify -DskipTests -DskipITs -Djacoco.skip=true` | identity et board verts (Spotless, Checkstyle, Checker) ; attachment rouge | voir B2 |
+| Nullité (Checker Framework) | idem, **avec `clean`** (sans `clean`, la compilation est sautée car à jour : le « vert » de 10694ce ne prouve donc rien) | **rouge** | 1 erreur : `ConfigurationGuard.java:[95,43] incompatible argument for parameter arg0 of Objects.requireNonNull. found @Nullable URI, required @NonNull URI` |
+| Refactorings et dépréciations | `rewrite:dryRun` (tous modules) | vert | `Applying recipes would make no changes` ; aucune dépréciation à la compilation d'attachment (`showDeprecation=true`, aucun `WARNING` sur les 59 sources) |
+| Analyse statique | SonarQube 26.10 Community jetable (`taskora-att-t0-sonar`, supprimé), scanner Maven, copie sans `.git`. Pour permettre l'analyse malgré B2, la copie (et elle seule) a reçu un `if (… == null) throw` à la place du `requireNonNull`, avec Spotless et Checkstyle sautés | **rouge** | 1 bug ouvert, 0 vulnérabilité, 0 security hotspot, 2 code smells (`PhpUrlPath` S8786 et `AttachmentDbPrivilegesIT` S2699, déjà connus). Porte de qualité OK. Couverture 87,8 %, duplication 0 %, 2 288 lignes. Voir B1 |
+| Dépendances | arbre Maven ; OWASP non rejoué en local (même raison qu'en boucle 1, job CI `attachment-security`) | voir §5 | aucun artefact 4.x en `compile` |
+
+**Compteurs du `clean verify` complet** :
+
+| Module | Surefire | Failsafe | JaCoCo |
+|---|---|---|---|
+| identity-service | 737 / 0 échec | 257 / 0 échec | seuils atteints |
+| board-service | 4 948 / 0 échec | 3 257 / 0 échec | seuils atteints |
+| attachment-service | 1 347 / 0 échec | 78 / 0 échec | seuils atteints |
+
+Board a progressé (2 393 / 2 918 en boucle 1) : la PR #30 (board T4) est désormais dans la base. Aucun fichier de board n'a été modifié depuis 8ec276d.
+
+## 3. Points bloquants
+
+### B2 — Nullness Checker : erreur de compilation dans `ConfigurationGuard`
+`services/attachment-service/src/main/java/com/taskora/attachment/config/ConfigurationGuard.java:95` : `Objects.requireNonNull(absoluteUrl(...))`. `absoluteUrl` est `@Nullable` (elle rend `null` pour une valeur vide), et la signature de `requireNonNull` vue par le Checker exige un argument non nul, d'où l'erreur. Le contrôle de BackCodeur ne l'a pas vue : `-Pquality verify` sans `clean` ne recompile pas (classes à jour).
+Correction attendue (sans `@SuppressWarnings`, sans `NOSONAR`) : une méthode `requiredUrl(String, String)` à résultat non nul, qui appelle `absoluteUrl` puis lève `ConfigurationException(message)` si le résultat est nul, ou un `if (url == null) throw …` explicite. Message inchangé, `ConfigurationGuardTest` vert. Preuve : `-Pquality clean verify` (avec `clean`) à 0 erreur.
+
+### B1 (reste) — Sonar : 1 bug `java:S2259` sur la réécriture de `DatabaseStartupCheck`
+`services/attachment-service/src/main/java/com/taskora/attachment/adapter/out/persistence/DatabaseStartupCheck.java:29` : « `sqlMode` is nullable here » (`sqlMode.split(",")`). `Objects.requireNonNullElse(… .orElse(null), "")` ne lève pas l'alerte : Sonar tient le résultat pour nullable.
+Correction attendue : la variante prévue par l'ordre de BackAli, `….optional().filter(Objects::nonNull).orElse("")`, à condition que le Checker reste à 0 erreur ; sinon un test explicite de nullité. Critère de levée : Sonar à 0 bug ET Checker à 0 erreur sur le même commit.
+
+## 4. Points majeurs
+Aucun.
+
+## 5. Contrôle des corrections de 10694ce, b191e3a et 6d2a432
+
+- **Exclusions a1–a4 (A-ATT-11)** : `services/pom.xml:86` liste exactement `e1,e2,b1…b11,a1,a2,a3,a4`, chaque exclusion limitée à une règle et un fichier. Sur la nouvelle analyse, les 4 occurrences visées (S4502 SecurityConfig, S2612 LocalObjectStorage, S2259 PhpJsonEncoder ×2, S3518 PhpFloatFormat ×2) ne sont plus signalées, et **aucune autre exclusion nouvelle** n'existe. Aucun `NOSONAR`, aucun `@SuppressWarnings` ajouté. Bilan Sonar : 7 bugs et 2 vulnérabilités en boucle 1, 1 bug et 0 vulnérabilité maintenant.
+- **DeliveryRules** (`:36-38`) : réécriture conforme à l'ordre. Priorité INLINE puis MEDIA conservée ; aucune valeur des tables n'est vide, donc la chaîne vide ne se confond pas avec un type. `DeliveryRulesOracleTest` (51) vert ; plus de S2583.
+- **DatabaseStartupCheck** : comportement inchangé (ligne absente ou nulle donne `""`, donc refus), mais B1 reste.
+- **Apache 5 (M1 levé)** : `S3ObjectStorage.java:38` et `:105` utilisent `Apache5HttpClient`, mêmes délais (5 s, 60 s). Javadoc et `application.yml` (`org.apache.hc: WARN`) conformes. Aucune dépréciation. `S3ObjectStorageIT` 31/31 vert, `ArchitectureTest` 24/24 vert. Arbre de dépendances en portée `compile` : `apache5-client` 2.60.1, `httpclient5` 5.6.5, `httpcore5` 5.4.4. **Ni `apache-client`, ni `httpclient` 4.x, ni `netty-nio-client`.** Pas de dépendance directe à `httpclient5`.
+  - **httpclient 4.x en portée test (qualifié)** : `org.apache.httpcomponents:httpclient:4.5.14`, `httpcore:4.4.16` et `httpmime:4.5.14`, portée `test`, tirés par `io.rest-assured:rest-assured:6.3.0`. Ils n'entrent ni dans le jar exécutable ni dans l'image. **Non bloquant** ; à surveiller par le job CI `attachment-security`. Aucune action de BackCodeur.
+- **Mineur 2 (GOTENBERG_URL)** : `ConfigurationGuard.java:93-95` réutilise `absoluteUrl` (http(s) avec hôte), message et défaut `http://converter:3000` inchangés. `ConfigurationGuardTest` (41) et `ConfigurationGuardIT` (8) verts. Seul défaut : B2.
+- **Mineur 3 (Flyway après `sql_mode`)** : `PersistenceConfig.java:53-68` ajoute un `FlywayMigrationStrategy` (`org.springframework.boot.flyway.autoconfigure`, paquet de Spring Boot 4) qui exécute `check.verify()` puis `flyway.migrate()`. **Jugement sur l'écart signalé** : la stratégie reçoit la `DataSource` et construit son propre `DatabaseStartupCheck` via `JdbcClient.create(dataSource)`. **Acceptable** : le bean `JdbcClient` dépend de Flyway (cycle de beans sinon), le contrôle reste le même code et le même message, le coût est une requête `SELECT @@sql_mode` de plus au démarrage, et le bean `databaseStartupCheck` garde son appel (contrôle même sans Flyway). Le contexte `--attachment.storage-check` n'est pas modifié (`StorageCheckCommandIT` 5/5 vert).
+- **Mineur 9** : Javadoc de `PhpString.java:3-6` corrigée.
+- **Mineur 11** : `.env.example:76-79` : valeur d'exemple de 29 caractères, refusée par la garde (`< 32`), précédée du commentaire demandé. Seul fichier modifié par b191e3a, aucune valeur secrète.
+- **Passe compat de Manuel** (018 3/3, 025 s3 3/3, 025 local 3/3) : non rejouée par moi (pile compat hors de ma portée) ; elle s'appuie sur 7b0f47a, contrôlé ci-dessous.
+
+## 6. Points mineurs restants
+Inchangés par rapport à la boucle 1 : 4 (note A-ATT-7, faite dans 6d2a432), 5 et 6 (T2 et T1, sur demande écrite), 7, 8, 12 (P3-T0), 13. Le mineur 10 (rebase) est levé : la branche est sur 8ec276d.
+- Nouveau : joindre `clean` à la commande de preuve du profil `quality` dans les rapports de BackCodeur, sinon le Checker est sauté.
+
+## 7. Contrôle d'intégrité des tests (boucle 2)
+
+- `git log f1367c5..HEAD -- services/attachment-service/src/test` : exactement **873cca1** et **7b0f47a** (10 fichiers, 141 insertions, 60 suppressions au total). Aucun autre commit.
+- **7b0f47a n'affaiblit rien** : un seul fichier de ce commit, `StorageInteropCompatTest` (tag `compat`). Les assertions deviennent plus fortes : l'uid d'api est lu dynamiquement (`id -u`, exigé numérique) au lieu de `www-data` (qui n'écrit pas dans le volume : `backend/Dockerfile` sans `USER`) ; sens 1 : écriture dans AAAA/MM par l'uid 10003 et par l'uid d'api ; sens 2 : un sous-dossier créé par 10003 doit accepter fichier et sous-dossier créés par l'uid d'api ; sondes supprimées en `finally` et absence vérifiée. Pas de `@Disabled`, pas de seuil abaissé, aucun code de production conditionné aux tests.
+- Seuils JaCoCo (A12 : 0,80 / 0,90 / 0,80), exclusions Surefire et Failsafe : inchangés (10694ce ne touche `services/pom.xml` que pour a1–a4).
+- `git diff 8ec276d..HEAD -- services/board-service` : **vide**.
+
+Verdict final de la boucle 2 : **REFUSÉ** (B2, B1 reste), levée attendue en boucle 3.
