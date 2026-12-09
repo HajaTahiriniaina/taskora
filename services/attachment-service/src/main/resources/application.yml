@@ -48,3 +48,5 @@ logging:
     root: INFO
     # Les journaux du SDK peuvent contenir des URL, des clés ou des en-têtes signés.
     software.amazon.awssdk: WARN
+    # Journaux de fil du client HTTP Apache 5.
+    org.apache.hc: WARN

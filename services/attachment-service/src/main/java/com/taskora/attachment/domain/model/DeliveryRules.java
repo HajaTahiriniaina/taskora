@@ -34,10 +34,7 @@ public final class DeliveryRules {
    */
   public static DeliveryRule of(String key) {
     String ext = PhpString.asciiLower(PhpPathinfo.extension(key));
-    String type = StorageKeyFactory.INLINE.get(ext);
-    if (type == null) {
-      type = MEDIA.get(ext);
-    }
-    return type == null ? DOWNLOAD : new DeliveryRule(true, type);
+    String type = StorageKeyFactory.INLINE.getOrDefault(ext, MEDIA.getOrDefault(ext, ""));
+    return type.isEmpty() ? DOWNLOAD : new DeliveryRule(true, type);
   }
 }

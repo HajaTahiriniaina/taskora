@@ -7,6 +7,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Clock;
 import javax.sql.DataSource;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -47,6 +48,23 @@ public class PersistenceConfig {
     DatabaseStartupCheck check = new DatabaseStartupCheck(jdbc);
     check.verify();
     return check;
+  }
+
+  /**
+   * Stratégie de migration : le contrôle de {@code sql_mode} précède toute migration Flyway
+   * (A-ATT-1 point 3). Le contrôle est construit sur la {@code DataSource} (et non sur le bean
+   * {@code JdbcClient}, qui dépend de Flyway : cycle).
+   *
+   * @param dataSource base de données
+   * @return stratégie exécutant le contrôle puis la migration
+   */
+  @Bean
+  public FlywayMigrationStrategy flywayMigrationStrategy(DataSource dataSource) {
+    DatabaseStartupCheck check = new DatabaseStartupCheck(JdbcClient.create(dataSource));
+    return flyway -> {
+      check.verify();
+      flyway.migrate();
+    };
   }
 
   /**

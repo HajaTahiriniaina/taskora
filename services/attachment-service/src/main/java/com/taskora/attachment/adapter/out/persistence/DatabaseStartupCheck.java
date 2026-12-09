@@ -1,6 +1,7 @@
 package com.taskora.attachment.adapter.out.persistence;
 
 import java.util.Arrays;
+import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -22,7 +23,9 @@ public class DatabaseStartupCheck {
 
   /** Lève une exception si le mode SQL du serveur ne convient pas. */
   public void verify() {
-    String sqlMode = jdbc.sql("SELECT @@sql_mode").query(String.class).optional().orElse("");
+    String sqlMode =
+        Objects.requireNonNullElse(
+            jdbc.sql("SELECT @@sql_mode").query(String.class).optional().orElse(null), "");
     if (Arrays.stream(sqlMode.split(",")).noneMatch("STRICT_TRANS_TABLES"::equals)) {
       throw new IllegalStateException(
           "sql_mode du serveur sans STRICT_TRANS_TABLES : démarrage refusé (A-ATT-1).");

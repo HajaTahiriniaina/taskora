@@ -1,6 +1,9 @@
 package com.taskora.attachment.domain.model;
 
-/** Fonctions de chaîne de PHP reproduites (A-ATT-5 : copie, pas de module partagé). */
+/**
+ * Fonctions de chaîne de PHP reproduites (implémentation propre à attachment-service, pas une copie
+ * de board).
+ */
 public final class PhpString {
   /** Caractères retirés par {@code trim} sans second argument. */
   private static final String TRIMMED = " \t\n\r\0\u000B";

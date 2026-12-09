@@ -72,7 +72,7 @@
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-mysql</artifactId>
     </dependency>
-    <!-- Stockage S3 (A-ATT-2) : SDK v2 synchrone, client HTTP Apache, jamais Netty -->
+    <!-- Stockage S3 (A-ATT-2) : SDK v2 synchrone, client HTTP Apache 5, jamais Netty -->
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>s3</artifactId>
@@ -85,7 +85,7 @@
     </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
-      <artifactId>apache-client</artifactId>
+      <artifactId>apache5-client</artifactId>
     </dependency>
     <!-- Détection du type par signatures seulement (A-ATT-3) : tika-core, aucun module tika-parsers-* -->
     <dependency>

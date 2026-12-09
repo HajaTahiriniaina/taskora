@@ -35,7 +35,7 @@ import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.http.apache.ApacheHttpClient;
+import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
@@ -51,8 +51,9 @@ import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 /**
- * Stockage S3 ou compatible (A-ATT-2 point 3) : AWS SDK v2 synchrone, client {@code apache-client},
- * {@code S3Presigner} (60 min), préfixe {@code trim($prefix, '/').'/'}, lots de 1 000.
+ * Stockage S3 ou compatible (A-ATT-2 point 3) : AWS SDK v2 synchrone, client {@code
+ * apache5-client}, {@code S3Presigner} (60 min), préfixe {@code trim($prefix, '/').'/'}, lots de 1
+ * 000.
  */
 public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
   static final String PUT_CACHE_CONTROL = "public, max-age=31536000, immutable";
@@ -101,7 +102,7 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
             .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
             .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
             .httpClientBuilder(
-                ApacheHttpClient.builder()
+                Apache5HttpClient.builder()
                     .connectionTimeout(settings.connectTimeout())
                     .socketTimeout(settings.socketTimeout()))
             .overrideConfiguration(c -> c.apiCallAttemptTimeout(settings.apiCallAttemptTimeout()));
