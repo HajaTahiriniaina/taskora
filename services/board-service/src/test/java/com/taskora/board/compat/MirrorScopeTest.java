@@ -216,7 +216,8 @@ class MirrorScopeTest {
     t3.removeAll(LotDMatrix.T2_OPERATION_IDS);
     // Opérations T4 (B-ADR-16 point 11) : vérifiées par #everyOperationMirrored et les méthodes T4.
     t3.removeAll(Set.of("addComment", "deleteComment"));
-    // Opérations T5 (B-ADR-17 point 11) : vérifiées par #everyOperationMirrored et T5MirrorScopeTest.
+    // Opérations T5 (B-ADR-17 point 11) : vérifiées par #everyOperationMirrored et
+    // T5MirrorScopeTest.
     t3.removeAll(Set.of("purgeTrashedCard", "purgeTrashedList", "purgeTrashedBoard"));
     assertThat(t3).containsExactlyInAnyOrderElementsOf(T3_OPERATION_IDS);
     assertThat(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS)

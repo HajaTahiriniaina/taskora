@@ -33,7 +33,8 @@ class T4MirrorScopeTest {
     t4.removeAll(BoardMirrorCompatibilityTest.MIRRORED_OPERATIONS);
     t4.removeAll(LotDMatrix.T2_OPERATION_IDS);
     t4.removeAll(T3MirrorCompatibilityTest.T3_MIRRORED_OPERATIONS);
-    // Opérations T5 (B-ADR-17 point 11) : vérifiées par #everyOperationMirrored et T5MirrorScopeTest.
+    // Opérations T5 (B-ADR-17 point 11) : vérifiées par #everyOperationMirrored et
+    // T5MirrorScopeTest.
     t4.removeAll(Set.of("purgeTrashedCard", "purgeTrashedList", "purgeTrashedBoard"));
     assertThat(t4).containsExactlyInAnyOrder("addComment", "deleteComment");
     assertThat(T4MirrorCompatibilityTest.T4_MIRRORED_OPERATIONS)
