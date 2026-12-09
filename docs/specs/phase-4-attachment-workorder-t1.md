@@ -16,7 +16,7 @@ Branche : feat/attachment-t1 depuis main (9ed2c0a ou plus récent), aucun push s
 5. FrontPierre   — §7 : e2e de lecture sur les deux amonts (FrontTesteur → FrontReviewer)
 6. BackAli       — recette (§9), puis Paul — validation ; mesures M1–M12, répétition et bascule plus tard, portes §1
 ```
-Auteur : Paul, 09/12/2026. Modèles : [ordre de travail T0](phase-4-attachment-workorder-t0.md), [T0–T1 de board](phase-3-board-workorder-t0-t1.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés.
+Auteur : Paul, 09/12/2026 ; décisions du 09/12 appliquées le même jour (§11 bis). Modèles : [ordre de travail T0](phase-4-attachment-workorder-t0.md), [T0–T1 de board](phase-3-board-workorder-t0-t1.md). Le détail des classes de test (§3) est une **proposition** : BackAli peut renommer ou regrouper, à condition que chaque scénario garde au moins un test dont le titre commence par son identifiant. Ce fichier suffit à chaque agent : lisez-le en entier, puis les documents référencés.
 
 ## 0. Bilan
 - **Acquis de T0** (PR #31, fusionnée le 09/12/2026 ; P1-T0 validée) : `KeyPattern` et route `/uploads` (O1, O2), `DeliveryRules`, `ContentDisposition`, `DownloadName` (règle pure), `AttachmentView`, adaptateurs `S3ObjectStorage` et `LocalObjectStorage` (dont `deliveryFor`, `Range`, présignature), politique d'accès SQL (A-ATT-6), compte MariaDB, configuration, `storage-check`, marqueur de routage, emplacements nginx T1 déclarés vers `api:80` (`location ^~ /uploads/` et `^/api/attachments/[^/]+/content$`, variable `$upstream_attachment_t1`).
@@ -98,7 +98,7 @@ Validation : intégration (`LocalDeliveryIT`), compatibilité (`T1MirrorCompatib
 ### SC-ATTACH-035 — Nom de téléchargement servi (important)
 Étant donné des lignes `attachment` avec original, miniature et aperçu, une clé demandée en casse différente de la clé en base, une miniature partagée par deux lignes (C-AF17), une clé sans ligne, et une pièce jointe renommée `a/b.pdf`
 Quand on demande `/uploads/<clé>` pour chacune
-Alors le nom utilisé dans `Content-Disposition` (et dans la réponse S3 présignée) est celui de Symfony : original → `name`, aperçu → `<nom sans extension>.pdf`, miniature → `<nom sans extension>.webp`, sinon `basename(clé)` ; clé de casse différente → branche « miniature » comme Symfony (collation) ; ligne partagée : nom de l'une des lignes, le miroir n'exige que l'appartenance à l'ensemble ; nom contenant `/` ou `\` → **500 HTML** (parité AF31 tant que D-ATT-7 n'est pas décidée)
+Alors le nom utilisé dans `Content-Disposition` (et dans la réponse S3 présignée) est celui de Symfony : original → `name`, aperçu → `<nom sans extension>.pdf`, miniature → `<nom sans extension>.webp`, sinon `basename(clé)` ; clé de casse différente → branche « miniature » comme Symfony (collation) ; ligne partagée : nom de l'une des lignes, le miroir n'exige que l'appartenance à l'ensemble ; nom contenant `/` ou `\` → **500 HTML** (parité AF31 conservée en T1 : D-ATT-7 = a corrige le renommage en T2, pas la diffusion des noms déjà en base)
 Validation : intégration (`DownloadNameQueryIT`), compatibilité [back] — Acceptation : égalité, ou divergence listée
 
 ### SC-ATTACH-036 — Routage de T1 (critique)
@@ -122,7 +122,7 @@ Validation : compatibilité (`CrossWritersReadCompatTest`) [back] — Acceptatio
 ### SC-ATTACH-039 — Accès de `/content` : jeton, corbeille, archives, identifiants (critique)
 Étant donné Alice membre, Eve non-membre ; une pièce jointe sur une carte archivée, sur une carte, une liste ou un tableau dans la corbeille ; un jeton émis par identity-service et un par Symfony ; un jeton expiré, absent, mal signé
 Quand chacun appelle `GET /api/attachments/{id}/content`, y compris avec `id` = `abc`, `0`, `-1`, `99999999999`
-Alors carte archivée → 200 ; corbeille (après le contrôle d'appartenance) → 404 `Cet élément est dans la corbeille.` ; Eve → 404 `Ressource introuvable.` identique (statut, corps, en-têtes) à une pièce jointe inexistante ; jeton invalide → 401 au format Lexik avec `WWW-Authenticate: Bearer` ; identifiant non numérique → réponse de Symfony constatée par le miroir (404 si D-ATT-7 = a, E12) ; aucune lecture du stockage sur un refus
+Alors carte archivée → 200 ; corbeille (après le contrôle d'appartenance) → 404 `Cet élément est dans la corbeille.` ; Eve → 404 `Ressource introuvable.` identique (statut, corps, en-têtes) à une pièce jointe inexistante ; jeton invalide → 401 au format Lexik avec `WWW-Authenticate: Bearer` ; identifiant non numérique (`abc`) → **404** `Ressource introuvable.` (D-ATT-7 = a, E12 ; divergence décidée, `x-divergence` au contrat, exclue du miroir) ; `0`, `-1`, `99999999999` → 404 `Ressource introuvable.` ; aucune lecture du stockage sur un refus
 Validation : sécurité (matrice générée depuis le contrat, `T1AccessMatrixIT`), API [back] — Acceptation : 0 accès indu ; IDOR impossible
 
 ### SC-ATTACH-040 — Flux, coupures et charge (important)
@@ -134,7 +134,7 @@ Validation : intégration (`ContentStreamingIT`, `@Tag("volume")`) [back] — Ac
 ### SC-ATTACH-041 — Pannes du stockage (important)
 Étant donné S3 qui refuse (403), expire, ou répond 5xx, et un objet local absent
 Quand on demande `/content` et `/uploads/<clé>`
-Alors `/content` : réponse de Symfony (S3 : 500 `Erreur interne du serveur.` ; local absent : 404 `{"error":"Erreur"}`, C-AF19) sauf décision D-ATT-7 ; `/uploads` en S3 : 302 sans contrôle d'existence (parité AF18) ; journaux : opération, nombre de clés et code d'erreur seulement (mineur 1 d'A-ATT-12), jamais l'URL signée ; le service reste sain (santé verte, aucun redémarrage)
+Alors `/content` : objet absent (S3 `NoSuchKey`/404 grâce à `s3:ListBucket`, Q3 ; local absent) → **404** `Ressource introuvable.` (D-ATT-7 = a, divergence décidée et citée) ; S3 qui refuse (403), expire ou répond 5xx → 500 `Erreur interne du serveur.` (parité) ; `/uploads` en S3 : 302 sans contrôle d'existence (parité AF18) ; journaux : opération, nombre de clés et code d'erreur seulement (mineur 1 d'A-ATT-12), jamais l'URL signée ; le service reste sain (santé verte, aucun redémarrage)
 Validation : intégration (WireMock ou émulateur en panne, `StorageFailureIT`), sécurité (`LogHygieneIT` étendu au chemin web) [back] — Acceptation : réponses conformes, 0 valeur sentinelle dans les journaux
 
 ### SC-ATTACH-042 — Retour arrière de T1 sans effet (critique)
@@ -146,7 +146,7 @@ Validation : répétition (§8) [Manuel, BackAli] — Acceptation : compte rendu
 ### SC-ATTACH-043 — Latence de `/uploads/` (important)
 Étant donné une pile jetable, 1 000 requêtes `/uploads/<clé>` sur un jeu de 200 clés, pilote de Q1
 Quand on mesure p50 et p95 côté nginx pour chacun des deux amonts
-Alors les deux valeurs sont consignées à côté de M12 ; cible d'attachments.md §5 : p95 < 50 ms ; HYPOTHÈSE: comme U5, la latence est un **suivi** et ne bloque pas la bascule, sauf si le p95 d'attachment-service dépasse celui de Symfony de plus de 20 ms sur la même pile (seuil proposé, à confirmer, D-T1-1)
+Alors les deux valeurs sont consignées à côté de M12 ; cible d'attachments.md §5 : p95 < 50 ms ; critère décidé (D-T1-1 = b) : **bloquant** pour la bascule seulement si le p95 d'attachment-service dépasse celui de Symfony de plus de 20 ms sur la même pile ; sinon suivi
 Validation : mesure CI ou pile jetable [Manuel] — Acceptation : rapport chiffré
 
 ### 3.1 Classes proposées
@@ -205,7 +205,7 @@ Procédure de board-migration.md §7, pile neuve `-p taskora-att-rehearsal`, pil
 - Accessibilité : inchangée.
 
 ## 11. Décisions et questions ouvertes qui concernent T1
-Recommandation de Paul pour chacune ; **aucune n'est tranchée**. « Moment » = dernière étape avant laquelle la réponse est nécessaire.
+Recommandation de Paul pour chacune. **Mise à jour du 09/12** : voir §11 bis, les recommandations sont retenues. « Moment » = dernière étape avant laquelle la réponse est nécessaire.
 
 | Réf. | Question | Options | Effet sur T1 | Moment | Recommandation |
 |---|---|---|---|---|---|
@@ -222,3 +222,17 @@ Recommandation de Paul pour chacune ; **aucune n'est tranchée**. « Moment » =
 | Q-T0-1 | Type MIME des bureautiques (Tika : `application/x-tika-ooxml`, JSON `text/plain`, MP4 `video/quicktime`) | a. accepter ; b. affiner par l'extension finale quand Tika rend un type générique | **aucun** : `/content` répond toujours `application/octet-stream`, `/uploads` choisit le type par l'extension de la clé ; le type stocké compte à partir de T2 | avant les tests de T2 | **b** |
 | Q-T0-2 | Heure ambiguë d'octobre (`02:30` du changement d'heure) : oracle `+01:00`, SC-BOARD-028 `+02:00` | a. aligner les deux services sur le comportement mesuré ; b. laisser l'écart | **aucun** en T1 (aucune date servie ; `Last-Modified` vient du fichier, en GMT) ; T2 (`createdAt`) et board (déjà en service pour T1) | avant les tests de T2 ; mesure demandée à BackAli dans l'ordre T5 de board (§2 point 5) | **a**, après mesure |
 | D-T1-1 (nouvelle) | Critère de latence de T1 (SC-ATTACH-043) | a. suivi seulement (comme U5) ; b. bloquant si p95 d'attachment-service > p95 de Symfony + 20 ms sur la même pile ; c. bloquant au-delà de 50 ms | répétition et bascule | P4-T1 | **b** (protège l'affichage des images sans exiger une cible jamais mesurée) |
+
+## 11 bis. Décisions retenues le 09/12/2026 (decisions.md, section « 2026-12-09 : board T5 et attachment T1 »)
+| Réf. | Retenu | Effet sur T1 |
+|---|---|---|
+| D-ATT-4 | a | répétition et bascule de T1 après T5 de board basculée et ses 48 h ; le développement n'est pas bloqué |
+| D-ATT-7 | a | `/content` : objet S3 absent → 404 `Ressource introuvable.` (au lieu de 500), objet local absent → 404 `Ressource introuvable.` (au lieu de `{"error":"Erreur"}`), identifiant non numérique → 404 `Ressource introuvable.` ; chacun `x-divergence` au contrat et exclu nommément du miroir. AF31 (nom avec `/` sur `/uploads`) : parité en T1, correction du renommage en T2. Refus S3 (403), délai, 5xx : 500 inchangé |
+| D-ATT-10 | a | M1–M12 par Manuel avant la répétition, accord explicite **pour chaque mesure** au moment de la lancer ; en T1 de développement : préparation et jeu à blanc sur base jetable seulement |
+| D-ATT-11 | a | SC-ATTACH-015 : `/uploads` reste public, aucun listage |
+| D-ATT-12 | a | orphelins conservés et mesurés (M2) ; `verify` les compte, n'en supprime aucun |
+| D-T1-1 | b | SC-ATTACH-043 bloquant seulement si p95 attachment-service > p95 Symfony + 20 ms, même pile |
+| Q-T0-1 | b | affiner le type MIME par l'extension finale quand Tika rend un type générique (`application/x-tika-ooxml`, `application/x-tika-msoffice`, `application/zip`, `text/plain` pour `.json`, `video/quicktime` pour `.mp4`, `application/octet-stream`) ; sans effet sur les réponses de T1 (`/content` = `application/octet-stream`, `/uploads` = type par l'extension) ; **livrable en T1** dans `TikaContentTypeDetector` (ou une règle pure du domaine) avec tests unitaires ; si un test de T0 fige l'ancien comportement (option a), sa mise à jour entre dans le commit (a), listée nommément |
+| Q3 | clé distincte limitée au préfixe, avec `s3:ListBucket` ; **à créer par l'utilisateur** | aucune clé d'exploitation en T1 : tests sur émulateur seulement |
+| Q1, Q2 | **ouvertes** | les deux pilotes (`s3`, `local`) et les deux modes S3 (302 présigné, 301 avec `AWS_S3_PUBLIC_URL`) sont livrés et testés ; rien n'est activé en exploitation |
+
