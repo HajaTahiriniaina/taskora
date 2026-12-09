@@ -1,0 +1,1153 @@
+{
+    "header": {
+        "generator": "services/board-service/src/test/resources/php-oracle/t5-oracle.php",
+        "image": "sha256:cbe04895d6f2deccc90695ad63bccba54e90d1caca296b93e9d9e2bff8b83522",
+        "php": "8.4.28",
+        "timezone": "Europe/Paris",
+        "tzdata": "2026.6",
+        "doctrineOrm": "3.8.0",
+        "doctrineDbal": "4.6.0",
+        "days": 30,
+        "constructorEquivalence": true,
+        "sources": {
+            "src/Service/Trash.php": "cab7737eba63a55d82415f6049fafbeca2e5868868ca3b2596b03df889e41700",
+            "src/Command/TrashPurgeCommand.php": "7306873ee383517379cb18bc453a9cc3a99d0186d0f2c0dc51383eab17e96e1e",
+            "src/Controller/TrashController.php": "5e84b014d68f6bc65b9d1d1ebeda63cca27b80dee960f13d1aaa8d07b36ce69b",
+            "src/Entity/Board.php": "ccb0a9638f7a98b7636bc998b0a657461a482b5b9c4e05b4596b6f6f87937426",
+            "src/Entity/BoardList.php": "32ea8321fa03f68cfc7c9e2eaa195f5b4cb0583e4b5aecb7dc7a6fdfa476d66f",
+            "src/Entity/Card.php": "5ab62a3efa7d73761b3a1256f3f397b1dc3f323e35da6bc307aff315a15c07a8",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "script": "af9c177fdaa99ab872e0c4fdb1ed70dea9f5ceb57d5e61a705467fad0dc60947",
+        "cases": "a8ad9413197463713e59e161635bde0435319cceeec1075043af8a2d325d6741",
+        "rule": "purgé si et seulement si deleted_at (heure murale) < bound ; bound = format Y-m-d H:i:s du seuil (microsecondes tronquées)"
+    },
+    "thresholds": [
+        {
+            "id": "N01",
+            "comment": "cas courant (hiver)",
+            "now": "2026-12-09T10:00:00+01:00",
+            "nowParis": "2026-12-09T10:00:00+01:00",
+            "threshold": "2026-11-09T10:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-11-09 10:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-11-09 09:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-11-09 10:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-11-09 10:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-11-09 09:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-11-09 11:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-11-08 10:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-11-09 09:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-11-10 10:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N02",
+            "comment": "seuil sur l'heure ambiguë d'octobre 2026 (2026-10-25 02:30)",
+            "now": "2026-11-24T02:30:00+01:00",
+            "nowParis": "2026-11-24T02:30:00+01:00",
+            "threshold": "2026-10-25T02:30:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-10-25 02:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-10-25 02:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-10-25 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-10-25 02:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-10-24 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-10-25 02:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-10-26 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N03",
+            "comment": "seuil juste avant l'heure ambiguë",
+            "now": "2026-11-24T01:30:00+01:00",
+            "nowParis": "2026-11-24T01:30:00+01:00",
+            "threshold": "2026-10-25T01:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-10-25 01:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-10-25 01:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-10-25 01:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-10-25 01:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 00:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-10-24 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-10-25 01:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-10-26 01:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N04",
+            "comment": "seuil juste après l'heure ambiguë",
+            "now": "2026-11-24T03:30:00+01:00",
+            "nowParis": "2026-11-24T03:30:00+01:00",
+            "threshold": "2026-10-25T03:30:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-10-25 03:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-10-25 03:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-10-25 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-10-25 03:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-10-25 04:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-10-24 03:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-10-25 03:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-10-26 03:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N05",
+            "comment": "maintenant = première occurrence de 02:30 (été)",
+            "now": "2026-10-25T02:30:00+02:00",
+            "nowParis": "2026-10-25T02:30:00+02:00",
+            "threshold": "2026-09-25T02:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-09-25 02:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-09-25 02:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-09-25 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-09-25 02:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-09-25 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-09-25 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-09-24 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-09-25 02:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-09-26 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N06",
+            "comment": "maintenant = seconde occurrence de 02:30 (hiver)",
+            "now": "2026-10-25T02:30:00+01:00",
+            "nowParis": "2026-10-25T02:30:00+01:00",
+            "threshold": "2026-09-25T02:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-09-25 02:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-09-25 02:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-09-25 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-09-25 02:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-09-25 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-09-25 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-09-24 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-09-25 02:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-09-26 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N07",
+            "comment": "seuil sur l'heure inexistante de mars 2026 (2026-03-29 02:30)",
+            "now": "2026-04-28T02:30:00+02:00",
+            "nowParis": "2026-04-28T02:30:00+02:00",
+            "threshold": "2026-03-29T03:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-03-29 03:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-03-29 03:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-03-29 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-03-29 03:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-03-29 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-03-29 04:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-03-28 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-03-29 03:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-03-30 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N08",
+            "comment": "seuil juste après l'heure inexistante",
+            "now": "2026-04-28T03:30:00+02:00",
+            "nowParis": "2026-04-28T03:30:00+02:00",
+            "threshold": "2026-03-29T03:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-03-29 03:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-03-29 03:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-03-29 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-03-29 03:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-03-29 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-03-29 04:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-03-28 03:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-03-29 03:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-03-30 03:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N09",
+            "comment": "maintenant juste après le passage à l'heure d'été",
+            "now": "2026-03-29T03:30:00+02:00",
+            "nowParis": "2026-03-29T03:30:00+02:00",
+            "threshold": "2026-02-27T03:30:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-02-27 03:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-02-27 03:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-02-27 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-02-27 03:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-02-27 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-02-27 04:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-02-26 03:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-02-27 03:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-02-28 03:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N10",
+            "comment": "30 jours en arrière à travers le passage à l'heure d'été",
+            "now": "2026-03-31T12:00:00+02:00",
+            "nowParis": "2026-03-31T12:00:00+02:00",
+            "threshold": "2026-03-01T12:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-03-01 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-03-01 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-03-01 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-03-01 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-03-01 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-03-01 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-02-28 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-03-01 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-03-02 12:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N11",
+            "comment": "30 jours en arrière à travers le passage à l'heure d'hiver",
+            "now": "2026-11-20T12:00:00+01:00",
+            "nowParis": "2026-11-20T12:00:00+01:00",
+            "threshold": "2026-10-21T12:00:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-10-21 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-10-21 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-10-21 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-10-21 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-10-21 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-10-21 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-10-20 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-10-21 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-10-22 12:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N12",
+            "comment": "seuil sur l'heure ambiguë d'octobre 2027 (2027-10-31 02:30)",
+            "now": "2027-11-30T02:30:00+01:00",
+            "nowParis": "2027-11-30T02:30:00+01:00",
+            "threshold": "2027-10-31T02:30:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2027-10-31 02:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2027-10-31 02:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2027-10-31 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2027-10-31 02:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2027-10-31 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2027-10-31 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2027-10-30 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2027-10-31 02:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2027-11-01 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N13",
+            "comment": "seuil sur l'heure inexistante de mars 2027 (2027-03-28 02:30)",
+            "now": "2027-04-27T02:30:00+02:00",
+            "nowParis": "2027-04-27T02:30:00+02:00",
+            "threshold": "2027-03-28T03:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2027-03-28 03:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2027-03-28 03:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2027-03-28 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2027-03-28 03:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2027-03-28 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2027-03-28 04:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2027-03-27 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2027-03-28 03:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2027-03-29 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N14",
+            "comment": "maintenant = seconde occurrence de 02:30 (2027)",
+            "now": "2027-10-31T02:30:00+01:00",
+            "nowParis": "2027-10-31T02:30:00+01:00",
+            "threshold": "2027-10-01T02:30:00+02:00",
+            "boundType": "datetime_immutable",
+            "bound": "2027-10-01 02:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2027-10-01 02:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2027-10-01 02:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2027-10-01 02:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2027-10-01 01:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2027-10-01 03:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2027-09-30 02:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2027-10-01 02:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2027-10-02 02:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N15",
+            "comment": "seuil le 29 février 2028",
+            "now": "2028-03-30T12:00:00+02:00",
+            "nowParis": "2028-03-30T12:00:00+02:00",
+            "threshold": "2028-02-29T12:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2028-02-29 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2028-02-29 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2028-02-29 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2028-02-29 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2028-02-29 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2028-02-29 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2028-02-28 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2028-02-29 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2028-03-01 12:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N16",
+            "comment": "seuil le 28 février 2028",
+            "now": "2028-03-29T12:00:00+02:00",
+            "nowParis": "2028-03-29T12:00:00+02:00",
+            "threshold": "2028-02-28T12:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2028-02-28 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2028-02-28 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2028-02-28 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2028-02-28 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2028-02-28 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2028-02-28 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2028-02-27 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2028-02-28 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2028-02-29 12:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N17",
+            "comment": "seuil le 1er mars 2028",
+            "now": "2028-03-31T12:00:00+02:00",
+            "nowParis": "2028-03-31T12:00:00+02:00",
+            "threshold": "2028-03-01T12:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2028-03-01 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2028-03-01 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2028-03-01 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2028-03-01 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2028-03-01 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2028-03-01 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2028-02-29 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2028-03-01 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2028-03-02 12:00:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N18",
+            "comment": "fin d'année : maintenant juste après minuit",
+            "now": "2027-01-01T00:30:00+01:00",
+            "nowParis": "2027-01-01T00:30:00+01:00",
+            "threshold": "2026-12-02T00:30:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-12-02 00:30:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-12-02 00:29:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-12-02 00:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-12-02 00:30:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-12-01 23:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-12-02 01:30:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-12-01 00:30:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-12-02 00:29:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-12-03 00:30:00",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N19",
+            "comment": "fin d'année : dernière seconde",
+            "now": "2026-12-31T23:59:59+01:00",
+            "nowParis": "2026-12-31T23:59:59+01:00",
+            "threshold": "2026-12-01T23:59:59+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-12-01 23:59:59",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-12-01 23:59:58",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-12-01 23:59:59",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-12-02 00:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-12-01 22:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-12-02 00:59:59",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-11-30 23:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-12-01 23:58:59",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2026-12-02 23:59:59",
+                    "purged": false
+                }
+            ]
+        },
+        {
+            "id": "N20",
+            "comment": "seuil le 31 décembre 2026",
+            "now": "2027-01-30T12:00:00+01:00",
+            "nowParis": "2027-01-30T12:00:00+01:00",
+            "threshold": "2026-12-31T12:00:00+01:00",
+            "boundType": "datetime_immutable",
+            "bound": "2026-12-31 12:00:00",
+            "candidates": [
+                {
+                    "label": "seuil - 1 s",
+                    "deletedAt": "2026-12-31 11:59:59",
+                    "purged": true
+                },
+                {
+                    "label": "seuil",
+                    "deletedAt": "2026-12-31 12:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "seuil + 1 s",
+                    "deletedAt": "2026-12-31 12:00:01",
+                    "purged": false
+                },
+                {
+                    "label": "seuil - 1 h (heure murale)",
+                    "deletedAt": "2026-12-31 11:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "seuil + 1 h (heure murale)",
+                    "deletedAt": "2026-12-31 13:00:00",
+                    "purged": false
+                },
+                {
+                    "label": "now - 31 days",
+                    "deletedAt": "2026-12-30 12:00:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 30 days - 1 minute",
+                    "deletedAt": "2026-12-31 11:59:00",
+                    "purged": true
+                },
+                {
+                    "label": "now - 29 days",
+                    "deletedAt": "2027-01-01 12:00:00",
+                    "purged": false
+                }
+            ]
+        }
+    ],
+    "display": [
+        {
+            "id": "D01",
+            "comment": "avant l'heure ambiguë",
+            "deletedAtDb": "2026-10-25 01:30:00",
+            "deletedAt": "2026-10-25T01:30:00+02:00",
+            "purgeAt": "2026-11-24T01:30:00+01:00",
+            "constructor": "2026-10-25T01:30:00+02:00"
+        },
+        {
+            "id": "D02",
+            "comment": "début de l'heure ambiguë",
+            "deletedAtDb": "2026-10-25 02:00:00",
+            "deletedAt": "2026-10-25T02:00:00+01:00",
+            "purgeAt": "2026-11-24T02:00:00+01:00",
+            "constructor": "2026-10-25T02:00:00+01:00"
+        },
+        {
+            "id": "D03",
+            "comment": "Q-T0-2 : heure ambiguë d'octobre 2026",
+            "deletedAtDb": "2026-10-25 02:30:00",
+            "deletedAt": "2026-10-25T02:30:00+01:00",
+            "purgeAt": "2026-11-24T02:30:00+01:00",
+            "constructor": "2026-10-25T02:30:00+01:00"
+        },
+        {
+            "id": "D04",
+            "comment": "fin de l'heure ambiguë",
+            "deletedAtDb": "2026-10-25 02:59:59",
+            "deletedAt": "2026-10-25T02:59:59+01:00",
+            "purgeAt": "2026-11-24T02:59:59+01:00",
+            "constructor": "2026-10-25T02:59:59+01:00"
+        },
+        {
+            "id": "D05",
+            "comment": "après l'heure ambiguë",
+            "deletedAtDb": "2026-10-25 03:00:00",
+            "deletedAt": "2026-10-25T03:00:00+01:00",
+            "purgeAt": "2026-11-24T03:00:00+01:00",
+            "constructor": "2026-10-25T03:00:00+01:00"
+        },
+        {
+            "id": "D06",
+            "comment": "heure inexistante de mars 2026",
+            "deletedAtDb": "2026-03-29 02:30:00",
+            "deletedAt": "2026-03-29T03:30:00+02:00",
+            "purgeAt": "2026-04-28T03:30:00+02:00",
+            "constructor": "2026-03-29T03:30:00+02:00"
+        },
+        {
+            "id": "D07",
+            "comment": "heure ambiguë d'octobre 2027",
+            "deletedAtDb": "2027-10-31 02:30:00",
+            "deletedAt": "2027-10-31T02:30:00+01:00",
+            "purgeAt": "2027-11-30T02:30:00+01:00",
+            "constructor": "2027-10-31T02:30:00+01:00"
+        },
+        {
+            "id": "D08",
+            "comment": "heure inexistante de mars 2027",
+            "deletedAtDb": "2027-03-28 02:30:00",
+            "deletedAt": "2027-03-28T03:30:00+02:00",
+            "purgeAt": "2027-04-27T03:30:00+02:00",
+            "constructor": "2027-03-28T03:30:00+02:00"
+        },
+        {
+            "id": "D09",
+            "comment": "purgeAt tombe sur l'heure ambiguë (2026-10-25 02:30)",
+            "deletedAtDb": "2026-09-25 02:30:00",
+            "deletedAt": "2026-09-25T02:30:00+02:00",
+            "purgeAt": "2026-10-25T02:30:00+02:00",
+            "constructor": "2026-09-25T02:30:00+02:00"
+        },
+        {
+            "id": "D10",
+            "comment": "purgeAt tombe sur l'heure inexistante (2026-03-29 02:30)",
+            "deletedAtDb": "2026-02-27 02:30:00",
+            "deletedAt": "2026-02-27T02:30:00+01:00",
+            "purgeAt": "2026-03-29T03:30:00+02:00",
+            "constructor": "2026-02-27T02:30:00+01:00"
+        },
+        {
+            "id": "D11",
+            "comment": "purgeAt le 29 février 2028",
+            "deletedAtDb": "2028-01-30 12:00:00",
+            "deletedAt": "2028-01-30T12:00:00+01:00",
+            "purgeAt": "2028-02-29T12:00:00+01:00",
+            "constructor": "2028-01-30T12:00:00+01:00"
+        },
+        {
+            "id": "D12",
+            "comment": "fin d'année",
+            "deletedAtDb": "2026-12-31 23:59:59",
+            "deletedAt": "2026-12-31T23:59:59+01:00",
+            "purgeAt": "2027-01-30T23:59:59+01:00",
+            "constructor": "2026-12-31T23:59:59+01:00"
+        },
+        {
+            "id": "D13",
+            "comment": "même cas que DateCompatibilityIT#purgeAcrossDst",
+            "deletedAtDb": "2026-10-10 12:00:00",
+            "deletedAt": "2026-10-10T12:00:00+02:00",
+            "purgeAt": "2026-11-09T12:00:00+01:00",
+            "constructor": "2026-10-10T12:00:00+02:00"
+        }
+    ]
+}
