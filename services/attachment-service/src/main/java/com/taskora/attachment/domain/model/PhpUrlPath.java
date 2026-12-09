@@ -1,5 +1,7 @@
 package com.taskora.attachment.domain.model;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -44,14 +46,43 @@ final class PhpUrlPath {
   private PhpUrlPath() {}
 
   /**
-   * {@code rawurldecode} : chaque {@code %xx} devient l'octet correspondant (UTF-8), {@code +} reste
-   * {@code +}, un {@code %} mal formé reste tel quel (A-ATT-13 point 1). Squelette de T1.
+   * {@code rawurldecode} : chaque {@code %xx} devient l'octet correspondant (UTF-8), {@code +}
+   * reste {@code +}, un {@code %} mal formé reste tel quel (A-ATT-13 point 1).
    *
    * @param raw chemin brut
    * @return chemin décodé
    */
   static String rawUrlDecode(String raw) {
-    throw new UnsupportedOperationException("T1 : PhpUrlPath.rawUrlDecode");
+    if (raw.indexOf('%') < 0) {
+      return raw;
+    }
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream(raw.length());
+    int i = 0;
+    while (i < raw.length()) {
+      int high = raw.charAt(i) == '%' && i + 2 < raw.length() ? hexDigit(raw.charAt(i + 1)) : -1;
+      int low = high < 0 ? -1 : hexDigit(raw.charAt(i + 2));
+      if (low >= 0) {
+        bytes.write(high * 16 + low);
+        i += 3;
+      } else {
+        int codePoint = raw.codePointAt(i);
+        byte[] literal = new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8);
+        bytes.write(literal, 0, literal.length);
+        i += Character.charCount(codePoint);
+      }
+    }
+    return bytes.toString(StandardCharsets.UTF_8);
+  }
+
+  /** Valeur d'un chiffre hexadécimal ASCII, ou -1. */
+  private static int hexDigit(char c) {
+    if (c >= '0' && c <= '9') {
+      return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+      return c - 'a' + 10;
+    }
+    return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
   }
 
   /**

@@ -1,6 +1,8 @@
 package com.taskora.attachment.config;
 
 import com.taskora.attachment.adapter.in.cli.StorageCheckRunner;
+import com.taskora.attachment.adapter.in.cli.VerifyCommandRunner;
+import com.taskora.attachment.application.port.in.VerifyAttachmentInvariantsUseCase;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.RandomHexPort;
 import com.taskora.attachment.application.service.StorageCheckService;
@@ -44,11 +46,45 @@ public class AttachmentServiceApplication {
     if (StorageCheckRunner.requested(args)) {
       System.exit(storageCheck(args));
     }
+    if (VerifyCommandRunner.requested(args)) {
+      System.exit(verify(args));
+    }
     try {
       SpringApplication.run(AttachmentServiceApplication.class, args);
     } catch (RuntimeException e) {
       // Déjà rapporté par Spring Boot (analyseur d'échec) ; code de sortie non nul.
       System.exit(1);
+    }
+  }
+
+  /**
+   * Compteurs d'invariants ({@code --attachment.verify}) dans un contexte minimal : base en lecture
+   * seule, sans serveur web, sans client S3, sans migration (A-ATT-15).
+   *
+   * @param args arguments
+   * @return code de sortie (0, 1 ou 2)
+   */
+  static int verify(String... args) {
+    VerifyCommandRunner.Request request = VerifyCommandRunner.parse(args);
+    if (request == null) {
+      IO.println("attachment.verify : mode ou fichier d'état invalide");
+      return 1;
+    }
+    try (ConfigurableApplicationContext context =
+        new SpringApplicationBuilder(VerifyContext.class)
+            .web(WebApplicationType.NONE)
+            .logStartupInfo(false)
+            // Flyway journalise l'adresse JDBC : la sortie de la commande n'en porte aucune.
+            .properties("logging.level.org.flywaydb=WARN", "logging.level.com.zaxxer.hikari=WARN")
+            .run(args)) {
+      context.getBean("schemaValidation", Runnable.class).run();
+      return new VerifyCommandRunner(
+              context.getBean(VerifyAttachmentInvariantsUseCase.class), System.out)
+          .run(request);
+    } catch (RuntimeException e) {
+      // Configuration, base ou schéma refusés : erreur technique, sans valeur dans la sortie.
+      IO.println("attachment.verify : erreur technique (" + e.getClass().getSimpleName() + ")");
+      return 1;
     }
   }
 

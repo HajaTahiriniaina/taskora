@@ -4,6 +4,7 @@ import com.taskora.attachment.application.port.out.Delivery;
 import com.taskora.attachment.application.port.out.ObjectInfo;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
@@ -23,6 +24,8 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.function.Supplier;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -37,6 +40,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.retries.DefaultRetryStrategy;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
 import software.amazon.awssdk.services.s3.S3Configuration;
@@ -62,13 +66,16 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
   static final Duration PRESIGN_TTL = Duration.ofMinutes(60);
   static final int BATCH = 1000;
   private static final String DEFAULT_TYPE = "application/octet-stream";
+  private static final int TIMEOUT_THREADS = 5;
 
   private final String bucket;
   private final String prefix;
   private final @Nullable String publicUrl;
   private final Slugger slugger;
   private final S3Client client;
+  private final S3Client readClient;
   private final S3Presigner presigner;
+  private final ScheduledThreadPoolExecutor timeoutScheduler;
 
   /**
    * Construit les clients S3 (région, identifiants statiques seulement si les deux sont non vides,
@@ -94,30 +101,58 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
             .chunkedEncodingEnabled(false)
             .build();
 
-    S3ClientBuilder builder =
-        S3Client.builder()
-            .region(region)
-            .credentialsProvider(credentials)
-            .serviceConfiguration(serviceConfig)
-            .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
-            .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
-            .httpClientBuilder(
-                Apache5HttpClient.builder()
-                    .connectionTimeout(settings.connectTimeout())
-                    .socketTimeout(settings.socketTimeout()))
-            .overrideConfiguration(c -> c.apiCallAttemptTimeout(settings.apiCallAttemptTimeout()));
+    // Fils des délais créés dès le démarrage (le SDK les crée sinon au fil des premiers appels).
+    this.timeoutScheduler =
+        new ScheduledThreadPoolExecutor(TIMEOUT_THREADS, S3ObjectStorage::daemon);
+    this.timeoutScheduler.prestartAllCoreThreads();
+    String endpointValue = endpoint;
+    Supplier<S3ClientBuilder> base =
+        () -> {
+          S3ClientBuilder builder =
+              S3Client.builder()
+                  .region(region)
+                  .credentialsProvider(credentials)
+                  .serviceConfiguration(serviceConfig)
+                  .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+                  .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
+                  .httpClientBuilder(
+                      Apache5HttpClient.builder()
+                          .connectionTimeout(settings.connectTimeout())
+                          .socketTimeout(settings.socketTimeout()));
+          if (!endpointValue.isEmpty()) {
+            builder.endpointOverride(URI.create(endpointValue));
+          }
+          return builder;
+        };
+    this.client =
+        base.get()
+            .overrideConfiguration(c ->
+                c.apiCallAttemptTimeout(settings.apiCallAttemptTimeout())
+                    .scheduledExecutorService(timeoutScheduler))
+            .build();
+    // Lecture diffusée : un échec est rendu tout de suite (500), jamais après plusieurs essais.
+    this.readClient =
+        base.get()
+            .overrideConfiguration(c ->
+                c.apiCallAttemptTimeout(settings.apiCallAttemptTimeout())
+                    .scheduledExecutorService(timeoutScheduler)
+                    .retryStrategy(DefaultRetryStrategy.doNotRetry()))
+            .build();
     S3Presigner.Builder presignerBuilder =
         S3Presigner.builder()
             .region(region)
             .credentialsProvider(credentials)
             .serviceConfiguration(serviceConfig);
     if (!endpoint.isEmpty()) {
-      URI uri = URI.create(endpoint);
-      builder.endpointOverride(uri);
-      presignerBuilder.endpointOverride(uri);
+      presignerBuilder.endpointOverride(URI.create(endpoint));
     }
-    this.client = builder.build();
     this.presigner = presignerBuilder.build();
+  }
+
+  private static Thread daemon(Runnable task) {
+    Thread thread = new Thread(task, "attachment-s3-timeout");
+    thread.setDaemon(true);
+    return thread;
   }
 
   private static AwsCredentialsProvider credentials(S3StorageSettings settings) {
@@ -244,9 +279,48 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
     return get("openStream", key);
   }
 
+  @Override
+  public ObjectStream read(StorageKey key) {
+    ResponseInputStream<GetObjectResponse> in = get("read", key);
+    Long length = in.response().contentLength();
+    return new S3ObjectStream(in, length == null ? 0L : length);
+  }
+
+  /** Flux d'un objet S3 : l'abandon coupe la connexion sans vidanger le reste de l'objet. */
+  private static final class S3ObjectStream implements ObjectStream {
+    private final ResponseInputStream<GetObjectResponse> in;
+    private final long size;
+
+    S3ObjectStream(ResponseInputStream<GetObjectResponse> in, long size) {
+      this.in = in;
+      this.size = size;
+    }
+
+    @Override
+    public InputStream body() {
+      return in;
+    }
+
+    @Override
+    public long size() {
+      return size;
+    }
+
+    @Override
+    public void abort() {
+      in.abort();
+    }
+
+    @Override
+    public void close() throws IOException {
+      in.close();
+    }
+  }
+
   private ResponseInputStream<GetObjectResponse> get(String operation, StorageKey key) {
     try {
-      return client.getObject(
+      S3Client source = "read".equals(operation) ? readClient : client;
+      return source.getObject(
           GetObjectRequest.builder().bucket(bucket).key(objectKey(key)).build());
     } catch (AwsServiceException e) {
       if (e.statusCode() == 404) {
@@ -296,7 +370,9 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
   @Override
   public void close() {
     client.close();
+    readClient.close();
     presigner.close();
+    timeoutScheduler.shutdown();
   }
 
   /** Erreur du SDK : code AWS, sinon {@code HTTP_<statut>}, sinon classe ; jamais de clé. */

@@ -39,6 +39,18 @@ public final class KeyPattern {
   }
 
   /**
+   * Clé de {@code GET|HEAD /uploads/{clé}} : chemin <b>brut</b> après {@code /uploads/}, décodé des
+   * {@code %xx} comme {@code rawurldecode} (un {@code %2F} devient {@code /}), puis correspondance
+   * totale du motif (A-ATT-13 point 1).
+   *
+   * @param rawTail partie brute du chemin après {@code /uploads/}, non décodée
+   * @return clé conforme, ou vide
+   */
+  public static Optional<String> fromRawPath(String rawTail) {
+    return Optional.of(PhpUrlPath.rawUrlDecode(rawTail)).filter(KeyPattern::matches);
+  }
+
+  /**
    * {@code Uploads::keyFromUrl} : partie chemin de {@code parse_url}, puis {@code
    * #^/uploads/(motif)$#} sans {@code D}. Toute sortie satisfait {@link #matches(String)} (DV-1).
    *
