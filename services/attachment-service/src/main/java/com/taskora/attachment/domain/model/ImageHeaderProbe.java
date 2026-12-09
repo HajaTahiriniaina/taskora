@@ -104,7 +104,7 @@ public final class ImageHeaderProbe {
   /** {@code php_handle_webp} : 18 octets ({@code VP8 }, {@code VP8L} ou {@code VP8X}). */
   private static Optional<ImageDimensions> webp(InputStream in) throws IOException {
     byte[] b = in.readNBytes(18);
-    if (!VP8.matcher(new String(b, StandardCharsets.ISO_8859_1)).matches()) {
+    if (b.length < 18 || !VP8.matcher(new String(b, StandardCharsets.ISO_8859_1)).matches()) {
       return Optional.empty();
     }
     int width;
