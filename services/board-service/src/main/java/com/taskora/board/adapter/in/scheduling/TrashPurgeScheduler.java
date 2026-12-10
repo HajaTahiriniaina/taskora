@@ -7,6 +7,7 @@ import com.taskora.board.application.port.out.TrashPurgeSwitchPort;
 import com.taskora.board.domain.model.PurgeCadence;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,7 @@ public class TrashPurgeScheduler {
   private final PurgeCadence cadence;
   private final Clock clock;
   private final boolean enabled;
+  private final Consumer<TrashPurgePassReport.Outcome> passRecorder;
   private @Nullable String lastState;
   private volatile boolean active;
 
@@ -49,6 +51,28 @@ public class TrashPurgeScheduler {
       PurgeCadence cadence,
       Clock clock,
       boolean enabled) {
+    this(purge, purgeSwitch, cadence, clock, enabled, outcome -> {});
+  }
+
+  /**
+   * Assemble le planificateur avec un enregistreur d'issue de passe (compteur {@code
+   * board_trash_purge_passes_total{outcome}}, branché par la configuration).
+   *
+   * @param purge passe de purge
+   * @param purgeSwitch interrupteur persistant
+   * @param cadence cadence (démarrage, premier délai, intervalle)
+   * @param clock horloge injectée
+   * @param enabled autorisation locale ({@code board.purge.enabled})
+   * @param passRecorder appelé une fois par passe jouée, sautée ou en échec
+   */
+  public TrashPurgeScheduler(
+      PurgeExpiredTrashUseCase purge,
+      TrashPurgeSwitchPort purgeSwitch,
+      PurgeCadence cadence,
+      Clock clock,
+      boolean enabled,
+      Consumer<TrashPurgePassReport.Outcome> passRecorder) {
+    this.passRecorder = passRecorder;
     this.purge = purge;
     this.purgeSwitch = purgeSwitch;
     this.cadence = cadence;
@@ -84,7 +108,15 @@ public class TrashPurgeScheduler {
     if (!cadence.tick(clock.instant(), nowActive)) {
       return Optional.empty();
     }
-    return Optional.of(purge.runPass());
+    TrashPurgePassReport report;
+    try {
+      report = purge.runPass();
+    } catch (RuntimeException e) {
+      passRecorder.accept(TrashPurgePassReport.Outcome.FAILED);
+      throw e;
+    }
+    passRecorder.accept(report.outcome());
+    return Optional.of(report);
   }
 
   /**

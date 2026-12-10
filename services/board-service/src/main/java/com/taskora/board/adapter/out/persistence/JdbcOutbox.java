@@ -188,8 +188,9 @@ public class JdbcOutbox implements OutboxPort {
         JSON.writeValueAsString(payload),
         released.occurredAt(),
         "PENDING");
-    // Pas de livraison après validation : la libération des clés n'est pas urgente et une purge de
-    // 100 éléments ne doit pas lancer 100 appels ; le relais planifié (5 s) s'en charge.
+    // Pas de livraison immédiate après validation : la libération des clés n'est pas urgente et
+    // l'exécuteur de livraison est borné, une purge de nombreux éléments le saturerait ; le relais
+    // planifié (5 s) s'en charge.
   }
 
   private static String trigger(PurgeTrigger trigger) {

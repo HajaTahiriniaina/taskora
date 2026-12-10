@@ -22,9 +22,13 @@ import com.taskora.board.application.service.ExpiredTrashPurgeService;
 import com.taskora.board.application.service.PurgeTrashService;
 import com.taskora.board.application.service.TrashPurger;
 import com.taskora.board.domain.model.PurgeCadence;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Locale;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -109,13 +113,30 @@ public class T5Config {
       ExpiredTrashPurgeService purge,
       TrashPurgeSwitchPort purgeSwitch,
       BoardProperties properties,
-      Clock clock) {
+      Clock clock,
+      ObjectProvider<MeterRegistry> meters) {
     PurgeCadence cadence =
         new PurgeCadence(
             clock.instant(),
             properties.purge().effectiveFirstDelay(),
             properties.purge().effectiveInterval());
-    return new TrashPurgeScheduler(
-        purge, purgeSwitch, cadence, clock, properties.purge().enabled());
+    TrashPurgeScheduler scheduler =
+        new TrashPurgeScheduler(
+            purge,
+            purgeSwitch,
+            cadence,
+            clock,
+            properties.purge().enabled(),
+            outcome ->
+                meters.ifAvailable(m ->
+                    m.counter(
+                            "board.trash.purge.passes",
+                            "outcome",
+                            outcome.name().toLowerCase(Locale.ROOT))
+                        .increment()));
+    meters.ifAvailable(m ->
+        Gauge.builder("board.trash.purge.active", scheduler, s -> s.isActive() ? 1 : 0)
+            .register(m));
+    return scheduler;
   }
 }
