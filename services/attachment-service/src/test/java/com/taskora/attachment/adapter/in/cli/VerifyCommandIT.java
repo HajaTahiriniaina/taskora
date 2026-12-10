@@ -8,7 +8,6 @@ import com.taskora.attachment.support.ChildJvm;
 import com.taskora.attachment.support.Sentinels;
 import com.taskora.attachment.support.T1Data;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -123,7 +122,7 @@ class VerifyCommandIT extends AttachmentContextTestBase {
     String before = AttachmentDatabase.taskoraSchemaFingerprint();
     ChildJvm.Result b = run(BASELINE, FILE_ARG + file);
     assertThat(b.exitCode()).as(b.output()).isZero();
-    String json = Files.readString(file, StandardCharsets.UTF_8);
+    String json = Files.readString(file);
     assertThat(json).contains("\"version\"").contains("\"counters\"");
     assertThat(json).doesNotContain("jdbc:").doesNotContain(AttachmentDatabase.ATTACHMENT_PASSWORD);
 

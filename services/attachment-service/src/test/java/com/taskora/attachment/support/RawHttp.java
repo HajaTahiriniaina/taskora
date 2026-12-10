@@ -212,9 +212,9 @@ public final class RawHttp {
     String te = null;
     String cl = null;
     for (Header h : headers) {
-      if (h.name().equalsIgnoreCase("Transfer-Encoding")) {
+      if ("Transfer-Encoding".equalsIgnoreCase(h.name())) {
         te = h.value();
-      } else if (h.name().equalsIgnoreCase("Content-Length")) {
+      } else if ("Content-Length".equalsIgnoreCase(h.name())) {
         cl = h.value();
       }
     }

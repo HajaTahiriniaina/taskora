@@ -59,6 +59,21 @@ public class JdbcUserDirectory implements UserDirectoryPort {
     throw new TokenRejectedException(TokenRejection.NO_USERNAME);
   }
 
+  @Override
+  public Optional<UserSummaryRow> findById(long id) {
+    throw new UnsupportedOperationException("M1 : à implémenter par BackCodeur");
+  }
+
+  @Override
+  public Optional<UserSummaryRow> findByEmail(String email) {
+    throw new UnsupportedOperationException("M1 : à implémenter par BackCodeur");
+  }
+
+  @Override
+  public Optional<MatchedUser> findByIdMatching(long id, String username) {
+    throw new UnsupportedOperationException("M1 : à implémenter par BackCodeur");
+  }
+
   private UserSummaryRow byId(long id) {
     return jdbc.sql(COLUMNS + " FROM `user` WHERE id = ?")
         .param(id)
