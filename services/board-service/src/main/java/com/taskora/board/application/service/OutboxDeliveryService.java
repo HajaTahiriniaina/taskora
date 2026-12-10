@@ -5,6 +5,7 @@ import com.taskora.board.application.port.out.DeliveryOutcome;
 import com.taskora.board.application.port.out.NotificationDeliveryPort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.PendingMessage;
+import com.taskora.board.application.port.out.StorageReleasePort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
 import java.time.Clock;
 import java.time.Duration;
@@ -34,8 +35,12 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
 
   private static final System.Logger LOG = System.getLogger(OutboxDeliveryService.class.getName());
 
+  /** Destination des clés de stockage à libérer (T5). */
+  static final String STORAGE_DESTINATION = "symfony-storage";
+
   private final OutboxPort outbox;
   private final NotificationDeliveryPort delivery;
+  private final StorageReleasePort storage;
   private final UnitOfWorkPort unitOfWork;
   private final Clock clock;
 
@@ -44,16 +49,19 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
    *
    * @param outbox messages
    * @param delivery client de {@code POST /internal/notifications}
+   * @param storage client de {@code POST /internal/storage/release} (T5)
    * @param unitOfWork transaction courte de réservation du lot
    * @param clock horloge des échéances
    */
   public OutboxDeliveryService(
       OutboxPort outbox,
       NotificationDeliveryPort delivery,
+      StorageReleasePort storage,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
     this.outbox = outbox;
     this.delivery = delivery;
+    this.storage = storage;
     this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
@@ -92,23 +100,29 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
   private void deliver(PendingMessage message, Instant now) {
     DeliveryOutcome outcome;
     try {
-      outcome = delivery.deliver(message.payload());
+      outcome =
+          STORAGE_DESTINATION.equals(message.destination())
+              ? storage.release(message.payload())
+              : delivery.deliver(message.payload());
     } catch (RuntimeException e) {
       outcome = DeliveryOutcome.RETRYABLE_FAILURE;
     }
     if (outcome == DeliveryOutcome.DELIVERED) {
-      outbox.markDelivered(message.id(), now);
+      outbox.markDelivered(message, now);
     } else if (outcome == DeliveryOutcome.PERMANENT_FAILURE) {
-      outbox.markFailed(message.id(), outcome.name());
-      LOG.log(
-          System.Logger.Level.ERROR,
-          "Message d''outbox {0} ({1}) refusé définitivement par Symfony : intervention manuelle",
-          String.valueOf(message.id()),
-          message.type());
+      // Journal seulement si ce relais détenait encore le bail : un refus tardif est abandonné.
+      if (outbox.markFailed(message, outcome.name())) {
+        LOG.log(
+            System.Logger.Level.ERROR,
+            "Message d''outbox {0} ({1}) refusé définitivement par Symfony : intervention manuelle",
+            String.valueOf(message.id()),
+            message.type());
+      }
     } else {
-      outbox.reschedule(message.id(), now.plus(backoff(message.attempts())), outcome.name());
+      boolean applied =
+          outbox.reschedule(message, now.plus(backoff(message.attempts())), outcome.name());
       int attempts = message.attempts() + 1;
-      if (attempts > STUCK_ATTEMPTS) {
+      if (applied && attempts > STUCK_ATTEMPTS) {
         LOG.log(
             System.Logger.Level.WARNING,
             "Message d''outbox {0} toujours en attente après {1} tentatives",

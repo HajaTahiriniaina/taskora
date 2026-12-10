@@ -17,7 +17,9 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * SC-BOARD-022 — routage par tranche via nginx : avec {@code BOARD_ROUTING_MARKER=on}, les routes
  * de T1 portent {@code X-Taskora-Backend: board} si et seulement si {@code BOARD_T1_UPSTREAM} vise
  * board-service ({@code -Dcompat.board.t1=board|api}) ; les routes « toujours Symfony » et celles
- * de T2–T5 ne le portent jamais tant que leur tranche n'est pas basculée.
+ * de T2–T5 ne le portent jamais tant que leur tranche n'est pas basculée. Les trois routes de T5
+ * ({@code DELETE /api/trash/{cards,lists,boards}/{id}}) sont dans {@link #t5Routes()} (ordre de
+ * travail T5 §3.1) : « toujours Symfony » ne les liste plus, ni les voisines de T2 et de T3.
  */
 @Tag("compat")
 class RoutingCompatTest {
@@ -44,6 +46,14 @@ class RoutingCompatTest {
   private static final boolean T4_ON_BOARD =
       Boolean.getBoolean("compat.t4.enabled")
           && "board".equals(System.getProperty("compat.board.t4", "api"));
+
+  /**
+   * T5 sur board-service : seulement avec -Dcompat.t5.enabled=true et -Dcompat.board.t5=board
+   * (défaut {@code api}, demande CI B11).
+   */
+  private static final boolean T5_ON_BOARD =
+      Boolean.getBoolean("compat.t5.enabled")
+          && "board".equals(System.getProperty("compat.board.t5", "api"));
 
   static Account alice;
   static int board;
@@ -98,8 +108,7 @@ class RoutingCompatTest {
             new String[] {"GET", "/api/cards/999999/attachments"},
             new String[] {"GET", "/api/boards/" + board + "/trello-files"},
             new String[] {"GET", "/api/notifications"},
-            new String[] {"GET", "/api/health"},
-            new String[] {"DELETE", "/api/trash/boards/999999"})) {
+            new String[] {"GET", "/api/health"})) {
       assertThat(via(r[0], r[1]).getHeader(MARKER)).as("%s %s", r[0], r[1]).isNull();
     }
     // Lot D (T2) : ces trois routes sont celles de T2. Elles restent sur Symfony tant que T2 n'est
@@ -213,11 +222,8 @@ class RoutingCompatTest {
             new String[] {"POST", "/api/import/trello"},
             new String[] {"GET", "/api/notifications"},
             new String[] {"GET", "/api/health"},
-            // T5 : pas encore basculée (les routes T3 sont dans #t3Routes, celles de T4 dans
-            // #t4Routes)
-            new String[] {"DELETE", "/api/trash/cards/999999"},
-            new String[] {"DELETE", "/api/trash/lists/999999"},
-            new String[] {"DELETE", "/api/trash/boards/999999"},
+            // (les routes de T3 sont dans #t3Routes, celles de T4 dans #t4Routes, celles de T5
+            // dans #t5Routes)
             // Chemins qu'aucune expression de T2 ne doit capturer
             new String[] {"GET", "/api/cards/999999/unknown"},
             new String[] {"GET", "/api/cards/999999/move/extra"},
@@ -310,13 +316,11 @@ class RoutingCompatTest {
   void t3NeighboursStaySymfony() {
     for (String[] r :
         List.of(
-            // T5 et « toujours Symfony » (les routes T4 sont dans #t4Routes)
+            // « toujours Symfony » (les routes T4 sont dans #t4Routes, celles de T5 dans #t5Routes)
             new String[] {"GET", "/api/cards/999999/attachments"},
             new String[] {"POST", "/api/cards/999999/attachments"},
             new String[] {"PATCH", "/api/attachments/999999"},
             new String[] {"GET", "/api/attachments/999999/content"},
-            new String[] {"DELETE", "/api/trash/cards/999999"},
-            new String[] {"DELETE", "/api/trash/boards/999999"},
             // Chemins qu'aucune expression de T3 ne doit capturer
             new String[] {"GET", "/api/labels/999999/extra"},
             new String[] {"PATCH", "/api/labels/999999/extra"},
@@ -351,6 +355,68 @@ class RoutingCompatTest {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T4 sur %s)", r[0], r[1], System.getProperty("compat.board.t4", "api"))
           .isEqualTo(expected);
+    }
+  }
+
+  // ====================================================================== T5 (B-ADR-17)
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t5.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T5) — les 3 routes DELETE /api/trash/{cards,lists,boards}/{id}, identifiants"
+          + " numériques ou non → board-service si T5 basculée (-Dcompat.board.t5=board), sinon"
+          + " Symfony")
+  void t5Routes() {
+    String expected = T5_ON_BOARD ? "board" : null;
+    for (String[] r :
+        List.of(
+            new String[] {"DELETE", "/api/trash/cards/999999"},
+            new String[] {"DELETE", "/api/trash/lists/999999"},
+            new String[] {"DELETE", "/api/trash/boards/999999"},
+            new String[] {"DELETE", "/api/trash/cards/abc"},
+            new String[] {"DELETE", "/api/trash/lists/abc"},
+            new String[] {"DELETE", "/api/trash/boards/abc"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T5 sur %s)", r[0], r[1], System.getProperty("compat.board.t5", "api"))
+          .isEqualTo(expected);
+    }
+  }
+
+  @Test
+  @EnabledIfSystemProperty(named = "compat.t5.enabled", matches = "true")
+  @DisplayName(
+      "SC-BOARD-022 (T5) — voisines de T5 sur leur propre tranche : restauration de carte et de"
+          + " liste → T2, restauration de tableau et corbeille des tableaux → T1 ; pièces jointes,"
+          + " téléversements et /uploads/** → Symfony, quelle que soit la passe")
+  void t5NeighboursStayOnTheirTranche() {
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/trash/cards/999999/restore"},
+            new String[] {"POST", "/api/trash/lists/999999/restore"},
+            new String[] {"POST", "/api/trash/cards/abc/restore"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("T2 : %s %s (T5 sur %s)", r[0], r[1], System.getProperty("compat.board.t5", "api"))
+          .isEqualTo(T2_ON_BOARD ? "board" : null);
+    }
+    for (String[] r :
+        List.of(
+            new String[] {"POST", "/api/trash/boards/999999/restore"},
+            new String[] {"GET", "/api/trash/boards"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("T1 : %s %s (T5 sur %s)", r[0], r[1], System.getProperty("compat.board.t5", "api"))
+          .isEqualTo(T1_ON_BOARD ? "board" : null);
+    }
+    for (String[] r :
+        List.of(
+            new String[] {"GET", "/api/cards/999999/attachments"},
+            new String[] {"DELETE", "/api/attachments/999999"},
+            new String[] {"GET", "/api/attachments/999999/content"},
+            new String[] {"POST", "/api/uploads"},
+            new String[] {"GET", "/uploads/2026/12/0123456789abcdef0123456789abcdef.png"},
+            new String[] {"DELETE", "/api/trash/other/999999"})) {
+      assertThat(via(r[0], r[1]).getHeader(MARKER))
+          .as("%s %s (T5 sur %s)", r[0], r[1], System.getProperty("compat.board.t5", "api"))
+          .isNull();
     }
   }
 }

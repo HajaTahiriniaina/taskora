@@ -101,7 +101,7 @@ class AccessMatrixIT extends ApiTestBase {
   @Test
   @DisplayName(
       "SC-BOARD-021 — la matrice couvre les 12 opérations T1, les 22 opérations T2, les 10"
-          + " opérations T3 et les 2 opérations T4 du contrat")
+          + " opérations T3, les 2 opérations T4 et les 3 opérations T5 du contrat")
   void matrixCoversContract() {
     assertThat(operations())
         .extracting(Op::operationId)
@@ -154,7 +154,11 @@ class AccessMatrixIT extends ApiTestBase {
             "deleteChecklistItem",
             // T4 (B-ADR-16 ; cas de matrice : T4AccessMatrixIT)
             "addComment",
-            "deleteComment");
+            "deleteComment",
+            // T5 (B-ADR-17 ; cas de matrice : T5AccessMatrixIT)
+            "purgeTrashedCard",
+            "purgeTrashedList",
+            "purgeTrashedBoard");
   }
 
   /** Opérations de T1 : les cas de T1 portent sur elles seules (les opérations T2 : t2*). */

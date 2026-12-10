@@ -330,7 +330,7 @@ E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$co
 
 ## 11. Demande `frontend-e2e-board` : configuration C4 (phase 3, T4) — FrontPierre → Manuel, 08/12/2026
 
-Statut : **ouverte**.
+Statut : **traitée** (réponse de Manuel au §11.8 ; ordre accepté par Paul, D-F-T4-2).
 
 Références : ordre de travail [phase-3-board-workorder-t4.md](../../specs/phase-3-board-workorder-t4.md) §1 (porte P2-T4), §5 points 2 et 4, §7 et §9 ; scénarios SC-COMMENT-001, 003, 007, 008 ([comments-mentions.md](../../specs/comments-mentions.md)) et SC-COMMENT-020 ([phase-3-board-service.md](../../specs/phase-3-board-service.md) §7.5) ; job actuel `frontend-e2e-board` de `.github/workflows/frontend.yml` (§10). Les specs T4 et la correction du compositeur (§7.1 de l'ordre de travail, D-T4-6) arrivent sur `feat/board-t4`. **Le commit e2e T4 et ce changement de workflow partent dans la même PR** (même règle que D-F-T3-4).
 
@@ -435,3 +435,100 @@ Statut : **implémentée** dans `.github/workflows/frontend.yml`, job renommé `
 | 11.6 durée | Mesurée sur 4 configurations : 12 min 11 à 12 min 22 (pile 2 min 53, configurations 2 min 01 à 2 min 13). Estimation avec C4 : 15 à 18 min pour une limite de 60 min. Aucun découpage. |
 
 Validation locale : `actionlint` 1.7.7 (shellcheck inclus) sur tous les workflows, 0 remarque. Au passage, la remarque SC2015 de l'étape « Lister les tests @board » est corrigée sans changer le comportement. Le script des configurations a été rejoué à vide : les 5 combinaisons sont acceptées, les autres refusées. La pile n'a pas été rejouée : C4 sera rouge tant que l'implémentation de T4 manque, ce qui est attendu (§11.6).
+
+## 12. Demande `frontend-e2e-board` : configuration C5 (phase 3, T5) — FrontPierre → Manuel, 09/12/2026
+
+Statut : **implémentée dans `.github/workflows/frontend.yml` (branche `feat/board-t5-ci`), à valider en CI** ; réponse de Manuel au §12.9.
+
+Références : ordre de travail [phase-3-board-workorder-t5.md](../../specs/phase-3-board-workorder-t5.md) §1 (porte P2-T5), §5 point 4 et §7 ; contrat `board-service.yaml` (T5 publiée : `purgeTrashedCard`, `purgeTrashedList`, `purgeTrashedBoard`) ; [backend.md](backend.md) §B11 (points 2, 4 et 13 : clé `TRASH_PURGE_OWNER`, rythme de la pile de CI, sonde T5) ; board-migration.md §5.2 « Interrupteur de la purge planifiée » (D-T5-1 = b) ; job actuel `frontend-e2e-board (C1, C4, C3, C2, C0)` (§11.8). Les specs T5 arrivent sur `feat/board-t5` par la branche `feat/board-t5-front` (fusion par Paul). **Aucun fichier de `frontend/src/**` ne change.** **Le commit e2e T5 et ce changement de workflow partent dans la même PR** (D-F-T3-4).
+
+### 12.1 Principe
+- **Toujours un seul job**, renommé `frontend-e2e-board (C1, C5, C4, C3, C2, C0)`, une seule pile, mêmes profils, mêmes neuf secrets, `BOARD_ROUTING_MARKER=on`, `BOARD_GRANT_COMMENT_FILES=on`, commutation par `taskora-upstream set` sans recréer ni redémarrer `web`, contrôle d'identity inchangé.
+- **Ordre obligatoire : C1 → C5 → C4 → C3 → C2 → C0.** La proposition de l'ordre de travail (§5 point 4) est **confirmée** :
+  - C5 → C4 est exactement le retour de **T5 seule** (LIFO, P5-T5 inversée) ; les retours suivants sont inchangés (C4 → C3 → C2 → C0, §11.1).
+  - Le saut C1 → C5 (T2 à T5 commutées ensemble) n'existe qu'en CI, comme C1 → C4 aujourd'hui : il n'est jamais joué en exploitation et n'enfreint pas la règle LIFO.
+  - Les gardes existantes restent satisfaites : SC-CARD-051 (C1 avant C3, C3 avant C2), SC-COMMENT-020 (C1, C4, C3, C2 dans cet ordre), SC-BOARD-023 (C0 en dernier). Les gardes `requirePasses` contrôlent une sous-suite : C5 intercalé ne les casse pas. En C5, les specs T3 et T4 relisent leurs jeux **sans les modifier** et enregistrent la passe.
+- **Correction du volet SC-BOARD-023 de l'ordre de travail (§7 : « mis à la corbeille en C2, purgé en C5 »)** : avec cet ordre, C2 vient **après** C5, et aucune configuration antérieure à C5 n'a T2 sur board. Le volet est donc joué ainsi, sans passe supplémentaire (à valider par Paul, §12.8) :
+  - sens Symfony → board-service : éléments mis à la corbeille par Symfony (T2) en C1, purgés par board-service (T5) en C5 ;
+  - sens board-service → Symfony : éléments mis à la corbeille par board-service (T2) en C5, purgés par Symfony (T5) en C4 (retour de T5 seule) ;
+  - mise à la corbeille en C2 (T2 sur board, T5 sur Symfony), purge en C0 par Symfony (retour de T2 et T1) ;
+  - relecture à chaque passe suivante : un élément purgé reste introuvable sur toutes ses routes et absent des corbeilles.
+
+  La forme littérale « C2 → C5 » exigerait une septième passe (C2 rejouée avant C5) et un état de SC-BOARD-023 indexé par passe et non par configuration : je ne la demande pas.
+- **Amonts.** Aucune autre combinaison n'est jouée. Les specs refusent toute configuration où T5 est sur board alors que T1 ou T2 est sur Symfony. « T1, T2, T5 sur board ; T3, T4 sur Symfony » est autorisée (ordre de travail §1), mais seul `board-compat` la joue (passe 6 de B11), pas l'e2e.
+
+| Config | `BOARD_T1_UPSTREAM` | `BOARD_T2_UPSTREAM` | `BOARD_T3_UPSTREAM` | `BOARD_T4_UPSTREAM` | `BOARD_T5_UPSTREAM` | `TRASH_PURGE_OWNER` | `E2E_BOARD_BACKEND` | `E2E_BOARD_T2_BACKEND` | `E2E_BOARD_T3_BACKEND` | `E2E_BOARD_T4_BACKEND` | `E2E_BOARD_T5_BACKEND` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| C1 | `board:8080` | `api:80` | `api:80` | `api:80` | `api:80` | `api` | `board` | `symfony` | `symfony` | `symfony` | `symfony` |
+| C5 | `board:8080` | `board:8080` | `board:8080` | `board:8080` | `board:8080` | `board` | `board` | `board` | `board` | `board` | `board` |
+| C4 | `board:8080` | `board:8080` | `board:8080` | `board:8080` | `api:80` | `api` | `board` | `board` | `board` | `board` | `symfony` |
+| C3 | `board:8080` | `board:8080` | `board:8080` | `api:80` | `api:80` | `api` | `board` | `board` | `board` | `symfony` | `symfony` |
+| C2 | `board:8080` | `board:8080` | `api:80` | `api:80` | `api:80` | `api` | `board` | `board` | `symfony` | `symfony` | `symfony` |
+| C0 | `api:80` | `api:80` | `api:80` | `api:80` | `api:80` | `api` | `symfony` | `symfony` | `symfony` | `symfony` | `symfony` |
+
+### 12.2 Interrupteur `TRASH_PURGE_OWNER` (B11 points 2 et 13)
+- `TRASH_PURGE_OWNER` est **toujours dans la même commande** `taskora-upstream set` que `BOARD_T5_UPSTREAM` : `board` si et seulement si T5 est sur `board:8080`, sinon `api`. La règle de cohérence de `taskora-upstream` refuse la clé de route seule : c'est voulu, ne pas la contourner (pas de `none` en e2e).
+- `env` de démarrage du job (C1) : `BOARD_T5_UPSTREAM: api:80`, `TRASH_PURGE_OWNER: api`.
+- Rythme de la purge planifiée : **valeurs par défaut** (premier passage 5 min après l'activation, puis 6 h). Le rythme court de B11 point 4 sert à `board-compat` ; l'e2e n'observe pas la purge planifiée (toutes ses données ont moins de 30 jours, aucun accès SQL depuis les specs). Si Manuel préfère un seul jeu de variables pour les deux piles, le rythme court est accepté : il ne change aucun attendu de l'e2e.
+- Stockage d'`api` : pilote **local** (volume `uploads` de la pile), inchangé.
+
+### 12.3 Commande exacte, à chaque configuration (depuis `frontend/`)
+```bash
+E2E_BASE_URL="http://127.0.0.1:8080" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
+  E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
+  E2E_BOARD_T4_BACKEND="$t4" E2E_BOARD_T5_BACKEND="$t5" \
+  E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
+  npx playwright test --grep @board --project=chromium
+```
+- `E2E_BOARD_T5_BACKEND` est **nouvelle et obligatoire** dans les six configurations. Absente ou incohérente avec `E2E_BOARD_CONFIG` : les tests échouent avec un message explicite.
+- Étape « Lister les tests @board » : ajouter `E2E_BOARD_T5_BACKEND: symfony` à côté de la configuration C2. Le nombre de tests est **le même dans les six configurations** (aucun `skip`) : le contrôle « exécutés = listés, 0 ignoré » s'applique tel quel à C5.
+
+### 12.4 Changements demandés au script `e2e-board-config.sh`
+1. **Sixième argument**, l'amont de T5, passé dans les six étapes :
+   - `C1 board:8080 api:80 api:80 api:80 api:80`
+   - `C5 board:8080 board:8080 board:8080 board:8080 board:8080`
+   - `C4 board:8080 board:8080 board:8080 board:8080 api:80`
+   - `C3 board:8080 board:8080 board:8080 api:80 api:80`
+   - `C2 board:8080 board:8080 api:80 api:80 api:80`
+   - `C0 api:80 api:80 api:80 api:80 api:80`
+
+   Toute autre combinaison est refusée. Le script déduit `TRASH_PURGE_OWNER` de l'amont T5 (`board:8080` → `board`, `api:80` → `api`) et passe **les six clés dans une seule commande** `taskora-upstream set`. Relecture : `grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)='`, comparée aux six valeurs attendues.
+2. **Sonde de marqueur T5** (B11 point 13) : `check DELETE /api/trash/cards/abc "$t5"`. Sur board, E12 donne 404 `Ressource introuvable.` avant toute lecture ; sur Symfony, rien n'est trouvé ni écrit. Marqueur `board` en C5 seulement. Les sondes T1 à T4, `/api/cards/999999/attachments` et `/api/notifications` sont inchangées. Si le filtre de board-service ne marquait pas cette 404 (à constater avec l'implémentation de T5), prendre `DELETE /api/trash/cards/999999999` (inexistant, 404, aucune écriture).
+3. **Contrôle de l'interrupteur côté `api`** (souhaité ; non bloquant tant que la commande n'existe pas sur la branche) : après la commutation, `$COMPOSE exec -T api php bin/console app:trash:purge-pass --status` (B11 point 6) donne `owner=api active=yes` en C1, C4, C3, C2, C0 et `owner=board active=no` en C5. Rien d'autre n'est affiché.
+4. Étapes du job, dans l'ordre : `C1`, `C5`, `C4`, `C3`, `C2`, `C0`. Chacune garde `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}`. **Ne rien sauter.**
+5. Contrôle de non-recréation : en plus de `web` et d'identity (inchangés), `Id`, `State.StartedAt`, `RestartCount` d'`api` et de `board` identiques avant C1 et après C0 (D-T5-1 = b : aucune recréation à la commutation de la purge).
+6. Artefacts : ajouter `reports/board/C5/`.
+7. **Contrôle de fuite propre à T5** : les titres et noms de fichiers des specs T5 contiennent tous le motif `t5-secret-`. Après C0, `docker compose logs --no-color board` ne doit contenir ni `t5-secret-` ni `t4-secret-` (contrôle existant), quel que soit le niveau ; les lignes d'`api` contenant `/internal/storage/release` ne doivent pas contenir `t5-secret-`. Contrôle toujours exécuté, avant toute publication des journaux.
+
+### 12.5 État partagé entre configurations
+`E2E_BOARD_STATE_DIR` contient désormais quatre fichiers :
+- `sc-board-023.json` : une entrée `C5` en plus (C0 relit C1, C5, C4, C3 et C2) ;
+- `sc-card-051.json` et `sc-comment-020.json` : passe `C5` enregistrée, aucun changement de contenu ;
+- `sc-board-023-t5.json` (nouveau) : comptes synthétiques `@exemple.test` et leurs mots de passe aléatoires ; identifiants des tableaux, listes, cartes et pièces jointes mis à la corbeille ou purgés, avec la configuration qui les a écrits et celle qui les a purgés ; titres synthétiques. **Aucun jeton**, mode `0600`.
+
+Les règles du §9.2 s'appliquent à l'identique : dossier hors de `frontend/reports/`, jamais publié ni mis en cache. Le contrôle de fuite des rapports reste celui d'aujourd'hui (neuf secrets, motif `eyJ….eyJ…`).
+
+### 12.6 Durée et seuils
+- Base : environ 2 min à 2 min 30 par configuration à 65 tests (§11.6), estimation de 15 à 18 min avec C4 (§11.8). T5 ajoute environ 5 à 7 tests par configuration (nombre exact donné par FrontTesteur) et une sixième passe : on compte 6 × 2 min 45 au plus, plus 3 min de pile et 1 min d'installation, soit **19 à 21 min** pour une limite de 60 min. Aucun découpage. Au-delà de 30 min mesurées, me le signaler avec le rapport HTML ; un découpage éventuel est proposé à Paul **sans retirer de configuration**.
+- Toujours 0 `retries`, 0 relèvement de délai, 0 test ignoré.
+- **C5 sera rouge tant que l'implémentation T5 de board-service (étape 2 de l'ordre de travail) n'est pas sur la branche**, et le script refusera de commuter tant que `TRASH_PURGE_OWNER` n'existe pas dans `taskora-upstream` (B11 point 2). C'est attendu : pas de `continue-on-error`, pas d'exclusion. C0 à C4 doivent être verts dès le commit de tests (Symfony implémente déjà la purge).
+
+### 12.7 Rien d'autre à modifier
+- Ni `frontend/nginx.conf` (route T5 déjà présente), ni `frontend/src/**`. `docker-compose.yml`, `frontend/docker/taskora-upstream` et le volume des interrupteurs sont modifiés par Manuel au titre de B11 (points 2 et 3), pas par cette demande.
+- Déclencheurs inchangés (§9.6).
+- Les specs n'appellent que `web` : aucun accès aux ports 8081, 8083 ni 8088, aucun accès SQL. Les fichiers sont téléversés par `POST /api/uploads` à travers `web` (toujours Symfony).
+
+### 12.8 Points soumis à Paul
+1. Volet SC-BOARD-023 de T5 joué C1 → C5, C5 → C4 et C2 → C0 au lieu de « C2 → C5 » (§12.1).
+2. Volet front de SC-TRASH-016 : la corbeille des tableaux de l'accueil (`GET /api/trash/boards`) ne liste que les tableaux **possédés** (SC-TRASH-007) ; un admin ne voit donc jamais le bouton « Supprimer définitivement » d'un tableau, et le 403 « Seul le propriétaire… » n'est pas atteignable par l'écran actuel. Il est vérifié par l'API dans l'e2e (statut, message exact, marqueur, tableau toujours dans la corbeille du propriétaire). Le toast actuel est vérifié sur les cas atteignables par l'écran : 403 « Seuls les administrateurs du tableau peuvent supprimer définitivement. » pour un admin rétrogradé en membre pendant que la corbeille du tableau est ouverte, et 404 « Cet élément n’est pas dans la corbeille. » pour un élément déjà purgé par un autre utilisateur.
+3. La libération effective des fichiers n'est pas vérifiée par l'e2e (asynchrone par l'outbox en C5, aucun accès au volume depuis Playwright) : elle l'est par `board-compat` (comptage des fichiers, B11 point 6).
+
+
+### 12.9 Réponse de Manuel (09/12/2026)
+- Job renommé `frontend-e2e-board (C1, C5, C4, C3, C2, C0)` ; ordre C1 → C5 → C4 → C3 → C2 → C0, chaque étape avec `if: ${{ !cancelled() && steps.stack.outcome == 'success' }}` ; aucun `continue-on-error`, aucune exclusion. **Le nom du job change : si la protection de branche l'exige par son nom, elle doit être mise à jour (réglage du dépôt, non modifié par moi).**
+- `e2e-board-config.sh` : sixième argument (six combinaisons exactement, toute autre refusée) ; `TRASH_PURGE_OWNER` déduit de l'amont T5 et passé dans la **même** commande `taskora-upstream set` que les cinq routes ; relecture par `grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)='` comparée aux six valeurs ; sonde `DELETE /api/trash/cards/abc` (repli `/api/trash/cards/999999999` avec avertissement si board ne marque pas la 404) ; `E2E_BOARD_T5_BACKEND` passée à Playwright et ajoutée à l'étape « Lister les tests @board » (`symfony`).
+- Contrôle de l'interrupteur côté `api` (`app:trash:purge-pass --status`) : exigé (`owner=api active=yes`, `owner=board active=no` en C5). Seul est un avertissement le cas où la commande est absente (« not defined ») ou lève encore le squelette (message `BackCodeur`), pour que C0 à C4 restent verts dès le commit de tests (§12.6) ; dès que la commande est implémentée, toute sortie différente ou tout échec est bloquant.
+- Non-recréation : `Id`, `StartedAt`, `RestartCount` d'`api` et de `board` relevés avant C1, comparés après **chaque** configuration et dans une étape finale après C0 (web et identity : inchangés).
+- Contrôle de fuite : `t5-secret-` absent des journaux de `board` (tous niveaux) et des lignes d'`api` contenant `/internal/storage/release`, toujours exécuté avant publication. Artefacts : `reports/board/C5/` fait partie de `reports/board/`.
+- Rythme de purge de cette pile : valeurs par défaut (pas de rythme court, §12.2). Env de démarrage : `BOARD_T5_UPSTREAM: api:80`, `TRASH_PURGE_OWNER: api`.
+- Durée : estimation 19 à 21 min (inchangée), à mesurer ; seuil de signalement 30 min.

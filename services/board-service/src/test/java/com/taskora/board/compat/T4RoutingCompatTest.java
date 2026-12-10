@@ -82,8 +82,7 @@ class T4RoutingCompatTest {
             new String[] {"POST", "/api/cards/999999/comments/extra"},
             new String[] {"DELETE", "/api/comments/999999/extra"},
             new String[] {"POST", "/api/cards/999999/comment"},
-            new String[] {"DELETE", "/api/comment/999999"},
-            new String[] {"DELETE", "/api/trash/cards/999999"})) {
+            new String[] {"DELETE", "/api/comment/999999"})) {
       assertThat(via(r[0], r[1]).getHeader(MARKER))
           .as("%s %s (T4 sur %s)", r[0], r[1], System.getProperty("compat.board.t4", "api"))
           .isNull();
