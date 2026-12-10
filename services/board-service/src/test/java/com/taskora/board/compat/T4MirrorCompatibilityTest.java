@@ -113,125 +113,143 @@ public class T4MirrorCompatibilityTest {
   @DisplayName(
       "SC-COMMENT-001 / 002 / 003 / 005 — commentaires (HTML, texte, Markdown, mentions par puce et texte, refus obligatoire et vide), fiche et historique : jumeaux identiques")
   void addCommentTwins() {
-    T4Compat.twin(
-        "Jumeau commentaires T4",
-        alice,
-        bob,
-        (s, r) -> {
-          T2Compat.addMember(alice, s.board(), carol);
-          String c = "/api/cards/" + s.card() + "/comments";
-          r.record(
-              "HTML",
-              post(
-                  s,
-                  alice,
-                  c,
-                  T4Compat.content("<p>t4-secret-<strong>gras</strong> et <em>é</em></p>")));
-          r.record("texte", post(s, bob, c, T4Compat.content("  t4-secret-texte <b>brut</b>  ")));
-          r.record("Markdown", post(s, bob, c, T4Compat.content("**t4-secret-md**\n- a\n- b")));
-          r.record(
-              "mentions",
-              post(
-                  s,
-                  alice,
-                  c,
-                  T4Compat.content(
-                      "<p><span data-type=\"mention\" data-id=\""
-                          + carol.id()
-                          + "\">@Carol Miroir T4</span> et @Bob Miroir T4</p>")));
-          r.record("U+00A0", post(s, alice, c, T4Compat.content(" ")));
-          r.record(
-              "XSS",
-              post(
-                  s,
-                  alice,
-                  c,
-                  T4Compat.content(
-                      "<p>x<script>alert(1)</script><a href=\"javascript:x\">l</a></p>")));
-          r.record("absent", post(s, alice, c, "{}"));
-          r.record("null", post(s, alice, c, "{\"content\":null}"));
-          r.record("blanc", post(s, alice, c, T4Compat.content(" \t\n")));
-          r.record("vide après nettoyage", post(s, alice, c, T4Compat.content("<p></p>")));
-          r.record("JSON invalide", post(s, alice, c, "{"));
-          r.record("corps vide", post(s, alice, c, null));
-          r.record("fiche", get(alice, "/api/cards/" + s.card()));
-          r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
-        });
+    assertThat(
+            T4Compat.twin(
+                "Jumeau commentaires T4",
+                alice,
+                bob,
+                (s, r) -> {
+                  T2Compat.addMember(alice, s.board(), carol);
+                  String c = "/api/cards/" + s.card() + "/comments";
+                  r.record(
+                      "HTML",
+                      post(
+                          s,
+                          alice,
+                          c,
+                          T4Compat.content(
+                              "<p>t4-secret-<strong>gras</strong> et <em>é</em></p>")));
+                  r.record(
+                      "texte",
+                      post(s, bob, c, T4Compat.content("  t4-secret-texte <b>brut</b>  ")));
+                  r.record(
+                      "Markdown", post(s, bob, c, T4Compat.content("**t4-secret-md**\n- a\n- b")));
+                  r.record(
+                      "mentions",
+                      post(
+                          s,
+                          alice,
+                          c,
+                          T4Compat.content(
+                              "<p><span data-type=\"mention\" data-id=\""
+                                  + carol.id()
+                                  + "\">@Carol Miroir T4</span> et @Bob Miroir T4</p>")));
+                  r.record("U+00A0", post(s, alice, c, T4Compat.content(" ")));
+                  r.record(
+                      "XSS",
+                      post(
+                          s,
+                          alice,
+                          c,
+                          T4Compat.content(
+                              "<p>x<script>alert(1)</script><a href=\"javascript:x\">l</a></p>")));
+                  r.record("absent", post(s, alice, c, "{}"));
+                  r.record("null", post(s, alice, c, "{\"content\":null}"));
+                  r.record("blanc", post(s, alice, c, T4Compat.content(" \t\n")));
+                  r.record("vide après nettoyage", post(s, alice, c, T4Compat.content("<p></p>")));
+                  r.record("JSON invalide", post(s, alice, c, "{"));
+                  r.record("corps vide", post(s, alice, c, null));
+                  r.record("fiche", get(alice, "/api/cards/" + s.card()));
+                  r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
+                }))
+        .extracting(Side::base)
+        .containsExactly(SYMFONY, BOARD);
   }
 
   @Test
   @DisplayName(
       "SC-COMMENT-007 / SC-ACTIVITY-008 — fichiers réellement téléversés : 1 sur 3 (nouveau, déjà joint, absent du stockage), image et lien, noms (📎, alt), fiche et historique (attachment {name}) identiques")
   void filesTwins() {
-    T4Compat.twin(
-        "Jumeau fichiers T4",
-        alice,
-        bob,
-        (s, r) -> {
-          String c = "/api/cards/" + s.card() + "/comments";
-          Upload png = r.keep(T4Compat.uploadPng(alice, "capture-été.png"));
-          Upload pdf = r.keep(T4Compat.uploadPdf(alice, "rapport final.pdf"));
-          Upload later = r.keep(T4Compat.uploadPdf(alice, "plus-tard.pdf"));
-          String absent = "/uploads/2026/12/00000000000000000000000000000000/absent.pdf";
-          r.record(
-              "deux fichiers",
-              post(
-                  s,
-                  alice,
-                  c,
-                  T4Compat.content(
-                      "<p>t4-secret-pj <img src=\""
-                          + png.url()
-                          + "\" alt=\"Écran\"><a href=\""
-                          + pdf.url()
-                          + "\">📎 rapport final.pdf</a> <a href=\""
-                          + absent
-                          + "\">absent</a></p>")));
-          r.record(
-              "déjà joint + nouveau",
-              post(
-                  s,
-                  bob,
-                  c,
-                  T4Compat.content(
-                      "<p><a href=\""
-                          + pdf.url()
-                          + "\">encore</a><a href=\"https://autre.exemple.test"
-                          + later.url()
-                          + "?x=1\">ailleurs</a></p>")));
-          r.record(
-              "texte non HTML avec image",
-              post(s, bob, c, T4Compat.content("vu <img src=\"" + png.url() + "\">")));
-          r.record("fiche", get(alice, "/api/cards/" + s.card()));
-          r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
-        });
+    assertThat(
+            T4Compat.twin(
+                "Jumeau fichiers T4",
+                alice,
+                bob,
+                (s, r) -> {
+                  String c = "/api/cards/" + s.card() + "/comments";
+                  Upload png = r.keep(T4Compat.uploadPng(alice, "capture-été.png"));
+                  Upload pdf = r.keep(T4Compat.uploadPdf(alice, "rapport final.pdf"));
+                  Upload later = r.keep(T4Compat.uploadPdf(alice, "plus-tard.pdf"));
+                  String absent = "/uploads/2026/12/00000000000000000000000000000000/absent.pdf";
+                  r.record(
+                      "deux fichiers",
+                      post(
+                          s,
+                          alice,
+                          c,
+                          T4Compat.content(
+                              "<p>t4-secret-pj <img src=\""
+                                  + png.url()
+                                  + "\" alt=\"Écran\"><a href=\""
+                                  + pdf.url()
+                                  + "\">📎 rapport final.pdf</a> <a href=\""
+                                  + absent
+                                  + "\">absent</a></p>")));
+                  r.record(
+                      "déjà joint + nouveau",
+                      post(
+                          s,
+                          bob,
+                          c,
+                          T4Compat.content(
+                              "<p><a href=\""
+                                  + pdf.url()
+                                  + "\">encore</a><a href=\"https://autre.exemple.test"
+                                  + later.url()
+                                  + "?x=1\">ailleurs</a></p>")));
+                  r.record(
+                      "texte non HTML avec image",
+                      post(s, bob, c, T4Compat.content("vu <img src=\"" + png.url() + "\">")));
+                  r.record("fiche", get(alice, "/api/cards/" + s.card()));
+                  r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
+                }))
+        .extracting(Side::base)
+        .containsExactly(SYMFONY, BOARD);
   }
 
   @Test
   @DisplayName(
       "SC-COMMENT-001 — carte archivée commentable ; carte dans la corbeille, non-membre, inexistant : mêmes 404 des deux côtés")
   void accessTwins() {
-    T4Compat.twin(
-        "Jumeau accès T4",
-        alice,
-        bob,
-        (s, r) -> {
-          String c = "/api/cards/" + s.card() + "/comments";
-          int comment = id(r.record("commenter", post(s, alice, c, T4Compat.content("<p>a</p>"))));
-          r.record("non-membre", post(s, outsider, c, T4Compat.content("<p>x</p>")));
-          r.record(
-              "inexistant",
-              post(s, alice, "/api/cards/88888888/comments", T4Compat.content("<p>x</p>")));
-          r.record("supprimer non-membre", delete(s, outsider, "/api/comments/" + comment));
-          r.record("supprimer inexistant", delete(s, alice, "/api/comments/88888888"));
-          r.record(
-              "archiver",
-              send(SYMFONY, alice, "POST", "/api/cards/" + s.card() + "/archive", null));
-          r.record("commenter archivée", post(s, bob, c, T4Compat.content("<p>archivée</p>")));
-          r.record("corbeille", send(SYMFONY, alice, "DELETE", "/api/cards/" + s.card(), null));
-          r.record("commenter dans la corbeille", post(s, bob, c, T4Compat.content("<p>x</p>")));
-          r.record("supprimer dans la corbeille", delete(s, alice, "/api/comments/" + comment));
-        });
+    assertThat(
+            T4Compat.twin(
+                "Jumeau accès T4",
+                alice,
+                bob,
+                (s, r) -> {
+                  String c = "/api/cards/" + s.card() + "/comments";
+                  int comment =
+                      id(r.record("commenter", post(s, alice, c, T4Compat.content("<p>a</p>"))));
+                  r.record("non-membre", post(s, outsider, c, T4Compat.content("<p>x</p>")));
+                  r.record(
+                      "inexistant",
+                      post(s, alice, "/api/cards/88888888/comments", T4Compat.content("<p>x</p>")));
+                  r.record("supprimer non-membre", delete(s, outsider, "/api/comments/" + comment));
+                  r.record("supprimer inexistant", delete(s, alice, "/api/comments/88888888"));
+                  r.record(
+                      "archiver",
+                      send(SYMFONY, alice, "POST", "/api/cards/" + s.card() + "/archive", null));
+                  r.record(
+                      "commenter archivée", post(s, bob, c, T4Compat.content("<p>archivée</p>")));
+                  r.record(
+                      "corbeille", send(SYMFONY, alice, "DELETE", "/api/cards/" + s.card(), null));
+                  r.record(
+                      "commenter dans la corbeille", post(s, bob, c, T4Compat.content("<p>x</p>")));
+                  r.record(
+                      "supprimer dans la corbeille", delete(s, alice, "/api/comments/" + comment));
+                }))
+        .extracting(Side::base)
+        .containsExactly(SYMFONY, BOARD);
   }
 
   // ------------------------------------------------------------------ deleteComment
@@ -240,25 +258,33 @@ public class T4MirrorCompatibilityTest {
   @DisplayName(
       "SC-COMMENT-008 / 009 — suppression par l'auteur, par l'owner, deux fois ; cascade des pièces jointes du commentaire ; fiche et historique identiques")
   void deleteTwins() {
-    T4Compat.twin(
-        "Jumeau suppressions T4",
-        alice,
-        bob,
-        (s, r) -> {
-          String c = "/api/cards/" + s.card() + "/comments";
-          Upload png = r.keep(T4Compat.uploadPng(bob, "a-supprimer.png"));
-          int byBob =
-              id(
-                  r.record(
-                      "Bob commente avec image",
-                      post(s, bob, c, T4Compat.content("<p><img src=\"" + png.url() + "\"></p>"))));
-          int byBob2 = id(r.record("Bob commente", post(s, bob, c, T4Compat.content("<p>b</p>"))));
-          r.record("auteur supprime", delete(s, bob, "/api/comments/" + byBob));
-          r.record("encore", delete(s, bob, "/api/comments/" + byBob));
-          r.record("owner supprime", delete(s, alice, "/api/comments/" + byBob2));
-          r.record("fiche", get(alice, "/api/cards/" + s.card()));
-          r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
-        });
+    assertThat(
+            T4Compat.twin(
+                "Jumeau suppressions T4",
+                alice,
+                bob,
+                (s, r) -> {
+                  String c = "/api/cards/" + s.card() + "/comments";
+                  Upload png = r.keep(T4Compat.uploadPng(bob, "a-supprimer.png"));
+                  int byBob =
+                      id(
+                          r.record(
+                              "Bob commente avec image",
+                              post(
+                                  s,
+                                  bob,
+                                  c,
+                                  T4Compat.content("<p><img src=\"" + png.url() + "\"></p>"))));
+                  int byBob2 =
+                      id(r.record("Bob commente", post(s, bob, c, T4Compat.content("<p>b</p>"))));
+                  r.record("auteur supprime", delete(s, bob, "/api/comments/" + byBob));
+                  r.record("encore", delete(s, bob, "/api/comments/" + byBob));
+                  r.record("owner supprime", delete(s, alice, "/api/comments/" + byBob2));
+                  r.record("fiche", get(alice, "/api/cards/" + s.card()));
+                  r.record("historique", get(alice, "/api/cards/" + s.card() + "/activity"));
+                }))
+        .extracting(Side::base)
+        .containsExactly(SYMFONY, BOARD);
   }
 
   // ------------------------------------------------------------------ notifications
