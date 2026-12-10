@@ -131,3 +131,28 @@ Prises pendant le circuit de T0 parce que T0 en dépendait, avec la valeur la pl
 Questions **nouvelles**, à trancher avant T2 (non bloquantes pour T0) :
 - **Q-T0-1 — type MIME des bureautiques.** Avec Tika 4.2.0 (D-ATT-9 = a), DOCX et XLSX sont détectés `application/x-tika-ooxml` (libmagic : types Office exacts), JSON `text/plain`, MP4 `video/quicktime`. Aucun type affichable n'est touché et la diffusion dépend de l'extension de la clé, mais `mime` est stocké et renvoyé au front à partir de T2. Options : a. accepter l'écart (D-ATT-9 tel quel) ; b. affiner le type par l'extension finale quand Tika rend un type générique (`x-tika-ooxml`, `text/plain`), ce qui rapproche de Symfony sans libmagic. Recommandation de Paul : **b**.
 - **Q-T0-2 — heure ambiguë du changement d'heure d'octobre.** Pour `2026-10-25 02:30` (heure locale ambiguë à Paris), l'oracle (Doctrine `datetime_immutable`, utilisé par `Presenter::attachment`) donne **+01:00** ; SC-BOARD-028 attend **+02:00** « comme PHP », et la copie de `LegacyClock` garde +02:00. attachment-service suit l'oracle pour la représentation (SC-ATTACH-029). Recommandation de Paul : vérifier SC-BOARD-028 contre le même oracle (board est peut-être concerné), puis aligner les deux services sur le comportement mesuré.
+
+## 2026-12-09 : board T5 et attachment T1, décisions retenues (recommandations de Paul)
+
+Décidées par l'utilisateur le 09/12/2026 (« retiens les recommandations de Paul ») ; options et motifs dans `phase-3-board-workorder-t5.md` et `phase-4-attachment-workorder-t1.md`.
+
+| Décision | Retenu |
+|---|---|
+| D-T5-1 (commutation de la purge avec la route T5) | **b** : interrupteurs relus à chaque passe, commutés à chaud dans la même opération que la route, verrou MariaDB commun comme filet (aucune recréation d'`api` ni de `board` à la bascule ou au retour arrière) |
+| D-T5-2 (erreurs de stockage rejouées par l'outbox) | **a** |
+| D-T5-3 (port de stockage laissé sur Symfony en T5) | **a** |
+| D-T5-4 (grand tableau purgé en une transaction) | **a** |
+| D-T5-5 (clôture, retrait du code Symfony) | **a** : plus tard, hors phase 3 |
+| D-ATT-4 (calendrier) | **a** : bascules après T5 de board et ses 48 h ; bloquant pour la répétition |
+| D-ATT-6 (403 au lieu de 400 sur le fichier d'un autre) | **b** (T2) |
+| D-ATT-7 (`/content` fichier S3 absent, identifiants non numériques) | **a** : 404 pour ces deux cas ; noms contenant `/` : correction du renommage en T2 |
+| D-ATT-8 (message d'échec de conversion explicite) | **b** (T3) |
+| D-ATT-10 (mesures M1–M12 avant la répétition de T1) | **a** ; chaque mesure exige l'accord explicite de l'utilisateur au moment de la lancer |
+| D-ATT-11 (`/uploads` public) | **a** |
+| D-ATT-12 (fichiers orphelins) | **a** : conservés et mesurés |
+| D-T1-1 (latence de `/uploads`) | **b** : bloquant seulement si attachment-service dépasse Symfony de plus de 20 ms en p95 sur la même pile |
+| Q-T0-1 (type MIME des bureautiques) | **b** : affiner par l'extension finale quand Tika rend un type générique |
+| Q-T0-2 (heure ambiguë d'octobre) | **a**, après mesure de SC-BOARD-028 contre le même oracle (confiée à BackAli dans l'ordre T5) |
+| Q3 (droits de la clé de stockage) | clé distincte limitée au préfixe, avec `s3:ListBucket` ; **à créer par l'utilisateur** |
+
+Restent ouvertes : Q1 (pilote `s3` ou `local` en exploitation), Q2 (`AWS_S3_PUBLIC_URL` renseignée ou non), à confirmer avant la répétition de T1 ; les valeurs de D-T4-1 à 6 et D-F-T4-1.

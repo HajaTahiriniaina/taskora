@@ -29,6 +29,7 @@ import com.taskora.board.application.port.out.RequestBodyParser;
 import com.taskora.board.application.port.out.StorageInspectionFailedException;
 import com.taskora.board.application.port.out.StorageInspectionPort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
+import com.taskora.board.application.port.out.UnitOfWorkPort.ExtraRetry;
 import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.exception.StorageUnavailableException;
 import com.taskora.board.domain.model.BoardId;
@@ -46,6 +47,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +56,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * SC-COMMENT-013, SC-COMMENT-017, SC-COMMENT-022 (unitaire) — ordre d'exécution de {@link
@@ -205,5 +208,19 @@ class AddCommentServiceTest {
     assertThat(t)
         .isInstanceOf(StorageUnavailableException.class)
         .hasMessage(StorageUnavailableException.MESSAGE);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-COMMENT-013 (m4) — addComment passe exactement {ATTACHMENT_STORAGE_KEY_DUPLICATE} à UnitOfWorkPort : aucune reprise 1452, aucune autre")
+  @SuppressWarnings("unchecked")
+  void retrySetIsExactlyStorageKeyDuplicate() {
+    service().add(CARLA, CARD, BODY);
+
+    ArgumentCaptor<Set<ExtraRetry>> extra = ArgumentCaptor.forClass(Set.class);
+    verify(unitOfWork).inTransaction(extra.capture(), any(Supplier.class));
+    assertThat(extra.getValue()).isEqualTo(EnumSet.of(ExtraRetry.ATTACHMENT_STORAGE_KEY_DUPLICATE));
+    assertThat(extra.getValue()).doesNotContain(ExtraRetry.FOREIGN_KEY);
+    verify(unitOfWork, never()).inTransaction(any(Supplier.class));
   }
 }
