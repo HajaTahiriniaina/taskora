@@ -30,14 +30,6 @@ spring:
 server:
   port: 8080
   shutdown: graceful
-  error:
-    # Pages d'erreur : jamais de trace, de message ni d'exception (ErrorEndpointController).
-    whitelabel:
-      enabled: false
-    include-stacktrace: never
-    include-message: never
-    include-binding-errors: never
-    include-exception: false
   tomcat:
     # Même délai que le serveur de référence ; aucun journal d'accès (les URL portent des clés).
     connection-timeout: 60s

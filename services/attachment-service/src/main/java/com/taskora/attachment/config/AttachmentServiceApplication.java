@@ -9,9 +9,13 @@ import com.taskora.attachment.application.service.StorageCheckService;
 import java.nio.file.Path;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 
 /**
  * Point d'entrée d'attachment-service (phase 4, A-ATT-1 à A-ATT-10).
@@ -35,6 +39,16 @@ import org.springframework.context.ConfigurableApplicationContext;
 @SpringBootApplication(
     excludeName =
         "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration")
+@ComponentScan(
+    excludeFilters = {
+      @ComponentScan.Filter(type = FilterType.CUSTOM, classes = TypeExcludeFilter.class),
+      @ComponentScan.Filter(
+          type = FilterType.CUSTOM,
+          classes = AutoConfigurationExcludeFilter.class),
+      @ComponentScan.Filter(
+          type = FilterType.ASSIGNABLE_TYPE,
+          classes = {VerifyContext.class, StorageCheckContext.class})
+    })
 public class AttachmentServiceApplication {
 
   /**

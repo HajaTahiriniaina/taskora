@@ -3,6 +3,7 @@ package com.taskora.attachment.adapter.out.persistence;
 import com.taskora.attachment.application.port.out.InvariantQueryPort;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -12,6 +13,22 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class JdbcInvariantQuery implements InvariantQueryPort {
   private static final String PATTERN =
       "^[0-9]{4}/[0-9]{2}/[a-f0-9]{32}(\\.(png|jpg|gif|webp)|/[A-Za-z0-9][A-Za-z0-9._-]{0,119})\\z";
+
+  private static final String OUT_STORAGE =
+      "SELECT COUNT(*) FROM attachment WHERE storage_key IS NOT NULL"
+          + " AND storage_key COLLATE utf8mb4_bin NOT REGEXP ?";
+  private static final String OUT_THUMB =
+      "SELECT COUNT(*) FROM attachment WHERE thumb_key IS NOT NULL"
+          + " AND thumb_key COLLATE utf8mb4_bin NOT REGEXP ?";
+  private static final String OUT_PREVIEW =
+      "SELECT COUNT(*) FROM attachment WHERE preview_key IS NOT NULL"
+          + " AND preview_key COLLATE utf8mb4_bin NOT REGEXP ?";
+  private static final String SHARED_THUMB =
+      "SELECT COUNT(*) FROM (SELECT thumb_key FROM attachment WHERE thumb_key IS NOT NULL"
+          + " GROUP BY thumb_key HAVING COUNT(*) > 1) shared";
+  private static final String SHARED_PREVIEW =
+      "SELECT COUNT(*) FROM (SELECT preview_key FROM attachment WHERE preview_key IS NOT NULL"
+          + " GROUP BY preview_key HAVING COUNT(*) > 1) shared";
 
   private final JdbcClient jdbc;
 
@@ -27,11 +44,11 @@ public class JdbcInvariantQuery implements InvariantQueryPort {
   @Override
   public Map<String, Long> counters() {
     Map<String, Long> out = new LinkedHashMap<>();
-    out.put("V-ATT1.storage_key_hors_motif", outOfPattern("storage_key"));
-    out.put("V-ATT1.thumb_key_hors_motif", outOfPattern("thumb_key"));
-    out.put("V-ATT1.preview_key_hors_motif", outOfPattern("preview_key"));
-    out.put("V-ATT2.miniatures_partagees", shared("thumb_key"));
-    out.put("V-ATT2.apercus_partages", shared("preview_key"));
+    out.put("V-ATT1.storage_key_hors_motif", outOfPattern(OUT_STORAGE));
+    out.put("V-ATT1.thumb_key_hors_motif", outOfPattern(OUT_THUMB));
+    out.put("V-ATT1.preview_key_hors_motif", outOfPattern(OUT_PREVIEW));
+    out.put("V-ATT2.miniatures_partagees", count(SHARED_THUMB));
+    out.put("V-ATT2.apercus_partages", count(SHARED_PREVIEW));
     out.put("V-ATT4.tailles_negatives", count("SELECT COUNT(*) FROM attachment WHERE size < 0"));
     out.put(
         "V-ATT5.outbox_pending_1min",
@@ -44,31 +61,12 @@ public class JdbcInvariantQuery implements InvariantQueryPort {
     return out;
   }
 
-  /** Le nom de colonne vient d'une liste fermée de ce fichier : jamais d'entrée externe. */
-  private long outOfPattern(String column) {
-    return jdbc.sql(
-            "SELECT COUNT(*) FROM attachment WHERE "
-                + column
-                + " IS NOT NULL AND "
-                + column
-                + " COLLATE utf8mb4_bin NOT REGEXP ?")
-        .param(PATTERN)
-        .query(Long.class)
-        .single();
-  }
-
-  private long shared(String column) {
-    return count(
-        "SELECT COUNT(*) FROM (SELECT "
-            + column
-            + " FROM attachment WHERE "
-            + column
-            + " IS NOT NULL GROUP BY "
-            + column
-            + " HAVING COUNT(*) > 1) shared");
+  private long outOfPattern(String sql) {
+    return Objects.requireNonNull(
+        jdbc.sql(sql).param(PATTERN).query(Long.class).single(), "COUNT(*)");
   }
 
   private long count(String sql) {
-    return jdbc.sql(sql).query(Long.class).single();
+    return Objects.requireNonNull(jdbc.sql(sql).query(Long.class).single(), "COUNT(*)");
   }
 }

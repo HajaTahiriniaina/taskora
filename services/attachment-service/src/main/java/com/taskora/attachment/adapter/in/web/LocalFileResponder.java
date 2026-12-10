@@ -8,8 +8,10 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -57,7 +59,8 @@ final class LocalFileResponder {
       String disposition,
       String cacheControl)
       throws IOException {
-    long size = Files.size(file);
+    long size =
+        Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).size();
     String lastModified = HTTP_DATE.format(Instant.ofEpochSecond(modifiedSeconds(file)));
     boolean head = "HEAD".equals(request.getMethod());
     Slice slice = head ? new Slice(200, 0, size, null) : slice(request, size, lastModified);
@@ -81,7 +84,7 @@ final class LocalFileResponder {
   }
 
   private static long modifiedSeconds(Path file) throws IOException {
-    return Files.getLastModifiedTime(file).toInstant().getEpochSecond();
+    return Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS).toInstant().getEpochSecond();
   }
 
   private static Slice slice(HttpServletRequest request, long size, String lastModified) {
@@ -130,7 +133,8 @@ final class LocalFileResponder {
   private static void copy(Path file, HttpServletResponse response, Slice slice)
       throws IOException {
     ServletOutputStream out = response.getOutputStream();
-    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+    try (FileChannel channel =
+        FileChannel.open(file, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
       ByteBuffer buffer = ByteBuffer.allocate((int) Math.min(BUFFER, Math.max(1, slice.length())));
       long position = slice.offset();
       long remaining = slice.length();

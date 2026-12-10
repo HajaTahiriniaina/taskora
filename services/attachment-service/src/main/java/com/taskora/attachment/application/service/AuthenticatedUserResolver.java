@@ -4,15 +4,23 @@ import com.taskora.attachment.application.port.in.AuthenticatedUser;
 import com.taskora.attachment.application.port.in.ResolveAuthenticatedUserUseCase;
 import com.taskora.attachment.application.port.out.TokenVerifierPort;
 import com.taskora.attachment.application.port.out.UserDirectoryPort;
+import com.taskora.attachment.application.port.out.UserDirectoryPort.MatchedUser;
 import com.taskora.attachment.application.port.out.VerifiedToken;
+import com.taskora.attachment.domain.exception.TokenRejectedException;
+import com.taskora.attachment.domain.exception.TokenRejection;
 import com.taskora.attachment.domain.model.UserSummaryRow;
+import java.util.function.Supplier;
 
 /**
  * Résolution de l'appelant (B-ADR-2 repris) : jeton vérifié, puis compte désigné par ses
  * revendications ({@code uid} et {@code username} ensemble, {@code uid} seul ou {@code username}
- * seul) ; la règle de correspondance vit avec la requête SQL, dans l'annuaire.
+ * seul) ; la décision (compte inconnu, e-mail différent, aucune revendication) est prise ici ;
+ * l'annuaire ne fait que lire.
  */
 public final class AuthenticatedUserResolver implements ResolveAuthenticatedUserUseCase {
+  private static final Supplier<TokenRejectedException> UNKNOWN_ACCOUNT =
+      () -> new TokenRejectedException(TokenRejection.UNKNOWN_ACCOUNT);
+
   private final TokenVerifierPort tokens;
   private final UserDirectoryPort users;
 
@@ -30,7 +38,22 @@ public final class AuthenticatedUserResolver implements ResolveAuthenticatedUser
   @Override
   public AuthenticatedUser resolve(String token) {
     VerifiedToken verified = tokens.verify(token);
-    UserSummaryRow user = users.lookup(verified.uid(), verified.username());
+    Integer uid = verified.uid();
+    String username = verified.username();
+    UserSummaryRow user;
+    if (uid != null && username != null) {
+      MatchedUser matched = users.findByIdMatching(uid, username).orElseThrow(UNKNOWN_ACCOUNT);
+      if (!matched.emailMatches()) {
+        throw new TokenRejectedException(TokenRejection.INVALID);
+      }
+      user = matched.user();
+    } else if (uid != null) {
+      user = users.findById(uid).orElseThrow(UNKNOWN_ACCOUNT);
+    } else if (username != null) {
+      user = users.findByEmail(username).orElseThrow(UNKNOWN_ACCOUNT);
+    } else {
+      throw new TokenRejectedException(TokenRejection.NO_USERNAME);
+    }
     return new AuthenticatedUser(user.id(), user.email());
   }
 }

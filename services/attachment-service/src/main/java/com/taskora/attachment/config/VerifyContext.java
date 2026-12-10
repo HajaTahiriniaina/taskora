@@ -8,14 +8,16 @@ import com.zaxxer.hikari.HikariDataSource;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Contexte minimal de {@code --attachment.verify} (A-ATT-15) : configuration validée et base de
- * données en lecture seule, sans serveur web, sans client S3 et sans migration. Sans
- * {@code @Configuration} : jamais retenu par le balayage du contexte complet.
+ * données en lecture seule, sans serveur web, sans client S3 et sans migration. Exclu du balayage
+ * du contexte complet (second {@code DataSource}).
  */
+@Configuration(proxyBeanMethods = false)
 @Import(PropertiesConfig.class)
 class VerifyContext {
 

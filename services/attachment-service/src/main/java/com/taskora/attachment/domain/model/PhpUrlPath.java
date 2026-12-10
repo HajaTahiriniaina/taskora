@@ -30,16 +30,6 @@ final class PhpUrlPath {
 
   private static final Pattern PORT = Pattern.compile(PORT_RANGE);
 
-  /**
-   * {@code parse_host}, autorité jusqu'au premier {@code /}, {@code ?} ou {@code #} (qui doit
-   * exister : sans chemin, pas de chemin) : informations d'utilisateur jusqu'au dernier {@code @}
-   * (groupe atomique), puis hôte IPv6 entre crochets, ou hôte non vide suivi d'un port valide après
-   * le dernier « : », ou hôte non vide sans « : ».
-   */
-  private static final Pattern AUTHORITY =
-      Pattern.compile(
-          "(?>(?:[^/?#]*@)?)(?:\\[[^/?#]*\\]|[^/?#]+:" + PORT_RANGE + "|[^:/?#]+)(?=[/?#])");
-
   private static final Pattern PATH = Pattern.compile("[^?#]*");
   private static final Pattern CONTROL = Pattern.compile("[\\x00-\\x1F\\x7F]");
 
@@ -138,9 +128,39 @@ final class PhpUrlPath {
     return s.startsWith("//") ? 2 : 0;
   }
 
-  /** Fin de l'autorité (début du chemin), ou -1 si l'autorité est refusée ou sans chemin. */
+  /**
+   * Fin de l'autorité (début du chemin), ou -1 si l'autorité est refusée ou sans chemin. {@code
+   * parse_host} : autorité jusqu'au premier {@code /}, {@code ?} ou {@code #} (qui doit exister),
+   * informations d'utilisateur jusqu'au dernier {@code @}, puis {@code [...]}, {@code hôte:port}
+   * (port de 0 à 65535, vide accepté) ou hôte sans {@code :}. Parcours linéaire, sans retour
+   * arrière.
+   */
   private static int afterHost(String s, int start) {
-    Matcher authority = AUTHORITY.matcher(s).region(start, s.length());
-    return authority.lookingAt() ? authority.end() : -1;
+    int end = start;
+    while (end < s.length() && "/?#".indexOf(s.charAt(end)) < 0) {
+      end++;
+    }
+    if (end == s.length()) {
+      return -1;
+    }
+    int at = s.lastIndexOf('@', end - 1);
+    int hostStart = at < start ? start : at + 1;
+    return validHost(s, hostStart, end) ? end : -1;
+  }
+
+  private static boolean validHost(String s, int from, int end) {
+    int length = end - from;
+    if (length == 0) {
+      return false;
+    }
+    if (length >= 2 && s.charAt(from) == '[' && s.charAt(end - 1) == ']') {
+      return true;
+    }
+    int colon = s.lastIndexOf(':', end - 1);
+    if (colon < from) {
+      return true;
+    }
+    // Le port ne contient pas de « : » : seul le dernier compte, avec au moins un caractère avant.
+    return colon > from && PORT.matcher(s).region(colon + 1, end).matches();
   }
 }
