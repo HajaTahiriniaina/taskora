@@ -109,7 +109,9 @@ class AuthenticatedUserResolverTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-039 - quand uid et username sont présents, uid prime : pas de recherche par e-mail")
+  @DisplayName(
+      "SC-ATTACH-039 - quand uid et username sont présents, uid prime : "
+          + "pas de recherche par e-mail")
   void uidTakesPrecedenceOverUsername() {
     when(users.findByIdMatching(1L, "bruno@exemple.test"))
         .thenReturn(Optional.of(new MatchedUser(ALICE, false)));
@@ -120,7 +122,9 @@ class AuthenticatedUserResolverTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-039 - uid et username, compte disparu : UNKNOWN_ACCOUNT (Invalid credentials.)")
+  @DisplayName(
+      "SC-ATTACH-039 - uid et username, compte disparu : "
+          + "UNKNOWN_ACCOUNT (Invalid credentials.)")
   void vanishedAccountWithBothClaims() {
     when(users.findByIdMatching(42L, "alice@exemple.test")).thenReturn(Optional.empty());
 
