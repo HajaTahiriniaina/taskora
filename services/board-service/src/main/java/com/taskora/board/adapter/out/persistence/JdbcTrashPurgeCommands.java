@@ -164,21 +164,21 @@ public class JdbcTrashPurgeCommands implements TrashPurgeCommandPort {
   public Removed delete(LockedItem item) {
     return switch (item.target()) {
       case CARD -> {
-        detachCovers("id", item.id());
-        deleteRow("card", item.id());
+        detachCovers(PurgeTarget.CARD, item.id());
+        deleteRow(PurgeTarget.CARD, item.id());
         yield new Removed(0, 0);
       }
       case LIST -> {
         int cards = count("SELECT COUNT(*) FROM card WHERE list_id = ?", item.id());
-        detachCovers("list_id", item.id());
-        deleteRow("board_list", item.id());
+        detachCovers(PurgeTarget.LIST, item.id());
+        deleteRow(PurgeTarget.LIST, item.id());
         yield new Removed(0, cards);
       }
       case BOARD -> {
         int lists = count("SELECT COUNT(*) FROM board_list WHERE board_id = ?", item.id());
         int cards = count("SELECT COUNT(*) FROM card WHERE board_id = ?", item.id());
-        detachCovers("board_id", item.id());
-        deleteRow("board", item.id());
+        detachCovers(PurgeTarget.BOARD, item.id());
+        deleteRow(PurgeTarget.BOARD, item.id());
         yield new Removed(lists, cards);
       }
     };
@@ -188,23 +188,33 @@ public class JdbcTrashPurgeCommands implements TrashPurgeCommandPort {
     return jdbc.sql(sql).param(id).query(Integer.class).single();
   }
 
-  /**
-   * Casse le cycle carte ↔ couverture avant la cascade (comme Symfony) ; {@code column} est une
-   * constante de ce fichier, jamais une valeur reçue.
-   */
-  private void detachCovers(String column, int id) {
-    jdbc.sql(
-            "UPDATE card SET cover_attachment_id = NULL WHERE "
-                + column
-                + " = ? AND cover_attachment_id IS NOT NULL")
-        .param(id)
-        .update();
+  /** Casse le cycle carte ↔ couverture avant la cascade (comme Symfony) ; requêtes littérales. */
+  private void detachCovers(PurgeTarget target, int id) {
+    String sql =
+        switch (target) {
+          case CARD ->
+              "UPDATE card SET cover_attachment_id = NULL "
+                  + "WHERE id = ? AND cover_attachment_id IS NOT NULL";
+          case LIST ->
+              "UPDATE card SET cover_attachment_id = NULL "
+                  + "WHERE list_id = ? AND cover_attachment_id IS NOT NULL";
+          case BOARD ->
+              "UPDATE card SET cover_attachment_id = NULL "
+                  + "WHERE board_id = ? AND cover_attachment_id IS NOT NULL";
+        };
+    jdbc.sql(sql).param(id).update();
   }
 
-  private void deleteRow(String table, int id) {
-    int deleted = jdbc.sql("DELETE FROM " + table + " WHERE id = ?").param(id).update();
+  private void deleteRow(PurgeTarget target, int id) {
+    String sql =
+        switch (target) {
+          case CARD -> "DELETE FROM card WHERE id = ?";
+          case LIST -> "DELETE FROM board_list WHERE id = ?";
+          case BOARD -> "DELETE FROM board WHERE id = ?";
+        };
+    int deleted = jdbc.sql(sql).param(id).update();
     if (deleted != 1) {
-      throw new IllegalStateException("suppression incohérente sous verrou : " + table);
+      throw new IllegalStateException("suppression incohérente sous verrou : " + target);
     }
   }
 }

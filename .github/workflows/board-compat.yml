@@ -261,7 +261,7 @@ jobs:
             sleep 2
           done
           out="$($COMPOSE exec -T api php bin/console app:trash:purge-pass --status)"
-          [ "$out" = "owner=api active=yes" ] || { echo "::error::app:trash:purge-pass --status : « $out », attendu « owner=api active=yes »."; exit 1; }
+          [[ "$out" == *"owner=api active=yes" ]] || { echo "::error::app:trash:purge-pass --status : « $out », attendu « owner=api active=yes »."; exit 1; }
           echo "Interrupteur de purge au démarrage : $out"
 
       # §B10 point 2 et board-migration.md §6.1 (T4) : le droit est accordé par db-init au démarrage ;

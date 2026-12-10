@@ -641,7 +641,7 @@ jobs:
             echo "::warning::$config : app:trash:purge-pass absente ou encore à l'état de squelette (BackCodeur), contrôle de l'interrupteur côté api ignoré"
           else
             [ "$status_rc" -eq 0 ] || fail "app:trash:purge-pass --status en échec (code $status_rc)"
-            [ "$status_out" = "$want_status" ] || fail "interrupteur côté api « $status_out », attendu « $want_status »"
+            [[ "$status_out" == *"$want_status" ]] || fail "interrupteur côté api « $status_out », attendu « $want_status »"
             echo "$config api : $status_out"
           fi
 

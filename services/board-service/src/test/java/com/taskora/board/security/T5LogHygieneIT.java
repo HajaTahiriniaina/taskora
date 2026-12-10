@@ -31,7 +31,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 class T5LogHygieneIT extends T5ApiTestBase {
   private static final Pattern JWT = Pattern.compile("eyJ[\\w-]+\\.eyJ[\\w-]+");
   private static final Pattern STORAGE_KEY = Pattern.compile("2026/12/[0-9a-f]{32}");
-  private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@exemple\\.test");
+  private static final Pattern EMAIL = Pattern.compile("[\\w.+-]{1,64}+@exemple\\.test");
 
   private static void assertClean(String logs) {
     assertThat(logs).doesNotContain(T5Fixture.SECRET_MARK);
