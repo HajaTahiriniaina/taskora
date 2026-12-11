@@ -6,6 +6,7 @@ Auteur : Manuel (DevOps), 10/12/2026. Statut : **runbook rédigé, rien n'est la
 - Suite de [plan-deploiement-2026-12-N2-api-T2.md](plan-deploiement-2026-12-N2-api-T2.md) (même format, mêmes conventions, mêmes interdits).
 - Références : [board-migration.md](../architecture/board-migration.md) §3, §5.2, §6, §7, §8, §9 ; [workorder T2](../specs/phase-3-board-workorder-t2.md) §1, §1.3 point 12, §9 ; [workorder T3](../specs/phase-3-board-workorder-t3.md) §1 ; [workorder T4](../specs/phase-3-board-workorder-t4.md) §1 et §10 ; [decisions.md](../specs/decisions.md) ; `docker-compose.yml` et `docker/mariadb/initdb.d/10-taskora-init.sh` **lus à `8ec276d`**.
 - **Aucun go de T2 n'est possible avec ce document en l'état : la répétition de T2 est en échec en RB2 (V1 = 2, §4) et doit être rejouée.**
+- **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : pour T2, T3 et T4, `verify=check` à **T+1 h et T+4 h** après chaque bascule (au lieu de T+1 h, T+24 h, T+48 h) ; **plus d'annonce T-24 h** (aucun utilisateur) ; la tranche suivante peut partir dès que ces deux contrôles sont conformes. Le go explicite au moment de lancer chaque bascule reste dû. La phase commune (PC) n'est pas visée : sa porte « T+24 h vert avant T2 » est inchangée (voir §9, Q-SURV-PC).
 - Mesures reportées par Paul le 10/12/2026 depuis la [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) (index au §11). Les marqueurs `À CONFIRMER (répétition)` restants portent sur des points **non exercés** par cette répétition (arrêtée en RB2 de T2) : ils doivent être levés par la prochaine répétition, avant le go de T2.
 
 ## 0. Ce qu'il faut savoir avant de lire
@@ -21,11 +22,11 @@ Auteur : Manuel (DevOps), 10/12/2026. Statut : **runbook rédigé, rien n'est la
 
 ## 1. Principes
 
-1. **Une seule chose à la fois.** Ordre : phase commune (PC) → T2 → (48 h) → T3 → (48 h) → T4 → (48 h). Aucune autre recréation (`api`, `web`, `board`, `identity`), aucun D1, aucune autre commutation pendant les 48 h de surveillance d'une tranche. Hors périmètre : T5.
-2. **Dépendances.** T3 et T4 exigent T2 basculée **et stable 48 h** (P3-T3, P3-T4). T4 ne dépend techniquement que de T2, mais l'ordre T2 → T3 → T4 est maintenu pour garder la règle LIFO simple.
-3. **Annonce à T-24 h** pour chaque tranche (T2, T3, T4), hors heures de pointe. Dispense possible **seulement** si l'utilisateur la donne explicitement (D4). Texte : §2.9.
+1. **Une seule chose à la fois.** Ordre : phase commune (PC) → T2 → (T+1 h et T+4 h conformes) → T3 → (idem) → T4 → (idem). Aucune autre recréation (`api`, `web`, `board`, `identity`), aucun D1, aucune autre commutation pendant la surveillance d'une tranche (jusqu'au contrôle de T+4 h conforme). Hors périmètre : T5. **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : la surveillance de 48 h est remplacée par deux contrôles, T+1 h et T+4 h.
+2. **Dépendances.** T3 et T4 exigent T2 basculée **et ses contrôles de T+1 h et T+4 h conformes** (P3-T3, P3-T4, lues avec D-T2T4-SURV : « 48 h stables » devient « T+1 h et T+4 h conformes »). T4 ne dépend techniquement que de T2, mais l'ordre T2 → T3 → T4 est maintenu pour garder la règle LIFO simple.
+3. **Pas d'annonce pour T2, T3 et T4** (**Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : l'application n'a pas d'utilisateurs ; dispense D4 donnée). Le texte du §2.9 reste en réserve si des utilisateurs arrivent avant une bascule. **Le go explicite au moment de lancer chaque bascule reste dû.**
 4. **Go de l'utilisateur au moment de lancer** toute étape marquée **[GO]**. Un accord général ne suffit pas. Les points d'accord sont numérotés G… (§8).
-5. **`verify`** : `baseline` à T-10 min de chaque tranche (fichier dédié, hors dépôt), puis `check` à T0+1 min, **T+1 h, T+24 h, T+48 h**. Code 0 = vert ; 2 = invariant violé ou écart en hausse ; 1 = erreur technique (board-migration.md §8).
+5. **`verify`** : `baseline` à T-10 min de chaque tranche (fichier dédié, hors dépôt), puis `check` à T0+1 min (contrôle à chaud de la bascule), puis **T+1 h et T+4 h** (D-T2T4-SURV ; remplace T+1 h, T+24 h, T+48 h). La tranche suivante peut partir dès que les deux contrôles sont conformes. Code 0 = vert ; 2 = invariant violé ou écart en hausse ; 1 = erreur technique (board-migration.md §8).
 6. **Règle LIFO (retour arrière).** T4 avant T3, T3 avant T2, T2 avant T1. Les configurations « T1 sur Symfony, T2 sur board » et « T2 sur Symfony, T3 sur board » ne sont ni répétées ni autorisées. « T1, T2, T4 sur board et T3 sur Symfony » est autorisée (workorder T4 §1).
 7. **Interdits, quelle que soit la réponse** : `docker compose up -d` sans nom de service (et `--profile … up` sans nom), `down`, `down -v`, `docker volume prune`, `docker system prune --volumes`, suppression d'un volume, arrêt ou redémarrage d'un autre projet Docker (`scoplan-*`, `traefik`, `ubix-*`, `tef-prep-*`, `taskora-rehearsal`, `taskora-e2e`), lecture ou affichage de `.env` et `backend/.env`, `docker compose config` sans filtre `jq`, `docker-compose.board-dev.yml` (publierait 8083 et 8088), commuter en passant par `.env` puis `up -d web` (ne commute plus rien depuis N2).
 8. **Aucune modification de `.env` sans accord**, jamais en l'affichant (§2.8).
@@ -169,7 +170,7 @@ docker compose --profile board run --rm --no-deps -T -v "$BASEDIR:/verify" board
 echo "verify=check exit=$?"
 grep -hE 'V[0-9]\.|verify\.regressed' "$OUT" | tail -13 | sed -E 's/^.*: //' | tr '\n' ' '; echo
 ```
-Échéances (à partir de T0, ou de la fin de PC pour `pc`) : contrôle immédiat à T0+15 min, puis **T+1 h, T+24 h, T+48 h**. Lancement à la main, ou tâche `launchd`/`cron` **seulement sur accord (G-S)**. Je n'en crée pas sans accord.
+Échéances (à partir de T0, ou de la fin de PC pour `pc`) : contrôle immédiat à T0+15 min, puis **T+1 h et T+4 h** pour `t2`, `t3`, `t4` (D-T2T4-SURV) ; **T+1 h et T+24 h** pour `pc` (inchangé). Lancement à la main, ou tâche `launchd`/`cron` **seulement sur accord (G-S)**. Je n'en crée pas sans accord.
 
 ### 2.7 Preuve de l'amont en exploitation (T2, T3, T4)
 Faute de marqueur (§0 point 3), on prouve l'amont par une réponse que **seul board-service** donne. Il faut un compte de recette et un **tableau de recette** dédié (G-R) ; le jeton est saisi par l'utilisateur ou lu par `read -rs`, jamais affiché ni écrit dans un fichier :
@@ -207,7 +208,7 @@ Attendu **exactement** : `IDENTITY_UPSTREAM=identity:8080`, `IDENTITY_WRITE_FREE
 
 ### 2.9 Annonce (texte)
 **PC (courte, si l'utilisateur ne dispense pas)** : « Maintenance technique du service des tableaux le <date> vers <heure> (heure de Paris), environ 10 minutes. Aucune coupure attendue ; une erreur isolée au chargement d'une page est possible : recharger la page. »
-**Tranche T2** : « Le <date> à <heure> (heure de Paris), la gestion des listes et des cartes (création, déplacement, archivage, corbeille, historique) passe sur le nouveau service. Aucune coupure attendue ; au pire, une erreur isolée pendant quelques secondes : recharger la page. **Les heures d'échéance des cartes peuvent s'afficher avec 1 h d'écart par rapport à aujourd'hui (correction d'un décalage de fuseau).** Surveillance pendant 48 h ; retour à l'ancien fonctionnement possible en quelques secondes, avec retour à l'ancien affichage des échéances. »
+**Tranche T2** : « Le <date> à <heure> (heure de Paris), la gestion des listes et des cartes (création, déplacement, archivage, corbeille, historique) passe sur le nouveau service. Aucune coupure attendue ; au pire, une erreur isolée pendant quelques secondes : recharger la page. **Les heures d'échéance des cartes peuvent s'afficher avec 1 h d'écart par rapport à aujourd'hui (correction d'un décalage de fuseau).** Surveillance pendant 4 h ; retour à l'ancien fonctionnement possible en quelques secondes, avec retour à l'ancien affichage des échéances. »
 **Tranche T3** : « … étiquettes, champs personnalisés et listes de tâches (checklists) … » (même forme, sans la phrase sur les échéances).
 **Tranche T4** : « … commentaires, mentions et fichiers joints aux commentaires … Un envoi de fichier dans un commentaire peut afficher une erreur « réessayez » si le stockage de fichiers ne répond pas. »
 
@@ -220,7 +221,7 @@ Attendu **exactement** : `IDENTITY_UPSTREAM=identity:8080`, `IDENTITY_WRITE_FREE
 | Outbox board `FAILED` | idem | ≥ 1 | idem |
 | Claims d'identity `PENDING` / `FAILED` | `identity.outbox_message`, destination `symfony-invitations` (claim par `web:8088`, servi par l'amont de T1) | > 120 s ; ≥ 1 | `web` joignable ? amont de T1 sain ? empreintes des secrets ? |
 | Interblocages abandonnés | `board.tx.retry.exhausted` (À CONFIRMER (répétition)) | ≥ 1 | analyse des verrous (B-ADR-4) |
-| `verify` | T0+1 min, T+1 h, T+24 h, T+48 h | code ≠ 0 ; V1 ou V2 > 0 sous charge | retour arrière proposé ; V1/V2 > 0 = arrêt et remontée à l'utilisateur |
+| `verify` | T0+1 min, T+1 h, T+4 h (D-T2T4-SURV ; PC : T+24 h inchangé) | code ≠ 0 ; V1 ou V2 > 0 sous charge | retour arrière proposé ; V1/V2 > 0 = arrêt et remontée à l'utilisateur |
 | Conteneurs | `check-t2.sh` | `restarts` ≠ 0, `StartedAt` ou `Id` inattendu, santé ≠ `healthy`, `database` ou `converter` redémarrés (démon) | arrêt, analyse avant toute étape suivante |
 | Disque | `df` | < 5 Gio | aucune construction ni dump |
 | Latence p95 | journal de `web` | suivi seulement (U5) | — |
@@ -236,8 +237,8 @@ Les journaux ne contiennent jamais de jeton, secret, mot de passe, contenu de co
 - une seule chose à la fois : si T1 ou le claim se dégradent après PC, la cause est l'image (code T2–T4 chargé, JVM, mémoire), sans mélange avec le routage de T2 ;
 - T2 démarre ensuite avec un `board` déjà éprouvé 24 h sous T1 ; **aucune recréation de `board` pendant la surveillance de T2** (le retour arrière de T2 ne se complique pas d'un retour d'image) ;
 - la baseline de T2 est prise **après** PC ;
-- conséquence sur la surveillance : PC a sa propre surveillance (`check-t2.sh pc`, T0+15 min, T+1 h, **T+24 h**) ; la bascule de T2 n'a lieu qu'après le contrôle de T+24 h vert. L'annonce T-24 h de T2 peut être émise pendant ce temps.
-Faite dans la même fenêtre que T2, PC ajouterait 2 commutations de T1, une recréation et un `verify` avant T0, et rendrait ambigu tout incident des 48 h de T2.
+- conséquence sur la surveillance : PC a sa propre surveillance (`check-t2.sh pc`, T0+15 min, T+1 h, **T+24 h**) ; la bascule de T2 n'a lieu qu'après le contrôle de T+24 h vert. (Annonce de T2 supprimée par D-T2T4-SURV.)
+Faite dans la même fenêtre que T2, PC ajouterait 2 commutations de T1, une recréation et un `verify` avant T0, et rendrait ambigu tout incident de la surveillance de T2.
 
 ### 3.1 Conditions d'entrée
 1. Surveillance de N2 + `api` terminée et verte (**au plus tôt le 11/12/2026 ~14:09 UTC**, `check-n2.sh` à T+48 h sans alerte). Aucune autre recréation pendant ces 48 h.
@@ -339,12 +340,12 @@ Sorties : `card_assigned`, `card_moved`, `card_due` par l'outbox (`/internal/not
 | P6 | Lot N2 + m1 déployé | **Franchie par le déploiement du 09/12** (`web` recréé 13:33 UTC) ; même réserve |
 | P7 | Mesure n° 2 de `board-facts.sql` **après** T1 : V3, V4, V5, V7 = 0 ; F3–F5 sans hausse ; F0 et F10 identiques | **Non franchie** : la mesure du 07/12 précède la bascule de T1. **Décision de l'utilisateur (Q1)** ; **Manuel seulement**, accord **au moment de la lancer** (U11), agrégats seulement, commande en tête de `docs/architecture/board-facts.sql`, nombres recopiés dans board-migration.md §1.4 |
 | P8 | Répétition RB0–RB9 de T2 réussie (avec `ac469a7`), compte rendu `docs/reviews/<date>-board-t2-rollback-rehearsal.md`, critères du §10 tenus | **En cours** (répétition du 10/12) : non franchie tant que le compte rendu n'est pas validé par Paul |
-| P9 | Annonce T-24 h ; `web` d'exploitation construite depuis un commit contenant `ac469a7`, déployée avant la fenêtre | Image `web` du 09/12 : `git merge-base --is-ancestor ac469a7 8ec276d` **vrai (constaté le 10/12)** ; annonce à fixer |
+| P9 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; `web` d'exploitation construite depuis un commit contenant `ac469a7`, déployée avant la fenêtre | Image `web` du 09/12 : `git merge-base --is-ancestor ac469a7 8ec276d` **vrai (constaté le 10/12)** ; annonce sans objet |
 Portes propres à ce runbook : PC faite et son contrôle de **T+24 h vert** ; seuil de coupure figé (§2.4) ; pré-contrôle de stabilité vert ; aucun autre changement en cours.
 
 ### 4.2 Étapes
 
-**T2.1 T-24 h : annonce** **[GO G-T2-1]** (texte §2.9, ou dispense explicite). Fenêtre hors heures de pointe.
+**T2.1 Annonce : supprimée** (D-T2T4-SURV, aucun utilisateur ; G-T2-1 sans objet). Fenêtre au choix de l'utilisateur, au moment du go.
 
 **T2.2 Mesure `board-facts.sql` n° 2 (P7)** **[GO G-T2-2, au moment de la lancer]** : si l'utilisateur la retient (Q1). Recommandé **après** PC et son contrôle de T+24 h, avant T-10 min. Lecture seule, quelques secondes. Rien n'est lancé sans cet accord.
 
@@ -382,7 +383,7 @@ amonts
 
 **T2.8 Alignement `.env`** **[GO G-ENV-T2]** : action de l'utilisateur (ou accord pour que je le fasse, §2.8) : `BOARD_T2_UPSTREAM=board:8080`. Contrôle : `docker compose config --format json | jq '.services.web.environment'` = `show`. Aucun conteneur n'est recréé.
 
-**T2.9 Surveillance** : `check-t2.sh t2 <T0>` à **T+1 h, T+24 h, T+48 h** (avec `verify=check`). Seuils : §2.10. Aucune autre recréation ni bascule avant la fin des 48 h ; pas de D1, pas de Q4 d'identity.
+**T2.9 Surveillance** : `check-t2.sh t2 <T0>` à **T+1 h et T+4 h** (avec `verify=check`, D-T2T4-SURV). Seuils : §2.10. Aucune autre recréation ni bascule avant le contrôle de T+4 h conforme ; pas de D1, pas de Q4 d'identity. T3 peut partir dès que les deux contrôles sont conformes (go explicite).
 
 **T2.10 Retour arrière RB (T2)** (**[GO G-RB]**, §7)
 ```
@@ -400,13 +401,13 @@ Routes (`BOARD_T3_UPSTREAM`) : `^/api/boards/[^/]+/(labels|custom-fields)$`, `^/
 ### 5.1 Portes (workorder T3 §1)
 | Porte | Condition | État connu |
 |---|---|---|
-| P3-T3 | **T2 basculée et 48 h de surveillance stables** ; lot N2 + m1 déployé | À franchir : T+48 h de T2 vert |
+| P3-T3 | **T2 basculée et 48 h de surveillance stables** ; lot N2 + m1 déployé. **Lue avec D-T2T4-SURV : T2 basculée, contrôles de T+1 h et T+4 h conformes** | À franchir : T+4 h de T2 conforme |
 | P4-T3 | Répétition RB0–RB9 de T3 réussie (workorder T3 §8), critères du §9 tenus | État non établi dans mes sources : **À CONFIRMER PAR PAUL** (compte rendu `docs/reviews/<date>-board-t3-rollback-rehearsal.md`) |
-| P5-T3 | Annonce T-24 h ; `taskora-upstream set BOARD_T3_UPSTREAM=board:8080` ; accord au moment de la lancer | **[GO G-T3-3]** |
+| P5-T3 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; `taskora-upstream set BOARD_T3_UPSTREAM=board:8080` ; accord au moment de la lancer | **[GO G-T3-3]** |
 Gardes de procédure (nginx ne les impose pas) : `show` doit montrer `BOARD_T2_UPSTREAM=board:8080` ; seuil figé ; stabilité (§2.2) ; `.env` aligné pour T2 (§2.8).
 
 ### 5.2 Étapes
-**T3.1 T-24 h : annonce** **[GO G-T3-1]** (§2.9).
+**T3.1 Annonce : supprimée** (D-T2T4-SURV ; G-T3-1 sans objet).
 **T3.2 T-30 min : dump** **[GO G-T3-2]** → `$D/taskora-avant-t3.sql` (même procédure).
 **T3.3 T-15 min : pré-contrôle, relevé** (`t3-avant.txt`, `t3-ids-avant.txt`) ; `amonts` attendu : T1 et T2 `board:8080`, T3 à T5 `api:80` ; `outbox` : `FAILED=0`, `PENDING`=0 ; compte 404/403 des 24 h.
 **T3.4 T-10 min : baseline** : `verify-t3/baseline.json` (§2.5) ; V3, V4, V5, V7 = 0 ; V6 relevé (T3 : **V6 sans hausse** ensuite).
@@ -426,7 +427,7 @@ Effet trafic : un rechargement ; **seuil du §2.4 (figé)** ; mesure : `À MESUR
 5. `outbox` **inchangée** (T3 n'écrit aucun message) : `PENDING`/`FAILED` identiques à T3.3.
 6. Journaux et 5xx : comme T2.7 points 7 et 8.
 **T3.7 Alignement `.env`** **[GO G-ENV-T3]** : `BOARD_T3_UPSTREAM=board:8080`.
-**T3.8 Surveillance** : `check-t2.sh t3 <T0>` à T+1 h, T+24 h, T+48 h. Seuils §2.10.
+**T3.8 Surveillance** : `check-t2.sh t3 <T0>` à **T+1 h et T+4 h** (D-T2T4-SURV). Seuils §2.10. T4 peut partir dès que les deux contrôles sont conformes (go explicite).
 **T3.9 Retour arrière RB (T3)** (**[GO G-RB]**) :
 ```
 docker compose exec -T web taskora-upstream set BOARD_T3_UPSTREAM=api:80
@@ -444,9 +445,9 @@ Routes (`BOARD_T4_UPSTREAM`) : `^/api/cards/[^/]+/comments$` (POST) et `^/api/co
 ### 6.1 Portes (workorder T4 §1)
 | Porte | Condition | État connu |
 |---|---|---|
-| P3-T4 | **T2 basculée et 48 h stables** ; image `api` avec `/internal/storage/inspect` déployée **avant** toute bascule de T4 | Image `api` : déployée le 09/12 (**P3-T4 pour cette moitié : franchie**, à recontrôler au §6.2). T2 stable : à franchir. T3 : par ordre de ce runbook, T3 stable 48 h aussi |
+| P3-T4 | **T2 basculée et 48 h stables** ; image `api` avec `/internal/storage/inspect` déployée **avant** toute bascule de T4 | Image `api` : déployée le 09/12 (**P3-T4 pour cette moitié : franchie**, à recontrôler au §6.2). T2 stable : à franchir (**D-T2T4-SURV : T+1 h et T+4 h conformes**). T3 : par ordre de ce runbook, contrôles T+1 h et T+4 h de T3 conformes aussi |
 | P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **À CONFIRMER PAR PAUL** |
-| P5-T4 | Annonce T-24 h ; **`BOARD_GRANT_COMMENT_FILES=on` appliqué (init SQL rejoué) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
+| P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **`BOARD_GRANT_COMMENT_FILES=on` appliqué (init SQL rejoué) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
 Gardes de procédure : `show` doit montrer T1 et T2 sur `board:8080` (T3 aussi, par l'ordre retenu) ; seuil figé ; stabilité (§2.2).
 
 ### 6.2 Prérequis à contrôler **avant** la commutation
@@ -505,7 +506,7 @@ Attendu avant : `taskora.attachment SELECT` pour `board`, **pas** de `INSERT`.
 **Piège à faire connaître** : tout rejeu **ultérieur** de `db-init` sans `-e BOARD_GRANT_COMMENT_FILES=on` (par exemple pour D1, ou un `up` de `board` sans `--no-deps`, qui relance `db-init`) fait `REVOKE ALL` puis re-`GRANT` **sans** `INSERT` : le droit disparaît, et chaque commentaire avec un fichier nouveau répond 503 (SC-COMMENT-022). D'où la décision G-T4-ENV : aligner `.env` sur `BOARD_GRANT_COMMENT_FILES=on` après T4 (recommandé : `.env` = état réel), au prix d'un `database` qui devient « périmé » par rapport au fichier compose (aucun effet tant qu'il n'est pas recréé, ce qui reste interdit hors D1).
 
 ### 6.4 Étapes de la bascule de T4
-**T4.1 T-24 h : annonce** **[GO G-T4-1]** (§2.9). **Le rejeu du §6.3 est fait après l'annonce et avant T-10 min** (idéalement la veille).
+**T4.1 Annonce : supprimée** (D-T2T4-SURV ; G-T4-1 sans objet). **Le rejeu du §6.3 est fait avant T-10 min**, sur son propre go (G-T4-5).
 **T4.2 T-30 min : dump** **[GO G-T4-4]** → `$D/taskora-avant-t4.sql`.
 **T4.3 T-15 min : pré-contrôle, relevé** (`t4-avant.txt`, `t4-ids-avant.txt`) ; `amonts` attendu : T1, T2, T3 `board:8080`, T4 et T5 `api:80` ; prérequis du §6.2 verts ; droit contrôlé de nouveau (`INSERT` et `SELECT` sur `attachment`) ; `outbox` : `PENDING`=0, `FAILED`=0.
 **T4.4 T-10 min : baseline** : `verify-t4/baseline.json` ; V3, V4, V5, V7 = 0.
@@ -525,7 +526,7 @@ amonts
 5. `outbox` : messages `card_comment` livrés (`PENDING` → 0 en quelques secondes), `FAILED=0`.
 6. Journaux : `board` `ERROR` = 0 (en particulier aucun 1142) ; `api` : aucune erreur sur `/internal/storage/inspect` ; aucun 503 sur `POST /api/cards/*/comments` (un 503 = « Service de fichiers indisponible », compté comme 5xx).
 **T4.7 Alignement `.env`** **[GO G-ENV-T4]** : `BOARD_T4_UPSTREAM=board:8080` ; et, selon G-T4-ENV, `BOARD_GRANT_COMMENT_FILES=on`.
-**T4.8 Surveillance** : `check-t2.sh t4 <T0>` à T+1 h, T+24 h, T+48 h. Seuils §2.10, plus : 0 erreur 1142 sur `board`, 0 × 503 de commentaire, 0 erreur de `/internal/storage/inspect` dans `api`.
+**T4.8 Surveillance** : `check-t2.sh t4 <T0>` à **T+1 h et T+4 h** (D-T2T4-SURV). Seuils §2.10, plus : 0 erreur 1142 sur `board`, 0 × 503 de commentaire, 0 erreur de `/internal/storage/inspect` dans `api`.
 **T4.9 Retour arrière RB (T4)** (**[GO G-RB]**)
 ```
 docker compose exec -T web taskora-upstream set BOARD_T4_UPSTREAM=api:80
@@ -564,14 +565,14 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | G-PC3 | Avant PC.4 | Tag `avant-t2` + **construction de `board`** (CPU, disque, réseau) ; disque ≥ 5 Gio |
 | G-PC4 | Avant PC.5 | **Go board** : retour de T1 sur `api:80`, recréation de `board`, retour de T1 |
 | **T2** | | |
-| G-T2-1 | T-24 h | Annonce T2 (ou dispense) ; date et heure |
+| G-T2-1 | — | **Sans objet** (D-T2T4-SURV : pas d'annonce) ; date et heure fixées au go |
 | G-T2-2 | Au moment de la lancer | **Mesure `board-facts.sql` n° 2** (P7) par Manuel ; un accord antérieur ne vaut pas |
 | G-T2-3 | T-30 min | Dump avant T2 |
 | G-T2-4 | T0 | **Go T2** : `set BOARD_T2_UPSTREAM=board:8080` |
 | **T3** | | |
-| G-T3-1, -2, -3 | T-24 h, T-30 min, T0 | Annonce ; dump ; **go T3** (`BOARD_T3_UPSTREAM`) |
+| G-T3-1, -2, -3 | —, T-30 min, T0 | Annonce **sans objet** (D-T2T4-SURV) ; dump ; **go T3** (`BOARD_T3_UPSTREAM`) |
 | **T4** | | |
-| G-T4-1 | T-24 h | Annonce T4 (ou dispense) |
+| G-T4-1 | — | **Sans objet** (D-T2T4-SURV : pas d'annonce) |
 | G-T4-2 | Avant le rejeu | **Confirmation de D-T4-1 à D-T4-6 et D-F-T4-1** (Q11) |
 | G-T4-SQL | Avant le rejeu | Variante A (rejeu `db-init`) ou B (`GRANT` unique) |
 | G-T4-4 | Avant le dump T4 | Dump(s) T4 |
@@ -584,8 +585,8 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | # | Question | Ma recommandation |
 |---|---|---|
 | Q1 (U11, D3) | **Refaire `board-facts.sql` (mesure n° 2)** après T1 (porte P7), ou accepter la mesure du 07/12 ? | La refaire (Manuel, lecture seule, ≈ 0,7 s), **après** PC et son contrôle de T+24 h, avant T-10 min de T2 ; accord au moment de la lancer |
-| Q4 / D1 | **Mots de passe des bases (root, `taskora`, `identity`) et `APP_SECRET` aux valeurs par défaut du dépôt** : avant ou après la série ? D1 recrée `api`, `identity` et `board` et, si `BOARD_DB_PASSWORD` change, passe par un rejeu de `db-init` (`ALTER USER`) | **Ne pas mélanger.** Soit D1 **avant PC** (opération annoncée à part, coupure mesurée, puis surveillance courte), soit **après T4 + 48 h**. Jamais pendant une surveillance de 48 h. Si D1 vient après T4, **rejouer `db-init` avec `-e BOARD_GRANT_COMMENT_FILES=on`** |
-| Q6 (D4) | **Annonce** à T-24 h pour PC, T2, T3, T4, ou dispense pour la pile locale ? | Annonce pour T2 à T4 (changement visible de T2, §0 point 8) ; courte ou dispense pour PC |
+| Q4 / D1 | **Mots de passe des bases (root, `taskora`, `identity`) et `APP_SECRET` aux valeurs par défaut du dépôt** : avant ou après la série ? D1 recrée `api`, `identity` et `board` et, si `BOARD_DB_PASSWORD` change, passe par un rejeu de `db-init` (`ALTER USER`) | **Ne pas mélanger.** Soit D1 **avant PC** (opération annoncée à part, coupure mesurée, puis surveillance courte), soit **après T4 et son contrôle de T+4 h conforme**. Jamais pendant une surveillance de tranche (jusqu'au contrôle de T+4 h, D-T2T4-SURV). Si D1 vient après T4, **rejouer `db-init` avec `-e BOARD_GRANT_COMMENT_FILES=on`** |
+| Q6 (D4) | **Annonce** à T-24 h pour PC, T2, T3, T4, ou dispense pour la pile locale ? | **Tranchée le 10/12/2026 pour T2 à T4 : pas d'annonce** (D-T2T4-SURV, aucun utilisateur). PC : G-PC2 reste ouvert (la même raison plaide pour la dispense) |
 | Q7 (D5) | La pile locale reste-t-elle la cible de T2 à T4, vu 2 redémarrages en 3 jours (08/12, 10/12) sans cause ? | Chercher la cause **avant T2** ; à défaut, désigner un autre environnement, ou adopter le critère « 24 h sans redémarrage avant chaque go » (§2.2) |
 | Q11 | **D-T4-1 à D-T4-6 et D-F-T4-1** (valeurs par défaut a) à confirmer **avant T4** | Confirmer les défauts a (réversibles) |
 | N-ENV | **Alignement de `.env`** après chaque commutation (T2, T3, T4), et `BOARD_GRANT_COMMENT_FILES` | Aligner (l'utilisateur, ou Manuel avec accord, sans afficher) ; sans cela, un volume `web_upstreams` perdu repartirait sur Symfony |
@@ -593,7 +594,8 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | N-SEUIL | **Seuil de coupure** à figer (Paul) | Cible 0 × 5xx et ≤ 5 sondes sans réponse par route ; mesure sur 5 commutations à consigner |
 | N-D-T3 | **D-T3-1 à D-T3-5** (workorder T3 §10) : `decisions.md` ne les consigne ni comme tranchées ni comme ouvertes | À faire confirmer **avant T3** (défauts : b, b, a, b, a) |
 | N-PC | PC **séparée** de T2 (≥ 24 h) | Oui (§3) |
-| T5 | **Hors périmètre** : PR #36, `TRASH_PURGE_OWNER`, nouvelle image `web`, `api` et `board`. Aucune recréation de ce runbook ne doit l'embarquer : le checkout reste sur `8ec276d` | Procédure à part, après T4 + 48 h |
+| Q-SURV-PC | D-T2T4-SURV vise T2, T3, T4. **La porte de PC (contrôle de T+24 h vert avant T2) doit-elle aussi passer à T+1 h et T+4 h ?** | Paul : l'aligner (même raison : aucun utilisateur ; PC ne change que l'image de `board` sous T1), à confirmer par l'utilisateur. En attendant, T+24 h s'applique |
+| T5 | **Hors périmètre** : PR #36, `TRASH_PURGE_OWNER`, nouvelle image `web`, `api` et `board`. Aucune recréation de ce runbook ne doit l'embarquer : le checkout reste sur `8ec276d` | Procédure à part, après T4 et sa surveillance (T+4 h conforme, D-T2T4-SURV) |
 
 ## 10. Risques et incertitudes
 
