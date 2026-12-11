@@ -21,6 +21,8 @@ Objectif : permettre la migration vers les microservices Spring Boot (`docs/arch
 | [traceability.md](traceability.md) | Matrice scénario → test → statut | — | tous |
 | [phase-1-identity.md](phase-1-identity.md) | Plan d'exécution de la migration d'identity-service | — | BackAli, FrontPierre, Manuel |
 | [phase-3-board-service.md](phase-3-board-service.md) | Migration de board-service : périmètre, tranches T0–T5, données, autorisation, scénarios de cohabitation, questions ouvertes | `SC-BOARD-020+`, `SC-LIST-011+`, `SC-CARD-032+`, `SC-COMMENT-013+`, `SC-ACTIVITY-008`, `SC-TRASH-011+` | board-service |
+| [phase-5-notification-cadrage.md](phase-5-notification-cadrage.md) | Migration de notification-service : inventaire Symfony (NF1–NF26), écarts EN1–EN8, contrat proposé, tranches T0–T3, bascule, mesures | `SC-NOTIF-020+` | notification-service |
+| [phase-5-notification-workorder-t0.md](phase-5-notification-workorder-t0.md) | Ordre de travail de T0 (socle) et estimation | `SC-NOTIF-008` à `019` | notification-service |
 
 ## Conventions communes
 

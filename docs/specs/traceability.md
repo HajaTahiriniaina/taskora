@@ -38,6 +38,8 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 - **Phase 3, T5 (Paul, 10/12/2026, branche `feat/board-t5`, non poussée)** : lignes SC-TRASH-005, 006, 008, 011 à 019 renseignées depuis les `@DisplayName` des classes T5 (référence de tests `532874b` ; corrections autorisées `fd5efcf`, `feb8cc7`) ; e2e `@board` T5 (`6099c91`, 8 tests par configuration, 81 listés × 6 configurations C1, C5, C4, C3, C2, C0). Volets T5 de SC-BOARD-022 (`RoutingCompatTest#t5Routes`, `#t5NeighboursStayOnTheirTranche`, e2e marqueur), SC-BOARD-023 (`T5MirrorCompatibilityTest`, `T5CrossWritesCompatTest`, `frontend/e2e/board-t5-rollback.spec.ts`) et SC-BOARD-026 (`T5LogHygieneIT`). Aucun statut `validé` tant que la CI (P2-T5) n'a pas tourné : `verify` complet, PHPUnit complet, `board-compat` et `frontend-e2e-board` non rejoués intégralement en local (machine chargée). Décision de Paul (10/12/2026, M1 de `docs/reviews/2026-12-10-board-t5-front.md`) : le volet e2e de SC-BOARD-023 en T5 se joue C1 → C5 (Symfony puis board), C5 → C4 (retour de T5 seule) et C2 → C0, au lieu de « mis à la corbeille en C2, purgé en C5 », impossible dans l'ordre C1 → C5 → C4 → C3 → C2 → C0 sans septième passe.
 - **Ordres de travail du 09/12/2026 (Paul)** : T5 de board (`phase-3-board-workorder-t5.md`) ajoute SC-TRASH-016 à 019 ; T1 d'attachment-service (`phase-4-attachment-workorder-t1.md`) ajoute SC-ATTACH-034 à 043. Surcharges pour attachment-service (E1/U8-a, comme le §5.5 pour board) : l'attendu « 403 » des non-membres de SC-ATTACH-009 et SC-ATTACH-017 devient **404** `Ressource introuvable.`
 
+- **Phase 5, cadrage de notification-service (Paul, 11/12/2026, branche `docs/cadrage-notification`)** : 24 scénarios ajoutés, SC-NOTIF-008 à 019 (socle T0, [ordre de travail T0](phase-5-notification-workorder-t0.md)) et SC-NOTIF-020 à 031 (cohabitation T1–T3, [cadrage](phase-5-notification-cadrage.md) §12) ; 16 critiques, 8 importants. Tous `à écrire` : aucun test tant que D-NOTIF-1 à 6 ne sont pas décidées. La colonne « Type de test prévu » indique la tranche. SC-NOTIF-004 et 007 : les attendus dépendent de D-NOTIF-7 (écarts EN1 à EN3 du cadrage). SC-NOTIF-003 : type de test révisé selon D-NOTIF-2.
+
 ## Synthèse au 04/12/2026
 
 | Domaine | Fichier | Scénarios | Critiques | Importants | Secondaires | Statut |
@@ -51,10 +53,10 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | ARCHIVE | archives-trash.md | 7 | 3 | 3 | 1 | T2 (04/12/2026) : 7 `validé` (007 côté serveur seulement) |
 | TRASH | archives-trash.md (001–010), phase-3-board-service.md (011–015), phase-3-board-workorder-t5.md (016–019) | 19 | 12 | 5 | 2 | SC-TRASH-007 (T1) : `validé` (01/12/2026, R2) ; T2 (04/12/2026) : 001 à 004, 009, 010 `validé` (010 côté serveur seulement) ; T5 (10/12/2026) : 005, 006, 008, 011 à 019 écrits et codés, à prouver en CI (P2-T5) |
 | ATTACH | attachments.md (001–017), phase-4-attachment-workorder-t0.md (018–033), phase-4-attachment-workorder-t1.md (034–043) | 43 | 23 | 19 | 1 | 001–017 : à écrire (T1 à T3) ; T0 (Paul, 09/12/2026) : 018–033 `vert (local)`, P1-T0 validée, `validé` après CI verte sur la PR (P2-T0) |
-| NOTIF | notifications-push.md | 7 | 3 | 3 | 1 | à écrire |
+| NOTIF | notifications-push.md (001–007), phase-5-notification-workorder-t0.md (008–019), phase-5-notification-cadrage.md (020–031) | 31 | 19 | 11 | 1 | à écrire (cadrage du 11/12/2026, décisions D-NOTIF-1 à 10 en attente) |
 | PUSH | notifications-push.md | 10 | 5 | 5 | 0 | à écrire |
 | IMPORT | trello-import.md | 16 | 9 | 6 | 1 | à écrire |
-| **Total** | | **258** | **125** | **102** | **31** | |
+| **Total** | | **282** | **141** | **110** | **31** | |
 
 ## Matrice détaillée
 
@@ -426,7 +428,7 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | SC-NOTIF-001 | Recevoir et lister ses notifications | critique | notification-service | API, sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | e2e panneau 🔔 (badge, filtre « non lues ») | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-NOTIF-002 | Jamais l'acteur, jamais en double | critique | notification-service | unitaire (calcul des destinataires) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
-| SC-NOTIF-003 | Catalogue des déclencheurs | critique | notification-service | RabbitMQ en Testcontainers après migration) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-003 | Catalogue des déclencheurs | critique | notification-service | intégration (un test par type ; via `/internal/notifications` si D-NOTIF-2 = a, RabbitMQ en Testcontainers sinon), T3 | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | SC-NOTIF-004 | Marquer comme lue | important | notification-service | API, sécurité (IDOR) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | e2e (clic sur la notification → lue et ouverture de la carte) | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-NOTIF-005 | Tout marquer comme lu | important | notification-service | API | Backend (BackTesteur) | à définir par le Testeur | à écrire |
@@ -434,6 +436,32 @@ Mise à jour par Paul à chaque validation (voir `docs/team/workflow.md`, étape
 | SC-NOTIF-006 | Actualisation toutes les 15 s | important | notification-service | composant (minuterie simulée), e2e | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-NOTIF-007 | Notification sans tableau ou tableau purgé | secondaire | notification-service | intégration | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | composant | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-008 | Aucune route basculée au démarrage | critique | notification-service | T0 : compatibilité (routage), exécutée par Manuel | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| ↳ |  |  |  | CI : `taskora-upstream` (clés `NOTIFICATION_Tn_UPSTREAM`, valeur hors liste refusée) | DevOps (Manuel) | à définir par le Testeur | à écrire |
+| SC-NOTIF-009 | Compte MariaDB minimal, schéma `taskora` intact | critique | notification-service | T0 : intégration | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-010 | Représentation d'une notification | important | notification-service | T0 : unitaire paramétré (oracle O4) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-011 | Charge utile Web Push identique | critique | notification-service | T0 : unitaire paramétré (oracle O3) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-012 | Liste blanche identique à `isAllowedEndpoint` | critique | notification-service | T0 : unitaire paramétré (oracle O1), sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-013 | Chiffrement `aes128gcm` et VAPID interopérables | critique | notification-service | T0 : unitaire (vecteurs RFC 8291), interopérabilité (oracle O6) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-014 | Rapport d'envoi : succès, expiré, refusé, panne | critique | notification-service | T0 : intégration (service push simulé), sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-015 | Règles d'entrée des abonnements et du corps interne | important | notification-service | T0 : unitaire paramétré (oracle O2) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-016 | Refus de démarrer sur une configuration invalide | critique | notification-service | T0 : intégration de contexte, unitaire | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-017 | Journaux et secrets | critique | notification-service | T0 : sécurité, ArchUnit | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-018 | Architecture hexagonale | critique | notification-service | T0 : unitaire (ArchUnit) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-019 | Conteneur et réseaux | important | notification-service | T0 : CI (`notification-compose-check`), revue de compose | DevOps (Manuel) | à définir par le Testeur | à écrire |
+| SC-NOTIF-020 | Routage par tranche | critique | notification-service | T1–T3 : compatibilité (exécutée par Manuel), CI | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-021 | Miroir des notifications | critique | notification-service | T1 : compatibilité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-022 | Écarts EN1 à EN4 corrigés (selon D-NOTIF-7) | important | notification-service | T1 : API, sécurité (IDOR) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| ↳ |  |  |  | T1 : e2e (notification `board_invite` lue après rechargement) | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-023 | Sondage du compteur | important | notification-service | T1 : mesure (Manuel), intégration (nombre de requêtes) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-024 | Miroir des appareils | critique | notification-service | T2 : compatibilité, API, sécurité (IDOR) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-025 | Clés VAPID reprises, notification de test réelle | critique | notification-service | T2 : intégration ; contrôle manuel à T0+1 min (appareil de l'utilisateur) | Backend (BackTesteur), DevOps (Manuel) | à définir par le Testeur | à écrire |
+| SC-NOTIF-026 | Création interne au même contrat | critique | notification-service | T3 : compatibilité, API, sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-027 | Idempotence croisée Symfony ↔ notification-service | critique | notification-service | T3 : intégration (deux destinataires), répétition RB5 | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-028 | Envoi persistant et reprise (selon D-NOTIF-5) | important | notification-service | T3 : intégration (service push simulé, arrêt du contexte) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-029 | Retour arrière sans effet | critique | notification-service | T1–T3 : répétition RB4–RB6 | DevOps (Manuel), Backend (BackAli) | à définir par le Testeur | à écrire |
+| SC-NOTIF-030 | Commande `verify` | important | notification-service | T1 : intégration (JVM enfant) | Backend (BackTesteur) | à définir par le Testeur | à écrire |
+| SC-NOTIF-031 | Deux écrivains et deux expéditeurs | important | notification-service | T3 : compatibilité, intégration | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | SC-PUSH-001 | Activer les notifications du navigateur | critique | notification-service | API | Backend (BackTesteur) | à définir par le Testeur | à écrire |
 | ↳ |  |  |  | e2e (permission simulée) | Frontend (FrontTesteur) | à définir par le Testeur | à écrire |
 | SC-PUSH-002 | Liste blanche anti-SSRF | critique | notification-service | unitaire (`isAllowedEndpoint`), sécurité | Backend (BackTesteur) | à définir par le Testeur | à écrire |
