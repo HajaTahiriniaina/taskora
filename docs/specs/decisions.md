@@ -168,4 +168,14 @@ Décidée par l'utilisateur le 10/12/2026 ; appliquée dans [runbook-bascule-boa
 | D-T2T4-SURV-3 (enchaînement) | La tranche suivante peut partir **dès que les contrôles de T+1 h et T+4 h sont conformes** ; les portes « 48 h stables » (P3-T3, P3-T4) se lisent ainsi |
 | Inchangé | **Go explicite de l'utilisateur au moment de lancer chaque bascule** ; règle LIFO ; seuil de commutation figé (0 × 5xx, ≤ 5 sondes sans réponse par route) ; P8 (répétition RB0–RB9 de T2 réussie) |
 
-Reste ouverte (Paul) : **Q-SURV-PC** — la phase commune (recréation de `board` sous T1) garde sa porte « T+24 h vert avant T2 » ; recommandation de Paul : l'aligner sur T+1 h et T+4 h, à confirmer par l'utilisateur.
+Reste ouverte (Paul) : **Q-SURV-PC** — la phase commune (recréation de `board` sous T1) garde sa porte « T+24 h vert avant T2 » ; recommandation de Paul : l'aligner sur T+1 h et T+4 h, à confirmer par l'utilisateur. **Close le 11/12/2026 : voir D-SURV-PC ci-dessous.**
+
+## 2026-12-11 : critère de la répétition de T2 (D-U9-a-2) et porte de la phase commune (D-SURV-PC)
+
+Décision de l'utilisateur du 11/12/2026 (D-U9-a-2), à la suite de la [répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md) §6. Appliquée dans le [workorder T2](phase-3-board-workorder-t2.md) §9 et le [runbook](../ops/runbook-bascule-board-T2-T4.md) §4.
+
+| Décision | Retenu |
+|---|---|
+| D-U9-a-2 (critère de RB2, RB4 et RB7 de la répétition de T2) | **Option 1.** Charge inchangée (workorder T2 §9 : 4 écrivains à 2 op/s, 8 op/s, 2 listes neuves par phase, 20 s avant et 20 s après la commande). RB2, RB4 et RB7 sont jugés sur **ce qui est servi par board-service seul** : 0 × 5xx servi par board, aucun écart de position né pendant un segment servi par board, coupure au seuil figé. Les **500 et doublons de position servis par Symfony** (sans verrou, défaut antérieur à T2 et extérieur à elle, R-SYM) sont **consignés à part, sans arrêt** ; ils ne rendent plus une phase « non probante ». Règle opératoire : workorder T2 §9, « Critère D-U9-a-2 » |
+| D-U9-a-2, inchangé | Seuil de coupure figé (0 × 5xx, ≤ 5 sondes sans réponse par route) ; V3, V4, V5, V7 = 0 ; outbox sans `FAILED` ; tout 5xx ou écart de position imputable à board-service, ou non attribuable, **arrête** la répétition ; pas de relance pour obtenir un passage favorable ; U9 (**a**, sans gel des écritures) reste la règle de la bascule réelle |
+| D-SURV-PC (porte de la phase commune, ex-Q-SURV-PC) | **Recommandation de Paul appliquée** : la PC est surveillée comme les tranches, `check-t2.sh pc` à T0+15 min, **T+1 h et T+4 h** (au lieu de T+1 h et T+24 h) ; T2 peut partir dès que ces contrôles de la PC sont conformes (go explicite toujours dû). **Statut : présentée à l'utilisateur le 11/12/2026, passée sans objection, pas confirmée expressément** ; elle redevient T+24 h sur simple demande de l'utilisateur. Raison : aucun utilisateur ; la PC ne change que l'image de `board` sous T1, avec `api:80` comme port d'abri |

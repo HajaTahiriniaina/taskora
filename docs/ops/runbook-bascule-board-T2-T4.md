@@ -5,8 +5,8 @@ Auteur : Manuel (DevOps), 10/12/2026. Statut : **runbook rédigé, rien n'est la
 - Cible : pile Docker locale `taskora` du Mac de l'utilisateur, checkout `/Users/macos/Sites/TrelloScoplan`, détaché sur **`8ec276d`** (PR #30, T4). Ce commit ne contient **pas** T5 (PR #36) : ce runbook ne déploie pas T5.
 - Suite de [plan-deploiement-2026-12-N2-api-T2.md](plan-deploiement-2026-12-N2-api-T2.md) (même format, mêmes conventions, mêmes interdits).
 - Références : [board-migration.md](../architecture/board-migration.md) §3, §5.2, §6, §7, §8, §9 ; [workorder T2](../specs/phase-3-board-workorder-t2.md) §1, §1.3 point 12, §9 ; [workorder T3](../specs/phase-3-board-workorder-t3.md) §1 ; [workorder T4](../specs/phase-3-board-workorder-t4.md) §1 et §10 ; [decisions.md](../specs/decisions.md) ; `docker-compose.yml` et `docker/mariadb/initdb.d/10-taskora-init.sh` **lus à `8ec276d`**.
-- **Aucun go de T2 n'est possible avec ce document en l'état.** La répétition de T2, rejouée le 11/12 avec une charge réaliste ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)), ne montre **aucun défaut de board-service** (6 commutations sous charge, 0 × 5xx servi par board, positions contiguës sur toutes les listes servies par board). Mais **aucun passage RB0–RB9 complet** n'a été obtenu : Symfony seul produit encore des 500 (1020) et un doublon de position à 8 op/s (RUN5 : RB7 non probant ; RUN6 : V1 = 1 en RB4, créé par Symfony après le retour). **P8 non franchie ; décision de l'utilisateur attendue (§9, U9-a-2).**
-- **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : pour T2, T3 et T4, `verify=check` à **T+1 h et T+4 h** après chaque bascule (au lieu de T+1 h, T+24 h, T+48 h) ; **plus d'annonce T-24 h** (aucun utilisateur) ; la tranche suivante peut partir dès que ces deux contrôles sont conformes. Le go explicite au moment de lancer chaque bascule reste dû. La phase commune (PC) n'est pas visée : sa porte « T+24 h vert avant T2 » est inchangée (voir §9, Q-SURV-PC).
+- **Aucun go de T2 n'est possible avec ce document en l'état.** La répétition de T2, rejouée le 11/12 avec une charge réaliste ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)), ne montre **aucun défaut de board-service** (6 commutations sous charge, 0 × 5xx servi par board, positions contiguës sur toutes les listes servies par board). Mais **aucun passage RB0–RB9 complet** n'a été obtenu : Symfony seul produit encore des 500 (1020) et un doublon de position à 8 op/s (RUN5 : RB7 non probant ; RUN6 : V1 = 1 en RB4, créé par Symfony après le retour). **P8 non franchie.** **Décision de l'utilisateur du 11/12/2026 (D-U9-a-2 = option 1, [decisions.md](../specs/decisions.md))** : RB2, RB4 et RB7 sont jugés sur ce que sert board-service seul (workorder T2 §9, « Critère D-U9-a-2 ») ; les 500 et doublons de position servis par Symfony sont consignés à part (R-SYM), sans arrêt. Répétition RB0–RB9 de T2 à rejouer en un seul passage, puis T3 et T4.
+- **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : pour T2, T3 et T4, `verify=check` à **T+1 h et T+4 h** après chaque bascule (au lieu de T+1 h, T+24 h, T+48 h) ; **plus d'annonce T-24 h** (aucun utilisateur) ; la tranche suivante peut partir dès que ces deux contrôles sont conformes. Le go explicite au moment de lancer chaque bascule reste dû. **Phase commune (D-SURV-PC, 11/12/2026)** : alignée sur T+1 h et T+4 h (recommandation de Paul, passée sans objection de l'utilisateur, non confirmée expressément ; redevient T+24 h sur sa demande).
 - Mesures reportées par Paul le 10/12/2026 depuis la [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) (index au §11). Les marqueurs `À CONFIRMER (répétition)` restants portent sur des points **non exercés** par cette répétition (arrêtée en RB2 de T2) : ils doivent être levés par la prochaine répétition, avant le go de T2.
 
 ## 0. Ce qu'il faut savoir avant de lire
@@ -170,7 +170,7 @@ docker compose --profile board run --rm --no-deps -T -v "$BASEDIR:/verify" board
 echo "verify=check exit=$?"
 grep -hE 'V[0-9]\.|verify\.regressed' "$OUT" | tail -13 | sed -E 's/^.*: //' | tr '\n' ' '; echo
 ```
-Échéances (à partir de T0, ou de la fin de PC pour `pc`) : contrôle immédiat à T0+15 min, puis **T+1 h et T+4 h** pour `t2`, `t3`, `t4` (D-T2T4-SURV) ; **T+1 h et T+24 h** pour `pc` (inchangé). Lancement à la main, ou tâche `launchd`/`cron` **seulement sur accord (G-S)**. Je n'en crée pas sans accord.
+Échéances (à partir de T0, ou de la fin de PC pour `pc`) : contrôle immédiat à T0+15 min, puis **T+1 h et T+4 h** pour `t2`, `t3`, `t4` (D-T2T4-SURV) et pour `pc` (D-SURV-PC, 11/12/2026). Lancement à la main, ou tâche `launchd`/`cron` **seulement sur accord (G-S)**. Je n'en crée pas sans accord.
 
 ### 2.7 Preuve de l'amont en exploitation (T2, T3, T4)
 Faute de marqueur (§0 point 3), on prouve l'amont par une réponse que **seul board-service** donne. Il faut un compte de recette et un **tableau de recette** dédié (G-R) ; le jeton est saisi par l'utilisateur ou lu par `read -rs`, jamais affiché ni écrit dans un fichier :
@@ -221,7 +221,7 @@ Attendu **exactement** : `IDENTITY_UPSTREAM=identity:8080`, `IDENTITY_WRITE_FREE
 | Outbox board `FAILED` | idem | ≥ 1 | idem |
 | Claims d'identity `PENDING` / `FAILED` | `identity.outbox_message`, destination `symfony-invitations` (claim par `web:8088`, servi par l'amont de T1) | > 120 s ; ≥ 1 | `web` joignable ? amont de T1 sain ? empreintes des secrets ? |
 | Interblocages abandonnés | `board.tx.retry.exhausted` (À CONFIRMER (répétition)) | ≥ 1 | analyse des verrous (B-ADR-4) |
-| `verify` | T0+1 min, T+1 h, T+4 h (D-T2T4-SURV ; PC : T+24 h inchangé) | code ≠ 0 ; V1 ou V2 > 0 sous charge | retour arrière proposé ; V1/V2 > 0 = arrêt et remontée à l'utilisateur |
+| `verify` | T0+1 min, T+1 h, T+4 h (D-T2T4-SURV ; PC : idem, D-SURV-PC) | code ≠ 0 ; V1 ou V2 > 0 sous charge | retour arrière proposé ; V1/V2 > 0 = arrêt et remontée à l'utilisateur |
 | Conteneurs | `check-t2.sh` | `restarts` ≠ 0, `StartedAt` ou `Id` inattendu, santé ≠ `healthy`, `database` ou `converter` redémarrés (démon) | arrêt, analyse avant toute étape suivante |
 | Disque | `df` | < 5 Gio | aucune construction ni dump |
 | Latence p95 | journal de `web` | suivi seulement (U5) | — |
@@ -235,9 +235,9 @@ Les journaux ne contiennent jamais de jeton, secret, mot de passe, contenu de co
 
 **Séparée de T2 (recommandation ferme).** PC et T2 ne se font **pas** dans la même fenêtre :
 - une seule chose à la fois : si T1 ou le claim se dégradent après PC, la cause est l'image (code T2–T4 chargé, JVM, mémoire), sans mélange avec le routage de T2 ;
-- T2 démarre ensuite avec un `board` déjà éprouvé 24 h sous T1 ; **aucune recréation de `board` pendant la surveillance de T2** (le retour arrière de T2 ne se complique pas d'un retour d'image) ;
+- T2 démarre ensuite avec un `board` déjà éprouvé sous T1 (contrôles de T+1 h et T+4 h conformes, D-SURV-PC) ; **aucune recréation de `board` pendant la surveillance de T2** (le retour arrière de T2 ne se complique pas d'un retour d'image) ;
 - la baseline de T2 est prise **après** PC ;
-- conséquence sur la surveillance : PC a sa propre surveillance (`check-t2.sh pc`, T0+15 min, T+1 h, **T+24 h**) ; la bascule de T2 n'a lieu qu'après le contrôle de T+24 h vert. (Annonce de T2 supprimée par D-T2T4-SURV.)
+- conséquence sur la surveillance : PC a sa propre surveillance (`check-t2.sh pc`, T0+15 min, **T+1 h, T+4 h**, D-SURV-PC) ; la bascule de T2 n'a lieu qu'après le contrôle de T+4 h conforme. (Annonce de T2 supprimée par D-T2T4-SURV.)
 Faite dans la même fenêtre que T2, PC ajouterait 2 commutations de T1, une recréation et un `verify` avant T0, et rendrait ambigu tout incident de la surveillance de T2.
 
 ### 3.1 Conditions d'entrée
@@ -324,8 +324,8 @@ Garder les sondes 5 min, puis `sonde_stop ; sonde_bilan pc` (nombres : sans rép
 
 ### 3.3 Critères de sortie de PC et surveillance
 - `show` identique à PC.1 ; 0 × 5xx, sans réponse ≤ seuil ; outbox `FAILED=0`, `PENDING=0` ; `verify=check` 0 ; `ERROR` = 0 sur `board`, `identity`, `api`.
-- `check-t2.sh pc <T0_UTC>` à T0+15 min, T+1 h, **T+24 h**. T0 = fin de (f).
-- Seuils d'alerte : §2.10. Aucune bascule de T2 avant le contrôle de T+24 h vert.
+- `check-t2.sh pc <T0_UTC>` à T0+15 min, **T+1 h et T+4 h** (D-SURV-PC, 11/12/2026 ; auparavant T+24 h). T0 = fin de (f).
+- Seuils d'alerte : §2.10. Aucune bascule de T2 avant le contrôle de T+4 h conforme.
 
 ## 4. T2 — listes, cartes, archives, corbeille douce, historique
 
@@ -339,15 +339,15 @@ Sorties : `card_assigned`, `card_moved`, `card_due` par l'outbox (`/internal/not
 | P5 | N1 déployé (recréation d'`api`, annoncée) | **Franchie par le déploiement du 09/12** (`api` recréée 14:08 UTC, image avec N1) ; **sous réserve** de la fin de surveillance (11/12 ~14:09 UTC) |
 | P6 | Lot N2 + m1 déployé | **Franchie par le déploiement du 09/12** (`web` recréé 13:33 UTC) ; même réserve |
 | P7 | Mesure n° 2 de `board-facts.sql` **après** T1 : V3, V4, V5, V7 = 0 ; F3–F5 sans hausse ; F0 et F10 identiques | **Non franchie** : la mesure du 07/12 précède la bascule de T1. **Décision de l'utilisateur (Q1)** ; **Manuel seulement**, accord **au moment de la lancer** (U11), agrégats seulement, commande en tête de `docs/architecture/board-facts.sql`, nombres recopiés dans board-migration.md §1.4 |
-| P8 | Répétition RB0–RB9 de T2 réussie (avec `ac469a7`), compte rendu `docs/reviews/<date>-board-t2-rollback-rehearsal.md`, critères du §10 tenus | **En cours** (répétition du 10/12) : non franchie tant que le compte rendu n'est pas validé par Paul |
+| P8 | Répétition RB0–RB9 de T2 réussie (avec `ac469a7`), compte rendu `docs/reviews/<date>-board-t2-rollback-rehearsal.md`, critères du §10 tenus | **Non franchie** au 11/12 (répétitions du 10/12 et du 11/12) ; critère de RB2, RB4, RB7 fixé par D-U9-a-2 (11/12) ; nouveau passage à valider par Paul |
 | P9 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; `web` d'exploitation construite depuis un commit contenant `ac469a7`, déployée avant la fenêtre | Image `web` du 09/12 : `git merge-base --is-ancestor ac469a7 8ec276d` **vrai (constaté le 10/12)** ; annonce sans objet |
-Portes propres à ce runbook : PC faite et son contrôle de **T+24 h vert** ; seuil de coupure figé (§2.4) ; pré-contrôle de stabilité vert ; aucun autre changement en cours.
+Portes propres à ce runbook : PC faite et ses contrôles de **T+1 h et T+4 h conformes** (D-SURV-PC) ; seuil de coupure figé (§2.4) ; pré-contrôle de stabilité vert ; aucun autre changement en cours.
 
 ### 4.2 Étapes
 
 **T2.1 Annonce : supprimée** (D-T2T4-SURV, aucun utilisateur ; G-T2-1 sans objet). Fenêtre au choix de l'utilisateur, au moment du go.
 
-**T2.2 Mesure `board-facts.sql` n° 2 (P7)** **[GO G-T2-2, au moment de la lancer]** : si l'utilisateur la retient (Q1). Recommandé **après** PC et son contrôle de T+24 h, avant T-10 min. Lecture seule, quelques secondes. Rien n'est lancé sans cet accord.
+**T2.2 Mesure `board-facts.sql` n° 2 (P7)** **[GO G-T2-2, au moment de la lancer]** : si l'utilisateur la retient (Q1). Recommandé **après** PC et son contrôle de T+4 h, avant T-10 min. Lecture seule, quelques secondes. Rien n'est lancé sans cet accord.
 
 **T2.3 T-30 min : dump** **[GO G-T2-3]** : `$D/taskora-avant-t2.sql` (procédure PC.2). Effet trafic : E/S seulement.
 
@@ -368,7 +368,7 @@ date -u +%Y-%m-%dT%H:%M:%SZ                                     # T0, à noter
 time docker compose exec -T web taskora-upstream set BOARD_T2_UPSTREAM=board:8080
 amonts
 ```
-- Effet sur le trafic : un rechargement nginx, sans recréer ni redémarrer `web`. Les requêtes déjà parties vers Symfony se terminent pendant que board-service écrit déjà (positions : risque V1/V2, d'où le `verify` à T0+1 min). **seuil du §2.4 (figé)** : 0 × 5xx et sans réponse ≤ seuil par route. Mesure en répétition (RB2, sous charge) : `set` 0,37 s, 0 × 5xx et 0 sonde sans réponse sur les sondes ; **mais `verify=check` V1 = 2** (voir §0 et le compte rendu §4 : 500 de Symfony par interblocage avant la commutation, sous une charge de ≈ 450 opérations/s). **Rejouée le 11/12 à 8 op/s ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md))** : RB2 tenu 3 fois (`set` 0,48 à 0,52 s, 0 × 5xx, 0 sonde sans réponse, V1 = V2 = 0, positions contiguës) ; RB4 et RB7 rendus non concluants par Symfony seul (§9, U9-a-2).
+- Effet sur le trafic : un rechargement nginx, sans recréer ni redémarrer `web`. Les requêtes déjà parties vers Symfony se terminent pendant que board-service écrit déjà (positions : risque V1/V2, d'où le `verify` à T0+1 min). **seuil du §2.4 (figé)** : 0 × 5xx et sans réponse ≤ seuil par route. Mesure en répétition (RB2, sous charge) : `set` 0,37 s, 0 × 5xx et 0 sonde sans réponse sur les sondes ; **mais `verify=check` V1 = 2** (voir §0 et le compte rendu §4 : 500 de Symfony par interblocage avant la commutation, sous une charge de ≈ 450 opérations/s). **Rejouée le 11/12 à 8 op/s ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md))** : RB2 tenu 3 fois (`set` 0,48 à 0,52 s, 0 × 5xx, 0 sonde sans réponse, V1 = V2 = 0, positions contiguës) ; RB4 et RB7 rendus non concluants par Symfony seul. **Critère depuis le 11/12 (D-U9-a-2 = option 1)** : RB2, RB4 et RB7 jugés sur ce que sert board seul ; R-SYM consigné à part. En exploitation, le critère de T2.7 point 5 (V1 et V2 = 0) est **inchangé** : D-U9-a-2 ne vaut que pour la répétition.
 - Attendu : `show` = T1 `board:8080`, T2 `board:8080`, T3 à T5 `api:80`, identité inchangée.
 
 **T2.7 Contrôles à chaud (T0 → T0+15 min)**
@@ -584,7 +584,7 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 
 | # | Question | Ma recommandation |
 |---|---|---|
-| Q1 (U11, D3) | **Refaire `board-facts.sql` (mesure n° 2)** après T1 (porte P7), ou accepter la mesure du 07/12 ? | La refaire (Manuel, lecture seule, ≈ 0,7 s), **après** PC et son contrôle de T+24 h, avant T-10 min de T2 ; accord au moment de la lancer |
+| Q1 (U11, D3) | **Refaire `board-facts.sql` (mesure n° 2)** après T1 (porte P7), ou accepter la mesure du 07/12 ? | La refaire (Manuel, lecture seule, ≈ 0,7 s), **après** PC et son contrôle de T+4 h, avant T-10 min de T2 ; accord au moment de la lancer |
 | Q4 / D1 | **Mots de passe des bases (root, `taskora`, `identity`) et `APP_SECRET` aux valeurs par défaut du dépôt** : avant ou après la série ? D1 recrée `api`, `identity` et `board` et, si `BOARD_DB_PASSWORD` change, passe par un rejeu de `db-init` (`ALTER USER`) | **Ne pas mélanger.** Soit D1 **avant PC** (opération annoncée à part, coupure mesurée, puis surveillance courte), soit **après T4 et son contrôle de T+4 h conforme**. Jamais pendant une surveillance de tranche (jusqu'au contrôle de T+4 h, D-T2T4-SURV). Si D1 vient après T4, **rejouer `db-init` avec `-e BOARD_GRANT_COMMENT_FILES=on`** |
 | Q6 (D4) | **Annonce** à T-24 h pour PC, T2, T3, T4, ou dispense pour la pile locale ? | **Tranchée le 10/12/2026 pour T2 à T4 : pas d'annonce** (D-T2T4-SURV, aucun utilisateur). PC : G-PC2 reste ouvert (la même raison plaide pour la dispense) |
 | Q7 (D5) | La pile locale reste-t-elle la cible de T2 à T4, vu 2 redémarrages en 3 jours (08/12, 10/12) sans cause ? | Chercher la cause **avant T2** ; à défaut, désigner un autre environnement, ou adopter le critère « 24 h sans redémarrage avant chaque go » (§2.2) |
@@ -593,9 +593,9 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | A si la répétition mesure 0 × 5xx, sinon B |
 | N-SEUIL | **Seuil de coupure** à figer (Paul) | Cible 0 × 5xx et ≤ 5 sondes sans réponse par route ; mesure sur 5 commutations à consigner |
 | N-D-T3 | **D-T3-1 à D-T3-5** (workorder T3 §10) : `decisions.md` ne les consigne ni comme tranchées ni comme ouvertes | À faire confirmer **avant T3** (défauts : b, b, a, b, a) |
-| N-PC | PC **séparée** de T2 (≥ 24 h) | Oui (§3) |
-| **U9-a-2** | **Critère de la répétition de T2** : à 8 op/s, Symfony seul produit des 500 (1020) et un doublon de position ; les critères de RB4 et RB7 mesurent donc aussi ce défaut connu, que T2 ne corrige pas. Options ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md) §6) : 1. juger sur les listes servies par board et consigner Symfony à part ; 2. réduire la charge côté Symfony ; 3. gel court des écritures (développement) ; 4. accepter la preuve cumulée | **Paul : 1**, puis rejouer RB0–RB9 de T2 en un passage, puis T3 et T4 |
-| Q-SURV-PC | D-T2T4-SURV vise T2, T3, T4. **La porte de PC (contrôle de T+24 h vert avant T2) doit-elle aussi passer à T+1 h et T+4 h ?** | Paul : l'aligner (même raison : aucun utilisateur ; PC ne change que l'image de `board` sous T1), à confirmer par l'utilisateur. En attendant, T+24 h s'applique |
+| N-PC | PC **séparée** de T2 (au moins jusqu'au contrôle de T+4 h de la PC, D-SURV-PC) | Oui (§3) |
+| **U9-a-2** | **Critère de la répétition de T2** : à 8 op/s, Symfony seul produit des 500 (1020) et un doublon de position ; les critères de RB4 et RB7 mesurent donc aussi ce défaut connu, que T2 ne corrige pas. Options ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md) §6) : 1. juger sur les listes servies par board et consigner Symfony à part ; 2. réduire la charge côté Symfony ; 3. gel court des écritures (développement) ; 4. accepter la preuve cumulée | **Tranchée le 11/12/2026 : option 1 (D-U9-a-2, [decisions.md](../specs/decisions.md))** ; RB0–RB9 de T2 rejoué en un passage, puis T3 et T4 |
+| Q-SURV-PC | D-T2T4-SURV vise T2, T3, T4. **La porte de PC (contrôle de T+24 h vert avant T2) doit-elle aussi passer à T+1 h et T+4 h ?** | **Appliquée le 11/12/2026 (D-SURV-PC)** : T+1 h et T+4 h. Recommandation de Paul passée sans objection, **non confirmée expressément** : l'utilisateur peut la refuser, T+24 h revient alors |
 | T5 | **Hors périmètre** : PR #36, `TRASH_PURGE_OWNER`, nouvelle image `web`, `api` et `board`. Aucune recréation de ce runbook ne doit l'embarquer : le checkout reste sur `8ec276d` | Procédure à part, après T4 et sa surveillance (T+4 h conforme, D-T2T4-SURV) |
 
 ## 10. Risques et incertitudes

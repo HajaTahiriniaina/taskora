@@ -312,20 +312,30 @@ Procédure : board-migration.md §7, adaptée à T2 par BackAli. Données synth�
    - *Marge* : 8 op/s = **≈ 2 000 fois** le trafic moyen réel, **≈ 13 fois** la pointe supposée ; 4 op/s par liste ≈ 20 fois une personne qui réordonne sa liste en continu (une écriture toutes les 5 s).
    - *Limite connue* : avec une durée de requête de l'ordre de 50 ms (à mesurer : p50 de la phase Symfony), la probabilité qu'une écriture Symfony soit en vol à l'instant de la commutation est d'environ 20 % par liste ; une charge assez dense pour la rendre certaine ferait de nouveau s'interbloquer Symfony seul. Le chevauchement est donc mesuré (bilan ci-dessus) à chacune des trois commutations RB2, RB4, RB7 ; s'il n'est observé à aucune, le compte rendu le dit, sans invalider la répétition.
    - *Constat pour la décision U9-a* : Symfony seul, sans verrou, produit des doublons de positions sous forte concurrence (RB4 du 10/12 : 415 × 500 et 82 cartes en surnombre sur deux listes) ; c'est un risque connu, antérieur et extérieur à T2, qui demeure tant que Symfony écrit des positions (avant la bascule, après un retour arrière, et pour ses requêtes encore en vol pendant la commutation : probabilité estimée inférieure à 1 sur 100 000 par commutation au trafic réel).
+
+   **Critère D-U9-a-2 (décision de l'utilisateur du 11/12/2026, [decisions.md](decisions.md)) : il remplace les critères (1) à (3) ci-dessus pour RB2, RB4 et RB7 ; charge, listes et durées inchangées.** On juge **ce qui est servi par board-service** ; ce que Symfony sert seul est consigné à part (R-SYM), sans arrêt.
+   - *Segments* : chaque phase a un **segment Symfony** et un **segment board**, séparés par la commande `taskora-upstream set` (RB2 et RB7 : Symfony puis board ; RB4 : board puis Symfony). Chaque opération est rattachée à son amont par le marqueur de routage de sa réponse (`BOARD_ROUTING_MARKER=on` dans la répétition).
+   - *Contrôle positionnel en trois points, par liste de la phase* (même règle qu'au critère (3)) : **P0** avant la charge (0 écart exigé, sinon la phase ne démarre pas) ; **P1** juste avant la commande `set`, écrivains en marche (instantané en une requête SQL de lecture des deux listes) ; **P2** à la fin de la phase, écrivains arrêtés.
+   - *Critère B1 (5xx)* : **0 × 5xx servi par board-service.** Un 5xx dont la réponse porte le marqueur de Symfony est consigné R-SYM (nombre, horodatage, code d'erreur SQL lu dans le journal d'`api`), sans arrêt. Un 5xx **sans marqueur** (nginx, coupure) est traité comme imputable à la commutation : **arrêt**.
+   - *Critère B2 (positions)* : RB2 et RB7 : à P2, chaque liste a **au plus les écarts qu'elle avait à P1** (board n'en ajoute aucun ; les écarts de P1 sont R-SYM) ; RB4 : à P1 (fin du segment board), **0 écart** ; à P2, les écarts nés après P1 sont R-SYM. Tout écart non attribuable à un segment Symfony : **arrêt**.
+   - *Critère B3 (`verify=check`)* : V1 et V2 ne peuvent augmenter, par rapport à la baseline, **que** du fait de listes consignées R-SYM au critère B2 (liste par liste, par l'identifiant ; jamais une liste de RB3 ou du jeu de référence) ; V3, V4, V5, V7 = 0 ; V8 sans hausse. Une hausse non expliquée : **arrêt**. Les mêmes listes R-SYM sont reportées et tolérées dans les `verify` suivants (RB6, RB7), sans hausse supplémentaire.
+   - *Inchangés* : coupure au seuil figé (§1.3 point 12) ; critère (4) (0 ligne `Transaction abandonnée`) ; critère (5) (4xx comptés et justifiés) ; outbox de board sans `FAILED`.
+   - *Compte rendu* : pour chaque phase, les nombres du segment board et ceux du segment Symfony **séparés** ; une ligne R-SYM par 500 ou écart de Symfony. Aucun passage ne peut être déclaré réussi en masquant un défaut de Symfony : il est documenté, pas compté contre T2.
+   - *Hors critère D-U9-a-2* : un échec e2e, un `verify` en erreur technique, une sonde sans réponse au-delà du seuil ou un défaut d'environnement **arrêtent** le passage comme avant (analyse, sans relance automatique ; seule exception : un refus du garde de configuration e2e peut être relancé une fois, décision du 11/12).
 4. **RB3** : e2e `@board` T1 + T2 via board-service, avec écritures (dont SC-BOARD-023 en C2).
 5. **RB4** : retour arrière de T2 seule, même charge d'écriture (précision du 10/12/2026 sous RB2 : mêmes paramètres et critères, listes neuves L4a et L4b créées par board-service ; 20 s sur board avant la commutation, 20 s sur Symfony après). Attendus :
    - commutation au seuil ;
    - outbox de board : `PENDING = 0`, `FAILED = 0` ;
-   - V1 et V2 = 0.
+   - V1 et V2 = 0, lus selon le critère D-U9-a-2 (B3) : seules des listes consignées R-SYM peuvent les faire monter.
 6. **RB5** : via Symfony, lecture et écriture des données de RB3. Attendus :
    - carte créée dans une liste remplie par board-service : numéro suivant, positions contiguës (SC-CARD-032) ;
    - échéance réaffichée avec le décalage de Symfony (E31 : constat consigné, rien de pire qu'avant).
-7. **RB6** : `verify=check`. **V3, V4, V5, V7 = 0** ; aucun écart nouveau.
-8. **RB7** : re-bascule (comme RB2, avec la charge d'écriture : précision du 10/12/2026 sous RB2, listes neuves L7a et L7b), e2e `@board`, lecture des écritures de RB5.
+7. **RB6** : `verify=check`. **V3, V4, V5, V7 = 0** ; aucun écart nouveau hors listes consignées R-SYM (critère D-U9-a-2).
+8. **RB7** : re-bascule (comme RB2, avec la charge d'écriture : précision du 10/12/2026 sous RB2, listes neuves L7a et L7b, critère D-U9-a-2), e2e `@board`, lecture des écritures de RB5.
 9. **RB8** : journaux de `board`, `api`, `web` et identity : 0 jeton, secret, e-mail en `INFO` (N1 déployé dans l'image `api` de la stack) ; 0 × 5xx (L5) ; `board_tx_retry_exhausted_total` = 0.
 10. **RB9** : nettoyage, aucune ressource `taskora-rehearsal` restante.
 
-Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par BackAli, puis remontée à l'utilisateur. Revenir sur U9-a pour T2 (gel court des écritures pendant la commutation) est une décision de l'utilisateur.
+Si V1 ou V2 > 0 après une commutation sous charge, **hors listes consignées R-SYM selon le critère D-U9-a-2** : **arrêt**, analyse par BackAli, puis remontée à l'utilisateur. Revenir sur U9-a pour T2 (gel court des écritures pendant la commutation) est une décision de l'utilisateur.
 
 ## 10. Recette BackAli et critères de sortie de T2 (spec §11.1)
 
@@ -333,6 +343,7 @@ Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par Bac
 **État au 07/12/2026 (Paul)** — point 9 : P4 à P7 **non franchies** (voir l'état des portes au §1). Aucun autre point ne change.
 **État au 10/12/2026 (Paul)** — point 6 : mesure de coupure N2 faite et seuil figé (§1.3 point 12) ; procédure de recréation de `board` avec T1 dessus répétée (10,9 s, 0 × 5xx) ; **répétition RB0–RB9 de T2 en échec en RB2** (`verify=check` V1 = 2 après la bascule sous charge ; 70 × 500 `DeadlockException` de Symfony avant la commutation, 0 ERROR côté board ; [compte rendu](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) §4). Arrêt conforme au §9 : analyse par BackAli, puis décision de l'utilisateur (U9-a, ou nouvelle RB2 avec une charge réaliste). **P8 non franchie.** P5 et P6 : déployés le 09/12, franchies à la fin de la surveillance (11/12 ~14:09 UTC) si elle reste verte. P7 : décision de l'utilisateur.
 **État au 11/12/2026 (Paul)** — point 6 : analyse de RB2 : **charge, pas défaut** (board verrouille `board_list`, Symfony non). Répétition rejouée à 8 op/s ([compte rendu](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)) : aucun défaut de board-service sur 6 commutations, mais aucun passage RB0–RB9 complet (Symfony seul : 500 en 1020 et V1 = 1 en RB4 de RUN6). **P8 non franchie** ; décision U9-a-2 de l'utilisateur attendue (recommandation : juger sur les listes servies par board).
+**Décision du 11/12/2026 (D-U9-a-2 = option 1, [decisions.md](decisions.md))** : critère de RB2, RB4 et RB7 sur ce que sert board-service seul (§9, « Critère D-U9-a-2 ») ; R-SYM consigné à part, sans arrêt. Répétition RB0–RB9 à rejouer en un seul passage, puis T3 et T4.
 1. Scénarios **critiques** de T2 `validé` dans la matrice :
    - existants rejoués : SC-LIST-001, 003, 005, 006, 008 ; SC-CARD-001, 002, 003, 004, 006, 007, 009, 013, 023, 024, 030 ; SC-ARCHIVE-001, 003, 005 ; SC-TRASH-001, 002, 003, 009 ; SC-ACTIVITY-001, 003, 007 ;
    - nouveaux : SC-CARD-032, 033, 038, 040, 041, 042 ;
@@ -350,7 +361,7 @@ Si V1 ou V2 > 0 après une commutation sous charge : **arrêt**, analyse par Bac
 Bascule réelle de T2 (board-migration.md §6.1) :
 - seulement après accord explicite de l'utilisateur, hors heures de pointe, annoncée ;
 - sondes de coupure en exploitation, comme pour T1 (U16), au seuil du §1.3 (point 12) ;
-- `verify` à T+1 h, T+24 h et T+48 h.
+- `verify` à T+1 h et T+4 h (D-T2T4-SURV du 10/12/2026, au lieu de T+1 h, T+24 h et T+48 h).
 
 ## 11. Ordre d'exécution
 1. BackAli, étape 0 (§2). En parallèle, sans effet sur l'exploitation : m2 et N1 (circuits BackAli déjà en cours).
