@@ -5,7 +5,8 @@ Auteur : Manuel (DevOps), 10/12/2026. Statut : **runbook rédigé, rien n'est la
 - Cible : pile Docker locale `taskora` du Mac de l'utilisateur, checkout `/Users/macos/Sites/TrelloScoplan`, détaché sur **`8ec276d`** (PR #30, T4). Ce commit ne contient **pas** T5 (PR #36) : ce runbook ne déploie pas T5.
 - Suite de [plan-deploiement-2026-12-N2-api-T2.md](plan-deploiement-2026-12-N2-api-T2.md) (même format, mêmes conventions, mêmes interdits).
 - Références : [board-migration.md](../architecture/board-migration.md) §3, §5.2, §6, §7, §8, §9 ; [workorder T2](../specs/phase-3-board-workorder-t2.md) §1, §1.3 point 12, §9 ; [workorder T3](../specs/phase-3-board-workorder-t3.md) §1 ; [workorder T4](../specs/phase-3-board-workorder-t4.md) §1 et §10 ; [decisions.md](../specs/decisions.md) ; `docker-compose.yml` et `docker/mariadb/initdb.d/10-taskora-init.sh` **lus à `8ec276d`**.
-- **Aucun go de T2 n'est possible avec ce document en l'état.** La répétition de T2, rejouée le 11/12 avec une charge réaliste ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)), ne montre **aucun défaut de board-service** (6 commutations sous charge, 0 × 5xx servi par board, positions contiguës sur toutes les listes servies par board). Mais **aucun passage RB0–RB9 complet** n'a été obtenu : Symfony seul produit encore des 500 (1020) et un doublon de position à 8 op/s (RUN5 : RB7 non probant ; RUN6 : V1 = 1 en RB4, créé par Symfony après le retour). **P8 non franchie.** **Décision de l'utilisateur du 11/12/2026 (D-U9-a-2 = option 1, [decisions.md](../specs/decisions.md))** : RB2, RB4 et RB7 sont jugés sur ce que sert board-service seul (workorder T2 §9, « Critère D-U9-a-2 ») ; les 500 et doublons de position servis par Symfony sont consignés à part (R-SYM), sans arrêt. Répétition RB0–RB9 de T2 à rejouer en un seul passage, puis T3 et T4.
+- **État au 11/12/2026, après la [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)** : RB0–RB9 de T2 réussi en un seul passage sous D-U9-a-2 (**P8 franchie**, 0 × 5xx, aucun défaut de board) ; T3 réussie (**P4-T3 franchie**) ; T4 : RB0–RB9 tenus, mais le rejeu de l'init (variante A) fait servir 3 × 500 par board (T1, T2) : **P4-T4 non déclarée franchie**, variante B recommandée (N-SQL). Avant le go de T2 restent : PC et ses contrôles (D-SURV-PC), P7, Q7, go de l'utilisateur.
+- *Historique* : **Aucun go de T2 n'était possible avec ce document au 11/12 matin.** La répétition de T2, rejouée le 11/12 avec une charge réaliste ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)), ne montre **aucun défaut de board-service** (6 commutations sous charge, 0 × 5xx servi par board, positions contiguës sur toutes les listes servies par board). Mais **aucun passage RB0–RB9 complet** n'a été obtenu : Symfony seul produit encore des 500 (1020) et un doublon de position à 8 op/s (RUN5 : RB7 non probant ; RUN6 : V1 = 1 en RB4, créé par Symfony après le retour). **P8 non franchie.** **Décision de l'utilisateur du 11/12/2026 (D-U9-a-2 = option 1, [decisions.md](../specs/decisions.md))** : RB2, RB4 et RB7 sont jugés sur ce que sert board-service seul (workorder T2 §9, « Critère D-U9-a-2 ») ; les 500 et doublons de position servis par Symfony sont consignés à part (R-SYM), sans arrêt. Répétition RB0–RB9 de T2 à rejouer en un seul passage, puis T3 et T4.
 - **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : pour T2, T3 et T4, `verify=check` à **T+1 h et T+4 h** après chaque bascule (au lieu de T+1 h, T+24 h, T+48 h) ; **plus d'annonce T-24 h** (aucun utilisateur) ; la tranche suivante peut partir dès que ces deux contrôles sont conformes. Le go explicite au moment de lancer chaque bascule reste dû. **Phase commune (D-SURV-PC, 11/12/2026)** : alignée sur T+1 h et T+4 h (recommandation de Paul, passée sans objection de l'utilisateur, non confirmée expressément ; redevient T+24 h sur sa demande).
 - Mesures reportées par Paul le 10/12/2026 depuis la [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) (index au §11). Les marqueurs `À CONFIRMER (répétition)` restants portent sur des points **non exercés** par cette répétition (arrêtée en RB2 de T2) : ils doivent être levés par la prochaine répétition, avant le go de T2.
 
@@ -185,9 +186,9 @@ Preuves candidates (À CONFIRMER (répétition) : **mesurer le couple code/corps
 |---|---|---|---|
 | T1 | `claim` (§2.3) | journal `upstream=<ip>:8080/404` | `…:80/404` |
 | T2 | `GET /api/cards/{id}` d'une carte de recette avec échéance `2026-12-01T16:00:00.000Z` | `dueDate` en `…+00:00` (E31) | décalage de Paris |
-| T2 | `GET /api/cards/abc` | 404 `{"error":"Ressource introuvable."}` (E12) | À CONFIRMER (répétition) |
-| T3 | `POST /api/boards/{recette}/labels` avec `{"name":"x","color":"<21 caractères>"}` | 400 `Couleur invalide.` (E22) | 500 (workorder T3 §1.3), aucune écriture |
-| T4 | `DELETE /api/comments/abc` | 404 `{"error":"Ressource introuvable."}` (E12) | À CONFIRMER (répétition) |
+| T2 | `GET /api/cards/abc` | 404 `{"error":"Ressource introuvable."}` (E12) | À CONFIRMER (non mesuré le 11/12 ; Symfony attendu sur le modèle de T4 : 404 avec un message de paramètre de route) |
+| T3 | `POST /api/boards/{recette}/labels` avec `{"name":"x","color":"<21 caractères>"}` | 400 `{"error":"Couleur invalide."}` (E22), **mesuré le 11/12** | 500 `{"error":"Erreur interne du serveur."}`, aucune écriture, **mesuré le 11/12** |
+| T4 | `DELETE /api/comments/abc` | 404 `{"error":"Ressource introuvable."}` (E12), **mesuré le 11/12** | 404 `{"error":"The value for the \"id\" route parameter is invalid."}`, **mesuré le 11/12** |
 
 N'utiliser **aucune** preuve qui écrirait si l'amont était le mauvais (par exemple `content` non chaîne sur un commentaire : Symfony le convertirait et créerait un commentaire). En plus : le journal `board` (`docker compose logs --since <T0> board`) et les métriques du port 8091 doivent montrer du trafic de la tranche ; méthode exacte À CONFIRMER (répétition).
 
@@ -339,7 +340,7 @@ Sorties : `card_assigned`, `card_moved`, `card_due` par l'outbox (`/internal/not
 | P5 | N1 déployé (recréation d'`api`, annoncée) | **Franchie par le déploiement du 09/12** (`api` recréée 14:08 UTC, image avec N1) ; **sous réserve** de la fin de surveillance (11/12 ~14:09 UTC) |
 | P6 | Lot N2 + m1 déployé | **Franchie par le déploiement du 09/12** (`web` recréé 13:33 UTC) ; même réserve |
 | P7 | Mesure n° 2 de `board-facts.sql` **après** T1 : V3, V4, V5, V7 = 0 ; F3–F5 sans hausse ; F0 et F10 identiques | **Non franchie** : la mesure du 07/12 précède la bascule de T1. **Décision de l'utilisateur (Q1)** ; **Manuel seulement**, accord **au moment de la lancer** (U11), agrégats seulement, commande en tête de `docs/architecture/board-facts.sql`, nombres recopiés dans board-migration.md §1.4 |
-| P8 | Répétition RB0–RB9 de T2 réussie (avec `ac469a7`), compte rendu `docs/reviews/<date>-board-t2-rollback-rehearsal.md`, critères du §10 tenus | **Non franchie** au 11/12 (répétitions du 10/12 et du 11/12) ; critère de RB2, RB4, RB7 fixé par D-U9-a-2 (11/12) ; nouveau passage à valider par Paul |
+| P8 | Répétition RB0–RB9 de T2 réussie (avec `ac469a7`), compte rendu `docs/reviews/<date>-board-t2-rollback-rehearsal.md`, critères du §10 tenus | **Franchie le 11/12/2026** (Paul) : passage complet sous D-U9-a-2, [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) |
 | P9 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; `web` d'exploitation construite depuis un commit contenant `ac469a7`, déployée avant la fenêtre | Image `web` du 09/12 : `git merge-base --is-ancestor ac469a7 8ec276d` **vrai (constaté le 10/12)** ; annonce sans objet |
 Portes propres à ce runbook : PC faite et ses contrôles de **T+1 h et T+4 h conformes** (D-SURV-PC) ; seuil de coupure figé (§2.4) ; pré-contrôle de stabilité vert ; aucun autre changement en cours.
 
@@ -402,7 +403,7 @@ Routes (`BOARD_T3_UPSTREAM`) : `^/api/boards/[^/]+/(labels|custom-fields)$`, `^/
 | Porte | Condition | État connu |
 |---|---|---|
 | P3-T3 | **T2 basculée et 48 h de surveillance stables** ; lot N2 + m1 déployé. **Lue avec D-T2T4-SURV : T2 basculée, contrôles de T+1 h et T+4 h conformes** | À franchir : T+4 h de T2 conforme |
-| P4-T3 | Répétition RB0–RB9 de T3 réussie (workorder T3 §8), critères du §9 tenus | État non établi dans mes sources : **À CONFIRMER PAR PAUL** (compte rendu `docs/reviews/<date>-board-t3-rollback-rehearsal.md`) |
+| P4-T3 | Répétition RB0–RB9 de T3 réussie (workorder T3 §8), critères du §9 tenus | **Franchie le 11/12/2026** (Paul), [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §3 |
 | P5-T3 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; `taskora-upstream set BOARD_T3_UPSTREAM=board:8080` ; accord au moment de la lancer | **[GO G-T3-3]** |
 Gardes de procédure (nginx ne les impose pas) : `show` doit montrer `BOARD_T2_UPSTREAM=board:8080` ; seuil figé ; stabilité (§2.2) ; `.env` aligné pour T2 (§2.8).
 
@@ -418,7 +419,7 @@ amonts | grep -c '^BOARD_T2_UPSTREAM=board:8080$'                # garde : 1
 time docker compose exec -T web taskora-upstream set BOARD_T3_UPSTREAM=board:8080
 amonts
 ```
-Effet trafic : un rechargement ; **seuil du §2.4 (figé)** ; mesure : `À MESURER (prochaine répétition)`
+Effet trafic : un rechargement ; **seuil du §2.4 (figé)** ; mesure ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)) : `set` 0,46 s et 0,35 s, retour 0,36 s ; 5 routes, 0 × 5xx, 0 sonde sans réponse.
 **T3.6 Contrôles à chaud**
 1. `ids | diff` : aucune différence ; `claim` : `upstream=…:8080/404`.
 2. Preuve d'amont (§2.7) : `POST …/labels` avec `color` de 21 caractères sur le tableau de recette → 400 `Couleur invalide.` (et non 500).
@@ -446,7 +447,7 @@ Routes (`BOARD_T4_UPSTREAM`) : `^/api/cards/[^/]+/comments$` (POST) et `^/api/co
 | Porte | Condition | État connu |
 |---|---|---|
 | P3-T4 | **T2 basculée et 48 h stables** ; image `api` avec `/internal/storage/inspect` déployée **avant** toute bascule de T4 | Image `api` : déployée le 09/12 (**P3-T4 pour cette moitié : franchie**, à recontrôler au §6.2). T2 stable : à franchir (**D-T2T4-SURV : T+1 h et T+4 h conformes**). T3 : par ordre de ce runbook, contrôles T+1 h et T+4 h de T3 conformes aussi |
-| P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **À CONFIRMER PAR PAUL** |
+| P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **Non déclarée franchie** (Paul, 11/12) : RB0–RB9 tenus, mais rejeu variante A non conforme ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1, §6) ; variante B à décider (G-T4-SQL) et à exercer |
 | P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **`BOARD_GRANT_COMMENT_FILES=on` appliqué (init SQL rejoué) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
 Gardes de procédure : `show` doit montrer T1 et T2 sur `board:8080` (T3 aussi, par l'ordre retenu) ; seuil figé ; stabilité (§2.2).
 
@@ -470,7 +471,7 @@ Un **500** signale un stockage S3 inaccessible ou un droit IAM insuffisant (sans
 **Ce que le script fait réellement (à lire avant le go).**
 - Pour **`identity`** : `CREATE DATABASE IF NOT EXISTS`, `ALTER USER … IDENTIFIED BY` (même mot de passe), **`REVOKE ALL PRIVILEGES, GRANT OPTION`**, puis `GRANT` de ses droits (`identity.*`, `taskora.user`), base `taskora_test`.
 - Pour **`board`** (seulement si `BOARD_DB_PASSWORD` est non vide) : idem, puis les `GRANT` de board-migration.md §3 sur `taskora`, et **seulement avec `on`** : `GRANT INSERT ON taskora.attachment`.
-- Le tout dans **une seule session `mariadb`**, sans transaction : micro-fenêtre sans droits pour `identity` et `board` (§0 point 4). Durée de la fenêtre et effet sur les sondes : `À MESURER (prochaine répétition)`
+- Le tout dans **une seule session `mariadb`**, sans transaction : micro-fenêtre sans droits pour `identity` et `board` (§0 point 4). Durée de la fenêtre et effet sur les sondes (mesurés, [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)) : rejeu 0,90 s ; **1 × 500 servi par board sur T1 et 1 sur T2** aux sondes 10/s (1 sur 4 591 en sonde dense de T1), 0 sur `/api/me` ; 3 lignes `ERROR` « SELECT command denied » dans board. **La variante A ne tient pas le seuil**
 - Si `BOARD_DB_PASSWORD` est vide dans l'environnement, le script écrit « schéma et compte board ni créés ni modifiés » et **n'accorde rien** : un rejeu « OK » sans droit.
 
 **Commande exacte** (exercée en [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) §5, avec `-p taskora-rehearsal --env-file <fichier éphémère> --profile identity --profile board`) :
@@ -484,7 +485,7 @@ Sortie attendue (dernière ligne, **à lire**) : `taskora-init: OK (schéma boar
 ```
 dbq 'GRANT INSERT ON taskora.attachment TO "board"@"%"; FLUSH PRIVILEGES'
 ```
-Ce n'est **pas** « le rejeu de l'init SQL » de P5-T4 : écart de procédure à faire accepter par l'utilisateur (G-T4-SQL). Recommandation : retenir le **rejeu (variante A)**, seul exercé en répétition (RB2/RB7), **si** la répétition mesure 0 × 5xx sur `identity` et sur T1 pendant le rejeu ; sinon variante B.
+Ce n'est **pas** « le rejeu de l'init SQL » de P5-T4 : écart de procédure à faire accepter par l'utilisateur (G-T4-SQL). Recommandation : la répétition a mesuré des 5xx sur T1 et T2 pendant le rejeu ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1) : **retenir la variante B**, sur décision de l'utilisateur (G-T4-SQL), après l'avoir exercée une fois sur une pile de répétition, sondes T1, T2 et `/api/me` actives.
 
 **Étapes** (le rejeu **n'est pas fait le jour de T0** : veille ou matinée, avec son propre go et ses propres sondes)
 1. **[GO G-T4-5]** Pré-contrôle (§2.2) ; relevé des droits **avant** (noms de droits seulement) :
@@ -517,7 +518,7 @@ amonts | grep -cE '^BOARD_T(1|2)_UPSTREAM=board:8080$'          # garde : 2
 time docker compose exec -T web taskora-upstream set BOARD_T4_UPSTREAM=board:8080
 amonts
 ```
-**seuil du §2.4 (figé)** ; mesure : `À MESURER (prochaine répétition)`
+**seuil du §2.4 (figé)** ; mesure ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)) : `set` 0,38 s et 0,38 s, retour 0,54 s ; 6 routes, 0 × 5xx, 0 sonde sans réponse.
 **T4.6 Contrôles à chaud**
 1. `ids | diff` : aucune différence ; `claim` : `upstream=…:8080/404`.
 2. Preuve d'amont (§2.7) : `DELETE /api/comments/abc` → 404 `Ressource introuvable.`.
@@ -590,7 +591,7 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | Q7 (D5) | La pile locale reste-t-elle la cible de T2 à T4, vu 2 redémarrages en 3 jours (08/12, 10/12) sans cause ? | Chercher la cause **avant T2** ; à défaut, désigner un autre environnement, ou adopter le critère « 24 h sans redémarrage avant chaque go » (§2.2) |
 | Q11 | **D-T4-1 à D-T4-6 et D-F-T4-1** (valeurs par défaut a) à confirmer **avant T4** | Confirmer les défauts a (réversibles) |
 | N-ENV | **Alignement de `.env`** après chaque commutation (T2, T3, T4), et `BOARD_GRANT_COMMENT_FILES` | Aligner (l'utilisateur, ou Manuel avec accord, sans afficher) ; sans cela, un volume `web_upstreams` perdu repartirait sur Symfony |
-| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | A si la répétition mesure 0 × 5xx, sinon B |
+| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | **B** : la variante A a fait servir 3 × 500 par board (T1, T2) en répétition le 11/12 ; B à exercer une fois avant le go de T4 |
 | N-SEUIL | **Seuil de coupure** à figer (Paul) | Cible 0 × 5xx et ≤ 5 sondes sans réponse par route ; mesure sur 5 commutations à consigner |
 | N-D-T3 | **D-T3-1 à D-T3-5** (workorder T3 §10) : `decisions.md` ne les consigne ni comme tranchées ni comme ouvertes | À faire confirmer **avant T3** (défauts : b, b, a, b, a) |
 | N-PC | PC **séparée** de T2 (au moins jusqu'au contrôle de T+4 h de la PC, D-SURV-PC) | Oui (§3) |
@@ -633,3 +634,9 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 - **Remplis** depuis la [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) : §2.4 (10 commutations), §2.5 (durée de `verify`), PC.5 (a), (b), (d), (f), T2.6 (avec l'échec V1 de RB2), §6.3 (commande exacte du rejeu).
 - **Restent ouverts** (non exercés, répétition arrêtée en RB2 de T2) : `À MESURER (prochaine répétition)` : T3.5, T4.5, fenêtre sans droits du rejeu (§6.3) ; `À CONFIRMER (répétition)` : métrique d'interblocages (le port de gestion répond 401 sans justificatif), preuves d'amont du §2.7, contenu de l'image (PC.4), libellé Flyway (constaté : « validated 2 migrations »), compatibilité du format de baseline entre l'ancienne et la nouvelle image (en répétition, la baseline a été reprise avec la nouvelle image avant la fenêtre : faire de même en PC).
 - **`À CONFIRMER PAR PAUL`** : P4-T3, P4-T4 : **non franchies** (répétitions de T3 et T4 non jouées) ; P8 (T2) : **non franchie** (RB2 en échec, V1 = 2). D-T3-1 à D-T3-5 : à consigner dans `decisions.md`.
+
+## 12. État des marqueurs (Paul, 11/12/2026, après la [répétition U9a2](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md))
+- **Levés** : T3.5, T4.5, fenêtre sans droits du rejeu (§6.3), preuves d'amont du §2.7 pour T3 et T4.
+- **Portes** : P8 et P4-T3 franchies ; P4-T4 non déclarée franchie (variante A non conforme, G-T4-SQL et exercice de la variante B dus).
+- **Restent ouverts** : preuve d'amont de T2 côté Symfony (`GET /api/cards/abc`) ; métrique d'interblocages (illisible à `8ec276d`, repli par le journal) ; contenu de l'image (PC.4) ; compatibilité du format de baseline (PC.5 (e) 3) ; D-T3-1 à D-T3-5 à consigner.
+- Le §11 ci-dessus est l'état du 10/12, conservé pour l'historique.
