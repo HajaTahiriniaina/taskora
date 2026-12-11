@@ -20,6 +20,8 @@
 
 **Constat central (RB2).** Après la bascule de T2 sous charge d'écriture concurrente, `verify=check` donne `V1.open_card_positions = 2` (référence : 0), `V2 = 0`, code de sortie 2. Les deux listes en cause sont **les deux listes de la charge**, avec respectivement 606 cartes ouvertes pour 595 positions distinctes et 615 pour 609 (doublons de positions de 0 à 9). Les expériences complémentaires du §4 indiquent que ces doublons viennent de la phase **Symfony sans verrou** de la charge (environ 9 s avant la commutation, 4 écrivains), et non de board-service ni de la commutation. C'est la décision U9-a qui reste à prendre ; je ne la préjuge pas.
 
+**Suite (11/12/2026)** : analyse confirmée (charge, pas de défaut de T2) et répétition rejouée à 8 op/s : voir [compte rendu du 11/12](2026-12-11-board-t2-rehearsal-rb2-replay.md).
+
 ## 2. Environnement
 
 | Élément | Valeur |
