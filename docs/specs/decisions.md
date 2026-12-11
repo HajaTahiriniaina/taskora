@@ -156,3 +156,16 @@ Décidées par l'utilisateur le 09/12/2026 (« retiens les recommandations de Pa
 | Q3 (droits de la clé de stockage) | clé distincte limitée au préfixe, avec `s3:ListBucket` ; **à créer par l'utilisateur** |
 
 Restent ouvertes : Q1 (pilote `s3` ou `local` en exploitation), Q2 (`AWS_S3_PUBLIC_URL` renseignée ou non), à confirmer avant la répétition de T1 ; les valeurs de D-T4-1 à 6 et D-F-T4-1.
+
+## 2026-12-10 : bascules T2, T3 et T4 de board, surveillance et annonce (D-T2T4-SURV)
+
+Décidée par l'utilisateur le 10/12/2026 ; appliquée dans [runbook-bascule-board-T2-T4.md](../ops/runbook-bascule-board-T2-T4.md).
+
+| Décision | Retenu |
+|---|---|
+| D-T2T4-SURV-1 (surveillance après chaque bascule de T2, T3, T4) | `verify=check` à **T+1 h et T+4 h** (au lieu de T+1 h, T+24 h, T+48 h). Le contrôle à chaud de T0+1 min fait partie de la bascule et reste. Seuils et règle d'arrêt inchangés (V1 ou V2 > 0 : arrêt et remontée) |
+| D-T2T4-SURV-2 (annonce) | **Aucune annonce T-24 h** pour T2, T3 et T4 : l'application n'a pas d'utilisateurs (Q6 / D4 tranchée pour ces tranches ; G-T2-1, G-T3-1, G-T4-1 sans objet) |
+| D-T2T4-SURV-3 (enchaînement) | La tranche suivante peut partir **dès que les contrôles de T+1 h et T+4 h sont conformes** ; les portes « 48 h stables » (P3-T3, P3-T4) se lisent ainsi |
+| Inchangé | **Go explicite de l'utilisateur au moment de lancer chaque bascule** ; règle LIFO ; seuil de commutation figé (0 × 5xx, ≤ 5 sondes sans réponse par route) ; P8 (répétition RB0–RB9 de T2 réussie) |
+
+Reste ouverte (Paul) : **Q-SURV-PC** — la phase commune (recréation de `board` sous T1) garde sa porte « T+24 h vert avant T2 » ; recommandation de Paul : l'aligner sur T+1 h et T+4 h, à confirmer par l'utilisateur.
