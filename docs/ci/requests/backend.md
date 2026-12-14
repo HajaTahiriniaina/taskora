@@ -724,3 +724,27 @@ Rapports Surefire `…/surefire-reports/TEST-com.taskora.attachment.<paquet>.<Cl
 - P1 et P2 sont des modifications de Manuel (`frontend/nginx.conf`, `docker-compose.attachment-ci.yml`) ; elles relancent `board_compat`, `identity_compat`, `frontend` et `attachment_compat` (zones AT1) : tous doivent rester verts.
 - Les classes de R3 et R4 (P10) sont écrites par BackTesteur dans la même branche ; la garde AT9 les exige nommément.
 - Commit de référence des tests de T1 (AT8 point 8) : les nouvelles classes et le commit de titres (m9, m10) sont des **ajouts autorisés par Paul le 14/12/2026** ; leurs SHA seront consignés par BackAli à la recette, avec la règle d'AT8 point 8 pour tout le reste.
+
+### AT9.9 Avenant (BackAli, 14/12/2026, revue boucle 3, mineur m2)
+**Remplace la sonde d'AT9.0 P7** (rien d'autre ne change dans P7 : même délai de 60 s, même échec AT9.6 point 6). La sonde réelle de `docker/compat-runner/attachment-stack.sh` (`wait-web`) est **acceptée telle quelle** :
+`curl -s -o /dev/null -w '%{http_code}' -H 'Host: taskora.exemple.test' http://127.0.0.1:8080/uploads/absent.pdf` doit rendre **404** (pas 502), au plus 60 s, interrogée toutes les 2 s.
+- Motif : `absent.pdf` est une clé **hors motif** (`KeyPattern`), donc 404 HTML de Symfony (et d'attachment-service) **dans les trois modes** (`s3` 302, `s3` 301 avec `AWS_S3_PUBLIC_URL`, `local`), quel que soit l'amont de T1. La clé valide proposée en P7 (`2026/12/0123…cdef/absent.pdf`) est redirigée en S3 sans contrôle d'existence (302 ou 301, AF-T1-5) : elle ne pouvait pas servir de sonde commune.
+- Ce que la sonde prouve : `web` résout de nouveau l'amont recréé (fin des 502 du `resolver valid=10s`). Elle ne prouve pas le mode de diffusion : celui-ci reste vérifié par `printenv AWS_S3_PUBLIC_URL` (AT9.3, bloc S3 mode 301, et AT9.6 point 4).
+
+# Tickets séparés backend (hors de la PR en cours)
+Consignés ici parce qu'ils se vérifient par un **miroir en CI** (jobs `identity-compat` et `board-compat`). Chaque ticket a son propre ordre de travail et sa propre branche ; il n'est **jamais** traité dans la PR qui l'a révélé.
+
+## TK-1. F4 et F3 probables dans identity-service et board-service (BackAli, 14/12/2026)
+Statut : **ouvert, à vérifier** (rien n'est corrigé). **Ne pas corriger dans la PR #42** (`feat/attachment-t1`). Origine : diagnostic des passes AT9 d'attachment-service (run 49270578908, `e706aa4`), écarts F4 (en-têtes du 401) et F3 (encodage JSON du 405), dont la cause est un code **copié** d'identity et de board (A-ATT-5 : copie, pas de module partagé).
+
+**Constats dans le code** (lecture au 14/12/2026, non joués) :
+1. **401 (F4)** : `LexikAuthenticationEntryPoint.write` d'identity (`services/identity-service/src/main/java/com/taskora/identity/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) appelle `setContentType("application/json")` **puis** `setCharacterEncoding("UTF-8")` : Tomcat émet `Content-Type: application/json;charset=UTF-8`, alors que Lexik (sous-classe de `JsonResponse`) émet `application/json` sans `charset`. Aucun `Cache-Control` n'est posé, alors que Symfony envoie `Cache-Control: no-cache, private`. Celui de board (`services/board-service/src/main/java/com/taskora/board/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) a le même code (mêmes deux appels, aucun `Cache-Control`).
+2. **405 et erreurs JSON (F3, peut-être)** : les `ApiErrorHandler` d'identity et de board sérialisent par Jackson (`Map.of("error", …)`). Jackson n'applique pas les options 15 de `JsonResponse` : non-ASCII en clair (`é` au lieu de l'échappement `\u00e9`), `/` non échappé, guillemet en `\"`. Exemple : le 405 de board, `Méthode non autorisée.`. À comparer aussi aux 404, 400 et 500 JSON des deux services (règle « Corps JSON » d'`attachment-service.yaml`, `info.description`).
+3. **Pourquoi les miroirs existants ne l'ont pas vu** : `MirrorCompatibilityTest` d'identity ne compare que le statut, le corps décodé et `WWW-Authenticate` ; `BoardMirrorCompatibilityTest` ne compare pas `Cache-Control` ni `Content-Type`.
+
+**Enjeu** : identity est **en production depuis le 04/12/2026** (bascule de T1 le 07/12 sur la pile locale), board aussi pour ses tranches basculées. Un client qui lit `Content-Type` à l'égalité stricte, ou un cache intermédiaire sans `Cache-Control`, peut se comporter autrement qu'avec Symfony. Gravité à établir par le miroir, pas avant.
+
+**Vérification demandée (avant toute correction)** :
+1. BackTesteur ajoute (ajout seul, aucun test existant modifié) des cas de miroir pour identity et board : 401 sans jeton, jeton invalide, jeton expiré ; 405 sur une route connue ; un 404 JSON et un 400 JSON avec un message non ASCII. Comparaison : statut, **corps octet pour octet**, `Cache-Control` exact, `Content-Type` avec la règle DV-14 (espaces autour de `;` seulement, casse exacte), `WWW-Authenticate`.
+2. Manuel les joue dans `identity-compat` et `board-compat` (pile jetable de CI, jamais la pile `taskora`).
+3. Selon le résultat, BackAli décide pour chaque écart confirmé : corriger (ordre de travail dédié, branche `fix/<id>-identity-board-401-json`) ou consigner une divergence décidée, avec l'accord de Paul ; tout changement visible en production passe par l'utilisateur.

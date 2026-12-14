@@ -39,8 +39,18 @@ info:
       carte archivée → accès normal.
     - Dates : ATOM avec le décalage de Paris (`2026-12-01T17:00:00+01:00`), secondes entières (B-ADR-11).
     - 5xx → `{"error":"Erreur interne du serveur."}` (le message réel est remplacé, AF10).
-    - Corps JSON d'erreur : encodage de `JsonResponse` de Symfony (`é`, `\/`, `"`, R5 de board,
-      `PhpJsonEncoder`), `Content-Type: application/json`, `Cache-Control: no-cache, private`.
+    - **Corps JSON** (erreurs `{"error":…}`, 401 Lexik, 405 de `/content`) : octets exacts de
+      `json_encode($data, 15)`, les options par défaut de `JsonResponse` de Symfony
+      (`JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT` = 15 ; R5 de board, `PhpJsonEncoder`), sans espace :
+      dans une chaîne, le guillemet `"` → `\u0022` (jamais `\"`), `&` → `\u0026`, `'` → `\u0027`, `<` → `\u003C`,
+      `>` → `\u003E` (hexadécimal en **majuscules** pour ces cinq-là) ; `/` → `\/` ; `\` → `\\` ; tout caractère non
+      ASCII → `\uXXXX` en **minuscules** (`é` → `\u00e9`, `’` → `\u2019`, hors du plan de base : paire de
+      substitution `\ud83d\ude00`) ; `\b`, `\f`, `\n`, `\r`, `\t`, autres contrôles `\u00XX` en minuscules (`\u001f`) ;
+      `DEL` (0x7F) non échappé. Constaté le 14/12/2026 avec `php -r` (PHP 8.4). Exemple :
+      `{"error":"Cet \u00e9l\u00e9ment est dans la corbeille."}` (56 octets).
+      En-têtes : `Content-Type: application/json` (**sans** `charset`), `Cache-Control: no-cache, private`.
+    - `Content-Type` du service : Tomcat retire l'espace qui suit `;` (`text/html;charset=UTF-8`). Écart de forme
+      décidé (DV-14) ; casse des types et des paramètres **identique** à Symfony.
     - `Cache-Control` : directives triées par ordre alphabétique et séparées par `, `, comme `ResponseHeaderBag`
       (`max-age=600, private`, `max-age=86400, public`, `max-age=2592000, private`, `max-age=3600, private`).
     - Limites de nginx (inchangées) : corps 105 Mo (`413` HTML au-delà), `client_body_timeout 300s`.
@@ -71,17 +81,29 @@ x-tranches:
       description: |
         Règles de comparaison de `T1MirrorCompatibilityTest` (SC-ATTACH-037), Symfony (`http://api:80`) contre
         attachment-service (`http://attachment:8080`), même base, même stockage, mêmes requêtes :
-        - statut égal ; en-têtes comparés **sans tenir compte de la casse du nom ni de l'ordre**, valeur exacte ;
+        - statut égal ; en-têtes comparés **sans tenir compte de la casse du nom ni de l'ordre**, valeur exacte, sauf
+          `Content-Type` (DV-14) : de chaque côté, les espaces (SP, HTAB) qui entourent chaque `;` sont supprimés, puis
+          les deux valeurs doivent être **égales caractère pour caractère, casse comprise** ; aucune autre
+          normalisation (ni casse, ni guillemets, ni ordre des paramètres, ni espace ailleurs qu'autour de `;`).
+          Exemples : `text/html; charset=UTF-8` = `text/html;charset=UTF-8` ; `text/html; charset=UTF-8` ≠
+          `text/html;charset=utf-8` ; `application/json` ≠ `application/json;charset=UTF-8` ;
         - en-têtes de transport **hors comparaison** : `Date`, `Server`, `X-Powered-By`, `Vary`, `Connection`,
           `Keep-Alive`, `Transfer-Encoding`, `Content-Encoding`, `X-Taskora-Backend` (marqueur), et `Content-Length`
           des pages d'erreur et des redirections (FrankenPHP compresse et découpe à sa guise ; corps comparés **après
           décodage**) ;
         - `Content-Length` **comparé** sur les réponses 200/206 de fichiers et sur `/content` ;
-        - redirection S3 : `Location` comparée sans signature ni date (voir `components.headers.PresignedLocation`) ;
+        - corps JSON (405, 401, erreurs `{"error":…}`) : comparés **octet pour octet**, sans re-sérialisation ;
+          l'encodage attendu est la règle « Corps JSON » de `info.description` (`json_encode`, options 15) ;
+        - redirection 302 présignée : `Location` comparée par la **règle structurée** de
+          `components.headers.PresignedLocation` (schéma, autorité et chemin égaux ; paramètres décodés, sans ordre,
+          sans doublon ni paramètre en plus ; `X-Amz-Signature`, `X-Amz-Date`, `X-Amz-Credential`,
+          `X-Amz-Content-Sha256`, `X-Amz-Security-Token` hors comparaison ; `X-Amz-Content-Sha256` =
+          `UNSIGNED-PAYLOAD` s'il est présent) ; jamais par égalité de chaîne ;
           le corps HTML de la redirection est comparé après remplacement de l'URL échappée par celle de `Location` ;
         - pilote `local` : référence = `UploadController` (D-ATT-13 par défaut b, voir `x-divergences.DV-10`),
           jouée côté Symfony par `GET|HEAD /index.php/uploads/<clé>` (FrankenPHP sert sinon le fichier lui-même) ;
-        - divergences exclues **nommément** (une par cas du corpus) : DV-9 à DV-13 ci-dessous ; aucune autre.
+        - divergences exclues **nommément** (une par cas du corpus) : DV-9 à DV-13 ci-dessous ; aucune autre. DV-14
+          n'exclut aucun cas : c'est la règle de comparaison de `Content-Type` ci-dessus.
       excludedHeaders: [Date, Server, X-Powered-By, Vary, Connection, Keep-Alive, Transfer-Encoding, Content-Encoding, X-Taskora-Backend]
   T2:
     status: listée
@@ -110,6 +132,7 @@ x-divergences:
   DV-10: { statut: 'ouverte (D-ATT-13), défaut b', objet: 'pilote local : référence de parité de /uploads', symfony: 'FrankenPHP (Caddy `php_server`) sert lui-même tout fichier existant sous `public/uploads` : ni `Content-Disposition`, ni `Cache-Control`, ni `nosniff` applicatif, `?download` ignoré, type par extension (SVG et HTML affichés), `ETag` et 304, plages multiples et 416 de Go, 405 `Allow: GET, HEAD` ; `UploadController` ne répond que si le fichier est absent', valeur: 'b : comportement d''`UploadController` (`BinaryFileResponse`), décrit par SC-ATTACH-034 et constaté par `/index.php/uploads/<clé>` ; a : reproduire Caddy' }
   DV-11: { statut: 'décidée (D-ATT-7 = a)', objet: 'GET|HEAD /api/attachments/{id}/content, objet absent du stockage', symfony: 'S3 : 500 `Erreur interne du serveur.` ; local : 404 `{"error":"Erreur"}`', valeur: '404 `{"error":"Ressource introuvable."}` (S3 `NoSuchKey`/404, fichier local absent) ; S3 403, 5xx, délai : 500 inchangé' }
   DV-12: { statut: 'décidée (D-ATT-7 = a, E12 comme board)', objet: 'identifiant de chemin de /content hors `[1-9][0-9]{0,9}` ≤ 2147483647', symfony: '`abc`, `1abc` → 404 `The value for the \"id\" route parameter is invalid.` ; `01`, `1.5`, `%201` → traités comme 1 ; `0`, `-1`, `99999999999` → 404 `Ressource introuvable.`', valeur: '404 `Ressource introuvable.` pour tout segment hors règle, **après** l''authentification (401 d''abord), aucune requête SQL ni lecture du stockage' }
+  DV-14: { statut: 'décidée (autorisée par l''utilisateur le 14/12/2026 ; BackAli, A-ATT-13 point 5)', objet: 'forme de l''en-tête `Content-Type` : espace après `;`', symfony: '`type; charset=x` (`text/html; charset=UTF-8` des pages d''erreur, `text/html; charset=utf-8` des redirections)', valeur: '`type;charset=x` (Tomcat retire l''espace ; aucun changement de conteneur). Équivalent au sens de RFC 9110 §5.6.6 (espaces facultatifs `OWS` autour de `;` dans les paramètres) et §8.3.1 ; seule différence tolérée par le miroir : les espaces autour de `;`. Type, sous-type, noms et valeurs de paramètres gardent la **casse exacte** de Symfony (plus strict que RFC 9110, qui les déclare insensibles à la casse) ; aucun paramètre ajouté ni retiré (`application/json` reste sans `charset`)' }
   DV-13: { statut: 'décidée (BackAli, A-ATT-14, conséquence du flux)', objet: '/content : panne du stockage **après** l''envoi des en-têtes', symfony: 'jamais observable : le SDK PHP télécharge tout l''objet avant de répondre (500 avant les en-têtes)', valeur: 'connexion interrompue (corps incomplet), aucun 500 tardif ; une panne **avant** le premier octet reste 404 ou 500 comme ci-dessus' }
 tags:
   - name: attachments
@@ -249,8 +272,11 @@ paths:
         **Constaté au miroir (09/12/2026), identique avec les deux pilotes.** Ordre des contrôles :
         1. méthode : seules `GET` et `HEAD` sont servies ; toute autre méthode (`POST`, `PUT`, `PATCH`, `DELETE`,
            `OPTIONS`) → **405 avant l'authentification**, corps JSON
-           `{"error":"No route found for \"<MÉTHODE> <schéma>://<hôte><chemin>\": Method Not Allowed (Allow: GET)"}`
-           encodé par `PhpJsonEncoder` (`"`, `\/`), **sans** en-tête `Allow` ; `<chemin>` = chemin brut reçu ;
+           dont la valeur décodée est `No route found for "<MÉTHODE> <schéma>://<hôte><chemin>": Method Not Allowed (Allow: GET)`,
+           encodée selon la règle « Corps JSON » ci-dessus (guillemets en `\u0022`, `/` en `\/`, `&` en `\u0026`…) ;
+           octets pour `POST` sur `taskora.exemple.test` :
+           `{"error":"No route found for \u0022POST http:\/\/taskora.exemple.test\/api\/attachments\/4\/content\u0022: Method Not Allowed (Allow: GET)"}` ;
+           **sans** en-tête `Allow` ; `<chemin>` = chemin brut reçu ;
            `<schéma>` = `http` et `<hôte>` = en-tête `Host` reçu (Symfony ne fait confiance à aucun mandataire) : à
            confirmer par le miroir CI **à travers `web`** ;
         2. jeton (B-ADR-2 repris) : 401 Lexik (`JWT Token not found` si absent, schéma autre que `Bearer` ou
@@ -298,9 +324,10 @@ paths:
           description: |
             Identifiant hors E12, inexistant, non-membre, objet absent (`Ressource introuvable.`), ou corbeille
             (`Cet élément est dans la corbeille.`, après le contrôle d'appartenance). Corps exacts (octets) :
-            `{"error":"Ressource introuvable."}` (34 octets) ; `{"error":"Cet élément est dans la corbeille."}` (56 octets).
+            `{"error":"Ressource introuvable."}` (34 octets) ; `{"error":"Cet \u00e9l\u00e9ment est dans la corbeille."}` (56 octets).
           headers:
             Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -311,6 +338,7 @@ paths:
           description: Méthode autre que GET/HEAD, avant l'authentification (corps décrit ci-dessus, sans `Allow`)
           headers:
             Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -507,8 +535,14 @@ components:
       schema: { type: string }
   responses:
     Unauthorized:
-      description: JWT absent, invalide ou expiré (format Lexik)
+      description: |
+        JWT absent, invalide ou expiré (format Lexik, `JWTAuthenticationFailureResponse`, sous-classe de `JsonResponse`).
+        Exactement ces en-têtes (hors transport) : `Cache-Control: no-cache, private`, `Content-Type: application/json`
+        (**sans** `charset`), `WWW-Authenticate: Bearer`. Corps encodé selon la règle « Corps JSON » (options 15), par
+        exemple `{"code":401,"message":"JWT Token not found"}` ; aussi `Invalid JWT Token`, `Expired JWT Token`.
       headers:
+        Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+        Content-Type: { schema: { type: string, const: application/json } }
         WWW-Authenticate: { schema: { type: string, const: Bearer } }
       content:
         application/json:
@@ -650,11 +684,20 @@ components:
     PresignedLocation:
       description: |
         URL présignée (SigV4, requête `GET`, en-tête signé `host`). Avec `AWS_S3_ENDPOINT` : `<endpoint>/<bucket>/<préfixe><clé>`
-        (adressage par chemin) ; sans : hôte virtuel AWS. Paramètres **exigés et comparés** (décodés, ordre
-        indifférent) : `response-content-disposition` (= `Content-Disposition` de `LocalFile`), `response-content-type`
-        (type de `DeliveryRules`), `X-Amz-Algorithm=AWS4-HMAC-SHA256`, `X-Amz-Expires=3600`, `X-Amz-SignedHeaders=host`.
-        **Hors comparaison** : `X-Amz-Signature`, `X-Amz-Date`, `X-Amz-Credential` (date et identifiant),
-        `X-Amz-Content-Sha256` (posé par le SDK PHP, `UNSIGNED-PAYLOAD`), `X-Amz-Security-Token`. Constaté :
+        (adressage par chemin) ; sans : hôte virtuel AWS.
+        **Règle de comparaison du miroir (structurée, jamais par égalité de chaîne)** :
+        1. schéma, autorité (hôte et port) et chemin : **égaux**, chaînes exactes, chemin non décodé ;
+        2. chaîne de requête découpée sur `&` puis sur le premier `=` ; noms et valeurs **décodés** des `%xx` (UTF-8 ;
+           `+` reste `+`) ; ordre des paramètres **indifférent** ;
+        3. **aucun doublon** de nom, de chaque côté (un nom présent deux fois fait échouer la comparaison) ;
+        4. hors des cinq paramètres du point 5, **mêmes noms des deux côtés** (aucun paramètre en plus ni en moins) et
+           valeurs décodées égales ; sont ainsi exigés et comparés : `response-content-disposition`
+           (= `Content-Disposition` de `LocalFile`), `response-content-type` (type de `DeliveryRules`),
+           `X-Amz-Algorithm=AWS4-HMAC-SHA256`, `X-Amz-Expires=3600`, `X-Amz-SignedHeaders=host` ;
+        5. **hors comparaison** (présence et valeur) : `X-Amz-Signature`, `X-Amz-Date`, `X-Amz-Credential` (date et
+           identifiant), `X-Amz-Content-Sha256`, `X-Amz-Security-Token` ; seule contrainte : `X-Amz-Content-Sha256`, s'il
+           est présent d'un côté, vaut exactement `UNSIGNED-PAYLOAD` (posé par le SDK PHP, pas forcément par le SDK
+           Java). Constaté :
         `http://s3:9090/taskora/pfx/2026/12/<hex>/Echeancier-ete.pdf?response-content-disposition=inline%3B%20filename%3DEcheancier-ete.pdf%3B%20filename%2A%3Dutf-8%27%27%25C3%2589ch%25C3%25A9ancier%2520%25C3%25A9t%25C3%25A9.pdf&response-content-type=application%2Fpdf&…&X-Amz-Expires=3600&X-Amz-Signature=…`
         (`AWS_S3_PREFIX=/pfx/` normalisé en `pfx/`). Jamais journalisée.
       schema: { type: string, format: uri }

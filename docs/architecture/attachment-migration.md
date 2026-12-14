@@ -247,7 +247,7 @@ Même mécanisme que board (board-migration.md §5.2, lot N2) : variables `$upst
 | Tranche | Emplacement | Remarque |
 |---|---|---|
 | T1 | `location ^~ /uploads/` : `proxy_pass http://$upstream_attachment_t1;` (URI d'origine transmise) ; en-têtes `nosniff` et CSP **conservés dans nginx** ; `proxy_read_timeout` explicite | le préfixe `^~` doit rester déclaré avant toute expression |
-| T1 | `location ~ ^/api/attachments/[^/]+/content$` | identifiants capturés par `[^/]+` (comme board, E12) |
+| T1 | `location ~ ^/api/attachments/[^/]+/content$` : **seules `GET` et `HEAD`** suivent `$upstream_attachment_t1` (`map $request_method $attachment_t1_content_upstream`, `default api:80`) ; toute autre méthode reste servie par Symfony | identifiants capturés par `[^/]+` (comme board, E12) ; A-ATT-18 (décision P1 de BackAli confirmée par Paul le 14/12/2026, revue boucle 3 m4) |
 | T2 | `location ~ ^/api/(?:cards/[^/]+/attachments\|attachments/[^/]+\|uploads)$` ; `client_max_body_size 105m`, `client_body_timeout 300s`, `proxy_read_timeout 300s`, `proxy_send_timeout 300s` | aucune expression de board ne capture ces chemins (vérifié sur les expressions T1–T5 de board-migration.md §5.2) ; test de routage obligatoire dans les deux sens |
 | T3 | `location ~ ^/api/attachments/[^/]+/preview$` ; `proxy_read_timeout 300s` (conversion de 240 s) | |
 
