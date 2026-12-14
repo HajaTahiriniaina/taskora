@@ -25,8 +25,9 @@ import tools.jackson.databind.JsonNode;
  * TrelloFileTransfer::attach}) et lue par attachment-service (réserve R4 de la recette T1). Aucun
  * appel à Trello : l'objet est téléversé par {@code POST /api/uploads}, la ligne est insérée en SQL
  * par la console Symfony ({@code docker compose exec api}) avec les particularités du transfert :
- * aucun auteur, date d'origine d'un autre mois que la clé, nom tel que venu de Trello, sans
- * miniature.
+ * auteur repris du fichier importé ({@code $file->getUploader()}, nul si le membre Trello n'est
+ * associé à aucun compte : c'est le cas écrit ici), date d'origine d'un autre mois que la clé, nom
+ * tel que venu de Trello, sans miniature (fichier non image).
  */
 @Tag("compat")
 class TrelloTransferWriterCompatTest {
