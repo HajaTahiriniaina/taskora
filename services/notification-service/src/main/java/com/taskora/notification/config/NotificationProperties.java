@@ -37,11 +37,11 @@ public record NotificationProperties(
    * @return vrai si le Web Push est configuré
    */
   public boolean pushConfigured() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return vapidPublicKey != null && vapidPrivateKey != null;
   }
 
   @Override
   public String toString() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return "NotificationProperties[valeurs masquées]";
   }
 }

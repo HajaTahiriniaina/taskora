@@ -27,6 +27,9 @@ public final class RoutingMarkerFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (enabled) {
+      response.setHeader("X-Taskora-Backend", "notification");
+    }
+    chain.doFilter(request, response);
   }
 }
