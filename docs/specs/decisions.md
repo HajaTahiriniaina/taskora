@@ -182,7 +182,7 @@ Décision de l'utilisateur du 11/12/2026 (D-U9-a-2), à la suite de la [répéti
 
 Reste ouverte (Paul) : **Q-SURV-PC** — la phase commune (recréation de `board` sous T1) garde sa porte « T+24 h vert avant T2 » ; recommandation de Paul : l'aligner sur T+1 h et T+4 h, à confirmer par l'utilisateur.
 
-## 2026-12-11 : notification-service (phase 5), décisions à trancher (Paul) — **aucune n'est tranchée**
+## 2026-12-11 : notification-service (phase 5), décisions (D-NOTIF-1 à 7 tranchées le 14/12 ; 8 à 10 ouvertes)
 
 Cadrage : [phase-5-notification-cadrage.md](phase-5-notification-cadrage.md) (faits NF1–NF26, écarts EN1–EN8) ; ordre de travail : [phase-5-notification-workorder-t0.md](phase-5-notification-workorder-t0.md). Recommandation de Paul indiquée pour chacune. Avis de BackAli et de Manuel à recueillir à l'étape 0 de T0 ; ils peuvent amender les options avant décision.
 
@@ -200,3 +200,8 @@ Cadrage : [phase-5-notification-cadrage.md](phase-5-notification-cadrage.md) (fa
 | D-NOTIF-10 | Mesures N1–N7 sur la base de travail | a. exécutées par Manuel, avec l'accord explicite de l'utilisateur au moment de les lancer, session en lecture seule, nombres seulement, avant la répétition de T1 (comme U11, D-ATT-10) ; b. autre calendrier | **a** | T1 |
 
 Questions à l'utilisateur (valeurs non secrètes, cadrage §10.1) : **Q-N1** VAPID configuré en exploitation (oui/non) ; **Q-N2** fourniture par l'utilisateur de `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` à notification-service, sous les mêmes noms, avant P3-T2 (aucun agent ne lit `backend/.env`) ; **Q-N3** `VAPID_SUBJECT` renseigné (oui/non).
+
+### 14/12/2026 : décision de l'utilisateur
+
+L'utilisateur suit les recommandations de Paul : **D-NOTIF-1 à 6 = a** ; **D-NOTIF-7 = a** (corriger EN1 à EN7 dans notification-service) et **oui** pour corriger aussi EN1 et EN2 dans Symfony lors du déploiement d'`api`. **D-NOTIF-8, 9 et 10 restent ouvertes.** Aucun accord de bascule ni de mesure sur la base réelle n'en découle.
+
