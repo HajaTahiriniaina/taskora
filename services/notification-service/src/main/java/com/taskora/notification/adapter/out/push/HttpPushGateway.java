@@ -2,6 +2,7 @@ package com.taskora.notification.adapter.out.push;
 
 import com.taskora.notification.application.port.out.PushGatewayPort;
 import com.taskora.notification.domain.model.EndpointAllowlist;
+import com.taskora.notification.domain.push.PaddingRule;
 import com.taskora.notification.domain.push.PushResult;
 import com.taskora.notification.domain.push.PushResult.FailureKind;
 import com.taskora.notification.domain.push.PushTarget;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -19,30 +21,38 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSocket;
 import org.apache.hc.client5.http.DnsResolver;
+import org.apache.hc.client5.http.SchemePortResolver;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.config.TlsConfig;
+import org.apache.hc.client5.http.impl.ChainElement;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.DefaultHttpClientConnectionOperator;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
+import org.apache.hc.client5.http.io.HttpClientConnectionOperator;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
+import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.http.config.RegistryBuilder;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.apache.hc.core5.http2.HttpVersionPolicy;
 import org.apache.hc.core5.io.Closer;
@@ -55,6 +65,11 @@ import org.slf4j.LoggerFactory;
  * Adaptateur Apache HttpClient 5 (N-ADR-3). Le résolveur DNS et le {@code SSLContext} viennent du
  * contexte ; la résolution se fait par {@code resolve(hôte, port)} et la connexion vise les
  * adresses rendues (N-ADR-5).
+ *
+ * <p>Une échéance unique de 8 s borne chaque appel (N-ADR-10 point 1) : l'échange s'exécute dans un
+ * fil virtuel attendu jusqu'à elle. Passée l'échéance, les gardes interdisent toute connexion,
+ * poignée TLS et requête, même si le fil abandonné se débloque plus tard. Ce fil ne journalise rien
+ * et garde son permis d'envoi tant qu'il n'a pas fini.
  *
  * <p>Les journaux ne portent que le code HTTP ou la cause, l'hôte et l'id de l'abonnement
  * (SC-NOTIF-017) : jamais l'endpoint, les clés, le JWT, le texte ni le message d'une exception.
@@ -69,8 +84,10 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
   private static final long MAX_RETRY_AFTER_SECONDS = 86_400;
   private static final Pattern DELTA_SECONDS = Pattern.compile("[0-9]+");
 
+  /** Échéance de l'appel en cours ({@link System#nanoTime}), lue par les gardes. */
+  private static final ScopedValue<Long> DEADLINE = ScopedValue.newInstance();
+
   private final CloseableHttpClient client;
-  private final ScheduledThreadPoolExecutor deadlines;
   private final Semaphore permits = new Semaphore(MAX_CONCURRENT_SENDS);
   private final Aes128GcmEncryptor encryptor;
   private final @Nullable VapidJwtSigner signer;
@@ -94,14 +111,15 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
     this.clock = clock;
     this.encryptor = encryptor;
     this.signer = signer;
+    TlsSocketStrategy tls =
+        guarded(ClientTlsStrategyBuilder.create().setSslContext(sslContext).buildClassic());
     // Ni propriétés système (aucun mandataire), ni redirection, ni nouvel essai.
     this.client =
         HttpClients.custom()
             .setConnectionManager(
-                PoolingHttpClientConnectionManagerBuilder.create()
+                connectionManagerBuilder()
                     .setDnsResolver(dnsResolver)
-                    .setTlsSocketStrategy(
-                        ClientTlsStrategyBuilder.create().setSslContext(sslContext).buildClassic())
+                    .setTlsSocketStrategy(tls)
                     .setDefaultTlsConfig(
                         TlsConfig.custom()
                             .setHandshakeTimeout(CONNECT_TIMEOUT)
@@ -127,28 +145,88 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
             .disableCookieManagement()
             .disableAuthCaching()
             .disableContentCompression()
+            // Dernière garde, connexion réutilisée comprise : avant le premier octet envoyé.
+            .addExecInterceptorBefore(
+                ChainElement.MAIN_TRANSPORT.name(),
+                "push-deadline",
+                (request, scope, chain) -> {
+                  checkDeadline();
+                  return chain.proceed(request, scope);
+                })
             .build();
-    this.deadlines =
-        new ScheduledThreadPoolExecutor(
-            1, Thread.ofPlatform().daemon().name("push-deadline").factory());
-    this.deadlines.setRemoveOnCancelPolicy(true);
+  }
+
+  /**
+   * Gestionnaire dont chaque connexion, adresse par adresse, commence par le contrôle de
+   * l'échéance.
+   */
+  private static PoolingHttpClientConnectionManagerBuilder connectionManagerBuilder() {
+    return new PoolingHttpClientConnectionManagerBuilder() {
+      @Override
+      protected HttpClientConnectionOperator createConnectionOperator(
+          SchemePortResolver schemePortResolver,
+          DnsResolver dnsResolver,
+          TlsSocketStrategy tlsSocketStrategy) {
+        return new DefaultHttpClientConnectionOperator(
+            proxy -> {
+              checkDeadline();
+              return new Socket();
+            },
+            schemePortResolver,
+            dnsResolver,
+            RegistryBuilder.<TlsSocketStrategy>create()
+                .register("https", tlsSocketStrategy)
+                .build());
+      }
+    };
+  }
+
+  /** Aucune poignée TLS après l'échéance, ni de connexion rendue si elle tombe pendant. */
+  private static TlsSocketStrategy guarded(TlsSocketStrategy delegate) {
+    return (socket, target, port, attachment, context) -> {
+      checkDeadline();
+      SSLSocket secured = delegate.upgrade(socket, target, port, attachment, context);
+      try {
+        checkDeadline();
+      } catch (InterruptedIOException e) {
+        Closer.closeQuietly(secured);
+        throw e;
+      }
+      return secured;
+    };
+  }
+
+  private static void checkDeadline() throws InterruptedIOException {
+    if (DEADLINE.isBound() && expired(DEADLINE.get())) {
+      throw new InterruptedIOException("Échéance d'envoi atteinte.");
+    }
+  }
+
+  private static boolean expired(long deadline) {
+    return System.nanoTime() - deadline >= 0;
   }
 
   @Override
   public PushResult send(PushTarget target, byte[] payloadJson, Duration ttl, Urgency urgency) {
-    // Recontrôle à chaque envoi, avant toute résolution (N-ADR-5 point 2).
+    final long deadline = System.nanoTime() + TOTAL_TIMEOUT.toNanoseconds();
     VapidJwtSigner vapid = signer;
-    if (!EndpointAllowlist.isAllowed(target.endpoint()) || vapid == null) {
-      LOG.warn("push en échec kind={} subscription={}", FailureKind.NOT_ALLOWED, target.id());
-      return new PushResult.Failure(FailureKind.NOT_ALLOWED);
+    if (vapid == null) {
+      return rejected(FailureKind.NOT_CONFIGURED, target.id());
+    }
+    // Recontrôle à chaque envoi, avant toute résolution (N-ADR-5 point 2).
+    if (!EndpointAllowlist.isAllowed(target.endpoint())) {
+      return rejected(FailureKind.NOT_ALLOWED, target.id());
     }
     URI uri = URI.create(target.endpoint());
     String host = String.valueOf(uri.getHost());
+    if (payloadJson.length > PaddingRule.MAX_PAYLOAD_LENGTH) {
+      return report(new PushResult.Failure(FailureKind.PAYLOAD_TOO_LARGE), host, target.id());
+    }
     byte[] body;
     try {
       body = encryptor.encrypt(payloadJson, target.p256dh(), target.auth());
     } catch (IllegalArgumentException e) {
-      return failure(FailureKind.INVALID_SUBSCRIPTION, host, target.id());
+      return report(new PushResult.Failure(FailureKind.INVALID_SUBSCRIPTION), host, target.id());
     }
     HttpPost request = new HttpPost(uri);
     request.setHeader("TTL", Long.toString(ttl.toSeconds()));
@@ -156,30 +234,74 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
     request.setHeader("Authorization", vapid.authorization(target.endpoint()));
     request.setEntity(new ByteArrayEntity(body, ContentType.APPLICATION_OCTET_STREAM, "aes128gcm"));
 
+    return report(exchange(request, host, deadline), host, target.id());
+  }
+
+  /**
+   * Attend un permis puis l'échange, au plus tard jusqu'à l'échéance. Le permis est rendu par le
+   * fil d'envoi quand il a réellement fini, même après le retour de cette méthode.
+   */
+  private PushResult exchange(HttpPost request, String host, long deadline) {
     try {
-      permits.acquire();
+      if (!permits.tryAcquire(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+        return new PushResult.Failure(FailureKind.TIMEOUT);
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      return failure(FailureKind.IO, host, target.id());
+      return broken(deadline);
     }
-    try {
-      return execute(request, host, target.id());
-    } finally {
+    if (expired(deadline)) {
       permits.release();
+      return new PushResult.Failure(FailureKind.TIMEOUT);
+    }
+    FutureTask<PushResult> task =
+        new FutureTask<>(
+            () -> ScopedValue.where(DEADLINE, deadline).call(() -> execute(request, host)));
+    Thread.ofVirtual()
+        .name("push-send")
+        .start(() -> {
+          try {
+            task.run();
+          } finally {
+            permits.release();
+          }
+        });
+    try {
+      PushResult result = task.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+      // Une panne provoquée par une garde ou un délai interne peut précéder le réveil de ce fil.
+      return result instanceof PushResult.Failure && expired(deadline) ? broken(deadline) : result;
+    } catch (TimeoutException e) {
+      abort(task, request);
+      return new PushResult.Failure(FailureKind.TIMEOUT);
+    } catch (InterruptedException e) {
+      abort(task, request);
+      Thread.currentThread().interrupt();
+      return broken(deadline);
+    } catch (ExecutionException e) {
+      if (e.getCause() instanceof Error error) {
+        throw error;
+      }
+      return broken(deadline);
     }
   }
 
-  private PushResult execute(HttpPost request, String host, long subscription) {
-    AtomicBoolean expired = new AtomicBoolean();
-    // Délai total de la requête, en plus des délais de socket (comme Guzzle « timeout 8 »).
-    ScheduledFuture<?> deadline =
-        deadlines.schedule(
-            () -> {
-              expired.set(true);
-              request.cancel();
-            },
-            TOTAL_TIMEOUT.toMilliseconds(),
-            TimeUnit.MILLISECONDS);
+  private static void abort(Future<PushResult> task, HttpPost request) {
+    // L'interruption ferme le socket du fil virtuel ; l'annulation rend la connexion au pool.
+    task.cancel(true);
+    try {
+      request.cancel();
+    } catch (RuntimeException e) {
+      // Course avec le fil d'envoi : le résultat de l'appel est déjà décidé.
+    }
+  }
+
+  /** Panne sans cause réseau identifiée. */
+  private static PushResult broken(long deadline) {
+    return new PushResult.Failure(expired(deadline) ? FailureKind.TIMEOUT : FailureKind.IO);
+  }
+
+  /** Échange HTTP, dans le fil d'envoi : aucun journal ici. */
+  private PushResult execute(HttpPost request, String host) {
     try {
       ClassicHttpResponse response =
           client.executeOpen(new HttpHost("https", host), request, HttpClientContext.create());
@@ -191,38 +313,55 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
         request.cancel();
       }
       Closer.closeQuietly(response);
-      return result(status, retryAfter, host, subscription);
+      return result(status, retryAfter);
     } catch (IOException e) {
-      return failure(kind(e, expired.get()), host, subscription);
-    } finally {
-      deadline.cancel(false);
+      return new PushResult.Failure(kind(e));
+    } catch (RuntimeException e) {
+      // Annulation concurrente comprise (N-ADR-10 point 4) ; le message n'est jamais journalisé.
+      return new PushResult.Failure(FailureKind.IO);
     }
   }
 
-  private static PushResult result(
-      int status, Optional<Duration> retryAfter, String host, long subscription) {
+  private static PushResult result(int status, Optional<Duration> retryAfter) {
     if (status >= 200 && status < 300) {
       return new PushResult.Delivered();
     }
     if (status == 404 || status == 410) {
-      LOG.info("push expiré status={} host={} subscription={}", status, host, subscription);
       return new PushResult.Expired(status);
     }
-    LOG.warn("push refusé status={} host={} subscription={}", status, host, subscription);
     return new PushResult.Refused(status, retryAfter);
   }
 
-  private static PushResult failure(FailureKind kind, String host, long subscription) {
-    LOG.warn("push en échec kind={} host={} subscription={}", kind, host, subscription);
+  /** Refus avant tout examen de l'endpoint : l'id seul est journalisé. */
+  private static PushResult rejected(FailureKind kind, long subscription) {
+    LOG.warn("push en échec kind={} subscription={}", kind, subscription);
     return new PushResult.Failure(kind);
   }
 
-  private static FailureKind kind(IOException e, boolean expired) {
+  private static PushResult report(PushResult result, String host, long subscription) {
+    switch (result) {
+      case PushResult.Delivered delivered -> {
+        // Succès : aucun journal.
+      }
+      case PushResult.Expired gone ->
+          LOG.info(
+              "push expiré status={} host={} subscription={}", gone.status(), host, subscription);
+      case PushResult.Refused refused ->
+          LOG.warn(
+              "push refusé status={} host={} subscription={}",
+              refused.status(),
+              host,
+              subscription);
+      case PushResult.Failure failure ->
+          LOG.warn(
+              "push en échec kind={} host={} subscription={}", failure.kind(), host, subscription);
+    }
+    return result;
+  }
+
+  private static FailureKind kind(IOException e) {
     if (e instanceof PublicAddressDnsResolver.BlockedAddressException) {
       return FailureKind.BLOCKED_ADDRESS;
-    }
-    if (expired) {
-      return FailureKind.TIMEOUT;
     }
     // Le délai de connexion est un SocketTimeoutException : à tester avant lui.
     if (e instanceof org.apache.hc.client5.http.ConnectTimeoutException
@@ -274,7 +413,6 @@ public final class HttpPushGateway implements PushGatewayPort, AutoCloseable {
 
   @Override
   public void close() {
-    deadlines.shutdownNow();
     Closer.closeQuietly(client);
   }
 }
