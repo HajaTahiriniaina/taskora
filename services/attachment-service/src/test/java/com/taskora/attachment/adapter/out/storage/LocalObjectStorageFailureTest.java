@@ -2,7 +2,8 @@ package com.taskora.attachment.adapter.out.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 import com.taskora.attachment.adapter.out.detection.TikaContentTypeDetector;
 import com.taskora.attachment.adapter.out.text.IcuAsciiSlugger;
@@ -12,14 +13,15 @@ import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.StorageKey;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 /**
  * SC-ATTACH-024 (critique) — {@link LocalObjectStorage} : lecture en flux, liens symboliques hors
@@ -126,19 +128,26 @@ class LocalObjectStorageFailureTest {
   }
 
   @Test
-  @DisplayName("SC-ATTACH-024 — droits refusés : read indisponible, pas « introuvable »")
-  void permissionDenied() throws IOException {
-    Path stored = file("a.txt", "x");
-    Files.setPosixFilePermissions(stored, PosixFilePermissions.fromString("---------"));
-    // Le compte root lit malgré les droits.
-    assumeFalse(Files.isReadable(stored));
-    assertUnavailable(() -> storage.read(key("a.txt")), "read");
-    Path dir = root.resolve(DIR);
-    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("---------"));
-    try {
-      assertUnavailable(() -> storage.info(key("a.txt")), "read");
-    } finally {
-      Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
+  @DisplayName("SC-ATTACH-024 — accès refusé après résolution : indisponible, pas « introuvable »")
+  void accessDenied() throws IOException {
+    // Simulé : chmod ne refuse rien au compte root, le test dépendrait du compte d'exécution.
+    Path real = file("a.txt", "x").toRealPath();
+    try (MockedStatic<Files> files = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      files.when(() -> Files.size(real)).thenThrow(new AccessDeniedException(real.toString()));
+      assertUnavailable(() -> storage.read(key("a.txt")), "read");
+      assertUnavailable(() -> storage.info(key("a.txt")), "info");
     }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-024 — résolution du chemin en échec : read indisponible, pas « introuvable »")
+  void pathResolutionFailure() {
+    // Nom au-delà de NAME_MAX : refusé par le système de fichiers quel que soit le compte.
+    LocalObjectStorage broken =
+        new LocalObjectStorage(
+            outside.resolve("n".repeat(300)), new TikaContentTypeDetector(), new IcuAsciiSlugger());
+    assertUnavailable(() -> broken.read(key("a.txt")), "read");
+    assertUnavailable(() -> broken.info(key("a.txt")), "read");
   }
 }
