@@ -1,10 +1,15 @@
 package com.taskora.notification.domain.model;
 
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Règles d'entrée de {@code PushController::subscribe} (SC-NOTIF-015, EN5, EN6, N-DV-6). */
 public final class SubscriptionRules {
+
+  private static final Pattern P256DH = Pattern.compile("[A-Za-z0-9_=-]{20,200}");
+  private static final Pattern AUTH = Pattern.compile("[A-Za-z0-9_=-]{8,100}");
+  private static final int DEVICE_LENGTH = 120;
 
   private SubscriptionRules() {}
 
@@ -37,7 +42,21 @@ public final class SubscriptionRules {
    * @return résultat
    */
   public static Outcome subscribe(@Nullable Object body) {
-    throw new UnsupportedOperationException("BackCodeur");
+    // U13 : un tableau JSON est refusé comme un scalaire.
+    if (!(body instanceof Map<?, ?> data)) {
+      return new Rejected("JSON invalide.");
+    }
+    String endpoint = text(data.get("endpoint"));
+    if (!EndpointAllowlist.isAllowed(endpoint)) {
+      return new Rejected("Service de notification du navigateur non reconnu.");
+    }
+    Object keys = data.get("keys");
+    String p256dh = keys instanceof Map<?, ?> map ? text(map.get("p256dh")) : "";
+    String auth = keys instanceof Map<?, ?> map ? text(map.get("auth")) : "";
+    if (!P256DH.matcher(p256dh).matches() || !AUTH.matcher(auth).matches()) {
+      return new Rejected("Clés de notification invalides.");
+    }
+    return new Accepted(endpoint, p256dh, auth, device(data.get("device")));
   }
 
   /**
@@ -47,6 +66,17 @@ public final class SubscriptionRules {
    * @return endpoint
    */
   public static String endpointOf(Map<String, ?> body) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return text(body.get("endpoint"));
+  }
+
+  /** EN5 : une valeur non chaîne vaut une valeur absente. */
+  private static String text(@Nullable Object value) {
+    return value instanceof String text ? text : "";
+  }
+
+  /** {@code mb_substr(trim($device), 0, 120) ?: null} ; non chaîne : nul (N-DV-6). */
+  private static @Nullable String device(@Nullable Object value) {
+    String device = PhpString.prefix(PhpString.trim(text(value)), DEVICE_LENGTH);
+    return device.isEmpty() || "0".equals(device) ? null : device;
   }
 }

@@ -1,6 +1,8 @@
 package com.taskora.notification.domain.model;
 
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -28,6 +30,10 @@ public record NotificationView(
     @Nullable Integer cardId,
     String createdAt) {
 
+  /** {@code DateTimeInterface::ATOM} : le décalage nul s'écrit {@code +00:00}. */
+  private static final DateTimeFormatter ATOM =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssxxx");
+
   /**
    * Construit la représentation.
    *
@@ -36,6 +42,18 @@ public record NotificationView(
    * @return représentation
    */
   public static NotificationView of(NotificationRow row, ZoneId zone) {
-    throw new UnsupportedOperationException("BackCodeur");
+    // Heure inexistante : décalée en avant ; heure ambiguë : décalage le plus récent (C-NF17).
+    String createdAt =
+        ZonedDateTime.of(row.createdAt(), zone).withLaterOffsetAtOverlap().format(ATOM);
+    return new NotificationView(
+        row.id(),
+        row.type(),
+        row.message(),
+        row.read(),
+        row.actor(),
+        row.boardId(),
+        row.boardTitle(),
+        row.cardId(),
+        createdAt);
   }
 }
