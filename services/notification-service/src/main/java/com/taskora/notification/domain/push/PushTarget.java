@@ -12,6 +12,6 @@ public record PushTarget(long id, String endpoint, String p256dh, String auth) {
 
   @Override
   public String toString() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return "PushTarget[masqué]";
   }
 }

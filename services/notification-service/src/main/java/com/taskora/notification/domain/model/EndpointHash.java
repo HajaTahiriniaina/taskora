@@ -1,5 +1,10 @@
 package com.taskora.notification.domain.model;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
 /** {@code PushSubscription::hash} : SHA-256 en hexadécimal. */
 public final class EndpointHash {
 
@@ -12,7 +17,7 @@ public final class EndpointHash {
    * @return 64 caractères hexadécimaux
    */
   public static String of(String endpoint) {
-    throw new UnsupportedOperationException("BackCodeur");
+    return of(endpoint.getBytes(StandardCharsets.UTF_8));
   }
 
   /**
@@ -22,6 +27,10 @@ public final class EndpointHash {
    * @return 64 caractères hexadécimaux
    */
   public static String of(byte[] endpoint) {
-    throw new UnsupportedOperationException("BackCodeur");
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(endpoint));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("SHA-256 indisponible", e);
+    }
   }
 }

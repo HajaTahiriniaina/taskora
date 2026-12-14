@@ -1,5 +1,7 @@
 package com.taskora.notification.domain.model;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
@@ -13,6 +15,8 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  */
 public record PushPayload(
     String title, String body, String url, String tag, @Nullable String type) {
+
+  private static final String APP_TITLE = "Taskora";
 
   /**
    * Charge utile d'une notification.
@@ -30,7 +34,16 @@ public record PushPayload(
       @Nullable Integer boardId,
       @Nullable String boardTitle,
       @Nullable Integer cardId) {
-    throw new UnsupportedOperationException("BackCodeur");
+    String url = "/boards";
+    if (boardId != null) {
+      url = "/boards/" + boardId + (cardId == null ? "" : "?card=" + cardId);
+    }
+    return new PushPayload(
+        boardId == null || boardTitle == null ? APP_TITLE : boardTitle,
+        message,
+        url,
+        cardId == null ? type.value() : "card-" + cardId,
+        type.value());
   }
 
   /**
@@ -39,7 +52,8 @@ public record PushPayload(
    * @return charge utile sans type
    */
   public static PushPayload test() {
-    throw new UnsupportedOperationException("BackCodeur");
+    return new PushPayload(
+        APP_TITLE, "Les notifications sont activées sur cet appareil 🎉", "/profile", "test", null);
   }
 
   /**
@@ -49,6 +63,14 @@ public record PushPayload(
    * @return texte JSON
    */
   public String json() {
-    throw new UnsupportedOperationException("BackCodeur");
+    Map<String, Object> members = new LinkedHashMap<>();
+    members.put("title", title);
+    members.put("body", body);
+    members.put("url", url);
+    members.put("tag", tag);
+    if (type != null) {
+      members.put("type", type);
+    }
+    return PhpPushJson.encode(members, type != null);
   }
 }

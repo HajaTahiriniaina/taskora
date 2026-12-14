@@ -13,7 +13,15 @@ public final class PhpString {
    * @return chaîne rognée
    */
   public static String trim(String value) {
-    throw new UnsupportedOperationException("BackCodeur");
+    int start = 0;
+    int end = value.length();
+    while (start < end && isTrimmed(value.charAt(start))) {
+      start++;
+    }
+    while (end > start && isTrimmed(value.charAt(end - 1))) {
+      end--;
+    }
+    return value.substring(start, end);
   }
 
   /**
@@ -24,6 +32,13 @@ public final class PhpString {
    * @return préfixe
    */
   public static String prefix(String value, int length) {
-    throw new UnsupportedOperationException("BackCodeur");
+    if (value.codePointCount(0, value.length()) <= length) {
+      return value;
+    }
+    return value.substring(0, value.offsetByCodePoints(0, length));
+  }
+
+  private static boolean isTrimmed(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == 0 || c == 0x0B;
   }
 }
