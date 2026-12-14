@@ -261,6 +261,14 @@ paths:
            `Cet élément est dans la corbeille.` ; carte archivée → accès normal ; **aucune lecture du stockage** ;
         5. stockage : objet absent → 404 `Ressource introuvable.` (DV-11) ; S3 403, 5xx, délai, connexion refusée → 500
            `Erreur interne du serveur.` ; tant qu'aucun octet n'est envoyé ;
+           **aucune nouvelle tentative sur la lecture diffusée S3** (`GET`, `GetObject` par un client de lecture dédié,
+           `S3ObjectStorage`, stratégie `doNotRetry`) : une erreur de S3, même transitoire (5xx, connexion
+           réinitialisée, délai), se voit immédiatement en 500 JSON `Erreur interne du serveur.`, jamais après plusieurs
+           essais alors que des octets pourraient déjà être partis. **Écart possible avec Symfony** : Flysystem s'appuie
+           sur le SDK AWS PHP et ses nouvelles tentatives par défaut, il peut donc réussir là où attachment-service
+           répond 500 sous une erreur transitoire (revue de T1, mineur m2, accepté). Ne sont pas concernés : `HEAD`
+           (`HeadObject`, nouvelles tentatives par défaut du SDK), le pilote `local` et `/uploads/{key}` (S3 : redirection
+           sans lecture de l'objet) ;
         6. 200 : en-têtes ci-dessous, puis flux par blocs de 64 Kio, mémoire bornée (A-ATT-14).
         `Range`, `If-Range`, `If-Modified-Since`, `If-None-Match` : **ignorés** (200 complet). `HEAD` : mêmes contrôles
         et mêmes en-têtes, sans corps ; en S3 l'existence est lue par `HeadObject` (pas de téléchargement).
