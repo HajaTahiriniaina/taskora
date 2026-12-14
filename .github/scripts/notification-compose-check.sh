@@ -42,6 +42,7 @@ hardening() { # libellé de la combinaison
   check "$1 : système de fichiers en lecture seule" "$(a .services.notification.read_only)" "true"
   check "$1 : tmpfs sur /tmp" "$(a '.services.notification.tmpfs | join(",")')" "/tmp:size=64m"
   check "$1 : mem_limit 512m" "$(a .services.notification.mem_limit)" "536870912"
+  check "$1 : aucun swap (memswap_limit égal à mem_limit)" "$(a '.services.notification | .memswap_limit == .mem_limit')" "true"
   check "$1 : cap_drop" "$(a '.services.notification.cap_drop | join(",")')" "ALL"
   check "$1 : cap_add absent" "$(a '.services.notification.cap_add // [] | length')" "0"
   check "$1 : no-new-privileges" "$(a '.services.notification.security_opt | join(",")')" "no-new-privileges:true"

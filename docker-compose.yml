@@ -453,8 +453,9 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     # JVM à 75 % de mem_limit (-XX:MaxRAMPercentage=75 dans l'image) ; justification dans N-ADR-7,
-    # à confirmer par la mesure sur pile jetable.
+    # à confirmer par la mesure sur pile jetable. memswap_limit égal à mem_limit : aucun swap.
     mem_limit: 512m
+    memswap_limit: 512m
     pids_limit: 256
     depends_on:
       database:
