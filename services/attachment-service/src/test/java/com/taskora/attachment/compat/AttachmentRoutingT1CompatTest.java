@@ -39,7 +39,7 @@ class AttachmentRoutingT1CompatTest {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-018 — t1Routes : GET et HEAD de /uploads/<clé> et de /content servis par attachment")
+      "SC-ATTACH-036 — t1Routes : GET et HEAD de /uploads/<clé> et de /content servis par attachment")
   void t1Routes() {
     for (String[] r :
         new String[][] {
@@ -55,7 +55,7 @@ class AttachmentRoutingT1CompatTest {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-018 — t1NeighboursStaySymfony : liste, téléversement, renommage, suppression, aperçu,"
+      "SC-ATTACH-036 — t1NeighboursStaySymfony : liste, téléversement, renommage, suppression, aperçu,"
           + " /api/uploads et /content/ restent sur Symfony")
   void t1NeighboursStaySymfony() {
     List<String[]> neighbours =

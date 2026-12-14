@@ -138,7 +138,7 @@ abstract class ContentContract extends T1WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-009 — AF-T1-12 : objet plus petit que la taille en base : Content-Length de la"
+      "SC-ATTACH-040 — AF-T1-12 : objet plus petit que la taille en base : Content-Length de la"
           + " base, tous les octets de l'objet puis connexion fermée (corps incomplet)")
   void smallerObject() {
     int id = seed("petit.pdf", BYTES, BYTES.length + 50L);
@@ -151,7 +151,7 @@ abstract class ContentContract extends T1WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-009 — AF-T1-12 : objet plus grand que la taille en base : en-têtes puis 0 octet,"
+      "SC-ATTACH-040 — AF-T1-12 : objet plus grand que la taille en base : en-têtes puis 0 octet,"
           + " connexion fermée")
   void largerObject() {
     int id = seed("grand.pdf", BYTES, 5);
@@ -254,7 +254,7 @@ abstract class ContentContract extends T1WebTestBase {
         "1%00"
       })
   @DisplayName(
-      "SC-ATTACH-009 — DV-12 : identifiant hors E12 : 404 « Ressource introuvable. », aucune requête"
+      "SC-ATTACH-039 — DV-12 : identifiant hors E12 : 404 « Ressource introuvable. », aucune requête"
           + " d'accès ni lecture du stockage (même « 01 », « 1.5 », « %201 » que Symfony prenait pour 1)")
   void idOutsideE12(String id) {
     int real = seed("a.pdf", BYTES, BYTES.length);

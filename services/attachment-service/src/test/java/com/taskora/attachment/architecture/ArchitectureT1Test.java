@@ -46,7 +46,7 @@ class ArchitectureT1Test {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-036 — getRequestURI n'est appelé que dans adapter.in.web, et UploadDeliveryController"
+      "SC-ATTACH-007 — getRequestURI n'est appelé que dans adapter.in.web, et UploadDeliveryController"
           + " l'appelle (chemin brut non décodé, A-ATT-13 point 1)")
   void requestUriOnlyInWebAdapter() {
     noClasses()
@@ -153,7 +153,7 @@ class ArchitectureT1Test {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-036 — adapter.in.web n'appelle jamais request.getParameter (le drapeau download se lit"
+      "SC-ATTACH-006 — adapter.in.web n'appelle jamais request.getParameter (le drapeau download se lit"
           + " dans la requête brute, DownloadFlag)")
   void noGetParameter() {
     noClasses()

@@ -85,7 +85,7 @@ class T1AccessMatrixIT extends T1WebTestBase {
   @ParameterizedTest(name = "pièce {0}")
   @ValueSource(ints = {9703, 9704, 9705})
   @DisplayName(
-      "SC-ATTACH-038 — corbeille de la carte, de la liste ou du tableau : 404 « Cet élément est dans"
+      "SC-ATTACH-039 — corbeille de la carte, de la liste ou du tableau : 404 « Cet élément est dans"
           + " la corbeille. » pour un membre, aucune lecture du stockage")
   void trashForMember(int id) {
     T1Instrumentation.reset();
@@ -100,7 +100,7 @@ class T1AccessMatrixIT extends T1WebTestBase {
   @ParameterizedTest(name = "pièce {0}")
   @ValueSource(ints = {9701, 9702, 9703, 9704, 9705})
   @DisplayName(
-      "SC-ATTACH-017 — non-membre (Eve) : toujours « Ressource introuvable. », y compris sur la"
+      "SC-ATTACH-039 (SC-ATTACH-017) — non-membre (Eve) : toujours « Ressource introuvable. », y compris sur la"
           + " corbeille (la corbeille ne révèle pas l'existence), aucune lecture du stockage")
   void nonMemberSeesNothing(int id) {
     T1Instrumentation.reset();
@@ -129,7 +129,7 @@ class T1AccessMatrixIT extends T1WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-038 — IDOR entre tableaux dans les deux sens : Alice n'atteint pas la pièce du"
+      "SC-ATTACH-039 — IDOR entre tableaux dans les deux sens : Alice n'atteint pas la pièce du"
           + " tableau d'Eve, Eve n'atteint pas celle d'Alice")
   void idorBetweenBoards() {
     assertNotFound(getAs(T1Data.ALICE, content(9710)));
@@ -139,7 +139,7 @@ class T1AccessMatrixIT extends T1WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-038 — l'accès se fait en une requête sur les tables de la tranche (A-ATT-6)")
+      "SC-ATTACH-039 — l'accès se fait en une requête sur les tables de la tranche (A-ATT-6)")
   void oneAccessQuery() {
     T1Instrumentation.reset();
     assertThat(getAs(T1Data.ALICE, content(9701)).status()).isEqualTo(200);

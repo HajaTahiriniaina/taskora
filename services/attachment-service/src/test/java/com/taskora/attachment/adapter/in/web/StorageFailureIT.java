@@ -102,7 +102,7 @@ class StorageFailureIT extends T1WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-041 — stockage S3 : 503 (après les nouvelles tentatives du SDK) : 500 JSON")
+      "SC-ATTACH-041 — stockage S3 : 503, sans nouvelle tentative (lecture GET, m2) : 500 JSON")
   void unavailable(CapturedOutput output) {
     WIRE.stubFor(any(urlPathMatching(OBJECTS)).willReturn(aResponse().withStatus(503)));
     assertInternalError(fetch(), output);
