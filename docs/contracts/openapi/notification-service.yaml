@@ -1,0 +1,494 @@
+openapi: 3.1.0
+info:
+  title: Taskora notification-service
+  version: 0.1.0
+  summary: Notifications de l'application (panneau 🔔) et appareils Web Push
+  description: |
+    Contrat **public** de notification-service (phase 5). Publié **avant** le code (BackAli, 14/12/2026, étape 0 de T0).
+    Statut par tranche (`x-tranches`) :
+    - **T0 (socle)** : aucune route servie ; les 10 routes sont **listées** pour la garde de couverture du contrat. Tout
+      reste servi par Symfony (`NOTIFICATION_T1_UPSTREAM` … `NOTIFICATION_T3_UPSTREAM` = `api:80`).
+    - **T1** (lecture et marquage, `^/api/notifications(/.*)?$`) et **T2** (appareils, `^/api/push(/.*)?$`) :
+      comportements décrits d'après le code de Symfony au 14/12/2026 (`NotificationController`, `PushController`,
+      `Presenter`, `PushSender`) ; ils sont **figés par le miroir** avant les tests de chaque tranche.
+    - **T3** : endpoint interne, voir notification-service.internal.yaml.
+
+    Les routes, statuts, corps et messages sont ceux de Symfony, **sauf** les divergences décidées (D-NOTIF-7 = a,
+    docs/specs/decisions.md ; liste complète : docs/architecture/notification-migration.md §5). Extensions :
+    - `x-tranche` : tranche qui bascule l'opération ;
+    - `x-compat` : comportement de Symfony **reproduit** (fait NF du cadrage ou C-NF de notification-migration.md) ;
+    - `x-divergence` : écart voulu avec Symfony (référence de notification-migration.md §5).
+
+    Règles transverses :
+    - `/api/**` : `Authorization: Bearer <JWT RS256>` émis par identity-service ou Symfony (validation par clé publique,
+      B-ADR-2 repris) ; 401 au format Lexik `{"code":401,"message":…}` + `WWW-Authenticate: Bearer`, **identique à
+      board-service**.
+    - Visibilité : un utilisateur ne voit, ne marque et ne supprime que **ses** notifications et **ses** appareils
+      (NF14) ; aucune lecture d'appartenance au tableau, **aucune lecture de la corbeille** (EN3).
+    - Identifiant de chemin non entier positif (`abc`, `0`, `-1`, > 2 147 483 647) → 404 `Ressource introuvable.` sur les
+      routes `/api/notifications/{id}/…` (EN4) ; inexistant, d'un autre ou non numérique : **même** 404 (corps,
+      en-têtes, nombre de requêtes SQL), aucune fuite d'existence (EN2).
+    - Corps : vide = `{}` ; corps qui n'est pas un **objet** JSON (tableau compris) → 400 `JSON invalide.` (U13).
+    - Ordre déterministe `createdAt` décroissant puis `id` décroissant (R-N8, N-DV-8).
+    - Dates : ATOM avec le décalage de Paris (`2026-12-01T17:00:00+01:00`), secondes entières ; heure ambiguë d'octobre
+      au décalage d'hiver (`+01:00`, C-NF17).
+    - 5xx → `{"error":"Erreur interne du serveur."}`.
+    - Marqueur de test : `X-Taskora-Backend: notification` si `NOTIFICATION_ROUTING_MARKER=on` (CI et recette).
+
+    Références : docs/specs/notifications-push.md, docs/specs/phase-5-notification-cadrage.md,
+    docs/specs/phase-5-notification-workorder-t0.md, docs/architecture/notification-migration.md,
+    docs/architecture/backend-hexagonal.md §12 (N-ADR-1 à N-ADR-8),
+    docs/contracts/openapi/notification-service.internal.yaml.
+servers:
+  - url: /
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers notification-service (`NOTIFICATION_Tn_UPSTREAM`)
+security:
+  - bearerAuth: []
+x-route-count: 10
+x-tranches:
+  T0:
+    status: socle, aucune route servie
+    routes: []
+    scenarios: [SC-NOTIF-008, SC-NOTIF-009, SC-NOTIF-010, SC-NOTIF-011, SC-NOTIF-012, SC-NOTIF-013, SC-NOTIF-014, SC-NOTIF-015, SC-NOTIF-016, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-019]
+  T1:
+    status: listée (détaillée avant les tests de T1, après le miroir)
+    upstream: NOTIFICATION_T1_UPSTREAM
+    nginx: '^/api/notifications(/.*)?$'
+    operations: [listNotifications, countUnreadNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification]
+    scenarios: [SC-NOTIF-001, SC-NOTIF-004, SC-NOTIF-005, SC-NOTIF-006, SC-NOTIF-007, SC-NOTIF-020, SC-NOTIF-021, SC-NOTIF-022, SC-NOTIF-023]
+  T2:
+    status: listée
+    upstream: NOTIFICATION_T2_UPSTREAM
+    nginx: '^/api/push(/.*)?$'
+    operations: [getPushConfig, subscribePush, unsubscribePush, removePushDevice, sendTestPush]
+    scenarios: [SC-PUSH-001, SC-PUSH-002, SC-PUSH-003, SC-PUSH-004, SC-PUSH-007, SC-PUSH-008, SC-PUSH-010, SC-NOTIF-024, SC-NOTIF-025]
+  T3:
+    status: endpoint interne, voir notification-service.internal.yaml
+    upstream: NOTIFICATION_T3_UPSTREAM
+    operations: []
+x-divergences:
+  EN1: { statut: décidée (D-NOTIF-7 = a), objet: notification sans carte → 500 au marquage et à la suppression, valeur: 200 / 204 }
+  EN2: { statut: décidée (D-NOTIF-7 = a), objet: 'notification d''un autre → 404 `Erreur`', valeur: '404 `Ressource introuvable.`' }
+  EN3: { statut: décidée (D-NOTIF-7 = a), objet: carte dans la corbeille → 404 avant le contrôle du destinataire, valeur: corbeille jamais lue }
+  EN4: { statut: décidée (D-NOTIF-7 = a), objet: 'id non numérique → 404 `The value for the "id" route parameter is invalid.` (C-NF13)', valeur: '404 `Ressource introuvable.`' }
+  EN5: { statut: décidée (D-NOTIF-7 = a), objet: valeur non chaîne convertie par `(string)`, valeur: message 400 existant du champ }
+  EN6: { statut: décidée (D-NOTIF-7 = a), objet: '`\n` final accepté (clés, chemin de l''endpoint)', valeur: 'ancrage strict `\z`, refus 400' }
+  EN7: { statut: décidée (D-NOTIF-7 = a), objet: abonnement concurrent → 500, valeur: '201 pour les deux, une ligne' }
+  U13: { statut: décidée (D-NOTIF-7 = a), objet: corps JSON tableau accepté comme objet vide, valeur: '400 `JSON invalide.`' }
+  N-DV-1: { statut: décidée (N-ADR-5), objet: 'port `:0` ou vide, informations d''utilisateur dans l''endpoint', valeur: refus (plus strict) }
+  N-DV-2: { statut: décidée (N-ADR-5), objet: endpoint non URI RFC 3986 ASCII (contrôle, espace, non-ASCII), valeur: refus (plus strict) }
+  N-DV-3: { statut: décidée (N-ADR-5), objet: hôte différent entre parse_url et l'analyseur d'envoi, valeur: refus (plus strict) }
+  N-DV-6: { statut: proposée (famille EN5, à confirmer par Paul), objet: '`device` non chaîne stocké en texte', valeur: '`null`' }
+  N-DV-8: { statut: décidée (R-N8), objet: ordre des ex aequo, valeur: '`created_at DESC, id DESC`' }
+  N-DV-9: { statut: proposée (à confirmer par Paul), objet: 'POST /api/push/test sans VAPID configuré → 500 chez Symfony (C-NF19)', valeur: '400 `Le service de notification du navigateur a refusé le message.`, aucun appel' }
+  N-DV-10: { statut: proposée (famille E12, à confirmer par Paul), objet: 'chemin inconnu sous /api/notifications ou /api/push, ou id hors entier 32 bits → 404 `No route found …` ou `The value for the "id" route parameter is invalid.`', valeur: '404 avec le message de l''opération (`Ressource introuvable.` ; `Appareil introuvable.` pour /api/push/devices/{id})' }
+tags:
+  - name: notifications
+    description: Panneau des notifications (T1)
+  - name: push
+    description: Appareils Web Push du compte courant (T2)
+paths:
+  /api/notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: Compteur de non lues et 40 notifications les plus récentes
+      description: |
+        `unread` = toutes les non lues du compte ; `items` = les 40 plus récentes (aucune pagination, NF15), ordre
+        `createdAt` décroissant puis `id` décroissant. Une requête pour la liste, une pour le compteur (aucun N+1).
+      x-tranche: T1
+      x-compat: [NF14, NF15, NF17]
+      x-divergence: [N-DV-8]
+      x-scenarios: [SC-NOTIF-001, SC-NOTIF-021]
+      responses:
+        '200':
+          description: Liste (éventuellement vide)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/notifications/unread-count:
+    get:
+      operationId: countUnreadNotifications
+      tags: [notifications]
+      summary: Nombre de notifications non lues (sondé toutes les 15 s par le front)
+      description: Une seule requête SQL (index `(recipient_id, is_read)`). p95 ≤ p95 de Symfony + 20 ms (SC-NOTIF-023).
+      x-tranche: T1
+      x-compat: [NF11, NF15]
+      x-scenarios: [SC-NOTIF-001, SC-NOTIF-023]
+      responses:
+        '200':
+          description: Compteur
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnreadCount' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [notifications]
+      summary: Marquer toutes mes notifications comme lues
+      description: '`UPDATE … SET is_read = 1 WHERE recipient_id = :moi` (lues ou non) ; corps ignoré.'
+      x-tranche: T1
+      x-compat: [NF16]
+      x-scenarios: [SC-NOTIF-005]
+      responses:
+        '200':
+          description: 'Toujours `{unread: 0}`'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [unread]
+                properties:
+                  unread: { type: integer, const: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/notifications/{id}/read:
+    parameters:
+      - $ref: '#/components/parameters/NotificationId'
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Marquer une de mes notifications comme lue (idempotent)
+      description: |
+        Notification à soi, avec ou sans carte, carte dans la corbeille comprise → 200 avec `read: true` (EN1, EN3).
+        Inexistante, d'un autre ou id non entier positif → **même** 404 `Ressource introuvable.` (EN2, EN4). Corps ignoré.
+      x-tranche: T1
+      x-compat: [NF14, NF16, NF17]
+      x-divergence: [EN1, EN2, EN3, EN4]
+      x-scenarios: [SC-NOTIF-004, SC-NOTIF-022]
+      responses:
+        '200':
+          description: Notification marquée lue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/notifications/{id}:
+    parameters:
+      - $ref: '#/components/parameters/NotificationId'
+    delete:
+      operationId: deleteNotification
+      tags: [notifications]
+      summary: Supprimer une de mes notifications
+      description: Mêmes règles que `markNotificationRead` (EN1 à EN4).
+      x-tranche: T1
+      x-compat: [NF14, NF16]
+      x-divergence: [EN1, EN2, EN3, EN4]
+      x-scenarios: [SC-NOTIF-006, SC-NOTIF-022]
+      responses:
+        '204': { description: Supprimée }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/push:
+    get:
+      operationId: getPushConfig
+      tags: [push]
+      summary: Configuration Web Push et appareils du compte courant
+      description: |
+        `configured` ⇔ `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` non vides ; `publicKey` = la chaîne configurée,
+        **inchangée** (éventuellement `""`, SC-PUSH-010) ; appareils triés `createdAt` puis `id` décroissants ;
+        `endpointHash` recalculé depuis l'endpoint (C-NF25).
+      x-tranche: T2
+      x-compat: [NF19, NF25, C-NF25]
+      x-divergence: [N-DV-8]
+      x-scenarios: [SC-PUSH-001, SC-PUSH-007, SC-NOTIF-024, SC-NOTIF-025]
+      responses:
+        '200':
+          description: Configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/push/subscriptions:
+    post:
+      operationId: subscribePush
+      tags: [push]
+      summary: Abonner ce navigateur (rattaché au compte courant si l'endpoint est déjà connu)
+      description: |
+        Règles (NF23, NF24, N-ADR-5) : `endpoint` ≤ 2 000 octets et dans la liste blanche (`EndpointAllowlist`) ; sinon
+        400 `Service de notification du navigateur non reconnu.` ; `keys.p256dh` `^[A-Za-z0-9_\-=]{20,200}\z`,
+        `keys.auth` `^[A-Za-z0-9_\-=]{8,100}\z` ; sinon 400 `Clés de notification invalides.` ; valeur non chaîne → le
+        message du champ (EN5) ; `device` rogné (`trim` PHP), coupé à 120 points de code, vide ou `"0"` → `null`, non
+        chaîne → `null` (N-DV-6). Endpoint déjà connu (même hachage), quel que soit le compte → rattaché au compte
+        courant, clés et libellé mis à jour, `createdAt` et `lastSuccessAt` conservés, **ancien** `id` renvoyé (NF24).
+        Deux abonnements simultanés du même navigateur → 201 pour les deux, une seule ligne (EN7).
+      x-tranche: T2
+      x-compat: [NF23, NF24, C-NF23, C-NF24]
+      x-divergence: [EN5, EN6, EN7, U13, N-DV-1, N-DV-2, N-DV-3, N-DV-6]
+      x-scenarios: [SC-PUSH-002, SC-PUSH-003, SC-PUSH-004, SC-NOTIF-024]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubscribeRequest' }
+      responses:
+        '201':
+          description: Abonnement créé ou rattaché
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IdOnly' }
+        '400':
+          description: Corps, endpoint ou clés invalides
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                endpoint: { value: { error: Service de notification du navigateur non reconnu. } }
+                keys: { value: { error: Clés de notification invalides. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      operationId: unsubscribePush
+      tags: [push]
+      summary: Désabonner ce navigateur
+      description: |
+        204 **toujours** ; l'abonnement n'est supprimé que s'il appartient au compte courant (NF25). `endpoint` absent ou
+        non chaîne → rien n'est supprimé.
+      x-tranche: T2
+      x-compat: [NF25]
+      x-divergence: [U13]
+      x-scenarios: [SC-PUSH-008, SC-NOTIF-024]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndpointRequest' }
+      responses:
+        '204': { description: Désabonné (ou rien à faire) }
+        '400':
+          description: Corps qui n'est pas un objet JSON (U13)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/push/devices/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Exigence `\d+` de Symfony ; autre forme, `0` ou au-delà de 2 147 483 647 → 404 `Appareil introuvable.` (N-DV-10)
+        schema: { type: integer, minimum: 1 }
+    delete:
+      operationId: removePushDevice
+      tags: [push]
+      summary: Retirer un de mes appareils (profil)
+      description: Inexistant ou d'un autre → **même** 404 `Appareil introuvable.` (NF25).
+      x-tranche: T2
+      x-compat: [NF25]
+      x-divergence: [N-DV-10]
+      x-scenarios: [SC-PUSH-007, SC-NOTIF-024]
+      responses:
+        '204': { description: Retiré }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Inexistant ou d'un autre compte
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notFound: { value: { error: Appareil introuvable. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/push/test:
+    post:
+      operationId: sendTestPush
+      tags: [push]
+      summary: Envoyer une bannière de test à ce navigateur (synchrone, 8 s)
+      description: |
+        Abonnement de l'endpoint appartenant au compte courant, sinon 404. Envoi **synchrone** hors file (N-ADR-6 point
+        7), charge utile `{"title":"Taskora","body":"Les notifications sont activées sur cet appareil 🎉","url":"\/profile","tag":"test"}`
+        (encodée comme `sendNow` : `/` échappé, sans `type`, NF21). Succès → `{sent: true}` et `last_success_at` mis à
+        jour ; 404/410 → abonnement supprimé puis 400 ; tout autre refus ou panne → 400. Endpoint stocké hors liste
+        blanche → aucun appel, 400 (N-ADR-5). VAPID non configuré → aucun appel, 400 (N-DV-9 ; Symfony : 500).
+      x-tranche: T2
+      x-compat: [NF21, NF22, NF25]
+      x-divergence: [U13, N-DV-9]
+      x-scenarios: [SC-PUSH-001, SC-NOTIF-025]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndpointRequest' }
+      responses:
+        '200':
+          description: Bannière acceptée par le service push
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [sent]
+                properties:
+                  sent: { type: boolean, const: true }
+        '400':
+          description: Corps non objet (U13), ou service push qui refuse le message
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invalidJson: { value: { error: JSON invalide. } }
+                refused: { value: { error: Le service de notification du navigateur a refusé le message. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: Navigateur non abonné, ou abonnement d'un autre compte (même message)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notSubscribed: { value: { error: Ce navigateur n’est pas abonné aux notifications. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT RS256 émis par identity-service ou Symfony ; validé par la clé publique seule (B-ADR-2)
+  parameters:
+    NotificationId:
+      name: id
+      in: path
+      required: true
+      description: Entier strictement positif ; toute autre forme → 404 `Ressource introuvable.` (EN4)
+      schema: { type: integer, minimum: 1, maximum: 2147483647 }
+  responses:
+    Unauthorized:
+      description: JWT absent, invalide ou expiré (format Lexik, identique à board-service)
+      headers:
+        WWW-Authenticate: { schema: { type: string, const: Bearer } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AuthError' }
+    NotFound:
+      description: Inexistante, d'un autre compte, ou id non entier positif (même corps, mêmes en-têtes)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            notFound: { value: { error: Ressource introuvable. } }
+    InternalError:
+      description: Erreur interne
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            internal: { value: { error: Erreur interne du serveur. } }
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string }
+    AuthError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: integer, const: 401 }
+        message: { type: string }
+    UserSummary:
+      description: Même schéma que `UserSummary` de board-service.yaml (`Presenter::user`)
+      type: object
+      additionalProperties: false
+      required: [id, name, email, avatarColor]
+      properties:
+        id: { type: integer, minimum: 1 }
+        name: { type: string }
+        email: { type: string }
+        avatarColor: { type: string }
+    NotificationType:
+      type: string
+      enum: [board_invite, member_joined, member_removed, card_assigned, card_moved, card_due, card_comment]
+    Notification:
+      description: '`Presenter::notification` (SC-NOTIF-010, oracle O4)'
+      type: object
+      additionalProperties: false
+      required: [id, type, message, read, actor, boardId, boardTitle, cardId, createdAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        type: { $ref: '#/components/schemas/NotificationType' }
+        message: { type: string, maxLength: 500 }
+        read: { type: boolean }
+        actor:
+          description: '`null` si le compte de l''acteur a été supprimé ou si l''action est anonyme'
+          oneOf:
+            - { $ref: '#/components/schemas/UserSummary' }
+            - { type: 'null' }
+        boardId: { type: [integer, 'null'] }
+        boardTitle: { type: [string, 'null'], description: 'titre courant du tableau (même dans la corbeille), `null` sans tableau' }
+        cardId: { type: [integer, 'null'] }
+        createdAt: { type: string, format: date-time, description: 'ATOM, heure de Paris' }
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [unread, items]
+      properties:
+        unread: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 40
+          items: { $ref: '#/components/schemas/Notification' }
+    UnreadCount:
+      type: object
+      additionalProperties: false
+      required: [unread]
+      properties:
+        unread: { type: integer, minimum: 0 }
+    Device:
+      type: object
+      additionalProperties: false
+      required: [id, kind, device, endpointHash, createdAt, lastSuccessAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        kind: { type: string, const: web }
+        device: { type: [string, 'null'], maxLength: 120 }
+        endpointHash: { type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 hexadécimal minuscule de l'endpoint }
+        createdAt: { type: string, format: date-time }
+        lastSuccessAt: { type: [string, 'null'], format: date-time }
+    PushConfig:
+      type: object
+      additionalProperties: false
+      required: [configured, publicKey, devices]
+      properties:
+        configured: { type: boolean }
+        publicKey: { type: string, description: 'chaîne configurée, inchangée (base64url sans remplissage), ou `""`' }
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+    SubscribeRequest:
+      description: |
+        `PushSubscription.toJSON()` du navigateur, plus un libellé. Schéma **documentaire** : les champs mal typés sont
+        refusés avec les messages de l'opération (EN5), jamais par un message générique de validation.
+      type: object
+      properties:
+        endpoint: { type: string, maxLength: 2000 }
+        keys:
+          type: object
+          properties:
+            p256dh: { type: string, minLength: 20, maxLength: 200 }
+            auth: { type: string, minLength: 8, maxLength: 100 }
+        device: { type: [string, 'null'] }
+    EndpointRequest:
+      description: Schéma documentaire ; `endpoint` absent ou non chaîne → traité comme inconnu
+      type: object
+      properties:
+        endpoint: { type: string }
+    IdOnly:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: integer, minimum: 1 }

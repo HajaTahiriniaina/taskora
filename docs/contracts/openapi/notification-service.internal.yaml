@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Taskora notification-service — endpoint interne (destinataire de l'outbox de board-service)
+  version: 0.1.0
+  summary: Reprise, au même contrat, de POST /internal/notifications de Symfony
+  description: |
+    **Non public.** Tranche **T3** de la phase 5 (cadrage §7) ; listé dès T0, non servi avant T3.
+    **Même contrat** que [symfony.internal.yaml](symfony.internal.yaml) pour `createNotifications` : corps de requête
+    (`NotificationRequested/v1` de board-service.internal.yaml) et réponses sont **référencés**, jamais recopiés :
+    mêmes validations, mêmes messages, mêmes statuts, même idempotence, même réponse `{created}` (NF10, SC-NOTIF-026).
+    Seuls changent l'appelé et le secret (D-NOTIF-4 = a, décision du 14/12/2026) :
+    - board-service appellera l'adresse fixe `http://web:8088` (nouvelle variable de board `NOTIFICATION_INTERNAL_URL`,
+      positionnée une fois, recréation regroupée avec celle de `STORAGE_INTERNAL_URL`, D-ATT-5) ; nginx achemine vers
+      `$upstream_notification_t3` (`api:80` ou `notification:8080`), commuté par
+      `taskora-upstream set NOTIFICATION_T3_UPSTREAM=…`. Emplacement de l'écoute 8088 **non déclaré en T0** : il l'est en
+      T3, avec l'amendement autorisé par écrit de `NginxClaimListenerStaticTest#onlyClaimIsRelayed` de board (comme
+      A-ATT-12 point 1). En T0, `POST /internal/notifications` reçoit le 404 de nginx sur 8088 et le 404 JSON de
+      `location ^~ /internal/` sur l'écoute 80 (SC-NOTIF-008) ;
+    - secret **dédié** `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`, en-tête `X-Internal-Secret`, comparé en temps constant ;
+      notification-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;
+    - pendant la transition, Symfony accepte **aussi** `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` sur
+      `/internal/notifications` seulement (changement de Symfony à faire avant T3, dans le déploiement d'`api` déjà
+      requis, avec les correctifs EN1 et EN2 de D-NOTIF-7) ; `symfony.internal.yaml` sera mis à jour à ce moment.
+    Règles propres à notification-service (N-ADR-2, N-ADR-6) :
+    - chaîne de sécurité `/internal/**` sur le chemin décodé et normalisé, refus par défaut (B-ADR-5 point 5) ; jamais
+      de JWT ; secret vide, de moins de 32 caractères ou réutilisé → refus de démarrer (N-ADR-7) ;
+    - reçu `taskora.internal_event_receipt` **partagé** avec Symfony (D-NOTIF-3 = a), inséré **en premier** dans la
+      transaction des notifications : un `eventId` traité par l'un n'est jamais retraité par l'autre (SC-NOTIF-027) ;
+      `eventId` mis en minuscules avant tout usage ;
+    - Web Push : lignes `notification.push_delivery` écrites dans la même transaction, envoyées après validation
+      (D-NOTIF-5 = a, N-ADR-6) ; la réponse n'attend jamais un service push ;
+    - divergence voulue proposée EN9 : `eventId` suivi de `\n` → 400 `Le champ "eventId" est invalide.` (Symfony : 500,
+      notification-migration.md C-NF10-EN9) ; toutes les autres réponses sont identiques.
+servers:
+  - url: http://web:8088
+    description: Adresse fixe appelée par board-service (`NOTIFICATION_INTERNAL_URL`), commutée par nginx (T3)
+  - url: http://notification:8080
+    description: notification-service sur le réseau `backend` (tests, et amont de nginx après la bascule de T3)
+security:
+  - boardToNotification: []
+x-tranche: T3
+x-same-contract-as: symfony.internal.yaml
+x-divergences:
+  EN9: { statut: proposée (famille EN6, à confirmer par Paul), objet: '`eventId` suivi de `\n` → 500 (1406)', valeur: '400 `Le champ "eventId" est invalide.`' }
+paths:
+  /internal/notifications:
+    post:
+      operationId: createNotifications
+      summary: Créer les notifications d'une action de board-service et mettre en file le Web Push (même contrat que Symfony)
+      x-tranche: T3
+      x-divergence: [EN9]
+      x-scenarios: [SC-NOTIF-002, SC-NOTIF-003, SC-NOTIF-026, SC-NOTIF-027, SC-NOTIF-028, SC-PUSH-005, SC-PUSH-006, SC-PUSH-009]
+      parameters:
+        - $ref: '#/components/parameters/InternalSecret'
+      requestBody: { $ref: '#/components/requestBodies/NotificationRequested' }
+      responses:
+        '200': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Denied' }
+        '500': { $ref: '#/components/responses/Internal' }
+components:
+  securitySchemes:
+    boardToNotification:
+      type: apiKey
+      in: header
+      name: X-Internal-Secret
+      description: Secret `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` (board-service → notification-service), variable d'environnement, jamais commité (U12, D-NOTIF-4 = a)
+  parameters:
+    InternalSecret:
+      name: X-Internal-Secret
+      in: header
+      required: true
+      description: '`INTERNAL_SECRET_BOARD_TO_NOTIFICATION` uniquement ; `INTERNAL_SECRET_BOARD_TO_SYMFONY`, `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, `INTERNAL_API_SECRET` ou `INTERNAL_SECRET_IDENTITY_TO_BOARD` → 401'
+      schema: { type: string, minLength: 32 }
+  requestBodies:
+    NotificationRequested:
+      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/requestBody'
+  responses:
+    Created:
+      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/responses/200'
+    BadRequest:
+      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/responses/400'
+    Denied:
+      $ref: 'symfony.internal.yaml#/components/responses/Denied'
+    Internal:
+      $ref: 'symfony.internal.yaml#/components/responses/Internal'
