@@ -1,0 +1,308 @@
+package com.taskora.notification.integration;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.github.tomakehurst.wiremock.http.Fault;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import com.taskora.notification.application.port.out.PushGatewayPort;
+import com.taskora.notification.domain.push.PushResult;
+import com.taskora.notification.domain.push.PushTarget;
+import com.taskora.notification.domain.push.Urgency;
+import com.taskora.notification.support.Browser;
+import com.taskora.notification.support.NotificationContextTestBase;
+import com.taskora.notification.support.PhpOracle;
+import com.taskora.notification.support.PushServiceSimulator;
+import com.taskora.notification.support.Sentinels;
+import com.taskora.notification.support.VapidJwt;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+/**
+ * SC-NOTIF-014 (critique) — rapport d'envoi contre un service push simulé (WireMock HTTPS), atteint
+ * par les beans de test du résolveur DNS et du {@code SSLContext}. Aucun service push réel.
+ */
+@Import(PushServiceSimulator.Beans.class)
+@ExtendWith(OutputCaptureExtension.class)
+class PushGatewayIT extends NotificationContextTestBase {
+  private static final byte[] PAYLOAD =
+      "{\"title\":\"Taskora\",\"body\":\"é\"}".getBytes(StandardCharsets.UTF_8);
+  private static final Browser BROWSER = Browser.create();
+
+  @Autowired PushGatewayPort gateway;
+
+  @DynamicPropertySource
+  static void contextProperties(DynamicPropertyRegistry r) {
+    registerProperties(r, Map.of());
+  }
+
+  @BeforeEach
+  void reset() {
+    PushServiceSimulator.SERVER.resetAll();
+    PushServiceSimulator.RESOLVED.clear();
+  }
+
+  private static PushTarget target(long id, String endpoint) {
+    return new PushTarget(id, endpoint, BROWSER.p256dh(), BROWSER.auth());
+  }
+
+  private static PushTarget at(long id, String host, String path) {
+    return target(id, "https://" + host + path);
+  }
+
+  private PushResult send(PushTarget target) {
+    return gateway.send(target, PAYLOAD, Duration.ofSeconds(86_400), Urgency.NORMAL);
+  }
+
+  private static void stub(String path, int status) {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo(path)).willReturn(aResponse().withStatus(status)));
+  }
+
+  private static List<LoggedRequest> requests() {
+    return PushServiceSimulator.SERVER.findAll(anyRequestedFor(anyUrl()));
+  }
+
+  private static String warnings(CapturedOutput output) {
+    return output
+        .getAll()
+        .lines()
+        .filter(l -> l.contains("WARN"))
+        .collect(Collectors.joining("\n"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {200, 201, 202})
+  @DisplayName("SC-NOTIF-014 2xx : succès")
+  void delivered(int status) {
+    stub("/fcm/send/ok", status);
+    assertThat(send(at(1, PushServiceSimulator.FCM, "/fcm/send/ok")))
+        .isEqualTo(new PushResult.Delivered());
+    assertThat(requests()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-014 requête envoyée : POST, en-têtes comme web-push, VAPID vérifiable, corps"
+          + " déchiffrable")
+  void request() {
+    stub("/fcm/send/req", 201);
+    send(at(2, PushServiceSimulator.FCM, "/fcm/send/req"));
+    LoggedRequest r = requests().get(0);
+    assertThat(r.getMethod().getName()).isEqualTo("POST");
+    assertThat(r.getHeader("Host")).startsWith(PushServiceSimulator.FCM);
+    var php =
+        PhpOracle.results("t0-webpush.json").stream()
+            .filter(c -> !PhpOracle.threw(c))
+            .findFirst()
+            .orElseThrow()
+            .get("value")
+            .get("headers");
+    for (String name : List.of("Content-Type", "Content-Encoding", "TTL", "Urgency")) {
+      assertThat(r.getHeader(name)).as(name).isEqualTo(php.get(name).asString());
+    }
+    assertThat(r.getHeader("Content-Length")).isEqualTo(Integer.toString(r.getBody().length));
+    assertThat(r.containsHeader("Topic")).isFalse();
+    assertThat(r.containsHeader("Crypto-Key")).isFalse();
+    VapidJwt jwt = VapidJwt.parse(r.getHeader("Authorization"));
+    assertThat(jwt.k()).isEqualTo(Sentinels.VAPID.publicKey());
+    assertThat(jwt.verifies(Sentinels.VAPID.publicKey())).isTrue();
+    assertThat(jwt.claims())
+        .contains("\"aud\":\"https://fcm.googleapis.com\"")
+        .contains("\"sub\":\"" + Sentinels.SUBJECT + "\"");
+    assertThat(BROWSER.decrypt(r.getBody()).payload()).isEqualTo(PAYLOAD);
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 TTL et Urgency transmis tels que demandés")
+  void ttlAndUrgency() {
+    stub("/ttl", 201);
+    gateway.send(
+        at(3, PushServiceSimulator.APPLE, "/ttl"), PAYLOAD, Duration.ofSeconds(120), Urgency.LOW);
+    assertThat(requests().get(0).getHeader("TTL")).isEqualTo("120");
+    assertThat(requests().get(0).getHeader("Urgency")).isEqualTo("low");
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {404, 410})
+  @DisplayName("SC-NOTIF-014 404 et 410 : expiré, rejouable sans erreur")
+  void expired(int status) {
+    stub("/gone", status);
+    PushTarget t = at(4, PushServiceSimulator.WINDOWS, "/gone");
+    assertThat(send(t)).isEqualTo(new PushResult.Expired(status));
+    assertThat(send(t)).isEqualTo(new PushResult.Expired(status));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {400, 401, 403, 413, 429, 500, 502, 503})
+  @DisplayName(
+      "SC-NOTIF-014 autres 4xx et 5xx : refusé, un seul appel, journal avec code, hôte et id")
+  void refused(int status, CapturedOutput output) {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo("/fcm/send/" + Sentinels.ENDPOINT_PATH))
+            .willReturn(aResponse().withStatus(status).withHeader("Retry-After", "1")));
+    assertThat(
+            send(
+                at(
+                    41_000 + status,
+                    PushServiceSimulator.FCM,
+                    "/fcm/send/" + Sentinels.ENDPOINT_PATH)))
+        .isEqualTo(new PushResult.Refused(status));
+    assertThat(requests()).hasSize(1);
+    assertThat(warnings(output))
+        .contains(
+            "push refusé status="
+                + status
+                + " host="
+                + PushServiceSimulator.FCM
+                + " subscription="
+                + (41_000 + status))
+        .doesNotContain(Sentinels.ENDPOINT_PATH);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {301, 302, 307, 308})
+  @DisplayName("SC-NOTIF-014 redirection : refusée et jamais suivie")
+  void redirect(int status) {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo("/moved"))
+            .willReturn(
+                aResponse()
+                    .withStatus(status)
+                    .withHeader(
+                        "Location", "https://" + PushServiceSimulator.APPLE + "/redirected")));
+    stub("/redirected", 201);
+    assertThat(send(at(5, PushServiceSimulator.FCM, "/moved")))
+        .isEqualTo(new PushResult.Refused(status));
+    assertThat(requests()).extracting(LoggedRequest::getUrl).containsExactly("/moved");
+    assertThat(PushServiceSimulator.RESOLVED).doesNotContain(PushServiceSimulator.APPLE);
+  }
+
+  private PushResult timed(PushTarget target, Duration min, Duration max) {
+    long start = System.nanoTime();
+    PushResult result = send(target);
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isBetween(min, max);
+    return result;
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 réponse après 9 s : panne au délai total de 8 s")
+  void timeout(CapturedOutput output) {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo("/slow"))
+            .willReturn(aResponse().withStatus(201).withFixedDelay(9_000)));
+    assertThat(
+            timed(
+                at(6, PushServiceSimulator.FCM, "/slow"),
+                Duration.ofMillis(7_500),
+                Duration.ofMillis(8_900)))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.TIMEOUT));
+    assertThat(warnings(output))
+        .contains(
+            "push en échec kind=TIMEOUT host=" + PushServiceSimulator.FCM + " subscription=6");
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 connexion fermée sans réponse : panne, un seul appel")
+  void closedConnection() {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo("/reset")).willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
+    assertThat(send(at(7, PushServiceSimulator.FCM, "/reset")))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.IO));
+    assertThat(requests()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 connexion refusée : panne, journalisée, jamais propagée")
+  void connectionRefused(CapturedOutput output) {
+    assertThat(send(at(8, PushServiceSimulator.REFUSED, "/x")))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.CONNECT));
+    assertThat(warnings(output))
+        .contains(
+            "push en échec kind=CONNECT host=" + PushServiceSimulator.REFUSED + " subscription=8");
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 établissement de connexion sans fin : panne bornée")
+  void silentServer() {
+    PushResult result =
+        timed(
+            at(9, PushServiceSimulator.SILENT, "/x"), Duration.ofSeconds(3), Duration.ofSeconds(9));
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            PushResult.Failure.class,
+            f ->
+                assertThat(f.kind())
+                    .isIn(
+                        PushResult.FailureKind.CONNECT,
+                        PushResult.FailureKind.TIMEOUT,
+                        PushResult.FailureKind.TLS));
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 certificat d'un autre hôte : panne TLS, aucune requête")
+  void badCertificate() {
+    assertThat(send(at(10, PushServiceSimulator.BAD_CERTIFICATE, "/x")))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.TLS));
+    assertThat(requests()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 hôte qui résout vers une adresse privée : bloqué, aucune requête")
+  void blockedAddress() {
+    assertThat(send(at(11, PushServiceSimulator.PRIVATE, "/x")))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.BLOCKED_ADDRESS));
+    assertThat(requests()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "https://evil.test/sentinelle",
+        "http://fcm.googleapis.com/sentinelle",
+        "https://fcm.googleapis.com:443/sentinelle",
+        "https://fcm.googleapis.com.evil.test/sentinelle",
+        "https://user@fcm.googleapis.com/sentinelle",
+        "https://127.0.0.1/sentinelle",
+        "https://169.254.169.254/sentinelle"
+      })
+  @DisplayName("SC-NOTIF-014 endpoint stocké hors liste blanche : jamais appelé ni même résolu")
+  void notAllowed(String endpoint, CapturedOutput output) {
+    assertThat(send(target(12_012, endpoint)))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.NOT_ALLOWED));
+    assertThat(PushServiceSimulator.RESOLVED).isEmpty();
+    assertThat(requests()).isEmpty();
+    assertThat(warnings(output)).contains("subscription=12012").doesNotContain("/sentinelle");
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 abonnement aux clés indécodables : résultat, jamais d'exception")
+  void invalidSubscription() {
+    PushTarget broken =
+        new PushTarget(13, "https://fcm.googleapis.com/x", "A".repeat(20), BROWSER.auth());
+    assertThat(send(broken))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.INVALID_SUBSCRIPTION));
+    assertThat(requests()).isEmpty();
+  }
+}

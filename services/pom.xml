@@ -513,6 +513,13 @@
       <modules><module>attachment-service</module></modules>
     </profile>
 
+    <!-- notification-service (N-ADR-1) : même mécanisme qu'attachment-module (A-ATT-8). -->
+    <profile>
+      <id>notification-module</id>
+      <activation><file><exists>${basedir}/notification-service/pom.xml</exists></file></activation>
+      <modules><module>notification-service</module></modules>
+    </profile>
+
     <!-- Contrôles de qualité (BackReviewer) : Spotless, Checkstyle Google, Nullness Checker sur src/main -->
     <profile>
       <id>quality</id>
