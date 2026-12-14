@@ -11,6 +11,7 @@ import com.taskora.attachment.domain.model.KeyPattern;
 import com.taskora.attachment.support.PhpOracle;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -19,8 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -165,6 +164,13 @@ final class T1MirrorSeed {
     for (String m : List.of("POST", "PUT", "PATCH", "DELETE", "OPTIONS")) {
       c.add(new Case("405 " + m, m, "/api/attachments/" + png.id() + "/content", "alice", null));
     }
+    c.add(
+        new Case(
+            "405 POST avec requête",
+            "POST",
+            "/api/attachments/" + png.id() + "/content?a=1&b=2",
+            "alice",
+            null));
     c.add(new Case("DV-12 abc", "GET", "/api/attachments/abc/content", "alice", "DV-12"));
     c.add(
         new Case(
@@ -204,20 +210,20 @@ final class T1MirrorSeed {
     return new Response[] {sf, at};
   }
 
-  private static final Pattern SIGNED =
-      Pattern.compile("([?&])(X-Amz-(?:Signature|Date|Security-Token))=[^&]*");
+  /** Paramètres présignés hors comparaison ({@code components.headers.PresignedLocation}). */
+  private static final Set<String> NOT_COMPARED =
+      Set.of(
+          "X-Amz-Signature",
+          "X-Amz-Date",
+          "X-Amz-Credential",
+          "X-Amz-Content-Sha256",
+          "X-Amz-Security-Token");
 
-  /** {@code Location} présignée sans signature, date ni jeton, et crédentiel sans date. */
-  static String unsigned(String location) {
-    if (location == null) {
-      return null;
-    }
-    String s = SIGNED.matcher(location).replaceAll("$1$2=*");
-    Matcher m = Pattern.compile("(X-Amz-Credential=[^&]*?)%2F\\d{8}%2F").matcher(s);
-    return m.replaceAll("$1%2F*%2F");
-  }
-
-  /** Compare statut, en-têtes (sans casse ni ordre) et corps selon les règles du contrat. */
+  /**
+   * Compare statut, en-têtes (sans casse ni ordre) et corps selon les règles du contrat. La {@code
+   * Location} d'un 302 (URL présignée) est comparée de façon structurée ; celle d'un 301, octet
+   * pour octet. {@code Content-Type} : seuls les espaces autour de {@code ;} sont ignorés (DV-14).
+   */
   static void assertSame(String label, Response sf, Response at) {
     assertThat(at.statusCode()).as("%s : statut", label).isEqualTo(sf.statusCode());
     Map<String, String> a = headers(sf);
@@ -231,9 +237,14 @@ final class T1MirrorSeed {
       a.remove("content-length");
       b.remove("content-length");
     }
-    if (a.containsKey("location")) {
-      a.put("location", unsigned(a.get("location")));
-      b.put("location", unsigned(b.get("location")));
+    a.computeIfPresent("content-type", (k, v) -> withoutParameterSpaces(v));
+    b.computeIfPresent("content-type", (k, v) -> withoutParameterSpaces(v));
+    if (sf.statusCode() == 302) {
+      String expected = a.remove("location");
+      String actual = b.remove("location");
+      assertThat(expected != null).as("%s : Location de Symfony", label).isTrue();
+      assertThat(actual != null).as("%s : Location d'attachment", label).isTrue();
+      assertSamePresigned(label, expected, actual);
     }
     assertThat(b).as("%s : en-têtes", label).isEqualTo(a);
     String sb = sf.asString();
@@ -243,6 +254,78 @@ final class T1MirrorSeed {
       ab = ab.replace(escape(at.getHeader("Location")), "{url}");
     }
     assertThat(ab).as("%s : corps", label).isEqualTo(sb);
+  }
+
+  private static String withoutParameterSpaces(String contentType) {
+    return contentType.replaceAll("[ \t]*;[ \t]*", ";");
+  }
+
+  /**
+   * URL présignées : schéma, autorité et chemin bruts égaux ; paramètres décodés comparés sans
+   * ordre, sans doublon ni paramètre propre à un côté ; signature, date, jeton et empreinte hors
+   * comparaison ; du crédentiel, seule la date est ignorée. Aucun message ne cite l'URL ni la
+   * signature.
+   */
+  private static void assertSamePresigned(String label, String expected, String actual) {
+    URI sf = URI.create(expected);
+    URI at = URI.create(actual);
+    assertThat(at.getScheme()).as("%s : schéma", label).isEqualTo(sf.getScheme());
+    assertThat(at.getRawAuthority()).as("%s : autorité", label).isEqualTo(sf.getRawAuthority());
+    assertThat(at.getRawPath()).as("%s : chemin brut", label).isEqualTo(sf.getRawPath());
+    assertThat(at.getRawFragment() == null && sf.getRawFragment() == null)
+        .as("%s : aucun fragment", label)
+        .isTrue();
+    Map<String, String> a = parameters(label + " (Symfony)", sf);
+    Map<String, String> b = parameters(label + " (attachment)", at);
+    for (String required : List.of("X-Amz-Signature", "X-Amz-Date", "X-Amz-Credential")) {
+      assertThat(b.containsKey(required))
+          .as("%s : %s présent côté attachment", label, required)
+          .isTrue();
+    }
+    for (Map<String, String> side : List.of(a, b)) {
+      if (side.containsKey("X-Amz-Content-Sha256")) {
+        assertThat(side.get("X-Amz-Content-Sha256"))
+            .as("%s : X-Amz-Content-Sha256", label)
+            .isEqualTo("UNSIGNED-PAYLOAD");
+      }
+    }
+    assertThat(a.containsKey("X-Amz-Credential"))
+        .as("%s : X-Amz-Credential présent côté Symfony", label)
+        .isTrue();
+    assertThat(scope(label, b.get("X-Amz-Credential")))
+        .as("%s : portée du crédentiel", label)
+        .isEqualTo(scope(label, a.get("X-Amz-Credential")));
+    a.keySet().removeAll(NOT_COMPARED);
+    b.keySet().removeAll(NOT_COMPARED);
+    assertThat(b).as("%s : paramètres de Location", label).isEqualTo(a);
+  }
+
+  /** Paramètres décodés (séquences {@code %XX} seulement), doublon refusé. */
+  private static Map<String, String> parameters(String label, URI uri) {
+    assertThat(uri.getRawQuery() != null).as("%s : chaîne de requête", label).isTrue();
+    Map<String, String> out = new LinkedHashMap<>();
+    for (String pair : uri.getRawQuery().split("&", -1)) {
+      int eq = pair.indexOf('=');
+      assertThat(eq > 0).as("%s : paramètre de la forme nom=valeur", label).isTrue();
+      String name = percentDecode(pair.substring(0, eq));
+      boolean first = out.put(name, percentDecode(pair.substring(eq + 1))) == null;
+      assertThat(first).as("%s : paramètre %s en double", label, name).isTrue();
+    }
+    return out;
+  }
+
+  private static String percentDecode(String s) {
+    return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
+  }
+
+  /** Crédentiel {@code identifiant/date/région/s3/aws4_request}, sans la date. */
+  private static List<String> scope(String label, String credential) {
+    String[] parts = credential.split("/", -1);
+    assertThat(parts.length).as("%s : parties du crédentiel", label).isEqualTo(5);
+    assertThat(parts[1].matches("\\d{8}")).as("%s : date du crédentiel", label).isTrue();
+    assertThat(parts[3]).as("%s : service", label).isEqualTo("s3");
+    assertThat(parts[4]).as("%s : terminaison", label).isEqualTo("aws4_request");
+    return List.of(parts[0], parts[2], parts[3], parts[4]);
   }
 
   private static String escape(String s) {
@@ -257,9 +340,5 @@ final class T1MirrorSeed {
     Map<String, String> m = new LinkedHashMap<>();
     r.getHeaders().forEach(h -> m.put(h.getName().toLowerCase(Locale.ROOT), h.getValue()));
     return m;
-  }
-
-  static String decode(String s) {
-    return URLDecoder.decode(s, StandardCharsets.UTF_8);
   }
 }

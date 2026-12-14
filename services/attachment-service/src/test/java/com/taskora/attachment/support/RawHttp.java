@@ -25,6 +25,8 @@ public final class RawHttp {
   /** Hôte envoyé par défaut (le 405 de {@code /content} cite l'en-tête {@code Host}). */
   public static final String HOST = "taskora.exemple.test";
 
+  private static final String LOOPBACK = "127.0.0.1";
+
   private RawHttp() {}
 
   /** En-tête reçu. */
@@ -97,7 +99,18 @@ public final class RawHttp {
 
   /** Comme {@link #send(int, String, String, String...)} avec une cible en octets bruts. */
   public static Response send(int port, String method, byte[] target, String... headers) {
-    try (Socket socket = open(port)) {
+    return exchange(LOOPBACK, port, method, target, headers);
+  }
+
+  /** Comme {@link #send(int, String, String, String...)} vers un autre hôte (pile compat). */
+  public static Response send(
+      String host, int port, String method, String target, String... headers) {
+    return exchange(host, port, method, target.getBytes(StandardCharsets.UTF_8), headers);
+  }
+
+  private static Response exchange(
+      String host, int port, String method, byte[] target, String[] headers) {
+    try (Socket socket = open(host, port)) {
       write(socket.getOutputStream(), method, target, headers);
       InputStream in = socket.getInputStream();
       int[] status = new int[1];
@@ -117,7 +130,7 @@ public final class RawHttp {
    */
   public static Streamed stream(
       int port, String method, String target, long stopAfterBytes, String... headers) {
-    try (Socket socket = open(port)) {
+    try (Socket socket = open(LOOPBACK, port)) {
       write(socket.getOutputStream(), method, target.getBytes(StandardCharsets.UTF_8), headers);
       InputStream in = socket.getInputStream();
       int[] status = new int[1];
@@ -143,9 +156,9 @@ public final class RawHttp {
     }
   }
 
-  private static Socket open(int port) throws IOException {
+  private static Socket open(String host, int port) throws IOException {
     Socket socket = new Socket();
-    socket.connect(new InetSocketAddress("127.0.0.1", port), 5000);
+    socket.connect(new InetSocketAddress(host, port), 5000);
     socket.setSoTimeout(120_000);
     return socket;
   }

@@ -41,13 +41,15 @@ abstract class ContentContract extends T1WebTestBase {
   private static void assertJson404(Response r, String message) {
     assertThat(r.status()).isEqualTo(404);
     assertThat(r.header("Cache-Control")).isEqualTo("no-cache, private");
-    assertThat(r.header("Content-Type")).startsWith("application/json");
+    assertThat(r.header("Content-Type")).isEqualTo("application/json");
     assertThat(r.text()).isEqualTo("{\"error\":\"" + message + "\"}");
   }
 
   static void assertLexik401(Response r, String message) {
     assertThat(r.status()).isEqualTo(401);
     assertThat(r.header("WWW-Authenticate")).isEqualTo("Bearer");
+    assertThat(r.header("Cache-Control")).isEqualTo("no-cache, private");
+    assertThat(r.header("Content-Type")).isEqualTo("application/json");
     assertThat(r.text()).isEqualTo("{\"code\":401,\"message\":\"" + message + "\"}");
   }
 
@@ -270,18 +272,36 @@ abstract class ContentContract extends T1WebTestBase {
   @ValueSource(strings = {"POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
   @DisplayName(
       "SC-ATTACH-039 — méthode autre que GET/HEAD : 405 JSON avant l'authentification, sans en-tête"
-          + " Allow, corps de Symfony (\\/ échappés)")
+          + " Allow, corps encodé comme JsonResponse (guillemets en u0022, barres échappées)")
   void methodNotAllowed(String method) {
-    Response r = RawHttp.send(port, method, "/api/attachments/4/content", "Content-Length: 0");
+    assertMethodNotAllowed(method, "/api/attachments/4/content");
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-039 — 405 avec chaîne de requête : le message ne la contient pas (RouterListener de"
+          + " Symfony : getUriForPath(getPathInfo()))")
+  void methodNotAllowedIgnoresQueryString() {
+    assertMethodNotAllowed("POST", "/api/attachments/4/content?a=1&b=2");
+  }
+
+  /**
+   * Message de {@code RouterListener} ({@code symfony/http-kernel}) : méthode puis {@code
+   * getUriForPath(getPathInfo())}, donc schéma, hôte et chemin sans requête ; corps de {@code
+   * JsonResponse} (options 15 : le guillemet d'une chaîne s'écrit en séquence u0022).
+   */
+  private void assertMethodNotAllowed(String method, String target) {
+    Response r = RawHttp.send(port, method, target, "Content-Length: 0");
     assertThat(r.status()).isEqualTo(405);
     assertThat(r.header("Allow")).isNull();
     assertThat(r.header("Cache-Control")).isEqualTo("no-cache, private");
+    assertThat(r.header("Content-Type")).isEqualTo("application/json");
     assertThat(r.text())
         .isEqualTo(
-            "{\"error\":\"No route found for \\\""
+            "{\"error\":\"No route found for \\u0022"
                 + method
                 + " http:\\/\\/"
                 + RawHttp.HOST
-                + "\\/api\\/attachments\\/4\\/content\\\": Method Not Allowed (Allow: GET)\"}");
+                + "\\/api\\/attachments\\/4\\/content\\u0022: Method Not Allowed (Allow: GET)\"}");
   }
 }

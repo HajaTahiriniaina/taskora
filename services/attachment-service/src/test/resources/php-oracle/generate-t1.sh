@@ -1,6 +1,6 @@
 #!/bin/sh
 # Régénère l'oracle PHP de la tranche T1 d'attachment-service (attachment-migration.md §12.5) :
-#   t1-*.json (sorties de O15, O17, O18, O19). Les sorties de T0 (generate.sh) et le corpus ne sont PAS régénérés.
+#   t1-*.json (sorties de O15, O17, O18, O19, et O20 par t1-oracle-json.php). Les sorties de T0 (generate.sh) et le corpus ne sont PAS régénérés.
 #
 # Lancé par BackTesteur en local seulement, sous le verrou Docker partagé ; la CI ne relance jamais PHP.
 # Méthode identique à generate.sh : conteneur jetable de l'image `api` (défaut taskora-api:latest, ou ORACLE_IMAGE),
@@ -36,6 +36,10 @@ chmod 0777 "$OUT"
 $RUN --entrypoint php -v "$HERE":/oracle:ro -v "$OUT":/out "$IMAGE" \
   /oracle/t1-oracle.php /oracle/t1-cases.json /out "$ID" \
   services/attachment-service/src/test/resources/php-oracle/generate-t1.sh
+
+$RUN --entrypoint php -v "$HERE":/oracle:ro "$IMAGE" \
+  /oracle/t1-oracle-json.php /oracle/t1-json-cases.json "$ID" \
+  services/attachment-service/src/test/resources/php-oracle/generate-t1.sh >"$OUT/t1-json-response.json"
 
 for f in "$OUT"/t1-*.json; do
   cp "$f" "$HERE/$(basename "$f")"

@@ -42,6 +42,11 @@ class MirrorScopeTest {
         .anyMatch(l -> l.startsWith("HEAD /uploads"))
         .anyMatch(l -> l.startsWith("GET /content"))
         .anyMatch(l -> l.startsWith("HEAD /content"))
-        .contains("download=abc", "clé absente", "405 POST", "/content jeton invalide");
+        .contains(
+            "download=abc",
+            "clé absente",
+            "405 POST",
+            "405 POST avec requête",
+            "/content jeton invalide");
   }
 }

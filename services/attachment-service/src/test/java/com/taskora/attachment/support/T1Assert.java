@@ -44,9 +44,12 @@ public final class T1Assert {
     }
   }
 
-  /** {@code Content-Type} comparé sans espaces et sans casse (forme de Tomcat acceptée). */
+  /**
+   * {@code Content-Type} sans les espaces autour de {@code ;} (forme de Tomcat acceptée, DV-14) ;
+   * casse exacte.
+   */
   public static String normalizedContentType(String value) {
-    return value == null ? null : value.replace(" ", "").toLowerCase(Locale.ROOT);
+    return value == null ? null : value.replaceAll("[ \t]*;[ \t]*", ";");
   }
 
   /** {@code htmlspecialchars($s, ENT_QUOTES, 'UTF-8')}. */
@@ -73,7 +76,7 @@ public final class T1Assert {
     assertThat(r.status()).isEqualTo(status);
     assertThat(r.header("Cache-Control")).isEqualTo("no-cache, private");
     assertThat(normalizedContentType(r.header("Content-Type")))
-        .isEqualTo("text/html;charset=utf-8");
+        .isEqualTo("text/html;charset=UTF-8");
     assertThat(r.header("X-Content-Type-Options")).as("pas de nosniff applicatif").isNull();
     assertOnlyHeaders(r, "cache-control", "content-type");
     if (head) {
