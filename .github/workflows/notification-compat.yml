@@ -1,0 +1,278 @@
+# Compatibilité Symfony ↔ notification-service (docs/ci/requests/backend.md NT2, NT3 ; ordre de travail
+# phase 5 T0 §5) :
+#   notification-compose-check  SC-NOTIF-019 sur « docker compose config », sans construction ;
+#   notification-compat         pile compose jetable : migration du fichier d'amonts de nginx, SC-NOTIF-008
+#                               (aucune route basculée en T0), garde de dérive de l'oracle PHP, fuite des
+#                               journaux.
+# Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
+# « backend » du projet, comme attachment-compat (écart accepté, AT3 point 6). Aucun appel à un service push
+# réel : clés VAPID vides (Web Push non configuré), réseau push_egress jamais attaché.
+name: notification-compat
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « notification_compat » :
+# services/{notification,board,identity,attachment}-service/**, backend/**, docker-compose*.yml,
+# docker/mariadb/**, frontend/nginx.conf, frontend/Dockerfile, frontend/docker/**, ce fichier ; PR seulement.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  notification-compose-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Non root, lecture seule, tmpfs /tmp, mem_limit, capacités, réseau backend seul (push_egress
+      # seulement avec la surcouche egress), aucun port sans la surcouche dev, clé JWT publique seule,
+      # aucune variable interdite, définitions des autres services inchangées.
+      - name: SC-NOTIF-019 (docker compose config)
+        run: |
+          set -euo pipefail
+          .github/scripts/notification-compose-check.sh
+          mkdir -p "$RUNNER_TEMP/compose-config"
+          # Configuration publiée sans aucune valeur d'environnement (noms de variables seulement).
+          docker compose --env-file /dev/null -p taskora-ci-notification-cfg -f docker-compose.yml --profile notification config --format json \
+            | jq '.services.notification | .environment |= with_entries(.value = "…")' > "$RUNNER_TEMP/compose-config/notification.json"
+      - name: Configuration contrôlée
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notification-compose-config
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-config/
+
+  notification-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-notification
+      # Projet dédié (jamais « taskora » ni « taskora-e2e ») ; profils identity, board, attachment,
+      # notification. --env-file /dev/null : aucun .env lu, valeurs du job seulement. La surcouche
+      # attachment-ci (émulateur S3) démarre attachment comme dans attachment-compat.
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-notification
+        -f docker-compose.yml -f docker-compose.board-dev.yml -f docker-compose.attachment-dev.yml
+        -f docker-compose.attachment-ci.yml -f docker-compose.notification-dev.yml
+        --profile identity --profile board --profile attachment --profile notification
+      API_BIND: 127.0.0.1
+      BOARD_BIND: 127.0.0.1
+      ATTACHMENT_BIND: 127.0.0.1
+      NOTIFICATION_BIND: 127.0.0.1
+      WEB_BIND: 127.0.0.1
+      WEB_INTERNAL_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      # Marqueurs X-Taskora-Backend (tests de routage) ; tous les amonts à api:80 (T0).
+      NOTIFICATION_ROUTING_MARKER: "on"
+      ATTACHMENT_ROUTING_MARKER: "on"
+      BOARD_ROUTING_MARKER: "on"
+      RUNNER_IMAGE: taskora-ci-notification-runner:local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+
+      # Secrets de CI éphémères, masqués, jamais affichés. U12 : secrets internes TOUS DISTINCTS ; le job
+      # échoue si deux valeurs coïncident. Clés VAPID volontairement absentes (vides).
+      - name: Secrets éphémères
+        run: |
+          names="JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET"
+          seen=""
+          for name in $names; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # Dépôt Maven préchauffé sur le runner (réseau) : les tests compat tournent ensuite HORS LIGNE dans
+      # le conteneur attaché au réseau interne « backend ». Un test unitaire existant (ArchitectureTest)
+      # est désigné pour que Surefire résolve son fournisseur JUnit (voir attachment-compat).
+      - name: Préchauffage Maven (hors ligne ensuite)
+        working-directory: services
+        run: ./mvnw -B -ntp -pl notification-service -am verify -Pcompat -DskipITs -Dtest=ArchitectureTest
+      - name: Conteneur des tests compat (JDK + client Docker)
+        run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
+
+      # Passe 1 (NT3 point 6.1) : migration du fichier d'amonts persistant de nginx, sur l'image web de la
+      # pile (conteneurs et volumes jetables, hors pile).
+      - name: Image web et migration du fichier d'amonts (taskora-upstream)
+        run: |
+          set -euo pipefail
+          $COMPOSE build web
+          frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-notification-upstream
+
+      - name: Démarrer la pile (database, api, db-init, identity, board, attachment, notification, web)
+        id: stack
+        run: $COMPOSE up -d --build
+
+      - name: Attendre notification, attachment, board, identity et web
+        run: |
+          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
+          deadline=$((SECONDS + 600))
+          until [ "$(health notification)" = healthy ] && [ "$(health attachment)" = healthy ] \
+            && [ "$(health board)" = healthy ] && [ "$(health identity)" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/ \
+            && [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" = 404 ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              $COMPOSE ps
+              echo "::error::notification, attachment, board, identity ou web n'est pas prêt après 10 min"
+              exit 1
+            fi
+            sleep 5
+          done
+          $COMPOSE ps
+
+      # identity, board et attachment ne sont jamais recréés ni redémarrés pendant les passes (NT3 point 6).
+      - name: Relever l'état d'identity, de board et d'attachment
+        run: |
+          for svc in identity board attachment; do
+            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")" > "$RUNNER_TEMP/$svc-state.ref"
+          done
+
+      # Passe 2 (NT3 point 6.2) : amonts effectifs, valeurs hors liste refusées sans rechargement ni
+      # écriture, puis SC-NOTIF-008 (NotificationRoutingCompatTest).
+      - name: SC-NOTIF-008 — amonts du fichier persistant et liste fermée
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          show() { $COMPOSE exec -T web taskora-upstream show; }
+          shown="$(show | grep '^NOTIFICATION_' | tr '\n' ' ')"
+          [ "$shown" = "NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 " ] \
+            || fail "amonts notification « $shown », attendu api:80 partout"
+          others="$(show | grep -E '^(BOARD|ATTACHMENT)_T[1-5]_UPSTREAM=')"
+          if grep -vqE '=api:80$' <<<"$others"; then fail "amont de board ou d'attachment différent d'api:80"; fi
+          before="$($COMPOSE exec -T web cat /etc/nginx/taskora-upstreams/upstreams.conf | sha256sum)"
+          for v in NOTIFICATION_T1_UPSTREAM=notification:9999 NOTIFICATION_T1_UPSTREAM=attachment:8080 NOTIFICATION_T3_UPSTREAM=board:8080; do
+            if $COMPOSE exec -T web taskora-upstream set "$v" > /dev/null 2>&1; then fail "set $v accepté"; fi
+          done
+          [ "$($COMPOSE exec -T web cat /etc/nginx/taskora-upstreams/upstreams.conf | sha256sum)" = "$before" ] \
+            || fail "fichier d'amonts modifié par une valeur refusée"
+          logs="$($COMPOSE logs --no-color web)"
+          if grep -q 'taskora-upstream: rechargé' <<<"$logs"; then fail "nginx rechargé par une valeur refusée"; fi
+          echo "Amonts notification = api:80 ; valeurs hors liste refusées sans écriture ni rechargement."
+
+      # Tests dans le conteneur, réseau « backend » du projet, Maven hors ligne, sans socket Docker.
+      - name: SC-NOTIF-008 — NotificationRoutingCompatTest
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          # Même contexte de dépôt que le préchauffage (voir attachment-compat).
+          menv=()
+          if [ -n "${MAVEN_ARGS:-}" ]; then menv+=(-e "MAVEN_ARGS=${MAVEN_ARGS//$GITHUB_WORKSPACE//w}"); fi
+          if [ -n "${MAVEN_MIRROR_URL:-}" ]; then menv+=(-e "MAVEN_MIRROR_URL=$MAVEN_MIRROR_URL"); fi
+          if [ -n "${MVNW_REPOURL:-}" ]; then menv+=(-e "MVNW_REPOURL=$MVNW_REPOURL"); fi
+          docker run --rm --network "${PROJECT}_backend" \
+            -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 "${menv[@]}" \
+            "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl notification-service verify -Pcompat -DskipITs \
+            -Dtest=NotificationRoutingCompatTest -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
+            -Dcompat.claim.url=http://web:8088 -Dcompat.notification.url=http://notification:8080
+          # Garde « tests réellement exécutés » (NT3 point 6) : rapport présent, au moins un test, aucun ignoré.
+          report="services/notification-service/target/surefire-reports/TEST-com.taskora.notification.compat.NotificationRoutingCompatTest.xml"
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport NotificationRoutingCompatTest absent"; exit 1; }
+          grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || { echo "::error::NotificationRoutingCompatTest : aucun test exécuté"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::NotificationRoutingCompatTest : tests ignorés"; exit 1; }
+          echo "NotificationRoutingCompatTest : exécuté, aucun test ignoré."
+
+      - name: identity, board et attachment inchangés
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          for svc in identity board attachment; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
+              || { echo "::error::$svc recréé ou redémarré pendant les passes"; exit 1; }
+          done
+          echo "identity, board et attachment inchangés."
+
+      # Passe 3 (NT3 point 6.3) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
+      # PHP n'est jamais lancé.
+      - name: Garde de dérive de l'oracle PHP
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          for f in services/notification-service/src/test/resources/php-oracle/*.json; do
+            jq -r 'objects | .header.sources // {} | to_entries[] | "\(.value)  backend/\(.key)"' "$f"
+          done | sort -u > "$RUNNER_TEMP/oracle.sha256"
+          [ -s "$RUNNER_TEMP/oracle.sha256" ] || { echo "::error::aucune source dans l'en-tête des JSON de l'oracle"; exit 1; }
+          if ! sha256sum -c --quiet "$RUNNER_TEMP/oracle.sha256"; then
+            echo "::error::Sources Symfony modifiées depuis la génération de l'oracle : régénérer l'oracle (notification)."
+            exit 1
+          fi
+          echo "Oracle à jour : $(wc -l < "$RUNNER_TEMP/oracle.sha256") sources vérifiées."
+
+      - name: Rapports de tests
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notification-compat-reports
+          retention-days: 14
+          if-no-files-found: ignore
+          path: services/notification-service/target/surefire-reports/
+
+      # Passe 4 (NT3 point 6.4) : contrôle de fuite des journaux, toujours exécuté et bloquant : secrets
+      # éphémères, identifiants AWS factices, jeton JWT, en-tête VAPID, et dans les lignes de
+      # notification : tout jeton compact (eyJ suivi de deux points) et toute URL d'un service push de la
+      # liste blanche. Journaux publiés seulement s'ils sont propres et que le job a échoué.
+      - name: Contrôle de fuite des journaux compose
+        id: logs
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/compose-logs"
+          log="$RUNNER_TEMP/compose-logs/compose.log"
+          $COMPOSE logs --no-color > "$log" 2>&1 || true
+          leak=""
+          for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+            if [ -n "${!name:-}" ] && grep -qF -- "${!name}" "$log"; then leak="$leak $name"; fi
+          done
+          for fake in ci-api-access-key-factice ci-api-secret-key-factice ci-attachment-access-key-factice ci-attachment-secret-key-factice; do
+            if grep -qF -- "$fake" "$log"; then leak="$leak identifiant-AWS($fake)"; fi
+          done
+          if grep -qE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak="$leak jeton-JWT"; fi
+          if grep -qF 'vapid t=' "$log"; then leak="$leak en-tête-VAPID"; fi
+          notif="$($COMPOSE logs --no-color notification 2>/dev/null || true)"
+          if grep -qE 'eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.' <<<"$notif"; then leak="$leak jeton-compact(notification)"; fi
+          if grep -qiE 'https://([a-z0-9.-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|fcm\.googleapis\.com|android\.googleapis\.com|(updates\.)?push\.services\.mozilla\.com)' <<<"$notif"; then
+            leak="$leak endpoint-push(notification)"
+          fi
+          if [ -n "$leak" ]; then
+            rm -f "$log"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Fuite dans les journaux compose :$leak (journaux non publiés)."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Publier les journaux compose
+        if: failure() && steps.logs.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notification-compat-compose-logs
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-logs/
+
+      # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
+      - name: Arrêt de la pile
+        if: always()
+        run: |
+          $COMPOSE down -v --remove-orphans
+          docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
