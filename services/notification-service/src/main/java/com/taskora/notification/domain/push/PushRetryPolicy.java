@@ -76,7 +76,8 @@ public final class PushRetryPolicy {
   private static boolean retryable(PushResult.FailureKind kind) {
     return switch (kind) {
       case TIMEOUT, CONNECT, IO, TLS -> true;
-      case NOT_ALLOWED, BLOCKED_ADDRESS, INVALID_SUBSCRIPTION -> false;
+      case NOT_ALLOWED, BLOCKED_ADDRESS, INVALID_SUBSCRIPTION, NOT_CONFIGURED, PAYLOAD_TOO_LARGE ->
+          false;
     };
   }
 

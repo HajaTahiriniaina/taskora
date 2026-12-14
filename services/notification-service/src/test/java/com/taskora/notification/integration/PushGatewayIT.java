@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -24,10 +25,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -77,6 +82,7 @@ class PushGatewayIT extends NotificationContextTestBase {
   void reset() {
     PushServiceSimulator.SERVER.resetAll();
     PushServiceSimulator.RESOLVED.clear();
+    PushServiceSimulator.SLOW_RESOLUTIONS_DONE.set(0);
   }
 
   private static PushTarget target(long id, String endpoint) {
@@ -364,5 +370,135 @@ class PushGatewayIT extends NotificationContextTestBase {
     assertThat(send(broken))
         .isEqualTo(new PushResult.Failure(PushResult.FailureKind.INVALID_SUBSCRIPTION));
     assertThat(requests()).isEmpty();
+  }
+
+  private static final Duration DEADLINE_MIN = Duration.ofMillis(7_500);
+  private static final Duration DEADLINE_MAX = Duration.ofMillis(8_900);
+  private static final PushResult TIMED_OUT =
+      new PushResult.Failure(PushResult.FailureKind.TIMEOUT);
+
+  private static List<String> warningsOf(CapturedOutput output, long subscription) {
+    return warnings(output)
+        .lines()
+        .filter(l -> l.endsWith("subscription=" + subscription))
+        .toList();
+  }
+
+  private static void assertSingleWarning(
+      CapturedOutput output, String kind, String host, long subscription) {
+    assertThat(warningsOf(output, subscription))
+        .singleElement()
+        .asString()
+        .endsWith("push en échec kind=" + kind + " host=" + host + " subscription=" + subscription);
+  }
+
+  private static void awaitSlowResolutions(int count) {
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .until(() -> PushServiceSimulator.SLOW_RESOLUTIONS_DONE.get() == count);
+  }
+
+  private static void assertNoRequestDuring(Duration duration) {
+    await().during(duration).atMost(duration.plusSeconds(2)).until(() -> requests().isEmpty());
+  }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-014 résolution DNS de 12 s : panne au délai total de 8 s, rien envoyé ensuite")
+  void slowDnsWithinDeadline(CapturedOutput output) {
+    assertThat(timed(at(31, PushServiceSimulator.SLOW_DNS, "/x"), DEADLINE_MIN, DEADLINE_MAX))
+        .isEqualTo(TIMED_OUT);
+    awaitSlowResolutions(1);
+    assertNoRequestDuring(Duration.ofSeconds(1));
+    assertThat(PushServiceSimulator.RESOLVED).containsExactly(PushServiceSimulator.SLOW_DNS);
+    assertSingleWarning(output, "TIMEOUT", PushServiceSimulator.SLOW_DNS, 31);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-014 trois adresses muettes puis une qui répond : panne au délai total de 8 s,"
+          + " rien envoyé ensuite")
+  void silentAddressesWithinDeadline(CapturedOutput output) {
+    assertThat(
+            timed(at(32, PushServiceSimulator.SILENT_ADDRESSES, "/x"), DEADLINE_MIN, DEADLINE_MAX))
+        .isEqualTo(TIMED_OUT);
+    // La quatrième adresse serait atteinte vers 12 s : observer au-delà.
+    assertNoRequestDuring(Duration.ofSeconds(5));
+    assertThat(PushServiceSimulator.RESOLVED)
+        .containsExactly(PushServiceSimulator.SILENT_ADDRESSES);
+    assertSingleWarning(output, "TIMEOUT", PushServiceSimulator.SILENT_ADDRESSES, 32);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-014 huit envois bloqués : le neuvième rend au délai total de 8 s, sans permis ni"
+          + " résolution")
+  void concurrencyLimitWithinDeadline(CapturedOutput output)
+      throws InterruptedException, ExecutionException {
+    // Quatre par hôte : les huit résolutions sont en cours et survivent à l'échéance.
+    List<String> hosts =
+        LongStream.range(40, 48)
+            .mapToObj(
+                id -> id < 44 ? PushServiceSimulator.SLOW_DNS : PushServiceSimulator.SLOW_DNS_BIS)
+            .toList();
+    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      var blocked =
+          LongStream.range(40, 48)
+              .mapToObj(id ->
+                  pool.submit(() ->
+                      timed(at(id, hosts.get((int) id - 40), "/x"), DEADLINE_MIN, DEADLINE_MAX)))
+              .toList();
+      await().atMost(Duration.ofSeconds(3)).until(() -> PushServiceSimulator.RESOLVED.size() == 8);
+      assertThat(timed(at(48, PushServiceSimulator.FCM, "/ninth"), DEADLINE_MIN, DEADLINE_MAX))
+          .isEqualTo(TIMED_OUT);
+      for (var send : blocked) {
+        assertThat(send.get()).isEqualTo(TIMED_OUT);
+      }
+    }
+    awaitSlowResolutions(8);
+    assertNoRequestDuring(Duration.ofSeconds(1));
+    assertThat(PushServiceSimulator.RESOLVED).containsExactlyInAnyOrderElementsOf(hosts);
+    for (int id = 40; id < 48; id++) {
+      assertSingleWarning(output, "TIMEOUT", hosts.get(id - 40), id);
+    }
+    assertSingleWarning(output, "TIMEOUT", PushServiceSimulator.FCM, 48);
+  }
+
+  private static byte[] payloadOf(int length) {
+    byte[] payload = new byte[length];
+    Arrays.fill(payload, (byte) 'a');
+    return payload;
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 charge de 4 079 octets : PAYLOAD_TOO_LARGE, ni résolution ni requête")
+  void payloadTooLarge(CapturedOutput output) {
+    assertThat(
+            gateway.send(
+                at(33, PushServiceSimulator.FCM, "/large"),
+                payloadOf(4_079),
+                Duration.ofSeconds(86_400),
+                Urgency.NORMAL))
+        .isEqualTo(new PushResult.Failure(PushResult.FailureKind.PAYLOAD_TOO_LARGE));
+    assertThat(PushServiceSimulator.RESOLVED).isEmpty();
+    assertThat(requests()).isEmpty();
+    assertSingleWarning(output, "PAYLOAD_TOO_LARGE", PushServiceSimulator.FCM, 33);
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 charge de 4 078 octets : envoyée, corps de 4 181 octets")
+  void payloadAtLimit() {
+    stub("/limit", 201);
+    assertThat(
+            gateway.send(
+                at(34, PushServiceSimulator.FCM, "/limit"),
+                payloadOf(4_078),
+                Duration.ofSeconds(86_400),
+                Urgency.NORMAL))
+        .isEqualTo(new PushResult.Delivered());
+    assertThat(requests()).hasSize(1);
+    byte[] body = requests().getFirst().getBody();
+    assertThat(body).hasSize(4_181);
+    assertThat(BROWSER.decrypt(body).payload()).isEqualTo(payloadOf(4_078));
   }
 }

@@ -19,6 +19,8 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.apache.hc.client5.http.DnsResolver;
@@ -56,6 +58,20 @@ public final class PushServiceSimulator {
   /** Autorisé par la liste blanche mais absent du certificat : échec TLS. */
   public static final String BAD_CERTIFICATE = "autre.push.apple.com";
 
+  /** Résolution DNS de 12 s, non interruptible, puis WireMock. */
+  public static final String SLOW_DNS = "lent.push.apple.com";
+
+  /** Comme {@link #SLOW_DNS} ; second hôte, le pool n'ouvrant que 4 connexions par hôte. */
+  public static final String SLOW_DNS_BIS = "lent2.push.apple.com";
+
+  /** Trois adresses muettes à la poignée de main TLS, puis WireMock. */
+  public static final String SILENT_ADDRESSES = "muet.push.apple.com";
+
+  /** Résolutions lentes terminées. */
+  public static final AtomicInteger SLOW_RESOLUTIONS_DONE = new AtomicInteger();
+
+  private static final Duration SLOW_DNS_DELAY = Duration.ofSeconds(12);
+
   private static final String STORE_PASSWORD = "test-" + Sentinels.hex(12);
   private static final Path KEYSTORE = keystore();
 
@@ -84,7 +100,13 @@ public final class PushServiceSimulator {
               + ",dns:"
               + PRIVATE
               + ",dns:"
-              + SILENT;
+              + SILENT
+              + ",dns:"
+              + SLOW_DNS
+              + ",dns:"
+              + SLOW_DNS_BIS
+              + ",dns:"
+              + SILENT_ADDRESSES;
       Process p =
           new ProcessBuilder(
                   Path.of(System.getProperty("java.home"), "bin", "keytool").toString(),
@@ -153,6 +175,19 @@ public final class PushServiceSimulator {
     }
   }
 
+  /** Attente réelle qu'une interruption n'abrège pas, comme la résolution système. */
+  private static void stall() {
+    long end = System.nanoTime() + SLOW_DNS_DELAY.toNanos();
+    boolean interrupted = false;
+    for (long left = end - System.nanoTime(); left > 0; left = end - System.nanoTime()) {
+      LockSupport.parkNanos(left);
+      interrupted |= Thread.interrupted();
+    }
+    if (interrupted) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
   /** Résolveur de test ; le port rendu remplace le 443 implicite de l'endpoint. */
   public static final class Resolver implements DnsResolver {
     private final PublicAddressDnsResolver realFilter =
@@ -185,6 +220,15 @@ public final class PushServiceSimulator {
             List.of(new InetSocketAddress(loopback, SERVER.httpsPort()));
         case REFUSED -> List.of(new InetSocketAddress(loopback, CLOSED_PORT));
         case SILENT -> List.of(new InetSocketAddress(loopback, SILENT_SOCKET.getLocalPort()));
+        case SLOW_DNS, SLOW_DNS_BIS -> {
+          stall();
+          SLOW_RESOLUTIONS_DONE.incrementAndGet();
+          yield List.of(new InetSocketAddress(loopback, SERVER.httpsPort()));
+        }
+        case SILENT_ADDRESSES -> {
+          var mute = new InetSocketAddress(loopback, SILENT_SOCKET.getLocalPort());
+          yield List.of(mute, mute, mute, new InetSocketAddress(loopback, SERVER.httpsPort()));
+        }
         case PRIVATE -> {
           realFilter.resolve(host);
           throw new AssertionError("le filtre d'adresses devait refuser une adresse privée");

@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 class ArchitectureTest {
   private static final String ROOT = "com.taskora.notification";
   private static final String[] NULLNESS = {"org.checkerframework..", "org.jspecify.."};
+  private static final Pattern SSRF_SWITCH =
+      Pattern.compile("allow-?list|white-?list|ssrf|allowed[-_]?host");
 
   static final ArchRule domainIsPure =
       classes()
@@ -344,10 +347,7 @@ class ArchitectureTest {
         }
       }
     }
-    assertThat(names)
-        .noneMatch(n ->
-            n.toLowerCase(Locale.ROOT)
-                .matches(".*(allow-?list|white-?list|ssrf|allowed-?host|allowed_host).*"));
+    assertThat(names).noneMatch(n -> SSRF_SWITCH.matcher(n.toLowerCase(Locale.ROOT)).find());
   }
 
   private static void collect(List<String> names, Annotation[] annotations) {

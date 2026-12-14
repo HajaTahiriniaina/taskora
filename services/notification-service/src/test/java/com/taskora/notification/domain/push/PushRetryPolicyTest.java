@@ -55,7 +55,9 @@ class PushRetryPolicyTest {
         new PushResult.Refused(413),
         new PushResult.Failure(PushResult.FailureKind.NOT_ALLOWED),
         new PushResult.Failure(PushResult.FailureKind.BLOCKED_ADDRESS),
-        new PushResult.Failure(PushResult.FailureKind.INVALID_SUBSCRIPTION));
+        new PushResult.Failure(PushResult.FailureKind.INVALID_SUBSCRIPTION),
+        new PushResult.Failure(PushResult.FailureKind.NOT_CONFIGURED),
+        new PushResult.Failure(PushResult.FailureKind.PAYLOAD_TOO_LARGE));
   }
 
   @ParameterizedTest

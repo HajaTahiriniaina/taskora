@@ -54,6 +54,10 @@ public sealed interface PushResult {
     TLS,
     NOT_ALLOWED,
     BLOCKED_ADDRESS,
-    INVALID_SUBSCRIPTION
+    INVALID_SUBSCRIPTION,
+    /** Web Push sans clés VAPID. */
+    NOT_CONFIGURED,
+    /** Charge utile de plus de {@link PaddingRule#MAX_PAYLOAD_LENGTH} octets. */
+    PAYLOAD_TOO_LARGE
   }
 }
