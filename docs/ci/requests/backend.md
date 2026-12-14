@@ -735,7 +735,7 @@ Rapports Surefire `…/surefire-reports/TEST-com.taskora.attachment.<paquet>.<Cl
 Consignés ici parce qu'ils se vérifient par un **miroir en CI** (jobs `identity-compat` et `board-compat`). Chaque ticket a son propre ordre de travail et sa propre branche ; il n'est **jamais** traité dans la PR qui l'a révélé.
 
 ## TK-1. F4 et F3 probables dans identity-service et board-service (BackAli, 14/12/2026)
-Statut : **ouvert, à vérifier** (rien n'est corrigé). **Ne pas corriger dans la PR #42** (`feat/attachment-t1`). Origine : diagnostic des passes AT9 d'attachment-service (run 49270578908, `e706aa4`), écarts F4 (en-têtes du 401) et F3 (encodage JSON du 405), dont la cause est un code **copié** d'identity et de board (A-ATT-5 : copie, pas de module partagé).
+Statut : **ouvert, écarts 401 et 405 confirmés le 14/12** (rien n'est corrigé ; voir « Constat joué » ci-dessous). **Ne pas corriger dans la PR #42** (`feat/attachment-t1`). Origine : diagnostic des passes AT9 d'attachment-service (run 49270578908, `e706aa4`), écarts F4 (en-têtes du 401) et F3 (encodage JSON du 405), dont la cause est un code **copié** d'identity et de board (A-ATT-5 : copie, pas de module partagé).
 
 **Constats dans le code** (lecture au 14/12/2026, non joués) :
 1. **401 (F4)** : `LexikAuthenticationEntryPoint.write` d'identity (`services/identity-service/src/main/java/com/taskora/identity/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) appelle `setContentType("application/json")` **puis** `setCharacterEncoding("UTF-8")` : Tomcat émet `Content-Type: application/json;charset=UTF-8`, alors que Lexik (sous-classe de `JsonResponse`) émet `application/json` sans `charset`. Aucun `Cache-Control` n'est posé, alors que Symfony envoie `Cache-Control: no-cache, private`. Celui de board (`services/board-service/src/main/java/com/taskora/board/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) a le même code (mêmes deux appels, aucun `Cache-Control`).
@@ -743,6 +743,20 @@ Statut : **ouvert, à vérifier** (rien n'est corrigé). **Ne pas corriger dans 
 3. **Pourquoi les miroirs existants ne l'ont pas vu** : `MirrorCompatibilityTest` d'identity ne compare que le statut, le corps décodé et `WWW-Authenticate` ; `BoardMirrorCompatibilityTest` ne compare pas `Cache-Control` ni `Content-Type`.
 
 **Enjeu** : identity est **en production depuis le 04/12/2026** (bascule de T1 le 07/12 sur la pile locale), board aussi pour ses tranches basculées. Un client qui lit `Content-Type` à l'égalité stricte, ou un cache intermédiaire sans `Cache-Control`, peut se comporter autrement qu'avec Symfony. Gravité à établir par le miroir, pas avant.
+
+**Constat joué (14/12/2026)** : requêtes `GET` anonymes, pile locale, même requête envoyée aux services (port 8080, via `web`) et à Symfony (port 8081, `api`). Aucune donnée lue ni écrite.
+
+| Requête | Services Java | Symfony |
+|---|---|---|
+| `/api/me` et `/api/boards` sans jeton, `/api/me` jeton invalide : statut, corps, `WWW-Authenticate: Bearer` | identiques | identiques |
+| mêmes requêtes : `Content-Type` | `application/json;charset=UTF-8` | `application/json` |
+| mêmes requêtes et 405 : `Cache-Control` | `no-cache, no-store, max-age=0, must-revalidate` | `no-cache, private` |
+| `GET /api/auth/login` (405) : en-tête `Allow` | `POST` | absent |
+| même 405 : corps | `{"error":"Méthode non autorisée."}` | `{"error":"No route found for \u0022GET http:…\u0022: Method Not Allowed (Allow: POST)"}` |
+
+Le constat 1 est donc à corriger sur un point : `Cache-Control` n'est pas absent, les services envoient la valeur par défaut de Spring Security, **plus stricte** que celle de Symfony (pas de risque de mise en cache). Gravité faible : statuts et corps des 401 identiques ; aucun écart visible dans le front n'est connu (non testé ici).
+
+**Non joués** : jeton expiré, 404 et 400 JSON, 405 de board (demandent un jeton). Ils restent à couvrir par les cas de miroir ci-dessous.
 
 **Vérification demandée (avant toute correction)** :
 1. BackTesteur ajoute (ajout seul, aucun test existant modifié) des cas de miroir pour identity et board : 401 sans jeton, jeton invalide, jeton expiré ; 405 sur une route connue ; un 404 JSON et un 400 JSON avec un message non ASCII. Comparaison : statut, **corps octet pour octet**, `Cache-Control` exact, `Content-Type` avec la règle DV-14 (espaces autour de `;` seulement, casse exacte), `WWW-Authenticate`.
