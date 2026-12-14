@@ -50,7 +50,8 @@ hardening() { # libellé de la combinaison
   check "$1 : aucun env_file" "$(a '.services.notification.env_file // [] | length')" "0"
   check "$1 : aucune variable interdite (N-ADR-7)" "$(a '[.services.notification.environment | keys[] | select(IN("INTERNAL_API_SECRET","INTERNAL_SECRET_BOARD_TO_SYMFONY","INTERNAL_SECRET_IDENTITY_TO_BOARD","INTERNAL_SECRET_BOARD_TO_ATTACHMENT","JWT_PASSPHRASE","JWT_SECRET_KEY","JWT_PRIVATE_KEY_PATH","AWS_SECRET_ACCESS_KEY","APP_SECRET","DATABASE_URL"))] | length')" "0"
   check "$1 : santé sur le port de gestion 8091" "$(a '.services.notification.healthcheck.test | join(" ") | test("/dev/tcp/127.0.0.1/8091")')" "true"
-  check "$1 : 8088 non publiée" "$(a '[.services.web.ports[]? | select(.target == 8088)] | length')" "0"
+  # Sauf « compat » : board-dev y publie 8088 sur la boucle locale (compatibilité board).
+  [ "$1" = compat ] || check "$1 : 8088 non publiée" "$(a '[.services.web.ports[]? | select(.target == 8088)] | length')" "0"
 }
 
 # 3. Sans surcouche.
@@ -70,6 +71,7 @@ check "database et db-init reçoivent NOTIFICATION_DB_PASSWORD" "$(a '[.services
 # 4. Surcouches.
 cfg="$(json -f docker-compose.notification-dev.yml)"
 hardening "dev"
+check "dev : réseaux backend et default, exactement (NT3 point 2)" "$(a '.services.notification.networks | keys | sort | join(",")')" "backend,default"
 check "dev : 8080 publié sur 127.0.0.1:8085 seulement" "$(a '[.services.notification.ports[] | "\(.host_ip):\(.published):\(.target)"] | join(",")')" "127.0.0.1:8085:8080"
 check "dev : 8091 jamais publié" "$(a '[.services.notification.ports[] | select(.target == 8091)] | length')" "0"
 check "dev : pas de réseau push_egress" "$(a '.networks | has("push_egress")')" "false"
@@ -79,6 +81,18 @@ check "egress : réseaux" "$(a '.services.notification.networks | keys | sort | 
 check "egress : push_egress non interne" "$(a '.networks.push_egress.internal // false')" "false"
 check "egress : seul notification sur push_egress" "$(a '[.services | to_entries[] | select((.value.networks // {}) | has("push_egress")) | .key] | join(",")')" "notification"
 check "egress : aucun port publié" "$(a '.services.notification.ports // [] | length')" "0"
+
+# Configuration EXACTE de notification-compat (mêmes surcouches et profils que COMPOSE dans
+# .github/workflows/notification-compat.yml, à modifier ensemble) : attachment-ci donne des AWS_* et STORAGE_*
+# factices à api et attachment, jamais à notification (NT3 point 6).
+cfg="$(json -f docker-compose.board-dev.yml -f docker-compose.attachment-dev.yml \
+  -f docker-compose.attachment-ci.yml -f docker-compose.notification-dev.yml \
+  --profile identity --profile board --profile attachment)"
+hardening "compat"
+check "compat : réseaux backend et default, exactement" "$(a '.services.notification.networks | keys | sort | join(",")')" "backend,default"
+check "compat : aucune variable AWS_* ni STORAGE_* sur notification" "$(a '[.services.notification.environment | keys[] | select(test("^(AWS|STORAGE)_"))] | length')" "0"
+# Témoin : la surcouche attachment-ci est bien appliquée (le contrôle précédent n'est pas vide de sens).
+check "compat : attachment-ci appliquée (STORAGE_DRIVER sur api et attachment)" "$(a '[.services.api.environment, .services.attachment.environment | has("STORAGE_DRIVER")] | all')" "true"
 
 # 5. Sans profil notification : le service n'existe pas.
 cfg="$("${DC[@]}" -f docker-compose.yml config --format json)"
