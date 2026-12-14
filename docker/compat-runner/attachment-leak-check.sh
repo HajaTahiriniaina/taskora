@@ -29,12 +29,16 @@ for fake in ci-api-access-key-factice ci-api-secret-key-factice ci-attachment-ac
 done
 if grep -qE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "${all[@]}"; then found jeton-JWT; fi
 # Paramètres d'URL présignée : seule la valeur masquée « … » est admise (DV-4).
+# Pas de « grep -q » en fin de tube : sous pipefail, son arrêt anticipé tue l'amont (SIGPIPE, 141)
+# et la fuite détectée serait ignorée. Les valeurs non masquées sont collectées, jamais affichées.
 for param in X-Amz-Signature X-Amz-Credential X-Amz-Security-Token; do
-  if grep -ohE "$param=[^&[:space:]\"']*" "${all[@]}" | grep -vqxF "$param=…"; then found "$param-en-clair"; fi
+  bad="$(grep -ohE "$param=[^&[:space:]\"']*" "${all[@]}" | grep -vxF "$param=…" || true)"
+  if [ -n "$bad" ]; then found "$param-en-clair"; fi
 done
 
 # --- journaux d'attachment, tous niveaux
-if grep -ohE "X-Amz-Signature=[^&[:space:]\"']*" "${att[@]}" | grep -vqxF 'X-Amz-Signature=…'; then found "X-Amz-Signature(attachment)"; fi
+bad="$(grep -ohE "X-Amz-Signature=[^&[:space:]\"']*" "${att[@]}" | grep -vxF 'X-Amz-Signature=…' || true)"
+if [ -n "$bad" ]; then found "X-Amz-Signature(attachment)"; fi
 tab="$(printf '\t')"
 # Liste fixe des noms semés par T1MirrorSeed et CrossWritersReadCompatTest ; les nouvelles classes
 # préfixent fichiers et comptes par « att-compat- » (AT9.0 P3).

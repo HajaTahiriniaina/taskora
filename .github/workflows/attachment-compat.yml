@@ -260,8 +260,10 @@ jobs:
             || { echo "::error::uploads-acl en échec"; exit 1; }
           docker/compat-runner/attachment-stack.sh wait-healthy api attachment
           [ "$($COMPOSE exec -T api printenv STORAGE_DRIVER)" = local ] || { echo "::error::api n'est pas en pilote local"; exit 1; }
-          [ -z "$($COMPOSE exec -T attachment printenv AWS_S3_PUBLIC_URL || true)" ] \
-            || { echo "::error::AWS_S3_PUBLIC_URL encore définie dans attachment (pilote local)"; exit 1; }
+          for svc in api attachment; do
+            [ -z "$($COMPOSE exec -T "$svc" printenv AWS_S3_PUBLIC_URL || true)" ] \
+              || { echo "::error::$svc : AWS_S3_PUBLIC_URL encore définie (pilote local)"; exit 1; }
+          done
           docker/compat-runner/attachment-stack.sh wait-web
       - name: SC-ATTACH-025 — StorageInteropCompatTest, pilote local
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
