@@ -1,5 +1,6 @@
 package com.taskora.board.config;
 
+import java.time.Duration;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -54,6 +55,9 @@ public record BoardProperties(
     }
     if (legacy != null && !legacy.schema().matches("[a-z_]+")) {
       throw new IllegalStateException("LEGACY_SCHEMA doit respecter [a-z_]+.");
+    }
+    if (purge == null) {
+      purge = new Purge(false, null, null, null, null);
     }
   }
 
@@ -133,9 +137,52 @@ public record BoardProperties(
   public record Routing(boolean marker) {}
 
   /**
-   * Purge planifiée (T5).
+   * Purge planifiée (T5, B-ADR-17 point 5).
    *
-   * @param enabled active
+   * @param enabled autorisation locale ({@code BOARD_PURGE_ENABLED}, inactive par défaut)
+   * @param switchFile fichier d'amonts portant l'interrupteur ({@code BOARD_PURGE_SWITCH_FILE})
+   * @param tick période du tic de lecture ({@code BOARD_PURGE_TICK}, 1 min)
+   * @param firstDelay délai avant la première passe après l'activation ({@code
+   *     BOARD_PURGE_FIRST_DELAY}, 5 min)
+   * @param interval intervalle entre deux passes ({@code BOARD_PURGE_INTERVAL}, 6 h)
    */
-  public record Purge(boolean enabled) {}
+  public record Purge(
+      boolean enabled,
+      @Nullable String switchFile,
+      @Nullable Duration tick,
+      @Nullable Duration firstDelay,
+      @Nullable Duration interval) {
+
+    static final String DEFAULT_SWITCH_FILE = "/run/taskora-switches/upstreams.conf";
+
+    /**
+     * Fichier d'amonts effectif.
+     *
+     * @return valeur configurée ou défaut
+     */
+    public String effectiveSwitchFile() {
+      String file = switchFile;
+      return file == null || file.isBlank() ? DEFAULT_SWITCH_FILE : file;
+    }
+
+    /**
+     * Délai avant la première passe effectif.
+     *
+     * @return valeur configurée ou 5 min
+     */
+    public Duration effectiveFirstDelay() {
+      Duration value = firstDelay;
+      return value == null ? Duration.ofMinutes(5) : value;
+    }
+
+    /**
+     * Intervalle effectif.
+     *
+     * @return valeur configurée ou 6 h
+     */
+    public Duration effectiveInterval() {
+      Duration value = interval;
+      return value == null ? Duration.ofHours(6) : value;
+    }
+  }
 }

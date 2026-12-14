@@ -11,6 +11,7 @@ import com.taskora.board.application.port.out.MembershipRepositoryPort;
 import com.taskora.board.application.port.out.NotificationDeliveryPort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.RequestBodyParser;
+import com.taskora.board.application.port.out.StorageReleasePort;
 import com.taskora.board.application.port.out.TokenVerifierPort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
 import com.taskora.board.application.port.out.UserDirectoryPort;
@@ -96,9 +97,10 @@ public class UseCaseConfig {
   public OutboxDeliveryService outboxDeliveryService(
       OutboxPort outbox,
       NotificationDeliveryPort delivery,
+      StorageReleasePort storage,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
-    return new OutboxDeliveryService(outbox, delivery, unitOfWork, clock);
+    return new OutboxDeliveryService(outbox, delivery, storage, unitOfWork, clock);
   }
 
   @Bean

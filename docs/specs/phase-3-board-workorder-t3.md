@@ -201,6 +201,8 @@ Procédure de board-migration.md §7, pile neuve `-p taskora-rehearsal`, mécani
 - RB8, RB9 : comme T2.
 Compte rendu : `docs/reviews/<date>-board-t3-rollback-rehearsal.md` (nombres seulement).
 
+**État au 11/12/2026 (Paul)** : répétition RB0–RB9 de T3 **réussie** ([compte rendu](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §3) ; **P4-T3 franchie**. P3-T3 et P5-T3 attendent la bascule réelle de T2 et ses contrôles de T+1 h et T+4 h.
+
 ## 9. Critères de sortie de T3
 1. Scénarios **critiques** `validé` dans la matrice : SC-CARD-020, 021, 044, 048, 051.
 2. Scénarios **importants** au moins `vert` : SC-CARD-011, 012, 019, 022, 045, 049, 050 ; SC-ACTIVITY-008 (T3) ; SC-BOARD-022 et 023 (T3). Secondaires : SC-CARD-046, 047.

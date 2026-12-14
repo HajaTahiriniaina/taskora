@@ -3,6 +3,8 @@
 Service cible : **notification-service** (consomme les événements de domaine : `MemberJoined`, `CardAssigned`, `CommentPosted`, `MemberMentioned`, `CardMoved`, `CardDueSet`…).
 Code actuel : `Notifier`, `NotificationController`, `PushController`, `PushSender`, `PushFlushSubscriber`, `Notification`, `PushSubscription`, `PushKeysCommand` ; front : `pages/shell/shell.component.ts` (panneau 🔔, bandeau d'activation), `core/notification.service.ts`, `core/push.service.ts`, `public/push-sw.js`, `public/manifest.webmanifest`, `pages/profile` (section Notifications du navigateur).
 
+**Note de cadrage (Paul, 11/12/2026)** : inventaire du code Symfony et plan de migration dans [phase-5-notification-cadrage.md](phase-5-notification-cadrage.md). Écarts relevés entre cette spec et le code, à confirmer par le miroir avant les tests de T1 (D-NOTIF-7) : marquer ou supprimer une notification **sans carte** répond probablement 500 (EN1) ; la notification d'un autre répond 404 `{"error":"Erreur"}`, différent du 404 `Ressource introuvable.` d'une notification inexistante (EN2, contraire à SC-NOTIF-004) ; une notification d'une carte dans la corbeille répond 404 `Cet élément est dans la corbeille.`, même à son destinataire (EN3). Les attendus de SC-NOTIF-004 et 007 seront ajustés après la décision.
+
 ## 1. Contexte et règles métier
 
 ### Notification interne

@@ -18,10 +18,17 @@
 #                                            puis attente d'un nouveau processus worker (≤ 10 s).
 #
 # Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM,
-# ATTACHMENT_T1_UPSTREAM … ATTACHMENT_T4_UPSTREAM.
+# ATTACHMENT_T1_UPSTREAM … ATTACHMENT_T4_UPSTREAM, TRASH_PURGE_OWNER (api|board|none ; interrupteur de
+# la purge planifiée, T5, D-T5-1 = b).
 # Valeurs admises (liste fermée PAR FAMILLE de clés) : api:80 ou board:8080 (tranches de board),
 # api:80 ou attachment:8080 (tranches d'attachment), api:80 ou identity:8080 (identity), on ou off
-# (gel) ; toute autre clé est refusée. Aucun secret n'est lu ni écrit ici.
+# (gel), api, board ou none (propriétaire de la purge) ; toute autre clé est refusée. Aucun secret
+# n'est lu ni écrit ici.
+#
+# Cohérence T5 (board-migration.md §5.2 « Interrupteur de la purge planifiée ») : BOARD_T5_UPSTREAM=api:80
+# impose TRASH_PURGE_OWNER api ou none ; board:8080 impose board ou none. Contrôlée par « load », par
+# « init » et par « set » (refus AVANT écriture, sans rechargement) : la route T5 et la purge se
+# commutent dans la même commande. Migration : TRASH_PURGE_OWNER est DÉDUITE de BOARD_T5_UPSTREAM.
 #
 # Migration (phase 4, avis de Manuel §7.3) : un fichier persistant écrit par une image antérieure ne
 # contient pas les clés ajoutées depuis (KEYS_ADDED_LATER). Au démarrage seulement (init sans
@@ -35,9 +42,9 @@ set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
 UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
-KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM"
+KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER"
 # Clés ajoutées après la première image (fichier persistant migré au démarrage, voir l'en-tête).
-KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM"
+KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER"
 
 log() { echo "taskora-upstream: $*" >&2; }
 die() {
@@ -51,6 +58,7 @@ nginx_var() {
     IDENTITY_WRITE_FREEZE) echo identity_write_freeze ;;
     BOARD_T[1-5]_UPSTREAM) echo "upstream_board_t$(echo "$1" | cut -c8)" ;;
     ATTACHMENT_T[1-4]_UPSTREAM) echo "upstream_attachment_t$(echo "$1" | cut -c13)" ;;
+    TRASH_PURGE_OWNER) echo trash_purge_owner ;;
     *) return 1 ;;
   esac
 }
@@ -58,8 +66,26 @@ nginx_var() {
 default_value() {
   case "$1" in
     IDENTITY_WRITE_FREEZE) echo off ;;
+    TRASH_PURGE_OWNER) echo api ;;
     *) echo api:80 ;;
   esac
+}
+
+# Valeur de TRASH_PURGE_OWNER déduite de BOARD_T5_UPSTREAM (migration d'un fichier antérieur).
+deduced_purge_owner() {
+  case "$V_BOARD_T5_UPSTREAM" in
+    board:8080) echo board ;;
+    *) echo api ;;
+  esac
+}
+
+# Cohérence entre la route T5 et le propriétaire de la purge (V_<CLE> chargées). Refus sans effet de
+# bord : appelée AVANT toute écriture.
+check_coherence() {
+  case "$V_BOARD_T5_UPSTREAM:$V_TRASH_PURGE_OWNER" in
+    api:80:api | api:80:none | board:8080:board | board:8080:none) return 0 ;;
+  esac
+  die "BOARD_T5_UPSTREAM=$V_BOARD_T5_UPSTREAM incohérent avec TRASH_PURGE_OWNER=$V_TRASH_PURGE_OWNER (api:80 : api ou none ; board:8080 : board ou none) : commuter BOARD_T5_UPSTREAM et TRASH_PURGE_OWNER ensemble."
 }
 
 # Liste fermée par clé (revue N2, m1) : une faute de frappe ne peut pas envoyer une tranche entière
@@ -72,6 +98,7 @@ valid() {
     IDENTITY_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = identity:8080 ] ;;
     BOARD_T[1-5]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = board:8080 ] ;;
     ATTACHMENT_T[1-4]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = attachment:8080 ] ;;
+    TRASH_PURGE_OWNER) [ "$2" = api ] || [ "$2" = board ] || [ "$2" = none ] ;;
     *) return 1 ;;
   esac
 }
@@ -104,6 +131,7 @@ load() {
   done
   [ "$(render)" = "$(cat "$UPSTREAMS_FILE")" ] \
     || die "$UPSTREAMS_FILE modifié hors de taskora-upstream (contenu inattendu)"
+  check_coherence
 }
 
 # Migration au démarrage (voir l'en-tête). Ne fait rien si aucune clé de KEYS_ADDED_LATER ne manque ;
@@ -137,13 +165,17 @@ migrate() {
     sleep 0.1
   done
   for key in $missing; do
-    eval "V_$key=\$(default_value \"\$key\")"
+    if [ "$key" = TRASH_PURGE_OWNER ]; then
+      V_TRASH_PURGE_OWNER="$(deduced_purge_owner)"
+    else
+      eval "V_$key=\$(default_value \"\$key\")"
+    fi
   done
   tmp="$UPSTREAMS_FILE.tmp.$$"
   render > "$tmp"
   mv -f "$tmp" "$UPSTREAMS_FILE"
   exec 9>&-
-  log "WARN : fichier d'amonts d'une image antérieure MIGRÉ ; clés ajoutées à leur valeur par défaut (jamais depuis l'environnement) :$missing → $(default_value ATTACHMENT_T1_UPSTREAM)."
+  log "WARN : fichier d'amonts d'une image antérieure MIGRÉ ; clés ajoutées (api:80 ; TRASH_PURGE_OWNER déduite de BOARD_T5_UPSTREAM ; jamais depuis l'environnement) :$missing."
 }
 
 show() {
@@ -184,6 +216,7 @@ cmd_init() {
       valid "$key" "$value" || die "valeur initiale invalide pour $key"
       eval "V_$key=\$value"
     done
+    check_coherence
     tmp="$UPSTREAMS_FILE.tmp.$$"
     render > "$tmp"
     mv -f "$tmp" "$UPSTREAMS_FILE"
@@ -217,6 +250,7 @@ cmd_set() {
       eval "V_$key=\$value"
     fi
   done
+  check_coherence
   if [ -z "$changed" ]; then
     log "aucun changement ; pas de rechargement."
     show

@@ -1,0 +1,40 @@
+{
+  "days": 30,
+  "nows": [
+    {"id": "N01", "now": "2026-12-09T10:00:00+01:00", "comment": "cas courant (hiver)"},
+    {"id": "N02", "now": "2026-11-24T02:30:00+01:00", "comment": "seuil sur l'heure ambiguë d'octobre 2026 (2026-10-25 02:30)"},
+    {"id": "N03", "now": "2026-11-24T01:30:00+01:00", "comment": "seuil juste avant l'heure ambiguë"},
+    {"id": "N04", "now": "2026-11-24T03:30:00+01:00", "comment": "seuil juste après l'heure ambiguë"},
+    {"id": "N05", "now": "2026-10-25T02:30:00+02:00", "comment": "maintenant = première occurrence de 02:30 (été)"},
+    {"id": "N06", "now": "2026-10-25T02:30:00+01:00", "comment": "maintenant = seconde occurrence de 02:30 (hiver)"},
+    {"id": "N07", "now": "2026-04-28T02:30:00+02:00", "comment": "seuil sur l'heure inexistante de mars 2026 (2026-03-29 02:30)"},
+    {"id": "N08", "now": "2026-04-28T03:30:00+02:00", "comment": "seuil juste après l'heure inexistante"},
+    {"id": "N09", "now": "2026-03-29T03:30:00+02:00", "comment": "maintenant juste après le passage à l'heure d'été"},
+    {"id": "N10", "now": "2026-03-31T12:00:00+02:00", "comment": "30 jours en arrière à travers le passage à l'heure d'été"},
+    {"id": "N11", "now": "2026-11-20T12:00:00+01:00", "comment": "30 jours en arrière à travers le passage à l'heure d'hiver"},
+    {"id": "N12", "now": "2027-11-30T02:30:00+01:00", "comment": "seuil sur l'heure ambiguë d'octobre 2027 (2027-10-31 02:30)"},
+    {"id": "N13", "now": "2027-04-27T02:30:00+02:00", "comment": "seuil sur l'heure inexistante de mars 2027 (2027-03-28 02:30)"},
+    {"id": "N14", "now": "2027-10-31T02:30:00+01:00", "comment": "maintenant = seconde occurrence de 02:30 (2027)"},
+    {"id": "N15", "now": "2028-03-30T12:00:00+02:00", "comment": "seuil le 29 février 2028"},
+    {"id": "N16", "now": "2028-03-29T12:00:00+02:00", "comment": "seuil le 28 février 2028"},
+    {"id": "N17", "now": "2028-03-31T12:00:00+02:00", "comment": "seuil le 1er mars 2028"},
+    {"id": "N18", "now": "2027-01-01T00:30:00+01:00", "comment": "fin d'année : maintenant juste après minuit"},
+    {"id": "N19", "now": "2026-12-31T23:59:59+01:00", "comment": "fin d'année : dernière seconde"},
+    {"id": "N20", "now": "2027-01-30T12:00:00+01:00", "comment": "seuil le 31 décembre 2026"}
+  ],
+  "display": [
+    {"id": "D01", "deletedAt": "2026-10-25 01:30:00", "comment": "avant l'heure ambiguë"},
+    {"id": "D02", "deletedAt": "2026-10-25 02:00:00", "comment": "début de l'heure ambiguë"},
+    {"id": "D03", "deletedAt": "2026-10-25 02:30:00", "comment": "Q-T0-2 : heure ambiguë d'octobre 2026"},
+    {"id": "D04", "deletedAt": "2026-10-25 02:59:59", "comment": "fin de l'heure ambiguë"},
+    {"id": "D05", "deletedAt": "2026-10-25 03:00:00", "comment": "après l'heure ambiguë"},
+    {"id": "D06", "deletedAt": "2026-03-29 02:30:00", "comment": "heure inexistante de mars 2026"},
+    {"id": "D07", "deletedAt": "2027-10-31 02:30:00", "comment": "heure ambiguë d'octobre 2027"},
+    {"id": "D08", "deletedAt": "2027-03-28 02:30:00", "comment": "heure inexistante de mars 2027"},
+    {"id": "D09", "deletedAt": "2026-09-25 02:30:00", "comment": "purgeAt tombe sur l'heure ambiguë (2026-10-25 02:30)"},
+    {"id": "D10", "deletedAt": "2026-02-27 02:30:00", "comment": "purgeAt tombe sur l'heure inexistante (2026-03-29 02:30)"},
+    {"id": "D11", "deletedAt": "2028-01-30 12:00:00", "comment": "purgeAt le 29 février 2028"},
+    {"id": "D12", "deletedAt": "2026-12-31 23:59:59", "comment": "fin d'année"},
+    {"id": "D13", "deletedAt": "2026-10-10 12:00:00", "comment": "même cas que DateCompatibilityIT#purgeAcrossDst"}
+  ]
+}

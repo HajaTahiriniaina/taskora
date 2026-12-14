@@ -134,6 +134,13 @@ public final class DomainMessages {
    */
   public static final String ELEMENT_NOT_IN_TRASH = "Cet élément n’est pas dans la corbeille.";
 
+  /**
+   * 403 : suppression définitive d'une carte ou d'une liste par un simple membre (T5,
+   * SC-TRASH-016).
+   */
+  public static final String ADMIN_ONLY_PURGE =
+      "Seuls les administrateurs du tableau peuvent supprimer définitivement.";
+
   /** 400 : assignation d'un utilisateur inexistant ou non membre (E28). */
   public static final String ASSIGNEE_NOT_MEMBER = "Cet utilisateur n'est pas membre du tableau.";
 

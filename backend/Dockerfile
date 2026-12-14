@@ -25,7 +25,8 @@ RUN composer dump-autoload --classmap-authoritative --no-dev \
 
 COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-taskora.ini
 COPY docker/entrypoint.sh /usr/local/bin/taskora-entrypoint
-RUN chmod +x /usr/local/bin/taskora-entrypoint
+COPY docker/trash-purge-loop.sh /usr/local/bin/trash-purge-loop.sh
+RUN chmod +x /usr/local/bin/taskora-entrypoint /usr/local/bin/trash-purge-loop.sh
 
 EXPOSE 80
 ENTRYPOINT ["taskora-entrypoint"]

@@ -18,6 +18,19 @@
 # « T2 sur Symfony, T3 sur board » et « T2 sur Symfony, T4 sur board » ne sont jamais jouées. Après
 # chaque commutation, amonts relus (taskora-upstream show) et marqueur X-Taskora-Backend sondé (T1,
 # T2, T3, T4, voisine toujours Symfony des pièces jointes, /api/notifications).
+# T5 (§B11 ; workorder T5 §5 ; board-migration.md §5.2 « Interrupteur de la purge planifiée », D-T5-1 = b) :
+# neuf passes (T1, T2, T3, T4, T5) : 1 (api ×5), 2 (board ×5), 3 (board ×4, api : retour de T5 seule),
+# 4 (board ×3, api, api : retour de T4), 5 (board, board, api, board, api : T3 seule sur Symfony),
+# 6 (board, board, api, api, board : T1, T2, T5 sur board, T3 et T4 sur Symfony, configuration
+# autorisée), 7 (board, board, api ×3 : retour de T5), 8 (board, api ×4 : retour de T2), 9 (api ×5 :
+# retour de T1). -Dcompat.t5.enabled=true et -Dcompat.board.t5 à chaque passe. TRASH_PURGE_OWNER est
+# toujours commuté dans la MÊME commande que BOARD_T5_UPSTREAM (la règle de cohérence de
+# taskora-upstream refuse l'une sans l'autre) ; « T2 sur Symfony et T5 sur board » n'est jamais jouée.
+# Aucune recréation d'api, de board, de web (hors le redémarrage volontaire de la passe 2, avant la
+# commutation de T5) ni d'identity (Id, StartedAt, RestartCount comparés). Observation de la purge aux
+# passes 2, 3, 6 et 7 : une carte mise à la corbeille par Symfony avec un fichier, antidatée en SQL
+# dans la base jetable, exactement UNE passe « outcome=executed » du côté désigné, aucune de l'autre,
+# fichier supprimé du volume uploads ; rythme court fixé à la création de la pile seulement.
 name: board-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « board_compat » : services/board-service/**,
@@ -46,12 +59,26 @@ jobs:
       WEB_BIND: 127.0.0.1
       WEB_INTERNAL_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
-      # En-tête X-Taskora-Backend: board (test de routage) ; T5 reste sur Symfony.
+      # En-tête X-Taskora-Backend: board (test de routage).
       BOARD_ROUTING_MARKER: "on"
       BOARD_T1_UPSTREAM: api:80
       BOARD_T2_UPSTREAM: api:80
       BOARD_T3_UPSTREAM: api:80
       BOARD_T4_UPSTREAM: api:80
+      BOARD_T5_UPSTREAM: api:80
+      # §B11 points 3 et 4 : purge planifiée au démarrage sur Symfony (valeur initiale du volume neuf,
+      # cohérente avec BOARD_T5_UPSTREAM) ; autorisations locales « on » des deux côtés (la clé décide).
+      TRASH_PURGE_OWNER: api
+      TRASH_PURGE_ENABLED: "on"
+      BOARD_PURGE_ENABLED: "on"
+      # §B11 point 4 : rythme court pour observer les passes, fixé à la CRÉATION de la pile (jamais
+      # pour commuter) : tic 2 s, premier passage 15 s après l'activation, puis toutes les heures.
+      TRASH_PURGE_TICK_SECONDS: "2"
+      TRASH_PURGE_FIRST_DELAY_SECONDS: "15"
+      TRASH_PURGE_INTERVAL_SECONDS: "3600"
+      BOARD_PURGE_TICK: PT2S
+      BOARD_PURGE_FIRST_DELAY: PT15S
+      BOARD_PURGE_INTERVAL: PT1H
       # §B10 point 2 : INSERT sur taskora.attachment pour board AVANT la passe 1 et pour tout le job (le
       # miroir de la passe 1 poste des commentaires avec fichiers directement à board-service ; droit
       # conservé au retour arrière, D-T4-4). Stockage d'api : pilote local (volume uploads), sans S3.
@@ -61,9 +88,14 @@ jobs:
       # de BackTesteur (services/board-service/src/test/java/com/taskora/board/compat/).
       COMPAT_REQUIRED_T2_T3: T2MirrorCompatibilityTest T3MirrorCompatibilityTest T3RollbackReadCompatTest CustomValueCompatTest
       COMPAT_REQUIRED_T4: T4MirrorCompatibilityTest T4RollbackReadCompatTest T4MixedActivityCompatTest T4CrossWritesCompatTest T4RoutingCompatTest CommentSanitizerCompatTest
+      # §B11 point 7 : classes T5 (BackTesteur) ; à corriger ici si les noms changent.
+      COMPAT_REQUIRED_T5: T5MirrorCompatibilityTest T5CrossWritesCompatTest
       # /api/auth/ et /api/me → identity-service (inscription réelle de F1, U14).
       IDENTITY_UPSTREAM: identity:8080
     steps:
+      # §B11 point 8 : objectif 13 min de bout en bout, alerte au-delà de 20 min (étape finale).
+      - name: Horodatage de début
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -105,7 +137,7 @@ jobs:
           # 1. identity ne référence aucune variable de bascule : empreinte de service identique.
           ref="$(BOARD_T1_UPSTREAM=api:80 $COMPOSE config --hash identity)"
           [ -n "$ref" ] || fail "config --hash identity vide."
-          for variant in BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_GRANT_COMMENT_FILES=off IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
+          for variant in BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board TRASH_PURGE_ENABLED=off BOARD_PURGE_ENABLED=off BOARD_PURGE_TICK=PT30S BOARD_GRANT_COMMENT_FILES=off IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=on; do
             [ "$(export "${variant?}"; $COMPOSE config --hash identity)" = "$ref" ] \
               || fail "La définition compose d'identity change avec $variant : elle ne doit référencer aucune variable de bascule."
           done
@@ -131,6 +163,27 @@ jobs:
           [ "$(jq -r '.services["db-init"].environment.BOARD_GRANT_COMMENT_FILES' <<<"$cfg")" = on ] \
             || fail "db-init ne reçoit pas BOARD_GRANT_COMMENT_FILES=on."
 
+          # §B11 point 3 : purge planifiée (D-T5-1 = b). Volume des interrupteurs monté en lecture seule
+          # dans api et board, fichier lu, rythme court de la pile de CI, autorisations locales « on »,
+          # propriétaire initial de web.
+          cfg="$($COMPOSE config --format json)"
+          for svc in api board; do
+            [ "$(jq --arg s "$svc" '[.services[$s].volumes[]? | select(.source == "web_upstreams" and .target == "/run/taskora-switches" and .read_only == true)] | length' <<<"$cfg")" = 1 ] \
+              || fail "$svc ne monte pas web_upstreams:/run/taskora-switches:ro."
+          done
+          want_env() { [ "$(jq -r --arg s "$1" --arg k "$2" '.services[$s].environment[$k] // "absent"' <<<"$cfg")" = "$3" ] || fail "$1 : $2 différent de « $3 »."; }
+          want_env api TRASH_PURGE_ENABLED on
+          want_env api TRASH_PURGE_SWITCH_FILE /run/taskora-switches/upstreams.conf
+          want_env api TRASH_PURGE_TICK_SECONDS 2
+          want_env api TRASH_PURGE_FIRST_DELAY_SECONDS 15
+          want_env api TRASH_PURGE_INTERVAL_SECONDS 3600
+          want_env board BOARD_PURGE_ENABLED on
+          want_env board BOARD_PURGE_SWITCH_FILE /run/taskora-switches/upstreams.conf
+          want_env board BOARD_PURGE_TICK PT2S
+          want_env board BOARD_PURGE_FIRST_DELAY PT15S
+          want_env board BOARD_PURGE_INTERVAL PT1H
+          want_env web TRASH_PURGE_OWNER api
+
           # 3. 8088 jamais publié par docker-compose.yml seul ; publié sur 127.0.0.1 par board-dev.
           cfg="$(docker compose -p taskora-ci-board -f docker-compose.yml --profile board --profile identity config --format json)"
           [ "$(jq '[.services.web.ports[]? | select(.target == 8088)] | length' <<<"$cfg")" = 0 ] \
@@ -139,7 +192,7 @@ jobs:
           [ "$(jq -r '[.services.web.ports[]? | select(.target == 8088) | .host_ip] | join(",")' <<<"$cfg")" = "127.0.0.1" ] \
             || fail "docker-compose.board-dev.yml doit publier 8088 sur 127.0.0.1 uniquement."
           unset cfg
-          echo "Configuration compose U14 conforme."
+          echo "Configuration compose U14 et purge T5 conformes."
 
       # Rouge tant que services/board-service/Dockerfile n'existe pas (étape 2 de l'ordre de travail).
       - name: Démarrer la stack (database, api, db-init, board, identity, web)
@@ -180,6 +233,36 @@ jobs:
           state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
           echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
+
+      # D-T5-1 = b (§B11 point 5) : api, board et web ne sont jamais recréés par une commutation de la
+      # purge. Références relevées avant la passe 1 : Id, StartedAt, RestartCount d'api et de board ; Id
+      # de web (son StartedAt change au redémarrage volontaire de la passe 2, relevé alors).
+      - name: Relever l'état d'api, de board et de web
+        run: |
+          for svc in api board; do
+            state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            echo "$svc $state"
+            echo "$state" > "$RUNNER_TEMP/$svc-state.ref"
+          done
+          docker inspect -f '{{.Id}}' "$($COMPOSE ps -q web)" | tee "$RUNNER_TEMP/web-id.ref"
+
+      # §B11 point 6 : au démarrage de la pile, une ligne « trash-purge switch side=api » et une ligne
+      # « side=board » dans les 90 s, et l'état effectif de Symfony (aucun autre contenu affiché).
+      - name: Interrupteur de purge au démarrage (journaux et --status)
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 90))
+          until $COMPOSE logs --no-color api 2>&1 | grep -qE 'trash-purge switch side=api( |$)' \
+            && $COMPOSE logs --no-color board 2>&1 | grep -qE 'trash-purge switch side=board( |$)'; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::ligne « trash-purge switch » absente d'api ou de board après 90 s."
+              exit 1
+            fi
+            sleep 2
+          done
+          out="$($COMPOSE exec -T api php bin/console app:trash:purge-pass --status)"
+          [[ "$out" == *"owner=api active=yes" ]] || { echo "::error::app:trash:purge-pass --status : « $out », attendu « owner=api active=yes »."; exit 1; }
+          echo "Interrupteur de purge au démarrage : $out"
 
       # §B10 point 2 et board-migration.md §6.1 (T4) : le droit est accordé par db-init au démarrage ;
       # l'init est ensuite REJOUÉE comme en exploitation (« docker compose run --rm db-init », sans
@@ -243,24 +326,28 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/web-switch.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : web-switch.sh <T1> <T2> <T3> <T4>          commutation par rechargement
-          #         web-switch.sh restart <T1> <T2> <T3> <T4>  redémarrage, mêmes amonts attendus
-          #         web-switch.sh check <T1> <T2> <T3> <T4>    aucun changement, contrôles seuls
-          # Amonts admis : api:80 ou board:8080. Les combinaisons contraires à la règle LIFO sont refusées
-          # (T3 ou T4 sur board avec T2 sur Symfony, T2 sur board avec T1 sur Symfony) ; « T1, T2, T4
-          # sur board, T3 sur Symfony » est admise (T4 ne dépend que de T2, workorder T4 §1).
+          # usage : web-switch.sh <T1> <T2> <T3> <T4> <T5>          commutation par rechargement
+          #         web-switch.sh restart <T1> <T2> <T3> <T4> <T5>  redémarrage, mêmes amonts attendus
+          #         web-switch.sh check <T1> <T2> <T3> <T4> <T5>    aucun changement, contrôles seuls
+          # Amonts admis : api:80 ou board:8080. TRASH_PURGE_OWNER est déduit de T5 (board:8080 → board,
+          # sinon api) et passé dans la MÊME commande que BOARD_T5_UPSTREAM (règle de cohérence de
+          # taskora-upstream, board-migration.md §5.2). Les combinaisons contraires à la règle LIFO sont
+          # refusées (T3, T4 ou T5 sur board avec T2 sur Symfony, T2 sur board avec T1 sur Symfony) ;
+          # « T1, T2, T4 sur board, T3 sur Symfony » et « T1, T2, T5 sur board, T3 et T4 sur Symfony »
+          # sont admises (T4 et T5 ne dépendent que de T2, workorders T4 et T5 §1).
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
           mode=switch
           case "$1" in restart | check) mode="$1"; shift ;; esac
-          [ "$#" -eq 4 ] || fail "web-switch.sh : quatre amonts attendus (T1, T2, T3, T4)"
+          [ "$#" -eq 5 ] || fail "web-switch.sh : cinq amonts attendus (T1, T2, T3, T4, T5)"
           for u in "$@"; do
             [ "$u" = api:80 ] || [ "$u" = board:8080 ] || fail "web-switch.sh : amont inconnu « $u »"
           done
           if { [ "$3" = board:8080 ] && [ "$2" = api:80 ]; } || { [ "$4" = board:8080 ] && [ "$2" = api:80 ]; } \
-            || { [ "$2" = board:8080 ] && [ "$1" = api:80 ]; }; then
-            fail "web-switch.sh : T1 $1, T2 $2, T3 $3, T4 $4 contraire à la règle LIFO (jamais jouée)"
+            || { [ "$5" = board:8080 ] && [ "$2" = api:80 ]; } || { [ "$2" = board:8080 ] && [ "$1" = api:80 ]; }; then
+            fail "web-switch.sh : T1 $1, T2 $2, T3 $3, T4 $4, T5 $5 contraire à la règle LIFO (jamais jouée)"
           fi
+          if [ "$5" = board:8080 ]; then owner=board; else owner=api; fi
           base=http://127.0.0.1:8080
           ready() {
             deadline=$((SECONDS + 120))
@@ -271,7 +358,7 @@ jobs:
             done
           }
           effective() {
-            $COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[1234]_UPSTREAM=' | tr '\n' ' '
+            $COMPOSE exec -T web taskora-upstream show | grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)=' | tr '\n' ' '
           }
           name() { if [ "$1" = board:8080 ]; then echo board; else echo symfony; fi; }
           markers() {
@@ -281,9 +368,12 @@ jobs:
               | jq -r '.token // empty')" || fail "inscription du compte de sonde impossible"
             [ -n "$token" ] || fail "compte de sonde sans jeton"
             echo "::add-mask::$token"
+            marker() {
+              curl -s -D - -o /dev/null -X "$1" -H "Authorization: Bearer $token" "$base$2" | tr -d '\r' \
+                | awk 'tolower($1) == "x-taskora-backend:" { print $2 }'
+            }
             probe() {
-              got="$(curl -s -D - -o /dev/null -X "$1" -H "Authorization: Bearer $token" "$base$2" | tr -d '\r' \
-                | awk 'tolower($1) == "x-taskora-backend:" { print $2 }')"
+              got="$(marker "$1" "$2")"
               want=""
               [ "$3" = board ] && want=board
               [ "$got" = "$want" ] || fail "$1 $2 : marqueur « ${got:-absent} », amont attendu $3"
@@ -293,10 +383,18 @@ jobs:
             probe GET /api/cards/999999 "$(name "$2")"
             probe DELETE /api/labels/abc "$(name "$3")"
             probe DELETE /api/comments/abc "$(name "$4")"
+            # T5 (§B11 point 5) : E12 sur board (404 avant toute lecture), rien trouvé sur Symfony. Repli sur
+            # un identifiant inexistant si le filtre de board-service ne marquait pas cette 404.
+            if [ "$(name "$5")" = board ] && [ "$(marker DELETE /api/trash/cards/abc)" != board ]; then
+              echo "::warning::DELETE /api/trash/cards/abc non marquée par board : repli sur /api/trash/cards/999999999"
+              probe DELETE /api/trash/cards/999999999 "$(name "$5")"
+            else
+              probe DELETE /api/trash/cards/abc "$(name "$5")"
+            fi
             probe GET /api/cards/999999/attachments symfony
             probe GET /api/notifications symfony
           }
-          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 BOARD_T3_UPSTREAM=$3 BOARD_T4_UPSTREAM=$4 "
+          want="BOARD_T1_UPSTREAM=$1 BOARD_T2_UPSTREAM=$2 BOARD_T3_UPSTREAM=$3 BOARD_T4_UPSTREAM=$4 BOARD_T5_UPSTREAM=$5 TRASH_PURGE_OWNER=$owner "
           web="$($COMPOSE ps -q web)"
           case "$mode" in
             check)
@@ -309,31 +407,35 @@ jobs:
               [ "$($COMPOSE ps -q web)" = "$web" ] || fail "web recréé au lieu d'être redémarré"
               [ "$(effective)" = "$want" ] \
                 || fail "après redémarrage de web, amonts « $(effective) », attendu « $want » (retour à l'ancien amont)"
+              # Référence du redémarrage volontaire (passe 2, avant la commutation de T5) : désormais
+              # l'état complet de web (Id, StartedAt, RestartCount) ne doit plus changer.
+              docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web" > "$RUNNER_TEMP/web-state.ref"
               ;;
             switch)
               state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
               before="$(state)"
-              $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$1" "BOARD_T2_UPSTREAM=$2" "BOARD_T3_UPSTREAM=$3" "BOARD_T4_UPSTREAM=$4"
+              $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$1" "BOARD_T2_UPSTREAM=$2" "BOARD_T3_UPSTREAM=$3" "BOARD_T4_UPSTREAM=$4" "BOARD_T5_UPSTREAM=$5" "TRASH_PURGE_OWNER=$owner"
               [ "$(effective)" = "$want" ] || fail "amonts effectifs « $(effective) », attendu « $want »"
               [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(state)" = "$before" ] \
                 || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
               ready commutation
               ;;
           esac
-          markers "$1" "$2" "$3" "$4"
-          echo "web ($mode) : T1 → $1, T2 → $2, T3 → $3, T4 → $4."
+          markers "$1" "$2" "$3" "$4" "$5"
+          echo "web ($mode) : T1 → $1, T2 → $2, T3 → $3, T4 → $4, T5 → $5, purge → $owner."
           SCRIPT
 
-          # Passes 2 à 7 : RoutingCompatTest, T4RoutingCompatTest (voisines T4 et identifiants non
-          # numériques, revue T4 §3.1) et ClaimFixedAddressCompatTest, T2, T3 et T4 activées ;
+          # Passes 2 à 9 : RoutingCompatTest, T4RoutingCompatTest (voisines T4 et identifiants non
+          # numériques, revue T4 §3.1) et ClaimFixedAddressCompatTest, T2 à T5 activées ;
           # garde : RoutingCompatTest et T4RoutingCompatTest présents, au moins un test, aucun ignoré
-          # (méthodes T2, T3 et T4 jouées : -Dcompat.t2.enabled, -Dcompat.t3.enabled, -Dcompat.t4.enabled).
+          # (méthodes T2 à T5 jouées : -Dcompat.t2.enabled … -Dcompat.t5.enabled ; #t5Routes exige
+          # -Dcompat.t5.enabled=true et l'amont -Dcompat.board.t5).
           cat > "$RUNNER_TEMP/compat-pass.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : compat-pass.sh <suffixe du rapport> <T1 api|board> <T2 api|board> <T3 api|board> <T4 api|board>
+          # usage : compat-pass.sh <suffixe du rapport> <T1 api|board> <T2 api|board> <T3 api|board> <T4 api|board> <T5 api|board>
           set -euo pipefail
           fail() { echo "::error::$1"; exit 1; }
-          [ "$#" -eq 5 ] || fail "compat-pass.sh : suffixe et quatre amonts attendus"
+          [ "$#" -eq 6 ] || fail "compat-pass.sh : suffixe et cinq amonts attendus"
           cd "$GITHUB_WORKSPACE/services"
           ./mvnw -B -ntp -pl board-service verify -Pcompat -DskipITs \
             -Dtest=RoutingCompatTest,T4RoutingCompatTest,ClaimFixedAddressCompatTest "-Dsurefire.reportNameSuffix=$1" \
@@ -345,38 +447,168 @@ jobs:
             "-Dcompat.board.t2=$3" \
             "-Dcompat.board.t3=$4" \
             "-Dcompat.board.t4=$5" \
+            "-Dcompat.board.t5=$6" \
             -Dcompat.t2.enabled=true \
             -Dcompat.t3.enabled=true \
-            -Dcompat.t4.enabled=true
+            -Dcompat.t4.enabled=true \
+            -Dcompat.t5.enabled=true
           for class in RoutingCompatTest T4RoutingCompatTest; do
             report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.$class-$1.xml"
             head="$(grep -m1 '<testsuite ' "$report")" || fail "$class : rapport de routage absent ($1)"
             grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || fail "$class ($1) : aucun test exécuté"
-            grep -q ' skipped="0"' <<<"$head" || fail "$class ($1) : tests ignorés (routes T2, T3 ou T4 non jouées)"
+            grep -q ' skipped="0"' <<<"$head" || fail "$class ($1) : tests ignorés (routes T2 à T5 non jouées)"
           done
-          echo "Passe $1 : T1 $2, T2 $3, T3 $4, T4 $5 ; routage et claim joués."
+          echo "Passe $1 : T1 $2, T2 $3, T3 $4, T4 $5, T5 $6 ; routage et claim joués."
           SCRIPT
 
-          cat > "$RUNNER_TEMP/identity-unchanged.sh" <<'SCRIPT'
+          # Aucune recréation (§B11 point 5, D-T5-1 = b) : identity, api, board (Id, StartedAt,
+          # RestartCount identiques à l'état relevé avant la passe 1) et web (même Id ; état complet
+          # identique à celui relevé après son redémarrage volontaire de la passe 2, quand il existe).
+          cat > "$RUNNER_TEMP/unchanged.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : identity-unchanged.sh <passe>
+          # usage : unchanged.sh <passe>
           set -euo pipefail
-          now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
-          echo "$now"
+          fail() { echo "::error::$1"; exit 1; }
+          state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$1")"; }
+          now="$(state identity)"
+          echo "identity $now"
           [ "$now" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
-            || { echo "::error::identity recréé ou redémarré pendant la passe $1 (Id, StartedAt ou RestartCount différent)"; exit 1; }
+            || fail "identity recréé ou redémarré pendant la passe $1 (Id, StartedAt ou RestartCount différent)"
+          for svc in api board; do
+            [ "$(state "$svc")" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
+              || fail "$svc recréé ou redémarré pendant la passe $1 (Id, StartedAt ou RestartCount différent)"
+          done
+          [ "$(docker inspect -f '{{.Id}}' "$($COMPOSE ps -q web)")" = "$(cat "$RUNNER_TEMP/web-id.ref")" ] \
+            || fail "web recréé pendant la passe $1 (Id différent)"
+          if [ -f "$RUNNER_TEMP/web-state.ref" ]; then
+            [ "$(state web)" = "$(cat "$RUNNER_TEMP/web-state.ref")" ] \
+              || fail "web redémarré pendant la passe $1 (StartedAt ou RestartCount différent de celui du redémarrage volontaire)"
+          fi
+          echo "Passe $1 : identity, api, board et web non recréés."
+          SCRIPT
+
+          # Observation de la purge (§B11 point 6), passes 2, 3, 6 et 7. « prepare » (AVANT la
+          # commutation) : carte synthétique mise à la corbeille par l'API de Symfony avec un fichier
+          # téléversé, puis antidatée en SQL (maintenant à Paris − 31 jours) dans la base JETABLE de la
+          # pile ; horodatage T et nombre de fichiers relevés. « observe » (APRÈS la commutation) : dans
+          # les 45 s, exactement UNE ligne « trash-purge pass … outcome=executed » avec cards=1 du côté
+          # désigné, aucune de l'autre ; ligne « trash-purge switch … active=yes|no » conforme de chaque
+          # côté ; carte absente ; fichiers du volume uploads : un de moins. « outbox » : file
+          # symfony-storage de board vide (PENDING = 0, FAILED = 0). Titre et nom de fichier portent le
+          # motif t5-secret- (contrôle de fuite) ; aucun secret ni jeton n'est écrit.
+          cat > "$RUNNER_TEMP/purge-observe.sh" <<'SCRIPT'
+          #!/usr/bin/env bash
+          # usage : purge-observe.sh prepare <passe> | observe <passe> <api|board> | outbox <passe>
+          set -euo pipefail
+          action="$1"
+          pass="$2"
+          fail() { echo "::error::purge, passe $pass : $1"; exit 1; }
+          sym=http://127.0.0.1:8081
+          web=http://127.0.0.1:8080
+          state="$RUNNER_TEMP/purge-obs-$pass.env"
+          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
+          sql() { $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --batch --skip-column-names "$0"' "$1"; }
+          files() { $COMPOSE exec -T api sh -c 'find /app/public/uploads -type f | wc -l' | tr -d ' \r\n'; }
+          case "$action" in
+            prepare)
+              account="$(jq -nc --arg id "$(openssl rand -hex 8)" --arg pw "$(openssl rand -hex 20)" \
+                '{email: "purge-\($id)@exemple.test", name: "Purge \($id)", password: $pw}')"
+              token="$(curl -fsS -H 'Content-Type: application/json' --data "$account" "$web/api/auth/register" \
+                | jq -r '.token // empty')" || fail "inscription du compte de purge impossible"
+              [ -n "$token" ] || fail "compte de purge sans jeton"
+              echo "::add-mask::$token"
+              auth="Authorization: Bearer $token"
+              json() { curl -fsS -H "$auth" -H 'Content-Type: application/json' "$@"; }
+              mark="t5-secret-purge-$pass-$(openssl rand -hex 4)"
+              board="$(json --data "$(jq -nc --arg t "$mark" '{title: $t}')" "$sym/api/boards" | jq -r '.id // empty')"
+              [ -n "$board" ] || fail "tableau non créé"
+              list="$(json --data "$(jq -nc --arg t "$mark" '{title: $t}')" "$sym/api/boards/$board/lists" | jq -r '.id // empty')"
+              [ -n "$list" ] || fail "liste non créée"
+              card="$(json --data "$(jq -nc --arg t "$mark" '{title: $t}')" "$sym/api/lists/$list/cards" | jq -r '.id // empty')"
+              [ "$card" -gt 0 ] 2>/dev/null || fail "carte non créée"
+              printf 'contenu synthétique %s\n' "$mark" > "$RUNNER_TEMP/$mark.txt"
+              curl -fsS -o /dev/null -H "$auth" -F "file=@$RUNNER_TEMP/$mark.txt;type=text/plain" "$sym/api/cards/$card/attachments" \
+                || fail "fichier non téléversé"
+              rm -f "$RUNNER_TEMP/$mark.txt"
+              curl -fsS -o /dev/null -X DELETE -H "$auth" "$sym/api/cards/$card" || fail "carte non mise à la corbeille"
+              # Antidatage : maintenant (Paris) − 31 jours, base jetable de la pile seulement.
+              old="$(TZ=Europe/Paris date -d '31 days ago' '+%Y-%m-%d %H:%M:%S')"
+              limit="$(TZ=Europe/Paris date -d '30 days ago' '+%Y-%m-%d %H:%M:%S')"
+              printf "UPDATE card SET deleted_at = '%s' WHERE id = %s AND deleted_at IS NOT NULL;\n" "$old" "$card" | sql taskora
+              expired="$(printf "SELECT COUNT(*) FROM card WHERE deleted_at < '%s';\n" "$limit" | sql taskora)"
+              [ "$expired" = 1 ] || fail "$expired cartes échues dans la base jetable, une seule attendue (la carte antidatée)"
+              before="$(files)"
+              [[ "$before" =~ ^[1-9][0-9]*$ ]] || fail "aucun fichier dans le volume uploads avant la purge"
+              t="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+              printf 'CARD=%s\nFILES_BEFORE=%s\nT=%s\n' "$card" "$before" "$t" > "$state"
+              echo "Passe $pass : carte antidatée prête, $before fichier(s) dans uploads, T=$t."
+              ;;
+            observe)
+              owner="$3"
+              [ "$owner" = api ] || [ "$owner" = board ] || fail "propriétaire inconnu « $owner »"
+              [ -f "$state" ] || fail "préparation absente"
+              # shellcheck disable=SC1090
+              . "$state"
+              other=board
+              [ "$owner" = board ] && other=api
+              deadline=$((SECONDS + 45))
+              logs_of() { $COMPOSE logs --no-color --since "$T" "$1" 2>&1; }
+              executed() { logs_of "$1" | grep -cE "trash-purge pass side=$2 outcome=executed" || true; }
+              switched() { logs_of "$1" | grep -E "trash-purge switch side=$2( |$)" | tail -n 1; }
+              until [ "$(executed "$owner" "$owner")" -ge 1 ] \
+                && [ -n "$(switched api api)" ] && [ -n "$(switched board board)" ]; do
+                if [ "$SECONDS" -ge "$deadline" ]; then
+                  $COMPOSE logs --no-color --since "$T" api board 2>&1 | grep -E 'trash-purge' | tail -n 20 || true
+                  fail "aucune passe « outcome=executed » de $owner (ou ligne « switch » absente) dans les 45 s"
+                fi
+                sleep 2
+              done
+              # Laisse passer un éventuel doublon (tic de 2 s), puis relit tout une dernière fois.
+              sleep 6
+              n_owner="$(executed "$owner" "$owner")"
+              n_other="$(executed "$other" "$other")"
+              [ "$n_owner" = 1 ] || fail "$n_owner passes « outcome=executed » côté $owner, exactement une attendue"
+              [ "$n_other" = 0 ] || fail "$n_other passe(s) « outcome=executed » côté $other, aucune attendue (SC-TRASH-012)"
+              logs_of "$owner" | grep -E "trash-purge pass side=$owner outcome=executed" | grep -qE ' cards=1( |$)' \
+                || fail "la passe exécutée de $owner ne compte pas cards=1"
+              for side in api board; do
+                line="$(switched "$side" "$side" || true)"
+                want=no
+                [ "$side" = "$owner" ] && want=yes
+                grep -qE "active=$want( |$)" <<<"$line" || fail "ligne « switch » de $side : « ${line:-absente} », active=$want attendu"
+              done
+              [ "$(printf 'SELECT COUNT(*) FROM card WHERE id = %s;\n' "$CARD" | sql taskora)" = 0 ] || fail "la carte existe encore"
+              # Libération des fichiers : immédiate côté Symfony, asynchrone par l'outbox côté board.
+              until [ "$(files)" = "$((FILES_BEFORE - 1))" ]; do
+                [ "$SECONDS" -lt "$((deadline + 30))" ] || fail "fichiers de uploads : $(files), $((FILES_BEFORE - 1)) attendu (un de moins que $FILES_BEFORE)"
+                sleep 2
+              done
+              echo "Passe $pass : purge exécutée une seule fois par $owner (cards=1), carte absente, fichier supprimé."
+              ;;
+            outbox)
+              deadline=$((SECONDS + 30))
+              count() { printf "SELECT COUNT(*) FROM outbox_message WHERE destination = 'symfony-storage' AND status = '%s';\n" "$1" | sql board; }
+              until [ "$(count PENDING)" = 0 ]; do
+                [ "$SECONDS" -lt "$deadline" ] || fail "outbox symfony-storage : PENDING = $(count PENDING) après 30 s"
+                sleep 2
+              done
+              [ "$(count FAILED)" = 0 ] || fail "outbox symfony-storage : FAILED = $(count FAILED)"
+              echo "Passe $pass : outbox symfony-storage vide (PENDING = 0, FAILED = 0)."
+              ;;
+            *) fail "action inconnue « $action »" ;;
+          esac
           SCRIPT
 
       # État initial (aucune commutation) : amonts du fichier et marqueur, tout sur Symfony.
-      - name: Amonts initiaux et marqueur (T1, T2, T3, T4 → Symfony)
+      - name: Amonts initiaux et marqueur (T1 à T5 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/web-switch.sh" check api:80 api:80 api:80 api:80
+        run: bash "$RUNNER_TEMP/web-switch.sh" check api:80 api:80 api:80 api:80 api:80
 
       # Passe 1 : T1 à T4 servies par Symfony — miroir, accès, écritures et claim croisés, relecture
       # après retour arrière, nettoyage des commentaires, adresse fixe du claim, routage « aucune
       # route vers board ». Le miroir T4 poste directement à board-service (8083), quel que soit le
       # routage : d'où le droit INSERT sur attachment accordé avant cette passe (§B10 point 2).
-      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 à T4 → Symfony)
+      - name: Tests compat (Symfony 8081, board 8083, nginx 8080 et 8088 ; T1 à T5 → Symfony)
         working-directory: services
         run: >-
           ./mvnw -B -ntp -pl board-service verify -Pcompat
@@ -388,16 +620,18 @@ jobs:
           -Dcompat.board.t2=api
           -Dcompat.board.t3=api
           -Dcompat.board.t4=api
+          -Dcompat.board.t5=api
           -Dcompat.t2.enabled=true
           -Dcompat.t3.enabled=true
           -Dcompat.t4.enabled=true
+          -Dcompat.t5.enabled=true
           "-Dcompat.board.verify.command=$BOARD_VERIFY_CHECK"
 
-      # Garde (§B8 points 6 et 7, §B9 point 3, §B10 point 4) : sans -Dcompat.t2/t3/t4.enabled, les
-      # classes compat de T2, T3 et T4 sont ignorées SANS échec. Chaque classe désignée
-      # (COMPAT_REQUIRED_T2_T3 et COMPAT_REQUIRED_T4, env du job) doit figurer dans le rapport avec au
+      # Garde (§B8 points 6 et 7, §B9 point 3, §B10 point 4, §B11 point 7) : sans -Dcompat.t2/t3/t4/t5.enabled,
+      # les classes compat de T2 à T5 sont ignorées SANS échec. Chaque classe désignée
+      # (COMPAT_REQUIRED_T2_T3, COMPAT_REQUIRED_T4 et COMPAT_REQUIRED_T5, env du job) doit figurer dans le rapport avec au
       # moins un test exécuté et aucun ignoré ; aucun test ignoré au total.
-      - name: Garde, tests T2, T3 et T4 réellement exécutés (passe 1)
+      - name: Garde, tests T2 à T5 réellement exécutés (passe 1)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: services/board-service/target
         run: |
@@ -406,13 +640,14 @@ jobs:
           attr() { grep -m1 '<testsuite ' "$1" | grep -oE " $2=\"[0-9]+\"" | grep -oE '[0-9]+'; }
           [ -n "${COMPAT_REQUIRED_T2_T3// /}" ] || fail "COMPAT_REQUIRED_T2_T3 vide : garde désactivée."
           [ -n "${COMPAT_REQUIRED_T4// /}" ] || fail "COMPAT_REQUIRED_T4 vide : garde désactivée."
-          for class in $COMPAT_REQUIRED_T2_T3 $COMPAT_REQUIRED_T4; do
+          [ -n "${COMPAT_REQUIRED_T5// /}" ] || fail "COMPAT_REQUIRED_T5 vide : garde désactivée."
+          for class in $COMPAT_REQUIRED_T2_T3 $COMPAT_REQUIRED_T4 $COMPAT_REQUIRED_T5; do
             report="surefire-reports/TEST-com.taskora.board.compat.$class.xml"
             [ -f "$report" ] || fail "$class absent du rapport Surefire de la passe 1."
             tests="$(attr "$report" tests)" || fail "$class : rapport sans attribut tests."
             skipped="$(attr "$report" skipped)" || fail "$class : rapport sans attribut skipped."
             [ "$tests" -gt 0 ] || fail "$class : aucun test exécuté."
-            [ "$skipped" -eq 0 ] || fail "$class : $skipped test(s) ignoré(s) (-Dcompat.t2/t3/t4.enabled manquant ?)."
+            [ "$skipped" -eq 0 ] || fail "$class : $skipped test(s) ignoré(s) (-Dcompat.t2/t3/t4/t5.enabled manquant ?)."
             echo "$class : $tests tests, 0 ignoré."
           done
           shopt -s nullglob
@@ -422,80 +657,140 @@ jobs:
             skipped=$((skipped + $(attr "$f" skipped)))
           done
           echo "Passe 1 : $total tests, $skipped ignorés."
-          [ "$skipped" -eq 0 ] || fail "Passe 1 : $skipped test(s) du miroir ignoré(s) (-Dcompat.t2/t3/t4.enabled manquant ?)."
+          [ "$skipped" -eq 0 ] || fail "Passe 1 : $skipped test(s) du miroir ignoré(s) (-Dcompat.t2/t3/t4/t5.enabled manquant ?)."
+
+      - name: Aucune recréation après la passe 1
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/unchanged.sh" 1
 
       # Passe 2 : bascule de T1 à T4 vers board-service par rechargement de nginx (lot N2), comme en
       # exploitation (board-migration.md §5.2) : web n'est ni recréé ni redémarré par la commutation.
       # Puis redémarrage de web (garde : mêmes amonts après coup), routage et adresse fixe du claim
-      # par le marqueur. Exécutée même si la passe 1 échoue.
-      - name: Routage et claim, T1 à T4 → board-service
+      # par le marqueur. Ce redémarrage volontaire est AVANT la commutation de T5 : web, api et board ne
+      # sont ensuite plus jamais redémarrés (§B11 point 5). Exécutée même si la passe 1 échoue.
+      - name: Routage et claim, T1 à T4 → board-service (T5 → Symfony), redémarrage de web
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 board:8080
-          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board board board board board
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 board:8080 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board board board board board api
           # Garde N2 (workorder T2 §6.2 point 2) : redémarrage de web, puis même contrôle par le marqueur.
-          bash "$RUNNER_TEMP/web-switch.sh" restart board:8080 board:8080 board:8080 board:8080
-          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board-redemarrage board board board board
+          bash "$RUNNER_TEMP/web-switch.sh" restart board:8080 board:8080 board:8080 board:8080 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4-board-redemarrage board board board board api
 
-      - name: identity inchangé après la passe 2
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 2
-
-      # Passe 3 : retour arrière de T4 SEULE (T1, T2 et T3 restent sur board-service).
-      - name: Routage et claim, retour de T4 seule → Symfony
+      # Passe 2 (suite) : T5 → board-service, TRASH_PURGE_OWNER=board dans la même commande, sans
+      # recréer api ni board ; observation de la purge (exactement un exécutant : board), puis routage.
+      - name: Purge et routage, passe 2 (T1 à T5 → board-service)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t4-retour-api board board board api
+          bash "$RUNNER_TEMP/purge-observe.sh" prepare 2
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 board:8080 board:8080
+          bash "$RUNNER_TEMP/purge-observe.sh" observe 2 board
+          bash "$RUNNER_TEMP/compat-pass.sh" t1t2t3t4t5-board board board board board board
 
-      - name: identity inchangé après la passe 3
+      - name: Aucune recréation après la passe 2
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 3
+        run: bash "$RUNNER_TEMP/unchanged.sh" 2
 
-      # Passe 4 : T1, T2 et T4 sur board-service, T3 sur Symfony (configuration autorisée, workorder T4
-      # §1 : T4 ne dépend que de T2). Seule configuration hors ordre LIFO jouée.
-      - name: Routage et claim, T1, T2 et T4 → board-service, T3 → Symfony
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 board:8080
-          bash "$RUNNER_TEMP/compat-pass.sh" t3-api-t4-board board board api board
-
-      - name: identity inchangé après la passe 4
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 4
-
-      # Passe 5 : retour arrière de T4 (T3 déjà sur Symfony) ; T1 et T2 restent sur board-service.
-      - name: Routage et claim, retour de T4 puis de T3 → Symfony
+      # Passe 3 : retour arrière de T5 SEULE (T1 à T4 restent sur board-service), purge rendue à Symfony
+      # dans la même commande ; observation : exactement un exécutant, Symfony ; outbox de board vide.
+      - name: Purge et routage, passe 3 (retour de T5 seule → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t3t4-retour-api board board api api
+          bash "$RUNNER_TEMP/purge-observe.sh" prepare 3
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 board:8080 api:80
+          bash "$RUNNER_TEMP/purge-observe.sh" observe 3 api
+          bash "$RUNNER_TEMP/purge-observe.sh" outbox 3
+          bash "$RUNNER_TEMP/compat-pass.sh" t5-retour-api board board board board api
 
-      - name: identity inchangé après la passe 5
+      - name: Aucune recréation après la passe 3
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 5
+        run: bash "$RUNNER_TEMP/unchanged.sh" 3
 
-      # Passe 6 : retour arrière de T2 (T4 et T3 déjà revenues : ordre LIFO), T1 reste sur board-service.
+      # Passe 4 : retour arrière de T4 (T5 déjà revenue) ; T1, T2 et T3 restent sur board-service.
+      - name: Routage et claim, retour de T4 → Symfony
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 board:8080 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t4-retour-api board board board api api
+
+      - name: Aucune recréation après la passe 4
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/unchanged.sh" 4
+
+      # Passe 5 : T1, T2 et T4 sur board-service, T3 et T5 sur Symfony (configuration autorisée, workorder
+      # T4 §1 : T4 ne dépend que de T2).
+      - name: Routage et claim, T1, T2 et T4 → board-service, T3 et T5 → Symfony
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 board:8080 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t3-api-t4-board board board api board api
+
+      - name: Aucune recréation après la passe 5
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/unchanged.sh" 5
+
+      # Passe 6 : T1, T2 et T5 sur board-service, T3 et T4 sur Symfony (configuration autorisée, workorder
+      # T5 §1 : T5 ne dépend que de T2) ; la purge passe à board dans la même commande. Observation.
+      - name: Purge et routage, passe 6 (T1, T2 et T5 → board-service, T3 et T4 → Symfony)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/purge-observe.sh" prepare 6
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 api:80 board:8080
+          bash "$RUNNER_TEMP/purge-observe.sh" observe 6 board
+          bash "$RUNNER_TEMP/compat-pass.sh" t3t4-api-t5-board board board api api board
+
+      - name: Aucune recréation après la passe 6
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/unchanged.sh" 6
+
+      # Passe 7 : retour arrière de T5 depuis la passe 6 (T1 et T2 restent sur board-service) ; purge
+      # rendue à Symfony ; observation, puis outbox de board vide.
+      - name: Purge et routage, passe 7 (retour de T5 → Symfony)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          bash "$RUNNER_TEMP/purge-observe.sh" prepare 7
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 board:8080 api:80 api:80 api:80
+          bash "$RUNNER_TEMP/purge-observe.sh" observe 7 api
+          bash "$RUNNER_TEMP/purge-observe.sh" outbox 7
+          bash "$RUNNER_TEMP/compat-pass.sh" t5-retour-api-2 board board api api api
+
+      - name: Aucune recréation après la passe 7
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: bash "$RUNNER_TEMP/unchanged.sh" 7
+
+      # Passe 8 : retour arrière de T2 (T5, T4 et T3 déjà revenues : ordre LIFO), T1 reste sur board-service.
       - name: Routage et claim, retour de T2 → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" board:8080 api:80 api:80 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t2-retour-api board api api api
+          bash "$RUNNER_TEMP/web-switch.sh" board:8080 api:80 api:80 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t2-retour-api board api api api api
 
-      - name: identity inchangé après la passe 6
+      - name: Aucune recréation après la passe 8
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 6
+        run: bash "$RUNNER_TEMP/unchanged.sh" 8
 
-      # Passe 7 : retour arrière de T1 vers Symfony (T4, T3 puis T2 déjà revenues : ordre LIFO).
+      # Passe 9 : retour arrière de T1 vers Symfony (T5, T4, T3 puis T2 déjà revenues : ordre LIFO).
       - name: Routage et claim, retour de T1 → Symfony
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
-          bash "$RUNNER_TEMP/web-switch.sh" api:80 api:80 api:80 api:80
-          bash "$RUNNER_TEMP/compat-pass.sh" t1-retour-api api api api api
+          bash "$RUNNER_TEMP/web-switch.sh" api:80 api:80 api:80 api:80 api:80
+          bash "$RUNNER_TEMP/compat-pass.sh" t1-retour-api api api api api api
 
-      - name: identity inchangé après la passe 7
+      - name: Aucune recréation après la passe 9
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/identity-unchanged.sh" 7
+        run: bash "$RUNNER_TEMP/unchanged.sh" 9
+
+      # §B11 point 8 : objectif ≤ 13 min de bout en bout, alerte (avertissement visible, sans échec : le
+      # délai du job reste 60 min) au-delà de 20 min, à signaler à BackAli et Paul.
+      - name: Durée du job
+        if: always()
+        run: |
+          elapsed=$(( $(date +%s) - JOB_START ))
+          minutes=$(( elapsed / 60 ))
+          echo "::notice::board-compat : ${minutes} min $(( elapsed % 60 )) s (objectif 13 min, alerte au-delà de 20 min)."
+          if [ "$elapsed" -gt 1200 ]; then
+            echo "::warning::board-compat dure ${minutes} min, plus de 20 min : à signaler à BackAli et Paul (aucune passe ni classe retirée en silence)."
+          fi
 
       - name: Rapports de tests
         if: always()
@@ -511,7 +806,8 @@ jobs:
       # Contrôle de fuite des journaux (§B3.7), toujours exécuté et bloquant, identity et écoute 8088
       # de web compris (§B7) : secrets éphémères, jeton JWT, e-mail, donnée T3 (t3-secret-, §B9), donnée
       # T4 (t4-secret-) ou clé de stockage (uploads/, §B10) dans une ligne INFO de board ; clé de
-      # stockage dans les lignes d'api relatives à /internal/storage/inspect.
+      # stockage dans les lignes d'api relatives à /internal/storage/inspect ; données T5 (t5-secret-,
+      # §B11) dans board, les lignes de libération d'api et les lignes « trash-purge ».
       # Journaux (identity compris) publiés seulement s'ils sont propres et que le job a échoué.
       - name: Contrôle de fuite des journaux compose
         id: logs
@@ -545,6 +841,20 @@ jobs:
           if $COMPOSE logs --no-color api 2>/dev/null | grep -F '/internal/storage/inspect' | grep -qE 'uploads/|t4-secret-'; then
             leak="$leak clé-de-stockage(api,/internal/storage/inspect)"
           fi
+          # §B11 point 8 : titres et noms de fichiers des tests T5 (t5-secret-) et clés de stockage
+          # (uploads/) absents des lignes INFO de board, de toute ligne d'api relative à
+          # /internal/storage/release et de toute ligne « trash-purge » des deux conteneurs.
+          if $COMPOSE logs --no-color board 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' | grep -qF 't5-secret-'; then
+            leak="$leak donnée-T5-en-INFO(board)"
+          fi
+          if $COMPOSE logs --no-color api 2>/dev/null | grep -F '/internal/storage/release' | grep -qE 'uploads/|t5-secret-'; then
+            leak="$leak clé-de-stockage(api,/internal/storage/release)"
+          fi
+          for svc in api board; do
+            if $COMPOSE logs --no-color "$svc" 2>/dev/null | grep -F 'trash-purge' | grep -qE 'uploads/|t5-secret-'; then
+              leak="$leak donnée-ou-clé(trash-purge,$svc)"
+            fi
+          done
           if [ -n "$leak" ]; then
             rm -f "$log"
             echo "clean=false" >> "$GITHUB_OUTPUT"

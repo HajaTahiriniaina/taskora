@@ -13,6 +13,10 @@ parameters:
     env(VAPID_PUBLIC_KEY): ''
     env(VAPID_PRIVATE_KEY): ''
     env(VAPID_SUBJECT): 'mailto:admin@example.com'
+    # Scheduled trash purge (T5): local authorisation (only "off" disables) and the web upstreams file
+    # carrying the TRASH_PURGE_OWNER switch
+    env(TRASH_PURGE_ENABLED): 'on'
+    env(TRASH_PURGE_SWITCH_FILE): '/run/taskora-switches/upstreams.conf'
 
 services:
     # default configuration for services in *this* file
@@ -51,6 +55,16 @@ services:
     App\Service\DocumentPreview:
         arguments:
             $gotenbergUrl: '%env(GOTENBERG_URL)%'
+
+    App\Service\TrashPurgeSwitch:
+        public: true
+        arguments:
+            $file: '%env(TRASH_PURGE_SWITCH_FILE)%'
+
+    App\Service\TrashPurgePass:
+        public: true
+        arguments:
+            $enabled: '%env(TRASH_PURGE_ENABLED)%'
 
     App\Service\PushSender:
         arguments:

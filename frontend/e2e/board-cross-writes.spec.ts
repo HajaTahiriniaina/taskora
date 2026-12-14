@@ -40,7 +40,7 @@ import { storeSession } from './support/session';
 
 // SC-BOARD-023 — écritures croisées sur les tables partagées, parcours « accueil → tableau →
 // carte » (ordre de travail T2 §8). Un seul test par exécution ; son corps dépend de la
-// configuration : C1, C4, C3 puis C2 écrivent, C0 (retour arrière) relit et poursuit.
+// configuration : C1, C5, C4, C3 puis C2 écrivent, C0 (retour arrière) relit et poursuit.
 
 // Le titre est lu à la collecte, sans échouer : les autres suites tournent sans cette variable.
 const label = process.env['E2E_BOARD_CONFIG'] ?? 'configuration non définie';
@@ -77,8 +77,12 @@ async function addCard(page: Page, title: string) {
   return (await response.json()) as CardDto;
 }
 
-/** C1, C4, C3 et C2 : accueil → nouveau tableau → carte, puis (C4, C3, C2) pièce jointe par Symfony. */
-async function write(page: Page, request: APIRequestContext, config: 'C1' | 'C2' | 'C3' | 'C4') {
+/** C1, C5, C4, C3 et C2 : accueil → nouveau tableau → carte, puis (C4, C3, C2) pièce jointe par Symfony. */
+async function write(
+  page: Page,
+  request: APIRequestContext,
+  config: 'C1' | 'C2' | 'C3' | 'C4' | 'C5',
+) {
   discardEntries(config);
   const alice = await createBoardAccount(request, `SC-BOARD-023-${config}`, 'Alice');
   const boardTitle = `E2E Croisé ${config} ${suffix()}`;

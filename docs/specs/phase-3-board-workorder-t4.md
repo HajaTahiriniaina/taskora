@@ -191,6 +191,8 @@ Acceptation : `npm test`, `npm run lint`, `npx tsc -p e2e` verts en local ; e2e 
 ## 8. Répétition RB0–RB9 de T4 (plus tard, porte P3-T4)
 Procédure de board-migration.md §7, pile neuve `-p taskora-rehearsal`. Spécificités : **RB2/RB7** : `BOARD_GRANT_COMMENT_FILES=on` appliqué, puis `taskora-upstream set BOARD_T4_UPSTREAM=board:8080` seul ; **RB3** : e2e `@board` C4 avec fichiers ; **RB4** : retour `api:80`, outbox `PENDING = 0`, `FAILED = 0` (messages `card_comment` livrés) ; **RB5** : Symfony relit et supprime les commentaires et pièces jointes de RB3 (SC-COMMENT-020) ; **RB6** : `verify=check` vert.
 
+**État au 11/12/2026 (Paul)** : répétition RB0–RB9 de T4 tenue ([compte rendu](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4), mais le rejeu de l'init SQL (variante A) fait servir 3 × 500 par board pendant sa fenêtre sans droits : **P4-T4 non déclarée franchie** ; variante B (`GRANT` seul) recommandée, à décider par l'utilisateur (G-T4-SQL) et à exercer une fois.
+
 ## 9. Critères de sortie de T4
 1. Critiques `validé` : SC-COMMENT-001, 003, 005, 007, 008, 013, 014, 015, 017, 020, 021, 023.
 2. Importants au moins `vert` : SC-COMMENT-002, 004, 009, 012, 016, 018, 019, 022 ; SC-ACTIVITY-008 (T4) ; SC-BOARD-022 et 023 (T4). Secondaires : SC-COMMENT-006, 010.

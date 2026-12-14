@@ -18,8 +18,10 @@ info:
       ordre de travail `docs/specs/phase-3-board-workorder-t4.md`, B-ADR-6 et B-ADR-16).** 2 opérations (`addComment`,
       `deleteComment`) ; hypothèses H1-T4 à H3-T4 appliquées par défaut (D-T4-1 à D-T4-5 en attente de l'utilisateur).
       Nouveau statut **503** (U10). Inspection du stockage : `symfony.internal.yaml#inspectStorageObjects`.
-    - T5 : routes listées dans `x-tranches` (même contrat que Symfony au 27/11/2026, divergences décidées
-      rappelées) ; détaillée avant le début de la tranche.
+    - **T5 (suppression définitive, purge automatique, libération des fichiers) : détaillée ci-dessous (BackAli,
+      09/12/2026, ordre de travail `docs/specs/phase-3-board-workorder-t5.md`, B-ADR-9 révisée et B-ADR-17).**
+      3 opérations (`purgeTrashedCard`, `purgeTrashedList`, `purgeTrashedBoard`) ; libération des objets par l'outbox
+      (`symfony.internal.yaml#releaseStorageKeys`) ; purge planifiée commutée à chaud avec la route (D-T5-1 = b).
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony au 27/11/2026 (`backend/src/Controller`),
     **sauf** les divergences décidées par l'utilisateur (docs/specs/decisions.md), toutes exclues des tests miroir :
@@ -168,12 +170,25 @@ x-tranches:
     pending-decision: [D-T4-1, D-T4-2, D-T4-3, D-T4-4, D-T4-5, D-T4-6]
     scenarios: [SC-COMMENT-001, SC-COMMENT-002, SC-COMMENT-003, SC-COMMENT-004, SC-COMMENT-005, SC-COMMENT-006, SC-COMMENT-007, SC-COMMENT-008, SC-COMMENT-009, SC-COMMENT-010, SC-COMMENT-012, SC-COMMENT-013, SC-COMMENT-014, SC-COMMENT-015, SC-COMMENT-016, SC-COMMENT-017, SC-COMMENT-018, SC-COMMENT-019, SC-COMMENT-020, SC-COMMENT-021, SC-COMMENT-022, SC-COMMENT-023, SC-ACTIVITY-008, SC-BOARD-022, SC-BOARD-023]
   T5:
-    status: listé
+    status: publié (09/12/2026)
     routes:
       - DELETE /trash/cards/{id}
       - DELETE /trash/lists/{id}
       - DELETE /trash/boards/{id}
-    divergences: []
+    operations: [purgeTrashedCard, purgeTrashedList, purgeTrashedBoard]
+    internal:
+      - POST /internal/storage/release (symfony.internal.yaml#releaseStorageKeys, appelé par le relais d'outbox, destination symfony-storage)
+    scheduled:
+      - 'purge automatique (B-ADR-9 révisée, B-ADR-17) : seuil de Trash::purgeExpired (30 jours, heure de Paris, strict), commutée avec la route par TRASH_PURGE_OWNER (D-T5-1 = b, board-migration.md §5.2)'
+    divergences:
+      - 'E12 : identifiant non entier positif → 404 Ressource introuvable.'
+      - 'D-T5-2 : erreur du stockage à la libération → objets supprimés au rejeu de l''outbox (Symfony : erreur ignorée, objets orphelins) ; invisible par l''API'
+      - 'Découpage : au plus 5 000 clés par message StorageKeysReleased, plusieurs messages dans la transaction de la purge ; invisible par l''API'
+      - 'Concurrence : deux purges simultanées du même élément → une 204 et une 404 (message « pas dans la corbeille »), jamais 5xx (Symfony : 500 possible)'
+    conserved: [E1-U8a (déjà aligné dans Symfony), E30 (un conteneur purgé emporte ses éléments plus récents), H2-T5 (carte ou liste d'un tableau dans la corbeille → 404 Ce tableau est dans la corbeille.), H3-T5 (clés hors motif libérées comme les autres), AF28 (images du texte riche jamais supprimées), corps ignoré]
+    hypotheses: 'H1-T5 (= D-T5-4 a), H2-T5, H3-T5 de l''ordre de travail T5 §1.5, confirmées par BackAli le 09/12/2026 (B-ADR-17)'
+    pending-decision: []
+    scenarios: [SC-TRASH-005, SC-TRASH-006, SC-TRASH-008, SC-TRASH-011, SC-TRASH-012, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-017, SC-TRASH-018, SC-TRASH-019, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026]
   symfony-only:
     description: jamais servies par board-service en phase 3
     routes:
@@ -551,7 +566,7 @@ paths:
         Tableau absent de la corbeille, inexistant, **ou** dont l'appelant n'est pas membre → 404 `Ce tableau n’est pas
         dans la corbeille.` (E1 ; Symfony répondait 403 au non-membre) ; membre non propriétaire → 403. Restauration :
         tout le contenu redevient visible. `BoardRestored` (`HELD`). La suppression définitive
-        (`DELETE /trash/boards/{id}`) reste servie par Symfony jusqu'à T5.
+        (`DELETE /trash/boards/{id}`, `purgeTrashedBoard`) est de la tranche T5 (amont `BOARD_T5_UPSTREAM`).
       x-scenarios: [SC-TRASH-007, SC-BOARD-034, SC-BOARD-021]
       responses:
         '200':
@@ -1690,6 +1705,115 @@ paths:
         '403': { $ref: '#/components/responses/CommentDeleteForbidden' }
         '404': { $ref: '#/components/responses/ChildNotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+  # ------------------------------------------------------------------ T5 : suppression définitive
+  # Règles communes à T5 (ordre de travail T5 §1.3–§1.6, B-ADR-17, BackAli 09/12/2026) :
+  # - ordre des contrôles : authentification → identifiant de chemin (E12) → présence dans la corbeille et adhésion
+  #   (U8-a : inexistant, pas lui-même dans la corbeille et non-membre indiscernables : statut, corps, en-têtes) →
+  #   tableau dans la corbeille (carte, liste) → rôle → purge. Corps ignoré (jamais lu, jamais d'erreur 400).
+  # - purge en UNE transaction (B-ADR-17 point 3) : verrous dans l'ordre global de B-ADR-4 (board, board_list, card),
+  #   relecture sous verrou de `deleted_at` (et du tableau pour une carte ou une liste) ; élément disparu ou restauré
+  #   entre le contrôle d'accès et le verrou → même 404 que s'il n'avait jamais été dans la corbeille ; tableau mis dans
+  #   la corbeille entre-temps → 404 `Ce tableau est dans la corbeille.` ; reprise sur 1213, 1205, 1020 (3 fois) ;
+  # - dans la même transaction : clés de stockage de toutes les pièces jointes des cartes supprimées (commentaires
+  #   compris, `storage_key`, `thumb_key`, `preview_key` ; NULL, `''` et `'0'` exclus comme `array_filter` ;
+  #   dédoublonnées ; ordre : id de pièce jointe puis original, miniature, aperçu), couvertures détachées
+  #   (`cover_attachment_id = NULL`), suppression (cascades InnoDB), messages `StorageKeysReleased` (destination
+  #   `symfony-storage`, 5 000 clés au plus par message, board-service.internal.yaml) et événement `HELD`
+  #   (`CardPurged`, `ListPurged`, `BoardPurged`). Aucun appel réseau dans la transaction ; la réponse 204 n'attend
+  #   jamais le stockage ; stockage indisponible → 204 quand même, objets supprimés au rejeu (D-T5-2 = a).
+  # - E30 conservé : une liste ou un tableau purgé emporte toutes ses cartes, y compris celles mises à la corbeille
+  #   individuellement (et leurs fichiers). Images du texte riche (aucune ligne `attachment`) jamais supprimées (AF28).
+  # - aucune activité, aucune notification (comportement de Symfony).
+  /trash/cards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/CardId'
+    delete:
+      tags: [trash]
+      operationId: purgeTrashedCard
+      summary: Supprimer définitivement une carte de la corbeille (owner ou admin du tableau)
+      description: |
+        **Accès** (`TrashController::trashed`, `purge = true`) : carte inexistante, **pas elle-même** dans la corbeille
+        (une carte d'une liste supprimée n'est pas « dans la corbeille »), ou appelant non membre de son tableau → 404
+        `Cet élément n’est pas dans la corbeille.` ; membre et tableau dans la corbeille → 404 `Ce tableau est dans la
+        corbeille.` (H2-T5, `BoardAccess::member`) ; rôle `member` → 403 `Seuls les administrateurs du tableau peuvent
+        supprimer définitivement.` ; `owner` ou `admin` → purge, 204. Une carte supprimée dont la liste est aussi dans la
+        corbeille est purgeable (elle est elle-même dans la corbeille).
+        **Effet** (`Trash::purgeCard`) : clés des pièces jointes de la carte (commentaires compris) lues dans la
+        transaction, couverture détachée, `DELETE FROM card` (cascades : commentaires, checklist, valeurs de champs,
+        étiquettes, assignés, activités, pièces jointes, notifications), messages `StorageKeysReleased` (aucun si la
+        carte n'a aucune clé), `CardPurged` (`HELD`).
+        **Concurrence** : deux purges simultanées → une 204 et une 404 `Cet élément n’est pas dans la corbeille.` ;
+        purge et restauration simultanées → l'une gagne, l'état final est cohérent (jamais une carte restaurée sans ses
+        pièces jointes), jamais 5xx (SC-TRASH-013, SC-TRASH-016).
+      x-scenarios: [SC-TRASH-005, SC-TRASH-011, SC-TRASH-013, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026, E12]
+      responses:
+        '204': { description: Carte supprimée définitivement (sans corps) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PurgeForbidden' }
+        '404': { $ref: '#/components/responses/NotInTrash' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /trash/lists/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ListId'
+    delete:
+      tags: [trash]
+      operationId: purgeTrashedList
+      summary: Supprimer définitivement une liste de la corbeille, avec toutes ses cartes (owner ou admin du tableau)
+      description: |
+        **Accès** : mêmes contrôles et messages que `purgeTrashedCard` (liste inexistante, pas elle-même dans la
+        corbeille, ou non-membre → 404 `Cet élément n’est pas dans la corbeille.` ; tableau dans la corbeille → 404
+        `Ce tableau est dans la corbeille.` ; `member` → 403 ; `owner`, `admin` → 204).
+        **Effet** (`Trash::purgeList` / `purgeRows`) : une transaction ; clés des pièces jointes de **toutes** les cartes
+        de la liste (y compris celles mises à la corbeille individuellement, E30, et les cartes archivées),
+        couvertures détachées (`UPDATE card SET cover_attachment_id = NULL WHERE list_id = ?`), `DELETE FROM board_list`
+        (cascades), messages `StorageKeysReleased`, `ListPurged` (`HELD`, nombre de cartes emportées).
+        **Concurrence** : comme `purgeTrashedCard` ; une restauration de la liste ou d'une de ses cartes concurrente est
+        sérialisée par les verrous (`board`, puis `board_list`, puis cartes).
+      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
+      responses:
+        '204': { description: 'Liste supprimée définitivement, avec ses cartes (sans corps)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PurgeForbidden' }
+        '404': { $ref: '#/components/responses/NotInTrash' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /trash/boards/{id}:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    delete:
+      tags: [trash]
+      operationId: purgeTrashedBoard
+      summary: Supprimer définitivement un tableau de la corbeille, avec tout son contenu (propriétaire seulement)
+      description: |
+        **Accès** (`TrashController::ownedTrashedBoard`) : tableau inexistant, pas dans la corbeille, ou appelant non
+        membre → 404 `Ce tableau n’est pas dans la corbeille.` (U8-a) ; membre non propriétaire (`admin` compris) → 403
+        `Seul le propriétaire du tableau peut le restaurer ou le supprimer.` ; propriétaire → purge, 204.
+        **Effet** (`Trash::purgeBoard` / `purgeRows`) : **une** transaction quelle que soit la taille du tableau
+        (D-T5-4 = a ; SC-TRASH-014 : 300 listes, 9 000 cartes) ; clés des pièces jointes de toutes les cartes du
+        tableau, couvertures détachées, `DELETE FROM board` (cascades : listes, cartes et leur contenu, adhésions,
+        invitations, étiquettes, champs, notifications, fichiers Trello en attente), messages `StorageKeysReleased`
+        (5 000 clés au plus chacun), `BoardPurged` (`HELD`).
+        **Concurrence** : deux purges simultanées → une 204 et une 404 ; purge et restauration simultanées → l'une gagne,
+        jamais un tableau restauré partiellement vidé, jamais 5xx.
+      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
+      responses:
+        '204': { description: 'Tableau supprimé définitivement, avec tout son contenu (sans corps)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Membre non propriétaire (admin compris)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notOwner: { value: { error: Seul le propriétaire du tableau peut le restaurer ou le supprimer. } }
+        '404':
+          description: Pas dans la corbeille (dont non-membre, tableau inexistant et identifiant non numérique)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notInTrash: { value: { error: 'Ce tableau n’est pas dans la corbeille.' } }
+                badId: { summary: E12, value: { error: Ressource introuvable. } }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1984,6 +2108,13 @@ components:
             notInTrash: { value: { error: Cet élément n’est pas dans la corbeille. } }
             boardInTrash: { value: { error: Ce tableau est dans la corbeille. } }
             badId: { value: { error: Ressource introuvable. } }
+    PurgeForbidden:
+      description: Membre de rôle `member` (T5, `purgeTrashedCard`, `purgeTrashedList`) — rien n'est supprimé
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            member: { value: { error: Seuls les administrateurs du tableau peuvent supprimer définitivement. } }
     ListBodyInvalid:
       description: Corps ou champ invalide d'une liste
       content:

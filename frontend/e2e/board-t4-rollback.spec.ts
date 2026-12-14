@@ -44,7 +44,7 @@ import {
 
 // SC-COMMENT-020 — retour arrière de T4 : relecture par Symfony, volet front (ordre de travail T4
 // §7.2, phase-3-board-service.md §7.5, frontend.md §11.1 et §11.5). Un seul test, dont le corps
-// dépend de la configuration, jouée dans l'ordre C1 → C4 → C3 → C2 → C0 sur la même pile :
+// dépend de la configuration, jouée dans l'ordre C1 → C5 → C4 → C3 → C2 → C0 sur la même pile :
 //
 // | Config | Amont T4 | Jeu « s » (écrit par Symfony)                   | Jeu « b » (écrit par board-service)                  |
 // |--------|----------|-------------------------------------------------|------------------------------------------------------|
@@ -288,6 +288,16 @@ test.describe('Retour arrière de T4', () => {
       }
 
       const state: T4RollbackState = readT4State();
+      if (config === 'C5') {
+        // Saut C1 → C5 (CI seulement, T2 à T5 sur board-service) : « s » relu sans modification,
+        // puis la passe est enregistrée (frontend.md §12.1).
+        requireT4Passes(state, ['C1'], config);
+        const s = requireT4Dataset(state, 's', config);
+        writeT4State({ passes: [...state.passes, 'C5'], s });
+        await expectReread(page, request, s, config);
+        return;
+      }
+
       if (config === 'C4') {
         requireT4Passes(state, ['C1'], config);
         const s = requireT4Dataset(state, 's', config);

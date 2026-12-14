@@ -28,7 +28,7 @@ import {
 } from './t3';
 
 // SC-CARD-051 — retour arrière de T3, volet front (ordre de travail T3 §7, frontend.md §10.4 et
-// §11.1). Deux jeux de données traversent les configurations, dans l'ordre C1 → C4 → C3 → C2 → C0 :
+// §11.1). Deux jeux de données traversent les configurations, dans l'ordre C1 → C5 → C4 → C3 → C2 → C0 :
 // - « a » écrit par Symfony en C1, relu sans modification en C4 (T3 et T4 sur board-service), relu
 //   et modifié par board-service en C3, relu en C2 et C0 ;
 // - « b » écrit par board-service en C3, relu puis modifié par Symfony en C2, relu en C0.
@@ -105,7 +105,7 @@ function statePath(): string {
   const directory = process.env['E2E_BOARD_STATE_DIR'];
   if (!directory) {
     throw new Error(
-      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C0, ordre C1 → C4 → C3 → C2 → C0) est ' +
+      'E2E_BOARD_STATE_DIR (dossier conservé de C1 à C0, ordre C1 → C5 → C4 → C3 → C2 → C0) est ' +
         'obligatoire pour SC-CARD-051.',
     );
   }
@@ -143,7 +143,7 @@ export function requireDataset(
     const writer = key === 'a' ? 'C1' : 'C3';
     throw new Error(
       `SC-CARD-051 [${current}] : jeu écrit en ${writer} absent de E2E_BOARD_STATE_DIR/` +
-        `${STATE_FILE}. Jouer C1 → C4 → C3 → C2 → C0 dans la même pile, sans sauter de ` +
+        `${STATE_FILE}. Jouer C1 → C5 → C4 → C3 → C2 → C0 dans la même pile, sans sauter de ` +
         'configuration.',
     );
   }

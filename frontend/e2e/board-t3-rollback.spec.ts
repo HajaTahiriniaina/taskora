@@ -48,8 +48,8 @@ import {
 
 // SC-CARD-051 — retour arrière de T3 : relecture par Symfony, volet front (ordre de travail T3 §7,
 // phase-3-board-service.md §7.4, frontend.md §10.4 et §11.1 ; D-F-T3-3 et D-F-T3-5). Un seul test,
-// dont le corps dépend de la configuration, jouée dans l'ordre C1 → C4 → C3 → C2 → C0 sur la même
-// pile :
+// dont le corps dépend de la configuration, jouée dans l'ordre C1 → C5 → C4 → C3 → C2 → C0 sur la
+// même pile (C5 relit « a » sans le modifier et enregistre sa passe) :
 // - C1 (T3 sur Symfony) écrit le jeu « a » ;
 // - C4 (T3 et T4 sur board-service) relit « a » à l'identique, sans le modifier ;
 // - C3 (T3 sur board-service) relit « a » à l'identique, le modifie, puis écrit le jeu « b »
@@ -441,6 +441,16 @@ test.describe('Retour arrière de T3', () => {
       }
 
       const state: RollbackState = readState();
+      if (config === 'C5') {
+        // Saut C1 → C5 (CI seulement, T2 à T5 sur board-service) : « a » relu sans modification,
+        // puis la passe est enregistrée (frontend.md §12.1).
+        requirePasses(state, ['C1'], config);
+        const a = requireDataset(state, 'a', config);
+        writeState({ a, passes: [...state.passes, 'C5'] });
+        await expectReread(page, request, a, config);
+        return;
+      }
+
       if (config === 'C4') {
         // Saut C1 → C4 (CI seulement) : « a » relu par board-service, sans écriture T3.
         requirePasses(state, ['C1'], config);

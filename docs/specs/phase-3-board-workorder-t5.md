@@ -209,6 +209,7 @@ Sortie attendue : `./mvnw -B verify` **compile** et échoue sur les seuls tests 
 
 ## 7. Frontend (FrontPierre → FrontTesteur → FrontReviewer)
 Aucune page ne change (spec §12). e2e `@board` T5 dans `frontend/e2e/board-*.spec.ts`, configuration **C5** dans `frontend/e2e/support/cards.ts` (C0 à C4 inchangées). Minimum : SC-TRASH-005 (confirmation « irréversible », carte purgée introuvable, bouton absent ou refus pour un membre selon l'écran actuel), SC-TRASH-006 (liste et tableau purgés depuis les écrans existants), SC-TRASH-016 (volet front : 403 d'un admin sur un tableau affiché par le toast actuel), volet SC-BOARD-023 (élément mis à la corbeille en C2, purgé en C5). Amont vérifié par le marqueur : T5 sur `api` en C0 à C4, sur `board` en C5.
+**Décision de Paul (10/12/2026, `frontend.md` §12.8 point 1)** : le volet SC-BOARD-023 se joue C1 → C5, C5 → C4 et C2 → C0 (`board-t5-rollback.spec.ts`) ; la forme « mis à la corbeille en C2, purgé en C5 » est abandonnée, car elle exigerait une septième passe. Le 403 « Seul le propriétaire… » d'un admin sur un tableau est vérifié par l'API (l'écran ne liste que les tableaux possédés, SC-TRASH-007).
 Acceptation : `npm run lint`, `npx tsc -p e2e` verts en local ; e2e verts en CI ; passage local sur pile jetable `-p taskora-t5-e2e` seulement sous le verrou Docker et si la machine le permet.
 
 ## 8. Répétition RB0–RB9 de T5 (plus tard, porte P3-T5)

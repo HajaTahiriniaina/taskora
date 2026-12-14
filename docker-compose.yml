@@ -79,9 +79,20 @@ services:
       # U14 : secret d'identity pour le claim, accepté en plus d'INTERNAL_API_SECRET (transition).
       INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}
       SERVER_NAME: ":80"
+      # Purge planifiée de la corbeille (T5, D-T5-1 = b ; board-migration.md §5.2 « Interrupteur de la
+      # purge planifiée »). TRASH_PURGE_ENABLED est une AUTORISATION locale lue au démarrage (off = jamais
+      # de purge dans ce conteneur) ; la commutation se fait par la clé TRASH_PURGE_OWNER du fichier
+      # d'amonts (volume web_upstreams, monté en lecture seule), relue à chaque tic : aucune recréation.
+      # Rythme (secondes ; valeurs par défaut de la boucle : 60, 300, 21 600) : réduit seulement en CI.
+      TRASH_PURGE_ENABLED: ${TRASH_PURGE_ENABLED:-on}
+      TRASH_PURGE_SWITCH_FILE: /run/taskora-switches/upstreams.conf
+      TRASH_PURGE_TICK_SECONDS: ${TRASH_PURGE_TICK_SECONDS:-60}
+      TRASH_PURGE_FIRST_DELAY_SECONDS: ${TRASH_PURGE_FIRST_DELAY_SECONDS:-300}
+      TRASH_PURGE_INTERVAL_SECONDS: ${TRASH_PURGE_INTERVAL_SECONDS:-21600}
     volumes:
       - jwt_keys:/app/config/jwt
       - uploads:/app/public/uploads
+      - web_upstreams:/run/taskora-switches:ro
     # API_BIND=127.0.0.1 par défaut : /internal/* n'est pas joignable depuis le réseau. Ne l'ouvrir qu'en connaissance de cause.
     ports:
       - "${API_BIND:-127.0.0.1}:${API_PORT:-8081}:80"
@@ -134,6 +145,10 @@ services:
       ATTACHMENT_T2_UPSTREAM: ${ATTACHMENT_T2_UPSTREAM:-api:80}
       ATTACHMENT_T3_UPSTREAM: ${ATTACHMENT_T3_UPSTREAM:-api:80}
       ATTACHMENT_T4_UPSTREAM: ${ATTACHMENT_T4_UPSTREAM:-api:80}
+      # Propriétaire de la purge planifiée (T5, D-T5-1 = b) : api, board ou none. Valeur initiale d'un
+      # volume neuf seulement ; commutée avec BOARD_T5_UPSTREAM, dans la MÊME commande taskora-upstream
+      # (une valeur incohérente avec BOARD_T5_UPSTREAM empêche web de démarrer).
+      TRASH_PURGE_OWNER: ${TRASH_PURGE_OWNER:-api}
     volumes:
       - web_upstreams:/etc/nginx/taskora-upstreams
     # Seule l'écoute publique (80) est publiée. L'écoute interne 8088 (claim des invitations, U14)
@@ -269,11 +284,19 @@ services:
       LEGACY_ZONE: Europe/Paris
       # on = en-tête X-Taskora-Backend: board (tests de routage, CI et recette ; off en exploitation).
       BOARD_ROUTING_MARKER: ${BOARD_ROUTING_MARKER:-off}
-      # Purge de la corbeille : Symfony jusqu'à T5.
-      BOARD_PURGE_ENABLED: "off"
+      # Purge planifiée de la corbeille (T5, D-T5-1 = b) : BOARD_PURGE_ENABLED est une AUTORISATION locale
+      # (off = jamais de purge dans ce conteneur) ; la clé TRASH_PURGE_OWNER du fichier d'amonts décide, relue à
+      # chaque tic (volume web_upstreams en lecture seule). Tant que la clé vaut api (défaut), board ne purge pas.
+      # Rythme (durées ISO-8601 ; valeurs par défaut : PT1M, PT5M, PT6H) : réduit seulement en CI.
+      BOARD_PURGE_ENABLED: ${BOARD_PURGE_ENABLED:-on}
+      BOARD_PURGE_SWITCH_FILE: /run/taskora-switches/upstreams.conf
+      BOARD_PURGE_TICK: ${BOARD_PURGE_TICK:-PT1M}
+      BOARD_PURGE_FIRST_DELAY: ${BOARD_PURGE_FIRST_DELAY:-PT5M}
+      BOARD_PURGE_INTERVAL: ${BOARD_PURGE_INTERVAL:-PT6H}
     volumes:
       # Seul public.pem est lu.
       - jwt_keys:/run/taskora/jwt:ro
+      - web_upstreams:/run/taskora-switches:ro
     # Réseau interne uniquement ; port publié seulement par docker-compose.board-dev.yml.
     networks: [backend]
     healthcheck:

@@ -37,7 +37,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
   endpoint:
     health:
       show-details: never
@@ -66,3 +66,7 @@ board:
   purge:
     # T5 (B-ADR-9) : jamais actif en même temps que la boucle de Symfony.
     enabled: ${BOARD_PURGE_ENABLED:off}
+    switch-file: ${BOARD_PURGE_SWITCH_FILE:/run/taskora-switches/upstreams.conf}
+    tick: ${BOARD_PURGE_TICK:PT1M}
+    first-delay: ${BOARD_PURGE_FIRST_DELAY:PT5M}
+    interval: ${BOARD_PURGE_INTERVAL:PT6H}

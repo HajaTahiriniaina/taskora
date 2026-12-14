@@ -2,6 +2,7 @@ package com.taskora.board.application.port.out;
 
 import com.taskora.board.domain.event.DomainEvent;
 import com.taskora.board.domain.event.NotificationRequested;
+import com.taskora.board.domain.event.StorageKeysReleased;
 import com.taskora.board.domain.model.BoardId;
 import java.time.Instant;
 import java.util.List;
@@ -36,7 +37,17 @@ public interface OutboxPort {
   void append(NotificationRequested notification, BoardId aggregate);
 
   /**
-   * Verrouille un lot de messages dus ({@code FOR UPDATE SKIP LOCKED}).
+   * Écrit les clés de stockage à libérer ({@code symfony-storage}, {@code PENDING}) dans la
+   * transaction courante ; le relais planifié les livre ensuite (T5).
+   *
+   * @param released clés d'un message (1 à 5 000), rattachées à leur tableau
+   */
+  void append(StorageKeysReleased released);
+
+  /**
+   * Verrouille un lot de messages dus ({@code FOR UPDATE SKIP LOCKED}), des destinations {@code
+   * symfony-notifications} et {@code symfony-storage}, et pose le bail (jeton rendu dans {@link
+   * PendingMessage#lease()}).
    *
    * @param now instant courant (UTC)
    * @param limit taille du lot
@@ -45,29 +56,32 @@ public interface OutboxPort {
   List<PendingMessage> lockDue(Instant now, int limit);
 
   /**
-   * Message livré.
+   * Message livré. Sans effet (abandon silencieux) si le relais ne détient plus le bail.
    *
-   * @param id message
+   * @param message message réservé
    * @param at instant
+   * @return vrai si la ligne a été modifiée, faux si le bail était perdu
    */
-  void markDelivered(long id, Instant at);
+  boolean markDelivered(PendingMessage message, Instant at);
 
   /**
-   * Échec définitif.
+   * Échec définitif. Sans effet si le relais ne détient plus le bail.
    *
-   * @param id message
+   * @param message message réservé
    * @param error cause sans donnée personnelle
+   * @return vrai si la ligne a été modifiée, faux si le bail était perdu
    */
-  void markFailed(long id, String error);
+  boolean markFailed(PendingMessage message, String error);
 
   /**
-   * Échec rejouable : nouvelle échéance.
+   * Échec rejouable : nouvelle échéance. Sans effet si le relais ne détient plus le bail.
    *
-   * @param id message
+   * @param message message réservé
    * @param next prochaine tentative
    * @param error cause sans donnée personnelle
+   * @return vrai si la ligne a été modifiée, faux si le bail était perdu
    */
-  void reschedule(long id, Instant next, String error);
+  boolean reschedule(PendingMessage message, Instant next, String error);
 
   /**
    * Purge des messages livrés avant un instant.

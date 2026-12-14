@@ -342,32 +342,40 @@ jobs:
         working-directory: .
         run: $COMPOSE down -v --remove-orphans
 
-  # e2e @board (phase 3, T1 à T4) sur les cinq configurations d'amonts, requis par ci-gate
-  # (workorder T2 §6.1 et §8, workorder T3 §5 point 3, workorder T4 §5 point 4 ;
-  # docs/ci/requests/backend.md §B8 point 2, §B9 point 4 et §B10 point 6 ; docs/ci/requests/frontend.md
-  # §10 et §11). Une seule stack, commutée par rechargement de nginx (« taskora-upstream set », lot N2)
-  # dans l'ordre OBLIGATOIRE C1 → C4 → C3 → C2 → C0 (D-F-T4-2) : C1 écrit par Symfony, C4 relit et
-  # écrit par board-service, C3 (retour de T4 seule) relit les écritures de C4 par Symfony
-  # (SC-COMMENT-020) et poursuit SC-CARD-051, C2 (retour de T3) relit par Symfony, C0 relit tout
-  # (SC-BOARD-023). Le saut C1 → C4 n'existe qu'en CI ; les retours suivent LIFO. Toute configuration
-  # où T2, T3 ou T4 est sur board alors que T1 ou T2 est sur Symfony n'est jamais jouée ; « T1, T2,
-  # T4 sur board, T3 sur Symfony » n'est jouée que par board-compat. Les specs sont choisies par
+  # e2e @board (phase 3, T1 à T5) sur les six configurations d'amonts, requis par ci-gate
+  # (workorder T2 §6.1 et §8, workorder T3 §5 point 3, workorder T4 §5 point 4, workorder T5 §5
+  # point 4 ; docs/ci/requests/backend.md §B8 point 2, §B9 point 4, §B10 point 6 et §B11 point 13 ;
+  # docs/ci/requests/frontend.md §10, §11 et §12). Une seule stack, commutée par rechargement de nginx
+  # (« taskora-upstream set », lot N2) dans l'ordre OBLIGATOIRE C1 → C5 → C4 → C3 → C2 → C0 (§12.1) :
+  # C1 écrit par Symfony, C5 (T2 à T5 commutées ensemble, saut qui n'existe qu'en CI) relit et purge
+  # par board-service, C4 (retour de T5 seule, LIFO) relit par Symfony, C3 (retour de T4) relit les
+  # écritures de C4 par Symfony (SC-COMMENT-020) et poursuit SC-CARD-051, C2 (retour de T3) relit
+  # par Symfony, C0 relit tout (SC-BOARD-023). Les retours suivent LIFO. Toute configuration où T2, T3,
+  # T4 ou T5 est sur board alors que T1 ou T2 est sur Symfony n'est jamais jouée ; « T1, T2, T5 sur
+  # board, T3, T4 sur Symfony » n'est jouée que par board-compat. Les specs sont choisies par
   # l'étiquette @board seule : un nouveau fichier est pris sans changer ce workflow.
   #
-  # Configurations (T1, T2, T3, T4) : C1 (board, api, api, api), C4 (board, board, board, board),
-  # C3 (board, board, board, api), C2 (board, board, api, api), C0 (api, api, api, api).
+  # D-T5-1 = b : la route T5 et l'interrupteur de la purge planifiée (TRASH_PURGE_OWNER) se commutent
+  # dans la MÊME commande « taskora-upstream set » (la règle de cohérence refuse la clé de route
+  # seule) ; ni api ni board ne sont recréés ni redémarrés (Id, StartedAt, RestartCount comparés).
+  #
+  # Configurations (T1, T2, T3, T4, T5 ; TRASH_PURGE_OWNER) :
+  #   C1 (board, api, api, api, api ; api), C5 (board ×5 ; board), C4 (board ×4, api ; api),
+  #   C3 (board ×3, api, api ; api), C2 (board ×2, api ×3 ; api), C0 (api ×5 ; api).
   #
   # Variables données à Playwright pour chaque configuration :
-  #   E2E_BOARD_CONFIG       C1 | C4 | C3 | C2 | C0
+  #   E2E_BOARD_CONFIG       C1 | C5 | C4 | C3 | C2 | C0
   #   E2E_BOARD_BACKEND      amont de T1 : board | symfony
   #   E2E_BOARD_T2_BACKEND   amont de T2 : board | symfony
   #   E2E_BOARD_T3_BACKEND   amont de T3 : board | symfony
   #   E2E_BOARD_T4_BACKEND   amont de T4 : board | symfony
+  #   E2E_BOARD_T5_BACKEND   amont de T5 : board | symfony
   #   E2E_BOARD_STATE_DIR    dossier conservé d'une configuration à l'autre (sc-board-023.json,
-  #                          sc-card-051.json, sc-comment-020.json : jamais publié ni mis en cache)
+  #                          sc-board-023-t5.json, sc-card-051.json, sc-comment-020.json : jamais
+  #                          publié ni mis en cache)
   #   E2E_BACKEND            titre du rapport HTML (= configuration)
   frontend-e2e-board:
-    name: frontend-e2e-board (C1, C4, C3, C2, C0)
+    name: frontend-e2e-board (C1, C5, C4, C3, C2, C0)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -384,6 +392,11 @@ jobs:
       BOARD_T2_UPSTREAM: api:80
       BOARD_T3_UPSTREAM: api:80
       BOARD_T4_UPSTREAM: api:80
+      # T5 (frontend.md §12.2) : route T5 et purge planifiée sur Symfony au démarrage, cohérentes
+      # (taskora-upstream refuse l'incohérence). Rythme de purge : valeurs par défaut (l'e2e n'observe
+      # pas la purge planifiée ; l'observation est faite par board-compat).
+      BOARD_T5_UPSTREAM: api:80
+      TRASH_PURGE_OWNER: api
       # frontend.md §11.2, backend.md §B10 point 6 : INSERT sur taskora.attachment accordé par db-init
       # dès le démarrage, donc avant C4, et conservé ensuite (D-T4-4). Stockage d'api : pilote local.
       BOARD_GRANT_COMMENT_FILES: "on"
@@ -404,7 +417,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
 
       # Échec immédiat, avant de construire la stack, si l'étiquette ne sélectionne rien. Le total
-      # listé sert de référence aux cinq configurations (frontend.md §9.3, §10.2 et §11.3) : aucun nombre
+      # listé sert de référence aux six configurations (frontend.md §9.3, §10.2 et §11.3) : aucun nombre
       # figé, même nombre de tests dans chaque configuration.
       - name: Lister les tests @board (au moins un)
         env:
@@ -412,6 +425,7 @@ jobs:
           E2E_BOARD_T2_BACKEND: board
           E2E_BOARD_T3_BACKEND: symfony
           E2E_BOARD_T4_BACKEND: symfony
+          E2E_BOARD_T5_BACKEND: symfony
           E2E_BOARD_CONFIG: C2
           CI: "true"
         run: |
@@ -507,10 +521,21 @@ jobs:
           echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
           [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
 
-      # Script commun aux cinq configurations : commutation de web par rechargement, contrôle des
+      # D-T5-1 = b : api et board ne sont ni recréés ni redémarrés par une commutation de la purge.
+      # Référence relevée avant C1, comparée après chaque configuration et après C0.
+      - name: Relever l'état d'api et de board
+        working-directory: .
+        run: |
+          for svc in api board; do
+            state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            echo "$svc $state"
+            echo "$state" > "$RUNNER_TEMP/$svc-state.ref"
+          done
+
+      # Script commun aux six configurations : commutation de web par rechargement, contrôle des
       # amonts (fichier persistant et marqueur), identity inchangé, e2e @board, aucun test ignoré et
       # autant de tests exécutés que de tests listés. Le dossier d'état (sc-board-023.json,
-      # sc-card-051.json, sc-comment-020.json : comptes synthétiques, aucun jeton) reste sous
+      # sc-board-023-t5.json, sc-card-051.json, sc-comment-020.json : comptes synthétiques, aucun jeton) reste sous
       # $RUNNER_TEMP, hors de frontend/reports/ : jamais publié ni mis en cache.
       - name: Préparer le déroulé d'une configuration
         working-directory: .
@@ -519,34 +544,41 @@ jobs:
           chmod 0700 "$RUNNER_TEMP/e2e-board-state"
           cat > "$RUNNER_TEMP/e2e-board-config.sh" <<'SCRIPT'
           #!/usr/bin/env bash
-          # usage : e2e-board-config.sh <C0|C1|C2|C3|C4> <amont T1> <amont T2> <amont T3> <amont T4>
+          # usage : e2e-board-config.sh <C0|C1|C2|C3|C4|C5> <amont T1> <amont T2> <amont T3> <amont T4> <amont T5>
           set -euo pipefail
           config="${1:-}"
           fail() { echo "::error::$config : $1"; exit 1; }
-          [ "$#" -eq 5 ] || fail "configuration et quatre amonts attendus (T1, T2, T3, T4)"
-          export BOARD_T1_UPSTREAM="$2" BOARD_T2_UPSTREAM="$3" BOARD_T3_UPSTREAM="$4" BOARD_T4_UPSTREAM="$5"
-          # Seules les cinq combinaisons de frontend.md §11.1 sont jouées (règle LIFO).
-          case "$config $2 $3 $4 $5" in
-            "C1 board:8080 api:80 api:80 api:80" | "C4 board:8080 board:8080 board:8080 board:8080" \
-              | "C3 board:8080 board:8080 board:8080 api:80" | "C2 board:8080 board:8080 api:80 api:80" \
-              | "C0 api:80 api:80 api:80 api:80") ;;
-            *) fail "amonts T1 $2, T2 $3, T3 $4, T4 $5 non prévus pour $config" ;;
+          [ "$#" -eq 6 ] || fail "configuration et cinq amonts attendus (T1, T2, T3, T4, T5)"
+          export BOARD_T1_UPSTREAM="$2" BOARD_T2_UPSTREAM="$3" BOARD_T3_UPSTREAM="$4" BOARD_T4_UPSTREAM="$5" BOARD_T5_UPSTREAM="$6"
+          # Seules les six combinaisons de frontend.md §12.1 sont jouées (règle LIFO).
+          case "$config $2 $3 $4 $5 $6" in
+            "C1 board:8080 api:80 api:80 api:80 api:80" | "C5 board:8080 board:8080 board:8080 board:8080 board:8080" \
+              | "C4 board:8080 board:8080 board:8080 board:8080 api:80" \
+              | "C3 board:8080 board:8080 board:8080 api:80 api:80" | "C2 board:8080 board:8080 api:80 api:80 api:80" \
+              | "C0 api:80 api:80 api:80 api:80 api:80") ;;
+            *) fail "amonts T1 $2, T2 $3, T3 $4, T4 $5, T5 $6 non prévus pour $config" ;;
           esac
           name() { if [ "$1" = board:8080 ]; then echo board; else echo symfony; fi; }
           t1="$(name "$BOARD_T1_UPSTREAM")"
           t2="$(name "$BOARD_T2_UPSTREAM")"
           t3="$(name "$BOARD_T3_UPSTREAM")"
           t4="$(name "$BOARD_T4_UPSTREAM")"
+          t5="$(name "$BOARD_T5_UPSTREAM")"
+          # D-T5-1 = b : le propriétaire de la purge suit la route T5 (jamais « none » en e2e).
+          if [ "$t5" = board ]; then owner=board; else owner=api; fi
+          export TRASH_PURGE_OWNER="$owner"
           base="http://$WEB_BIND:$WEB_PORT"
 
           # Lot N2 : commutation par rechargement de nginx (fichier d'amonts persistant), sans
-          # recréation ni redémarrage de web (même Id et StartedAt), amonts effectifs relus.
+          # recréation ni redémarrage de web (même Id et StartedAt), amonts effectifs relus. Route T5 et
+          # TRASH_PURGE_OWNER dans la MÊME commande (la règle de cohérence refuse l'une sans l'autre).
           web="$($COMPOSE ps -q web)"
           wstate() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
           before="$(wstate)"
           $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM" \
             "BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM" "BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM" \
-            "BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM"
+            "BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM" "BOARD_T5_UPSTREAM=$BOARD_T5_UPSTREAM" \
+            "TRASH_PURGE_OWNER=$owner"
           deadline=$((SECONDS + 120))
           until curl -fs -o /dev/null "$base/" && curl -fs -o /dev/null "$base/api/health"; do
             [ "$SECONDS" -lt "$deadline" ] || fail "web non prêt après la commutation"
@@ -554,8 +586,8 @@ jobs:
           done
           [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(wstate)" = "$before" ] \
             || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
-          got="$($COMPOSE exec -T web taskora-upstream show | grep -E '^BOARD_T[1234]_UPSTREAM=' | tr '\n' ' ')"
-          [ "$got" = "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM " ] \
+          got="$($COMPOSE exec -T web taskora-upstream show | grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)=' | tr '\n' ' ')"
+          [ "$got" = "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM=$BOARD_T5_UPSTREAM TRASH_PURGE_OWNER=$owner " ] \
             || fail "amonts effectifs de web « $got »"
 
           # Marqueur : une route de T1, de T2, de T3, de T4 et deux routes toujours Symfony, sans
@@ -586,8 +618,39 @@ jobs:
           check GET /api/cards/999999 "$t2"
           check DELETE /api/labels/abc "$t3"
           check DELETE /api/comments/abc "$t4"
+          # T5 (B11 point 13) : sur board, E12 donne 404 avant toute lecture ; sur Symfony, rien n'est
+          # trouvé ni écrit. Repli si le filtre de board-service ne marquait pas cette 404 : un
+          # identifiant inexistant (404, aucune écriture).
+          got="$(marker DELETE /api/trash/cards/abc)"
+          if [ "$t5" = board ] && [ "$got" != board ]; then
+            echo "::warning::$config DELETE /api/trash/cards/abc : marqueur « ${got:-absent} » ; repli sur /api/trash/cards/999999999"
+            check DELETE /api/trash/cards/999999999 "$t5"
+          else
+            check DELETE /api/trash/cards/abc "$t5"
+          fi
           check GET /api/cards/999999/attachments symfony
           check GET /api/notifications symfony
+
+          # Interrupteur côté api (frontend.md §12.4 point 3) : non bloquant seulement si la commande
+          # n'existe pas encore ou lève encore le squelette « BackCodeur » (C0 à C4 verts dès le commit
+          # de tests, §12.6) ; sinon la sortie doit être exactement owner=… active=….
+          if [ "$t5" = board ]; then want_status="owner=board active=no"; else want_status="owner=api active=yes"; fi
+          status_rc=0
+          status_out="$($COMPOSE exec -T api php bin/console app:trash:purge-pass --status 2> "$RUNNER_TEMP/purge-status.err")" || status_rc=$?
+          if [ "$status_rc" -ne 0 ] && grep -qiE 'not defined|no commands defined|BackCodeur' "$RUNNER_TEMP/purge-status.err"; then
+            echo "::warning::$config : app:trash:purge-pass absente ou encore à l'état de squelette (BackCodeur), contrôle de l'interrupteur côté api ignoré"
+          else
+            [ "$status_rc" -eq 0 ] || fail "app:trash:purge-pass --status en échec (code $status_rc)"
+            [[ "$status_out" == *"$want_status" ]] || fail "interrupteur côté api « $status_out », attendu « $want_status »"
+            echo "$config api : $status_out"
+          fi
+
+          # D-T5-1 = b : api et board ni recréés ni redémarrés par la commutation de la purge.
+          for svc in api board; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
+              || fail "$svc recréé ou redémarré (Id, StartedAt ou RestartCount différent)"
+          done
 
           state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
           [ "$state" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
@@ -598,7 +661,7 @@ jobs:
           status=0
           E2E_BASE_URL="$base" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
             E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
-            E2E_BOARD_T4_BACKEND="$t4" \
+            E2E_BOARD_T4_BACKEND="$t4" E2E_BOARD_T5_BACKEND="$t5" \
             E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
             npx playwright test --grep @board --project=chromium || status=$?
           mkdir -p "reports/board/$config"
@@ -617,7 +680,7 @@ jobs:
           attr() { printf '%s' "$head" | grep -oE " $1=\"[0-9]+\"" | grep -oE '[0-9]+'; }
           tests="$(attr tests)" || fail "rapport JUnit sans attribut tests"
           skipped="$(attr skipped)" || fail "rapport JUnit sans attribut skipped"
-          echo "::notice::$config (T1 $t1, T2 $t2, T3 $t3, T4 $t4) : $tests tests @board, $skipped ignorés, $listed listés."
+          echo "::notice::$config (T1 $t1, T2 $t2, T3 $t3, T4 $t4, T5 $t5, purge $owner) : $tests tests @board, $skipped ignorés, $listed listés."
           [ "$skipped" -eq 0 ] || fail "$skipped test(s) @board ignoré(s) : aucun skip ni fixme admis"
           [ "$tests" -eq "$listed" ] || fail "$tests tests @board exécutés, $listed listés"
           SCRIPT
@@ -641,32 +704,52 @@ jobs:
             || { echo "::error::droits de board sur taskora.attachment : « $got », attendu INSERT,SELECT"; exit 1; }
           echo "board : SELECT et INSERT sur taskora.attachment."
 
-      # Ordre obligatoire C1 → C4 → C3 → C2 → C0 (frontend.md §11.1, D-F-T4-2) ; un échec n'arrête pas
+      # Ordre obligatoire C1 → C5 → C4 → C3 → C2 → C0 (frontend.md §12.1) ; un échec n'arrête pas
       # les configurations suivantes (les tests d'enchaînement échouent alors avec un message explicite).
-      - name: e2e @board, C1 (T1 → board, T2 → Symfony, T3 → Symfony, T4 → Symfony)
+      # C5 reste rouge tant que l'implémentation T5 de board-service n'est pas sur la branche (§12.6) :
+      # ni continue-on-error ni exclusion.
+      - name: e2e @board, C1 (T1 → board, T2 à T5 → Symfony, purge Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C1 board:8080 api:80 api:80 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C1 board:8080 api:80 api:80 api:80 api:80
 
-      - name: e2e @board, C4 (T1 → board, T2 → board, T3 → board, T4 → board)
+      - name: e2e @board, C5 (T1 à T5 → board, purge board)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C4 board:8080 board:8080 board:8080 board:8080
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C5 board:8080 board:8080 board:8080 board:8080 board:8080
 
-      - name: e2e @board, C3 (T1 → board, T2 → board, T3 → board, T4 → Symfony)
+      - name: e2e @board, C4 (T1 à T4 → board, T5 → Symfony, retour de T5 seule, purge Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C3 board:8080 board:8080 board:8080 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C4 board:8080 board:8080 board:8080 board:8080 api:80
 
-      - name: e2e @board, C2 (T1 → board, T2 → board, T3 → Symfony, T4 → Symfony)
+      - name: e2e @board, C3 (T1 à T3 → board, T4 et T5 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C2 board:8080 board:8080 api:80 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C3 board:8080 board:8080 board:8080 api:80 api:80
 
-      - name: e2e @board, C0 (T1 → Symfony, T2 → Symfony, T3 → Symfony, T4 → Symfony)
+      - name: e2e @board, C2 (T1 et T2 → board, T3 à T5 → Symfony)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C0 api:80 api:80 api:80 api:80
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C2 board:8080 board:8080 api:80 api:80 api:80
+
+      - name: e2e @board, C0 (T1 à T5 → Symfony)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: .
+        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C0 api:80 api:80 api:80 api:80 api:80
+
+      # D-T5-1 = b, contrôle final : api et board identiques à l'état relevé avant C1 (aucune recréation
+      # ni redémarrage pendant les six configurations), comme web et identity (contrôlés par le script).
+      - name: api et board non recréés (Id, StartedAt, RestartCount)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        working-directory: .
+        run: |
+          for svc in api board; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
+              || { echo "::error::$svc recréé ou redémarré pendant les configurations (Id, StartedAt ou RestartCount différent)"; exit 1; }
+            echo "$svc inchangé."
+          done
 
       # Contrôle de fuite AVANT toute publication : valeurs éphémères ou jeton eyJ….eyJ… → rien n'est publié.
       - name: Contrôle de fuite des rapports
@@ -696,7 +779,7 @@ jobs:
           path: frontend/reports/board/
 
       # Toujours exécuté et bloquant, comme board-compat (§B3.7) : secrets, jeton, e-mail en INFO,
-      # donnée T4 (t4-secret-) dans les journaux de board. Exécuté même si les tests sont verts.
+      # donnée T4 (t4-secret-) et T5 (t5-secret-) dans les journaux de board. Exécuté même si les tests sont verts.
       - name: Contrôle de fuite des journaux compose
         id: scan-logs
         if: always()
@@ -717,6 +800,15 @@ jobs:
           # (motif t4-secret-) dans les journaux de board, quel que soit le niveau.
           if $COMPOSE logs --no-color board 2>/dev/null | grep -qF 't4-secret-'; then
             leak="$leak donnée-T4(board)"
+          fi
+          # frontend.md §12.4 point 7 : motif t5-secret- (titres et noms de fichiers des specs T5) absent
+          # des journaux de board quel que soit le niveau, et des lignes d'api relatives à
+          # /internal/storage/release (libération des fichiers, B-ADR-17).
+          if $COMPOSE logs --no-color board 2>/dev/null | grep -qF 't5-secret-'; then
+            leak="$leak donnée-T5(board)"
+          fi
+          if $COMPOSE logs --no-color api 2>/dev/null | grep -F '/internal/storage/release' | grep -qF 't5-secret-'; then
+            leak="$leak donnée-T5(api,/internal/storage/release)"
           fi
           if [ -n "$leak" ]; then
             rm -f "$log"
