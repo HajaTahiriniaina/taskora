@@ -604,6 +604,165 @@ Mêmes seuils que §5 et §B5, plus : 0 test `@Disabled` ou tag exclu non justif
 2. Aucun workflow à modifier pour les exclusions Sonar (A-ATT-11 : propriétés de `services/pom.xml`, lues par `attachment-sonar` tel qu'il est).
 3. L'écart `docker/compat-runner` est accepté (AT3 point 6, A-ATT-12 point 2) : rien à changer.
 
+## AT8. Tranche T1 d'attachment-service (BackAli → Manuel, 09/12/2026)
+Références : ordre de travail T1 §5, contrat `attachment-service.yaml` (T1 publiée, `x-tranches.T1.mirror`), A-ATT-13 à A-ATT-17, attachment-migration.md §1.7 et §12.5. **Aucune route basculée** : `ATTACHMENT_T1_UPSTREAM` … `T4` restent `api:80` partout ; le profil `attachment` n'est pas activé en production ; aucune pile `taskora` ni `taskora-e2e` touchée.
+1. **`verify` (attachment-build)** : commande inchangée. Elle inclut désormais les IT de T1 (`S3DeliveryIT`, `LocalDeliveryIT`, `UploadPathSecurityIT`, `ContentIT`, `UploadPublicAccessIT`, `T1AccessMatrixIT`, `DownloadNameQueryIT`, `StorageFailureIT`, `VerifyCommandIT`, `LogHygieneIT` étendu) et le tag `volume` (`ContentStreamingIT`, `LocalDeliveryIT#centMio` : 100 Mio, 20 téléchargements simultanés). Le tag `volume` **n'est pas exclu** de `verify`. Durée attendue < 15 min ; au-delà de 25 min, le signaler à BackAli (aucun test retiré en silence).
+2. **Passes T1 d'`attachment-compat`** (même projet, même `docker/compat-runner`, même règle d'adresses qu'AT3 point 6 ; en-tête `Host: taskora.exemple.test` envoyé aux deux amonts), après les passes de T0 :
+   1. jeu de données semé **par l'API Symfony** (`T1MirrorSeed`, classe de test : téléversements réels puis ajustements SQL synthétiques, comptes `@exemple.test`) ;
+   2. **pilote S3, mode 302** : `-Pcompat -Dtest='T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest' -Dcompat.storage.driver=s3 -Dcompat.s3.public-url=` ;
+   3. **pilote S3, mode 301** : recréation d'`api` **et** d'`attachment` avec `AWS_S3_PUBLIC_URL=https://cdn.exemple.test/` (même valeur des deux côtés), puis `-Dtest=T1MirrorCompatibilityTest -Dcompat.storage.driver=s3 -Dcompat.s3.public-url=https://cdn.exemple.test/` ;
+   4. **pilote local** : recréation avec la surcouche locale et `uploads-acl`, `-Dtest='T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest' -Dcompat.storage.driver=local -Dcompat.local.symfony-prefix=/index.php` (référence `UploadController`, D-ATT-13 = b par défaut) ;
+   5. **à travers `web`** (`-Dtest=T1WebPathCompatTest`) : `/uploads/<clé>` et `/api/attachments/{id}/content` via `http://web:80` avec `ATTACHMENT_T1_UPSTREAM=api:80` **seulement** (aucune bascule, même en CI) : présence de `nosniff` et de la CSP ajoutés par nginx, requêtes refusées par nginx (octet nul, caractère de contrôle brut) ;
+   6. garde de dérive de l'oracle (AT3 point 6.4) étendue aux sources des entrées O15 à O19 (`InputBag`, `ParameterBag`, `RedirectResponse`, `BinaryFileResponse`, `ArgumentResolver`), et garde des pages de référence : `services/attachment-service/src/test/resources/t1/*`, le gabarit de redirection et le gabarit d'erreur de `src/main/resources` **identiques octet pour octet** à `docs/contracts/fixtures/attachment-service/t1/` (diff vide) ;
+   7. `docker compose down -v` du seul projet CI.
+3. **Garde « tests réellement exécutés »** (extension d'AT3) : échec si l'un des rapports `TEST-com.taskora.attachment.compat.{T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest,T1WebPathCompatTest}.xml` est absent, a 0 test ou un test ignoré ; `T1MirrorCompatibilityTest` doit avoir tourné **trois fois** (s3-302, s3-301, local : un rapport par passe, renommé avec le suffixe de la passe) ; dans le rapport Failsafe de `verify`, chacune des classes du point 1 doit avoir ≥ 1 test exécuté et 0 ignoré, `ContentStreamingIT` compris.
+4. **Contrôle de fuite** (AT3 point 6.5, étendu) : en plus des motifs de T0, échec si les journaux d'`attachment` contiennent, à tout niveau : `X-Amz-Signature=` suivi d'autre chose que `…`, `X-Amz-Credential=`, `response-content-disposition`, une clé `\d{4}/\d{2}/[a-f0-9]{32}`, `Bearer `, `eyJ` (jeton), un nom du jeu semé (liste exportée par `T1MirrorSeed` dans `target/compat/seed-names.txt`), une adresse `@exemple.test`, une trace de pile (`\tat `), ou une ligne `ERROR` pendant les passes de coupure client (A-ATT-14 point 7). Les journaux d'`api` ne sont pas soumis à ce contrôle (AF-T1-11 : Symfony journalise l'URL S3).
+5. **SC-ATTACH-043, latence** (pile jetable locale, pas en CI partagée) : projet `taskora-att-t1-latency`, **sous le verrou Docker** (`timeout 30 docker version` puis `df -h` d'abord ; Docker muet → arrêt et compte rendu, jamais de redémarrage de Docker Desktop), surcouche **dédiée** `docker-compose.attachment-latency.yml` (jetable, jamais fusionnée dans les autres) qui ajoute à `web` un `log_format` avec `$request_time` et `$upstream_response_time` et deux emplacements de mesure **dans cette surcouche seulement** : `/__lat/api/uploads/` → `api:80`, `/__lat/att/uploads/` → `attachment:8080` (réécriture vers `/uploads/`). Jeu de 200 clés semées par l'API (mélange du §12 : images, PDF, bureautique, une vidéo de 5 Mio). Q1 ouverte : **mesurer les deux pilotes** (`s3`, puis `local`). Charge : 1 000 requêtes par amont, 10 en parallèle, après 100 requêtes de chauffe non comptées, ordre entrelacé. Rapport : p50, p95, p99 de `$upstream_response_time` par amont et par pilote, et le critère **D-T1-1 = b** : « bloquant pour la bascule si p95(attachment) > p95(Symfony) + 20 ms ». Pile, volumes, réseau, images de travail supprimés à la fin. La valeur M12 (production) n'est **pas** mesurée ici.
+6. **M1 à M12 : préparation seulement, aucune exécution réelle.** Rédiger `docs/ops/attachment-t1-mesures.md` (commandes SQL en lecture seule, comptes, rendu chiffré attendu, sans donnée personnelle) et les **jouer à blanc** sur une base jetable `taskora-att-t1-dryrun` semée de données synthétiques (même schéma par `taskora-schema.sql`), sous le verrou, supprimée à la fin. Chaque mesure réelle attend l'accord explicite de l'utilisateur, une par une (Paul le demande). M11 : commande `find … -printf '%u:%g %m\n' | sort | uniq -c` préparée pour le volume, jamais lancée sur le vrai volume `uploads`. M12 : lecture du journal d'accès de `web` préparée, jamais lancée sur la pile `taskora` (surveillance de 48 h en cours).
+7. **Notes de configuration nginx** (rien à changer en T1) : l'emplacement `^~ /uploads/` a `proxy_read_timeout 60s` ; l'emplacement `/content` garde 300 s (A-ATT-14 point 7). Avant la bascule de T1, Manuel confirmera que les deux valeurs s'appliquent aussi à `attachment:8080`.
+8. **Commits de tests de référence (T1)** :
+   - `<sha-test-attachment-t1>` = commit `test(attachment): tranche T1` de BackTesteur ;
+   - au plus un commit (a) `test(attachment): gardes de contrat ouvertes à T1`, **antérieur** au commit de référence, limité au mineur 6 (`S2699` d'`AttachmentDbPrivilegesIT` : `assertThatCode(…).doesNotThrowAnyException()` à la place de l'appel nu, aucune exigence retirée) et, nommément, à toute garde de T0 que la publication de T1 rend fausse par construction. Constat de BackAli à l'étape 0 : `ContractCoverageTest` reste vrai (9 opérations, `x-tranches.T0.routes` vide), `ContentSniffingOracleTest` reste vrai (Q-T0-1 = b par `MimeRefinement`, A-ATT-16) ; **aucune autre garde n'est attendue** dans (a) : toute entrée supplémentaire doit être justifiée par écrit dans le message de commit et acceptée par BackAli ;
+   - entre `<sha-test-attachment-t1>` et la tête de branche, aucune modification de `services/attachment-service/src/test/**` ; aucun changement de `services/board-service/**`, `backend/**`, `docs/specs/phase-3-*`.
+
+## AT9. Passes compat de T1 d'attachment-service (BackAli → Manuel, 14/12/2026)
+Statut : **ouverte**. Remplace AT8 points 2, 3 et 4 (les points 1, 5, 6, 7 et 8 d'AT8 restent valables). Origine : recette T1 ([2026-12-14-attachment-t1-recette.md](../../reviews/2026-12-14-attachment-t1-recette.md), réserve R1 et §6), ordre de travail T1 §5 point 2, décision de Paul du 14/12/2026. Objectif : **SC-ATTACH-034, 036, 037 et 038 réellement exécutés dans `attachment-compat` de la PR**, sur les deux pilotes. Aucune route basculée hors du projet jetable `taskora-ci-attachment` ; aucune pile `taskora` ni `taskora-e2e` touchée ; aucun secret ajouté (secrets éphémères existants seulement).
+
+### AT9.0 Prérequis (relevés dans le code au 14/12/2026, à lever avant ou avec AT9)
+| # | Constat | Effet si non levé | Action |
+|---|---|---|---|
+| P1 | `frontend/nginx.conf` : `location ~ ^/api/attachments/[^/]+/content$` envoie **toutes les méthodes** à `$upstream_attachment_t1`. Or `AttachmentRoutingT1CompatTest#t1NeighboursStaySymfony` exige que `POST /api/attachments/999999/content` reste sur Symfony, et `RoutingMarkerFilter` (ordre `HIGHEST_PRECEDENCE`) pose le marqueur avant `ContentMethodGateFilter`. | passe de bascule 2 **rouge à coup sûr** | **Décision BackAli** (à confirmer par Paul ; aucun test modifié) : seules `GET` et `HEAD` de `/content` suivent l'amont de T1, les autres méthodes vont à `api:80`. Mise en œuvre (Manuel) : au niveau `http`, `map $request_method $upstream_attachment_t1_content { GET $upstream_attachment_t1; HEAD $upstream_attachment_t1; default api:80; }`, et dans l'emplacement `/content` : `set $attachment_upstream "http://$upstream_attachment_t1_content";`. Rien d'autre ne change (délais 300 s, en-têtes). SC-ATTACH-036 ne route que `GET|HEAD` ; le 405 d'attachment-service reste une défense en profondeur. `^~ /uploads/` inchangé (AF-T1-6 : 404 HTML pour toute méthode, identique des deux côtés). |
+| P2 | `docker-compose.attachment-ci.yml` fige `AWS_S3_PUBLIC_URL: ""` pour `api` et `attachment`. | passe s3-301 impossible | remplacer, pour les deux services, par `AWS_S3_PUBLIC_URL: ${ATTACHMENT_CI_S3_PUBLIC_URL:-}` (même variable des deux côtés). `attachment-compose-check` inchangé. |
+| P3 | `target/compat/seed-names.txt` (AT8 point 4) n'est produit par **aucune** classe (`T1MirrorSeed` n'écrit rien). | contrôle des noms inopérant | liste **fixe** dans le workflow (AT9.4) ; les nouvelles classes de R3 et R4 nomment leurs fichiers et comptes avec le préfixe `att-compat-` (ordre de travail de BackTesteur). |
+| P4 | `-Dcompat.s3.public-url` et `-Dcompat.local.symfony-prefix` (AT8 point 2) ne sont lues par aucune classe. Le préfixe `/index.php` est codé dans `T1MirrorSeed#symfonyPath` (pilote `local`). `compat.web.upstream` (javadoc de `T1WebPathCompatTest`) n'est pas lue non plus. | aucun (propriétés ignorées) | ne pas les passer. La passe 301 se distingue par la seule recréation d'`api` et d'`attachment` (P2). |
+| P5 | `compat-run.sh` n'accepte qu'**une** classe (rapport et garde calculés sur `$class`). | `-Dtest='A,B'` ou `-Dtest='A#m'` : garde en échec ou faussée | étendre le script (AT9.2). |
+| P6 | Les journaux d'un conteneur recréé sont perdus : le contrôle de fuite actuel ne voit que les derniers `api` et `attachment` (trou déjà présent en T0 pour la passe S3). | fuite de la passe s3-302 ou s3-301 invisible | capturer les journaux d'`attachment` (et le journal complet) **avant chaque recréation** (AT9.4). |
+| P7 | `resolver 127.0.0.11 valid=10s` dans nginx : après recréation d'`api` ou d'`attachment`, `web` peut viser l'ancienne adresse pendant 10 s. | 502 intermittents dans les passes à travers `web` | après chaque recréation, attendre que `curl -s -o /dev/null -w '%{http_code}' -H 'Host: taskora.exemple.test' http://127.0.0.1:8080/uploads/2026/12/0123456789abcdef0123456789abcdef/absent.pdf` rende 404 (pas 502), au plus 60 s. |
+| P8 | AT8 point 3 cite `ContentIT` et `ContentStreamingIT`, qui n'existent pas. | garde de `verify` inapplicable | noms corrigés en AT9.5. |
+| P9 | AT8 point 4 : « ligne `ERROR` pendant les passes de coupure client » : aucune passe compat ne coupe un client (la coupure est éprouvée en IT : `StreamingContract#clientCut`, `StorageFailureIT#cutAfterHeaders`, et les journaux par `LogHygieneWebIT`). | — | retiré du contrôle compat. |
+| P10 | Classes R3 et R4 pas encore écrites (`JdbcUserDirectoryIT`, `IdentityTokenContentIT`, `BoardCommentWriterCompatTest`, `TrelloTransferWriterCompatTest`, `IdentityTokenCompatTest`). | garde rouge (rapport absent) | ordre de travail BackTesteur du 14/12/2026 ; la garde AT9 les exige **dès leur commit**. Tant qu'elles n'existent pas, Manuel peut livrer AT9 sans elles **dans une branche** : la PR n'est fusionnable qu'avec la garde complète. |
+
+### AT9.1 Valeurs communes
+- Projet, surcouches, profils, secrets éphémères, préchauffage Maven, image `docker/compat-runner`, adresses dans le réseau `backend` : **inchangés** (AT3 point 6, écart A-ATT-12 point 2).
+- Toute passe T1 ajoute aux propriétés de `compat-run.sh` : `-Dcompat.board.url=http://board:8080 -Dcompat.identity.url=http://identity:8080` (lues par les nouvelles classes R3/R4 ; déjà déclarées dans `services/pom.xml`, sans effet sur les autres).
+- État de référence relevé après « Attendre … » : `identity`, `board` (existant) **et `web`** (`{{.Id}} {{.State.StartedAt}} {{.RestartCount}}`). `identity`, `board` et `web` ne sont **jamais** recréés ni redémarrés ; contrôle après chaque bloc (AT9.3).
+- `timeout-minutes` d'`attachment-compat` : 60 → **90**. Au-delà, le signaler à BackAli ; aucune passe retirée en silence.
+
+### AT9.2 `compat-run.sh` étendu (P5)
+Usage : `compat-run.sh <suffixe> <pilote s3|local> <liste> [-Dprop=… …]`, où `<liste>` est passée telle quelle à `-Dtest` (`A,B,C` ; `A#m1+m2` admis).
+- Garde, **pour chaque élément** de la liste : `classe = élément jusqu'au premier #` ; rapport `services/attachment-service/target/surefire-reports/TEST-com.taskora.attachment.compat.<classe>-<suffixe>.xml` présent, `tests` ≥ 1, `skipped="0"`, `failures="0"`, `errors="0"` ; sinon `::error::<classe> (<suffixe>) : …` et échec.
+- Pour les tests paramétrés, la garde exige en plus le nombre minimal de `<testcase` indiqué au tableau AT9.3 (colonne « min ») : un corpus vidé ne doit pas passer.
+- Le reste du script (montage `uploads` en `local`, identifiants S3 factices, Maven `-o`) est inchangé.
+
+### AT9.3 Passes (dans cet ordre, après les passes de T0 de chaque pilote)
+Notation : `R <suffixe> <pilote> <liste>` = `bash "$RUNNER_TEMP/compat-run.sh" <suffixe> <pilote> <liste> -Dcompat.board.url=http://board:8080 -Dcompat.identity.url=http://identity:8080`. `SET v` = `$COMPOSE exec -T web taskora-upstream set ATTACHMENT_T1_UPSTREAM=v`, suivi de `taskora-upstream show` (attendu : `ATTACHMENT_T1_UPSTREAM=v`, `T2` à `T4` = `api:80`, clés `BOARD_*` et `IDENTITY_*` égales au relevé initial) et du contrôle « `web` non recréé » (`Id`, `StartedAt`, `RestartCount` égaux au relevé ; un rechargement nginx ne change aucun des trois).
+
+**Bloc S3, mode 302** (pile de départ, `AWS_S3_PUBLIC_URL` vide), après « SC-ATTACH-025 — StorageInteropCompatTest, pilote S3 » :
+| Étape | Commande | SC | min |
+|---|---|---|---|
+| S1 | `R s3-302 s3 T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest,BoardCommentWriterCompatTest,TrelloTransferWriterCompatTest,IdentityTokenCompatTest` | 034 (miroir), 037, 038, 039 | `T1MirrorCompatibilityTest` ≥ 37 (36 cas comparés de `#same` + `#identifierDivergence`) |
+| S2 | `R web-api-s3 s3 T1WebPathCompatTest` (amont T1 = `api:80`) | 036 | ≥ 70 (chemins `/uploads/` de `t0-route-match.json`) |
+| S3 | bascule passe 1 : `R bascule1-s3 s3 AttachmentRoutingCompatTest` | 036 (T1 sur Symfony), 018 | 3 |
+| S4 | `SET attachment:8080` | 036 | — |
+| S5 | bascule passe 2 : `R bascule2-s3 s3 'AttachmentRoutingT1CompatTest,AttachmentRoutingCompatTest#boardAndIdentityUnchanged+markerActiveOnDirectPort,T1WebPathCompatTest'` | 036 | `AttachmentRoutingT1CompatTest` 2 ; `AttachmentRoutingCompatTest` 2 ; `T1WebPathCompatTest` ≥ 70 |
+| S6 | `SET api:80` (dans un `trap` du pas S5 : le retour est fait même si S5 échoue) | 036 | — |
+| S7 | bascule passe 3 : `R bascule3-s3 s3 AttachmentRoutingCompatTest` | 036 (retour) | 3 |
+| S8 | `unchanged.sh s3-t1` (identity, board, **web**) | — | — |
+
+Remarques : à la passe 2, `AttachmentRoutingCompatTest#t0AllOnSymfony` **ne doit pas** tourner (il échoue par construction quand T1 est basculée) ; `T1WebPathCompatTest` tourne aux deux valeurs de l'amont, comme le déclare sa javadoc (SC-ATTACH-036 : chemins bruts identiques, `nosniff` et CSP posés par nginx).
+
+**Bloc S3, mode 301** :
+1. Capturer les journaux (AT9.4, phase `s3-302`).
+2. Recréation d'`api` **et** d'`attachment` : `ATTACHMENT_CI_S3_PUBLIC_URL=https://cdn.exemple.test/ $COMPOSE up -d --no-build --force-recreate api attachment` ; attendre `healthy` (300 s) ; vérifier `printenv AWS_S3_PUBLIC_URL` = `https://cdn.exemple.test/` **dans les deux** ; attente P7.
+3. `R s3-301 s3 T1MirrorCompatibilityTest` (min ≥ 37).
+4. `unchanged.sh s3-301`.
+Le pas « bascule sur le pilote local » de T0 n'exporte pas `ATTACHMENT_CI_S3_PUBLIC_URL` : la valeur revient à vide à la recréation suivante (le vérifier : `printenv AWS_S3_PUBLIC_URL` vide dans `attachment` après la bascule locale).
+
+**Bloc local**, après « SC-ATTACH-025 — StorageInteropCompatTest, pilote local » (capturer d'abord les journaux de la phase `s3-301`, **avant** la recréation locale de T0 ; attente P7 après elle) :
+| Étape | Commande |
+|---|---|
+| L1 | `R local local T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest,BoardCommentWriterCompatTest,TrelloTransferWriterCompatTest,IdentityTokenCompatTest` |
+| L2 | `R web-api-local local T1WebPathCompatTest` |
+| L3 | `R bascule1-local local AttachmentRoutingCompatTest` |
+| L4 | `SET attachment:8080` |
+| L5 | `R bascule2-local local 'AttachmentRoutingT1CompatTest,AttachmentRoutingCompatTest#boardAndIdentityUnchanged+markerActiveOnDirectPort,T1WebPathCompatTest'` |
+| L6 | `SET api:80` (trap, comme S6) |
+| L7 | `R bascule3-local local AttachmentRoutingCompatTest` |
+| L8 | `unchanged.sh local-t1` |
+Mêmes minimums qu'en S3.
+
+**Gardes de sources** (AT8 point 2.6, reprises telles quelles) : dérive de l'oracle étendue aux entrées O15 à O19 ; `diff -r services/attachment-service/src/test/resources/t1/ docs/contracts/fixtures/attachment-service/t1/` vide, plus les gabarits de redirection et d'erreur de `src/main/resources` identiques octet pour octet à leur copie de `fixtures/…/t1/`.
+
+**Fin** : `down -v --remove-orphans` du seul projet CI (inchangé).
+
+### AT9.4 Contrôle de fuite (remplace AT8 point 4 ; P3, P6, P9)
+- **Capture par phase** : avant chaque recréation (`s3-302` avant le mode 301, `s3-301` avant la bascule locale) et en fin de job (`local`), `$COMPOSE logs --no-color attachment > "$RUNNER_TEMP/compose-logs/attachment-<phase>.log"` et `$COMPOSE logs --no-color > "$RUNNER_TEMP/compose-logs/compose-<phase>.log"`. Fichiers supprimés si une fuite est trouvée (règle existante : journaux publiés seulement s'ils sont propres et que le job a échoué).
+- **Tous les journaux** (`compose-*.log`) : motifs de T0 inchangés (secrets éphémères, identifiants AWS factices, `eyJ….eyJ…`, `X-Amz-Signature|Credential|Security-Token` autre que `…`).
+- **Journaux d'`attachment`** (`attachment-*.log`), **à tout niveau** : `X-Amz-Signature=` suivi d'autre chose que `…` ; `X-Amz-Credential=` ; `response-content-disposition` ; `[0-9]{4}/[0-9]{2}/[a-f0-9]{32}` ; `Bearer ` ; `eyJ` ; `@exemple\.test` ; `att-compat-` ; les noms semés `png.png`, `pdf-minimal.pdf`, `image.svg`, `donnees.csv`, `renomme.pdf` (liste fixe de `T1MirrorSeed` et `CrossWritersReadCompatTest`, recherche `grep -F`) ; une trace de pile (`^\s+at [a-z]` ou tabulation suivie de `at `).
+- Les journaux d'`api` ne sont pas soumis aux motifs propres à `attachment` (AF-T1-11).
+
+### AT9.5 Garde « tests réellement exécutés » de `verify` (attachment-build ; remplace AT8 point 3, dernière phrase ; P8)
+Après `./mvnw … verify` (même commande), étape bloquante : pour chaque classe ci-dessous, le rapport existe, `tests` ≥ 1, `skipped="0"`. Rapports Failsafe `services/attachment-service/target/failsafe-reports/TEST-com.taskora.attachment.<paquet>.<Classe>.xml` :
+- `adapter.in.web` : `LocalDeliveryIT`, `S3DeliveryIT`, `S3PublicDeliveryIT`, `LocalRangeOracleIT`, `UploadPathSecurityIT`, `UploadPublicAccessIT`, `LocalContentIT`, `S3ContentIT`, `ContentIdOracleIT`, `T1AccessMatrixIT`, `StorageFailureIT`, `LocalStreamingIT`, `S3StreamingIT`, **`IdentityTokenContentIT`** (R3) ;
+- `adapter.out.persistence` : `DownloadNameQueryIT`, **`JdbcUserDirectoryIT`** (R3) ;
+- `adapter.in.cli` : `VerifyCommandIT` ; `security` : `LogHygieneIT`, `LogHygieneWebIT`.
+- Tag `volume` réellement joué : `<testcase name=` contenant `hundredMib`, `twentyConcurrent` et `clientCut` dans **chacun** de `LocalStreamingIT` et `S3StreamingIT`, et `centMio` dans `LocalDeliveryIT`.
+Rapports Surefire `…/surefire-reports/TEST-com.taskora.attachment.<paquet>.<Classe>.xml` : `architecture.ArchitectureT1Test`, `application.service.DeliverUploadServiceTest`, `application.service.AuthenticatedUserResolverTest`, `contract.T1FixturesIdentityTest`, `adapter.in.web.RedirectBodyOracleTest`, `domain.model.SymfonyCacheControlTest`.
+
+### AT9.6 Ce qui fait échouer le job
+1. Un rapport attendu (AT9.3, AT9.5) absent, à 0 test, avec un test ignoré, en échec ou en erreur, ou sous le minimum de cas.
+2. `taskora-upstream set` refusé pour une valeur de la liste, `show` différent de l'attendu après `SET`, ou amont T1 resté à `attachment:8080` en fin de bloc (le `trap` de S6/L6 doit l'avoir remis ; échec **en plus** de l'échec de S5/L5).
+3. `web`, `identity` ou `board` recréé ou redémarré (`Id`, `StartedAt`, `RestartCount`).
+4. `AWS_S3_PUBLIC_URL` d'`api` ou d'`attachment` différent de l'attendu (301 : la valeur ; local : vide).
+5. Fuite (AT9.4), dérive de l'oracle ou écart des pages de référence.
+6. `api` ou `attachment` non `healthy` après recréation (300 s), ou `web` toujours en 502 après 60 s (P7).
+
+### AT9.7 Rapports publiés
+`attachment-compat-reports` (inchangé : `surefire-reports/`), qui contient alors, par pilote : `TEST-com.taskora.attachment.compat.<Classe>-<suffixe>.xml` pour les suffixes `s3-302`, `s3-301`, `local`, `web-api-s3`, `web-api-local`, `bascule1-s3`, `bascule2-s3`, `bascule3-s3`, `bascule1-local`, `bascule2-local`, `bascule3-local`, en plus de ceux de T0 (`routage`, `s3`, `local`). `T1MirrorCompatibilityTest` y figure **trois fois** (`s3-302`, `s3-301`, `local`). Résumé dans `$GITHUB_STEP_SUMMARY` : une ligne par rapport (classe, suffixe, tests, durée).
+
+### AT9.8 Dépendances
+- P1 et P2 sont des modifications de Manuel (`frontend/nginx.conf`, `docker-compose.attachment-ci.yml`) ; elles relancent `board_compat`, `identity_compat`, `frontend` et `attachment_compat` (zones AT1) : tous doivent rester verts.
+- Les classes de R3 et R4 (P10) sont écrites par BackTesteur dans la même branche ; la garde AT9 les exige nommément.
+- Commit de référence des tests de T1 (AT8 point 8) : les nouvelles classes et le commit de titres (m9, m10) sont des **ajouts autorisés par Paul le 14/12/2026** ; leurs SHA seront consignés par BackAli à la recette, avec la règle d'AT8 point 8 pour tout le reste.
+
+### AT9.9 Avenant (BackAli, 14/12/2026, revue boucle 3, mineur m2)
+**Remplace la sonde d'AT9.0 P7** (rien d'autre ne change dans P7 : même délai de 60 s, même échec AT9.6 point 6). La sonde réelle de `docker/compat-runner/attachment-stack.sh` (`wait-web`) est **acceptée telle quelle** :
+`curl -s -o /dev/null -w '%{http_code}' -H 'Host: taskora.exemple.test' http://127.0.0.1:8080/uploads/absent.pdf` doit rendre **404** (pas 502), au plus 60 s, interrogée toutes les 2 s.
+- Motif : `absent.pdf` est une clé **hors motif** (`KeyPattern`), donc 404 HTML de Symfony (et d'attachment-service) **dans les trois modes** (`s3` 302, `s3` 301 avec `AWS_S3_PUBLIC_URL`, `local`), quel que soit l'amont de T1. La clé valide proposée en P7 (`2026/12/0123…cdef/absent.pdf`) est redirigée en S3 sans contrôle d'existence (302 ou 301, AF-T1-5) : elle ne pouvait pas servir de sonde commune.
+- Ce que la sonde prouve : `web` résout de nouveau l'amont recréé (fin des 502 du `resolver valid=10s`). Elle ne prouve pas le mode de diffusion : celui-ci reste vérifié par `printenv AWS_S3_PUBLIC_URL` (AT9.3, bloc S3 mode 301, et AT9.6 point 4).
+
+# Tickets séparés backend (hors de la PR en cours)
+Consignés ici parce qu'ils se vérifient par un **miroir en CI** (jobs `identity-compat` et `board-compat`). Chaque ticket a son propre ordre de travail et sa propre branche ; il n'est **jamais** traité dans la PR qui l'a révélé.
+
+## TK-1. F4 et F3 probables dans identity-service et board-service (BackAli, 14/12/2026)
+Statut : **ouvert, écarts 401 et 405 confirmés le 14/12** (rien n'est corrigé ; voir « Constat joué » ci-dessous). **Ne pas corriger dans la PR #42** (`feat/attachment-t1`). Origine : diagnostic des passes AT9 d'attachment-service (run 49270578908, `e706aa4`), écarts F4 (en-têtes du 401) et F3 (encodage JSON du 405), dont la cause est un code **copié** d'identity et de board (A-ATT-5 : copie, pas de module partagé).
+
+**Constats dans le code** (lecture au 14/12/2026, non joués) :
+1. **401 (F4)** : `LexikAuthenticationEntryPoint.write` d'identity (`services/identity-service/src/main/java/com/taskora/identity/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) appelle `setContentType("application/json")` **puis** `setCharacterEncoding("UTF-8")` : Tomcat émet `Content-Type: application/json;charset=UTF-8`, alors que Lexik (sous-classe de `JsonResponse`) émet `application/json` sans `charset`. Aucun `Cache-Control` n'est posé, alors que Symfony envoie `Cache-Control: no-cache, private`. Celui de board (`services/board-service/src/main/java/com/taskora/board/adapter/in/web/security/LexikAuthenticationEntryPoint.java`) a le même code (mêmes deux appels, aucun `Cache-Control`).
+2. **405 et erreurs JSON (F3, peut-être)** : les `ApiErrorHandler` d'identity et de board sérialisent par Jackson (`Map.of("error", …)`). Jackson n'applique pas les options 15 de `JsonResponse` : non-ASCII en clair (`é` au lieu de l'échappement `\u00e9`), `/` non échappé, guillemet en `\"`. Exemple : le 405 de board, `Méthode non autorisée.`. À comparer aussi aux 404, 400 et 500 JSON des deux services (règle « Corps JSON » d'`attachment-service.yaml`, `info.description`).
+3. **Pourquoi les miroirs existants ne l'ont pas vu** : `MirrorCompatibilityTest` d'identity ne compare que le statut, le corps décodé et `WWW-Authenticate` ; `BoardMirrorCompatibilityTest` ne compare pas `Cache-Control` ni `Content-Type`.
+
+**Enjeu** : identity est **en production depuis le 04/12/2026** (bascule de T1 le 07/12 sur la pile locale), board aussi pour ses tranches basculées. Un client qui lit `Content-Type` à l'égalité stricte, ou un cache intermédiaire sans `Cache-Control`, peut se comporter autrement qu'avec Symfony. Gravité à établir par le miroir, pas avant.
+
+**Constat joué (14/12/2026)** : requêtes `GET` anonymes, pile locale, même requête envoyée aux services (port 8080, via `web`) et à Symfony (port 8081, `api`). Aucune donnée lue ni écrite.
+
+| Requête | Services Java | Symfony |
+|---|---|---|
+| `/api/me` et `/api/boards` sans jeton, `/api/me` jeton invalide : statut, corps, `WWW-Authenticate: Bearer` | identiques | identiques |
+| mêmes requêtes : `Content-Type` | `application/json;charset=UTF-8` | `application/json` |
+| mêmes requêtes et 405 : `Cache-Control` | `no-cache, no-store, max-age=0, must-revalidate` | `no-cache, private` |
+| `GET /api/auth/login` (405) : en-tête `Allow` | `POST` | absent |
+| même 405 : corps | `{"error":"Méthode non autorisée."}` | `{"error":"No route found for \u0022GET http:…\u0022: Method Not Allowed (Allow: POST)"}` |
+
+Le constat 1 est donc à corriger sur un point : `Cache-Control` n'est pas absent, les services envoient la valeur par défaut de Spring Security, **plus stricte** que celle de Symfony (pas de risque de mise en cache). Gravité faible : statuts et corps des 401 identiques ; aucun écart visible dans le front n'est connu (non testé ici).
+
+**Non joués** : jeton expiré, 404 et 400 JSON, 405 de board (demandent un jeton). Ils restent à couvrir par les cas de miroir ci-dessous.
+
+**Vérification demandée (avant toute correction)** :
+1. BackTesteur ajoute (ajout seul, aucun test existant modifié) des cas de miroir pour identity et board : 401 sans jeton, jeton invalide, jeton expiré ; 405 sur une route connue ; un 404 JSON et un 400 JSON avec un message non ASCII. Comparaison : statut, **corps octet pour octet**, `Cache-Control` exact, `Content-Type` avec la règle DV-14 (espaces autour de `;` seulement, casse exacte), `WWW-Authenticate`.
+2. Manuel les joue dans `identity-compat` et `board-compat` (pile jetable de CI, jamais la pile `taskora`).
+3. Selon le résultat, BackAli décide pour chaque écart confirmé : corriger (ordre de travail dédié, branche `fix/<id>-identity-board-401-json`) ou consigner une divergence décidée, avec l'accord de Paul ; tout changement visible en production passe par l'utilisateur.
+
 ---
 
 # Demande CI/CD backend — notification-service (phase 5)

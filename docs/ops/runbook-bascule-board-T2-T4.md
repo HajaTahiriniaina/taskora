@@ -5,7 +5,7 @@ Auteur : Manuel (DevOps), 10/12/2026. Statut : **runbook rédigé, rien n'est la
 - Cible : pile Docker locale `taskora` du Mac de l'utilisateur, checkout `/Users/macos/Sites/TrelloScoplan`, détaché sur **`8ec276d`** (PR #30, T4). Ce commit ne contient **pas** T5 (PR #36) : ce runbook ne déploie pas T5.
 - Suite de [plan-deploiement-2026-12-N2-api-T2.md](plan-deploiement-2026-12-N2-api-T2.md) (même format, mêmes conventions, mêmes interdits).
 - Références : [board-migration.md](../architecture/board-migration.md) §3, §5.2, §6, §7, §8, §9 ; [workorder T2](../specs/phase-3-board-workorder-t2.md) §1, §1.3 point 12, §9 ; [workorder T3](../specs/phase-3-board-workorder-t3.md) §1 ; [workorder T4](../specs/phase-3-board-workorder-t4.md) §1 et §10 ; [decisions.md](../specs/decisions.md) ; `docker-compose.yml` et `docker/mariadb/initdb.d/10-taskora-init.sh` **lus à `8ec276d`**.
-- **État au 11/12/2026, après la [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)** : RB0–RB9 de T2 réussi en un seul passage sous D-U9-a-2 (**P8 franchie**, 0 × 5xx, aucun défaut de board) ; T3 réussie (**P4-T3 franchie**) ; T4 : RB0–RB9 tenus, mais le rejeu de l'init (variante A) fait servir 3 × 500 par board (T1, T2) : **P4-T4 non déclarée franchie**, variante B recommandée (N-SQL). Avant le go de T2 restent : PC et ses contrôles (D-SURV-PC), P7, Q7, go de l'utilisateur.
+- **État au 11/12/2026, après la [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md)** : RB0–RB9 de T2 réussi en un seul passage sous D-U9-a-2 (**P8 franchie**, 0 × 5xx, aucun défaut de board) ; T3 réussie (**P4-T3 franchie**) ; T4 : RB0–RB9 tenus, mais le rejeu de l'init (variante A) fait servir 3 × 500 par board (T1, T2) : **P4-T4 non déclarée franchie**, variante B recommandée (N-SQL). **14/12/2026 : G-T4-SQL tranchée (variante B), exercée sur pile neuve ([répétition G-T4-SQL du 14/12](../reviews/2026-12-14-board-t4-grant-variante-b.md)) : 0 × 5xx pendant le `GRANT`, seul droit ajouté `INSERT`, RB0–RB9 de T4 rejoués en un passage : P4-T4 franchie (Paul).** Avant le go de T2 restent : PC et ses contrôles (D-SURV-PC), P7, Q7, go de l'utilisateur.
 - *Historique* : **Aucun go de T2 n'était possible avec ce document au 11/12 matin.** La répétition de T2, rejouée le 11/12 avec une charge réaliste ([répétition du 11/12](../reviews/2026-12-11-board-t2-rehearsal-rb2-replay.md)), ne montre **aucun défaut de board-service** (6 commutations sous charge, 0 × 5xx servi par board, positions contiguës sur toutes les listes servies par board). Mais **aucun passage RB0–RB9 complet** n'a été obtenu : Symfony seul produit encore des 500 (1020) et un doublon de position à 8 op/s (RUN5 : RB7 non probant ; RUN6 : V1 = 1 en RB4, créé par Symfony après le retour). **P8 non franchie.** **Décision de l'utilisateur du 11/12/2026 (D-U9-a-2 = option 1, [decisions.md](../specs/decisions.md))** : RB2, RB4 et RB7 sont jugés sur ce que sert board-service seul (workorder T2 §9, « Critère D-U9-a-2 ») ; les 500 et doublons de position servis par Symfony sont consignés à part (R-SYM), sans arrêt. Répétition RB0–RB9 de T2 à rejouer en un seul passage, puis T3 et T4.
 - **Décision de l'utilisateur du 10/12/2026 (D-T2T4-SURV, [decisions.md](../specs/decisions.md))** : pour T2, T3 et T4, `verify=check` à **T+1 h et T+4 h** après chaque bascule (au lieu de T+1 h, T+24 h, T+48 h) ; **plus d'annonce T-24 h** (aucun utilisateur) ; la tranche suivante peut partir dès que ces deux contrôles sont conformes. Le go explicite au moment de lancer chaque bascule reste dû. **Phase commune (D-SURV-PC, 11/12/2026)** : alignée sur T+1 h et T+4 h (recommandation de Paul, passée sans objection de l'utilisateur, non confirmée expressément ; redevient T+24 h sur sa demande).
 - Mesures reportées par Paul le 10/12/2026 depuis la [répétition du 10/12](../reviews/2026-12-10-board-t2-t4-rollback-rehearsal.md) (index au §11). Les marqueurs `À CONFIRMER (répétition)` restants portent sur des points **non exercés** par cette répétition (arrêtée en RB2 de T2) : ils doivent être levés par la prochaine répétition, avant le go de T2.
@@ -447,8 +447,8 @@ Routes (`BOARD_T4_UPSTREAM`) : `^/api/cards/[^/]+/comments$` (POST) et `^/api/co
 | Porte | Condition | État connu |
 |---|---|---|
 | P3-T4 | **T2 basculée et 48 h stables** ; image `api` avec `/internal/storage/inspect` déployée **avant** toute bascule de T4 | Image `api` : déployée le 09/12 (**P3-T4 pour cette moitié : franchie**, à recontrôler au §6.2). T2 stable : à franchir (**D-T2T4-SURV : T+1 h et T+4 h conformes**). T3 : par ordre de ce runbook, contrôles T+1 h et T+4 h de T3 conformes aussi |
-| P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **Non déclarée franchie** (Paul, 11/12) : RB0–RB9 tenus, mais rejeu variante A non conforme ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1, §6) ; variante B à décider (G-T4-SQL) et à exercer |
-| P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **`BOARD_GRANT_COMMENT_FILES=on` appliqué (init SQL rejoué) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
+| P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **Franchie** (Paul, 14/12/2026) : variante B exercée et RB0–RB9 de T4 rejoués en un passage, 0 × 5xx ([répétition G-T4-SQL du 14/12](../reviews/2026-12-14-board-t4-grant-variante-b.md)). *Historique* : non déclarée franchie le 11/12 (variante A non conforme, [répétition U9a2](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1, §6) |
+| P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **droit `INSERT` sur `taskora.attachment` accordé par la variante B (G-T4-SQL, décision du 14/12/2026) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
 Gardes de procédure : `show` doit montrer T1 et T2 sur `board:8080` (T3 aussi, par l'ordre retenu) ; seuil figé ; stabilité (§2.2).
 
 ### 6.2 Prérequis à contrôler **avant** la commutation
@@ -481,11 +481,12 @@ docker compose --profile identity --profile board run --rm --no-deps -T -e BOARD
 Résultat en répétition : 0,44 s, code 0, dernière ligne conforme, `database` inchangé (`Id`, `StartedAt`, `RestartCount`) ; droits de `'board'@'%'` de 54 à 55 lignes dans `TABLE_PRIVILEGES`, seule différence `taskora.attachment` (`SELECT` → `INSERT,SELECT`) ; `COLUMN_PRIVILEGES` (5), `SCHEMA_PRIVILEGES` (8), `USER_PRIVILEGES` (1) inchangés. **Non mesuré** : la fenêtre sans droits pendant le rejeu (aucune sonde dédiée sur identity ni T1 à ce moment) ; à mesurer à la prochaine répétition, sondes `/api/me` et T1 actives.
 Sortie attendue (dernière ligne, **à lire**) : `taskora-init: OK (schéma board, compte board, droits sur taskora selon board-migration.md §3, fichiers de commentaire : on)`. Tout autre libellé (« OK partiel », « BOARD_DB_PASSWORD absent », « fichiers de commentaire : off ») = **échec** : ne pas basculer.
 
-**Variante B (sans fenêtre, non exercée)** : un `GRANT` unique, additif, qui aboutit au même état que le script avec `on` :
+**Variante B — RETENUE (décision de l'utilisateur du 14/12/2026, G-T4-SQL, [decisions.md](../specs/decisions.md))** : un `GRANT` unique, additif, sans `REVOKE`, qui aboutit au même état que le script avec `on` :
 ```
-dbq 'GRANT INSERT ON taskora.attachment TO "board"@"%"; FLUSH PRIVILEGES'
+dbq "GRANT INSERT ON taskora.attachment TO 'board'@'%'; FLUSH PRIVILEGES"
 ```
-Ce n'est **pas** « le rejeu de l'init SQL » de P5-T4 : écart de procédure à faire accepter par l'utilisateur (G-T4-SQL). Recommandation : la répétition a mesuré des 5xx sur T1 et T2 pendant le rejeu ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1) : **retenir la variante B**, sur décision de l'utilisateur (G-T4-SQL), après l'avoir exercée une fois sur une pile de répétition, sondes T1, T2 et `/api/me` actives.
+Forme **exercée** le 14/12 (guillemets simples autour du compte ; la forme `"board"@"%"` écrite auparavant n'a pas été exercée, ne pas l'utiliser). Mesure ([répétition G-T4-SQL du 14/12](../reviews/2026-12-14-board-t4-grant-variante-b.md)) : 0,24 s, code 0 ; droits de `board` et `identity` de 80 à 81 lignes, seule différence `+ taskora.attachment INSERT (board)` ; sondes 10/s T1, T2, `/api/me`, santé : 307 chacune, **0 × 5xx, 0 sans réponse** ; sondes denses T1 3 744 et `/api/me` 3 719, 0 × 5xx ; 0 `ERROR` sur board et identity ; aucun conteneur recréé ; `verify` code 0.
+Elle remplace « le rejeu de l'init SQL » de P5-T4. La variante A (ci-dessus) n'est plus utilisée pour T4 ; elle reste décrite parce que tout rejeu ultérieur de `db-init` (D1) passe par elle. Raison : la répétition du 11/12 a mesuré des 5xx sur T1 et T2 pendant le rejeu ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1). Exercice exigé fait le 14/12 : conforme.
 
 **Étapes** (le rejeu **n'est pas fait le jour de T0** : veille ou matinée, avec son propre go et ses propres sondes)
 1. **[GO G-T4-5]** Pré-contrôle (§2.2) ; relevé des droits **avant** (noms de droits seulement) :
@@ -493,15 +494,16 @@ Ce n'est **pas** « le rejeu de l'init SQL » de P5-T4 : écart de procédure à
 for g in board identity; do dbq "select concat(TABLE_SCHEMA,\".\",TABLE_NAME,\" \",PRIVILEGE_TYPE) from information_schema.TABLE_PRIVILEGES where REPLACE(GRANTEE,CHAR(39),\"\")=\"$g@%\" order by 1" ; done > "$D/t4-droits-avant.txt"
 for g in board identity; do dbq "select concat(TABLE_SCHEMA,\".\",TABLE_NAME,\".\",COLUMN_NAME,\" \",PRIVILEGE_TYPE) from information_schema.COLUMN_PRIVILEGES where REPLACE(GRANTEE,CHAR(39),\"\")=\"$g@%\" order by 1" ; done >> "$D/t4-droits-avant.txt"
 for g in board identity; do dbq "select concat(TABLE_SCHEMA,\" \",PRIVILEGE_TYPE) from information_schema.SCHEMA_PRIVILEGES where REPLACE(GRANTEE,CHAR(39),\"\")=\"$g@%\" order by 1" ; done >> "$D/t4-droits-avant.txt"
+for g in board identity; do dbq "select concat(\"USER \",PRIVILEGE_TYPE) from information_schema.USER_PRIVILEGES where REPLACE(GRANTEE,CHAR(39),\"\")=\"$g@%\" order by 1" ; done >> "$D/t4-droits-avant.txt"
 wc -l "$D/t4-droits-avant.txt"
 ```
 Attendu avant : `taskora.attachment SELECT` pour `board`, **pas** de `INSERT`.
 2. Dump à jour **[GO G-T4-4]** (`$D/taskora-avant-t4-droit.sql`) si celui de la veille a plus de quelques heures.
 3. Sondes : `sonde_start t4droit /api/boards /api/me /api/health /api/boards/0/cards`.
-4. Rejeu **[GO G-T4-5]** (variante retenue). Noter l'heure UTC.
+4. `GRANT` variante B **[GO G-T4-5]** (G-T4-SQL, 14/12/2026). Noter l'heure UTC.
 5. Contrôle `information_schema.TABLE_PRIVILEGES` : refaire le relevé vers `$D/t4-droits-apres.txt`, puis `diff "$D/t4-droits-avant.txt" "$D/t4-droits-apres.txt"` : **seule différence attendue** : `+ taskora.attachment INSERT` pour `board`. Toute autre ligne : **stop** (« aucun autre droit nouveau »). Contrôle direct : `dbq 'select PRIVILEGE_TYPE from information_schema.TABLE_PRIVILEGES where REPLACE(GRANTEE,CHAR(39),"")="board@%" and TABLE_SCHEMA="taskora" and TABLE_NAME="attachment" order by 1'` = `INSERT` et `SELECT`.
 6. `sonde_stop ; sonde_bilan t4droit` : 0 × 5xx ; `identity` : `/api/me` sans 5xx ; `docker compose logs --no-color --since <heure> board identity | grep -c ' ERROR '` = 0 (une erreur 1142 ou 1044 sur `board` ou `identity` indiquerait la fenêtre).
-7. `ids | diff` : aucun conteneur recréé (`db-init` est un conteneur jetable, supprimé par `--rm`) ; `docker ps -a --filter name=db-init` : aucun reste.
+7. `ids | diff` : aucun conteneur recréé ; `docker ps -a --filter name=db-init` **identique avant et après** (en production, un `taskora-db-init-1` `Exited (0)` ancien existe déjà : on compare, on n'attend pas zéro ; la variante B ne lance pas `db-init`).
 8. `verify=check` (baseline de T3 ou de T2) : code 0.
 **Retour arrière (D-T4-4 = a)** : le droit est **conservé** (sans effet tant que T4 est sur Symfony ; au retour arrière de T4, Symfony écrit avec son propre compte). Le retirer serait une décision de l'utilisateur (D-T4-4 = b) : `REVOKE INSERT ON taskora.attachment FROM board@%`, jamais pendant un retour arrière.
 **Piège à faire connaître** : tout rejeu **ultérieur** de `db-init` sans `-e BOARD_GRANT_COMMENT_FILES=on` (par exemple pour D1, ou un `up` de `board` sans `--no-deps`, qui relance `db-init`) fait `REVOKE ALL` puis re-`GRANT` **sans** `INSERT` : le droit disparaît, et chaque commentaire avec un fichier nouveau répond 503 (SC-COMMENT-022). D'où la décision G-T4-ENV : aligner `.env` sur `BOARD_GRANT_COMMENT_FILES=on` après T4 (recommandé : `.env` = état réel), au prix d'un `database` qui devient « périmé » par rapport au fichier compose (aucun effet tant qu'il n'est pas recréé, ce qui reste interdit hors D1).
@@ -575,9 +577,9 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | **T4** | | |
 | G-T4-1 | — | **Sans objet** (D-T2T4-SURV : pas d'annonce) |
 | G-T4-2 | Avant le rejeu | **Confirmation de D-T4-1 à D-T4-6 et D-F-T4-1** (Q11) |
-| G-T4-SQL | Avant le rejeu | Variante A (rejeu `db-init`) ou B (`GRANT` unique) |
+| G-T4-SQL | Avant le rejeu | **Tranché le 14/12/2026 : variante B** (`GRANT` unique, sans `REVOKE`) |
 | G-T4-4 | Avant le dump T4 | Dump(s) T4 |
-| G-T4-5 | Veille ou matin | **Rejeu du droit** `INSERT` sur `attachment` (`BOARD_GRANT_COMMENT_FILES=on`) |
+| G-T4-5 | Veille ou matin | **`GRANT` du droit** `INSERT` sur `attachment` (variante B) |
 | G-T4-ENV | Après le rejeu | `BOARD_GRANT_COMMENT_FILES=on` dans `.env` (recommandé) ou `off` conservé avec `-e` à chaque rejeu |
 | G-T4-6 | T0 | **Go T4** : `set BOARD_T4_UPSTREAM=board:8080` |
 
@@ -591,7 +593,7 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | Q7 (D5) | La pile locale reste-t-elle la cible de T2 à T4, vu 2 redémarrages en 3 jours (08/12, 10/12) sans cause ? | Chercher la cause **avant T2** ; à défaut, désigner un autre environnement, ou adopter le critère « 24 h sans redémarrage avant chaque go » (§2.2) |
 | Q11 | **D-T4-1 à D-T4-6 et D-F-T4-1** (valeurs par défaut a) à confirmer **avant T4** | Confirmer les défauts a (réversibles) |
 | N-ENV | **Alignement de `.env`** après chaque commutation (T2, T3, T4), et `BOARD_GRANT_COMMENT_FILES` | Aligner (l'utilisateur, ou Manuel avec accord, sans afficher) ; sans cela, un volume `web_upstreams` perdu repartirait sur Symfony |
-| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | **B** : la variante A a fait servir 3 × 500 par board (T1, T2) en répétition le 11/12 ; B à exercer une fois avant le go de T4 |
+| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | **Tranchée le 14/12/2026 : B** (G-T4-SQL, [decisions.md](../specs/decisions.md)) ; à exercer une fois avant de déclarer P4-T4 |
 | N-SEUIL | **Seuil de coupure** à figer (Paul) | Cible 0 × 5xx et ≤ 5 sondes sans réponse par route ; mesure sur 5 commutations à consigner |
 | N-D-T3 | **D-T3-1 à D-T3-5** (workorder T3 §10) : `decisions.md` ne les consigne ni comme tranchées ni comme ouvertes | À faire confirmer **avant T3** (défauts : b, b, a, b, a) |
 | N-PC | PC **séparée** de T2 (au moins jusqu'au contrôle de T+4 h de la PC, D-SURV-PC) | Oui (§3) |
@@ -640,3 +642,9 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 - **Portes** : P8 et P4-T3 franchies ; P4-T4 non déclarée franchie (variante A non conforme, G-T4-SQL et exercice de la variante B dus).
 - **Restent ouverts** : preuve d'amont de T2 côté Symfony (`GET /api/cards/abc`) ; métrique d'interblocages (illisible à `8ec276d`, repli par le journal) ; contenu de l'image (PC.4) ; compatibilité du format de baseline (PC.5 (e) 3) ; D-T3-1 à D-T3-5 à consigner.
 - Le §11 ci-dessus est l'état du 10/12, conservé pour l'historique.
+
+## 13. État des marqueurs (Paul, 14/12/2026, après la [répétition G-T4-SQL du 14/12](../reviews/2026-12-14-board-t4-grant-variante-b.md))
+- **G-T4-SQL tranchée** par l'utilisateur : variante B (`GRANT` seul, sans `REVOKE`) ; consignée dans [decisions.md](../specs/decisions.md).
+- **Exercée** sur pile neuve `-p taskora-rehearsal` (images de `8ec276d`) : 0 × 5xx aux sondes T1, T2, `/api/me` pendant le `GRANT`, seul droit ajouté `INSERT` ; RB0–RB9 de T4 rejoués en un passage, sans relance ni arrêt.
+- **Portes** : **P4-T4 franchie**. P8 et P4-T3 l'étaient déjà. Le go de T4 reste soumis à P3-T4 (T2 et T3 basculées, contrôles de T+1 h et T+4 h conformes), Q11, G-T4-4, G-T4-5, G-T4-ENV, G-T4-6.
+- **Corrigés au §6.3** : relevé des droits complété par `USER_PRIVILEGES` ; étape 7 (comparer les restes `db-init`, ne pas attendre zéro) ; forme exercée du `GRANT` (`'board'@'%'`).

@@ -182,6 +182,16 @@ Décision de l'utilisateur du 11/12/2026 (D-U9-a-2), à la suite de la [répéti
 
 Reste ouverte (Paul) : **Q-SURV-PC** — la phase commune (recréation de `board` sous T1) garde sa porte « T+24 h vert avant T2 » ; recommandation de Paul : l'aligner sur T+1 h et T+4 h, à confirmer par l'utilisateur.
 
+## 2026-12-14 : droit `INSERT` de board sur `taskora.attachment` pour T4 (G-T4-SQL)
+
+Décision de l'utilisateur du 14/12/2026, à la suite de la [répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1 et §7 (le rejeu de `db-init`, variante A, a fait servir 3 × 500 par board sur T1 et T2 pendant sa fenêtre sans droits). Appliquée dans le [runbook](../ops/runbook-bascule-board-T2-T4.md) §6.3 et le [workorder T4](phase-3-board-workorder-t4.md) §8.
+
+| Décision | Retenu |
+|---|---|
+| G-T4-SQL (ex-N-SQL) | **Variante B.** Le droit est accordé par une seule instruction additive, `GRANT INSERT ON taskora.attachment TO 'board'@'%'` suivie de `FLUSH PRIVILEGES`, exécutée avec le compte root dans le conteneur `database`. **Aucun `REVOKE`**, aucun rejeu de `db-init` pour T4 |
+| Conséquences | P5-T4 se lit « droit `INSERT` accordé par la variante B, puis `set BOARD_T4_UPSTREAM=board:8080` » ; G-T4-5 autorise ce `GRANT`. Critères inchangés : seule différence de droits `+ taskora.attachment INSERT` pour `board` (aucune autre ligne dans `TABLE_`, `COLUMN_`, `SCHEMA_`, `USER_PRIVILEGES` de `board` et `identity`), 0 × 5xx aux sondes T1, T2 et `/api/me` pendant le `GRANT`. Le piège du rejeu ultérieur de `db-init` sans `-e BOARD_GRANT_COMMENT_FILES=on` reste (il retirerait le droit) : G-T4-ENV inchangé. D-T4-4 inchangée (droit conservé au retour arrière) |
+| Exercice exigé avant P4-T4 | Une fois, sur une pile neuve `-p taskora-rehearsal`, sondes T1, T2 et `/api/me` actives pendant le `GRANT`, puis RB0–RB9 de T4 rejoués avec la variante B à la place du rejeu (workorder T4 §8, RB2 et RB7 : « droit appliqué, puis `set` ») |
+
 ## 2026-12-11 : notification-service (phase 5), décisions (D-NOTIF-1 à 7 tranchées le 14/12 ; 8 à 10 ouvertes)
 
 Cadrage : [phase-5-notification-cadrage.md](phase-5-notification-cadrage.md) (faits NF1–NF26, écarts EN1–EN8) ; ordre de travail : [phase-5-notification-workorder-t0.md](phase-5-notification-workorder-t0.md). Recommandation de Paul indiquée pour chacune. Avis de BackAli et de Manuel à recueillir à l'étape 0 de T0 ; ils peuvent amender les options avant décision.
