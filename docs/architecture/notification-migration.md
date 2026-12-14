@@ -90,7 +90,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON notifi
 -- Notifications (D-NOTIF-1 = a) : création, lecture, suppression ; mise à jour de is_read seulement
 GRANT SELECT, INSERT, DELETE ON taskora.notification TO 'notification'@'%';
 GRANT UPDATE (is_read) ON taskora.notification TO 'notification'@'%';
--- Appareils : création (INSERT … ON DUPLICATE KEY UPDATE, EN7), lecture, suppression ; rattachement, clés, libellé, succès
+-- Appareils : création (INSERT simple, jamais ON DUPLICATE KEY UPDATE : voir ci-dessous), lecture, suppression ; rattachement, clés, libellé, succès
 GRANT SELECT, INSERT, DELETE ON taskora.push_subscription TO 'notification'@'%';
 GRANT UPDATE (user_id, p256dh, auth, device, last_success_at) ON taskora.push_subscription TO 'notification'@'%';
 -- Idempotence partagée avec Symfony (D-NOTIF-3 = a)
@@ -118,7 +118,9 @@ FLUSH PRIVILEGES;
 - **Effets à prouver** (sans droit sur les tables parentes) :
   - `INSERT INTO taskora.notification (recipient_id, actor_id, type, message, is_read, created_at, board_id, card_id)` réussit (clés étrangères vérifiées sans droit sur `user`, `board`, `card`) ;
   - `UPDATE taskora.notification SET is_read = 1 WHERE recipient_id = ?` réussit ;
-  - `INSERT INTO taskora.push_subscription (…) VALUES (…) ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), p256dh = VALUES(p256dh), auth = VALUES(auth), device = VALUES(device)` réussit, dans les deux cas (insertion et mise à jour) ; `UPDATE … SET last_success_at = ? WHERE id = ?` réussit ;
+  - appareil (EN7, N-ADR-2) : `INSERT INTO taskora.push_subscription (…) VALUES (…)` réussit ; un second `INSERT` du même `endpoint_hash` échoue en 1062 **sans annuler la transaction** ; dans la même transaction, `UPDATE taskora.push_subscription SET user_id = ?, p256dh = ?, auth = ?, device = ? WHERE endpoint_hash = ?` touche 1 ligne ; après validation, une seule ligne, `kind`, `endpoint`, `created_at` et `id` inchangés ; `UPDATE … SET last_success_at = ? WHERE id = ?` réussit ;
+  - **constat épinglé** : `INSERT … ON DUPLICATE KEY UPDATE` sur `taskora.push_subscription` est refusé en 1143 (MariaDB 11.8.9 exige `UPDATE` sur les colonnes insérées, ici `kind`, même sans collision). Le code ne l'emploie donc jamais (N-ADR-2).
+- **Arbitrage du 14/12/2026 (upsert, EN7)** : mesure de BackTesteur ci-dessus. Deux options : (a) `UPDATE` au niveau de la table, qui rendrait l'ODKU possible mais donnerait `kind`, `endpoint`, `endpoint_hash` et `created_at` en écriture ; (b) écriture en deux temps avec les droits par colonne inchangés. **Retenu : (b)**, droits **inchangés** (aucune modification de l'init de Manuel ni de l'ensemble exact attendu). Raison : moindre privilège (l'empreinte et l'endpoint d'un abonnement ne doivent jamais être réécrits, ce qui garantit que `endpoint_hash = sha256(endpoint)` reste vrai sans contrôle applicatif) ; le coût est une requête de plus au pire cas et un rejeu borné, déjà prévu pour 1213/1020 (B-ADR-4 point 4). Séquence exacte et preuve de concurrence : N-ADR-2 point 2 (abonnement).
   - `INSERT INTO taskora.internal_event_receipt (event_id, type, received_at)` réussit, un second avec le même `event_id` échoue en 1062 ;
   - **cascades**, faites par un autre compte (root ou `board`) : suppression d'un `board` ou d'une `card` → notifications liées supprimées ; suppression d'un `user` → ses notifications et ses abonnements supprimés, `actor_id` des autres mis à NULL.
 - Mot de passe : `NOTIFICATION_DB_PASSWORD` (jamais affiché) ; valeur factice dans `.env.example`.
@@ -171,7 +173,7 @@ Les tests miroir et les tests d'oracle portent une constante par famille (`INTEN
 | EN4 | id non numérique → 404 `The value for the "id" route parameter is invalid.` (C-NF13) | 404 `Ressource introuvable.` pour tout id non entier positif | D-NOTIF-7 = a | T1 |
 | EN5 | valeur non chaîne de `endpoint`, `keys.*` convertie par `(string)` (C-NF24) | message 400 existant du champ | D-NOTIF-7 = a | T2 |
 | EN6 | `\n` final accepté dans `p256dh`, `auth` (et dans le chemin de l'endpoint) | ancrage strict `\z` ; endpoint avec caractère de contrôle refusé (N-DV-2) | D-NOTIF-7 = a | T0 (règles), T2 |
-| EN7 | abonnement concurrent → 500 | `INSERT … ON DUPLICATE KEY UPDATE` : 201 pour les deux, une ligne | D-NOTIF-7 = a | T2 |
+| EN7 | abonnement concurrent → 500 | `UPDATE` par empreinte, sinon `INSERT`, 1062 → `UPDATE` (N-ADR-2, sans `ON DUPLICATE KEY UPDATE`, §3) : 201 pour tous, une ligne, même id | D-NOTIF-7 = a | T2 |
 | EN8 | journal avec l'URL complète de l'endpoint | code HTTP, hôte, id de l'abonnement | R-N9 | T0 (adaptateur) |
 | U13 | corps JSON tableau accepté comme objet vide | 400 `JSON invalide.` | D-NOTIF-7 = a | T1, T2 |
 | EN9 (proposé) | `eventId` suivi de `\n` → 500 | 400 `Le champ "eventId" est invalide.` | famille EN6, **à confirmer par Paul** | T0 (règles), T3 |
