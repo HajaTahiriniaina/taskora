@@ -515,6 +515,298 @@
   {
    "id": "len-3b-2002",
    "in": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u20ac"
+  },
+  {
+   "id": "pu-rel-slash",
+   "in": "/x"
+  },
+  {
+   "id": "pu-rel-dslash-only",
+   "in": "//"
+  },
+  {
+   "id": "pu-rel-dslash-userinfo",
+   "in": "//u@evil.test"
+  },
+  {
+   "id": "pu-rel-hash-question",
+   "in": "a/b#f?q"
+  },
+  {
+   "id": "pu-rel-question-hash",
+   "in": "a/b?q#f"
+  },
+  {
+   "id": "pu-colon-only",
+   "in": ":"
+  },
+  {
+   "id": "pu-colon-port",
+   "in": ":80"
+  },
+  {
+   "id": "pu-colon-port-path",
+   "in": ":80/x"
+  },
+  {
+   "id": "pu-colon-alpha",
+   "in": ":abc"
+  },
+  {
+   "id": "pu-colon-port-junk",
+   "in": ":80a"
+  },
+  {
+   "id": "pu-colon-port-five",
+   "in": ":65535"
+  },
+  {
+   "id": "pu-colon-port-over",
+   "in": ":99999"
+  },
+  {
+   "id": "pu-colon-port-six",
+   "in": ":123456"
+  },
+  {
+   "id": "pu-colon-port-seven",
+   "in": ":1234567/x"
+  },
+  {
+   "id": "pu-colon-slash",
+   "in": ":/x"
+  },
+  {
+   "id": "pu-badscheme-port",
+   "in": "a_b:80"
+  },
+  {
+   "id": "pu-badscheme-port-path",
+   "in": "a_b:80/x"
+  },
+  {
+   "id": "pu-badscheme-empty-port",
+   "in": "a_b:"
+  },
+  {
+   "id": "pu-badscheme-alpha",
+   "in": "a_b:x"
+  },
+  {
+   "id": "pu-badscheme-junk",
+   "in": "a_b:80x"
+  },
+  {
+   "id": "pu-badscheme-after-question",
+   "in": "a/b?c:d"
+  },
+  {
+   "id": "pu-badscheme-after-hash",
+   "in": "a/b#c:d"
+  },
+  {
+   "id": "pu-badscheme-dslash-question",
+   "in": "//evil.test?a=b:c"
+  },
+  {
+   "id": "pu-badscheme-brace",
+   "in": "a{b:x"
+  },
+  {
+   "id": "pu-badscheme-bracket",
+   "in": "a[b:x"
+  },
+  {
+   "id": "pu-badscheme-at",
+   "in": "a@b:x"
+  },
+  {
+   "id": "pu-badscheme-backtick",
+   "in": "a`b:x"
+  },
+  {
+   "id": "pu-badscheme-space",
+   "in": "a b:x"
+  },
+  {
+   "id": "pu-badscheme-accent",
+   "in": "é:x"
+  },
+  {
+   "id": "pu-dslash-port",
+   "in": "//evil.test:80"
+  },
+  {
+   "id": "pu-dslash-port-path",
+   "in": "//evil.test:80/x"
+  },
+  {
+   "id": "pu-dslash-port-zero",
+   "in": "//evil.test:0/x"
+  },
+  {
+   "id": "pu-dslash-port-over",
+   "in": "//evil.test:65536"
+  },
+  {
+   "id": "pu-dslash-port-alpha",
+   "in": "//evil.test:x/y"
+  },
+  {
+   "id": "pu-dslash-port-empty",
+   "in": "//evil.test:"
+  },
+  {
+   "id": "pu-dslash-port-six",
+   "in": "//evil.test:123456/x"
+  },
+  {
+   "id": "pu-scheme-bare",
+   "in": "a:"
+  },
+  {
+   "id": "pu-scheme-plus-dot-dash",
+   "in": "Az09+.-://evil.test/x"
+  },
+  {
+   "id": "pu-scheme-one-slash",
+   "in": "a:/x"
+  },
+  {
+   "id": "pu-scheme-digits",
+   "in": "a:123"
+  },
+  {
+   "id": "pu-scheme-digits-path",
+   "in": "a:12/x"
+  },
+  {
+   "id": "pu-scheme-digits-junk",
+   "in": "a:12x"
+  },
+  {
+   "id": "pu-scheme-digits-seven",
+   "in": "a:1234567"
+  },
+  {
+   "id": "pu-scheme-opaque",
+   "in": "mailto:u@evil.test?s=1#f"
+  },
+  {
+   "id": "pu-file-root",
+   "in": "file:///etc/passwd"
+  },
+  {
+   "id": "pu-file-drive",
+   "in": "file:///c:/dir"
+  },
+  {
+   "id": "pu-file-upper",
+   "in": "FILE:///x"
+  },
+  {
+   "id": "pu-file-host",
+   "in": "file://evil.test/x"
+  },
+  {
+   "id": "pu-file-three-only",
+   "in": "file:///"
+  },
+  {
+   "id": "pu-ip6-port",
+   "in": "https://[::1]:8443/x"
+  },
+  {
+   "id": "pu-ip6-nopath",
+   "in": "https://[::1]"
+  },
+  {
+   "id": "pu-ip6-unclosed",
+   "in": "https://[::1/x"
+  },
+  {
+   "id": "pu-ip6-junk",
+   "in": "https://[::1]x/y"
+  },
+  {
+   "id": "pu-host-only-port",
+   "in": "https://:80"
+  },
+  {
+   "id": "pu-host-empty-query",
+   "in": "https://?q"
+  },
+  {
+   "id": "pu-user-then-port",
+   "in": "https://u@evil.test:81/x"
+  },
+  {
+   "id": "pu-user-empty-host",
+   "in": "https://u@/x"
+  },
+  {
+   "id": "pu-port-six",
+   "in": "https://evil.test:123456/x"
+  },
+  {
+   "id": "pu-port-space",
+   "in": "https://evil.test: 80/x"
+  },
+  {
+   "id": "pu-port-tab",
+   "in": "https://evil.test:\t80/x"
+  },
+  {
+   "id": "pu-port-cr",
+   "in": "https://evil.test:\r80/x"
+  },
+  {
+   "id": "pu-port-soh",
+   "in": "https://evil.test:\u000180/x"
+  },
+  {
+   "id": "pu-port-bang",
+   "in": "https://evil.test:!80/x"
+  },
+  {
+   "id": "pu-port-blanks",
+   "in": "https://evil.test:  /x"
+  },
+  {
+   "id": "pu-port-plus",
+   "in": "https://evil.test:+80/x"
+  },
+  {
+   "id": "pu-port-plus-only",
+   "in": "https://evil.test:+/x"
+  },
+  {
+   "id": "pu-port-minus",
+   "in": "https://evil.test:-1/x"
+  },
+  {
+   "id": "pu-port-minus-zero",
+   "in": "https://evil.test:-0/x"
+  },
+  {
+   "id": "pu-port-minus-only",
+   "in": "https://evil.test:-/x"
+  },
+  {
+   "id": "pu-port-trailing-junk",
+   "in": "https://evil.test:8a/x"
+  },
+  {
+   "id": "pu-port-over",
+   "in": "https://evil.test:99999/x"
+  },
+  {
+   "id": "pu-ctl-query-fragment",
+   "in": "https://evil.test/p?q\u0001=\u007f#f\u001f"
+  },
+  {
+   "id": "pu-ctl-userinfo",
+   "in": "https://u\u0002:p\u0003@evil.test/x"
   }
  ],
  "K": [

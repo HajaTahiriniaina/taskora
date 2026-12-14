@@ -26,8 +26,8 @@ public abstract class NotificationContextTestBase {
     Map<String, Supplier<Object>> values = new LinkedHashMap<>();
     values.put("management.server.port", () -> "0");
     values.put("LEGACY_ZONE", () -> "Europe/Paris");
-    values.put("VAPID_PUBLIC_KEY", () -> Sentinels.VAPID.publicKey());
-    values.put("VAPID_PRIVATE_KEY", () -> Sentinels.VAPID.privateKey());
+    values.put("VAPID_PUBLIC_KEY", Sentinels.VAPID::publicKey);
+    values.put("VAPID_PRIVATE_KEY", Sentinels.VAPID::privateKey);
     values.put("VAPID_SUBJECT", () -> Sentinels.SUBJECT);
     values.put("INTERNAL_SECRET_BOARD_TO_NOTIFICATION", () -> Sentinels.INTERNAL_SECRET);
     values.put("NOTIFICATION_ROUTING_MARKER", () -> "off");

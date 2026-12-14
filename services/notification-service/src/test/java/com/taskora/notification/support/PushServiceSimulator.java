@@ -16,9 +16,9 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.apache.hc.client5.http.DnsResolver;
@@ -110,7 +110,7 @@ public final class PushServiceSimulator {
               .redirectErrorStream(true)
               .start();
       String out = new String(p.getInputStream().readAllBytes());
-      if (!p.waitFor(60, TimeUnit.SECONDS) || p.exitValue() != 0) {
+      if (!p.waitFor(Duration.ofMinutes(1)) || p.exitValue() != 0) {
         throw new IllegalStateException("keytool en échec : " + out);
       }
       return store;

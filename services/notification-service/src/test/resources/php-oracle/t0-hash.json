@@ -673,6 +673,371 @@
             "id": "len-3b-2002",
             "in": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u20ac",
             "value": "ffd3534250051199b0cb96abc831267c8378613f110b95ad85c2e3c5311679f2"
+        },
+        {
+            "id": "pu-rel-slash",
+            "in": "/x",
+            "value": "b3d1db318671a024a7e4b433389f8820d6ca466e2cf700afc29f37ed64f2fa0d"
+        },
+        {
+            "id": "pu-rel-dslash-only",
+            "in": "//",
+            "value": "a2c2339691fc48fbd14fb307292dff3e21222712d9240810742d7df0c6d74dfb"
+        },
+        {
+            "id": "pu-rel-dslash-userinfo",
+            "in": "//u@evil.test",
+            "value": "d64bf1971efe87c7707575af0071334eda3bf64747e85d8d5977bd255d52791d"
+        },
+        {
+            "id": "pu-rel-hash-question",
+            "in": "a/b#f?q",
+            "value": "9d6c77248eeeef48740890c1c6a85b6df3850d3c1b0b8bc84bcd6ee0f4616663"
+        },
+        {
+            "id": "pu-rel-question-hash",
+            "in": "a/b?q#f",
+            "value": "18d264dfdaa97b1aaca046dec266c522237b8a48e412e212451c851a8c3f43bf"
+        },
+        {
+            "id": "pu-colon-only",
+            "in": ":",
+            "value": "e7ac0786668e0ff0f02b62bd04f45ff636fd82db63b1104601c975dc005f3a67"
+        },
+        {
+            "id": "pu-colon-port",
+            "in": ":80",
+            "value": "2923282c55e365dbaa357f78e4bcf1da43f589f9319841df271c58a5a765b0e9"
+        },
+        {
+            "id": "pu-colon-port-path",
+            "in": ":80/x",
+            "value": "ebd082c890760f6bcbacb8d7ed043ab91041a1cef19abd160c4ca6d0dce6ac4b"
+        },
+        {
+            "id": "pu-colon-alpha",
+            "in": ":abc",
+            "value": "6e850a0e91c14c7de98b0266362362c7c465aeff1df5c073d8976f81a333a874"
+        },
+        {
+            "id": "pu-colon-port-junk",
+            "in": ":80a",
+            "value": "d068741a25f097a24d533fcc174ea2478d9d7cf4e3398479b085915a9c8459ea"
+        },
+        {
+            "id": "pu-colon-port-five",
+            "in": ":65535",
+            "value": "98b156617c360bc644a5e1a8f6dca9f090e8b1aa74b1c140712abb8978554a75"
+        },
+        {
+            "id": "pu-colon-port-over",
+            "in": ":99999",
+            "value": "f3fb576fb8dccb0584da4940b89f018f5eb5ee2549c8c9e2af092f50bdceeef2"
+        },
+        {
+            "id": "pu-colon-port-six",
+            "in": ":123456",
+            "value": "5e00c45050b873145c42920902c0014ca4273de3389c593f76d49fde197f64f7"
+        },
+        {
+            "id": "pu-colon-port-seven",
+            "in": ":1234567/x",
+            "value": "bdbab1650abe4ce29a73e461750390bd198d046b5c28c8e138e25629f222b0eb"
+        },
+        {
+            "id": "pu-colon-slash",
+            "in": ":/x",
+            "value": "8c4e20466a1fd390e195843c2a9af5b7aa21a6da0c92a012d81fec3fa020d6e7"
+        },
+        {
+            "id": "pu-badscheme-port",
+            "in": "a_b:80",
+            "value": "c394b15b31b4d4447d2b2281c8de49fc9b81e2c3f1454b3e193b69c3946a7505"
+        },
+        {
+            "id": "pu-badscheme-port-path",
+            "in": "a_b:80/x",
+            "value": "b70a262eb33071e14e6674adf87deedfec44d99aeb7d521913f1cfdb68a3ef30"
+        },
+        {
+            "id": "pu-badscheme-empty-port",
+            "in": "a_b:",
+            "value": "6765d23e2cb86bfce4c877f12c057b6759a5f953f1ac59cf5c4460bf983464d4"
+        },
+        {
+            "id": "pu-badscheme-alpha",
+            "in": "a_b:x",
+            "value": "909c09da72558b192f4c91121ca1a2c744b37b8ca0c856d8744cc8edb5721692"
+        },
+        {
+            "id": "pu-badscheme-junk",
+            "in": "a_b:80x",
+            "value": "73e8ac03511d27825ee22066281c4c59bd65d9802c79bf4ef0125cda77bdc028"
+        },
+        {
+            "id": "pu-badscheme-after-question",
+            "in": "a/b?c:d",
+            "value": "5a4209735a26f2551de7731b2a96039e45f1f27d93582a292305264fc1f947e0"
+        },
+        {
+            "id": "pu-badscheme-after-hash",
+            "in": "a/b#c:d",
+            "value": "89a878010297d80e313e152a7f7b99da50702b7cdff621ad9d800d149c30ccd1"
+        },
+        {
+            "id": "pu-badscheme-dslash-question",
+            "in": "//evil.test?a=b:c",
+            "value": "4fff74ee55112af561fdfa9b9b51b97d8d5e0f7475cc11dfcb9903520d33f847"
+        },
+        {
+            "id": "pu-badscheme-brace",
+            "in": "a{b:x",
+            "value": "d5a8d7e42e882b997f2320e972fa83dee8934e2a1734b4dd9d6fe8de9a05fe56"
+        },
+        {
+            "id": "pu-badscheme-bracket",
+            "in": "a[b:x",
+            "value": "30f83de2a21f012abd29992363ffec6446cd1994d4d14c21cf5e1939e11e4f9d"
+        },
+        {
+            "id": "pu-badscheme-at",
+            "in": "a@b:x",
+            "value": "d699ccc71d6102fe4c785fe14849a5b371098b1791bbfdb7d071822e44c40b97"
+        },
+        {
+            "id": "pu-badscheme-backtick",
+            "in": "a`b:x",
+            "value": "5d78de209dd5881503c389fe7eb8bb88fb9cd8641dba5cbb575099a535ef28c2"
+        },
+        {
+            "id": "pu-badscheme-space",
+            "in": "a b:x",
+            "value": "e81e6d79ef3fd88867a239c7e2962a483ba9a531a1e7cf30610c781727e1f946"
+        },
+        {
+            "id": "pu-badscheme-accent",
+            "in": "\u00e9:x",
+            "value": "be0e16f0bc7f2086238aa337bc0b6375cc849f3c39c07f31e9c2fe8af37984e1"
+        },
+        {
+            "id": "pu-dslash-port",
+            "in": "//evil.test:80",
+            "value": "b414a3a8005c628108624fe48356f050c4a698e59ce70bf230ad5af68bc7c9cd"
+        },
+        {
+            "id": "pu-dslash-port-path",
+            "in": "//evil.test:80/x",
+            "value": "8d58d6af2618fc4d4933ac9276163c45e1f84e7fab0edde1ca878f47a6c8ae4d"
+        },
+        {
+            "id": "pu-dslash-port-zero",
+            "in": "//evil.test:0/x",
+            "value": "909c8932c4e257806968a6c53917acec9bf4045b718a1e93482cff0924c276ec"
+        },
+        {
+            "id": "pu-dslash-port-over",
+            "in": "//evil.test:65536",
+            "value": "bef49ea66056800d4fd9dfab6f7075ba24b1c418a0a36edd2aa77606ff082a87"
+        },
+        {
+            "id": "pu-dslash-port-alpha",
+            "in": "//evil.test:x/y",
+            "value": "cd1461a6f0b469b7768628ed066661d4dd639ea103b2f4ad1c0d03a4cbd00eeb"
+        },
+        {
+            "id": "pu-dslash-port-empty",
+            "in": "//evil.test:",
+            "value": "ca531b55aeae16ec26fa2766fd7a4fb84fb4e585ecb41371ee031a3c09afa62d"
+        },
+        {
+            "id": "pu-dslash-port-six",
+            "in": "//evil.test:123456/x",
+            "value": "d54724b3902d1db832298e2039c6a41c2b1e7f6d2c95f34ff4bd6acd6210bc2d"
+        },
+        {
+            "id": "pu-scheme-bare",
+            "in": "a:",
+            "value": "bfc622d4a6d410f26be3d72dd4f04e47bf434f76c655134adb76fef3a083c3a8"
+        },
+        {
+            "id": "pu-scheme-plus-dot-dash",
+            "in": "Az09+.-://evil.test/x",
+            "value": "872264ce9a6c3a63d162b6cef42173b920a9019a754ceb16884fd53463328e3a"
+        },
+        {
+            "id": "pu-scheme-one-slash",
+            "in": "a:/x",
+            "value": "6a49a78d20f013548a6f1de3344c0b8c2b697b6221063c7383e663e3ef0774fb"
+        },
+        {
+            "id": "pu-scheme-digits",
+            "in": "a:123",
+            "value": "6954a38262a61092bc4d8ea3c4784e6a9ef0449aca148e76ddfe7e72febef1c9"
+        },
+        {
+            "id": "pu-scheme-digits-path",
+            "in": "a:12/x",
+            "value": "60114fcfafdb3aabd00cf6595a82e426c1787f5298775111dbd668276b6d213a"
+        },
+        {
+            "id": "pu-scheme-digits-junk",
+            "in": "a:12x",
+            "value": "70036e63a4fecb3aa128daefed65ffec8dc5666f60e7b1147c6e1a89d13c4a63"
+        },
+        {
+            "id": "pu-scheme-digits-seven",
+            "in": "a:1234567",
+            "value": "ec1a60adbe06002c045c9004dccf7681af4f2da6f72efc8ff81982dff8a8bdf0"
+        },
+        {
+            "id": "pu-scheme-opaque",
+            "in": "mailto:u@evil.test?s=1#f",
+            "value": "f868472fb86a1de0c85165d0b21122cfc3b8687872feae6e650c9819f84952c6"
+        },
+        {
+            "id": "pu-file-root",
+            "in": "file:///etc/passwd",
+            "value": "0e7a5a5c10cbe88ac2d4e8f32981f0b9271944b9db74bc7cd502b9f72c04f880"
+        },
+        {
+            "id": "pu-file-drive",
+            "in": "file:///c:/dir",
+            "value": "bbff2c66c7f8a8b6754fe180e9f5985315d36b6ad63819e10af541922f8e6311"
+        },
+        {
+            "id": "pu-file-upper",
+            "in": "FILE:///x",
+            "value": "09f8780052227cf4e72fe4bafb6a4b549b90dd5d111fd752b9e44eadfc8605b5"
+        },
+        {
+            "id": "pu-file-host",
+            "in": "file://evil.test/x",
+            "value": "983680fff57baad92ba7c8a5acaa3d1228a584dedaca66f4edbe3fc8cf52bd6a"
+        },
+        {
+            "id": "pu-file-three-only",
+            "in": "file:///",
+            "value": "de85814ad9cb4769a090f611dc4f82e7aa8aca812c00aa095d4ad459e8545880"
+        },
+        {
+            "id": "pu-ip6-port",
+            "in": "https://[::1]:8443/x",
+            "value": "11b30d5705859f42a236e7de0398716462e2a2d17e023e2ceee1ae3da5986796"
+        },
+        {
+            "id": "pu-ip6-nopath",
+            "in": "https://[::1]",
+            "value": "1d4e85fd548d79e7135d4c083f5955216d715e698cf23ae8a054b5d4d3131de1"
+        },
+        {
+            "id": "pu-ip6-unclosed",
+            "in": "https://[::1/x",
+            "value": "ef3dbc2c6e61d2404c498942518feeb9b9c7be0eb6393c577ffb1c1d6ce502b2"
+        },
+        {
+            "id": "pu-ip6-junk",
+            "in": "https://[::1]x/y",
+            "value": "ec625c771494906c0fbce51d38e80a431ab7bf493ad894ac92fe30fb8534c7c3"
+        },
+        {
+            "id": "pu-host-only-port",
+            "in": "https://:80",
+            "value": "1c5db638d0f991bba6d29bacd909c7780cd61f55f92ddd7a9015029405aff205"
+        },
+        {
+            "id": "pu-host-empty-query",
+            "in": "https://?q",
+            "value": "921f1cb6928f0e285a965f7c89425b608dbebfb2d109d0549455c929768758ab"
+        },
+        {
+            "id": "pu-user-then-port",
+            "in": "https://u@evil.test:81/x",
+            "value": "6808a6ccbb8144ecd561a9491a42d1edb1b951e55c986d38bcf57a7bfc259eea"
+        },
+        {
+            "id": "pu-user-empty-host",
+            "in": "https://u@/x",
+            "value": "56238766238824b68b15a7e267f131275859df75a0988912c0986960534ee72e"
+        },
+        {
+            "id": "pu-port-six",
+            "in": "https://evil.test:123456/x",
+            "value": "58742b2331d25db4dd5812b75685aef23ee89e97956a42677c793409ef03838b"
+        },
+        {
+            "id": "pu-port-space",
+            "in": "https://evil.test: 80/x",
+            "value": "2061460569fc132408d3eeea15c8d98a3c5b07b9c9af8b697394d2a911998d45"
+        },
+        {
+            "id": "pu-port-tab",
+            "in": "https://evil.test:\t80/x",
+            "value": "8c70fa333ca2ec8f561979d8b67aa344ce8b9ca9580006768acb7f53d9ad328a"
+        },
+        {
+            "id": "pu-port-cr",
+            "in": "https://evil.test:\r80/x",
+            "value": "9d567f41ad3a779f1b300f33f41a73add11dfd8d0154b8341032ccfcfe1286ba"
+        },
+        {
+            "id": "pu-port-soh",
+            "in": "https://evil.test:\u000180/x",
+            "value": "216b338cf77efc20fb0dd0a2de030470ec5abd8481b457c16b58912125dac7e6"
+        },
+        {
+            "id": "pu-port-bang",
+            "in": "https://evil.test:!80/x",
+            "value": "ddd7b3d1716f81c213712801ee56cfeca3ae6dc042f0bdd94c11b9bc08147188"
+        },
+        {
+            "id": "pu-port-blanks",
+            "in": "https://evil.test:  /x",
+            "value": "450607eb1ab5836b26f1cbef5a027bd74da81a98cd64e7021eb562b9a7135a23"
+        },
+        {
+            "id": "pu-port-plus",
+            "in": "https://evil.test:+80/x",
+            "value": "f0446ccbccdc5421177123bb1313043de8cf7e1dc06a5a09bc4feaa602b19581"
+        },
+        {
+            "id": "pu-port-plus-only",
+            "in": "https://evil.test:+/x",
+            "value": "01248365d223c6015cf3b1727a7f46d459378725ebafa5d03beabd94a4397c26"
+        },
+        {
+            "id": "pu-port-minus",
+            "in": "https://evil.test:-1/x",
+            "value": "d52b039566911e9fdfaec5cde749abb2dadfa269e874003381f03fa04ae9b36a"
+        },
+        {
+            "id": "pu-port-minus-zero",
+            "in": "https://evil.test:-0/x",
+            "value": "934c97bead6aec217786227cd926298ae53f91c3e6b3e08cf737a2ca8edcce07"
+        },
+        {
+            "id": "pu-port-minus-only",
+            "in": "https://evil.test:-/x",
+            "value": "945509e20dc59a6172f5d380ef0eb836195ab679511b79cc813b49836448c6e7"
+        },
+        {
+            "id": "pu-port-trailing-junk",
+            "in": "https://evil.test:8a/x",
+            "value": "005dbd3e9014b238077ed7d421506f5dd7501f1570015481085a074eb9d9955e"
+        },
+        {
+            "id": "pu-port-over",
+            "in": "https://evil.test:99999/x",
+            "value": "7ea582e50bdc68d170eef3789e548501e63f03c3db7b1733b880c9dd457cb227"
+        },
+        {
+            "id": "pu-ctl-query-fragment",
+            "in": "https://evil.test/p?q\u0001=#f\u001f",
+            "value": "1c66ab49847285ff23d185d9a431f1af3c536eba1b25395931a4fc93985090cf"
+        },
+        {
+            "id": "pu-ctl-userinfo",
+            "in": "https://u\u0002:p\u0003@evil.test/x",
+            "value": "37abc3d90c3549b112c3682f0594a5cbce124b484f54ce97a330f038396892b1"
         }
     ]
 }

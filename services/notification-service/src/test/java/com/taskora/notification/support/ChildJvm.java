@@ -4,10 +4,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Lance {@code com.taskora.notification.config.NotificationServiceApplication} dans un processus
@@ -42,9 +42,9 @@ public final class ChildJvm {
       pb.environment().clear();
       pb.environment().putAll(env);
       Process p = pb.start();
-      boolean done = p.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+      boolean done = p.waitFor(Duration.ofSeconds(timeoutSeconds));
       if (!done) {
-        p.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+        p.destroyForcibly().waitFor(Duration.ofSeconds(10));
       }
       String out = Files.readString(log);
       return new Result(done ? p.exitValue() : -1, out, !done);

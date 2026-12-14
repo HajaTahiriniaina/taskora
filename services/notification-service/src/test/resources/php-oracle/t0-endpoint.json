@@ -1309,6 +1309,622 @@
                 "host": "fcm.googleapis.com",
                 "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u20ac"
             }
+        },
+        {
+            "id": "pu-rel-slash",
+            "in": "/x",
+            "value": false,
+            "parts": {
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-rel-dslash-only",
+            "in": "//",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-rel-dslash-userinfo",
+            "in": "//u@evil.test",
+            "value": false,
+            "parts": {
+                "host": "evil.test",
+                "user": "u"
+            }
+        },
+        {
+            "id": "pu-rel-hash-question",
+            "in": "a/b#f?q",
+            "value": false,
+            "parts": {
+                "path": "a/b",
+                "fragment": "f?q"
+            }
+        },
+        {
+            "id": "pu-rel-question-hash",
+            "in": "a/b?q#f",
+            "value": false,
+            "parts": {
+                "path": "a/b",
+                "query": "q",
+                "fragment": "f"
+            }
+        },
+        {
+            "id": "pu-colon-only",
+            "in": ":",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-colon-port",
+            "in": ":80",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-colon-port-path",
+            "in": ":80/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-colon-alpha",
+            "in": ":abc",
+            "value": false,
+            "parts": {
+                "path": ":abc"
+            }
+        },
+        {
+            "id": "pu-colon-port-junk",
+            "in": ":80a",
+            "value": false,
+            "parts": {
+                "path": ":80a"
+            }
+        },
+        {
+            "id": "pu-colon-port-five",
+            "in": ":65535",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-colon-port-over",
+            "in": ":99999",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-colon-port-six",
+            "in": ":123456",
+            "value": false,
+            "parts": {
+                "path": ":123456"
+            }
+        },
+        {
+            "id": "pu-colon-port-seven",
+            "in": ":1234567/x",
+            "value": false,
+            "parts": {
+                "path": ":1234567/x"
+            }
+        },
+        {
+            "id": "pu-colon-slash",
+            "in": ":/x",
+            "value": false,
+            "parts": {
+                "path": ":/x"
+            }
+        },
+        {
+            "id": "pu-badscheme-port",
+            "in": "a_b:80",
+            "value": false,
+            "parts": {
+                "host": "a_b",
+                "port": 80
+            }
+        },
+        {
+            "id": "pu-badscheme-port-path",
+            "in": "a_b:80/x",
+            "value": false,
+            "parts": {
+                "host": "a_b",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-badscheme-empty-port",
+            "in": "a_b:",
+            "value": false,
+            "parts": {
+                "path": "a_b:"
+            }
+        },
+        {
+            "id": "pu-badscheme-alpha",
+            "in": "a_b:x",
+            "value": false,
+            "parts": {
+                "path": "a_b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-junk",
+            "in": "a_b:80x",
+            "value": false,
+            "parts": {
+                "path": "a_b:80x"
+            }
+        },
+        {
+            "id": "pu-badscheme-after-question",
+            "in": "a/b?c:d",
+            "value": false,
+            "parts": {
+                "path": "a/b",
+                "query": "c:d"
+            }
+        },
+        {
+            "id": "pu-badscheme-after-hash",
+            "in": "a/b#c:d",
+            "value": false,
+            "parts": {
+                "path": "a/b",
+                "fragment": "c:d"
+            }
+        },
+        {
+            "id": "pu-badscheme-dslash-question",
+            "in": "//evil.test?a=b:c",
+            "value": false,
+            "parts": {
+                "host": "evil.test",
+                "query": "a=b:c"
+            }
+        },
+        {
+            "id": "pu-badscheme-brace",
+            "in": "a{b:x",
+            "value": false,
+            "parts": {
+                "path": "a{b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-bracket",
+            "in": "a[b:x",
+            "value": false,
+            "parts": {
+                "path": "a[b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-at",
+            "in": "a@b:x",
+            "value": false,
+            "parts": {
+                "path": "a@b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-backtick",
+            "in": "a`b:x",
+            "value": false,
+            "parts": {
+                "path": "a`b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-space",
+            "in": "a b:x",
+            "value": false,
+            "parts": {
+                "path": "a b:x"
+            }
+        },
+        {
+            "id": "pu-badscheme-accent",
+            "in": "\u00e9:x",
+            "value": false,
+            "parts": {
+                "path": "\u00e9:x"
+            }
+        },
+        {
+            "id": "pu-dslash-port",
+            "in": "//evil.test:80",
+            "value": false,
+            "parts": {
+                "host": "evil.test",
+                "port": 80
+            }
+        },
+        {
+            "id": "pu-dslash-port-path",
+            "in": "//evil.test:80/x",
+            "value": false,
+            "parts": {
+                "host": "evil.test",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-dslash-port-zero",
+            "in": "//evil.test:0/x",
+            "value": false,
+            "parts": {
+                "host": "evil.test",
+                "port": 0,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-dslash-port-over",
+            "in": "//evil.test:65536",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-dslash-port-alpha",
+            "in": "//evil.test:x/y",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-dslash-port-empty",
+            "in": "//evil.test:",
+            "value": false,
+            "parts": {
+                "host": "evil.test"
+            }
+        },
+        {
+            "id": "pu-dslash-port-six",
+            "in": "//evil.test:123456/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-scheme-bare",
+            "in": "a:",
+            "value": false,
+            "parts": {
+                "scheme": "a"
+            }
+        },
+        {
+            "id": "pu-scheme-plus-dot-dash",
+            "in": "Az09+.-://evil.test/x",
+            "value": false,
+            "parts": {
+                "scheme": "Az09+.-",
+                "host": "evil.test",
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-scheme-one-slash",
+            "in": "a:/x",
+            "value": false,
+            "parts": {
+                "scheme": "a",
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-scheme-digits",
+            "in": "a:123",
+            "value": false,
+            "parts": {
+                "host": "a",
+                "port": 123
+            }
+        },
+        {
+            "id": "pu-scheme-digits-path",
+            "in": "a:12/x",
+            "value": false,
+            "parts": {
+                "host": "a",
+                "port": 12,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-scheme-digits-junk",
+            "in": "a:12x",
+            "value": false,
+            "parts": {
+                "scheme": "a",
+                "path": "12x"
+            }
+        },
+        {
+            "id": "pu-scheme-digits-seven",
+            "in": "a:1234567",
+            "value": false,
+            "parts": {
+                "scheme": "a",
+                "path": "1234567"
+            }
+        },
+        {
+            "id": "pu-scheme-opaque",
+            "in": "mailto:u@evil.test?s=1#f",
+            "value": false,
+            "parts": {
+                "scheme": "mailto",
+                "path": "u@evil.test",
+                "query": "s=1",
+                "fragment": "f"
+            }
+        },
+        {
+            "id": "pu-file-root",
+            "in": "file:///etc/passwd",
+            "value": false,
+            "parts": {
+                "scheme": "file",
+                "path": "/etc/passwd"
+            }
+        },
+        {
+            "id": "pu-file-drive",
+            "in": "file:///c:/dir",
+            "value": false,
+            "parts": {
+                "scheme": "file",
+                "path": "c:/dir"
+            }
+        },
+        {
+            "id": "pu-file-upper",
+            "in": "FILE:///x",
+            "value": false,
+            "parts": {
+                "scheme": "FILE",
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-file-host",
+            "in": "file://evil.test/x",
+            "value": false,
+            "parts": {
+                "scheme": "file",
+                "host": "evil.test",
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-file-three-only",
+            "in": "file:///",
+            "value": false,
+            "parts": {
+                "scheme": "file",
+                "path": "/"
+            }
+        },
+        {
+            "id": "pu-ip6-port",
+            "in": "https://[::1]:8443/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "[::1]",
+                "port": 8443,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-ip6-nopath",
+            "in": "https://[::1]",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "[::1]"
+            }
+        },
+        {
+            "id": "pu-ip6-unclosed",
+            "in": "https://[::1/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "[:",
+                "port": 1,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-ip6-junk",
+            "in": "https://[::1]x/y",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "[:",
+                "port": 1,
+                "path": "/y"
+            }
+        },
+        {
+            "id": "pu-host-only-port",
+            "in": "https://:80",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-host-empty-query",
+            "in": "https://?q",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-user-then-port",
+            "in": "https://u@evil.test:81/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 81,
+                "user": "u",
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-user-empty-host",
+            "in": "https://u@/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-six",
+            "in": "https://evil.test:123456/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-space",
+            "in": "https://evil.test: 80/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-tab",
+            "in": "https://evil.test:\t80/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-cr",
+            "in": "https://evil.test:\r80/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-soh",
+            "in": "https://evil.test:\u000180/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-bang",
+            "in": "https://evil.test:!80/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-blanks",
+            "in": "https://evil.test:  /x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-plus",
+            "in": "https://evil.test:+80/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 80,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-plus-only",
+            "in": "https://evil.test:+/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-minus",
+            "in": "https://evil.test:-1/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-minus-zero",
+            "in": "https://evil.test:-0/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 0,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-minus-only",
+            "in": "https://evil.test:-/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-port-trailing-junk",
+            "in": "https://evil.test:8a/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "port": 8,
+                "path": "/x"
+            }
+        },
+        {
+            "id": "pu-port-over",
+            "in": "https://evil.test:99999/x",
+            "value": false,
+            "parts": false
+        },
+        {
+            "id": "pu-ctl-query-fragment",
+            "in": "https://evil.test/p?q\u0001=#f\u001f",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "path": "/p",
+                "query": "q_=_",
+                "fragment": "f_"
+            }
+        },
+        {
+            "id": "pu-ctl-userinfo",
+            "in": "https://u\u0002:p\u0003@evil.test/x",
+            "value": false,
+            "parts": {
+                "scheme": "https",
+                "host": "evil.test",
+                "user": "u_",
+                "pass": "p_",
+                "path": "/x"
+            }
         }
     ]
 }

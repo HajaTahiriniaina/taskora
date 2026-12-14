@@ -8,6 +8,7 @@ import com.taskora.notification.support.PhpOracle;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class PushPayloadOracleTest {
 
   static Stream<Arguments> cases() {
     return PhpOracle.results("t0-payload.json").stream()
-        .filter(r -> !r.get("id").asString().equals("p-test"))
+        .filter(r -> !"p-test".equals(r.get("id").asString()))
         .filter(r -> !r.get("value").get("queued").isEmpty())
         .map(r -> Arguments.of(r.get("id").asString(), r));
   }
@@ -57,7 +58,7 @@ class PushPayloadOracleTest {
   void testNotification() {
     JsonNode result =
         PhpOracle.results("t0-payload.json").stream()
-            .filter(r -> r.get("id").asString().equals("p-test"))
+            .filter(r -> "p-test".equals(r.get("id").asString()))
             .findFirst()
             .orElseThrow();
     String expected = result.get("value").get("queued").get(0).get("json").asString();
@@ -72,7 +73,7 @@ class PushPayloadOracleTest {
     assertThat(
             PhpOracle.results("t0-payload.json").stream()
                 .map(r -> r.get("in").get("type"))
-                .filter(t -> t != null)
+                .filter(Objects::nonNull)
                 .map(JsonNode::asString)
                 .distinct())
         .hasSize(7);

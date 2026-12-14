@@ -99,7 +99,7 @@ class LogHygieneIT extends NotificationContextTestBase {
           Urgency.NORMAL);
     }
     gateway.send(
-        new PushTarget(id, endpoints.get(0), "A".repeat(87), browser.auth()),
+        new PushTarget(id, endpoints.getFirst(), "A".repeat(87), browser.auth()),
         payload,
         Duration.ofSeconds(60),
         Urgency.NORMAL);

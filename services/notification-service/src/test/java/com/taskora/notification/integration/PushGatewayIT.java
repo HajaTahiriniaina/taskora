@@ -125,7 +125,7 @@ class PushGatewayIT extends NotificationContextTestBase {
   void request() {
     stub("/fcm/send/req", 201);
     send(at(2, PushServiceSimulator.FCM, "/fcm/send/req"));
-    LoggedRequest r = requests().get(0);
+    LoggedRequest r = requests().getFirst();
     assertThat(r.getMethod().getName()).isEqualTo("POST");
     assertThat(r.getHeader("Host")).startsWith(PushServiceSimulator.FCM);
     var php =
@@ -156,8 +156,8 @@ class PushGatewayIT extends NotificationContextTestBase {
     stub("/ttl", 201);
     gateway.send(
         at(3, PushServiceSimulator.APPLE, "/ttl"), PAYLOAD, Duration.ofSeconds(120), Urgency.LOW);
-    assertThat(requests().get(0).getHeader("TTL")).isEqualTo("120");
-    assertThat(requests().get(0).getHeader("Urgency")).isEqualTo("low");
+    assertThat(requests().getFirst().getHeader("TTL")).isEqualTo("120");
+    assertThat(requests().getFirst().getHeader("Urgency")).isEqualTo("low");
   }
 
   @ParameterizedTest
