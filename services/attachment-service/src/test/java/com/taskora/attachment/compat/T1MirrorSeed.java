@@ -263,7 +263,8 @@ final class T1MirrorSeed {
   /**
    * URL présignées : schéma, autorité et chemin bruts égaux ; paramètres décodés comparés sans
    * ordre, sans doublon ni paramètre propre à un côté ; signature, date, jeton et empreinte hors
-   * comparaison ; du crédentiel, seule la date est ignorée. Aucun message ne cite l'URL ni la
+   * comparaison ; du crédentiel, la date et l'identifiant de clé sont ignorés (chaque service a la
+   * sienne), l'identifiant d'attachment devant être non vide. Aucun message ne cite l'URL ni la
    * signature.
    */
   private static void assertSamePresigned(String label, String expected, String actual) {
@@ -295,6 +296,9 @@ final class T1MirrorSeed {
     assertThat(scope(label, b.get("X-Amz-Credential")))
         .as("%s : portée du crédentiel", label)
         .isEqualTo(scope(label, a.get("X-Amz-Credential")));
+    assertThat(b.get("X-Amz-Credential").split("/", -1)[0])
+        .as("%s : identifiant de clé d'attachment", label)
+        .isNotBlank();
     a.keySet().removeAll(NOT_COMPARED);
     b.keySet().removeAll(NOT_COMPARED);
     assertThat(b).as("%s : paramètres de Location", label).isEqualTo(a);
@@ -318,14 +322,14 @@ final class T1MirrorSeed {
     return URLDecoder.decode(s.replace("+", "%2B"), StandardCharsets.UTF_8);
   }
 
-  /** Crédentiel {@code identifiant/date/région/s3/aws4_request}, sans la date. */
+  /** Crédentiel {@code identifiant/date/région/s3/aws4_request}, sans l'identifiant ni la date. */
   private static List<String> scope(String label, String credential) {
     String[] parts = credential.split("/", -1);
     assertThat(parts.length).as("%s : parties du crédentiel", label).isEqualTo(5);
     assertThat(parts[1].matches("\\d{8}")).as("%s : date du crédentiel", label).isTrue();
     assertThat(parts[3]).as("%s : service", label).isEqualTo("s3");
     assertThat(parts[4]).as("%s : terminaison", label).isEqualTo("aws4_request");
-    return List.of(parts[0], parts[2], parts[3], parts[4]);
+    return List.of(parts[2], parts[3], parts[4]);
   }
 
   private static String escape(String s) {
