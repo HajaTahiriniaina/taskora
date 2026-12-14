@@ -9,13 +9,19 @@ name: taskora
 #                ATTACHMENT_Tn_UPSTREAM valent api:80). Pilote de stockage par surcouche, aucune par défaut :
 #                -f docker-compose.attachment-s3.yml    (sortie réseau vers S3, réseau storage_egress)
 #                -f docker-compose.attachment-local.yml (volume uploads + ACL de l'uid 10003, uploads-acl)
+#   notification + db-init (schéma et compte notification) + jwt-public + notification (notification-service,
+#                phase 5). JAMAIS activé par défaut ; en T0 aucune route n'y est envoyée (tous les
+#                NOTIFICATION_Tn_UPSTREAM valent api:80). Aucune sortie Internet sans la surcouche
+#                -f docker-compose.notification-egress.yml (réseau push_egress, préparée, inutilisée avant T2)
 #   quality    + sonarqube (http://localhost:9000, pour BackReviewer)
 # Ports de développement d'identity (8082) : -f docker-compose.identity-dev.yml
 # Port de développement de board-service (8083) : -f docker-compose.board-dev.yml
 # Port de développement d'attachment-service (8084) : -f docker-compose.attachment-dev.yml
+# Port de développement de notification-service (8085) : -f docker-compose.notification-dev.yml
 # Secrets internes (U12, un par appelant, tous distincts) : INTERNAL_API_SECRET (identity → Symfony),
 # INTERNAL_SECRET_IDENTITY_TO_BOARD (identity → board), INTERNAL_SECRET_BOARD_TO_SYMFONY (board → Symfony),
-# INTERNAL_SECRET_BOARD_TO_ATTACHMENT (board → attachment, T4 ; D-ATT-5).
+# INTERNAL_SECRET_BOARD_TO_ATTACHMENT (board → attachment, T4 ; D-ATT-5),
+# INTERNAL_SECRET_BOARD_TO_NOTIFICATION (board → notification, T3 ; D-NOTIF-4 ; contrôlé dès T0).
 # U14 : identity envoie INTERNAL_SECRET_IDENTITY_TO_BOARD pour le claim des invitations, quelle que soit
 # la destination (Symfony l'accepte en plus d'INTERNAL_API_SECRET pendant la transition).
 # Le claim passe par l'adresse fixe http://web:8088 (écoute interne de nginx, routée par l'amont de T1) :
@@ -39,6 +45,8 @@ services:
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
       # Schéma et compte attachment (attachment-migration.md §4.4) ; vide = non créés.
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
+      # Schéma et compte notification (notification-migration.md §3) ; vide = non créés.
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - db_data:/var/lib/mysql
@@ -145,6 +153,12 @@ services:
       ATTACHMENT_T2_UPSTREAM: ${ATTACHMENT_T2_UPSTREAM:-api:80}
       ATTACHMENT_T3_UPSTREAM: ${ATTACHMENT_T3_UPSTREAM:-api:80}
       ATTACHMENT_T4_UPSTREAM: ${ATTACHMENT_T4_UPSTREAM:-api:80}
+      # Amonts des tranches de notification-service (phase 5) : api:80 ou notification:8080. T1 et T2 sur
+      # l'écoute 80 ; T3 (/internal/notifications, écoute 8088) sans emplacement avant T3. Fichier persistant
+      # antérieur complété à api:80 au démarrage (taskora-upstream).
+      NOTIFICATION_T1_UPSTREAM: ${NOTIFICATION_T1_UPSTREAM:-api:80}
+      NOTIFICATION_T2_UPSTREAM: ${NOTIFICATION_T2_UPSTREAM:-api:80}
+      NOTIFICATION_T3_UPSTREAM: ${NOTIFICATION_T3_UPSTREAM:-api:80}
       # Propriétaire de la purge planifiée (T5, D-T5-1 = b) : api, board ou none. Valeur initiale d'un
       # volume neuf seulement ; commutée avec BOARD_T5_UPSTREAM, dans la MÊME commande taskora-upstream
       # (une valeur incohérente avec BOARD_T5_UPSTREAM empêche web de démarrer).
@@ -158,12 +172,12 @@ services:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     networks: [default, backend]
 
-  # ---------------------------------------------------------------- profils identity, board et attachment
+  # ---------------------------------------------------------------- profils identity, board, attachment et notification
   # Init root idempotente sur un volume existant, après les migrations Symfony
   # (les droits sur les tables de taskora exigent qu'elles existent).
   db-init:
     image: mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
-    profiles: [identity, board, attachment]
+    profiles: [identity, board, attachment, notification]
     restart: "no"
     user: "999:999"
     depends_on:
@@ -181,6 +195,7 @@ services:
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
     volumes:
       - ./docker/mariadb/initdb.d:/docker-entrypoint-initdb.d:ro
     networks: [backend]
@@ -307,13 +322,13 @@ services:
       start_period: 60s
 
   # ---------------------------------------------------------------- profil attachment (phase 4)
-  # Clé JWT PUBLIQUE seule pour attachment (SC-ATTACH-033) : copie de public.pem depuis jwt_keys (monté
+  # Clé JWT PUBLIQUE seule pour attachment et notification (SC-ATTACH-033, SC-NOTIF-019) : copie de public.pem depuis jwt_keys (monté
   # en lecture seule ; il contient aussi private.pem, rendu lisible par l'entrypoint d'api) vers le
   # volume jwt_public. Relancé à chaque « up » : suit une rotation des clés au redémarrage suivant.
   jwt-public:
     build:
       context: ./docker/attachment-init
-    profiles: [attachment]
+    profiles: [attachment, notification]
     restart: "no"
     user: "0:0"
     read_only: true
@@ -412,6 +427,68 @@ services:
       retries: 6
       start_period: 60s
 
+  # ---------------------------------------------------------------- profil notification (phase 5)
+  # notification-service (notification-migration.md, N-ADR-7) : non root (10004), lecture seule, tmpfs
+  # sur /tmp (aucun fichier volumineux : charges push < 4 Ko), aucun port publié (surcouche
+  # notification-dev pour 127.0.0.1:8085), réseau interne « backend » SEUL : la sortie vers les services
+  # push n'existe qu'avec docker-compose.notification-egress.yml (à partir de T2).
+  # Jamais env_file: backend/.env : le service refuse de démarrer si INTERNAL_API_SECRET, un secret
+  # interne d'un autre appelant, JWT_PASSPHRASE, JWT_SECRET_KEY ou AWS_SECRET_ACCESS_KEY lui sont fournis.
+  # Clés VAPID : variables NOTIFICATION_VAPID_* du .env racine, VIDES en T0 (Web Push non configuré,
+  # aucun envoi) ; les valeurs d'exploitation sont fournies par l'utilisateur avant T2.
+  notification:
+    build:
+      context: ./services
+      dockerfile: notification-service/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    profiles: [notification]
+    restart: unless-stopped
+    user: "10004:10004"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # JVM à 75 % de mem_limit (-XX:MaxRAMPercentage=75 dans l'image) ; justification dans N-ADR-7,
+    # à confirmer par la mesure sur pile jetable.
+    mem_limit: 512m
+    pids_limit: 256
+    depends_on:
+      database:
+        condition: service_healthy
+      # Migrations Doctrine passées (tables de taskora pour les droits de db-init).
+      api:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      jwt-public:
+        condition: service_completed_successfully
+    environment:
+      NOTIFICATION_DB_URL: jdbc:mariadb://database:3306/${DB_NAME:-taskora}
+      NOTIFICATION_DB_USER: notification
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      LEGACY_ZONE: Europe/Paris
+      VAPID_PUBLIC_KEY: ${NOTIFICATION_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${NOTIFICATION_VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${NOTIFICATION_VAPID_SUBJECT:-}
+      # Secret dédié de board → notification (T3, D-NOTIF-4) : au moins 32 caractères, distinct des autres.
+      INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}
+      JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
+      # on = en-tête X-Taskora-Backend: notification (tests de routage, CI et recette ; off en exploitation).
+      NOTIFICATION_ROUTING_MARKER: ${NOTIFICATION_ROUTING_MARKER:-off}
+    volumes:
+      - jwt_public:/run/taskora/jwt:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8091 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+
   # ---------------------------------------------------------------- profil quality
   sonarqube:
     image: sonarqube:26.10.0.133078-community@sha256:f95aaa9016dd4e92c7d70691167a6d96dbb5d8acffd61eba1cb4335d364a7840
@@ -430,7 +507,7 @@ services:
 
 networks:
   default:
-  # Base, Symfony, identity-service, board-service, attachment-service et nginx : aucun accès Internet
+  # Base, Symfony, identity-service, board-service, attachment-service, notification-service et nginx : aucun accès Internet
   # depuis ce réseau.
   backend:
     internal: true
@@ -444,7 +521,7 @@ volumes:
   # fichier est alors recréé depuis l'environnement de web : contrôler l'amont effectif ensuite.
   web_upstreams:
   jwt_keys:
-  # Clé publique seule (copiée par jwt-public), montée par attachment.
+  # Clé publique seule (copiée par jwt-public), montée par attachment et notification.
   jwt_public:
   # Dossier temporaire d'attachment-service (téléversements sur disque, T2). Mode 1777 repris de /tmp de
   # l'image à la création ; purge au démarrage par le service.

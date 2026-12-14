@@ -12,24 +12,31 @@
 #     name, thumb_key, preview_key ; INSERT par colonne sur activity ; SELECT par colonne sur card,
 #     board_list, board, board_member, user ; jamais de DDL sur taskora) — seulement si
 #     ATTACHMENT_DB_PASSWORD est défini (profil attachment) ;
+#   * schéma `notification` + compte `notification` avec EXACTEMENT les droits de
+#     docs/architecture/notification-migration.md §3 (notification : SELECT, INSERT, DELETE et
+#     UPDATE (is_read) ; push_subscription sans UPDATE d'endpoint ; internal_event_receipt : SELECT,
+#     INSERT ; SELECT par colonne sur board, card, user ; jamais de DDL sur taskora) — seulement si
+#     NOTIFICATION_DB_PASSWORD est défini (profil notification) ;
 #   * base `<DB_NAME>_test` pour PHPUnit (doctrine.yaml when@test ajoute « _test »)
 #     et droits du compte applicatif dessus.
 #
 # Trois façons de l'exécuter (même script, ré-exécutable sans effet de bord) :
 #   1. volume vide : automatiquement par /docker-entrypoint-initdb.d (socket local) ;
 #   2. volume existant : docker compose exec database /docker-entrypoint-initdb.d/10-taskora-init.sh
-#   3. service `db-init` (profils identity, board et attachment) : client MariaDB en TCP (DB_HOST=database),
+#   3. service `db-init` (profils identity, board, attachment et notification) : client MariaDB en TCP (DB_HOST=database),
 #      après les migrations Symfony, pour accorder les droits sur les tables de taskora.
 #   (4. tests d'intégration de board-service : copié dans /docker-entrypoint-initdb.d/ d'un
 #      conteneur Testcontainers APRÈS le schéma taskora généré, voir docs/ci/requests/backend.md §B6 ;
-#      de même pour attachment-service, AttachmentDbPrivilegesIT, voir §AT4.)
+#      de même pour attachment-service, AttachmentDbPrivilegesIT, voir §AT4, et pour
+#      notification-service, NotificationDbPrivilegesIT, voir §NT4.)
 #
 # Entrées (variables d'environnement, jamais affichées) :
 #   MARIADB_ROOT_PASSWORD, MARIADB_DATABASE (défaut taskora), MARIADB_USER (défaut taskora),
 #   IDENTITY_DB_PASSWORD (obligatoire), DB_HOST (facultatif : TCP au lieu du socket),
 #   BOARD_DB_PASSWORD (facultatif : vide = compte board non créé ni modifié),
 #   BOARD_GRANT_COMMENT_FILES (on | off, défaut off : INSERT sur taskora.attachment, T4 seulement),
-#   ATTACHMENT_DB_PASSWORD (facultatif : vide = schéma et compte attachment ni créés ni modifiés).
+#   ATTACHMENT_DB_PASSWORD (facultatif : vide = schéma et compte attachment ni créés ni modifiés),
+#   NOTIFICATION_DB_PASSWORD (facultatif : vide = schéma et compte notification ni créés ni modifiés).
 set -eu
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}"
@@ -124,6 +131,35 @@ if [ "$has_attachment_tables" = "$attachment_tables_expected" ] && [ "$has_attac
   attachment_taskora_ready=1
 fi
 
+# notification-migration.md §3 : mêmes règles, 6 tables et 14 colonnes contrôlées avant d'émettre.
+NOTIFICATION_TABLES="notification push_subscription internal_event_receipt board card user"
+NOTIFICATION_COLUMNS="notification.is_read
+push_subscription.user_id push_subscription.p256dh push_subscription.auth push_subscription.device
+push_subscription.last_success_at
+board.id board.title
+card.id card.board_id
+user.id user.email user.name user.avatar_color"
+notification_tables_expected=0
+notification_tables_in=""
+for t in $NOTIFICATION_TABLES; do
+  notification_tables_expected=$((notification_tables_expected + 1))
+  notification_tables_in="${notification_tables_in:+$notification_tables_in,}'$t'"
+done
+notification_columns_expected=0
+notification_columns_in=""
+for tc in $NOTIFICATION_COLUMNS; do
+  notification_columns_expected=$((notification_columns_expected + 1))
+  notification_columns_in="${notification_columns_in:+$notification_columns_in,}('${tc%%.*}','${tc#*.}')"
+done
+has_notification_tables=$(echo "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${APP_DB}' AND TABLE_NAME IN (${notification_tables_in});" \
+  | sql "$@" --batch --skip-column-names)
+has_notification_columns=$(echo "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='${APP_DB}' AND (TABLE_NAME, COLUMN_NAME) IN (${notification_columns_in});" \
+  | sql "$@" --batch --skip-column-names)
+notification_taskora_ready=0
+if [ "$has_notification_tables" = "$notification_tables_expected" ] && [ "$has_notification_columns" = "$notification_columns_expected" ]; then
+  notification_taskora_ready=1
+fi
+
 {
   cat <<SQL
 CREATE DATABASE IF NOT EXISTS identity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -188,6 +224,29 @@ GRANT SELECT (id, email, name, avatar_color) ON \`${APP_DB}\`.\`user\` TO 'attac
 SQL
     fi
   fi
+  if [ -n "${NOTIFICATION_DB_PASSWORD:-}" ]; then
+    npw=$(sql_escape "$NOTIFICATION_DB_PASSWORD")
+    # REVOKE retire aussi les droits par colonne : une ré-exécution redonne exactement l'ensemble §3.
+    cat <<SQL
+CREATE DATABASE IF NOT EXISTS notification CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'notification'@'%' IDENTIFIED BY '${npw}';
+ALTER USER 'notification'@'%' IDENTIFIED BY '${npw}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'notification'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON notification.* TO 'notification'@'%';
+SQL
+    if [ "$notification_taskora_ready" = "1" ]; then
+      cat <<SQL
+GRANT SELECT, INSERT, DELETE ON \`${APP_DB}\`.\`notification\` TO 'notification'@'%';
+GRANT UPDATE (is_read) ON \`${APP_DB}\`.\`notification\` TO 'notification'@'%';
+GRANT SELECT, INSERT, DELETE ON \`${APP_DB}\`.\`push_subscription\` TO 'notification'@'%';
+GRANT UPDATE (user_id, p256dh, auth, device, last_success_at) ON \`${APP_DB}\`.\`push_subscription\` TO 'notification'@'%';
+GRANT SELECT, INSERT ON \`${APP_DB}\`.\`internal_event_receipt\` TO 'notification'@'%';
+GRANT SELECT (id, title) ON \`${APP_DB}\`.\`board\` TO 'notification'@'%';
+GRANT SELECT (id, board_id) ON \`${APP_DB}\`.\`card\` TO 'notification'@'%';
+GRANT SELECT (id, email, name, avatar_color) ON \`${APP_DB}\`.\`user\` TO 'notification'@'%';
+SQL
+    fi
+  fi
   echo "FLUSH PRIVILEGES;"
 } | sql "$@"
 
@@ -215,4 +274,12 @@ elif [ "$attachment_taskora_ready" = "1" ]; then
 else
   echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_attachment_tables}/${attachment_tables_expected} tables, ${has_attachment_columns}/${attachment_columns_expected} colonnes) :"
   echo "taskora-init: droits du compte attachment sur ${APP_DB} à accorder en relançant ce script (service db-init)."
+fi
+if [ -z "${NOTIFICATION_DB_PASSWORD:-}" ]; then
+  echo "taskora-init: NOTIFICATION_DB_PASSWORD absent : schéma et compte notification ni créés ni modifiés."
+elif [ "$notification_taskora_ready" = "1" ]; then
+  echo "taskora-init: OK (schéma notification, compte notification, droits sur ${APP_DB} selon notification-migration.md §3)"
+else
+  echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_notification_tables}/${notification_tables_expected} tables, ${has_notification_columns}/${notification_columns_expected} colonnes) :"
+  echo "taskora-init: droits du compte notification sur ${APP_DB} à accorder en relançant ce script (service db-init)."
 fi

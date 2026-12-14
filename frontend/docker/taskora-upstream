@@ -19,9 +19,10 @@
 #
 # Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM,
 # ATTACHMENT_T1_UPSTREAM … ATTACHMENT_T4_UPSTREAM, TRASH_PURGE_OWNER (api|board|none ; interrupteur de
-# la purge planifiée, T5, D-T5-1 = b).
+# la purge planifiée, T5, D-T5-1 = b), NOTIFICATION_T1_UPSTREAM … NOTIFICATION_T3_UPSTREAM.
 # Valeurs admises (liste fermée PAR FAMILLE de clés) : api:80 ou board:8080 (tranches de board),
-# api:80 ou attachment:8080 (tranches d'attachment), api:80 ou identity:8080 (identity), on ou off
+# api:80 ou attachment:8080 (tranches d'attachment), api:80 ou notification:8080 (tranches de
+# notification), api:80 ou identity:8080 (identity), on ou off
 # (gel), api, board ou none (propriétaire de la purge) ; toute autre clé est refusée. Aucun secret
 # n'est lu ni écrit ici.
 #
@@ -42,9 +43,9 @@ set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
 UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
-KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER"
+KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM"
 # Clés ajoutées après la première image (fichier persistant migré au démarrage, voir l'en-tête).
-KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER"
+KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM"
 
 log() { echo "taskora-upstream: $*" >&2; }
 die() {
@@ -59,6 +60,7 @@ nginx_var() {
     BOARD_T[1-5]_UPSTREAM) echo "upstream_board_t$(echo "$1" | cut -c8)" ;;
     ATTACHMENT_T[1-4]_UPSTREAM) echo "upstream_attachment_t$(echo "$1" | cut -c13)" ;;
     TRASH_PURGE_OWNER) echo trash_purge_owner ;;
+    NOTIFICATION_T[1-3]_UPSTREAM) echo "upstream_notification_t$(echo "$1" | cut -c15)" ;;
     *) return 1 ;;
   esac
 }
@@ -90,8 +92,8 @@ check_coherence() {
 
 # Liste fermée par clé (revue N2, m1) : une faute de frappe ne peut pas envoyer une tranche entière
 # vers un amont inexistant (502).
-# Fermée par famille (phase 4) : une clé ATTACHMENT_* n'accepte jamais board:8080, ni l'inverse, et
-# une clé inconnue n'a aucune valeur admise.
+# Fermée par famille (phases 4 et 5) : une clé ATTACHMENT_* n'accepte jamais board:8080, ni l'inverse,
+# de même pour NOTIFICATION_* ; une clé inconnue n'a aucune valeur admise.
 valid() {
   case "$1" in
     IDENTITY_WRITE_FREEZE) [ "$2" = on ] || [ "$2" = off ] ;;
@@ -99,6 +101,7 @@ valid() {
     BOARD_T[1-5]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = board:8080 ] ;;
     ATTACHMENT_T[1-4]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = attachment:8080 ] ;;
     TRASH_PURGE_OWNER) [ "$2" = api ] || [ "$2" = board ] || [ "$2" = none ] ;;
+    NOTIFICATION_T[1-3]_UPSTREAM) [ "$2" = api:80 ] || [ "$2" = notification:8080 ] ;;
     *) return 1 ;;
   esac
 }

@@ -14,7 +14,11 @@
 #       refusés, sans écriture ni rechargement ;
 #   (h) les deux clés ensemble sont acceptées (aller et retour) ; « none » est accepté dans les deux états ;
 #   (i) volume neuf avec TRASH_PURGE_OWNER=board et BOARD_T5_UPSTREAM=api:80 dans l'environnement :
-#       web ne démarre pas.
+#       web ne démarre pas ;
+#   (j) (phase 5) un fichier à 12 clés (image antérieure à NOTIFICATION_*) est migré : clés
+#       NOTIFICATION_T1..T3 à api:80 (jamais depuis l'environnement), TRASH_PURGE_OWNER conservé ;
+#   (k) les clés NOTIFICATION_* n'acceptent que api:80 ou notification:8080 (et inversement
+#       « notification:8080 » est refusé aux autres familles) ; aller et retour accepté.
 # Usage : taskora-upstream-migration.sh <image web> [préfixe des ressources jetables]
 # Conteneurs et volumes jetables (préfixe), supprimés à la fin ; aucune pile compose, aucun réseau.
 # « api » est résolu vers 127.0.0.1 pour « nginx -t » (proxy_pass statique de /api/).
@@ -27,8 +31,8 @@ fail() {
   exit 1
 }
 cleanup() {
-  docker rm -f "$PREFIX-a" "$PREFIX-b" "$PREFIX-f" "$PREFIX-i" > /dev/null 2>&1 || true
-  docker volume rm -f "$PREFIX-va" "$PREFIX-vb" "$PREFIX-vf" "$PREFIX-vg" "$PREFIX-vi" > /dev/null 2>&1 || true
+  docker rm -f "$PREFIX-a" "$PREFIX-b" "$PREFIX-f" "$PREFIX-i" "$PREFIX-j" > /dev/null 2>&1 || true
+  docker volume rm -f "$PREFIX-va" "$PREFIX-vb" "$PREFIX-vf" "$PREFIX-vg" "$PREFIX-vi" "$PREFIX-vj" > /dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -79,7 +83,7 @@ running "$PREFIX-a" || {
   fail "(a) web n'a pas démarré sur un fichier d'image antérieure"
 }
 shown="$(docker exec "$PREFIX-a" taskora-upstream show | tr '\n' ' ')"
-want="IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=off BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=api:80 BOARD_T3_UPSTREAM=api:80 BOARD_T4_UPSTREAM=api:80 BOARD_T5_UPSTREAM=api:80 ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80 TRASH_PURGE_OWNER=api "
+want="IDENTITY_UPSTREAM=api:80 IDENTITY_WRITE_FREEZE=off BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=api:80 BOARD_T3_UPSTREAM=api:80 BOARD_T4_UPSTREAM=api:80 BOARD_T5_UPSTREAM=api:80 ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80 TRASH_PURGE_OWNER=api NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 "
 [ "$shown" = "$want" ] || fail "(a) amonts après migration « $shown », attendu « $want »"
 # Journaux lus d'abord (pas de « docker logs | grep -q » : SIGPIPE avec pipefail).
 logs="$(docker logs "$PREFIX-a" 2>&1)"
@@ -121,6 +125,23 @@ docker exec "$PREFIX-a" taskora-upstream set ATTACHMENT_T1_UPSTREAM=attachment:8
 grep -qx 'ATTACHMENT_T1_UPSTREAM=attachment:8080' <<< "$(docker exec "$PREFIX-a" taskora-upstream show)" || fail "(e) valeur non appliquée"
 docker exec "$PREFIX-a" taskora-upstream set ATTACHMENT_T1_UPSTREAM=api:80 > /dev/null || fail "(e) retour à api:80 refusé"
 echo "(e) OK : ATTACHMENT_T1_UPSTREAM commuté vers attachment:8080 puis rendu à api:80."
+
+# ---------------------------------------------------------------- (k) famille NOTIFICATION
+refused "(k)" NOTIFICATION_T1_UPSTREAM=notification:9999
+refused "(k)" NOTIFICATION_T1_UPSTREAM=attachment:8080
+refused "(k)" NOTIFICATION_T3_UPSTREAM=board:8080
+refused "(k)" BOARD_T1_UPSTREAM=notification:8080
+refused "(k)" ATTACHMENT_T1_UPSTREAM=notification:8080
+refused "(k)" NOTIFICATION_T4_UPSTREAM=api:80
+for n in 1 2 3; do
+  docker exec "$PREFIX-a" taskora-upstream set "NOTIFICATION_T${n}_UPSTREAM=notification:8080" > /dev/null \
+    || fail "(k) set NOTIFICATION_T${n}_UPSTREAM=notification:8080 refusé"
+  grep -qx "NOTIFICATION_T${n}_UPSTREAM=notification:8080" <<< "$(docker exec "$PREFIX-a" taskora-upstream show)" \
+    || fail "(k) NOTIFICATION_T${n}_UPSTREAM non appliquée"
+  docker exec "$PREFIX-a" taskora-upstream set "NOTIFICATION_T${n}_UPSTREAM=api:80" > /dev/null \
+    || fail "(k) retour de NOTIFICATION_T${n}_UPSTREAM à api:80 refusé"
+done
+echo "(k) OK : liste fermée de la famille NOTIFICATION ; T1 à T3 commutées puis rendues à api:80."
 
 # ---------------------------------------------------------------- (g), (h) interrupteur de la purge (T5)
 # « $PREFIX-a » porte BOARD_T5_UPSTREAM=api:80 et TRASH_PURGE_OWNER=api.
@@ -173,6 +194,29 @@ migrated f api:80 api board
 docker rm -f "$PREFIX-f" > /dev/null
 migrated f board:8080 board api
 
+# ---------------------------------------------------------------- (j) migration depuis 12 clés
+# shellcheck disable=SC2016
+{
+  file_11_keys board:8080
+  printf 'map "" $trash_purge_owner { default "none"; }\n'
+} | seed "$PREFIX-vj"
+docker run -d --name "$PREFIX-j" --network none --add-host api:127.0.0.1 \
+  -e NOTIFICATION_T1_UPSTREAM=notification:8080 -e TRASH_PURGE_OWNER=api \
+  -v "$PREFIX-vj":/etc/nginx/taskora-upstreams "$IMAGE" > /dev/null
+sleep 3
+running "$PREFIX-j" || {
+  docker logs "$PREFIX-j" >&2 || true
+  fail "(j) web n'a pas démarré sur un fichier à 12 clés"
+}
+got="$(docker exec "$PREFIX-j" taskora-upstream show | grep -x -e "BOARD_T5_UPSTREAM=.*" -e "TRASH_PURGE_OWNER=.*" -e "NOTIFICATION_.*" | tr '\n' ' ')"
+want="BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=none NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 "
+[ "$got" = "$want" ] || fail "(j) « $got » après migration, attendu « $want »"
+logs="$(docker logs "$PREFIX-j" 2>&1)"
+grep -q "MIGRÉ" <<< "$logs" || fail "(j) WARN de migration absent"
+grep -q "NOTIFICATION_T1_UPSTREAM=notification:8080 (environnement) IGNORÉ" <<< "$logs" \
+  || fail "(j) la valeur d'environnement de NOTIFICATION_T1_UPSTREAM n'est pas signalée comme ignorée"
+echo "(j) OK : fichier à 12 clés migré, NOTIFICATION_T1..T3 = api:80, valeurs existantes conservées."
+
 # ---------------------------------------------------------------- (b) clé BOARD manquante
 old_file api:80 sans-t3 | seed "$PREFIX-vb"
 before="$(file_of "$PREFIX-vb")"
@@ -207,4 +251,4 @@ grep -q "commuter BOARD_T5_UPSTREAM et TRASH_PURGE_OWNER ensemble" <<< "$logs" |
 [ -z "$(docker run --rm --network none -v "$PREFIX-vi":/d:ro --entrypoint ls "$IMAGE" /d)" ] || fail "(i) fichier écrit malgré le refus"
 echo "(i) OK : volume neuf incohérent, démarrage refusé, aucun fichier écrit."
 
-echo "taskora-upstream : tests (a) à (i) réussis."
+echo "taskora-upstream : tests (a) à (k) réussis."

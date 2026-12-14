@@ -1,0 +1,9 @@
+# Développement et CI (notification-compat) : publie l'API de notification-service sur la boucle locale.
+#   docker compose -f docker-compose.yml -f docker-compose.notification-dev.yml --profile notification up -d --build
+# Le port de gestion (8091, /actuator/health) n'est jamais publié. Jamais dans la pile d'exploitation.
+services:
+  notification:
+    # Le réseau « backend » est interne : un réseau non interne est requis pour publier un port.
+    networks: [backend, default]
+    ports:
+      - "${NOTIFICATION_BIND:-127.0.0.1}:${NOTIFICATION_PORT:-8085}:8080"

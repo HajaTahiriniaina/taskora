@@ -1,0 +1,12 @@
+# Sortie réseau de notification-service vers les services push des navigateurs (N-ADR-7, avis de Manuel).
+# PRÉPARÉE, NON UTILISÉE EN T0 : ni en CI, ni dans la pile taskora avant T2 (accord de l'utilisateur).
+#   docker compose -f docker-compose.yml -f docker-compose.notification-egress.yml --profile notification up -d
+# Limite : un réseau bridge non interne ouvre tout Internet (compose ne filtre pas par domaine) ; la
+# restriction des destinations est faite par le service (liste blanche et filtre d'adresses, N-ADR-5).
+services:
+  notification:
+    networks: [backend, push_egress]
+
+networks:
+  # Réseau dédié, non interne, auquel SEUL notification est attaché (aucun voisin, contrairement à « default »).
+  push_egress:
