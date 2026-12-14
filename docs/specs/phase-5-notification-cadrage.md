@@ -68,6 +68,21 @@ Lecture seule du code de `main` (`b0c1c20`) : `backend/src` (entités, dépôts,
 | EN6 | `$` final des expressions de `p256dh`, `auth` et de l'hôte : un `\n` final est accepté et stocké ; une clé `p256dh` de 200 caractères suivie de `\n` dépasse la colonne → 500 probable | NF23, NF24 | ancrage strict `\z` (refus 400) |
 | EN7 | Deux abonnements simultanés du même navigateur : deux `INSERT` → violation de l'index unique → 500 pour le second | `PushController::subscribe` | écriture par `INSERT … ON DUPLICATE KEY UPDATE` : 201 pour les deux, une seule ligne |
 | EN8 | Journaux : `getReason()` et le message d'exception Guzzle peuvent contenir l'URL complète de l'endpoint | `PushSender::report` | journal limité au code HTTP, à l'hôte et à l'id de l'abonnement (R-N9) |
+### 1.7 Mesures et corrections du 14/12/2026 (étape 0 de T0)
+
+**EN1 confirmé par mesure** (Manuel, pile jetable `-p taskora-notif-t0-en1`, Symfony + MariaDB, code de `origin/main` a13659d, données `@exemple.test`, pile supprimée) : `POST /api/notifications/{id}/read` et `DELETE /api/notifications/{id}` sur `board_invite`, `member_joined`, `member_removed` sans carte → **500** `{"error":"Erreur interne du serveur."}`, journal `TypeError: App\Service\Trash::isTrashed(): Argument #1 ($o) must be of type object, null given` ; les lignes restent `is_read = 0` et ne sont pas supprimées ; même 500 pour un autre compte (le plantage précède le contrôle du destinataire). Témoin avec carte : 200 / 204. `read-all` fonctionne (contournement du marquage seulement, aucune suppression possible). Confirmé aussi par lecture (BackAli, sha256 des sources identiques à l'image `taskora-api:latest` locale). La pile `taskora` n'a pas été mesurée. Signalé à l'utilisateur comme incident.
+
+**EN2 et EN3 confirmés** par la même mesure (404 `Erreur` pour la notification d'un autre avec carte, 404 `Ressource introuvable.` pour l'inexistante ; 404 corbeille pour le destinataire).
+
+**Corrections** (détail : [notification-migration.md](../architecture/notification-migration.md) §1.3) :
+- **EN4** : id non numérique → **404** `The value for the "id" route parameter is invalid.` (message anglais du framework), pas 500.
+- **EN5** : `keys` en chaîne → 400 `Clés de notification invalides.` ; un tableau devient `"Array"` (`device: []` stocké `Array`).
+- **EN6 / NF23** : `parse_url` remplace les caractères de contrôle par `_` : `\n` juste après l'hôte refusé, `\n` final dans le chemin accepté ; Symfony accepte aussi le port `:0`, un utilisateur vide ou `"0"`, `https://:pw@fcm.googleapis.com/x`.
+- **NF18** : web-push v11 envoie en séquence par PSR-18, sans redirection ; texte clair complété à 2 820 octets ; `exp` = + 12 h ; `Authorization: vapid t=…, k=…` et `Content-Type: application/octet-stream`.
+- **NF22** : erreurs de transport en `WARN` avec l'URL complète ; une exception dans `prepare()` perd tout le lot ; rapport rattaché par l'URI normalisée.
+- **NF17 / Q-T0-2** : heure ambiguë d'octobre → `+01:00` en PHP 8.4 (contredit B-ADR-11 point 1 et `LegacyClockTest#ambiguousOctoberHour` de board : défaut probable de board, hors T0, signalé).
+
+**Écarts nouveaux** (HYPOTHÈSE: corrigés dans notification-service par extension de D-NOTIF-7 = a, divergences listées dans les tests ; à confirmer par l'utilisateur, sans effet sur T0 hors EN9) : EN9 `eventId` suivi de `\n` → 500 (erreur 1406) ; EN10 un abonnement corrompu fait perdre tout le lot ; EN11 rapport non rattaché quand l'URI normalisée diffère ; N-DV-6 `device` non chaîne → `null` ; N-DV-9 test push sans VAPID → 400 au lieu de 500 ; N-DV-10 id hors forme → 404 avec le message de l'opération.
 
 ## 2. Périmètre du service
 
