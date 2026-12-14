@@ -670,5 +670,32 @@ Mêmes seuils que §5, §B5 et AT5, plus : 0 test `@Disabled` ou tag exclu non j
 `<sha-test-notification-t0>` = commit `test(notification): tranche T0` de BackTesteur (étape 1). Entre ce commit et la tête de branche, aucune modification de `services/notification-service/src/test/**`, sauf un commit de correction de test **accepté par écrit** par BackAli (SHA et motif consignés dans la recette), qui ne peut que corriger une erreur du test ou le durcir. BackCodeur n'en écrit aucun. Valeur à inscrire ici après l'étape 1 : `f27e960`.
 - **Correction de test acceptée par écrit (BackAli, 14/12/2026, avant l'étape 2)** : un seul commit de BackTesteur, `test(notification): T0 — corrections après arbitrage (upsert, Retry-After, 404 8088)`, limité à `NotificationDbPrivilegesIT#deviceUpsert` (séquence INSERT, 1062, UPDATE par colonnes ; ODKU constaté refusé), `PushRetryPolicyTest` et `PushGatewayIT#refused` + nouveau `#retryAfterHeader` (Retry-After porté par `Refused`), `NotificationRoutingCompatTest#internalNotExposed` (corps exact du 404 de 8088), et les squelettes `PushResult`/`PushRetryPolicy` (signatures). Motif : contradiction mesurée entre les droits et l'ODKU ; signature incapable de porter une exigence de N-ADR-6 ; assertion contraire au comportement voulu. Aucune exigence affaiblie (EN7, N-ADR-6 et SC-NOTIF-008 sont durcis ou précisés). SHA à inscrire ici par BackAli à la réception.
 
+**Valeurs inscrites (BackAli, 14/12/2026, après la revue boucle 1, revue m7)** :
+- `<sha-test-notification-t0>` = **`f27e960`** (`test(notification): tranche T0`).
+- Commits de test **acceptés** (autorisés par écrit par Paul, relus par BackAli et par BackReviewer, revue boucle 1 §6) :
+  | SHA | Motif | Effet sur les exigences |
+  |---|---|---|
+  | `e44c30b` | corrections après arbitrage, liste ci-dessus (`deviceUpsert`, Retry-After porté par `Refused`, corps exact du 404 de 8088, squelettes `PushResult` et `PushRetryPolicy`) ; un cas ajouté hors liste nominative, `redirectRetryAfterIgnored` | **durcissement** : assertions remplacées plus fortes, aucune retirée |
+  | `4e19ab8` | couverture de `parse_url` (jeu **E** porté de 128 à 201 entrées : 73 ajoutées, 0 retirée, 0 modifiée ; sorties reproduites par PHP) et recettes OpenRewrite mécaniques sur 6 fichiers Java (`getFirst()`, `waitFor(Duration)`, références de méthodes, `equals` inversé) | **durcissement** (jeu E) ; réécritures de forme strictement équivalentes |
+- Aucune autre modification de `services/notification-service/src/test/**` entre `f27e960` et `64f4f4a`.
+- **Boucle 2 (autorisée à l'avance par BackAli, 14/12/2026, N-ADR-10)** : un commit de BackTesteur `test(notification): T0 — boucle 2 (échéance de 8 s, NOT_CONFIGURED, PAYLOAD_TOO_LARGE)`, fait **uniquement d'ajouts** dans `PushGatewayIT`, `PushServiceSimulator`, `PushRetryPolicyTest` et un nouveau `HttpPushGatewayTest`, plus deux constantes de squelette dans `PushResult.FailureKind` et la branche correspondante de `PushRetryPolicy` (pour que les tests compilent, comme `e44c30b`) ; et, **seulement avec l'accord écrit de Paul**, la réécriture équivalente de l'expression de `ArchitectureTest.java:350` (N-ADR-10 point 5), seule modification admise. SHA à inscrire ici à la réception.
+
 ## NT7. Avis attendu de Manuel (étape 0, ordre de travail §5 point 5)
 Réponse écrite sous cette section, avant l'étape 4 : (a) réseau de sortie (`push_egress` dédié ou `default`) et sa surcouche ; (b) faisabilité du double du résolveur DNS dans le contexte de test (aucune action de Manuel attendue : il est dans la JVM de test, N-ADR-5 point 5) ; (c) `mem_limit: 512m` et la mesure demandée par N-ADR-7 ; (d) partage du verrou Docker avec la répétition de T2 de board (génération de l'oracle, passes `compat` locales) ; (e) port de développement 8085 et uid 10004 libres.
+
+### Réponse de Manuel à NT7 (mesures relayées par BackAli le 14/12/2026) — point (c) et image
+| Mesure | Valeur | Critère | Statut |
+|---|---|---|---|
+| Mémoire au démarrage | 215 Mio | — | — |
+| Pic après 8 000 requêtes | 320 Mio | pic + 30 % = 416 Mio ≤ 512 Mio (N-ADR-7) | **tenu** : `mem_limit: 512m` confirmé |
+| Démarrage à froid / `healthy` | 14,3 s / 16,8 s | < 30 s | **tenu** |
+| Trivy (image) | 0 HIGH/CRITICAL | 0 corrigeable (NT5) | **tenu** |
+| Swap | 512 Mo par défaut, non limité (`memswap_limit` absent) | — | **à corriger** : NT8 point 1 |
+
+Décision de BackAli (N-ADR-7) : 512m maintenu ; le pic dépasse de 20 Mio l'estimation (300 Mio) sans effet sur la limite, à remesurer en T3 avec la file et le relais. Points (a), (b), (d), (e) de NT7 : réponse de Manuel attendue sous cette section si elle n'a pas été donnée ailleurs ; (b) n'appelle aucune action.
+
+## NT8. Suites de la revue T0 boucle 1 (BackAli → Manuel, 14/12/2026)
+1. **Swap** (N-ADR-7) : `memswap_limit: 512m` sur le service `notification` de `docker-compose.yml` (égal à `mem_limit`, aucun swap). `notification-compose-check` vérifie en plus que `memswap_limit` est égal à `mem_limit` dans la configuration résolue (avec et sans les surcouches `notification-dev` et `notification-egress`). Proposition non exigée en T0 : même réglage pour identity, board et attachment, à soumettre à BackAli avec une mesure.
+2. **À consigner avant la recette** (revue boucle 1, §9) : passage de `NotificationRoutingCompatTest` sur pile jetable `taskora-notif-t0-compat` (SC-NOTIF-008, **critique** : nombre de tests exécutés, 0 échec, rapport joint) ; cas (j) et (k) de `frontend/docker/tests/taskora-upstream-migration.sh` ; inspection du conteneur (SC-NOTIF-019 : `User`, `ReadonlyRootfs`, `CapDrop`, `SecurityOpt`, réseaux) ; job `notification-security` (Dependency-Check) vert.
+3. **Aucun workflow modifié pour Sonar** : l'exclusion `n1` (N-ADR-9) est dans `services/pom.xml`, déjà lu par `notification-sonar`.
+4. **Durée de `notification-build`** : la boucle 2 ajoute trois cas d'environ 9 à 15 s chacun à `PushGatewayIT` (N-ADR-10 point 1) ; aucun délai de job à changer si la marge actuelle dépasse une minute, sinon le signaler.
