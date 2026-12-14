@@ -5,6 +5,7 @@ import com.taskora.attachment.application.port.out.Delivery;
 import com.taskora.attachment.application.port.out.ObjectInfo;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
@@ -12,8 +13,11 @@ import com.taskora.attachment.domain.model.Slugger;
 import com.taskora.attachment.domain.model.StorageKey;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
@@ -89,10 +93,11 @@ public final class LocalObjectStorage implements ObjectStoragePort {
 
   @Override
   public Optional<ObjectInfo> info(StorageKey key) {
-    Path path = pathOf(key);
-    if (!Files.isRegularFile(path)) {
+    Optional<Path> real = realFile(key);
+    if (real.isEmpty()) {
       return Optional.empty();
     }
+    Path path = real.get();
     try {
       return Optional.of(new ObjectInfo(Files.size(path), detector.detect(path)));
     } catch (NoSuchFileException e) {
@@ -140,12 +145,84 @@ public final class LocalObjectStorage implements ObjectStoragePort {
     }
   }
 
+  /**
+   * Fichier réel d'une clé (DV-9) : liens symboliques résolus, le résultat doit rester sous la
+   * racine réelle et être un fichier ordinaire. Absent, hors racine ou non ordinaire : vide.
+   */
+  private Optional<Path> realFile(StorageKey key) {
+    try {
+      Path realRoot = root.toRealPath();
+      Path real = realRoot.resolve(key.value()).toRealPath();
+      if (!real.startsWith(realRoot) || !Files.isRegularFile(real, LinkOption.NOFOLLOW_LINKS)) {
+        return Optional.empty();
+      }
+      return Optional.of(real);
+    } catch (NoSuchFileException | NotDirectoryException e) {
+      return Optional.empty();
+    } catch (FileSystemException e) {
+      String reason = e.getReason();
+      if (reason != null
+          && (reason.contains("Not a directory") || reason.contains("Too many levels"))) {
+        return Optional.empty();
+      }
+      throw unavailable("read", e);
+    } catch (IOException e) {
+      throw unavailable("read", e);
+    }
+  }
+
+  @Override
+  public ObjectStream read(StorageKey key) {
+    Path real = realFile(key).orElseThrow(ObjectNotFoundException::new);
+    try {
+      long size = Files.size(real);
+      InputStream in = Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS);
+      return new LocalObjectStream(in, size);
+    } catch (NoSuchFileException e) {
+      throw new ObjectNotFoundException();
+    } catch (IOException e) {
+      throw unavailable("read", e);
+    }
+  }
+
+  /** Flux d'un fichier local ; l'abandon ferme simplement le fichier. */
+  private static final class LocalObjectStream implements ObjectStream {
+    private final InputStream in;
+    private final long size;
+
+    LocalObjectStream(InputStream in, long size) {
+      this.in = in;
+      this.size = size;
+    }
+
+    @Override
+    public InputStream body() {
+      return in;
+    }
+
+    @Override
+    public long size() {
+      return size;
+    }
+
+    @Override
+    public void abort() {
+      try {
+        in.close();
+      } catch (IOException e) {
+        // Fermeture d'un flux abandonné : rien d'autre à faire.
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      in.close();
+    }
+  }
+
   @Override
   public Delivery deliveryFor(StorageKey key, String filename, boolean inline, String contentType) {
-    Path path = pathOf(key);
-    if (!Files.isRegularFile(path)) {
-      throw new ObjectNotFoundException();
-    }
+    Path path = realFile(key).orElseThrow(ObjectNotFoundException::new);
     String disposition =
         ContentDisposition.make(
             inline ? "inline" : "attachment", filename, AsciiFallback.of(filename, slugger));

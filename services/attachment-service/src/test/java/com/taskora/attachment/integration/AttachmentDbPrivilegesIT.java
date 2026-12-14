@@ -1,6 +1,7 @@
 package com.taskora.attachment.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import com.taskora.attachment.support.AttachmentDatabase;
@@ -246,14 +247,18 @@ class AttachmentDbPrivilegesIT {
   @DisplayName(
       "SC-ATTACH-019 — schéma technique attachment : création, modification et suppression de"
           + " table autorisées (Flyway)")
-  void technicalSchema() throws SQLException {
-    try (Connection c = AttachmentDatabase.attachmentConnection();
-        Statement s = c.createStatement()) {
-      s.execute("CREATE TABLE attachment.it_probe (id INT PRIMARY KEY)");
-      s.execute("ALTER TABLE attachment.it_probe ADD COLUMN v INT");
-      s.execute("INSERT INTO attachment.it_probe (id, v) VALUES (1, 2)");
-      s.execute("DELETE FROM attachment.it_probe");
-    }
+  void technicalSchema() {
+    assertThatCode(
+            () -> {
+              try (Connection c = AttachmentDatabase.attachmentConnection();
+                  Statement s = c.createStatement()) {
+                s.execute("CREATE TABLE attachment.it_probe (id INT PRIMARY KEY)");
+                s.execute("ALTER TABLE attachment.it_probe ADD COLUMN v INT");
+                s.execute("INSERT INTO attachment.it_probe (id, v) VALUES (1, 2)");
+                s.execute("DELETE FROM attachment.it_probe");
+              }
+            })
+        .doesNotThrowAnyException();
     AttachmentDatabase.rootExecute(List.of("DROP TABLE attachment.it_probe"));
   }
 }

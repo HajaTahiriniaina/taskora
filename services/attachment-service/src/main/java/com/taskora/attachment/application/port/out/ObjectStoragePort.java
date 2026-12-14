@@ -67,6 +67,19 @@ public interface ObjectStoragePort {
   InputStream openStream(StorageKey key);
 
   /**
+   * Flux de l'objet pour {@code /api/attachments/{id}/content} (A-ATT-14 point 4) : {@code
+   * ObjectNotFoundException} si absent, {@code StorageUnavailableException} sinon. Méthode par
+   * défaut pour ne pas casser la doublure du port écrite en T0 (test intouchable) ; BackCodeur la
+   * surcharge dans les deux adaptateurs.
+   *
+   * @param key clé
+   * @return flux à fermer par l'appelant
+   */
+  default ObjectStream read(StorageKey key) {
+    throw new UnsupportedOperationException("T1 : ObjectStoragePort.read");
+  }
+
+  /**
    * Diffusion (AF18) : redirection S3 sans contrôle d'existence, ou fichier local.
    *
    * @param key clé

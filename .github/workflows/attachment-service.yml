@@ -58,6 +58,10 @@ jobs:
       # compose : attachment-compat).
       - name: Unitaires, ArchUnit, oracles, intégration (Testcontainers), JaCoCo
         run: ./mvnw -B -ntp -pl attachment-service -am verify
+      # AT9.5 : classes de T1 nommément exécutées, aucun test ignoré, tag « volume » joué.
+      - name: Tests de T1 réellement exécutés
+        working-directory: services/attachment-service
+        run: ../../.github/scripts/attachment-verify-guard.sh
       - name: Rapports JUnit et couverture
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

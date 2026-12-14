@@ -1,0 +1,2629 @@
+{
+    "header": {
+        "generator": "services/attachment-service/src/test/resources/php-oracle/generate-t1.sh",
+        "image": "sha256:cbe04895d6f2deccc90695ad63bccba54e90d1caca296b93e9d9e2bff8b83522",
+        "php": "8.4.28",
+        "packages": {
+            "symfony/http-foundation": "v8.1.12",
+            "symfony/http-kernel": "v8.1.12",
+            "symfony/routing": "v8.1.12"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Uploads.php": "41466cfcce9dae9cfc89c50d635c8b548067614668a4078dd1a43931e0dc9149",
+            "src/Entity/Attachment.php": "cdc5d0fa7e81249d62249508d863d9388988c9a2d0cc3e004ecc7511535110b4",
+            "src/Service/DocumentPreview.php": "620e60754cd6c37be54e71c22ea152c60c555f2ce6ce9839bb9c55ec1c32a3d9",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Repository/AttachmentRepository.php": "3f8336ad6ff1d63f974ea70a6ff1c3483f0a2b9796abab753845790038028864",
+            "src/Controller/AttachmentController.php": "79d827fbf356bb8c9e5ae7c6dd4f24a437cf125eb7fc64eabca791459c9a1a1e",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Controller/UploadController.php": "d8127180d33543ee8104cf5e142a1618b99190aaa74ef554db40cc2ab17bee6d",
+            "src/Storage/S3FileStorage.php": "ecaf0cad5a22b528fda75cce0fa887760b573c0c511c56c51f256ab97f42956f",
+            "src/Storage/LocalFileStorage.php": "5b451f8e1f4b4760ede37c7d81b5116e44e29cd4fffbc628e6fd3f54495872f7",
+            "src/Storage/StorageFactory.php": "33fe53a9c09d72c4b40149e71755ea027ab24a648a9d07729a0b5215aa78606b",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "vendorSources": {
+            "vendor/symfony/http-foundation/BinaryFileResponse.php": "aaa35ab72218186369f50431fd97f4fe209170ff0b58ddabb1f2c63c5655885e",
+            "vendor/symfony/http-foundation/RedirectResponse.php": "e39aefecfeb338b43c3d5a28942548a064bfd2564977c41ad5e5a2673d6cf497",
+            "vendor/symfony/http-foundation/InputBag.php": "317bcbf674772a0d015e49c96922af3a9c9ce20116b47c8fdfb91bc04654ad0a",
+            "vendor/symfony/http-kernel/Controller/ArgumentResolver/RequestAttributeValueResolver.php": "5f0841a2912b7d38be215e270068d3082bf0b71a30f026a6836cf49654d1275d"
+        },
+        "oracleSha256": "c37261c5fb43d93ad29c6e82550d7d3132f805700194e809d348029906d752df",
+        "casesSha256": "b498ea2a01e9e79550bac92c9370f9337231bdc7bc2062309ee9d9abbf77328d",
+        "mtime": 1796119200,
+        "size": 300000,
+        "function": "O18 BinaryFileResponse::prepare() + sendContent()"
+    },
+    "results": [
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": null,
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": null,
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": null,
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": null,
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-99",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "100",
+                    "content-range": "bytes 0-99/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "537cf60b8442701a8dfb64c43bb16826442a7d4ada97cecf2c6fc9b8c9423770",
+                "bodyLength": 100
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-99",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "100",
+                    "content-range": "bytes 0-99/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "537cf60b8442701a8dfb64c43bb16826442a7d4ada97cecf2c6fc9b8c9423770",
+                "bodyLength": 100
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-99",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-99",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-100",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "100",
+                    "content-range": "bytes 299900-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "03024fbeb93c5ad0c7dd7520485a8aaedcd5b17bb9569742a95d1dc3fa087202",
+                "bodyLength": 100
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-100",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "100",
+                    "content-range": "bytes 299900-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "03024fbeb93c5ad0c7dd7520485a8aaedcd5b17bb9569742a95d1dc3fa087202",
+                "bodyLength": 100
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-100",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-100",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-400000",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-400000",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-400000",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-400000",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-0",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 0-0/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-0",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 0-0/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-0",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-0",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299999",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299999",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299999",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299999",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299990-400000",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 299990-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d92a50b39e95b0352380f1b7a4976f7e16fb201534b386298440973202ff3ab7",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299990-400000",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 299990-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d92a50b39e95b0352380f1b7a4976f7e16fb201534b386298440973202ff3ab7",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299990-400000",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299990-400000",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-500000",
+            "ifRange": null,
+            "value": {
+                "status": 416,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes */300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-500000",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 416,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes */300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-500000",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=400000-500000",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=5-1",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=5-1",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=5-1",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=5-1",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-9,20-29",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-9,20-29",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-9,20-29",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-9,20-29",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=abc",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=abc",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=abc",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=abc",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "BYTES=0-9",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 0-9/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "1adb7c12195733e8df897a85a2adcb2b38cffc417d70035c8c4e22973f724786",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "BYTES=0-9",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 0-9/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "1adb7c12195733e8df897a85a2adcb2b38cffc417d70035c8c4e22973f724786",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "BYTES=0-9",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "BYTES=0-9",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "items=0-9",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "items=0-9",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "items=0-9",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "items=0-9",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes= 0-9",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes= 0-9",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes= 0-9",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes= 0-9",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-range": "bytes 0-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=300000-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=300000-",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=300000-",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=300000-",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-299999",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-299999",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-299999",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=299999-299999",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-1",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-1",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "1",
+                    "content-range": "bytes 299999-299999/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "d1211001882d2ce16a8553e449b6c8b7f71e61836efc2e416143808f20e721e7",
+                "bodyLength": 1
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-1",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-1",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-0",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-0",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-0",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=-0",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299998",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "299999",
+                    "content-range": "bytes 0-299998/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "3176f1cc853c79160f4e022b910259f7aa64d589d8ffdf050fefa810f1ff3c97",
+                "bodyLength": 299999
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299998",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "299999",
+                    "content-range": "bytes 0-299998/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "3176f1cc853c79160f4e022b910259f7aa64d589d8ffdf050fefa810f1ff3c97",
+                "bodyLength": 299999
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299998",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=0-299998",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=00-09",
+            "ifRange": null,
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 0-9/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "1adb7c12195733e8df897a85a2adcb2b38cffc417d70035c8c4e22973f724786",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=00-09",
+            "ifRange": "@LAST_MODIFIED",
+            "value": {
+                "status": 206,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "10",
+                    "content-range": "bytes 0-9/300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "1adb7c12195733e8df897a85a2adcb2b38cffc417d70035c8c4e22973f724786",
+                "bodyLength": 10
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=00-09",
+            "ifRange": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "GET",
+            "range": "bytes=00-09",
+            "ifRange": "\"etag\"",
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "7c1a4a9631900ee65256ced54a72a9f06fff7ec4e749f9082e88a4c7d74535db",
+                "bodyLength": 300000
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "GET",
+            "range": null,
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "GET",
+            "range": "bytes=0-0",
+            "ifRange": null,
+            "value": {
+                "status": 416,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-range": "bytes */0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "GET",
+            "range": "bytes=-1",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "GET",
+            "range": "bytes=0-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": null,
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-99",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=-100",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=-400000",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-0",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-299999",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=299990-400000",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=400000-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=400000-500000",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=5-1",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-9,20-29",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=abc",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "BYTES=0-9",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "items=0-9",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes= 0-9",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=299999-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=300000-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=299999-299999",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=-1",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=-0",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=0-299998",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "main",
+            "size": 300000,
+            "method": "HEAD",
+            "range": "bytes=00-09",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "300000",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "HEAD",
+            "range": null,
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "HEAD",
+            "range": "bytes=0-0",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "HEAD",
+            "range": "bytes=-1",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        },
+        {
+            "file": "empty",
+            "size": 0,
+            "method": "HEAD",
+            "range": "bytes=0-",
+            "ifRange": null,
+            "value": {
+                "status": 200,
+                "headers": {
+                    "accept-ranges": "bytes",
+                    "cache-control": "max-age=2592000, private",
+                    "content-disposition": "inline; filename=photo.png",
+                    "content-length": "0",
+                    "content-type": "image/png",
+                    "last-modified": "Tue, 01 Dec 2026 10:00:00 GMT"
+                },
+                "bodySha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                "bodyLength": 0
+            }
+        }
+    ]
+}

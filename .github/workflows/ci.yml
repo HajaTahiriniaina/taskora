@@ -98,11 +98,11 @@ jobs:
           board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/workflows/board-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # attachment-service (phase 4, demande AT1) ; attachment_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par AttachmentDbPrivilegesIT) et les contrats du service.
-          attachment_service="$(match '^(services/attachment-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docker/mariadb/|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
+          attachment_service="$(match '^(services/attachment-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
           attachment_security="$(match '^(services/attachment-service/pom\.xml$|services/pom\.xml$|\.github/workflows/attachment-security\.yml$)')"
           # attachment_compat : zone AT1, plus l'outillage propre au job (docker/attachment-init/,
-          # docker/compat-runner/, .github/scripts/attachment-compose-check.sh).
-          attachment_compat="$(match '^(services/attachment-service/|services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/attachment-compose-check\.sh$|\.github/workflows/attachment-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # docker/compat-runner/, .github/scripts/attachment-compose-check.sh, pages de référence de T1).
+          attachment_compat="$(match '^(services/attachment-service/|services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|docs/contracts/fixtures/attachment-service/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/attachment-compose-check\.sh$|\.github/workflows/attachment-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.

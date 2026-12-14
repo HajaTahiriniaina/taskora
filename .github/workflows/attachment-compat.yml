@@ -3,7 +3,10 @@
 #   attachment-compose-check  SC-ATTACH-033 sur « docker compose config », sans construction ;
 #   attachment-compat         pile compose jetable : migration du fichier d'amonts de nginx, SC-ATTACH-018
 #                             (aucune route basculée en T0), SC-ATTACH-025 (objets interopérables, pilote
-#                             S3 puis pilote local), garde de dérive de l'oracle PHP, fuite des journaux.
+#                             S3 puis pilote local), passes de T1 (AT9 : SC-ATTACH-034, 036, 037, 038 :
+#                             S3 302, S3 301, local, à travers web, bascules 1/2/3 par taskora-upstream
+#                             sans recréer web), gardes de dérive de l'oracle PHP et des pages de
+#                             référence, fuite des journaux. Scripts : docker/compat-runner/.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet : l'émulateur S3 n'est pas publié et a la MÊME adresse (http://s3:9090) pour api,
 # attachment et les tests (URL présignées comparables) ; le volume « uploads » y est monté pour le
@@ -12,7 +15,8 @@ name: attachment-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « attachment_compat » : services/attachment-service/**,
 # services/board-service/**, services/identity-service/**, backend/**, docker-compose*.yml, docker/mariadb/**,
-# frontend/nginx.conf, frontend/Dockerfile, frontend/docker/**, ce fichier ; PR seulement.
+# docker/compat-runner/**, docs/contracts/fixtures/attachment-service/**, frontend/nginx.conf,
+# frontend/Dockerfile, frontend/docker/**, ce fichier ; PR seulement.
 on:
   workflow_call:
 
@@ -51,7 +55,7 @@ jobs:
 
   attachment-compat:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: read
     env:
@@ -68,7 +72,7 @@ jobs:
       WEB_BIND: 127.0.0.1
       WEB_INTERNAL_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
-      # Marqueurs X-Taskora-Backend (tests de routage) ; tous les amonts à api:80 (T0).
+      # Marqueurs X-Taskora-Backend (tests de routage) ; tous les amonts à api:80 au démarrage.
       ATTACHMENT_ROUTING_MARKER: "on"
       BOARD_ROUTING_MARKER: "on"
       # Stockage partagé de la surcouche CI (mêmes valeurs pour api, attachment et les tests).
@@ -76,6 +80,12 @@ jobs:
       ATTACHMENT_CI_S3_REGION: eu-west-3
       ATTACHMENT_CI_S3_PREFIX: /ci-pref/
       RUNNER_IMAGE: taskora-ci-attachment-runner:local
+      # SC-ATTACH-038 : board-service insère des pièces jointes de commentaire dans taskora.attachment.
+      BOARD_GRANT_COMMENT_FILES: "on"
+      # Propriétés ajoutées aux passes de T1 (classes qui appellent board et identity en direct).
+      T1_PROPS: -Dcompat.board.url=http://board:8080 -Dcompat.identity.url=http://identity:8080
+      T1_MIRROR: T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest,BoardCommentWriterCompatTest,TrelloTransferWriterCompatTest,IdentityTokenCompatTest
+      T1_SWITCHED: AttachmentRoutingT1CompatTest,AttachmentRoutingCompatTest#boardAndIdentityUnchanged+markerActiveOnDirectPort,T1WebPathCompatTest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -142,63 +152,15 @@ jobs:
           done
           $COMPOSE ps
 
-      # identity et board ne sont jamais recréés ni redémarrés pendant les passes (AT3 point 6).
-      - name: Relever l'état d'identity et de board
+      # identity, board et web ne sont jamais recréés ni redémarrés pendant les passes (AT3 point 6,
+      # AT9.1) ; les amonts initiaux servent de référence aux commutations de T1.
+      - name: Relever l'état d'identity, de board, de web et des amonts
         run: |
-          for svc in identity board; do
-            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")" > "$RUNNER_TEMP/$svc-state.ref"
-          done
-          cat "$RUNNER_TEMP"/identity-state.ref "$RUNNER_TEMP"/board-state.ref
-
-      - name: Préparer les scripts de passe
-        run: |
-          # Tests compat dans le conteneur, réseau « backend » du projet, Maven hors ligne.
-          # usage : compat-run.sh <suffixe du rapport> <pilote s3|local> <classe de test> [-Dprop=… …]
-          cat > "$RUNNER_TEMP/compat-run.sh" <<'SCRIPT'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          suffix="$1"; driver="$2"; class="$3"; shift 3
-          vols=()
-          if [ "$driver" = local ]; then vols=(-v "${PROJECT}_uploads:/srv/uploads"); fi
-          # Même contexte de dépôt que le préchauffage (Maven 3.9+ refuse hors ligne un artefact venu d'un
-          # dépôt « central-mirror » absent du contexte courant) : miroir, réglages (chemin du conteneur,
-          # le workspace y est monté en /w) et URL du wrapper (clé du répertoire wrapper/dists).
-          menv=()
-          if [ -n "${MAVEN_ARGS:-}" ]; then menv+=(-e "MAVEN_ARGS=${MAVEN_ARGS//$GITHUB_WORKSPACE//w}"); fi
-          if [ -n "${MAVEN_MIRROR_URL:-}" ]; then menv+=(-e "MAVEN_MIRROR_URL=$MAVEN_MIRROR_URL"); fi
-          if [ -n "${MVNW_REPOURL:-}" ]; then menv+=(-e "MVNW_REPOURL=$MVNW_REPOURL"); fi
-          # Identifiants S3 des tests : FACTICES (l'émulateur ne contrôle pas les signatures).
-          docker run --rm --network "${PROJECT}_backend" \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 "${vols[@]}" "${menv[@]}" \
-            -e AWS_ACCESS_KEY_ID=compat-test-access-key-factice -e AWS_SECRET_ACCESS_KEY=compat-test-secret-key-factice \
-            "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl attachment-service verify -Pcompat -DskipITs \
-            "-Dtest=$class" "-Dsurefire.reportNameSuffix=$suffix" \
-            -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
-            -Dcompat.claim.url=http://web:8088 -Dcompat.attachment.url=http://attachment:8080 \
-            "-Dcompat.storage.driver=$driver" -Dcompat.s3.endpoint=http://s3:9090 \
-            "-Dcompat.s3.bucket=$ATTACHMENT_CI_S3_BUCKET" "-Dcompat.s3.region=$ATTACHMENT_CI_S3_REGION" \
-            "-Dcompat.s3.prefix=$ATTACHMENT_CI_S3_PREFIX" -Dcompat.local.dir=/srv/uploads \
-            -Dcompat.local.container.dir=/app/public/uploads "-Dcompat.compose.project=$PROJECT" "$@"
-          # Garde « tests réellement exécutés » (AT3 point 6) : rapport présent, au moins un test, aucun ignoré.
-          report="services/attachment-service/target/surefire-reports/TEST-com.taskora.attachment.compat.$class-$suffix.xml"
-          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport $class ($suffix) absent"; exit 1; }
-          grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || { echo "::error::$class ($suffix) : aucun test exécuté"; exit 1; }
-          grep -q ' skipped="0"' <<<"$head" || { echo "::error::$class ($suffix) : tests ignorés"; exit 1; }
-          echo "$class ($suffix, pilote $driver) : exécuté, aucun test ignoré."
-          SCRIPT
-          cat > "$RUNNER_TEMP/unchanged.sh" <<'SCRIPT'
-          #!/usr/bin/env bash
-          # usage : unchanged.sh <passe> — identity et board ni recréés ni redémarrés.
-          set -euo pipefail
-          for svc in identity board; do
-            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
-            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
-              || { echo "::error::$svc recréé ou redémarré pendant la passe $1"; exit 1; }
-          done
-          echo "identity et board inchangés après la passe $1."
-          SCRIPT
-          chmod +x "$RUNNER_TEMP/compat-run.sh" "$RUNNER_TEMP/unchanged.sh"
+          docker/compat-runner/attachment-stack.sh snapshot
+          {
+            echo "| Classe | Passe | Tests | Durée | Garde |"
+            echo "|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       # Passe 2 (AT3 point 6.2) : amonts effectifs, valeurs hors liste refusées sans rechargement ni
       # écriture, puis SC-ATTACH-018 (AttachmentRoutingCompatTest).
@@ -221,16 +183,63 @@ jobs:
           echo "Amonts attachment = api:80 ; valeurs hors liste refusées sans écriture ni rechargement."
       - name: SC-ATTACH-018 — AttachmentRoutingCompatTest
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/compat-run.sh" routage s3 AttachmentRoutingCompatTest
+        run: docker/compat-runner/compat-run.sh routage s3 AttachmentRoutingCompatTest
 
       # Passe 3 (AT3 point 6.3) : SC-ATTACH-025, pilote S3 (émulateur partagé, même bucket et préfixe).
       - name: SC-ATTACH-025 — StorageInteropCompatTest, pilote S3
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/compat-run.sh" s3 s3 StorageInteropCompatTest
+        run: docker/compat-runner/compat-run.sh s3 s3 StorageInteropCompatTest
 
       - name: identity et board inchangés (passes 2 et 3)
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/unchanged.sh" "2-3"
+        run: docker/compat-runner/attachment-stack.sh unchanged "2-3"
+
+      - name: "T1 s3 : miroir et écrivains croisés (SC-ATTACH-034, 037, 038, 039)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh s3-302 s3 "$T1_MIRROR" $T1_PROPS
+      - name: "T1 s3 : chemins bruts à travers web, amont Symfony (SC-ATTACH-036)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh web-api-s3 s3 T1WebPathCompatTest $T1_PROPS
+      - name: "T1 s3 : bascule 1, tout sur Symfony"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh bascule1-s3 s3 AttachmentRoutingCompatTest $T1_PROPS
+      # Retour à api:80 dans le « trap » : fait même si la passe échoue.
+      - name: "T1 s3 : bascule 2, T1 sur attachment-service puis retour"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1 attachment:8080
+          docker/compat-runner/compat-run.sh bascule2-s3 s3 "$T1_SWITCHED" $T1_PROPS
+      - name: "T1 s3 : bascule 3, retour sur Symfony"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh bascule3-s3 s3 AttachmentRoutingCompatTest $T1_PROPS
+      - name: "T1 s3 : identity, board et web inchangés"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/attachment-stack.sh unchanged s3-t1
+
+      # Mode 301 : api ET attachment recréés avec la même URL publique ; rien d'autre.
+      - name: "T1 s3 : recréer api et attachment avec AWS_S3_PUBLIC_URL (301)"
+        id: public
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        env:
+          ATTACHMENT_CI_S3_PUBLIC_URL: https://cdn.exemple.test/
+        run: |
+          set -euo pipefail
+          docker/compat-runner/attachment-stack.sh capture s3-302
+          $COMPOSE up -d --no-build --no-deps --force-recreate api attachment
+          docker/compat-runner/attachment-stack.sh wait-healthy api attachment
+          for svc in api attachment; do
+            [ "$($COMPOSE exec -T "$svc" printenv AWS_S3_PUBLIC_URL)" = "$ATTACHMENT_CI_S3_PUBLIC_URL" ] \
+              || { echo "::error::$svc : AWS_S3_PUBLIC_URL inattendue"; exit 1; }
+          done
+          docker/compat-runner/attachment-stack.sh wait-web
+      - name: "T1 s3 : miroir en mode 301 (SC-ATTACH-037)"
+        if: ${{ !cancelled() && steps.public.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh s3-301 s3 T1MirrorCompatibilityTest $T1_PROPS
+      - name: "T1 s3-301 : identity, board et web inchangés"
+        if: ${{ !cancelled() && steps.public.outcome == 'success' }}
+        run: docker/compat-runner/attachment-stack.sh unchanged s3-301
 
       # Pilote local : recréation d'api et d'attachment avec la surcouche locale (volume uploads, ACL de
       # l'uid 10003 par uploads-acl), même projet ; identity et board ne sont pas touchés.
@@ -241,6 +250,7 @@ jobs:
           ATTACHMENT_CI_STORAGE_DRIVER: local
         run: |
           set -euo pipefail
+          docker/compat-runner/attachment-stack.sh capture s3-301
           # uploads-acl n'existe que dans la surcouche locale : son image n'a pas été construite au
           # démarrage de la pile (« up --no-build » échouerait : No such image). api et attachment
           # gardent leurs images déjà construites.
@@ -248,20 +258,40 @@ jobs:
           $COMPOSE -f docker-compose.attachment-local.yml up -d --no-build api uploads-acl attachment
           [ "$(docker inspect -f '{{.State.ExitCode}}' "$($COMPOSE -f docker-compose.attachment-local.yml ps -aq uploads-acl)")" = 0 ] \
             || { echo "::error::uploads-acl en échec"; exit 1; }
-          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
-          deadline=$((SECONDS + 300))
-          until [ "$(health api)" = healthy ] && [ "$(health attachment)" = healthy ]; do
-            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::api ou attachment non prêt (pilote local)"; exit 1; }
-            sleep 5
-          done
+          docker/compat-runner/attachment-stack.sh wait-healthy api attachment
           [ "$($COMPOSE exec -T api printenv STORAGE_DRIVER)" = local ] || { echo "::error::api n'est pas en pilote local"; exit 1; }
+          for svc in api attachment; do
+            [ -z "$($COMPOSE exec -T "$svc" printenv AWS_S3_PUBLIC_URL || true)" ] \
+              || { echo "::error::$svc : AWS_S3_PUBLIC_URL encore définie (pilote local)"; exit 1; }
+          done
+          docker/compat-runner/attachment-stack.sh wait-web
       - name: SC-ATTACH-025 — StorageInteropCompatTest, pilote local
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/compat-run.sh" local local StorageInteropCompatTest
+        run: docker/compat-runner/compat-run.sh local local StorageInteropCompatTest
 
-      - name: identity et board inchangés (pilote local)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: bash "$RUNNER_TEMP/unchanged.sh" local
+      - name: "T1 local : miroir et écrivains croisés (SC-ATTACH-034, 037, 038, 039)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh local local "$T1_MIRROR" $T1_PROPS
+      - name: "T1 local : chemins bruts à travers web, amont Symfony (SC-ATTACH-036)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh web-api-local local T1WebPathCompatTest $T1_PROPS
+      - name: "T1 local : bascule 1, tout sur Symfony"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh bascule1-local local AttachmentRoutingCompatTest $T1_PROPS
+      # Retour à api:80 dans le « trap » : fait même si la passe échoue.
+      - name: "T1 local : bascule 2, T1 sur attachment-service puis retour"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1 attachment:8080
+          docker/compat-runner/compat-run.sh bascule2-local local "$T1_SWITCHED" $T1_PROPS
+      - name: "T1 local : bascule 3, retour sur Symfony"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh bascule3-local local AttachmentRoutingCompatTest $T1_PROPS
+      - name: "T1 local : identity, board et web inchangés"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/attachment-stack.sh unchanged local-t1
 
       # Passe 4 (AT3 point 6.4) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
       - name: Garde de dérive de l'oracle PHP
@@ -277,6 +307,31 @@ jobs:
             exit 1
           fi
           echo "Oracle à jour : $(wc -l < "$RUNNER_TEMP/oracle.sha256") sources vérifiées."
+      # AT9 (O15 à O19) : les sources Symfony de vendor/ sont comparées dans l'image api de la pile.
+      - name: Garde de dérive de l'oracle PHP (vendor de l'image api)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          for f in services/attachment-service/src/test/resources/php-oracle/*.json; do
+            jq -r '.header.vendorSources // {} | to_entries[] | "\(.value)  \(.key)"' "$f"
+          done | sort -u > "$RUNNER_TEMP/oracle-vendor.sha256"
+          [ -s "$RUNNER_TEMP/oracle-vendor.sha256" ] || { echo "::error::aucune source vendor dans l'en-tête des JSON de l'oracle"; exit 1; }
+          $COMPOSE exec -T -w /app api sha256sum -c - < "$RUNNER_TEMP/oracle-vendor.sha256" \
+            || { echo "::error::Sources Symfony de vendor/ différentes de l'oracle : régénérer l'oracle (php-oracle/generate-t1.sh, BackTesteur)."; exit 1; }
+      - name: Pages de référence de T1 identiques au contrat
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          fixtures=docs/contracts/fixtures/attachment-service/t1
+          web=services/attachment-service/src/main/resources/web
+          diff -r services/attachment-service/src/test/resources/t1 "$fixtures"
+          cmp "$web/redirect.html.tmpl" "$fixtures/redirect.html.tmpl"
+          # Le gabarit d'erreur est paramétré : chaque page rendue doit être la référence, octet pour octet.
+          for page in "400:Bad Request" "404:Not Found" "500:Internal Server Error"; do
+            status="${page%%:*}"
+            sed -e "s/{status}/$status/g" -e "s/{label}/${page#*:}/g" "$web/error.html.tmpl" \
+              | cmp - "$fixtures/error-$status.html"
+          done
 
       - name: Rapports de tests
         if: always()
@@ -287,36 +342,18 @@ jobs:
           if-no-files-found: ignore
           path: services/attachment-service/target/surefire-reports/
 
-      # Passe 5 (AT3 point 6.5) : contrôle de fuite des journaux, toujours exécuté et bloquant :
-      # secrets éphémères, identifiants AWS factices, jeton JWT, signature ou identifiant d'URL
-      # présignée en clair, clé de stockage dans une ligne INFO d'attachment. Journaux publiés seulement
-      # s'ils sont propres et que le job a échoué.
+      # Passe 5 (AT3 point 6.5, AT9.4) : contrôle de fuite, toujours exécuté et bloquant, sur les
+      # journaux capturés avant chaque recréation (s3-302, s3-301) et en fin de job (local). Journaux
+      # publiés seulement s'ils sont propres et que le job a échoué.
       - name: Contrôle de fuite des journaux compose
         id: logs
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/compose-logs"
-          log="$RUNNER_TEMP/compose-logs/compose.log"
-          $COMPOSE -f docker-compose.attachment-local.yml logs --no-color > "$log" 2>&1 || true
-          leak=""
-          for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
-            if [ -n "${!name}" ] && grep -qF -- "${!name}" "$log"; then leak="$leak $name"; fi
-          done
-          for fake in ci-api-access-key-factice ci-api-secret-key-factice ci-attachment-access-key-factice ci-attachment-secret-key-factice compat-test-secret-key-factice; do
-            if grep -qF -- "$fake" "$log"; then leak="$leak identifiant-AWS($fake)"; fi
-          done
-          if grep -qE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak="$leak jeton-JWT"; fi
-          # Paramètres d'URL présignée : seule la valeur masquée « … » est admise (DV-4).
-          for param in X-Amz-Signature X-Amz-Credential X-Amz-Security-Token; do
-            if grep -oE "$param=[^&[:space:]\"']*" "$log" | grep -vqxF "$param=…"; then leak="$leak $param-en-clair"; fi
-          done
-          att="$($COMPOSE -f docker-compose.attachment-local.yml logs --no-color attachment 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' || true)"
-          if grep -qE '[0-9]{4}/[0-9]{2}/[a-f0-9]{32}' <<<"$att"; then leak="$leak clé-en-INFO(attachment)"; fi
-          if grep -qiE '@exemple\.test' <<<"$att"; then leak="$leak e-mail-en-INFO(attachment)"; fi
-          if [ -n "$leak" ]; then
-            rm -f "$log"
+          if ! docker/compat-runner/attachment-stack.sh capture local; then
+            echo "::warning::capture finale incomplète (pile absente ?)"
+          fi
+          if ! docker/compat-runner/attachment-leak-check.sh "$RUNNER_TEMP/compose-logs"; then
             echo "clean=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Fuite dans les journaux compose :$leak (journaux non publiés)."
             exit 1
           fi
           echo "clean=true" >> "$GITHUB_OUTPUT"

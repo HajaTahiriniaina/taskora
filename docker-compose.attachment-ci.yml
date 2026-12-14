@@ -26,7 +26,8 @@ services:
       AWS_S3_REGION: ${ATTACHMENT_CI_S3_REGION:-eu-west-3}
       AWS_S3_ENDPOINT: http://s3:9090
       AWS_S3_PREFIX: ${ATTACHMENT_CI_S3_PREFIX:-/ci-pref/}
-      AWS_S3_PUBLIC_URL: ""
+      # Vide (302) sauf pendant la passe s3-301 d'attachment-compat : MÊME valeur pour api et attachment.
+      AWS_S3_PUBLIC_URL: ${ATTACHMENT_CI_S3_PUBLIC_URL:-}
       AWS_ACCESS_KEY_ID: ci-api-access-key-factice
       AWS_SECRET_ACCESS_KEY: ci-api-secret-key-factice
 
@@ -40,6 +41,7 @@ services:
       AWS_S3_REGION: ${ATTACHMENT_CI_S3_REGION:-eu-west-3}
       AWS_S3_ENDPOINT: http://s3:9090
       AWS_S3_PREFIX: ${ATTACHMENT_CI_S3_PREFIX:-/ci-pref/}
-      AWS_S3_PUBLIC_URL: ""
+      # Vide (302) sauf pendant la passe s3-301 d'attachment-compat : MÊME valeur pour api et attachment.
+      AWS_S3_PUBLIC_URL: ${ATTACHMENT_CI_S3_PUBLIC_URL:-}
       AWS_ACCESS_KEY_ID: ci-attachment-access-key-factice
       AWS_SECRET_ACCESS_KEY: ci-attachment-secret-key-factice

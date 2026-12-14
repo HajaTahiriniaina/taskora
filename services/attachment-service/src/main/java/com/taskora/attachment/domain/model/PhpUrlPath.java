@@ -1,5 +1,7 @@
 package com.taskora.attachment.domain.model;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,20 +30,50 @@ final class PhpUrlPath {
 
   private static final Pattern PORT = Pattern.compile(PORT_RANGE);
 
-  /**
-   * {@code parse_host}, autorité jusqu'au premier {@code /}, {@code ?} ou {@code #} (qui doit
-   * exister : sans chemin, pas de chemin) : informations d'utilisateur jusqu'au dernier {@code @}
-   * (groupe atomique), puis hôte IPv6 entre crochets, ou hôte non vide suivi d'un port valide après
-   * le dernier « : », ou hôte non vide sans « : ».
-   */
-  private static final Pattern AUTHORITY =
-      Pattern.compile(
-          "(?>(?:[^/?#]*@)?)(?:\\[[^/?#]*\\]|[^/?#]+:" + PORT_RANGE + "|[^:/?#]+)(?=[/?#])");
-
   private static final Pattern PATH = Pattern.compile("[^?#]*");
   private static final Pattern CONTROL = Pattern.compile("[\\x00-\\x1F\\x7F]");
 
   private PhpUrlPath() {}
+
+  /**
+   * {@code rawurldecode} : chaque {@code %xx} devient l'octet correspondant (UTF-8), {@code +}
+   * reste {@code +}, un {@code %} mal formé reste tel quel (A-ATT-13 point 1).
+   *
+   * @param raw chemin brut
+   * @return chemin décodé
+   */
+  static String rawUrlDecode(String raw) {
+    if (raw.indexOf('%') < 0) {
+      return raw;
+    }
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream(raw.length());
+    int i = 0;
+    while (i < raw.length()) {
+      int high = raw.charAt(i) == '%' && i + 2 < raw.length() ? hexDigit(raw.charAt(i + 1)) : -1;
+      int low = high < 0 ? -1 : hexDigit(raw.charAt(i + 2));
+      if (low >= 0) {
+        bytes.write(high * 16 + low);
+        i += 3;
+      } else {
+        int codePoint = raw.codePointAt(i);
+        byte[] literal = new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8);
+        bytes.write(literal, 0, literal.length);
+        i += Character.charCount(codePoint);
+      }
+    }
+    return bytes.toString(StandardCharsets.UTF_8);
+  }
+
+  /** Valeur d'un chiffre hexadécimal ASCII, ou -1. */
+  private static int hexDigit(char c) {
+    if (c >= '0' && c <= '9') {
+      return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+      return c - 'a' + 10;
+    }
+    return c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+  }
 
   /**
    * Chemin de l'URL, ou chaîne vide (absent ou URL refusée).
@@ -96,9 +128,39 @@ final class PhpUrlPath {
     return s.startsWith("//") ? 2 : 0;
   }
 
-  /** Fin de l'autorité (début du chemin), ou -1 si l'autorité est refusée ou sans chemin. */
+  /**
+   * Fin de l'autorité (début du chemin), ou -1 si l'autorité est refusée ou sans chemin. {@code
+   * parse_host} : autorité jusqu'au premier {@code /}, {@code ?} ou {@code #} (qui doit exister),
+   * informations d'utilisateur jusqu'au dernier {@code @}, puis {@code [...]}, {@code hôte:port}
+   * (port de 0 à 65535, vide accepté) ou hôte sans {@code :}. Parcours linéaire, sans retour
+   * arrière.
+   */
   private static int afterHost(String s, int start) {
-    Matcher authority = AUTHORITY.matcher(s).region(start, s.length());
-    return authority.lookingAt() ? authority.end() : -1;
+    int end = start;
+    while (end < s.length() && "/?#".indexOf(s.charAt(end)) < 0) {
+      end++;
+    }
+    if (end == s.length()) {
+      return -1;
+    }
+    int at = s.lastIndexOf('@', end - 1);
+    int hostStart = at < start ? start : at + 1;
+    return validHost(s, hostStart, end) ? end : -1;
+  }
+
+  private static boolean validHost(String s, int from, int end) {
+    int length = end - from;
+    if (length == 0) {
+      return false;
+    }
+    if (length >= 2 && s.charAt(from) == '[' && s.charAt(end - 1) == ']') {
+      return true;
+    }
+    int colon = s.lastIndexOf(':', end - 1);
+    if (colon < from) {
+      return true;
+    }
+    // Le port ne contient pas de « : » : seul le dernier compte, avec au moins un caractère avant.
+    return colon > from && PORT.matcher(s).region(colon + 1, end).matches();
   }
 }
