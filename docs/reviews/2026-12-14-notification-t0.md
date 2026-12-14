@@ -127,3 +127,75 @@ Le dépôt n'a pas de détecteur de secrets. Si **Manuel** en ajoute un, il pour
 - `frontend/docker/tests/taskora-upstream-migration.sh`, cas (j) et (k) ;
 - construction de l'image, Trivy, inspection du conteneur (SC-NOTIF-019), mesure de `mem_limit` (N-ADR-7), démarrage en moins de 30 s ;
 - job `notification-security` (Dependency-Check).
+
+## Boucle 2 (sur 3) — `51339eb`, 14/12/2026
+
+Périmètre : `64f4f4a..51339eb` (`71f75f1` arbitrage, N-ADR-9 et N-ADR-10 ; `31c696d` infra ; `fc705c3` tests ; `51339eb` code). Le reste de la boucle 1 reste acquis.
+
+### 1. Verdict
+
+**ACCEPTÉ** : 0 bloquant, 0 majeur. B1 et M1 sont levés ; m1 à m7 sont traités.
+
+Condition avant fusion, inchangée : job CI `notification-security` (Dependency-Check) vert.
+
+### 2. Résultats des outils
+
+Conteneurs `eclipse-temurin:25-jdk` sur une archive de `51339eb`, sous le verrou Docker. Conteneurs, réseau et SonarQube jetables supprimés.
+
+| Contrôle | Commande | Statut | Résultat |
+|---|---|---|---|
+| Analyse statique | SonarQube 26.10 Community jetable, `-pl notification-service -am clean verify sonar:sonar -Psonar -Dsonar.qualitygate.wait=true` | vert | **0 bug, 0 vulnérabilité, 0 hotspot, 0 code smell** ; porte de qualité OK ; couverture : lignes 93,1 %, branches 91,9 % ; duplication 0 % ; 2 577 lignes |
+| Tests et couverture | même passe | vert | 1 174 unitaires et 102 IT, 0 échec, 0 ignoré ; seuils JaCoCo atteints |
+| Formatage, style, nullité | `-pl notification-service -am clean -Pquality verify -DskipTests -DskipITs` | vert | 80 fichiers propres, 0 violation Checkstyle, Checker sans erreur |
+| OpenRewrite | `-pl notification-service rewrite:dryRun` | vert | `Applying recipes would make no changes` |
+| Dépendances | OWASP Dependency-Check | **non rejoué en local** | Aucune dépendance modifiée depuis la boucle 1 (contrôle OSV : 0 vulnérabilité connue) |
+| Compose | `.github/scripts/notification-compose-check.sh` | vert | 150 contrôles, 0 échec (`memswap_limit` compris) |
+
+### 3. Points de la boucle 1
+
+| Point | État | Constat |
+|---|---|---|
+| B1 (`java:S4502`) | **levé** | `services/pom.xml` : une seule exclusion nouvelle, `n1`, règle `java:S4502`, fichier `**/com/taskora/notification/config/SecurityConfig.java`, forme exacte de N-ADR-9 ; `e1` à `a4` inchangés ; aucun `NOSONAR` |
+| M1 (échéance de 8 s) | **levé** | Trois cas de délai verts, relecture du code et sonde (§4) |
+| m1 (`NOT_CONFIGURED`) | levé | Contrôlé en premier, avant la liste blanche ; un `WARN` avec l'id seul ; non rejoué |
+| m2 (`PAYLOAD_TOO_LARGE`) | levé | Après la liste blanche, avant le chiffrement ; 4 078 octets envoyés, 4 079 refusés ; non rejoué |
+| m3 (exception hors du port) | levé | `RuntimeException` convertie en `Failure(IO)`, puis en `TIMEOUT` si l'échéance est passée ; aucun message journalisé ; les `Error` sont relancées |
+| m4 (`java:S8786`) | levé | Plus de code smell. Équivalence vérifiée sur 111 110 chaînes : 0 écart |
+| m5, m6, m7 | levés | N-ADR-8, N-ADR-5 point 3 et NT6 corrigés par `71f75f1` |
+
+### 4. M1 : relecture et sonde
+
+Relecture de `HttpPushGateway` : échéance unique prise à l'entrée de `send` ; attente du permis bornée ; envoi dans un fil virtuel attendu jusqu'à l'échéance, puis interruption et annulation ; garde avant chaque création de socket (adresse par adresse), avant et après la poignée TLS, et avant `MAIN_TRANSPORT` (connexion réutilisée comprise) ; permis rendu par le seul fil d'envoi ; aucun journal dans ce fil. L'emplacement des gardes diffère de la suggestion de N-ADR-10 (enveloppe du `DnsResolver`) : **accepté**, il couvre aussi les adresses successives.
+
+Sonde hors dépôt (adaptateur réel, HttpClient 5.6.5, résolveur injecté, serveurs TLS locaux, conteneur sans réseau), 1 664 envois :
+
+| Cas | Résultat |
+|---|---|
+| DNS de 12 s | `TIMEOUT` en 8 030 ms ; permis retenu jusqu'à la fin de la résolution ; **0 connexion** ensuite |
+| 3 adresses muettes puis 1 ouverte | `TIMEOUT` en 8 015 ms ; 0 connexion à la quatrième |
+| Poignée TLS à cheval sur l'échéance | `TIMEOUT` en 8 012 ms ; 0 requête, seconde adresse non essayée |
+| Réponse à 12 s ; réponse au compte-gouttes | `TIMEOUT` en 8 011 à 8 012 ms ; permis rendu |
+| 71 envois avec résolution entre 7,94 et 8,01 s | `send` au plus 8 017 ms ; requête la plus tardive reçue par le serveur 8 ms après l'échéance (mesure côté réception, dans la marge de N-ADR-10) |
+| Pool saturé (8 envois vers un hôte, 4 en attente de connexion), 3 tours | 8 `TIMEOUT`, puis 8 `Delivered` à chaque tour : **aucune connexion ni bail perdu** |
+| Connexions libérées à l'instant où les attentes expirent, 24 adaptateurs x 4 tours | 0 anomalie |
+| Appelant interrompu (pendant le DNS, puis la réponse) | `IO`, drapeau d'interruption conservé, permis rendu |
+| Fils et journaux | 0 fil `push-send` restant ; 743 pannes pour 743 `WARN` de l'adaptateur ; 0 journal d'un fil d'envoi, 0 endpoint, 0 trace d'exception |
+
+### 5. Intégrité des tests
+
+**Conforme.**
+- `git log f27e960..51339eb -- 'services/**/src/test/**'` : `e44c30b`, `4e19ab8`, `fc705c3` seulement. `51339eb` et `31c696d` ne touchent aucun test.
+- `fc705c3` : ajouts, sauf l'expression d'`ArchitectureTest` (autorisée par Paul, selon le message de commit) et deux lignes prolongées par ces ajouts (dernière entrée de la liste de `PushRetryPolicyTest`, liste SAN du certificat de `PushServiceSimulator`). Squelette de production limité aux deux constantes et à leur branche non rejouée. Aucune assertion retirée, aucun `@Disabled`.
+- `SLOW_DNS_BIS` : **justifié**. Avec 4 connexions par hôte, un seul hôte lent ne retiendrait que 4 permis après l'échéance, et le neuvième envoi n'éprouverait pas la limite de 8.
+- Seuils, profils, Surefire et Failsafe inchangés.
+
+### 6. Mineurs restants (non bloquants)
+
+| # | Constat | Fichier | Attendu | Destinataire |
+|---|---|---|---|---|
+| m8 | NT6 n'inscrit pas le SHA `fc705c3`, ni l'accord sur `SLOW_DNS_BIS`, ni l'accord de Paul sur `ArchitectureTest` | `docs/ci/requests/backend.md` (NT6, boucle 2) | Inscrire les trois | BackAli |
+| m9 | Aucun test ne couvre l'annulation pendant l'attente d'une connexion du pool (vérifiée ici par sonde seulement) | `PushGatewayIT` | Ajouter le cas « pool saturé puis envois réussis » avant T3 | BackTesteur |
+
+### 7. Recette
+
+Le rapport de Manuel (`2026-12-14-notification-t0-infra.md`) couvre SC-NOTIF-008 (4 tests, 0 échec), les cas (j) et (k), Trivy, le démarrage et la mémoire, sur `4e19ab8`. `51339eb` ne change que l'adaptateur d'envoi et les propriétés Sonar. Restent à constater : `notification-security` et `notification-compose-check` en CI ; sortie brute de `docker inspect` (SC-NOTIF-019) non conservée.
