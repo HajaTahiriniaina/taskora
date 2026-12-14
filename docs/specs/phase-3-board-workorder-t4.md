@@ -193,6 +193,8 @@ Procédure de board-migration.md §7, pile neuve `-p taskora-rehearsal`. Spécif
 
 **État au 11/12/2026 (Paul)** : répétition RB0–RB9 de T4 tenue ([compte rendu](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4), mais le rejeu de l'init SQL (variante A) fait servir 3 × 500 par board pendant sa fenêtre sans droits : **P4-T4 non déclarée franchie** ; variante B (`GRANT` seul) recommandée, à décider par l'utilisateur (G-T4-SQL) et à exercer une fois.
 
+**État au 14/12/2026 (Paul)** : G-T4-SQL tranchée par l'utilisateur, **variante B** ; RB2 et RB7 se lisent « droit `INSERT` accordé par `GRANT` seul, puis `set` ». Exercée et RB0–RB9 de T4 rejoués sur pile neuve ([compte rendu](../reviews/2026-12-14-board-t4-grant-variante-b.md)) : **conforme, P4-T4 franchie**.
+
 ## 9. Critères de sortie de T4
 1. Critiques `validé` : SC-COMMENT-001, 003, 005, 007, 008, 013, 014, 015, 017, 020, 021, 023.
 2. Importants au moins `vert` : SC-COMMENT-002, 004, 009, 012, 016, 018, 019, 022 ; SC-ACTIVITY-008 (T4) ; SC-BOARD-022 et 023 (T4). Secondaires : SC-COMMENT-006, 010.
