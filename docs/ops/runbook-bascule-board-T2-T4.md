@@ -448,7 +448,7 @@ Routes (`BOARD_T4_UPSTREAM`) : `^/api/cards/[^/]+/comments$` (POST) et `^/api/co
 |---|---|---|
 | P3-T4 | **T2 basculée et 48 h stables** ; image `api` avec `/internal/storage/inspect` déployée **avant** toute bascule de T4 | Image `api` : déployée le 09/12 (**P3-T4 pour cette moitié : franchie**, à recontrôler au §6.2). T2 stable : à franchir (**D-T2T4-SURV : T+1 h et T+4 h conformes**). T3 : par ordre de ce runbook, contrôles T+1 h et T+4 h de T3 conformes aussi |
 | P4-T4 | Répétition RB0–RB9 de T4 réussie (workorder T4 §8), critères du §9 | **Non déclarée franchie** (Paul, 11/12) : RB0–RB9 tenus, mais rejeu variante A non conforme ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1, §6) ; variante B à décider (G-T4-SQL) et à exercer |
-| P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **`BOARD_GRANT_COMMENT_FILES=on` appliqué (init SQL rejoué) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
+| P5-T4 | Annonce T-24 h (**supprimée, D-T2T4-SURV**) ; **droit `INSERT` sur `taskora.attachment` accordé par la variante B (G-T4-SQL, décision du 14/12/2026) puis** `set BOARD_T4_UPSTREAM=board:8080` | **[GO G-T4-5]** pour le rejeu, **[GO G-T4-6]** pour la commutation |
 Gardes de procédure : `show` doit montrer T1 et T2 sur `board:8080` (T3 aussi, par l'ordre retenu) ; seuil figé ; stabilité (§2.2).
 
 ### 6.2 Prérequis à contrôler **avant** la commutation
@@ -481,11 +481,11 @@ docker compose --profile identity --profile board run --rm --no-deps -T -e BOARD
 Résultat en répétition : 0,44 s, code 0, dernière ligne conforme, `database` inchangé (`Id`, `StartedAt`, `RestartCount`) ; droits de `'board'@'%'` de 54 à 55 lignes dans `TABLE_PRIVILEGES`, seule différence `taskora.attachment` (`SELECT` → `INSERT,SELECT`) ; `COLUMN_PRIVILEGES` (5), `SCHEMA_PRIVILEGES` (8), `USER_PRIVILEGES` (1) inchangés. **Non mesuré** : la fenêtre sans droits pendant le rejeu (aucune sonde dédiée sur identity ni T1 à ce moment) ; à mesurer à la prochaine répétition, sondes `/api/me` et T1 actives.
 Sortie attendue (dernière ligne, **à lire**) : `taskora-init: OK (schéma board, compte board, droits sur taskora selon board-migration.md §3, fichiers de commentaire : on)`. Tout autre libellé (« OK partiel », « BOARD_DB_PASSWORD absent », « fichiers de commentaire : off ») = **échec** : ne pas basculer.
 
-**Variante B (sans fenêtre, non exercée)** : un `GRANT` unique, additif, qui aboutit au même état que le script avec `on` :
+**Variante B — RETENUE (décision de l'utilisateur du 14/12/2026, G-T4-SQL, [decisions.md](../specs/decisions.md))** : un `GRANT` unique, additif, sans `REVOKE`, qui aboutit au même état que le script avec `on` :
 ```
 dbq 'GRANT INSERT ON taskora.attachment TO "board"@"%"; FLUSH PRIVILEGES'
 ```
-Ce n'est **pas** « le rejeu de l'init SQL » de P5-T4 : écart de procédure à faire accepter par l'utilisateur (G-T4-SQL). Recommandation : la répétition a mesuré des 5xx sur T1 et T2 pendant le rejeu ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1) : **retenir la variante B**, sur décision de l'utilisateur (G-T4-SQL), après l'avoir exercée une fois sur une pile de répétition, sondes T1, T2 et `/api/me` actives.
+Elle remplace « le rejeu de l'init SQL » de P5-T4. La variante A (ci-dessus) n'est plus utilisée pour T4 ; elle reste décrite parce que tout rejeu ultérieur de `db-init` (D1) passe par elle. Recommandation : la répétition a mesuré des 5xx sur T1 et T2 pendant le rejeu ([répétition U9a2 du 11/12](../reviews/2026-12-11-board-t2-t4-rehearsal-u9a2.md) §4.1) : **retenir la variante B**, sur décision de l'utilisateur (G-T4-SQL), après l'avoir exercée une fois sur une pile de répétition, sondes T1, T2 et `/api/me` actives.
 
 **Étapes** (le rejeu **n'est pas fait le jour de T0** : veille ou matinée, avec son propre go et ses propres sondes)
 1. **[GO G-T4-5]** Pré-contrôle (§2.2) ; relevé des droits **avant** (noms de droits seulement) :
@@ -575,9 +575,9 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | **T4** | | |
 | G-T4-1 | — | **Sans objet** (D-T2T4-SURV : pas d'annonce) |
 | G-T4-2 | Avant le rejeu | **Confirmation de D-T4-1 à D-T4-6 et D-F-T4-1** (Q11) |
-| G-T4-SQL | Avant le rejeu | Variante A (rejeu `db-init`) ou B (`GRANT` unique) |
+| G-T4-SQL | Avant le rejeu | **Tranché le 14/12/2026 : variante B** (`GRANT` unique, sans `REVOKE`) |
 | G-T4-4 | Avant le dump T4 | Dump(s) T4 |
-| G-T4-5 | Veille ou matin | **Rejeu du droit** `INSERT` sur `attachment` (`BOARD_GRANT_COMMENT_FILES=on`) |
+| G-T4-5 | Veille ou matin | **`GRANT` du droit** `INSERT` sur `attachment` (variante B) |
 | G-T4-ENV | Après le rejeu | `BOARD_GRANT_COMMENT_FILES=on` dans `.env` (recommandé) ou `off` conservé avec `-e` à chaque rejeu |
 | G-T4-6 | T0 | **Go T4** : `set BOARD_T4_UPSTREAM=board:8080` |
 
@@ -591,7 +591,7 @@ Rien ne part sans le go indiqué. Les accords sont donnés **au moment de lancer
 | Q7 (D5) | La pile locale reste-t-elle la cible de T2 à T4, vu 2 redémarrages en 3 jours (08/12, 10/12) sans cause ? | Chercher la cause **avant T2** ; à défaut, désigner un autre environnement, ou adopter le critère « 24 h sans redémarrage avant chaque go » (§2.2) |
 | Q11 | **D-T4-1 à D-T4-6 et D-F-T4-1** (valeurs par défaut a) à confirmer **avant T4** | Confirmer les défauts a (réversibles) |
 | N-ENV | **Alignement de `.env`** après chaque commutation (T2, T3, T4), et `BOARD_GRANT_COMMENT_FILES` | Aligner (l'utilisateur, ou Manuel avec accord, sans afficher) ; sans cela, un volume `web_upstreams` perdu repartirait sur Symfony |
-| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | **B** : la variante A a fait servir 3 × 500 par board (T1, T2) en répétition le 11/12 ; B à exercer une fois avant le go de T4 |
+| N-SQL | Rejeu de l'init pour T4 : **A** (`db-init`, fenêtre sans droits de quelques ms pour `identity` et `board`) ou **B** (`GRANT` unique) | **Tranchée le 14/12/2026 : B** (G-T4-SQL, [decisions.md](../specs/decisions.md)) ; à exercer une fois avant de déclarer P4-T4 |
 | N-SEUIL | **Seuil de coupure** à figer (Paul) | Cible 0 × 5xx et ≤ 5 sondes sans réponse par route ; mesure sur 5 commutations à consigner |
 | N-D-T3 | **D-T3-1 à D-T3-5** (workorder T3 §10) : `decisions.md` ne les consigne ni comme tranchées ni comme ouvertes | À faire confirmer **avant T3** (défauts : b, b, a, b, a) |
 | N-PC | PC **séparée** de T2 (au moins jusqu'au contrôle de T+4 h de la PC, D-SURV-PC) | Oui (§3) |
