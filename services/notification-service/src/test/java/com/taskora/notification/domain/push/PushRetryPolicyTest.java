@@ -18,7 +18,7 @@ class PushRetryPolicyTest {
   private static final Instant EXPIRES = NOW.plus(Duration.ofHours(24));
 
   private static PushRetryPolicy.Decision decide(PushResult result, int retries) {
-    return PushRetryPolicy.decide(result, retries, NOW, EXPIRES, Optional.empty());
+    return PushRetryPolicy.decide(result, retries, NOW, EXPIRES);
   }
 
   static Stream<PushResult> retryable() {
@@ -76,19 +76,35 @@ class PushRetryPolicyTest {
   @Test
   @DisplayName("SC-NOTIF-014 aucun essai après la fin de validité")
   void neverAfterExpiry() {
-    assertThat(
-            PushRetryPolicy.decide(
-                new PushResult.Refused(500), 0, NOW, NOW.plusSeconds(30), Optional.empty()))
+    assertThat(PushRetryPolicy.decide(new PushResult.Refused(500), 0, NOW, NOW.plusSeconds(30)))
         .isEqualTo(new PushRetryPolicy.Abandoned());
   }
 
+  @ParameterizedTest(name = "{0}, Retry-After {1}, essai {2} → {3}")
+  @CsvSource({
+    "429, PT10M, 0, PT10M",
+    "503, PT10M, 0, PT10M",
+    "429, PT30S, 0, PT1M",
+    "429, PT10M, 2, PT15M",
+    "500, PT10M, 0, PT1M",
+    "429, PT25H, 0, ABANDON",
+    "429, PT1M, 3, ABANDON"
+  })
+  @DisplayName("SC-NOTIF-014 Retry-After d'une 429 ou d'une 503 respecté avant la fin de validité")
+  void retryAfter(int status, Duration asked, int retries, String expected) {
+    PushRetryPolicy.Decision decision =
+        "ABANDON".equals(expected)
+            ? new PushRetryPolicy.Abandoned()
+            : new PushRetryPolicy.Retry(NOW.plus(Duration.parse(expected)));
+    assertThat(decide(new PushResult.Refused(status, Optional.of(asked)), retries))
+        .isEqualTo(decision);
+  }
+
   @Test
-  @DisplayName("SC-NOTIF-014 Retry-After d'une 429 respecté avant la fin de validité")
-  void retryAfter() {
-    assertThat(
-            PushRetryPolicy.decide(
-                new PushResult.Refused(429), 0, NOW, EXPIRES, Optional.of(Duration.ofMinutes(10))))
-        .isEqualTo(new PushRetryPolicy.Retry(NOW.plus(Duration.ofMinutes(10))));
+  @DisplayName("SC-NOTIF-014 refus sans Retry-After : délai demandé vide")
+  void refusedWithoutRetryAfter() {
+    assertThat(new PushResult.Refused(429))
+        .isEqualTo(new PushResult.Refused(429, Optional.empty()));
   }
 
   @ParameterizedTest(name = "essai {0}, {1} s écoulées → TTL {2}")

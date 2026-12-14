@@ -1,5 +1,9 @@
 package com.taskora.notification.domain.push;
 
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+
 /** Résultat d'un envoi (N-ADR-3 point 1). */
 public sealed interface PushResult {
 
@@ -17,8 +21,23 @@ public sealed interface PushResult {
    * Toute autre réponse de code 300 ou plus.
    *
    * @param status code HTTP
+   * @param retryAfter délai demandé par une réponse 429 ou 503
    */
-  record Refused(int status) implements PushResult {}
+  record Refused(int status, Optional<Duration> retryAfter) implements PushResult {
+
+    public Refused {
+      Objects.requireNonNull(retryAfter, "retryAfter");
+    }
+
+    /**
+     * Refus sans délai demandé.
+     *
+     * @param status code HTTP
+     */
+    public Refused(int status) {
+      this(status, Optional.empty());
+    }
+  }
 
   /**
    * Aucun code HTTP.

@@ -1,8 +1,6 @@
 package com.taskora.notification.domain.push;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 
 /** Politique de nouvel essai (N-ADR-6 point 4). */
 public final class PushRetryPolicy {
@@ -32,15 +30,9 @@ public final class PushRetryPolicy {
    * @param retries nombre de nouveaux essais déjà faits (0 après le premier envoi)
    * @param now instant courant
    * @param expiresAt fin de validité (création + 24 h)
-   * @param retryAfter délai demandé par une réponse 429
    * @return suite
    */
-  public static Decision decide(
-      PushResult result,
-      int retries,
-      Instant now,
-      Instant expiresAt,
-      Optional<Duration> retryAfter) {
+  public static Decision decide(PushResult result, int retries, Instant now, Instant expiresAt) {
     throw new UnsupportedOperationException("BackCodeur");
   }
 

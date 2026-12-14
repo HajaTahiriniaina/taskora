@@ -20,9 +20,13 @@ import com.taskora.notification.support.PushServiceSimulator;
 import com.taskora.notification.support.Sentinels;
 import com.taskora.notification.support.VapidJwt;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,9 +36,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -42,12 +49,22 @@ import org.springframework.test.context.DynamicPropertySource;
  * SC-NOTIF-014 (critique) — rapport d'envoi contre un service push simulé (WireMock HTTPS), atteint
  * par les beans de test du résolveur DNS et du {@code SSLContext}. Aucun service push réel.
  */
-@Import(PushServiceSimulator.Beans.class)
+@Import({PushServiceSimulator.Beans.class, PushGatewayIT.FixedClock.class})
 @ExtendWith(OutputCaptureExtension.class)
 class PushGatewayIT extends NotificationContextTestBase {
   private static final byte[] PAYLOAD =
       "{\"title\":\"Taskora\",\"body\":\"é\"}".getBytes(StandardCharsets.UTF_8);
   private static final Browser BROWSER = Browser.create();
+
+  /** Horloge du contexte de test : les dates de Retry-After sont passées ou lointaines. */
+  @TestConfiguration
+  static class FixedClock {
+    @Bean
+    @Primary
+    Clock testClock() {
+      return Clock.fixed(Instant.parse("2026-12-14T10:00:00Z"), ZoneOffset.UTC);
+    }
+  }
 
   @Autowired PushGatewayPort gateway;
 
@@ -167,7 +184,10 @@ class PushGatewayIT extends NotificationContextTestBase {
                     41_000 + status,
                     PushServiceSimulator.FCM,
                     "/fcm/send/" + Sentinels.ENDPOINT_PATH)))
-        .isEqualTo(new PushResult.Refused(status));
+        .isEqualTo(
+            status == 429 || status == 503
+                ? new PushResult.Refused(status, Optional.of(Duration.ofSeconds(1)))
+                : new PushResult.Refused(status));
     assertThat(requests()).hasSize(1);
     assertThat(warnings(output))
         .contains(
@@ -178,6 +198,46 @@ class PushGatewayIT extends NotificationContextTestBase {
                 + " subscription="
                 + (41_000 + status))
         .doesNotContain(Sentinels.ENDPOINT_PATH);
+  }
+
+  @ParameterizedTest(name = "Retry-After « {0} » → {1} s")
+  @CsvSource(
+      delimiter = '|',
+      nullValues = {"ABSENT", "VIDE"},
+      value = {
+        "120|120",
+        "0|0",
+        "86400|86400",
+        "86401|86400",
+        "99999999999999999999|86400",
+        "-1|VIDE",
+        "1.5|VIDE",
+        "abc|VIDE",
+        "''|VIDE",
+        "ABSENT|VIDE",
+        "Wed, 21 Oct 2015 07:28:00 GMT|0",
+        "Fri, 01 Jan 2100 00:00:00 GMT|86400"
+      })
+  @DisplayName("SC-NOTIF-014 Retry-After d'une 429 : secondes ou date, borné à 24 h, sinon vide")
+  void retryAfterHeader(String header, Long seconds) {
+    var response = aResponse().withStatus(429);
+    if (header != null) {
+      response.withHeader("Retry-After", header);
+    }
+    PushServiceSimulator.SERVER.stubFor(post(urlPathEqualTo("/retry-after")).willReturn(response));
+    assertThat(send(at(14, PushServiceSimulator.FCM, "/retry-after")))
+        .isEqualTo(
+            new PushResult.Refused(429, Optional.ofNullable(seconds).map(Duration::ofSeconds)));
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-014 redirection avec Retry-After : en-tête ignoré")
+  void redirectRetryAfterIgnored() {
+    PushServiceSimulator.SERVER.stubFor(
+        post(urlPathEqualTo("/moved-later"))
+            .willReturn(aResponse().withStatus(302).withHeader("Retry-After", "120")));
+    assertThat(send(at(15, PushServiceSimulator.FCM, "/moved-later")))
+        .isEqualTo(new PushResult.Refused(302));
   }
 
   @ParameterizedTest

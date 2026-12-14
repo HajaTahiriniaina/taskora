@@ -234,23 +234,74 @@ class NotificationDbPrivilegesIT {
   }
 
   /**
-   * Exigé par notification-migration.md §3 et N-ADR (abonnement, EN7). Mesuré le 14/12/2026 sur
-   * MariaDB 11.8.9 : avec un droit UPDATE limité à des colonnes, {@code ON DUPLICATE KEY UPDATE}
-   * est refusé (1143 sur {@code kind}), même sans collision. Contradiction à trancher par BackAli ;
-   * le test n'est pas affaibli.
+   * Abonnement d'un appareil (EN7, N-ADR-2). Constat mesuré sur MariaDB 11.8.9 : avec un droit
+   * UPDATE limité à des colonnes, {@code ON DUPLICATE KEY UPDATE} est refusé (1143), même sans
+   * collision. Décision du 14/12/2026 : droits inchangés ; {@code INSERT}, puis sur 1062 {@code
+   * UPDATE} des seules colonnes permises, dans la même transaction.
    */
   @Test
-  @DisplayName("SC-NOTIF-009 ajout ou mise à jour d'un appareil par ON DUPLICATE KEY UPDATE (EN7)")
+  @DisplayName(
+      "SC-NOTIF-009 appareil : INSERT, 1062, puis UPDATE des seules colonnes permises dans la même"
+          + " transaction (EN7, N-ADR-2)")
   void deviceUpsert() throws SQLException {
-    String upsert =
-        INSERT_DEVICE
-            + " ON DUPLICATE KEY UPDATE user_id = VALUES(user_id), p256dh = VALUES(p256dh), auth ="
-            + " VALUES(auth), device = VALUES(device)";
+    String cleanup =
+        "DELETE FROM taskora.push_subscription WHERE endpoint_hash IN ('"
+            + "a".repeat(64)
+            + "', '"
+            + "d".repeat(64)
+            + "')";
+    String row =
+        "SELECT id, user_id, kind, endpoint, p256dh, auth, device, created_at FROM"
+            + " taskora.push_subscription WHERE endpoint_hash = ?";
+    NotificationDatabase.rootExecute(List.of(cleanup));
+    Object id;
+    Object createdAt;
     try (Connection c = NotificationDatabase.notificationConnection();
         Statement s = c.createStatement()) {
-      s.executeUpdate(String.format(upsert, 9101, "a".repeat(64), "NULL"));
-      s.executeUpdate(String.format(upsert, 9102, "a".repeat(64), "'Nav'"));
+      s.executeUpdate(String.format(INSERT_DEVICE, 9101, "a".repeat(64), "NULL"));
+      var first = NotificationDatabase.query(row, "a".repeat(64)).getFirst();
+      id = first.get("id");
+      createdAt = first.get("created_at");
+      c.setAutoCommit(false);
+      SQLException duplicate =
+          catchThrowableOfType(
+              SQLException.class,
+              () -> s.executeUpdate(String.format(INSERT_DEVICE, 9102, "a".repeat(64), "'Nav'")));
+      assertThat((Throwable) duplicate).isNotNull();
+      assertThat(duplicate.getErrorCode()).as(duplicate.getMessage()).isEqualTo(1062);
+      assertThat(
+              s.executeUpdate(
+                  "UPDATE taskora.push_subscription SET user_id = 9102, p256dh = 'q', auth = 'b',"
+                      + " device = 'Nav' WHERE endpoint_hash = '"
+                      + "a".repeat(64)
+                      + "'"))
+          .isOne();
+      c.commit();
     }
+
+    var rows = NotificationDatabase.query(row, "a".repeat(64));
+    assertThat(rows).hasSize(1);
+    var updated = rows.getFirst();
+    assertThat(((Number) updated.get("user_id")).longValue()).isEqualTo(9102);
+    assertThat(updated)
+        .containsEntry("id", id)
+        .containsEntry("kind", "web")
+        .containsEntry("endpoint", "https://x.test/1")
+        .containsEntry("p256dh", "q")
+        .containsEntry("auth", "b")
+        .containsEntry("device", "Nav")
+        .containsEntry("created_at", createdAt);
+
+    SQLException odku =
+        refusal(
+            String.format(
+                INSERT_DEVICE + " ON DUPLICATE KEY UPDATE p256dh = VALUES(p256dh)",
+                9101,
+                "d".repeat(64),
+                "NULL"));
+    assertThat((Throwable) odku).isNotNull();
+    assertThat(odku.getErrorCode()).as(odku.getMessage()).isEqualTo(1143);
+    NotificationDatabase.rootExecute(List.of(cleanup));
   }
 
   @Test

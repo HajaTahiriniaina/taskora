@@ -90,7 +90,8 @@ class NotificationRoutingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-NOTIF-008 POST /internal/notifications : 404 JSON sur l'écoute 80, 404 de nginx sur 8088")
+      "SC-NOTIF-008 POST /internal/notifications : 404 JSON sur l'écoute 80, 404 JSON de nginx (corps"
+          + " exact) sur 8088")
   void internalNotExposed() {
     Response web =
         as(WEB, null).contentType("application/json").body("{}").post("/internal/notifications");
@@ -100,7 +101,8 @@ class NotificationRoutingCompatTest {
     Response claim =
         as(CLAIM, null).contentType("application/json").body("{}").post("/internal/notifications");
     assertThat(claim.statusCode()).isEqualTo(404);
-    assertThat(claim.asString()).contains("nginx");
+    assertThat(claim.asString()).isEqualTo("{\"error\":\"Ressource introuvable.\"}");
+    assertThat(isJson(claim)).isTrue();
     assertThat(claim.getHeader(MARKER)).isNull();
   }
 
