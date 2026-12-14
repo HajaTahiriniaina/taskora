@@ -1,10 +1,10 @@
 package com.taskora.attachment.adapter.in.web;
 
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -90,7 +90,7 @@ public final class WebErrors {
    * @return octets UTF-8
    */
   public static byte[] jsonBody(String message) {
-    return PhpJsonEncoder.encode(Map.of("error", message)).getBytes(StandardCharsets.UTF_8);
+    return JsonResponseBody.encode(Map.of("error", message));
   }
 
   /**
@@ -110,6 +110,25 @@ public final class WebErrors {
     response.setContentLength(body.length);
     response.getOutputStream().write(body);
     response.flushBuffer();
+  }
+
+  /**
+   * 401 au format Lexik : {@code {"code":401,"message":message}} et {@code WWW-Authenticate:
+   * Bearer}.
+   *
+   * @param response réponse
+   * @param message message Lexik
+   * @throws IOException écriture impossible
+   */
+  public static void unauthorized(HttpServletResponse response, String message) throws IOException {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("code", HttpServletResponse.SC_UNAUTHORIZED);
+    body.put("message", message);
+    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    response.setHeader("WWW-Authenticate", "Bearer");
+    response.setHeader("Cache-Control", NO_CACHE);
+    response.setContentType("application/json");
+    response.getOutputStream().write(JsonResponseBody.encode(body));
   }
 
   /**

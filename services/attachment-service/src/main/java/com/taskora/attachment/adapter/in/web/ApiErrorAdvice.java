@@ -1,6 +1,5 @@
 package com.taskora.attachment.adapter.in.web;
 
-import com.taskora.attachment.adapter.in.web.security.LexikAuthenticationEntryPoint;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.exception.AttachmentDomainException;
 import com.taskora.attachment.domain.exception.TokenRejectedException;
@@ -29,7 +28,7 @@ public class ApiErrorAdvice {
   @ExceptionHandler(AttachmentDomainException.class)
   public void domain(AttachmentDomainException e, HttpServletResponse response) throws IOException {
     if (e instanceof TokenRejectedException rejected) {
-      new LexikAuthenticationEntryPoint().write(response, rejected.rejection().message());
+      WebErrors.unauthorized(response, rejected.rejection().message());
       return;
     }
     if (!response.isCommitted()) {

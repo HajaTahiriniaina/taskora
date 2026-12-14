@@ -1,22 +1,19 @@
 package com.taskora.attachment.adapter.in.web;
 
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.regex.Pattern;
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * {@code /api/attachments/{id}/content} : seules {@code GET} et {@code HEAD} sont servies ; toute
  * autre méthode (y compris {@code OPTIONS}) répond 405 avant l'authentification, avec le corps de
- * Symfony ({@code No route found for "<M> <URL>": Method Not Allowed (Allow: GET)}), sans en-tête
- * {@code Allow} (A-ATT-14 point 1).
+ * Symfony ({@code No route found for "<M> <URL>": Method Not Allowed (Allow: GET)}, URL sans chaîne
+ * de requête), sans en-tête {@code Allow} (A-ATT-14 point 1).
  */
 public final class ContentMethodGateFilter extends OncePerRequestFilter {
   private static final Pattern CONTENT = Pattern.compile("^/api/attachments/[^/]+/content$");
@@ -38,9 +35,8 @@ public final class ContentMethodGateFilter extends OncePerRequestFilter {
             + " http://"
             + host(request)
             + path
-            + query(request.getQueryString())
             + "\": Method Not Allowed (Allow: GET)";
-    byte[] body = PhpJsonEncoder.encode(Map.of("error", message)).getBytes(StandardCharsets.UTF_8);
+    byte[] body = JsonResponseBody.encode(Map.of("error", message));
     response.setStatus(405);
     response.setHeader("Cache-Control", "no-cache, private");
     response.setContentType("application/json");
@@ -57,9 +53,5 @@ public final class ContentMethodGateFilter extends OncePerRequestFilter {
             ? request.getServerName() + ":" + request.getServerPort()
             : header;
     return host.endsWith(":80") ? host.substring(0, host.length() - 3) : host;
-  }
-
-  private static String query(@Nullable String query) {
-    return query == null || query.isEmpty() ? "" : "?" + query;
   }
 }

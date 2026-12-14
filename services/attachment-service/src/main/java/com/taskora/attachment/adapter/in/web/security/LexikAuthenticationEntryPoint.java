@@ -1,19 +1,17 @@
 package com.taskora.attachment.adapter.in.web.security;
 
+import com.taskora.attachment.adapter.in.web.WebErrors;
 import com.taskora.attachment.domain.exception.TokenRejection;
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 
-/** 401 au format Lexik : {"code":401,"message":…} et WWW-Authenticate: Bearer (A4). */
+/**
+ * 401 au format Lexik : {"code":401,"message":…}, {@code Cache-Control: no-cache, private}, {@code
+ * Content-Type: application/json} sans charset et {@code WWW-Authenticate: Bearer} (A4).
+ */
 public final class LexikAuthenticationEntryPoint implements AuthenticationEntryPoint {
   /** Aucun jeton dans la requête d'une route protégée. */
   @Override
@@ -33,13 +31,6 @@ public final class LexikAuthenticationEntryPoint implements AuthenticationEntryP
    * @throws IOException erreur d'écriture
    */
   public void write(HttpServletResponse response, String message) throws IOException {
-    Map<String, Object> body = new LinkedHashMap<>();
-    body.put("code", HttpServletResponse.SC_UNAUTHORIZED);
-    body.put("message", message);
-    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-    response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-    response.getOutputStream().write(PhpJsonEncoder.encode(body).getBytes(StandardCharsets.UTF_8));
+    WebErrors.unauthorized(response, message);
   }
 }
