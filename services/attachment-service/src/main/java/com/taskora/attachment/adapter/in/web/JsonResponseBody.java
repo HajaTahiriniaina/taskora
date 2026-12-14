@@ -2,6 +2,7 @@ package com.taskora.attachment.adapter.in.web;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Corps JSON identique à celui de {@code JsonResponse} de Symfony, soit {@code json_encode($data,
@@ -22,8 +23,8 @@ public final class JsonResponseBody {
    *
    * @param body table ordonnée ; valeurs chaîne, {@code Integer} ou {@code Long}
    * @return octets UTF-8 ; {@code []} pour une table vide, comme {@code json_encode}
-   * @throws IllegalArgumentException autre type de valeur, ou chaîne qui n'est pas de l'UTF-16
-   *     valide ({@code json_encode} échoue de même)
+   * @throws IllegalArgumentException valeur nulle ou d'un autre type, ou chaîne qui n'est pas de
+   *     l'UTF-16 valide ({@code json_encode} échoue de même sur cette chaîne)
    */
   public static byte[] encode(Map<String, ?> body) {
     if (body.isEmpty()) {
@@ -41,14 +42,15 @@ public final class JsonResponseBody {
     return out.append('}').toString().getBytes(StandardCharsets.UTF_8);
   }
 
-  private static void value(StringBuilder out, Object value) {
+  private static void value(StringBuilder out, @Nullable Object value) {
     switch (value) {
       case String s -> string(out, s);
       case Integer i -> out.append(i.intValue());
       case Long l -> out.append(l.longValue());
-      default ->
+      case null, default ->
           throw new IllegalArgumentException(
-              "Type non encodable en JSON : " + value.getClass().getName());
+              "Type non encodable en JSON : "
+                  + (value == null ? "null" : value.getClass().getName()));
     }
   }
 
