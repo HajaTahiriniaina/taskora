@@ -49,12 +49,24 @@ Au moindre écart (santé non 200, erreur de démarrage, 5xx inattendu, base non
 4. Base : le dump n'est restauré qu'en dernier recours et avec l'accord de l'utilisateur ; le volume `taskora_db_data` n'est jamais supprimé.
 5. `.env` : restaurer `env.bak` si l'ajout du secret doit être annulé.
 
-## 6. Compte rendu d'exécution
+## 6. Compte rendu d'exécution (15/12/2026)
 
-État à la rédaction : **arrêt avant toute modification de la pile**. Fait : relevé, dump vérifié, copie du `.env`, worktree et plan. Pas fait : checkout, `.env`, constructions, recréations. Raison : voir ci-dessous.
+Les deux variables du `.env` (`NOTIFICATION_DB_PASSWORD`, `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`) ont été ajoutées par l'utilisateur ; Manuel n'a ni lu ni modifié le `.env`. Aucun retour arrière n'a été nécessaire.
 
-**Point bloquant (étape 0).** Il n'est pas possible de savoir, sans lire le `.env`, si `NOTIFICATION_DB_PASSWORD` y figure. La base n'a aucun compte `notification` aujourd'hui, et `.env.example` ne fixe que la valeur factice `notification_change_me`. L'accord donné couvre l'ajout de `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`, pas celui d'un mot de passe de base. La lecture des noms de variables du `.env` a été refusée par le contrôle de l'environnement. Décision demandée à l'utilisateur :
-- (a) confirmer que `NOTIFICATION_DB_PASSWORD` est déjà dans le `.env` racine (aucune action de ma part) ; ou
-- (b) autoriser Manuel à l'ajouter (`openssl rand -hex 24`, ajout par `>>` sans affichage, après la copie déjà faite) ; ou
-- (c) l'ajouter lui-même.
-Dans tous les cas, ne pas dupliquer `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` s'il existe déjà.
+Fait :
+1. Checkout détaché sur `e800cc2` (depuis `8ec276d`), `docker compose config` valide. Images d'avant étiquetées `taskora-web:avant-notif-t0` et `taskora-api:avant-notif-t0`.
+2. Construction de `notification`, `web` et `jwt-public` sous le verrou Docker. `notification` : image `147b0718e9b0` ; `web` : `061160f72094`.
+3. `database` recréée seule (`--no-deps`) : healthy en moins de 40 s, bases et 8 utilisateurs intacts, santé 200.
+4. `web` recréée seule : `nginx -t` réussi ; le fichier d'amonts est migré (clés `ATTACHMENT_*` et `NOTIFICATION_*` ajoutées à `api:80`, un WARN attendu) ; les amonts d'avant sont inchangés.
+5. `db-init` (code 0 : schéma et compte `notification`, droits sur `taskora` ; `attachment` non créé, mot de passe absent, voulu), `jwt-public`, puis `notification` démarrée (`--no-deps`).
+
+Mesures :
+- Santé `http://127.0.0.1:8080/api/health` : 200 ; 7 conteneurs Up ; `notification` healthy en 3,3 s de démarrage applicatif, 0 redémarrage, aucune ligne `ERROR` réelle (la seule correspondance du motif est l'option JVM `ExitOnOutOfMemoryError`).
+- Aucun 502 observé, 0 réponse 5xx dans `web` depuis la recréation.
+- `taskora-upstream show` : `NOTIFICATION_T1..T3_UPSTREAM=api:80`, les autres clés identiques à l'avant. Aucun `taskora-upstream set`.
+- `api`, `identity`, `board` non recréés (mêmes `Id` et `StartedAt` qu'avant).
+- Conteneur `notification` : uid 10004, système de fichiers en lecture seule, `cap_drop ALL`, `no-new-privileges`, 512 Mio sans swap, réseau `taskora_backend` seul, aucun port publié, clés VAPID vides (push désactivé). Relevé joint au dossier de sauvegarde (champs non secrets, R5 de la recette).
+- Droits du compte `notification` : `taskora.notification` et `push_subscription` DELETE, INSERT, SELECT ; `internal_event_receipt` INSERT, SELECT ; schéma `notification` : `flyway_schema_history`, `push_delivery`, `scheduler_lock`.
+- `check-n2.sh` : 5xx 0, ERROR 0 (api, board, identity), outbox FAILED 0, `verify=check` code 0. Les 3 entrées `HELD` de chacun des outbox de board et d'identity sont antérieures et non liées.
+
+Reste à faire par l'utilisateur : ajouter les clés `NOTIFICATION_VAPID_PUBLIC_KEY`, `NOTIFICATION_VAPID_PRIVATE_KEY` et `NOTIFICATION_VAPID_SUBJECT` au `.env` racine, puis recréer le seul service `notification` (`docker compose --profile notification up -d --no-deps notification`). Le routage (T1) reste à décider.
