@@ -70,7 +70,8 @@ class ErrorEnvelopeMirrorCompatibilityTest {
 
   static Stream<Arguments> cases() {
     String account = CompatStack.uniqueEmail();
-    String token = CompatStack.register(CompatStack.SYMFONY, account, "motdepasse");
+    // Compte créé par identity (projeté dans taskora.user) : son jeton est accepté des deux côtés.
+    String token = CompatStack.register(CompatStack.IDENTITY, account, "motdepasse");
     List<Case> cases =
         List.of(
             new Case("401 sans jeton", "GET", "/api/me", null, null),
