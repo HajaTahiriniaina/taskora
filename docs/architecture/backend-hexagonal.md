@@ -787,6 +787,7 @@ Les ADR A1–A18 et B-ADR-1 à 16 s'appliquent à attachment-service sauf mentio
   - (c) attachment-service n'écrit que des chaînes dans `activity.data` (`{name}`), un sous-ensemble déjà couvert par les vecteurs de board.
 - **Équivalence** : BackTesteur reprend dans attachment-service les vecteurs de `PhpJsonEncoderTest` et de `LegacyClockTest` de board (board en lecture seule), plus des cas propres (noms avec `/`, `"`, `\`, U+2028, emoji, `é`). Le job `attachment-quality` signale, sans bloquer, toute différence entre les deux copies, hors ligne `package` et commentaire d'origine.
 - **Conséquences** : SC-ATTACH-021 (mois de Paris), SC-ATTACH-029 (ATOM avec le décalage de Paris) ; R-ATT5, R-ATT8.
+- **Amendement (15/12/2026, D-ATTACH-OCT-1)** : la copie reprend le correctif de board (PR #50, amendement de B-ADR-11) : heure ambiguë d'octobre → `withLaterOffsetAtOverlap()` ; `purgeAt` = date lue résolue puis +30 jours. Test miroir `LegacyClockPhpParityTest` (attachment) avec les valeurs mesurées chez PHP. La copie de notification-service (N-ADR-8) reste à aligner.
 
 ### A-ATT-6 — Politique d'accès (D-ATT-2 = a), requêtes exactes, messages d'U8-a
 - **Décision** :
