@@ -13,7 +13,9 @@ import java.time.temporal.ChronoUnit;
 /**
  * Heure murale des colonnes {@code DATETIME} (B-ADR-11) : écrites et lues en {@code Europe/Paris}
  * (sauf {@code card.due_date}, UTC, T2), secondes entières, heure ambiguë d'octobre → décalage le
- * plus ancien, heure inexistante de mars → décalée vers l'avant (comme PHP).
+ * plus tardif ({@code +01:00}, heure d'hiver), heure inexistante de mars → décalée vers l'avant
+ * (comme PHP, mesuré le 15/12/2026 sur l'image {@code api}, voir {@code
+ * docs/reviews/2026-12-15-board-heure-ambigue-octobre.md}).
  */
 public class LegacyClock implements CommentClockPort {
   /** Rétention de la corbeille ({@code Trash::RETENTION_DAYS}). */
@@ -69,9 +71,15 @@ public class LegacyClock implements CommentClockPort {
    * @return date avec décalage
    */
   public OffsetDateTime fromWall(LocalDateTime wall) {
-    // Sans décalage préféré : heure ambiguë → décalage le plus ancien ; heure inexistante → vers
-    // l'avant (comportement de PHP).
-    return ZonedDateTime.of(wall.truncatedTo(ChronoUnit.SECONDS), zone).toOffsetDateTime();
+    return resolve(wall).toOffsetDateTime();
+  }
+
+  /**
+   * Heure murale lue → date de Paris : heure ambiguë d'octobre → décalage le plus tardif (PHP lit
+   * {@code 2026-10-25 02:30:00} en {@code +01:00}) ; heure inexistante de mars → vers l'avant.
+   */
+  private ZonedDateTime resolve(LocalDateTime wall) {
+    return ZonedDateTime.of(wall.truncatedTo(ChronoUnit.SECONDS), zone).withLaterOffsetAtOverlap();
   }
 
   /**
@@ -106,13 +114,14 @@ public class LegacyClock implements CommentClockPort {
   }
 
   /**
-   * {@code purgeAt} ={@code deletedAt} + 30 jours calendaires dans le fuseau historique ({@code
-   * modify('+30 days')}).
+   * {@code purgeAt} = {@code deletedAt} + 30 jours calendaires dans le fuseau historique ({@code
+   * modify('+30 days')}) : la date lue est d'abord résolue ({@link #fromWall}), puis les 30 jours
+   * sont ajoutés en gardant son décalage d'origine quand il reste valide (comme PHP).
    *
    * @param deletedAtWall {@code deleted_at} lu
    * @return date de purge avec décalage
    */
   public OffsetDateTime purgeAt(LocalDateTime deletedAtWall) {
-    return fromWall(deletedAtWall.plusDays(PURGE_DAYS));
+    return resolve(deletedAtWall).plusDays(PURGE_DAYS).toOffsetDateTime();
   }
 }
