@@ -235,6 +235,17 @@ Contexte : ticket TK-1 de [backend.md](../ci/requests/backend.md), PR #47. Le 40
 
 Non couvert par cette décision : le `Cache-Control` du 404 d'un tableau inexistant côté board (constaté par lecture du code, non joué). Il reste dans `PENDING_DECISION` de `ErrorEnvelopeMirrorCompatibilityTest` (board) jusqu'à décision.
 
+## 2026-12-15 : board, `LegacyClock` et heure ambiguë d'octobre (D-BOARD-OCT-1)
+
+Contexte : NF17 (notification T0) et Q-T0-2 = a (09/12/2026). [Mesure du 15/12/2026](../reviews/2026-12-15-board-heure-ambigue-octobre.md) : l'écart est confirmé, PHP lit `2026-10-25 02:30:00` en `+01:00` et `purgeAt` résout la date lue avant d'ajouter 30 jours. Correctif et test miroir nouveau dans la PR `fix/board-legacyclock-heure-ambigue-octobre` (brouillon). Ordre de travail : [phase-3-board-workorder-octobre.md](phase-3-board-workorder-octobre.md).
+
+| Réf. | Question | Options | Recommandation | Bloque |
+|---|---|---|---|---|
+| D-BOARD-OCT-1 | Modifier les tests existants qui figent l'ancien comportement (`LegacyClockTest#ambiguousOctoberHour`, `TrashDisplayOracleTest` : `KNOWN_GAP_Q_T0_2` et `KNOWN_GAP_Q_T0_3`, `GetBoardIT#invitationsVisibleToMember`, `DateCompatibilityIT` l. 73, commentaire de `board-reference.sql`) | a. oui, aligner leurs attendus sur PHP dans la PR (un commit `test(board)` séparé) ; b. non : garder board tel quel et accepter l'écart d'une heure (divergence documentée) | **a** : l'oracle PHP réel donne raison au correctif ; effet sur les données existantes nul (F13 = 0) | CI verte de la PR |
+
+**Décision de l'utilisateur, 15/12/2026 : D-BOARD-OCT-1 = a.** Question posée dans le chat : « Autorisez-vous la modification de ces tests existants de board pour les aligner sur PHP (option a de D-BOARD-OCT-1) ? » ; réponse écrite de l'utilisateur : « Oui, option a » (confirmée une seconde fois directement dans la session de la PR après un premier relais). Périmètre exact : `LegacyClockTest#ambiguousOctoberHour`, `TrashDisplayOracleTest` (`KNOWN_GAP_Q_T0_2` et `KNOWN_GAP_Q_T0_3`), `GetBoardIT#invitationsVisibleToMember`, `DateCompatibilityIT`, commentaire de `board-reference.sql` ; rien d'autre. Aucun déploiement n'en découle.
+
+
 ### 15/12/2026 : compléments de l'utilisateur (TK-1 et VAPID)
 
 - **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.

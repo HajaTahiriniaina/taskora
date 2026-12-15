@@ -59,7 +59,7 @@ class GetBoardIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-BOARD-018 — invitations visibles par un simple membre ; dates ATOM (heure ambiguë d'octobre → +02:00)")
+      "SC-BOARD-018 — invitations visibles par un simple membre ; dates ATOM (heure ambiguë d'octobre → +01:00)")
   void invitationsVisibleToMember() {
     JsonNode inv = json(get(marc(), "/api/boards/101")).get("invitations");
     assertThat(inv).hasSize(2);
@@ -67,7 +67,7 @@ class GetBoardIT extends ApiTestBase {
     assertThat(inv.get(0).get("email").asString()).isEqualTo("invite@exemple.test");
     assertAtom(inv.get(0).get("createdAt"), "2026-11-23T16:45:00+01:00");
     assertThat(inv.get(1).get("email").asString()).isEqualTo("autre@exemple.test");
-    assertAtom(inv.get(1).get("createdAt"), "2026-10-25T02:30:00+02:00");
+    assertAtom(inv.get(1).get("createdAt"), "2026-10-25T02:30:00+01:00");
   }
 
   @Test
