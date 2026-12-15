@@ -245,3 +245,9 @@ Contexte : NF17 (notification T0) et Q-T0-2 = a (09/12/2026). [Mesure du 15/12/2
 
 **Décision de l'utilisateur, 15/12/2026 : D-BOARD-OCT-1 = a.** Question posée dans le chat : « Autorisez-vous la modification de ces tests existants de board pour les aligner sur PHP (option a de D-BOARD-OCT-1) ? » ; réponse écrite de l'utilisateur : « Oui, option a » (confirmée une seconde fois directement dans la session de la PR après un premier relais). Périmètre exact : `LegacyClockTest#ambiguousOctoberHour`, `TrashDisplayOracleTest` (`KNOWN_GAP_Q_T0_2` et `KNOWN_GAP_Q_T0_3`), `GetBoardIT#invitationsVisibleToMember`, `DateCompatibilityIT`, commentaire de `board-reference.sql` ; rien d'autre. Aucun déploiement n'en découle.
 
+
+### 15/12/2026 : compléments de l'utilisateur (TK-1 et VAPID)
+
+- **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.
+- **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
+- **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
