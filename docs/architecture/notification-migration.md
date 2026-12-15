@@ -3,7 +3,7 @@
 Auteur : BackAli, 14/12/2026. Branche : `feat/notification-t0` (depuis `origin/main` `a13659d`).
 Ce document complète le [cadrage de Paul](../specs/phase-5-notification-cadrage.md), qui reste dans `docs/specs/` et n'est **pas** modifié ici. Il contient : la vérification des faits NF1–NF26 et des écarts EN1–EN8 (§1), le résultat de la lecture d'EN1 et sa reproduction (§2), les droits exacts du compte MariaDB `notification` (§3), la liste fermée de l'oracle PHP (§4) et la liste des divergences voulues que les tests doivent porter (§5).
 ADR : [backend-hexagonal.md](backend-hexagonal.md) §12 (N-ADR-1 à N-ADR-8). Contrats : [notification-service.yaml](../contracts/openapi/notification-service.yaml), [notification-service.internal.yaml](../contracts/openapi/notification-service.internal.yaml). CI : [backend.md](../ci/requests/backend.md), section « notification-service ». Ordre de travail : [phase-5-notification-workorder-t0.md](../specs/phase-5-notification-workorder-t0.md).
-Décisions appliquées : D-NOTIF-1 à 6 = a ; D-NOTIF-7 = a (EN1 à EN7 corrigés dans notification-service ; EN1 et EN2 corrigés aussi dans Symfony au déploiement d'`api`, **hors T0**) ; D-NOTIF-8 à 10 ouvertes ([decisions.md](../specs/decisions.md), section du 11/12/2026).
+Décisions appliquées : D-NOTIF-1 à 6 = a ; D-NOTIF-7 = a (EN1 à EN7 corrigés dans notification-service ; EN1 et EN2 corrigés aussi dans Symfony au déploiement d'`api`, **hors T0**) ; D-NOTIF-8 à 10 décidées le 15/12/2026 ([decisions.md](../specs/decisions.md)).
 Aucun secret, aucune valeur de `.env`, aucune donnée personnelle. Aucune clé VAPID réelle : les seules clés citées sont générées par les tests ou par l'oracle.
 
 ## 1. Vérification des faits (NF1–NF26, EN1–EN8)
