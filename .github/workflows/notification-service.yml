@@ -126,15 +126,19 @@ jobs:
             exit 1
           fi
       # N-ADR-8 : LegacyClock est une COPIE de celle d'attachment-service. Écart signalé, non bloquant
-      # (une correction d'un côté doit être reportée de l'autre) : comparaison après retrait de la ligne
-      # « package », des imports du paquet propre au service et du commentaire d'origine (« Copie de … »).
+      # (une correction d'un côté doit être reportée de l'autre) : comparaison après retrait de tout
+      # l'en-tête d'origine (« Copie de … », tout ce qui précède « package »), de la ligne « package »,
+      # des imports du paquet propre au service et des éléments du port propre à notification
+      # (import de LegacyClockPort, « implements LegacyClockPort », « @Override ») ; D-NOTIF-OCT-1.
       - name: Copie N-ADR-8 alignée sur attachment-service (non bloquant)
         continue-on-error: true
         run: |
           set -uo pipefail
           norm() {
-            sed -E -e '/^package /d' -e 's/com\.taskora\.(attachment|notification)\./com.taskora.SERVICE./g' \
-              -e '/Copie de|Copié de|copie de|copié de|Origine :|Source :/d' "$1"
+            awk 'f || /^package /{f=1} f' "$1" | sed -E -e '/^package /d' \
+              -e 's/com\.taskora\.(attachment|notification)\./com.taskora.SERVICE./g' \
+              -e '/^import com\.taskora\.SERVICE\.application\.port\.out\.LegacyClockPort;$/d' \
+              -e 's/ implements LegacyClockPort//' -e '/^  @Override$/d'
           }
           origin=attachment-service/src/main/java/com/taskora/attachment/adapter/out/persistence/LegacyClock.java
           copy=notification-service/src/main/java/com/taskora/notification/adapter/out/persistence/LegacyClock.java
