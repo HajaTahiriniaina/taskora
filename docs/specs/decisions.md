@@ -245,6 +245,16 @@ Contexte : NF17 (notification T0) et Q-T0-2 = a (09/12/2026). [Mesure du 15/12/2
 
 **Décision de l'utilisateur, 15/12/2026 : D-BOARD-OCT-1 = a.** Question posée dans le chat : « Autorisez-vous la modification de ces tests existants de board pour les aligner sur PHP (option a de D-BOARD-OCT-1) ? » ; réponse écrite de l'utilisateur : « Oui, option a » (confirmée une seconde fois directement dans la session de la PR après un premier relais). Périmètre exact : `LegacyClockTest#ambiguousOctoberHour`, `TrashDisplayOracleTest` (`KNOWN_GAP_Q_T0_2` et `KNOWN_GAP_Q_T0_3`), `GetBoardIT#invitationsVisibleToMember`, `DateCompatibilityIT`, commentaire de `board-reference.sql` ; rien d'autre. Aucun déploiement n'en découle.
 
+## 2026-12-15 : attachment, copie de `LegacyClock` et heure ambiguë d'octobre (D-ATTACH-OCT-1)
+
+Contexte : la copie de `LegacyClock` d'attachment-service (A-ATT-5) portait le même défaut que board avant la PR #50 : `2026-10-25 02:30:00` lu en `+02:00` au lieu de `+01:00` (PHP), et `purgeAt` d'une heure inexistante de mars calculé sans résoudre la date lue d'abord (`2026-03-29 02:30:00` → `2026-04-28T02:30:00+02:00` au lieu de `03:30:00+02:00`). Mesure de référence : [2026-12-15-board-heure-ambigue-octobre.md](../reviews/2026-12-15-board-heure-ambigue-octobre.md) (même image `api`, même `php.ini`). Ordre de travail : [phase-4-attachment-workorder-octobre.md](phase-4-attachment-workorder-octobre.md).
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-ATTACH-OCT-1 | Aligner la copie d'attachment sur PHP comme board (D-BOARD-OCT-1 = a) ? | **Oui** (demande de l'utilisateur du 15/12/2026) : heure ambiguë d'octobre → décalage le plus tardif (`+01:00`) ; `purgeAt` = date lue résolue, puis +30 jours calendaires en gardant son décalage quand il reste valide. Copie de nouveau identique à board (A-ATT-5), hors `now()`/`CommentClockPort` (board) et `month()` (attachment). | Oracle PHP réel ; la présentation ATOM (`AttachmentView`) suivait déjà PHP. Effet sur la production nul : seuls `nowWall`, `toWall` et `month` servent au code de production d'attachment ; à corriger avant la bascule d'attachment. |
+
+Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif). **Aucun test existant modifié** : `LegacyClockTest` d'attachment ne reprenait pas l'heure ambiguë (écart déjà noté dans son commentaire) et ses `purgeAt` hors changement d'heure restent valables. Aucun déploiement n'en découle. Hors périmètre : la copie de notification-service (N-ADR-8) porte encore le défaut.
+
 
 ### 15/12/2026 : compléments de l'utilisateur (TK-1 et VAPID)
 
