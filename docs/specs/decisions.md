@@ -221,3 +221,16 @@ L'utilisateur suit les recommandations de Paul : **D-NOTIF-1 à 6 = a** ; **D-NO
 L'utilisateur suit les recommandations de Paul (« Oui, je les suis », dans le chat) : **D-NOTIF-8 = rythme confirmé** (contrôle à chaud à T0+1 min, `verify=check` à T+1 h et T+4 h, aucune annonce, tranche suivante dès que T+1 h et T+4 h sont conformes ; go explicite à chaque bascule, règle LIFO, seuil 0 × 5xx et ≤ 5 sondes sans réponse) ; **D-NOTIF-9 = a** (bascules après T5 de board, intercalées avec celles d'attachment, une seule tranche tous services confondus dans sa fenêtre de T0 à T+4 h) ; **D-NOTIF-10 = a** (mesures N1–N7 par Manuel, session en lecture seule, nombres seulement, avant la répétition de T1). **Les D-NOTIF-1 à 10 sont toutes décidées.** Restent ouvertes Q-N1 à Q-N3 (pour T2) et le format des clés VAPID.
 
 Ces décisions n'accordent **aucun go de bascule** ni **aucune mesure sur la base réelle** : chacun demande l'accord explicite de l'utilisateur au moment du lancement.
+
+## 2026-12-15 : enveloppe HTTP des erreurs d'identity et de board (D-TK1-1, TK-1)
+
+Contexte : ticket TK-1 de [backend.md](../ci/requests/backend.md), PR #47. Le 401 est corrigé (`Content-Type` sans charset, `Cache-Control: no-cache, private`). Les écarts ci-dessous restent.
+
+| Réf. | Divergence | Décision |
+|---|---|---|
+| D-TK1-1 | **405** d'une route connue : `Allow` présent chez Java et absent chez Symfony ; corps français (`Méthode non autorisée.`) au lieu du message Symfony ; `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **404 route inconnue** : corps (message Symfony `No route found…`) et `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **400 avec message non ASCII** : corps (Jackson écrit les accents en clair, `JsonResponse` de Symfony les échappe en `é`) et `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **401 « Unable to find key "username" … »** : guillemet du message écrit `\"` par Jackson, `"` par Symfony | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+
+Non couvert par cette décision : le `Cache-Control` du 404 d'un tableau inexistant côté board (constaté par lecture du code, non joué). Il reste dans `PENDING_DECISION` de `ErrorEnvelopeMirrorCompatibilityTest` (board) jusqu'à décision.

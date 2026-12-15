@@ -4,7 +4,6 @@ import com.taskora.board.domain.exception.TokenRejection;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -13,9 +12,14 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 401 au format Lexik : {"code":401,"message":…} et WWW-Authenticate: Bearer (A4). */
+/**
+ * 401 au format Lexik : {"code":401,"message":…}, {@code WWW-Authenticate: Bearer}, {@code
+ * Cache-Control: no-cache, private} et {@code Content-Type: application/json} sans charset (A4,
+ * TK-1).
+ */
 public final class LexikAuthenticationEntryPoint implements AuthenticationEntryPoint {
   private static final JsonMapper JSON = JsonMapper.builder().build();
+  private static final String NO_CACHE = "no-cache, private";
 
   /** Aucun jeton dans la requête d'une route protégée. */
   @Override
@@ -33,8 +37,11 @@ public final class LexikAuthenticationEntryPoint implements AuthenticationEntryP
     body.put("message", message);
     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
     response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+    // Comme Lexik (JsonResponse), TK-1 : Cache-Control « no-cache, private » (Spring Security ne
+    // remplace pas un en-tête déjà posé) et Content-Type sans charset (setCharacterEncoding en
+    // ferait ajouter « ;charset=UTF-8 » par Tomcat).
+    response.setHeader(HttpHeaders.CACHE_CONTROL, NO_CACHE);
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
     response.getOutputStream().write(JSON.writeValueAsBytes(body));
   }
 }
