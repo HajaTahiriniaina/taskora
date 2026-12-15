@@ -5,7 +5,7 @@
 --   tableaux 101 et 102 créés au même instant (accueil : id ASC) ; tableaux 103 et 105 mis à la corbeille
 --   au même instant (corbeille : id ASC) ; listes 202 et 205 à la même position (position, id) ;
 --   champs 601 et 602 à la même position. Dates d'été (+02:00), d'hiver (+01:00) et heure ambiguë
---   d'octobre (invitation 302, 2026-10-25 02:30:00 → +02:00, décalage le plus ancien).
+--   d'octobre (invitation 302, 2026-10-25 02:30:00 → +01:00, décalage le plus tardif, comme PHP).
 -- Jeu « sain » pour verify (V1–V8 = 0) : positions des cartes ouvertes contiguës, archivées/corbeille à -1,
 --   card_seq = MAX(number), un seul owner = owner_id, assignés membres, étiquettes et valeurs du bon tableau.
 

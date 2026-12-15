@@ -65,12 +65,12 @@ class DateCompatibilityIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-BOARD-028 — dates écrites par Symfony relues à l'identique : été +02:00, hiver +01:00, heure ambiguë d'octobre +02:00")
+      "SC-BOARD-028 — dates écrites par Symfony relues à l'identique : été +02:00, hiver +01:00, heure ambiguë d'octobre +01:00")
   void symfonyWrittenDates() {
     JsonNode b = json(get(alice(), "/api/boards/101"));
     assertAtom(b.get("createdAt"), "2026-07-14T09:15:00+02:00");
     assertAtom(b.get("members").get(2).get("joinedAt"), "2026-11-21T14:00:00+01:00");
-    assertAtom(b.get("invitations").get(1).get("createdAt"), "2026-10-25T02:30:00+02:00");
+    assertAtom(b.get("invitations").get(1).get("createdAt"), "2026-10-25T02:30:00+01:00");
   }
 
   @Test

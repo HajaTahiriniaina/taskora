@@ -61,12 +61,12 @@ class LegacyClockTest {
 
   @Test
   @DisplayName(
-      "SC-BOARD-028 — heure ambiguë d'octobre : décalage le plus ancien (+02:00), comme PHP")
+      "SC-BOARD-028 — heure ambiguë d'octobre : décalage le plus tardif (+01:00), comme PHP")
   void ambiguousOctoberHour() {
     LegacyClock clock = at("2026-11-27T10:00:00Z");
     OffsetDateTime read = clock.fromWall(LocalDateTime.parse("2026-10-25T02:30:00"));
-    assertThat(read).isEqualTo(OffsetDateTime.parse("2026-10-25T02:30:00+02:00"));
-    assertThat(read.getOffset()).isEqualTo(ZoneOffset.ofHours(2));
+    assertThat(read).isEqualTo(OffsetDateTime.parse("2026-10-25T02:30:00+01:00"));
+    assertThat(read.getOffset()).isEqualTo(ZoneOffset.ofHours(1));
   }
 
   @Test
