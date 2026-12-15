@@ -37,3 +37,28 @@ Comparaison normalisée du workflow rejouée (board vs attachment) :
   - `LocalStreamingIT.twentyConcurrent:152` : assertion booléenne, cause non établie (même famille « Local* » ; non rejoué sur la base `dd12b2e` faute de temps).
   Aucun de ces tests n'est modifié par la branche. Une confirmation sur `dd12b2e` en environnement Linux reste à faire.
 - L'en-tête de `PhpJsonEncoder` fait diverger la comparaison A-ATT-5 sur des lignes de commentaire : la normalisation du workflow pourrait retirer tout le bloc `/* … */` d'origine (défaut préexistant, non bloquant, étape déjà `continue-on-error`).
+
+## 6. Boucle 2
+
+### Verdict final : ACCEPTÉ (aucun bloquant restant)
+
+### Vérification de 656f0e0
+- Une seule ligne ajoutée : ligne vide entre `*/` et `package` dans `LegacyClock.java`. Aucun autre fichier touché.
+- `git diff de0001e..HEAD -- '*/src/test/*'` : vide (0 ligne). Intégrité des tests conforme.
+
+### Checkstyle
+- `./mvnw -B -ntp -pl attachment-service -am clean -Pquality verify -DskipTests -DskipITs` : BUILD SUCCESS, « You have 0 Checkstyle violations » (taskora-services et attachment-service). Spotless et Nullness passent dans le même profil.
+- Le bloquant du point 4 est levé.
+
+### IT en échec : base `dd12b2e` contre branche
+Commande : `verify -Dtest=NONE -Dit.test='LocalObjectStorageIT,LocalDeliveryIT,LocalStreamingIT' -Djacoco.skip=true`, verrou Docker pris, 30 tests des deux côtés.
+
+| IT | Base dd12b2e | Branche 656f0e0 |
+|---|---|---|
+| `LocalObjectStorageIT.localFileDelivery:118` | échec | échec (identique) |
+| `LocalDeliveryIT.differentCaseFileAbsent:264` | échec | échec (identique) |
+| `LocalStreamingIT` (3 tests) | OK | OK |
+
+- Les deux échecs sont préexistants, indépendants de la branche (cause : lien symbolique `/var` et système de fichiers insensible à la casse sur macOS). À reconfirmer sur la CI Linux.
+- `LocalStreamingIT.twentyConcurrent:152`, en échec à la boucle 1, passe des deux côtés : test instable sous charge (le run précédent partageait la machine), sans lien avec la branche.
+- Worktree jetable supprimé.
