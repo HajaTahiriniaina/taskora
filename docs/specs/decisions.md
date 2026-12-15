@@ -234,3 +234,9 @@ Contexte : ticket TK-1 de [backend.md](../ci/requests/backend.md), PR #47. Le 40
 | D-TK1-1 | **401 « Unable to find key "username" … »** : guillemet du message écrit `\"` par Jackson, `"` par Symfony | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
 
 Non couvert par cette décision : le `Cache-Control` du 404 d'un tableau inexistant côté board (constaté par lecture du code, non joué). Il reste dans `PENDING_DECISION` de `ErrorEnvelopeMirrorCompatibilityTest` (board) jusqu'à décision.
+
+### 15/12/2026 : compléments de l'utilisateur (TK-1 et VAPID)
+
+- **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.
+- **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
+- **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
