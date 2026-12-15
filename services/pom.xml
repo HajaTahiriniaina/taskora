@@ -83,7 +83,7 @@
          case null d'un switch à motifs. b11 java:S4502 : API sans état, jeton porteur, aucun cookie (comme e1).
       Toute nouvelle occurrence dans un AUTRE fichier reste signalée.
     -->
-    <sonar.issue.ignore.multicriteria>e1,e2,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,a1,a2,a3,a4</sonar.issue.ignore.multicriteria>
+    <sonar.issue.ignore.multicriteria>e1,e2,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,a1,a2,a3,a4,n1</sonar.issue.ignore.multicriteria>
     <sonar.issue.ignore.multicriteria.e1.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.e1.ruleKey>
     <sonar.issue.ignore.multicriteria.e1.resourceKey>**/com/taskora/identity/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.e1.resourceKey>
     <sonar.issue.ignore.multicriteria.e2.ruleKey>java:S2077</sonar.issue.ignore.multicriteria.e2.ruleKey>
@@ -125,6 +125,13 @@
     <sonar.issue.ignore.multicriteria.a3.resourceKey>**/com/taskora/attachment/domain/model/PhpJsonEncoder.java</sonar.issue.ignore.multicriteria.a3.resourceKey>
     <sonar.issue.ignore.multicriteria.a4.ruleKey>java:S3518</sonar.issue.ignore.multicriteria.a4.ruleKey>
     <sonar.issue.ignore.multicriteria.a4.resourceKey>**/com/taskora/attachment/domain/model/PhpFloatFormat.java</sonar.issue.ignore.multicriteria.a4.resourceKey>
+    <!--
+      Sonar notification-service (N-ADR-9, revue T0 B1) : faux positif revu, exclu par règle ET par fichier.
+      n1 java:S4502 : API sans état, aucun cookie ni session (comme e1, b11, a1).
+      Toute nouvelle occurrence dans un AUTRE fichier reste signalée.
+    -->
+    <sonar.issue.ignore.multicriteria.n1.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.n1.ruleKey>
+    <sonar.issue.ignore.multicriteria.n1.resourceKey>**/com/taskora/notification/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.n1.resourceKey>
     <!-- Sélection des tests par tag JUnit (le profil compat inverse la sélection) -->
     <test.groups></test.groups>
     <test.excludedGroups>compat</test.excludedGroups>
@@ -511,6 +518,13 @@
       <id>attachment-module</id>
       <activation><file><exists>${basedir}/attachment-service/pom.xml</exists></file></activation>
       <modules><module>attachment-service</module></modules>
+    </profile>
+
+    <!-- notification-service (N-ADR-1) : même mécanisme qu'attachment-module (A-ATT-8). -->
+    <profile>
+      <id>notification-module</id>
+      <activation><file><exists>${basedir}/notification-service/pom.xml</exists></file></activation>
+      <modules><module>notification-service</module></modules>
     </profile>
 
     <!-- Contrôles de qualité (BackReviewer) : Spotless, Checkstyle Google, Nullness Checker sur src/main -->

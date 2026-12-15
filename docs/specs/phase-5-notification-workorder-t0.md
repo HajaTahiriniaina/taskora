@@ -81,7 +81,7 @@ Les scénarios fonctionnels (SC-NOTIF-001 à 007, SC-PUSH-001 à 010) ne sont pa
 ### SC-NOTIF-008 — Aucune route basculée au démarrage (critique)
 Étant donné la pile jetable avec notification-service démarré et `NOTIFICATION_ROUTING_MARKER=on`
 Quand on appelle les 10 routes publiques (NF13) et `POST /internal/notifications` par les écoutes 80 et 8088
-Alors aucune réponse ne porte `X-Taskora-Backend: notification` : les routes publiques sont servies par Symfony ; `/internal/notifications` reçoit 404 JSON sur l'écoute 80 et le 404 de nginx sur l'écoute 8088 (emplacement reporté à T3, comme A-ATT-12) ; `taskora-upstream show` affiche `NOTIFICATION_T1_UPSTREAM` … `NOTIFICATION_T3_UPSTREAM` = `api:80` ; board, attachment et identity gardent leur amont
+Alors aucune réponse ne porte `X-Taskora-Backend: notification` : les routes publiques sont servies par Symfony ; `/internal/notifications` reçoit 404 JSON sur l'écoute 80 et le 404 JSON `{"error":"Ressource introuvable."}` servi par nginx (`location /`) sur l'écoute 8088 (emplacement reporté à T3, comme A-ATT-12) ; `taskora-upstream show` affiche `NOTIFICATION_T1_UPSTREAM` … `NOTIFICATION_T3_UPSTREAM` = `api:80` ; board, attachment et identity gardent leur amont
 Limites : id non numérique (`/api/notifications/abc/read`), `%2F` dans le chemin ; valeur hors liste fermée (`notification:9999`) refusée sans rechargement
 Validation : compatibilité (`NotificationRoutingCompatTest#t0AllOnSymfony`, `#othersUnchanged`) [back, exécuté par Manuel] — Acceptation : 100 % des requêtes sur l'amont attendu
 

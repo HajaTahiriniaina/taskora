@@ -1,0 +1,598 @@
+{
+    "header": {
+        "generator": "services/notification-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:cbe04895d6f2deccc90695ad63bccba54e90d1caca296b93e9d9e2bff8b83522",
+        "php": "8.4.28",
+        "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+        "versions": {
+            "doctrine/dbal": "4.6.0",
+            "guzzlehttp/guzzle": "8.6.0",
+            "guzzlehttp/psr7": "3.6.0",
+            "minishlink/web-push": "v11.0.0",
+            "spomky-labs/base64url": "v2.0.4",
+            "web-token/jwt-library": "4.2.8"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Notifier.php": "d31ecb75390edba4b575f47432966bab17dbd696f77943c2dd631a250bfae5a6",
+            "src/Service/PushSender.php": "269763e8eec7908d244cfef48799078fb563984b65e353e772606c000dc0c858",
+            "src/Controller/PushController.php": "5327b221a08201743a6ac2b2a955d6db9c68455d24ef021fb36d23ed7e3817de",
+            "src/Controller/NotificationController.php": "c38eaa1dd36480c6b575f7954e7cbf41165c887de8662616bfb34fb9dca45aad",
+            "src/Controller/InternalNotificationController.php": "ed55b248201d4763dbd6cf935cd49dd799439e450bdc9280155265012dda32ec",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Entity/Notification.php": "09f900caee484c995f4589ac591e4dbc4565f0551b9e56e91f2004bd1bf04c9f",
+            "src/Entity/PushSubscription.php": "8c9a038ae0baeffa76b7218d392b65e9e123a505430d7710bf34af567ff25565",
+            "src/Entity/User.php": "82dbff7f91d9095385a774cca1850f2d9c53fe62d5e1f3c682287c0edf146f9e",
+            "src/Entity/Board.php": "ccb0a9638f7a98b7636bc998b0a657461a482b5b9c4e05b4596b6f6f87937426",
+            "src/Entity/Card.php": "5ab62a3efa7d73761b3a1256f3f397b1dc3f323e35da6bc307aff315a15c07a8",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        }
+    },
+    "results": [
+        {
+            "id": "r-board_invite",
+            "in": {
+                "id": 41,
+                "type": "board_invite",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"board_invite\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-member_joined",
+            "in": {
+                "id": 41,
+                "type": "member_joined",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"member_joined\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-member_removed",
+            "in": {
+                "id": 41,
+                "type": "member_removed",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"member_removed\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-card_assigned",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-card_moved",
+            "in": {
+                "id": 41,
+                "type": "card_moved",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_moved\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-card_due",
+            "in": {
+                "id": 41,
+                "type": "card_due",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_due\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-card_comment",
+            "in": {
+                "id": 41,
+                "type": "card_comment",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_comment\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-no-board",
+            "in": {
+                "id": 41,
+                "type": "member_removed",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": null,
+                "cardId": null
+            },
+            "value": "{\"id\":41,\"type\":\"member_removed\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":null,\"boardTitle\":null,\"cardId\":null,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-no-card",
+            "in": {
+                "id": 41,
+                "type": "board_invite",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": null
+            },
+            "value": "{\"id\":41,\"type\":\"board_invite\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":null,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-no-actor",
+            "in": {
+                "id": 41,
+                "type": "card_due",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": null,
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_due\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":null,\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-special",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "\u00e9 / \"q\" <b> & ' \ud83d\ude00 \\",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "\u00e9 / \"q\" <b> & ' \ud83d\ude00 \\",
+                    "email": "a+\u00e9@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "\u00e9 / \"q\" <b> & ' \ud83d\ude00 \\"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"\\u00e9 \\/ \\u0022q\\u0022 \\u003Cb\\u003E \\u0026 \\u0027 \\ud83d\\ude00 \\\\\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"\\u00e9 \\/ \\u0022q\\u0022 \\u003Cb\\u003E \\u0026 \\u0027 \\ud83d\\ude00 \\\\\",\"email\":\"a+\\u00e9@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"\\u00e9 \\/ \\u0022q\\u0022 \\u003Cb\\u003E \\u0026 \\u0027 \\ud83d\\ude00 \\\\\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-read",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 1,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":true,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-ids-max",
+            "in": {
+                "id": 2147483647,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-14 09:15:30",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":2147483647,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-14T09:15:30+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-03-29T02:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-03-29 02:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-03-29T03:00:00+02:00\"}"
+        },
+        {
+            "id": "r-date-2026-03-29T02:30:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-03-29 02:30:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-03-29T03:30:00+02:00\"}"
+        },
+        {
+            "id": "r-date-2026-03-29T02:59:59",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-03-29 02:59:59",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-03-29T03:59:59+02:00\"}"
+        },
+        {
+            "id": "r-date-2026-10-25T01:59:59",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-10-25 01:59:59",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-10-25T01:59:59+02:00\"}"
+        },
+        {
+            "id": "r-date-2026-10-25T02:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-10-25 02:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-10-25T02:00:00+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-10-25T02:30:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-10-25 02:30:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-10-25T02:30:00+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-10-25T02:59:59",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-10-25 02:59:59",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-10-25T02:59:59+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-10-25T03:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-10-25 03:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-10-25T03:00:00+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-12-31T23:59:59",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-12-31 23:59:59",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-12-31T23:59:59+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-07-01T12:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-07-01 12:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-07-01T12:00:00+02:00\"}"
+        },
+        {
+            "id": "r-date-2027-01-01T00:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2027-01-01 00:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2027-01-01T00:00:00+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-03-29T01:59:59",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-03-29 01:59:59",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-03-29T01:59:59+01:00\"}"
+        },
+        {
+            "id": "r-date-2026-03-29T03:00:00",
+            "in": {
+                "id": 41,
+                "type": "card_assigned",
+                "message": "Alice vous a assign\u00e9 une carte.",
+                "isRead": 0,
+                "createdAt": "2026-03-29 03:00:00",
+                "actor": {
+                    "id": 3,
+                    "name": "Alice",
+                    "email": "alice@exemple.test",
+                    "avatarColor": "#6366f1"
+                },
+                "board": {
+                    "id": 7,
+                    "title": "Roadmap"
+                },
+                "cardId": 12
+            },
+            "value": "{\"id\":41,\"type\":\"card_assigned\",\"message\":\"Alice vous a assign\\u00e9 une carte.\",\"read\":false,\"actor\":{\"id\":3,\"name\":\"Alice\",\"email\":\"alice@exemple.test\",\"avatarColor\":\"#6366f1\"},\"boardId\":7,\"boardTitle\":\"Roadmap\",\"cardId\":12,\"createdAt\":\"2026-03-29T03:00:00+02:00\"}"
+        }
+    ]
+}

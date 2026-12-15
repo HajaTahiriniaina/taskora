@@ -1,0 +1,1265 @@
+{
+    "header": {
+        "generator": "services/notification-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:cbe04895d6f2deccc90695ad63bccba54e90d1caca296b93e9d9e2bff8b83522",
+        "php": "8.4.28",
+        "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+        "versions": {
+            "doctrine/dbal": "4.6.0",
+            "guzzlehttp/guzzle": "8.6.0",
+            "guzzlehttp/psr7": "3.6.0",
+            "minishlink/web-push": "v11.0.0",
+            "spomky-labs/base64url": "v2.0.4",
+            "web-token/jwt-library": "4.2.8"
+        },
+        "timezone": "Europe/Paris",
+        "sources": {
+            "src/Service/Notifier.php": "d31ecb75390edba4b575f47432966bab17dbd696f77943c2dd631a250bfae5a6",
+            "src/Service/PushSender.php": "269763e8eec7908d244cfef48799078fb563984b65e353e772606c000dc0c858",
+            "src/Controller/PushController.php": "5327b221a08201743a6ac2b2a955d6db9c68455d24ef021fb36d23ed7e3817de",
+            "src/Controller/NotificationController.php": "c38eaa1dd36480c6b575f7954e7cbf41165c887de8662616bfb34fb9dca45aad",
+            "src/Controller/InternalNotificationController.php": "ed55b248201d4763dbd6cf935cd49dd799439e450bdc9280155265012dda32ec",
+            "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
+            "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
+            "src/Entity/Notification.php": "09f900caee484c995f4589ac591e4dbc4565f0551b9e56e91f2004bd1bf04c9f",
+            "src/Entity/PushSubscription.php": "8c9a038ae0baeffa76b7218d392b65e9e123a505430d7710bf34af567ff25565",
+            "src/Entity/User.php": "82dbff7f91d9095385a774cca1850f2d9c53fe62d5e1f3c682287c0edf146f9e",
+            "src/Entity/Board.php": "ccb0a9638f7a98b7636bc998b0a657461a482b5b9c4e05b4596b6f6f87937426",
+            "src/Entity/Card.php": "5ab62a3efa7d73761b3a1256f3f397b1dc3f323e35da6bc307aff315a15c07a8",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        }
+    },
+    "extracted": {
+        "subscribe": "$endpoint = (string) ($data['endpoint'] ?? '');\n        $p256dh = (string) ($data['keys']['p256dh'] ?? '');\n        $auth = (string) ($data['keys']['auth'] ?? '');\n        if (strlen($endpoint) > 2000 || !PushSender::isAllowedEndpoint($endpoint)) {\n            throw new BadRequestHttpException('Service de notification du navigateur non reconnu.');\n        }\n        if (!preg_match('/^[A-Za-z0-9_\\-=]{20,200}$/', $p256dh) || !preg_match('/^[A-Za-z0-9_\\-=]{8,100}$/', $auth)) {\n            throw new BadRequestHttpException('Cl\u00e9s de notification invalides.');\n        }\n        $device = mb_substr(trim((string) ($data['device'] ?? '')), 0, 120) ?: null;",
+        "unsubscribe": "(string) ($this->body($request)['endpoint'] ?? '')",
+        "test": "(string) ($this->body($request)['endpoint'] ?? '')"
+    },
+    "results": [
+        {
+            "id": "body-empty",
+            "body": "",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "body-object-empty",
+            "body": "{}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "body-array-empty",
+            "body": "[]",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "body-array",
+            "body": "[\"a\"]",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "body-null",
+            "body": "null",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "body-number",
+            "body": "1",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "body-string",
+            "body": "\"x\"",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "body-true",
+            "body": "true",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "body-invalid",
+            "body": "{",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "body-invalid-trailing",
+            "body": "{}x",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "JSON invalide.",
+            "unsubscribe": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            },
+            "test": {
+                "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+                "message": "JSON invalide."
+            }
+        },
+        {
+            "id": "ok",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "ok-device",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"Chrome \u00b7 macOS\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Chrome \u00b7 macOS"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "endpoint-absent",
+            "body": "{\"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "endpoint-null",
+            "body": "{\"endpoint\": null, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "endpoint-empty",
+            "body": "{\"endpoint\": \"\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "endpoint-number",
+            "body": "{\"endpoint\": 12, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": "12"
+            },
+            "test": {
+                "value": "12"
+            }
+        },
+        {
+            "id": "endpoint-float",
+            "body": "{\"endpoint\": 1.5, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": "1.5"
+            },
+            "test": {
+                "value": "1.5"
+            }
+        },
+        {
+            "id": "endpoint-true",
+            "body": "{\"endpoint\": true, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": "1"
+            },
+            "test": {
+                "value": "1"
+            }
+        },
+        {
+            "id": "endpoint-false",
+            "body": "{\"endpoint\": false, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": ""
+            },
+            "test": {
+                "value": ""
+            }
+        },
+        {
+            "id": "endpoint-array",
+            "body": "{\"endpoint\": [\"https://fcm.googleapis.com/fcm/send/abc\"], \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "Array",
+                "warnings": [
+                    "Array to string conversion"
+                ]
+            },
+            "test": {
+                "value": "Array",
+                "warnings": [
+                    "Array to string conversion"
+                ]
+            }
+        },
+        {
+            "id": "endpoint-object",
+            "body": "{\"endpoint\": {\"a\": \"https://fcm.googleapis.com/fcm/send/abc\"}, \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "Array",
+                "warnings": [
+                    "Array to string conversion"
+                ]
+            },
+            "test": {
+                "value": "Array",
+                "warnings": [
+                    "Array to string conversion"
+                ]
+            }
+        },
+        {
+            "id": "endpoint-2000",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+        },
+        {
+            "id": "endpoint-2001",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+        },
+        {
+            "id": "endpoint-unknown",
+            "body": "{\"endpoint\": \"https://evil.test/x\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Service de notification du navigateur non reconnu.",
+            "unsubscribe": {
+                "value": "https://evil.test/x"
+            },
+            "test": {
+                "value": "https://evil.test/x"
+            }
+        },
+        {
+            "id": "keys-absent",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\"}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-null",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": null}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-string",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": \"abc\"}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-list",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": [\"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"AAAAAAAAAAAAAAAAAAAAAA\"]}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-no-p256dh",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-no-auth",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "keys-number",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": 5}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-len-19",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-len-20",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-len-199",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-len-200",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-len-201",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-plus",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBB+\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-slash",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBB/\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-eq-middle",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBB=BBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBB=BBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-eq-end",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBB==\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBB==",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-lf",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\\n\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\n",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-lf-200",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\\n\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\n",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-crlf",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\\r\\n\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-space",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-dash-underscore",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_-_",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-number",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": -1234567890123456789, \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "-1234567890123456789",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-true",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": true, \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-null",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": null, \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-array",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": [\"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\"], \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "p256dh-unicode",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\u00e9\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-len-7",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-len-8",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-len-100",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-len-101",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-lf",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\\n\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA\n",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-number",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": 123456789012}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "123456789012",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-plus",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAA+\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-null",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": null}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "auth-true",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": true}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-null",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": null}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-empty",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-zero-str",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"0\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-zero-padded",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \" 0 \"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-spaces",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"   \"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-trimmed",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"\\t\\n Mac \\r\\n\\u000b\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Mac"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-120",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-121",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-emoji-120",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\ud83d\ude00x\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\ud83d\ude00"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-emoji-121",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\ud83d\ude00\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-combining",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddde\u0301\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddde"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-nbsp",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"\u00a0Mac\u00a0\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "\u00a0Mac\u00a0"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-formfeed",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"\\fMac\\f\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "\fMac\f"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-nul",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"\\u0000Mac\\u0000\"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Mac"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-zero-int",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": 0}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-zero-float",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": 0.0}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-number",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": 42}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "42"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-true",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": true}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "1"
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-false",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": false}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-array",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": []}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Array"
+            },
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-array-full",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": [\"a\"]}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Array"
+            },
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-object",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": {\"a\": \"b\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": "Array"
+            },
+            "warnings": [
+                "Array to string conversion"
+            ],
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "device-zero-after-cut",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"device\": \"0                                                                                                                                  \"}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "extra-fields",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}, \"other\": 1, \"expirationTime\": null}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        },
+        {
+            "id": "endpoint-lf-path",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\\n\", \"keys\": {\"p256dh\": \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB\", \"auth\": \"AAAAAAAAAAAAAAAAAAAAAA\"}}",
+            "value": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/abc\n",
+                "p256dh": "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+                "auth": "AAAAAAAAAAAAAAAAAAAAAA",
+                "device": null
+            },
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc\n"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc\n"
+            }
+        },
+        {
+            "id": "endpoint-int-keys-bad",
+            "body": "{\"endpoint\": \"https://fcm.googleapis.com/fcm/send/abc\", \"keys\": {\"p256dh\": \"x\", \"auth\": \"y\"}}",
+            "exception": "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException",
+            "message": "Cl\u00e9s de notification invalides.",
+            "unsubscribe": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            },
+            "test": {
+                "value": "https://fcm.googleapis.com/fcm/send/abc"
+            }
+        }
+    ]
+}

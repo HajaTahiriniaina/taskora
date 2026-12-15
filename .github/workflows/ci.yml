@@ -39,6 +39,9 @@ jobs:
       attachment_service: ${{ steps.diff.outputs.attachment_service }}
       attachment_security: ${{ steps.diff.outputs.attachment_security }}
       attachment_compat: ${{ steps.diff.outputs.attachment_compat }}
+      notification_service: ${{ steps.diff.outputs.notification_service }}
+      notification_security: ${{ steps.diff.outputs.notification_security }}
+      notification_compat: ${{ steps.diff.outputs.notification_compat }}
       frontend: ${{ steps.diff.outputs.frontend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,10 +106,17 @@ jobs:
           # attachment_compat : zone AT1, plus l'outillage propre au job (docker/attachment-init/,
           # docker/compat-runner/, .github/scripts/attachment-compose-check.sh, pages de référence de T1).
           attachment_compat="$(match '^(services/attachment-service/|services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|docs/contracts/fixtures/attachment-service/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/attachment-compose-check\.sh$|\.github/workflows/attachment-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # notification-service (phase 5, demande NT1) ; notification_service inclut docker/mariadb/ (vrai
+          # script d'init exécuté par NotificationDbPrivilegesIT) et les contrats repris ; notification_compat
+          # inclut backend/ (sources comparées par la garde de dérive de l'oracle) et l'outillage du job.
+          notification_service="$(match '^(services/notification-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
+          notification_security="$(match '^(services/notification-service/pom\.xml$|services/pom\.xml$|\.github/workflows/notification-security\.yml$)')"
+          notification_compat="$(match '^(services/notification-service/|services/board-service/|services/identity-service/|services/attachment-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/notification-compose-check\.sh$|\.github/workflows/notification-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
-          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1).
+          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1) et
+          # notification (NT1).
           if [ "$EVENT" = push ]; then
             backend=false
             identity_security=false
@@ -115,6 +125,8 @@ jobs:
             board_compat=false
             attachment_security=false
             attachment_compat=false
+            notification_security=false
+            notification_compat=false
           fi
 
           {
@@ -128,6 +140,9 @@ jobs:
             echo "attachment_service=$attachment_service"
             echo "attachment_security=$attachment_security"
             echo "attachment_compat=$attachment_compat"
+            echo "notification_service=$notification_service"
+            echo "notification_security=$notification_security"
+            echo "notification_compat=$notification_compat"
             echo "frontend=$frontend"
           } | tee -a "$GITHUB_OUTPUT"
 
@@ -225,6 +240,35 @@ jobs:
       contents: read
     uses: ./.github/workflows/attachment-compat.yml
 
+  notification-service:
+    needs: changes
+    if: needs.changes.outputs.notification_service == 'true'
+    permissions:
+      contents: read
+      actions: read # notification-test-report
+      checks: write # notification-test-report (seul job appelé qui l'utilise)
+    uses: ./.github/workflows/notification-service.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  notification-security:
+    needs: changes
+    if: needs.changes.outputs.notification_security == 'true'
+    permissions:
+      contents: read
+      actions: read # upload-sarif
+      security-events: write # upload-sarif
+    uses: ./.github/workflows/notification-security.yml
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  notification-compat:
+    needs: changes
+    if: needs.changes.outputs.notification_compat == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/notification-compat.yml
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -238,7 +282,7 @@ jobs:
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, frontend]
+    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, frontend]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
