@@ -215,3 +215,16 @@ Questions à l'utilisateur (valeurs non secrètes, cadrage §10.1) : **Q-N1** VA
 
 L'utilisateur suit les recommandations de Paul : **D-NOTIF-1 à 6 = a** ; **D-NOTIF-7 = a** (corriger EN1 à EN7 dans notification-service) et **oui** pour corriger aussi EN1 et EN2 dans Symfony lors du déploiement d'`api`. **D-NOTIF-8, 9 et 10 restent ouvertes.** Aucun accord de bascule ni de mesure sur la base réelle n'en découle.
 
+
+## 2026-12-15 : enveloppe HTTP des erreurs d'identity et de board (D-TK1-1, TK-1)
+
+Contexte : ticket TK-1 de [backend.md](../ci/requests/backend.md), PR #47. Le 401 est corrigé (`Content-Type` sans charset, `Cache-Control: no-cache, private`). Les écarts ci-dessous restent.
+
+| Réf. | Divergence | Décision |
+|---|---|---|
+| D-TK1-1 | **405** d'une route connue : `Allow` présent chez Java et absent chez Symfony ; corps français (`Méthode non autorisée.`) au lieu du message Symfony ; `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **404 route inconnue** : corps (message Symfony `No route found…`) et `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **400 avec message non ASCII** : corps (Jackson écrit les accents en clair, `JsonResponse` de Symfony les échappe en `é`) et `Cache-Control` | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+| D-TK1-1 | **401 « Unable to find key "username" … »** : guillemet du message écrit `\"` par Jackson, `"` par Symfony | **acceptée**, aucune correction (décidée le 15/12/2026 par l'utilisateur) |
+
+Non couvert par cette décision : le `Cache-Control` du 404 d'un tableau inexistant côté board (constaté par lecture du code, non joué). Il reste dans `PENDING_DECISION` de `ErrorEnvelopeMirrorCompatibilityTest` (board) jusqu'à décision.
