@@ -7,6 +7,7 @@
  * month() (préfixe AAAA/MM des clés, date('Y/m')). Toute correction est à reporter dans les
  * deux copies (job attachment-quality).
  */
+
 package com.taskora.attachment.adapter.out.persistence;
 
 import java.time.Clock;
