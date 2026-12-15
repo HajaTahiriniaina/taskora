@@ -256,6 +256,16 @@ Contexte : la copie de `LegacyClock` d'attachment-service (A-ATT-5) portait le m
 Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif). **Aucun test existant modifié** : `LegacyClockTest` d'attachment ne reprenait pas l'heure ambiguë (écart déjà noté dans son commentaire) et ses `purgeAt` hors changement d'heure restent valables. Aucun déploiement n'en découle. Hors périmètre : la copie de notification-service (N-ADR-8) porte encore le défaut.
 
 
+## 2026-12-15 : notification, copie de `LegacyClock` et heure ambiguë d'octobre (D-NOTIF-OCT-1)
+
+Contexte : la copie de `LegacyClock` de notification-service (N-ADR-8) portait le même défaut qu'attachment avant la PR #52 : `2026-10-25 02:30:00` lu en `+02:00` au lieu de `+01:00` (PHP), et `purgeAt` d'une heure inexistante de mars calculé sans résoudre la date lue d'abord (`2026-03-29 02:30:00` → `2026-04-28T02:30:00+02:00` au lieu de `03:30:00+02:00`). Le job `notification-quality` signalait l'écart avec attachment. Mesure de référence : [2026-12-15-board-heure-ambigue-octobre.md](../reviews/2026-12-15-board-heure-ambigue-octobre.md). Ordre de travail : [phase-5-notification-workorder-octobre.md](phase-5-notification-workorder-octobre.md).
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-NOTIF-OCT-1 | Aligner la copie de notification sur PHP comme board (D-BOARD-OCT-1 = a) et attachment (D-ATTACH-OCT-1) ? | **Oui** (demande de l'utilisateur du 15/12/2026) : heure ambiguë d'octobre → décalage le plus tardif (`+01:00`) ; `purgeAt` = date lue résolue, puis +30 jours calendaires en gardant son décalage quand il reste valide. Copie de nouveau identique à attachment (commit `41e7d04`, PR #52), hors `package` et éléments du port (`implements LegacyClockPort`, import, `@Override`). | Oracle PHP réel. Effet sur la production nul : `LegacyClock` est un bean (`PersistenceConfig#legacyClock`) qu'aucune classe de production n'injecte, ni directement ni par `LegacyClockPort` ; la présentation ATOM (`NotificationView`) suivait déjà PHP (N-ADR-8 point 2). |
+
+Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif). **Aucun test existant modifié** : `LegacyClockTest` de notification ne teste pas l'heure ambiguë, et ses `purgeAt` hors changement d'heure restent valables. CI : la normalisation des jobs `notification-quality` et `attachment-quality` retire désormais tout l'en-tête d'origine (avant `package`), et non plus seulement sa première ligne ; celle de notification retire aussi les éléments du port. Aucun déploiement n'en découle.
+
 ### 15/12/2026 : compléments de l'utilisateur (TK-1 et VAPID)
 
 - **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.

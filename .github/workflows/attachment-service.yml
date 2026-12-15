@@ -135,15 +135,15 @@ jobs:
           fi
       # A-ATT-5 : PhpJsonEncoder et LegacyClock sont des COPIES de celles de board-service. Écart signalé,
       # non bloquant (une correction d'un côté doit être reportée de l'autre) : comparaison après
-      # retrait de la ligne « package », des imports du paquet propre au service et du commentaire
-      # d'origine (« Copie de … »).
+      # retrait de tout l'en-tête d'origine (« Copie de … », tout ce qui précède « package »), de la
+      # ligne « package » et des imports du paquet propre au service ; D-NOTIF-OCT-1.
       - name: Copies A-ATT-5 alignées sur board-service (non bloquant)
         continue-on-error: true
         run: |
           set -uo pipefail
           norm() {
-            sed -E -e '/^package /d' -e 's/com\.taskora\.(board|attachment)\./com.taskora.SERVICE./g' \
-              -e '/Copie de|Copié de|copie de|copié de|Origine :|Source :/d' "$1"
+            awk 'f || /^package /{f=1} f' "$1" | sed -E -e '/^package /d' \
+              -e 's/com\.taskora\.(board|attachment)\./com.taskora.SERVICE./g'
           }
           status=0
           {
