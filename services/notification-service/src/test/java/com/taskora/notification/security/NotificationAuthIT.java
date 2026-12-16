@@ -223,7 +223,7 @@ class NotificationAuthIT extends NotificationWebTestBase {
         Arguments.of("PUT", "/api/notifications", "GET"),
         Arguments.of("POST", "/api/notifications", "GET"),
         Arguments.of("DELETE", "/api/notifications", "GET"),
-        Arguments.of("POST", "/api/notifications/unread-count", "GET"),
+        Arguments.of("POST", "/api/notifications/unread-count", "GET, DELETE"),
         Arguments.of("GET", "/api/notifications/5/read", "POST"),
         Arguments.of("PUT", "/api/notifications/5/read", "POST"),
         Arguments.of("GET", "/api/notifications/5", "DELETE"),

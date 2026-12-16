@@ -74,10 +74,10 @@ public class SqlInstrumentation {
               Object result = invoke(real, method, args);
               String name = method.getName();
               if (result instanceof PreparedStatement ps
-                  && (name.equals("prepareStatement") || name.equals("prepareCall"))) {
+                  && ("prepareStatement".equals(name) || "prepareCall".equals(name))) {
                 return prepared(ps, (String) args[0]);
               }
-              if (result instanceof Statement st && name.equals("createStatement")) {
+              if (result instanceof Statement st && "createStatement".equals(name)) {
                 return statement(st);
               }
               return result;

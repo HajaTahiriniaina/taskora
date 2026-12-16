@@ -177,11 +177,19 @@ class NotificationMarkingIT extends NotificationWebTestBase {
   @DisplayName(
       "SC-NOTIF-004 identifiant maximal 2147483647 (forme et borne admises) : 200 puis 204")
   void maximumIdentifier() {
-    NotifData.simple(Integer.MAX_VALUE, NotifData.BOB, false, "2026-12-01 10:00:00");
-    Response r = post(NotifData.BOB, read(Integer.MAX_VALUE));
-    assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
-    assertThat(json(r).get("id").asInt()).isEqualTo(Integer.MAX_VALUE);
-    assertThat(delete(NotifData.BOB, one(Integer.MAX_VALUE)).statusCode()).isEqualTo(204);
+    try {
+      NotifData.simple(Integer.MAX_VALUE, NotifData.BOB, false, "2026-12-01 10:00:00");
+      Response r = post(NotifData.BOB, read(Integer.MAX_VALUE));
+      assertThat(r.statusCode()).as(r.asString()).isEqualTo(200);
+      assertThat(json(r).get("id").asInt()).isEqualTo(Integer.MAX_VALUE);
+      assertThat(delete(NotifData.BOB, one(Integer.MAX_VALUE)).statusCode()).isEqualTo(204);
+    } finally {
+      // Le compteur AUTO_INCREMENT resterait à la borne et ferait échouer les INSERT sans id
+      // des autres IT (conteneur partagé) : on supprime la ligne puis on recale le compteur.
+      NotifData.exec(
+          "DELETE FROM taskora.notification WHERE id = " + Integer.MAX_VALUE,
+          "ALTER TABLE taskora.notification AUTO_INCREMENT = 1");
+    }
   }
 
   @Test

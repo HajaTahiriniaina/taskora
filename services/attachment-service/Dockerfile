@@ -29,6 +29,9 @@ FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d
 RUN apt-get update \
  && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales \
  && rm -rf /var/lib/apt/lists/*
+# pebble (binaire Go de l'image de base Ubuntu, inutilisé par nos services) : CVE HIGH de la stdlib Go
+# (CVE-2026-97044 et voisines), non corrigées au digest du 16/12/2026 (encore en go1.27.3).
+RUN rm -f /usr/bin/pebble
 # uid/gid 10003, distinct d'identity et de board (10001) : l'ACL du volume uploads (pilote local)
 # ne vise que ce service. /tmp de l'image n'est PAS modifié (1777) : le volume disque attachment_tmp
 # monté sur /tmp en reprend le mode à sa création (avis de Manuel §2.1).
@@ -44,7 +47,7 @@ USER 10003:10003
 EXPOSE 8080 8091
 # Clé PUBLIQUE seule (volume jwt_public, copiée par le service jetable jwt-public) ; ni clé privée ni passphrase.
 # JVM à 75 % de mem_limit (1g dans compose, justifié dans A-ATT-7) ; arrêt net sur OutOfMemoryError.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash). La santé ne dépend pas du stockage.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
