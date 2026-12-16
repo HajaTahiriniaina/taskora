@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Taskora notification-service
-  version: 0.1.0
+  version: 0.2.0
   summary: Notifications de l'application (panneau 🔔) et appareils Web Push
   description: |
     Contrat **public** de notification-service (phase 5). Publié **avant** le code (BackAli, 14/12/2026, étape 0 de T0).
@@ -25,9 +25,10 @@ info:
       board-service**.
     - Visibilité : un utilisateur ne voit, ne marque et ne supprime que **ses** notifications et **ses** appareils
       (NF14) ; aucune lecture d'appartenance au tableau, **aucune lecture de la corbeille** (EN3).
-    - Identifiant de chemin non entier positif (`abc`, `0`, `-1`, > 2 147 483 647) → 404 `Ressource introuvable.` sur les
-      routes `/api/notifications/{id}/…` (EN4) ; inexistant, d'un autre ou non numérique : **même** 404 (corps,
-      en-têtes, nombre de requêtes SQL), aucune fuite d'existence (EN2).
+    - Identifiant de chemin non canonique (`abc`, `0`, `-1`, `06`, ` 6`, > 2 147 483 647 ; forme admise
+      `[1-9][0-9]{0,9}` et ≤ 2 147 483 647) → 404 `Ressource introuvable.` sur les routes `/api/notifications/{id}…`
+      (EN4, sans requête SQL) ; inexistante ou d'un autre : **même** 404 (statut, corps, en-têtes, même nombre de
+      requêtes SQL), aucune fuite d'existence (EN2).
     - Corps : vide = `{}` ; corps qui n'est pas un **objet** JSON (tableau compris) → 400 `JSON invalide.` (U13).
     - Ordre déterministe `createdAt` décroissant puis `id` décroissant (R-N8, N-DV-8).
     - Dates : ATOM avec le décalage de Paris (`2026-12-01T17:00:00+01:00`), secondes entières ; heure ambiguë d'octobre
@@ -51,11 +52,25 @@ x-tranches:
     routes: []
     scenarios: [SC-NOTIF-008, SC-NOTIF-009, SC-NOTIF-010, SC-NOTIF-011, SC-NOTIF-012, SC-NOTIF-013, SC-NOTIF-014, SC-NOTIF-015, SC-NOTIF-016, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-019]
   T1:
-    status: listée (détaillée avant les tests de T1, après le miroir)
+    status: publiée (BackAli, 16/12/2026, avant les tests de T1 ; ordre de travail phase-5-notification-workorder-t1.md, N-ADR-11)
     upstream: NOTIFICATION_T1_UPSTREAM
     nginx: '^/api/notifications(/.*)?$'
     operations: [listNotifications, countUnreadNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification]
-    scenarios: [SC-NOTIF-001, SC-NOTIF-004, SC-NOTIF-005, SC-NOTIF-006, SC-NOTIF-007, SC-NOTIF-020, SC-NOTIF-021, SC-NOTIF-022, SC-NOTIF-023]
+    scenarios: [SC-NOTIF-001, SC-NOTIF-004, SC-NOTIF-005, SC-NOTIF-006, SC-NOTIF-007, SC-NOTIF-020, SC-NOTIF-021, SC-NOTIF-022, SC-NOTIF-023, SC-NOTIF-029, SC-NOTIF-030]
+    order: |
+      Ordre des contrôles sous `/api/notifications` (comme Symfony : routage, puis pare-feu, puis contrôleur ; N-ADR-11) :
+      1. chemin : hors des 5 gabarits de Symfony (`/api/notifications`, `/unread-count`, `/read-all`, `/{id}/read`,
+         `/{id}`, `{id}` sans contrainte) → 404 `Ressource introuvable.` **sans authentification** (N-DV-10) ;
+      2. méthode : gabarit connu, méthode non servie → **405 avant l'authentification**, corps et en-têtes de Symfony
+         (`{"error":"No route found for \"<MÉTHODE> http://<Host><chemin>\": Method Not Allowed (Allow: <méthodes>)"}`,
+         sans en-tête `Allow`), forme exacte figée par le miroir ; `HEAD` suit `GET` ;
+      3. jeton : 401 Lexik (identique à board-service) ;
+      4. identifiant (`/{id}/read`, `/{id}`) : non canonique → 404 `Ressource introuvable.` (EN4) ;
+      5. accès : notification du compte courant seulement ; sinon 404 `Ressource introuvable.` (EN2).
+    mirror: |
+      SC-NOTIF-021 : statut, arbre JSON du corps, `Content-Type`, `Cache-Control`, `WWW-Authenticate`, présence d'`Allow`
+      comparés ; exclus `Date`, `Server`, `X-Powered-By`, `X-Taskora-Backend`, `Vary`, `Content-Length`, `X-Robots-Tag`.
+      Divergences admises : EN1, EN2, EN3, EN4, N-DV-8, N-DV-10 (Symfony de `main` ou corrigé par la PR #54).
   T2:
     status: listée
     upstream: NOTIFICATION_T2_UPSTREAM
@@ -78,10 +93,10 @@ x-divergences:
   N-DV-1: { statut: décidée (N-ADR-5), objet: 'port `:0` ou vide, informations d''utilisateur dans l''endpoint', valeur: refus (plus strict) }
   N-DV-2: { statut: décidée (N-ADR-5), objet: endpoint non URI RFC 3986 ASCII (contrôle, espace, non-ASCII), valeur: refus (plus strict) }
   N-DV-3: { statut: décidée (N-ADR-5), objet: hôte différent entre parse_url et l'analyseur d'envoi, valeur: refus (plus strict) }
-  N-DV-6: { statut: proposée (famille EN5, à confirmer par Paul), objet: '`device` non chaîne stocké en texte', valeur: '`null`' }
+  N-DV-6: { statut: 'décidée (famille EN5, confirmée par Paul le 16/12/2026)', objet: '`device` non chaîne stocké en texte', valeur: '`null`' }
   N-DV-8: { statut: décidée (R-N8), objet: ordre des ex aequo, valeur: '`created_at DESC, id DESC`' }
-  N-DV-9: { statut: proposée (à confirmer par Paul), objet: 'POST /api/push/test sans VAPID configuré → 500 chez Symfony (C-NF19)', valeur: '400 `Le service de notification du navigateur a refusé le message.`, aucun appel' }
-  N-DV-10: { statut: proposée (famille E12, à confirmer par Paul), objet: 'chemin inconnu sous /api/notifications ou /api/push, ou id hors entier 32 bits → 404 `No route found …` ou `The value for the "id" route parameter is invalid.`', valeur: '404 avec le message de l''opération (`Ressource introuvable.` ; `Appareil introuvable.` pour /api/push/devices/{id})' }
+  N-DV-9: { statut: 'décidée (confirmée par Paul le 16/12/2026)', objet: 'POST /api/push/test sans VAPID configuré → 500 chez Symfony (C-NF19)', valeur: '400 `Le service de notification du navigateur a refusé le message.`, aucun appel' }
+  N-DV-10: { statut: 'décidée (famille E12, confirmée par Paul le 16/12/2026)', objet: 'chemin inconnu sous /api/notifications ou /api/push, ou id hors entier 32 bits → 404 `No route found …` ou `The value for the "id" route parameter is invalid.`', valeur: '404 avec le message de l''opération (`Ressource introuvable.` ; `Appareil introuvable.` pour /api/push/devices/{id})' }
 tags:
   - name: notifications
     description: Panneau des notifications (T1)
@@ -361,7 +376,7 @@ components:
       name: id
       in: path
       required: true
-      description: Entier strictement positif ; toute autre forme → 404 `Ressource introuvable.` (EN4)
+      description: 'Forme canonique `[1-9][0-9]{0,9}`, ≤ 2 147 483 647 ; toute autre forme (`abc`, `0`, `-1`, `06`, ` 6`) → 404 `Ressource introuvable.` (EN4)'
       schema: { type: integer, minimum: 1, maximum: 2147483647 }
   responses:
     Unauthorized:
@@ -372,7 +387,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/AuthError' }
     NotFound:
-      description: Inexistante, d'un autre compte, ou id non entier positif (même corps, mêmes en-têtes)
+      description: Inexistante, d'un autre compte, ou id non canonique (même statut, même corps, mêmes en-têtes)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
