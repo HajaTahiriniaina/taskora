@@ -2,6 +2,8 @@ package com.taskora.attachment.adapter.in.web;
 
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.exception.AttachmentDomainException;
+import com.taskora.attachment.domain.exception.ForbiddenOperationException;
+import com.taskora.attachment.domain.exception.InvalidRequestException;
 import com.taskora.attachment.domain.exception.TokenRejectedException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -14,7 +16,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * Format unique des erreurs de {@code /api} (A4) : {@code {"error": <message exact>}} encodé comme
  * {@code JsonResponse} de Symfony. Un 5xx ne porte ni trace ni message d'exception.
  */
-@RestControllerAdvice(assignableTypes = AttachmentContentController.class)
+@RestControllerAdvice(
+    assignableTypes = {
+      AttachmentContentController.class,
+      ListAttachmentsController.class,
+      UploadAttachmentController.class,
+      RenameDeleteAttachmentController.class
+    })
 public class ApiErrorAdvice {
   private static final Logger LOG = LoggerFactory.getLogger(ApiErrorAdvice.class);
 
@@ -33,8 +41,16 @@ public class ApiErrorAdvice {
     }
     if (!response.isCommitted()) {
       String message = e.getMessage();
-      WebErrors.json(response, 404, message == null ? WebErrors.NOT_FOUND : message);
+      WebErrors.json(response, status(e), message == null ? WebErrors.NOT_FOUND : message);
     }
+  }
+
+  private static int status(AttachmentDomainException e) {
+    return switch (e) {
+      case InvalidRequestException _ -> 400;
+      case ForbiddenOperationException _ -> 403;
+      default -> 404;
+    };
   }
 
   /**

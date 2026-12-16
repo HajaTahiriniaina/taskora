@@ -2,7 +2,7 @@ package com.taskora.attachment.domain.model;
 
 /**
  * Nom envoyé par le client, réduit comme {@code php_ap_basename} (A-ATT-20 point 3) : sous-chaîne
- * après le dernier {@code /} ou {@code \}. Squelette de T2.
+ * après le dernier {@code /} ou {@code \}.
  */
 public final class ClientFilename {
   private ClientFilename() {}
@@ -14,6 +14,6 @@ public final class ClientFilename {
    * @return nom sans dossier
    */
   public static String of(String raw) {
-    throw new UnsupportedOperationException("T2 : ClientFilename.of");
+    return raw.substring(Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\')) + 1);
   }
 }

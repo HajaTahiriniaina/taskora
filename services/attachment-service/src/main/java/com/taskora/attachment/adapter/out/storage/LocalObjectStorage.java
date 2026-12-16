@@ -21,10 +21,12 @@ import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Stockage local (A-ATT-2 point 4) : {@code <racine>/<clé>}, dossiers créés ({@code rwxrwxr-x}
@@ -37,6 +39,9 @@ public final class LocalObjectStorage implements ObjectStoragePort {
   /** {@code mkdir 0775} (le masque du processus s'applique, comme en PHP). */
   private static final FileAttribute<?> DIRECTORY_MODE =
       PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxrwxr-x"));
+
+  private static final Set<PosixFilePermission> FILE_MODE =
+      PosixFilePermissions.fromString("rw-r--r--");
 
   private final Path root;
   private final ContentTypeDetectorPort detector;
@@ -73,6 +78,11 @@ public final class LocalObjectStorage implements ObjectStoragePort {
         createDirectories(parent);
       }
       Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+      // Files.copy reprend le mode de la source, un fichier temporaire souvent privé (0600) :
+      // api, qui tourne sous un autre uid, doit pouvoir lire l'objet (SC-ATTACH-051).
+      if (target.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+        Files.setPosixFilePermissions(target, FILE_MODE);
+      }
     } catch (IOException e) {
       throw unavailable("put", e);
     }

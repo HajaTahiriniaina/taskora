@@ -17,6 +17,10 @@ spring:
     multipart:
       # Tout sur disque (java.io.tmpdir, volume attachment_tmp), jamais en mémoire (T2).
       file-size-threshold: 0
+      # Accès et garde avant toute lecture du corps (A-ATT-20) ; limites de Symfony (AF16).
+      resolve-lazily: true
+      max-file-size: 104857600
+      max-request-size: 110100480
   web:
     # Erreurs : jamais de trace, de message ni d'exception.
     error:
@@ -32,7 +36,9 @@ server:
   shutdown: graceful
   tomcat:
     # Même délai que le serveur de référence ; aucun journal d'accès (les URL portent des clés).
-    connection-timeout: 60s
+    connection-timeout: 300s
+    # Un corps refusé avant ou pendant sa lecture est absorbé pour que le client reçoive la réponse.
+    max-swallow-size: 130MB
     accesslog:
       enabled: false
 
