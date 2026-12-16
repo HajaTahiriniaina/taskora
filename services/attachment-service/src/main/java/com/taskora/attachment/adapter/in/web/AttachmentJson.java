@@ -1,7 +1,6 @@
 package com.taskora.attachment.adapter.in.web;
 
 import com.taskora.attachment.domain.model.AttachmentView;
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import com.taskora.attachment.domain.model.UserSummaryRow;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,7 +33,7 @@ public final class AttachmentJson {
     json.put("commentId", view.commentId());
     json.put("uploader", uploader(view.uploader()));
     json.put("createdAt", view.createdAt());
-    return PhpJsonEncoder.encode(json);
+    return JsonResponses.encode(json);
   }
 
   private static @Nullable Map<String, Object> uploader(@Nullable UserSummaryRow user) {

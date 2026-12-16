@@ -106,6 +106,14 @@
     </dependency>
 
     <!-- runtime -->
+    <!-- Encodeur et lecteur WebP des miniatures (A-ATT-21) : SPI ImageIO, libwebp natif, aucune
+         dépendance de compilation. -->
+    <dependency>
+      <groupId>com.github.usefulness</groupId>
+      <artifactId>webp-imageio</artifactId>
+      <version>0.11.0</version>
+      <scope>runtime</scope>
+    </dependency>
     <dependency>
       <groupId>org.mariadb.jdbc</groupId>
       <artifactId>mariadb-java-client</artifactId>
