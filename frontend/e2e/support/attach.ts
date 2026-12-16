@@ -221,3 +221,13 @@ export async function cardDetail(
   expect(response.status(), `GET /api/cards/${cardId}`).toBe(200);
   return (await response.json()) as Awaited<ReturnType<typeof cardDetail>>;
 }
+
+/**
+ * En-tête `X-Content-Type-Options` : `nosniff` (le service et nginx le posent tous deux, d'où
+ * parfois « nosniff, nosniff » : valeurs répétées, jamais une autre valeur).
+ */
+export function isNosniff(value: string | undefined): boolean {
+  return (
+    value !== undefined && value.split(',').every((part) => part.trim().toLowerCase() === 'nosniff')
+  );
+}

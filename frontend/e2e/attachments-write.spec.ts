@@ -8,6 +8,7 @@ import {
   cardDetail,
   fileOf,
   getContent,
+  isNosniff,
   jpegFile,
   listAttachments,
   pdfFile,
@@ -156,7 +157,7 @@ test.describe('Pièces jointes — envoi', () => {
   );
 
   test(
-    'SC-ATTACH-003 — type détecté sur le contenu : HTML nommé photo.png stocké en .bin, JPEG nommé image.jpeg.exe stocké en .jpg et image, PDF conservé, SVG jamais reconnu comme image ; contenu actif sous nosniff et CSP',
+    'SC-ATTACH-003 — type détecté sur le contenu : HTML nommé photo.png stocké en .bin, JPEG nommé image.jpeg.exe stocké en .jpg et image, PDF conservé, SVG jamais reconnu comme image ; contenu actif sous nosniff et CSP (sur attachment-service : SVG jamais affiché)',
     { tag: '@attachment' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-003', 'Alice');
@@ -199,7 +200,7 @@ test.describe('Pièces jointes — envoi', () => {
       expect((await served(document)).headers()['content-type']).toMatch(/^application\/pdf/);
       for (const a of [fake, vector, photo, document]) {
         const headers = (await served(a)).headers();
-        expect(headers['x-content-type-options'], a.url).toBe('nosniff');
+        expect(isNosniff(headers['x-content-type-options']), a.url).toBe(true);
         expect(headers['content-security-policy'], a.url).toBe(
           "default-src 'none'; img-src 'self'",
         );
@@ -277,10 +278,12 @@ test.describe('Pièces jointes — envoi', () => {
         return data;
       });
       const modal = cardModal(page);
+      // Le toast ne reste que 3,8 s : l'observation démarre avant le dépôt.
+      const refused = expectToast(page, '« gros-014.bin » dépasse 100 Mo.');
       for (const type of ['dragenter', 'dragover', 'drop']) {
         await modal.dispatchEvent(type, { dataTransfer: files });
       }
-      await expectToast(page, '« gros-014.bin » dépasse 100 Mo.');
+      await refused;
       await expect(modal.getByRole('progressbar')).toHaveCount(2);
       await expect(modal.getByRole('progressbar', { name: 'Envoi de un-014.txt' })).toBeVisible();
       await expect(modal.getByRole('progressbar', { name: 'Envoi de deux-014.txt' })).toBeVisible();

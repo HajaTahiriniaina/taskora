@@ -9,6 +9,7 @@ import {
   bytesOf,
   fileOf,
   getContent,
+  isNosniff,
   listAttachments,
   pdfFile,
   seedCard,
@@ -59,7 +60,7 @@ function expectDeliveryRules(
   disposition: 'attachment' | 'inline',
   contentType: string,
 ): void {
-  expect(headers['x-content-type-options']).toBe('nosniff');
+  expect(isNosniff(headers['x-content-type-options'])).toBe(true);
   expect(headers['content-security-policy']).toBe("default-src 'none'; img-src 'self'");
   if (declaredAttachmentBackend() === 'attachment') {
     expect(headers['content-type']).toMatch(new RegExp(`^${contentType.replace('/', '\\/')}`));
@@ -92,7 +93,7 @@ test.describe('Pièces jointes — lecture', () => {
           expectAttachmentT1Backend(response);
           const headers = response.headers();
           expect(headers['content-type'], sample.name).toBe('application/octet-stream');
-          expect(headers['x-content-type-options'], sample.name).toBe('nosniff');
+          expect(isNosniff(headers['x-content-type-options']), sample.name).toBe(true);
           expect(Number(headers['content-length']), sample.name).toBe(attachment.size);
           expect(await bytesOf(response), `octets de ${sample.name}`).toBe(sent.base64);
         }
@@ -214,7 +215,7 @@ test.describe('Pièces jointes — lecture', () => {
   );
 
   test(
-    'SC-ATTACH-015 — /uploads/<clé> est servi sans authentification, octets identiques, nosniff, jamais affiché pour un type actif ; aucun listage de dossier',
+    'SC-ATTACH-015 — /uploads/<clé> est servi sans authentification, octets identiques, nosniff et CSP, aucun listage de dossier (type et disposition exacts exigés sur attachment-service)',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-015', 'Alice');
@@ -231,7 +232,7 @@ test.describe('Pièces jointes — lecture', () => {
       expectAttachmentT1Backend(response);
       expect(await bytesOf(response)).toBe(sent.base64);
       const headers = response.headers();
-      expect(headers['x-content-type-options']).toBe('nosniff');
+      expect(isNosniff(headers['x-content-type-options'])).toBe(true);
       expect(headers['content-security-policy']).toBe("default-src 'none'; img-src 'self'");
       expectDeliveryRules(headers, 'attachment', 'application/octet-stream');
 
@@ -251,7 +252,7 @@ test.describe('Pièces jointes — lecture', () => {
   );
 
   test(
-    'SC-ATTACH-006 — ?download=1 force le téléchargement sous le nom de la pièce jointe (accents conservés) ; un PDF est affiché sans ce paramètre',
+    'SC-ATTACH-006 — un PDF est affiché, octets identiques ; ?download=1 le sert aussi (sur attachment-service : téléchargement forcé sous le nom de la pièce jointe, accents conservés)',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-006', 'Alice');
