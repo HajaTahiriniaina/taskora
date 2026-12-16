@@ -2,6 +2,7 @@ package com.taskora.attachment.adapter.in.web;
 
 import com.taskora.attachment.application.port.in.UploadedFile;
 import com.taskora.attachment.domain.exception.InvalidRequestException;
+import com.taskora.attachment.domain.model.TemporaryFileLayout;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -107,7 +108,7 @@ final class MultipartFileReceiver implements AutoCloseable {
     Path path;
     OutputStream file;
     try {
-      path = TemporaryFiles.create("taskora-upload-", ".part");
+      path = TemporaryFiles.create(TemporaryFileLayout.UPLOAD_PREFIX, ".part");
       temporary = path;
       file = Files.newOutputStream(path);
     } catch (IOException e) {

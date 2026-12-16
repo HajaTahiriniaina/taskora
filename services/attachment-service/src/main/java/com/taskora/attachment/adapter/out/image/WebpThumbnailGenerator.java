@@ -1,6 +1,7 @@
 package com.taskora.attachment.adapter.out.image;
 
 import com.taskora.attachment.application.port.out.ThumbnailGeneratorPort;
+import com.taskora.attachment.domain.model.TemporaryFileLayout;
 import com.taskora.attachment.domain.model.ThumbnailPlan;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -43,6 +44,9 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   // budget, contrôlé avant le décodage : 4096 × 3072 pixels et 32 Mio de fichier. Même limite de
   // pixels pour un JPEG progressif (DV-21) : libjpeg garde les coefficients de toute l'image.
   private static final long MAX_FULL_DECODE_PIXELS = 12_582_912L;
+  // Le sous-échantillonnage ne borne pas les tampons de ligne (PNG : à la largeur source entière) :
+  // chaque côté est limité avant le décodage (DV-21), à la limite de JPEG et de GIF.
+  private static final int MAX_SIDE = 65_535;
   private static final long MAX_WEBP_BYTES = 32L * 1024 * 1024;
   private static final long DECODER_WAIT_SECONDS = 30;
   private static final ImageObserver NO_OBSERVER = (_, _, _, _, _, _) -> false;
@@ -96,6 +100,9 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
         reader.setInput(in, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
+        if (Math.max(width, height) > MAX_SIDE) {
+          throw new IOException("side too long");
+        }
         // Second rempart : les dimensions lues par le décodeur, et non celles de la sonde.
         long pixels = (long) width * height;
         if (pixels > MAX_PIXELS
@@ -253,13 +260,15 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   private static Path createTemporary() throws IOException {
     Path directory =
         Files.createDirectories(
-            Path.of(System.getProperty("java.io.tmpdir"), "taskora-attachment-tmp"),
-            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            Path.of(System.getProperty("java.io.tmpdir"), TemporaryFileLayout.DIRECTORY),
+            PosixFilePermissions.asFileAttribute(
+                PosixFilePermissions.fromString(TemporaryFileLayout.DIRECTORY_PERMISSIONS)));
     return Files.createTempFile(
         directory,
-        "taskora-thumb-",
+        TemporaryFileLayout.THUMBNAIL_PREFIX,
         ".webp",
-        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        PosixFilePermissions.asFileAttribute(
+            PosixFilePermissions.fromString(TemporaryFileLayout.FILE_PERMISSIONS)));
   }
 
   private static Path encode(BufferedImage image) throws IOException {

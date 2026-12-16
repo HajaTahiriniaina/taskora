@@ -1,5 +1,6 @@
 package com.taskora.attachment.adapter.in.web;
 
+import com.taskora.attachment.domain.model.TemporaryFileLayout;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -17,7 +18,6 @@ import org.slf4j.LoggerFactory;
  */
 final class TemporaryFiles {
   private static final Logger LOG = LoggerFactory.getLogger(TemporaryFiles.class);
-  private static final String DIRECTORY = "taskora-attachment-tmp";
   // Marge : un autre conteneur sur le même volume peut avoir un envoi en cours.
   private static final Duration ORPHAN_AGE = Duration.ofHours(1);
 
@@ -27,12 +27,14 @@ final class TemporaryFiles {
     Path directory =
         Files.createDirectories(
             directory(),
-            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            PosixFilePermissions.asFileAttribute(
+                PosixFilePermissions.fromString(TemporaryFileLayout.DIRECTORY_PERMISSIONS)));
     return Files.createTempFile(
         directory,
         prefix,
         suffix,
-        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        PosixFilePermissions.asFileAttribute(
+            PosixFilePermissions.fromString(TemporaryFileLayout.FILE_PERMISSIONS)));
   }
 
   static void purgeOrphans() {
@@ -43,7 +45,13 @@ final class TemporaryFiles {
     Instant limit = Instant.now().minus(ORPHAN_AGE);
     int failed = 0;
     try (DirectoryStream<Path> files =
-        Files.newDirectoryStream(directory, "taskora-{upload,thumb}-*")) {
+        Files.newDirectoryStream(
+            directory,
+            "{"
+                + TemporaryFileLayout.UPLOAD_PREFIX
+                + ","
+                + TemporaryFileLayout.THUMBNAIL_PREFIX
+                + "}*")) {
       for (Path file : files) {
         try {
           if (Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS)
@@ -64,6 +72,6 @@ final class TemporaryFiles {
   }
 
   private static Path directory() {
-    return Path.of(System.getProperty("java.io.tmpdir"), DIRECTORY);
+    return Path.of(System.getProperty("java.io.tmpdir"), TemporaryFileLayout.DIRECTORY);
   }
 }
