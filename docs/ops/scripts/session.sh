@@ -1,0 +1,56 @@
+#!/bin/bash
+# Fonctions de session des go de production (runbook-bascule-board-T2-T5.md §2.2).
+# À SOURCER dans le shell du go : `source docs/ops/scripts/session.sh` (depuis le checkout de production).
+# Aucun secret : les mots de passe et secrets restent dans les conteneurs ; aucune valeur n'est affichée.
+# Chaque fonction agit sur la pile de production `taskora` : elles ne servent QU'APRES le go de l'utilisateur.
+
+cd /Users/macos/Sites/TrelloScoplan || return 1
+export D="${D:-$HOME/taskora-backups/bascule-board-2026-12}"
+mkdir -p -m 700 "$D"
+BASE=http://127.0.0.1:8080
+
+dbq() { docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"; }
+amonts() { docker compose exec -T web taskora-upstream show; }
+ids() { for s in web board identity api database converter notification; do echo "$s $(docker inspect taskora-$s-1 --format '{{.Image}} {{.Created}} {{.State.StartedAt}}')"; done; }
+
+outbox() {
+  dbq 'select concat("outbox board ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from board.outbox_message where status<>"DELIVERED" group by destination,status'
+  dbq 'select concat("outbox identity ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from identity.outbox_message where status<>"DELIVERED" group by destination,status'
+  dbq 'select concat("FAILED total=",(select count(*) from board.outbox_message where status="FAILED")+(select count(*) from identity.outbox_message where status="FAILED"))'
+}
+attente_outbox() { # attente_outbox SECONDES_MAX ; code 0 si board PENDING=0, FAILED=0 et claims identity PENDING=0
+  n=0; while [ "$n" -lt "$1" ]; do
+    p=$(dbq 'select count(*) from board.outbox_message where status="PENDING"'); f=$(dbq 'select count(*) from board.outbox_message where status="FAILED"')
+    c=$(dbq 'select count(*) from identity.outbox_message where status="PENDING" and destination="symfony-invitations"')
+    echo "$(date -u +%H:%M:%S) board PENDING=$p FAILED=$f ; claims identity PENDING=$c"
+    [ "$p" = 0 ] && [ "$f" = 0 ] && [ "$c" = 0 ] && return 0; n=$((n + 5)); sleep 5; done; return 1; }
+claim() { # claim sans effet (userId inconnu) : l'amont de T1 se lit dans le journal de l'écoute 8088
+  EID=$(uuidgen | tr 'A-Z' 'a-z')
+  docker compose exec -T -e EID="$EID" api sh -c 'curl -s -w " %{http_code}\n" -X POST -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_IDENTITY_TO_BOARD" -d "{\"eventId\":\"$EID\",\"userId\":2147483000,\"email\":\"sonde@exemple.test\"}" http://web:8088/internal/invitations/claim'
+  docker compose logs --no-color --tail 20 web | grep 'upstream=' | tail -1; }
+
+SONDES=""
+sonde_start() { # sonde_start ETIQUETTE chemin... : 10 requêtes/s par route, tout code HTTP est une réponse, 000 = sans réponse
+  e=$1; shift; k=0
+  for u in "$@"; do k=$((k + 1))
+    ( while :; do echo "$(date -u +%H:%M:%S) $(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE$u")"; sleep 0.1; done > "$D/sonde-$e-$k.log" ) &
+    SONDES="$SONDES $!"; echo "sonde $k : $u"
+  done; }
+sonde_stop() { kill $SONDES 2> /dev/null; SONDES=""; }
+sonde_bilan() { # nombres seulement, par route
+  for f in "$D"/sonde-"$1"-*.log; do awk -v f="$(basename "$f")" '$2=="000"{z++} $2 ~ /^5/{e++} END{print f, "total="NR, "sans_reponse="z+0, "5xx="e+0}' "$f"; done; }
+
+dump() { # dump ETAPE : sauvegarde complète (E/S seulement), taille en octets, présence de la ligne finale
+  ( umask 077; docker compose exec -T database sh -c 'exec mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" --all-databases --single-transaction --quick --routines --triggers --events' > "$D/dump-$1.sql" )
+  echo "dump-$1.sql : $(wc -c < "$D/dump-$1.sql") octets ; Dump completed=$(tail -c 200 "$D/dump-$1.sql" | grep -c 'Dump completed')"; }
+
+verify_baseline() { # verify_baseline ETIQUETTE
+  mkdir -p -m 700 "$D/verify-$1"; chmod 777 "$D/verify-$1" 2> /dev/null # conteneur en uid 10001 ; dossier dédié seulement
+  docker compose --profile board run --rm --no-deps -T -v "$D/verify-$1:/verify" board --board.verify=baseline --board.verify.baseline-file=/verify/baseline.json; echo "exit=$?"; }
+verify_check() { # verify_check ETIQUETTE
+  docker compose --profile board run --rm --no-deps -T -v "$D/verify-$1:/verify" board --board.verify=check --board.verify.baseline-file=/verify/baseline.json; echo "exit=$?"; }
+
+# Verrou Docker partagé (build, dump lourd, verify) : chemin de la session en cours, à reprendre le jour J.
+verrou() { # verrou CHEMIN ; à appeler avant un build, puis `rmdir CHEMIN`
+  timeout 30 docker version > /dev/null || { echo "docker muet"; return 1; }
+  until mkdir "$1" 2> /dev/null; do sleep 15; done; echo "verrou pris : $1"; }
