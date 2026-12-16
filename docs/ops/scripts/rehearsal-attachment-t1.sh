@@ -51,7 +51,7 @@ $COMPOSE up -d --build > "$OUT/up.log" 2>&1 || { log "ECHEC up -d --build"; tail
 log "construction + démarrage : terminé $(date -u +%H:%M:%S)"
 if [ "$MODE" = minio ]; then
   $COMPOSE exec -T s3 true 2> /dev/null
-  docker run --rm --network "${P}_backend" --entrypoint sh minio/mc:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc mb -p l/$ATTACHMENT_CI_S3_BUCKET" > "$OUT/mc-mb.log" 2>&1
+  docker run --rm --network "${P}_backend" --entrypoint sh bitnamilegacy/minio-client:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc mb -p l/$ATTACHMENT_CI_S3_BUCKET" > "$OUT/mc-mb.log" 2>&1
   $COMPOSE up -d --no-deps --force-recreate api attachment > /dev/null 2>&1
 fi
 docker/compat-runner/attachment-stack.sh wait-healthy database api identity board attachment 2>&1 | tee -a "$OUT/journal.txt"
@@ -70,7 +70,7 @@ if [ "$MODE" = minio ]; then
   log "=== MinIO : URL présignées (302) contre un stockage qui contrôle la signature v4"
   K=$(mkkey m1)
   echo "contenu de repetition" > "$OUT/probe.txt"
-  docker run --rm --network "$NET" -v "$OUT:/o:ro" --entrypoint sh minio/mc:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc cp /o/probe.txt l/$ATTACHMENT_CI_S3_BUCKET/ci-pref/$K" > "$OUT/mc-cp.log" 2>&1
+  docker run --rm --network "$NET" -v "$OUT:/o:ro" --entrypoint sh bitnamilegacy/minio-client:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc cp /o/probe.txt l/$ATTACHMENT_CI_S3_BUCKET/ci-pref/$K" > "$OUT/mc-cp.log" 2>&1
   for amont in api:80 attachment:8080; do
     $COMPOSE exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$amont" > /dev/null
     sleep 2
