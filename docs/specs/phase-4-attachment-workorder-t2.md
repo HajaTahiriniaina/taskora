@@ -151,4 +151,4 @@ Sortie attendue : `./mvnw -B -pl attachment-service -am verify` compile, échoue
 | Miniature | encodeur `webp-imageio` (natif libwebp, `.so` extrait dans `/tmp`, volume `attachment_tmp`, exécutable) ; tout échec → pas de miniature | ImageIO n'encode pas le WebP ; D-ATT-9 = a tolère les octets |
 | DV-19 | corps de `PATCH` > 8 Mio → 400 `JSON invalide.` | borne saine, Symfony n'a que `post_max_size` (revue m1) |
 | DV-20 | suppression des seules clés conformes à `KeyPattern`, les autres comptées en `WARN` | prudence : une clé hors motif ne doit jamais viser un objet hors du préfixe (revue m8) |
-| DV-21 | WebP et JPEG progressifs > 12 582 912 pixels (ou WebP > 32 Mio) : pas de miniature | décodeurs sans sous-échantillonnage : 654 Mio de tas pour deux WebP de 60 Mpx (revue B2) |
+| DV-21 | WebP, JPEG progressifs et JPEG à balayages séparés > 12 582 912 pixels, WebP > 32 Mio, toute image dont un côté dépasse 65 535 pixels : pas de miniature | décodeurs sans sous-échantillonnage : 654 Mio de tas pour deux WebP de 60 Mpx (revue B2) |
