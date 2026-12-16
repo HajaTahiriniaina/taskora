@@ -330,3 +330,21 @@ Nouveaux :
 | `git diff origin/main --diff-filter=MD --name-only -- services/attachment-service/src/test` (`origin/main` = `edeff1b`) | vide |
 | `@Disabled`, skip, exclusions, seuils | aucun ; aucun POM touché depuis la boucle 2 ; 0 test ignoré en CI |
 | Code de production conditionné aux tests | aucun |
+
+## Recette (BackAli, 16/12/2026)
+Code recetté : `19a85e9` (dernier commit de code). Commits des tests : `dd2fc7b` (tests de T2), `7b6e2ec` (6 défauts de tests signalés par BackCodeur, vérifiés point par point par BackTesteur et jugés sans affaiblissement par la revue de la boucle 1), `e8d93d0` et `a717697` (ajouts seuls). **Référence d'intégrité : `a717697`.**
+
+| Contrôle | Résultat |
+|---|---|
+| `git diff a717697..HEAD -- services/attachment-service/src/test` | vide |
+| `git diff origin/main --diff-filter=MD --name-only -- services/attachment-service/src/test` | vide : aucun test de main modifié ni supprimé |
+| Revue | boucle 3 ACCEPTÉE, 0 bloquant, 0 majeur |
+| CI de la PR #61 | verte sur la tête de branche (19 réussis, 9 ignorés hors zone) ; code vérifié par le run 49769127620 : 1 961 tests unitaires, 811 IT, 0 échec, 0 ignoré, couverture et porte Sonar tenues |
+| Scénarios | chacun a au moins un test dont le titre commence par son identifiant : 001 à 005, 011 à 014, 016, 017, 028, 032, 044 à 052 |
+
+**État des scénarios** : `vert` pour 001, 002, 003, 004, 005, 011, 012, 013, 014, 016, 017 (volet T2), 028 (volet T2), 032 (volet T2), 044 à 048. **049, 050 et 051 sont `écrits` mais pas `verts`** : les passes T2 d'`attachment-compat` restent à créer (Manuel, `docs/ci/requests/attachment-t2.md`). **052 est vert en IT, sans la mesure de pile** : la mesure mémoire sur pile jetable n'a pas pu être faite, car le démon Docker local ne répond plus depuis environ 12:25 (`docker version` muet). Les mesures hors conteneur (BackCodeur, BackReviewer) donnent un tas de 35 à 36 Mio et un RSS de 139 à 141 Mio pour deux JPEG baseline de 60 Mpx décodés en même temps, et un tas ≤ 15 Mio aux bornes. Le pic sous `mem_limit` 1 Gio, avec 4 envois de 100 Mio, reste à mesurer.
+
+**Mineurs restants** : n1 → DV-22 (contrat) ; n2, dont il reste une partie (orphelins de moins d'une heure après un OOM) ; n5 (purge appelée aussi par les commandes `verify` et `storage-check`, et deux fois au démarrage) ; m7 (nom en UTF-8 invalide), à trancher après le miroir. Aucun ne bloque. Deux commits (`19a85e9`, `833a7af`) portent la ligne `Co-Authored-By: Claude Sonnet 5.5` au lieu de celle du brief ; l'historique n'a pas été réécrit.
+
+**Verdict de recette** : T2 est **prête pour la validation de Paul** (intégrité, fusion). Les portes suivantes restent ouvertes : les passes compat T2, la mesure mémoire, les décisions DV-17 à DV-22, puis la bascule (T1 basculée et stable 48 h, répétition de T2, accord de l'utilisateur).
+

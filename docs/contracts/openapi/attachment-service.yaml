@@ -140,7 +140,7 @@ x-tranches:
         `T2MirrorCompatibilityTest` (SC-ATTACH-049) : mêmes règles d'en-têtes que T1. Pour un 201/200 de pièce jointe,
         arbre JSON comparé **hors** `id`, segment hexadécimal de 32 caractères de `url` et `thumbUrl`, `createdAt`
         (même décalage, écart ≤ 2 s) et `mime` des fichiers non affichables (DV-7) ; extension, `image`, présence de
-        `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-21.
+        `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-22.
   T3:
     status: listée
     upstream: ATTACHMENT_T3_UPSTREAM
@@ -171,6 +171,7 @@ x-divergences:
   DV-19: { statut: 'proposée (BackAli, revue T2 m1), à consigner par Paul', objet: 'PATCH /api/attachments/{id} : corps de plus de 8 Mio', symfony: 'accepté jusqu''à `post_max_size`', valeur: '400 `JSON invalide.`, avant toute écriture' }
   DV-20: { statut: 'proposée (BackAli, revue T2 m8), à consigner par Paul', objet: 'DELETE : clés à supprimer du stockage', symfony: 'toute valeur non « fausse » (`NULL`, `''''`, `''0''` exclus)', valeur: 'seules les clés conformes à `KeyPattern` sont supprimées ; les autres sont laissées et leur nombre journalisé en `WARN`' }
   DV-21: { statut: 'proposée (BackAli, A-ATT-21, revue T2 B2), à consigner par Paul', objet: 'miniature d''un WebP, d''un JPEG progressif ou d''un JPEG à balayages séparés (premier SOS avec moins de composantes que le SOF ; seuls SOF0/SOF1 entrelacés sont sous-échantillonnés) de plus de 12 582 912 pixels (4096 × 3072), d''un WebP de plus de 32 Mio, ou de toute image dont un côté dépasse 65 535 pixels (PNG : tampons de ligne à la largeur source, revue T2 B6)', symfony: 'miniature jusqu''à 60 Mpx (GD décode tout)', valeur: 'pas de miniature (`thumbUrl` nul), ajout réussi ; ces décodeurs ignorent le sous-échantillonnage et dépasseraient le budget de tas d''A-ATT-7' }
+  DV-22: { statut: 'proposée (BackAli, revue T2 n1), à consigner par Paul ; à confirmer par le miroir SC-ATTACH-049', objet: 'multipart de plus de 5 000 parties ; parties de fichier au-delà de 20', symfony: '`max_input_vars` (1 000) et `max_file_uploads` (20) : variables et fichiers en trop ignorés', valeur: 'plus de 5 000 parties → 400 `Fichier manquant ou trop volumineux (100 Mo max).` ; fichiers au-delà du 20ᵉ ignorés sans fichier temporaire, comme PHP' }
   DV-13: { statut: 'décidée (BackAli, A-ATT-14, conséquence du flux)', objet: '/content : panne du stockage **après** l''envoi des en-têtes', symfony: 'jamais observable : le SDK PHP télécharge tout l''objet avant de répondre (500 avant les en-têtes)', valeur: 'connexion interrompue (corps incomplet), aucun 500 tardif ; une panne **avant** le premier octet reste 404 ou 500 comme ci-dessus' }
 tags:
   - name: attachments
