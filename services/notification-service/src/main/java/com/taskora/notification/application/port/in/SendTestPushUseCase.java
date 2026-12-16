@@ -1,14 +1,14 @@
 package com.taskora.notification.application.port.in;
 
-/** {@code POST /api/push/test} (N-ADR-12 points 1 et 6). Squelette de T2. */
+/** {@code POST /api/push/test} (N-ADR-12 points 1 et 6). */
 public interface SendTestPushUseCase {
 
   /**
    * Envoie la bannière de test à l'abonnement de l'endpoint appartenant au compte.
    *
    * @param userId compte courant
-   * @param endpoint endpoint
-   * @return issue de l'envoi (type à préciser par BackCodeur : envoyé, non abonné, refusé)
+   * @param endpoint endpoint, vide s'il est absent ou n'est pas une chaîne
+   * @return issue de l'envoi
    */
-  Object sendTest(long userId, String endpoint);
+  TestPushOutcome sendTest(long userId, String endpoint);
 }

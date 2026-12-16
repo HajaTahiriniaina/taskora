@@ -20,10 +20,10 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Sécurité de T1, sans état : {@code /api/notifications} et {@code /api/notifications/**} exigent
- * un JWT au format Lexik (y compris les chemins à barre finale, redirigés seulement après ce
- * contrôle) ; la santé ({@code /actuator/health}, port de gestion) et la page d'erreur sont
- * permises ; tout le reste est refusé et répond 404, comme une route inexistante.
+ * Sécurité de T1 et T2, sans état : {@code /api/notifications}, {@code /api/push} et leurs
+ * sous-chemins exigent un JWT au format Lexik (y compris les chemins à barre finale, redirigés
+ * seulement après ce contrôle) ; la santé ({@code /actuator/health}, port de gestion) et la page
+ * d'erreur sont permises ; tout le reste est refusé et répond 404, comme une route inexistante.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
@@ -43,7 +43,10 @@ public class SecurityConfig {
     PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
     RequestMatcher notifications =
         new OrRequestMatcher(
-            paths.matcher("/api/notifications"), paths.matcher("/api/notifications/**"));
+            paths.matcher("/api/notifications"),
+            paths.matcher("/api/notifications/**"),
+            paths.matcher("/api/push"),
+            paths.matcher("/api/push/**"));
     LexikAuthenticationEntryPoint lexik = new LexikAuthenticationEntryPoint();
     // Filtre instancié ici (pas un bean) : Boot ne doit pas l'enregistrer une seconde fois.
     LexikCompatibleJwtFilter jwtFilter =
