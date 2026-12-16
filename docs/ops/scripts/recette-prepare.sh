@@ -22,7 +22,8 @@ L=$(api "$BASE/api/boards/$B" | trouve "RECETTE-liste" title)
 [ -n "$L" ] || { echo "création de la liste impossible" >&2; exit 1; }
 
 # 3. carte principale (échéance 2026-12-01T16:00:00.000Z : preuve T2, dueDate en +00:00 si board sert)
-C=$(api "$BASE/api/boards/$B" | trouve "RECETTE-carte" title)
+# les cartes ne sont pas dans GET /api/boards/{id} : liste paginée par liste (corrigé à la répétition du 16/12, doublon à chaque passe sinon)
+C=$(api "$BASE/api/boards/$B/cards?lists=$L&limit=100" | trouve "RECETTE-carte" title)
 if [ -z "$C" ]; then
   C=$(printf '{"title":"RECETTE-carte"}' | J -X POST -d @- "$BASE/api/lists/$L/cards" | jq -r '.id // empty')
   [ -n "$C" ] || { echo "création de la carte impossible" >&2; exit 1; }
