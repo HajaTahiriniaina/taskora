@@ -12,9 +12,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +43,7 @@ class LocalObjectStoragePermissionsTest {
         new LocalObjectStorage(root, new TikaContentTypeDetector(), new IcuAsciiSlugger());
     Path source = Files.createTempFile("src", ".bin");
     try {
-      Files.writeString(source, "contenu", StandardCharsets.UTF_8);
+      Files.writeString(source, "contenu");
       Files.setPosixFilePermissions(source, PosixFilePermissions.fromString("rw-------"));
       StorageKey key = StorageKey.of(DIR + "/objet.bin");
       storage.put(key, source, "application/octet-stream");
@@ -89,7 +89,7 @@ class LocalObjectStoragePermissionsTest {
     pb.redirectErrorStream(true);
     Process p = pb.start();
     String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-    assertThat(p.waitFor(60, TimeUnit.SECONDS)).as(out).isTrue();
+    assertThat(p.waitFor(Duration.ofSeconds(60))).as(out).isTrue();
     assertThat(p.exitValue()).as(out).isZero();
     Map<String, String> m = new HashMap<>();
     for (String line : out.split("\n")) {
@@ -112,8 +112,8 @@ class LocalObjectStoragePermissionsTest {
     Path victim = outside.resolve("victime.txt");
     Path source = Files.createTempFile("src", ".bin");
     try {
-      Files.writeString(victim, "ORIGINAL", StandardCharsets.UTF_8);
-      Files.writeString(source, "NOUVEAU", StandardCharsets.UTF_8);
+      Files.writeString(victim, "ORIGINAL");
+      Files.writeString(source, "NOUVEAU");
       Files.createDirectories(root.resolve(DIR));
       Path target = root.resolve(DIR).resolve("objet.bin");
       Files.createSymbolicLink(target, victim);
@@ -125,12 +125,10 @@ class LocalObjectStoragePermissionsTest {
       } catch (StorageUnavailableException e) {
         failed = true;
       }
-      assertThat(Files.readString(victim, StandardCharsets.UTF_8))
-          .as("fichier hors racine")
-          .isEqualTo("ORIGINAL");
+      assertThat(Files.readString(victim)).as("fichier hors racine").isEqualTo("ORIGINAL");
       if (!failed) {
         assertThat(Files.isSymbolicLink(target)).as("la clé n'est plus un lien").isFalse();
-        assertThat(Files.readString(target, StandardCharsets.UTF_8)).isEqualTo("NOUVEAU");
+        assertThat(Files.readString(target)).isEqualTo("NOUVEAU");
       }
     } finally {
       Files.deleteIfExists(source);
@@ -143,7 +141,7 @@ class LocalObjectStoragePermissionsTest {
   public static final class Child {
     public static void main(String[] args) throws IOException {
       for (Map.Entry<String, String> e : run(Path.of(args[0])).entrySet()) {
-        System.out.println("MODE " + e.getKey() + "=" + e.getValue());
+        IO.println("MODE " + e.getKey() + "=" + e.getValue());
       }
     }
   }
