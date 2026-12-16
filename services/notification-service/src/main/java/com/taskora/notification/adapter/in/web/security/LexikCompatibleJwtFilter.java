@@ -14,14 +14,15 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /*
  * Copie de LexikCompatibleJwtFilter de board-service
  * (services/board-service/src/main/java/com/taskora/board/adapter/in/web/security/, commit 874f935,
- * état TK-1), N-ADR-11 point 1. Différences : ligne package, imports, et filtre limité à
- * /api/notifications et /api/notifications/** (seule zone authentifiée de T1).
+ * état TK-1), N-ADR-11 point 1. Différences : ligne package, imports, et filtre limité aux
+ * zones authentifiées : /api/notifications (T1) et /api/push (T2).
  */
 
 /**
@@ -35,7 +36,9 @@ public final class LexikCompatibleJwtFilter extends OncePerRequestFilter {
 
   /** Chemin routé (décodé, normalisé), jamais l'URI brute (§12.4 B1). */
   private static final RequestMatcher NOTIFICATIONS =
-      PathPatternRequestMatcher.withDefaults().matcher("/api/notifications/**");
+      new OrRequestMatcher(
+          PathPatternRequestMatcher.withDefaults().matcher("/api/notifications/**"),
+          PathPatternRequestMatcher.withDefaults().matcher("/api/push/**"));
 
   private final ResolveAuthenticatedUserUseCase resolver;
   private final LexikTokenExtractor extractor;
