@@ -91,6 +91,9 @@ jobs:
       # avec T1 et T2 commutées, il n'est joué qu'avec tous les amonts sur api:80 (bascules 1 et 3 de T1).
       T2_MIRROR: T2MirrorCompatibilityTest,T2RollbackInteropCompatTest
       T2_SWITCHED: AttachmentRoutingT2CompatTest
+      # T2RollbackInteropCompatTest lit les objets en direct (HeadObject) en concaténant compat.s3.prefix
+      # à la clé : préfixe donné ici sous sa forme normalisée. api et attachment gardent « /ci-pref/ ».
+      T2_PROPS: -Dcompat.s3.prefix=ci-pref/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,10 +230,10 @@ jobs:
           set -euo pipefail
           trap 'docker/compat-runner/attachment-stack.sh set-t1-t2 api:80 api:80' EXIT
           docker/compat-runner/attachment-stack.sh set-t1-t2 attachment:8080 attachment:8080
-          docker/compat-runner/compat-run.sh t2-commutee-s3 s3 "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment
+          docker/compat-runner/compat-run.sh t2-commutee-s3 s3 "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment $T2_PROPS
       - name: "T2 s3 : retour sur Symfony (SC-ATTACH-050)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        run: docker/compat-runner/compat-run.sh t2-retour-s3 s3 "$T2_SWITCHED" -Dcompat.t2.upstream=symfony
+        run: docker/compat-runner/compat-run.sh t2-retour-s3 s3 "$T2_SWITCHED" -Dcompat.t2.upstream=symfony $T2_PROPS
       - name: "T1 et T2 s3 : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged s3-t1
@@ -314,10 +317,10 @@ jobs:
           set -euo pipefail
           trap 'docker/compat-runner/attachment-stack.sh set-t1-t2 api:80 api:80' EXIT
           docker/compat-runner/attachment-stack.sh set-t1-t2 attachment:8080 attachment:8080
-          docker/compat-runner/compat-run.sh t2-commutee-local local "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment
+          docker/compat-runner/compat-run.sh t2-commutee-local local "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment $T2_PROPS
       - name: "T2 local : retour sur Symfony (SC-ATTACH-050)"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
-        run: docker/compat-runner/compat-run.sh t2-retour-local local "$T2_SWITCHED" -Dcompat.t2.upstream=symfony
+        run: docker/compat-runner/compat-run.sh t2-retour-local local "$T2_SWITCHED" -Dcompat.t2.upstream=symfony $T2_PROPS
       - name: "T1 et T2 local : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged local-t1
