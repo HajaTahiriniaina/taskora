@@ -13,10 +13,20 @@ spring:
     create-schemas: false
     clean-disabled: true
     locations: classpath:db/migration
+  mvc:
+    formcontent:
+      filter:
+        # Ce filtre lirait en mémoire tout corps PATCH ou DELETE urlencodé, avant la sécurité
+        # (A-ATT-20 : corps en dernier). Symfony lit le corps brut, quel que soit le type.
+        enabled: false
   servlet:
     multipart:
       # Tout sur disque (java.io.tmpdir, volume attachment_tmp), jamais en mémoire (T2).
       file-size-threshold: 0
+      # Accès et garde avant toute lecture du corps (A-ATT-20) ; limites de Symfony (AF16).
+      resolve-lazily: true
+      max-file-size: 104857600
+      max-request-size: 110100480
   web:
     # Erreurs : jamais de trace, de message ni d'exception.
     error:
@@ -31,8 +41,11 @@ server:
   port: 8080
   shutdown: graceful
   tomcat:
-    # Même délai que le serveur de référence ; aucun journal d'accès (les URL portent des clés).
+    # Ligne de requête, en-têtes et keep-alive ; la lecture d'un corps a son propre délai de 300 s
+    # (WebConfig). Aucun journal d'accès (les URL portent des clés).
     connection-timeout: 60s
+    # Un corps refusé avant ou pendant sa lecture est absorbé pour que le client reçoive la réponse.
+    max-swallow-size: 130MB
     accesslog:
       enabled: false
 

@@ -54,7 +54,7 @@ public final class JsonResponseBody {
     }
   }
 
-  private static void string(StringBuilder out, String s) {
+  static void string(StringBuilder out, String s) {
     out.append('"');
     // Par point de code : un substitut isolé reste dans la plage des substituts.
     s.codePoints().forEach(codePoint -> codePoint(out, codePoint));

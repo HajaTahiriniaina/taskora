@@ -6,16 +6,28 @@ import com.taskora.attachment.adapter.in.web.ContentMethodGateFilter;
 import com.taskora.attachment.adapter.in.web.ContentResponder;
 import com.taskora.attachment.adapter.in.web.ErrorBoundaryFilter;
 import com.taskora.attachment.adapter.in.web.ErrorEndpointController;
+import com.taskora.attachment.adapter.in.web.ListAttachmentsController;
+import com.taskora.attachment.adapter.in.web.RenameDeleteAttachmentController;
 import com.taskora.attachment.adapter.in.web.RoutingMarkerFilter;
+import com.taskora.attachment.adapter.in.web.T2MethodGateFilter;
+import com.taskora.attachment.adapter.in.web.UploadAttachmentController;
 import com.taskora.attachment.adapter.in.web.UploadDeliveryController;
 import com.taskora.attachment.adapter.in.web.UploadErrorAdvice;
 import com.taskora.attachment.adapter.in.web.UploadMethodGateFilter;
 import com.taskora.attachment.adapter.in.web.UploadResponder;
+import com.taskora.attachment.adapter.in.web.UploadSlots;
+import com.taskora.attachment.application.port.in.DeleteAttachmentUseCase;
 import com.taskora.attachment.application.port.in.DeliverUploadUseCase;
+import com.taskora.attachment.application.port.in.ListCardAttachmentsUseCase;
 import com.taskora.attachment.application.port.in.ReadAttachmentContentUseCase;
+import com.taskora.attachment.application.port.in.RenameAttachmentUseCase;
+import com.taskora.attachment.application.port.in.UploadCardAttachmentUseCase;
+import com.taskora.attachment.application.port.in.UploadRichTextFileUseCase;
 import jakarta.servlet.Filter;
+import java.time.Duration;
 import org.apache.catalina.Lifecycle;
 import org.apache.coyote.ProtocolHandler;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -70,6 +82,69 @@ public class WebConfig {
     return ordered(new ContentMethodGateFilter(), Ordered.HIGHEST_PRECEDENCE + 3);
   }
 
+  /**
+   * Méthodes des chemins de T2 : 405 JSON avant l'authentification.
+   *
+   * @return enregistrement du filtre
+   */
+  @Bean
+  public FilterRegistrationBean<T2MethodGateFilter> t2MethodGateFilter() {
+    return ordered(new T2MethodGateFilter(), Ordered.HIGHEST_PRECEDENCE + 4);
+  }
+
+  /**
+   * Liste des pièces jointes.
+   *
+   * @param useCase liste
+   * @return contrôleur
+   */
+  @Bean
+  public ListAttachmentsController listAttachmentsController(ListCardAttachmentsUseCase useCase) {
+    return new ListAttachmentsController(useCase);
+  }
+
+  /**
+   * Téléversements.
+   *
+   * @param cardUpload ajout d'une pièce jointe
+   * @param richTextUpload fichier du texte riche
+   * @param properties configuration validée
+   * @return contrôleur
+   */
+  @Bean
+  public UploadAttachmentController uploadAttachmentController(
+      UploadCardAttachmentUseCase cardUpload,
+      UploadRichTextFileUseCase richTextUpload,
+      AttachmentProperties properties) {
+    return new UploadAttachmentController(
+        cardUpload,
+        richTextUpload,
+        new UploadSlots(properties.uploadConcurrency(), Duration.ofSeconds(120)));
+  }
+
+  /**
+   * Renommage et suppression.
+   *
+   * @param rename renommage
+   * @param delete suppression
+   * @return contrôleur
+   */
+  @Bean
+  public RenameDeleteAttachmentController renameDeleteAttachmentController(
+      RenameAttachmentUseCase rename, DeleteAttachmentUseCase delete) {
+    return new RenameDeleteAttachmentController(rename, delete);
+  }
+
+  /**
+   * Supprime au démarrage les fichiers temporaires laissés par un arrêt brutal.
+   *
+   * @return tâche de démarrage
+   */
+  @Bean
+  public ApplicationRunner temporaryFilePurge() {
+    return _ -> UploadAttachmentController.purgeOrphanTemporaryFiles();
+  }
+
   private static <T extends Filter> FilterRegistrationBean<T> ordered(T filter, int order) {
     FilterRegistrationBean<T> registration = new FilterRegistrationBean<>(filter);
     registration.setOrder(order);
@@ -87,6 +162,12 @@ public class WebConfig {
   public TomcatConnectorCustomizer attachmentConnectorCustomizer(AttachmentProperties properties) {
     return connector -> {
       connector.setAllowTrace(true);
+      // Délai d'inactivité pendant la lecture d'un corps, distinct de celui des en-têtes.
+      connector.setProperty("disableUploadTimeout", "false");
+      connector.setProperty("connectionUploadTimeout", "300000");
+      // « 100 Continue » seulement quand l'application lit le corps : après la prise d'une place
+      // de téléversement et après le contrôle d'accès (A-ATT-20).
+      connector.setProperty("continueResponseTiming", "onRead");
       connector.setEncodedSolidusHandling("passthrough");
       // Caractères que nginx laisse passer : le motif de clé et le pare-feu décident, pas un 400.
       connector.setProperty("relaxedPathChars", "\"<>[\\]^`{|}");
