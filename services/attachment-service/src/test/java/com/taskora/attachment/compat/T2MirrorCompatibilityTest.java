@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
@@ -303,15 +304,40 @@ class T2MirrorCompatibilityTest {
   void sameRefusal(Case c) {
     Response sf = c.run().apply(PAIR.symfony());
     Response at = c.run().apply(PAIR.attachment());
-    T1MirrorSeed.assertSame(c.label(), sf, at);
+    if (c.label().startsWith("044 405 ") && c.label().endsWith(" liste")) {
+      // Le corps du 405 cite la route avec l'identifiant de la carte jumelle, propre à chaque
+      // côté : seul cet identifiant devient un jeton, le reste du corps est comparé tel quel.
+      T1MirrorSeed.assertSame(
+          c.label(),
+          sf,
+          at,
+          b -> cardToken(b, PAIR.symfony().card()),
+          b -> cardToken(b, PAIR.attachment().card()));
+    } else {
+      T1MirrorSeed.assertSame(c.label(), sf, at);
+    }
+  }
+
+  /** Remplace {@code cards/<id>/attachments} (barres éventuellement échappées) par un jeton. */
+  private static String cardToken(String body, int card) {
+    return body.replaceAll(
+        "cards(\\\\?/)" + card + "(\\\\?/)attachments", "cards$1{card}$2attachments");
   }
 
   @Test
   @DisplayName(
       "SC-ATTACH-049 — liste d'une carte jumelle après les mêmes envois : mêmes éléments, même ordre (hors identifiants et aléa)")
   void sameListing() {
-    Side s = PAIR.symfony();
-    Side a = PAIR.attachment();
+    // Cartes jumelles dédiées à ce cas : la liste ne dépend plus des envois des autres cas (ex.
+    // renameSeparatorsDv15, qui n'écrit que côté attachment).
+    Side s0 = PAIR.symfony();
+    Side a0 = PAIR.attachment();
+    Side s =
+        new Side(
+            s0.name(), s0.base(), AttachmentCompatStack.card(s0.alice()), s0.alice(), s0.eve());
+    Side a =
+        new Side(
+            a0.name(), a0.base(), AttachmentCompatStack.card(a0.alice()), a0.alice(), a0.eve());
     for (String n : List.of("a.pdf", "b.pdf", "c.pdf")) {
       s.uploaded(n, "application/pdf", corpus("pdf-minimal.pdf"));
       a.uploaded(n, "application/pdf", corpus("pdf-minimal.pdf"));
@@ -331,20 +357,20 @@ class T2MirrorCompatibilityTest {
     }
   }
 
-  static Stream<String[]> renames() {
+  static Stream<Arguments> renames() {
     return Stream.of(
-        new String[] {"Rapport final", "{\"name\":\"Rapport final\"}"},
-        new String[] {"extension déjà présente", "{\"name\":\"final.docx\"}"},
-        new String[] {"blancs", "{\"name\":\"  espace  \"}"},
-        new String[] {"300 caractères", "{\"name\":\"" + "c".repeat(300) + "\"}"},
-        new String[] {"nombre", "{\"name\":42}"},
-        new String[] {"nom vide", "{\"name\":\"\"}"},
-        new String[] {"corps vide", ""},
-        new String[] {"JSON invalide", "{"},
-        new String[] {"scalaire", "\"texte\""},
-        new String[] {"liste", "[1]"},
-        new String[] {"null", "{\"name\":null}"},
-        new String[] {"booléen", "{\"name\":true}"});
+        Arguments.of("Rapport final", "{\"name\":\"Rapport final\"}"),
+        Arguments.of("extension déjà présente", "{\"name\":\"final.docx\"}"),
+        Arguments.of("blancs", "{\"name\":\"  espace  \"}"),
+        Arguments.of("300 caractères", "{\"name\":\"" + "c".repeat(300) + "\"}"),
+        Arguments.of("nombre", "{\"name\":42}"),
+        Arguments.of("nom vide", "{\"name\":\"\"}"),
+        Arguments.of("corps vide", ""),
+        Arguments.of("JSON invalide", "{"),
+        Arguments.of("scalaire", "\"texte\""),
+        Arguments.of("liste", "[1]"),
+        Arguments.of("null", "{\"name\":null}"),
+        Arguments.of("booléen", "{\"name\":true}"));
   }
 
   @ParameterizedTest(name = "{0}")
@@ -352,7 +378,7 @@ class T2MirrorCompatibilityTest {
   @DisplayName(
       "SC-ATTACH-049 — PATCH /api/attachments/{id} (SC-ATTACH-011) : mêmes statut, en-têtes et corps, nom final et erreurs de corps"
           + " identiques à Symfony")
-  void sameRename(String[] c) {
+  void sameRename(String label, String body) {
     Response[] r = new Response[2];
     int i = 0;
     for (Side s : List.of(PAIR.symfony(), PAIR.attachment())) {
@@ -361,13 +387,13 @@ class T2MirrorCompatibilityTest {
       r[i++] =
           s.spec(s.alice())
               .contentType("application/json")
-              .body(c[1])
+              .body(body)
               .patch("/api/attachments/" + id);
     }
     if (r[0].statusCode() == 200) {
-      T2Compat.assertSameSuccess(c[0], r[0], r[1]);
+      T2Compat.assertSameSuccess(label, r[0], r[1]);
     } else {
-      T1MirrorSeed.assertSame(c[0], r[0], r[1]);
+      T1MirrorSeed.assertSame(label, r[0], r[1]);
     }
   }
 
