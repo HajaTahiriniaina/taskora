@@ -298,3 +298,13 @@ Le produit s'aligne sur Symfony : `LocalObjectStorage#put` n'impose plus `0644`.
 - **D-SURV-PC, dérogation refusée** : GO-PC se déroule après Q7 vert (le démon a démarré le 16/12 à 10:25:13Z, donc Q7 est vert le 17/12 à 10:25Z), selon la règle normale. La dérogation n'économiserait que quelques heures, et la cause des redémarrages de la machine n'est pas traitée.
 - **P4-T5, répétition obligatoire** : avant GO-T5-1, la répétition RB0–RB9 de T5 est faite sur une pile jetable (bascule, retour arrière, exactement un exécutant de purge par passe, SC-TRASH-012), avec compte rendu dans `docs/reviews/`. Elle peut avoir lieu pendant la surveillance de T2 à T4.
 - **Scripts de recette (PR #70)** : leur première exécution doit se faire sur une pile jetable, pas en production.
+
+### PR #60 et #66 (notification T1) — décision de Paul
+Chemins sous `services/notification-service/src/test/java/com/taskora/notification/`. Modifications faites par BackTesteur.
+| Test | Avant | Après | Motif |
+|---|---|---|---|
+| `security/NotificationAuthIT#methodsNotServed`, cas 4 (#60) | `Allow: GET` attendu pour `POST /api/notifications/unread-count` | `Allow: GET, DELETE` ; égalité exacte conservée | test faux : la route Symfony `DELETE /api/notifications/{id}` n'a pas de requirement et capte `unread-count` ; Symfony cumule les méthodes et répond `GET, DELETE`, comme le service |
+| `adapter/in/web/NotificationMarkingIT#maximumIdentifier` (#60) | insertion de l'id `Integer.MAX_VALUE` sans nettoyage | mêmes corps et assertions ; `finally` : suppression de la ligne et `AUTO_INCREMENT = 1` | pollution du conteneur partagé : `NotificationDbPrivilegesIT.allowedWrites` (non modifié) échouait selon l'ordre d'exécution (« Out of range ») |
+| `support/SqlInstrumentation` l. 77 et 80 (#60) | `name.equals("…")` | `"…".equals(name)` | OpenRewrite EqualsAvoidsNull ; aucune différence de comportement |
+| `compat/T1MirrorSeed#idOf` (#66) | `Integer.valueOf` sans garde | 0 en cas de `NumberFormatException` | les cas 19 et 20 (2147483648, 99999999999) plantaient avant toute assertion ; leurs contrôles n'utilisent pas l'id |
+| `compat/T1MirrorSeed` `NDV10_ID` (#66) | côté Symfony : `SF_ROUTE_PARAMETER` seul | `SF_ROUTE_PARAMETER` ou `NOT_FOUND` | attendu faux : PHP 64 bits convertit ces id et Symfony répond 404 « Ressource introuvable. ». La règle du miroir (réponse de main ou réponse corrigée) s'applique, comme pour EN4_ROUTE. L'attente sur le service est inchangée |
