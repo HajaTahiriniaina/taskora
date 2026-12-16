@@ -5,7 +5,8 @@
 #                             (aucune route basculée en T0), SC-ATTACH-025 (objets interopérables, pilote
 #                             S3 puis pilote local), passes de T1 (AT9 : SC-ATTACH-034, 036, 037, 038 :
 #                             S3 302, S3 301, local, à travers web, bascules 1/2/3 par taskora-upstream
-#                             sans recréer web), gardes de dérive de l'oracle PHP et des pages de
+#                             sans recréer web), passes de T2 (docs/ci/requests/attachment-t2.md : SC-ATTACH-049
+#                             à 051, T1 et T2 commutées puis retour, pilotes S3 et local), gardes de dérive de l'oracle PHP et des pages de
 #                             référence, fuite des journaux. Scripts : docker/compat-runner/.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet : l'émulateur S3 n'est pas publié et a la MÊME adresse (http://s3:9090) pour api,
@@ -55,7 +56,7 @@ jobs:
 
   attachment-compat:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     env:
@@ -86,6 +87,10 @@ jobs:
       T1_PROPS: -Dcompat.board.url=http://board:8080 -Dcompat.identity.url=http://identity:8080
       T1_MIRROR: T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersReadCompatTest,BoardCommentWriterCompatTest,TrelloTransferWriterCompatTest,IdentityTokenCompatTest
       T1_SWITCHED: AttachmentRoutingT1CompatTest,AttachmentRoutingCompatTest#boardAndIdentityUnchanged+markerActiveOnDirectPort,T1WebPathCompatTest
+      # Passes de T2. Classes choisies nommément : AttachmentRoutingCompatTest (t0AllOnSymfony) serait faux
+      # avec T1 et T2 commutées, il n'est joué qu'avec tous les amonts sur api:80 (bascules 1 et 3 de T1).
+      T2_MIRROR: T2MirrorCompatibilityTest,T2RollbackInteropCompatTest
+      T2_SWITCHED: AttachmentRoutingT2CompatTest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -214,7 +219,19 @@ jobs:
       - name: "T1 s3 : bascule 3, retour sur Symfony"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/compat-run.sh bascule3-s3 s3 AttachmentRoutingCompatTest $T1_PROPS
-      - name: "T1 s3 : identity, board et web inchangés"
+      # T2 après les passes de T1 du même pilote (ses écritures ne les précèdent pas). Retour à api:80
+      # dans le « trap » : fait même si la passe échoue.
+      - name: "T2 s3 : T1 et T2 sur attachment-service, miroir, retour arrière et routage (SC-ATTACH-049 à 051)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1-t2 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2 attachment:8080 attachment:8080
+          docker/compat-runner/compat-run.sh t2-commutee-s3 s3 "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment
+      - name: "T2 s3 : retour sur Symfony (SC-ATTACH-050)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh t2-retour-s3 s3 "$T2_SWITCHED" -Dcompat.t2.upstream=symfony
+      - name: "T1 et T2 s3 : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged s3-t1
 
@@ -289,7 +306,19 @@ jobs:
       - name: "T1 local : bascule 3, retour sur Symfony"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
         run: docker/compat-runner/compat-run.sh bascule3-local local AttachmentRoutingCompatTest $T1_PROPS
-      - name: "T1 local : identity, board et web inchangés"
+      # T2 après les passes de T1 du même pilote (ses écritures ne les précèdent pas). Retour à api:80
+      # dans le « trap » : fait même si la passe échoue.
+      - name: "T2 local : T1 et T2 sur attachment-service, miroir, retour arrière et routage (SC-ATTACH-049 à 051)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1-t2 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2 attachment:8080 attachment:8080
+          docker/compat-runner/compat-run.sh t2-commutee-local local "$T2_MIRROR,$T2_SWITCHED" -Dcompat.t2.upstream=attachment
+      - name: "T2 local : retour sur Symfony (SC-ATTACH-050)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/compat-run.sh t2-retour-local local "$T2_SWITCHED" -Dcompat.t2.upstream=symfony
+      - name: "T1 et T2 local : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged local-t1
 
