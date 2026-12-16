@@ -3,7 +3,7 @@
 # réseau « backend » du projet compose, Maven hors ligne, sans socket Docker
 # (docs/ci/requests/notification-t1.md NT1-T1).
 #
-#   notification-run.sh <suffixe du rapport> <liste -Dtest>
+#   notification-run.sh <suffixe du rapport> <liste -Dtest> [options Maven supplémentaires, ex. -Dcompat.vapid=on]
 #
 # <liste> est passée telle quelle à -Dtest : « A,B,C » ou « A#m1+m2,B ».
 # Variables : PROJECT, RUNNER_IMAGE, DB_ROOT_PASSWORD (secret éphémère de la pile jetable, transmis par
@@ -16,6 +16,8 @@ set -euo pipefail
 
 suffix="$1"
 list="$2"
+shift 2
+extra=("$@")
 reports=services/notification-service/target/surefire-reports
 
 menv=()
@@ -31,7 +33,7 @@ COMPAT_DB_ROOT_PASSWORD="${DB_ROOT_PASSWORD:?}" docker run --rm --network "${PRO
   -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 ${menv[@]+"${menv[@]}"} \
   -e COMPAT_DB_ROOT_PASSWORD \
   "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl notification-service verify -Pcompat -DskipITs \
-  "-Dtest=$list" -Dsurefire.failIfNoSpecifiedTests=false "-Dsurefire.reportNameSuffix=$suffix" \
+  "-Dtest=$list" -Dsurefire.failIfNoSpecifiedTests=false "-Dsurefire.reportNameSuffix=$suffix" ${extra[@]+"${extra[@]}"} \
   -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
   -Dcompat.claim.url=http://web:8088 -Dcompat.notification.url=http://notification:8080 \
   -Dcompat.db.url=jdbc:mariadb://database:3306/taskora -Dcompat.db.user=root || status=$?
@@ -51,6 +53,8 @@ minimum() {
     MirrorScopeTest) echo 5 ;;
     CrossWritersCompatTest) echo 3 ;;
     NotificationRoutingCompatTest) echo 4 ;;
+    T2MirrorCompatibilityTest) echo 40 ;;
+    NotificationRoutingT2CompatTest) echo 8 ;;
     *) echo 1 ;;
   esac
 }
