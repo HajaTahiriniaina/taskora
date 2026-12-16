@@ -2,7 +2,6 @@ package com.taskora.attachment.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import com.taskora.attachment.support.Jwt;
 import com.taskora.attachment.support.RawHttp;
 import com.taskora.attachment.support.T1Data;
@@ -157,19 +156,17 @@ class T2AccessMatrixIT extends T2WebTestBase {
       if ("HEAD".equals(method)) {
         assertThat(r.body()).isEmpty();
       } else {
+        // json_encode options 15 (contrat, règle « Corps JSON ») : " en \u0022, / en \/.
         assertThat(r.text())
             .isEqualTo(
-                PhpJsonEncoder.encode(
-                    Map.of(
-                        "error",
-                        "No route found for \""
-                            + method
-                            + " http://"
-                            + RawHttp.HOST
-                            + path
-                            + "\": Method Not Allowed (Allow: "
-                            + allow
-                            + ")")));
+                "{\"error\":\"No route found for \\u0022"
+                    + method
+                    + " http:\\/\\/"
+                    + RawHttp.HOST
+                    + path.replace("/", "\\/")
+                    + "\\u0022: Method Not Allowed (Allow: "
+                    + allow
+                    + ")\"}");
       }
     }
   }
@@ -274,6 +271,7 @@ class T2AccessMatrixIT extends T2WebTestBase {
       "SC-ATTACH-017 — non-membre et ressource inexistante : réponses identiques (statut, corps, en-têtes) et même"
           + " nombre de requêtes SQL sur les 4 routes à identifiant ; aucune écriture, aucun appel au stockage")
   void nonMemberEqualsNonexistent() {
+    List<Map<String, Object>> activitiesBefore = T2Data.activities(T2Data.CARD);
     for (String[] route : ID_ROUTES) {
       T1Instrumentation.reset();
       Resp foreign = callRoute(route, idFor(route, T2Data.CARD, A_NORMAL), T2Data.EVE);
@@ -292,10 +290,9 @@ class T2AccessMatrixIT extends T2WebTestBase {
     }
     assertThat(T2Data.row(A_NORMAL)).isNotNull();
     assertThat(T2Data.row(A_NORMAL).get("name")).isEqualTo("f" + A_NORMAL + ".pdf");
-    assertThat(
-            T2Data.activities(T2Data.CARD).stream()
-                .filter(a -> "attachment_removed".equals(a.get("type"))))
-        .isEmpty();
+    assertThat(T2Data.activities(T2Data.CARD))
+        .as("aucune activité écrite par les refus")
+        .isEqualTo(activitiesBefore);
   }
 
   @Test

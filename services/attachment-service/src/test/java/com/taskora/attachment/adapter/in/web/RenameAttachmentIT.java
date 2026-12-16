@@ -2,7 +2,6 @@ package com.taskora.attachment.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.taskora.attachment.domain.model.PhpJsonEncoder;
 import com.taskora.attachment.support.PhpOracle;
 import com.taskora.attachment.support.RawHttp;
 import com.taskora.attachment.support.T1Data;
@@ -13,7 +12,6 @@ import com.taskora.attachment.support.T2Storage;
 import com.taskora.attachment.support.T2WebTestBase;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -103,8 +101,10 @@ class RenameAttachmentIT extends T2WebTestBase {
     int id = seed(oldName);
     Resp r = patch(T2Data.ALICE, id, body);
     if (PhpOracle.threw(oracle)) {
-      assertJsonError(
-          r, 400, PhpJsonEncoder.encode(Map.of("error", PhpOracle.exceptionMessage(oracle))));
+      // Seul refus possible sur un corps objet ; REQUIRED porte les octets de json_encode(…, 15).
+      assertThat(PhpOracle.exceptionMessage(oracle))
+          .isEqualTo("Le champ \"name\" est obligatoire.");
+      assertJsonError(r, 400, REQUIRED);
       assertThat(T2Data.row(id).get("name")).isEqualTo(oldName);
     } else {
       assertRenamed(r, id, PhpOracle.str(PhpOracle.value(oracle)));
@@ -117,12 +117,16 @@ class RenameAttachmentIT extends T2WebTestBase {
           + " renommage sans activité ni événement")
   void classicCases() {
     int id = seed("rapport.pdf");
+    int longName = seed("rapport.pdf");
+    int spaces = seed("rapport.pdf");
     long acts = T2Data.activityCount();
     int outbox = T2Data.outbox().size();
     assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"Rapport final\"}"), id, "Rapport final.pdf");
     assertRenamed(
-        patch(T2Data.ALICE, id, "{\"name\":\"" + "c".repeat(300) + "\"}"), id, "c".repeat(255));
-    assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"  espace  \"}"), id, "espace.pdf");
+        patch(T2Data.ALICE, longName, "{\"name\":\"" + "c".repeat(300) + "\"}"),
+        longName,
+        "c".repeat(255));
+    assertRenamed(patch(T2Data.ALICE, spaces, "{\"name\":\"  espace  \"}"), spaces, "espace.pdf");
     assertThat(T2Data.activityCount()).as("aucune activité (parité)").isEqualTo(acts);
     assertThat(T2Data.outbox()).hasSize(outbox);
   }
@@ -131,11 +135,15 @@ class RenameAttachmentIT extends T2WebTestBase {
   @DisplayName(
       "SC-ATTACH-047 — « a/b » → « ab.pdf », « a\\b.docx » → « ab.docx », « x\\u0000y » → « xy.pdf » (DV-15)")
   void slashesAreRemoved() {
-    int id = seed("rapport.pdf");
-    assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"a/b\"}"), id, "ab.pdf");
-    assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"a\\\\b.docx\"}"), id, "ab.docx");
-    assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"x\\u0000y\"}"), id, "xy.pdf");
-    assertRenamed(patch(T2Data.ALICE, id, "{\"name\":\"/etc/passwd\"}"), id, "etcpasswd.pdf");
+    int slash = seed("rapport.pdf");
+    assertRenamed(patch(T2Data.ALICE, slash, "{\"name\":\"a/b\"}"), slash, "ab.pdf");
+    int backslash = seed("rapport.pdf");
+    assertRenamed(
+        patch(T2Data.ALICE, backslash, "{\"name\":\"a\\\\b.docx\"}"), backslash, "ab.docx");
+    int nul = seed("rapport.pdf");
+    assertRenamed(patch(T2Data.ALICE, nul, "{\"name\":\"x\\u0000y\"}"), nul, "xy.pdf");
+    int path = seed("rapport.pdf");
+    assertRenamed(patch(T2Data.ALICE, path, "{\"name\":\"/etc/passwd\"}"), path, "etcpasswd.pdf");
   }
 
   @Test

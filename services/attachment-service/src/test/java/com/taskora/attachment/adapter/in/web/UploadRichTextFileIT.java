@@ -92,8 +92,12 @@ class UploadRichTextFileIT extends T2WebTestBase {
     assertThat(r.json().get("image").asBoolean()).isTrue();
     assertThat(r.json().get("mime").asString()).isEqualTo("image/png");
     assertThat(r.json().has("thumbUrl")).isFalse();
-    assertThat(storage().keys()).hasSize(before.size() + 1);
-    assertThat(storage().keys()).noneMatch(k -> k.endsWith("thumb.webp"));
+    Set<String> after = storage().keys();
+    assertThat(after).hasSize(before.size() + 1).containsAll(before);
+    Set<String> added = new java.util.HashSet<>(after);
+    added.removeAll(before);
+    assertThat(added).containsExactly(keyOf(r.json().get("url").asString()));
+    assertThat(added).noneMatch(k -> k.endsWith("thumb.webp"));
   }
 
   @Test

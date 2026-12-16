@@ -229,18 +229,51 @@ abstract class UploadCardAttachmentContract extends T2WebTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-003 — PNG tronqué dans l'en-tête, nommé .png : pas d'image (en-tête invalide), clé .bin")
+      "SC-ATTACH-003 — PNG tronqué dans l'en-tête, nommé .png : pas d'image pour getimagesize (/api/uploads :"
+          + " image false), clé .png et type image/png (oracle), aucune miniature ; pièce jointe : image d'après la clé")
   void truncatedPngIsNotAnImage() {
-    Resp r =
-        postFile(
-            T2Data.ALICE,
-            T2Data.CARD,
-            "cassee.png",
-            "image/png",
-            read("png-tronque-dans-ihdr.png"));
-    assertThat(r.status()).isEqualTo(201);
-    assertThat(r.json().get("image").asBoolean()).isFalse();
-    assertThat(assertStoredAs(r.json(), "cassee.png")).endsWith("/cassee.bin");
+    JsonNode oracle =
+        PhpOracle.results("t0-store-local.json").stream()
+            .filter(o ->
+                o.has("file")
+                    && "png-tronque-dans-ihdr.png".equals(o.get("file").asString())
+                    && "casse.png".equals(o.get("input").asString()))
+            .findFirst()
+            .orElseThrow()
+            .get("value");
+    assertThat(oracle.get("keyTail").asString()).isEqualTo("casse.png");
+    assertThat(oracle.get("mime").asString()).isEqualTo("image/png");
+    assertThat(oracle.get("image").asBoolean()).isFalse();
+    byte[] bytes = read("png-tronque-dans-ihdr.png");
+
+    Resp upload = postUpload(T2Data.ALICE, "casse.png", "image/png", bytes);
+    assertThat(upload.status()).as(upload.text()).isEqualTo(201);
+    assertThat(upload.json().get("image").asBoolean())
+        .as("en-tête invalide : pas d'image pour getimagesize")
+        .isFalse();
+    assertThat(upload.json().get("mime").asString()).isEqualTo(oracle.get("mime").asString());
+    assertThat(assertStoredAs(upload.json(), "casse.png"))
+        .endsWith("/" + oracle.get("keyTail").asString());
+
+    Set<String> before = storage().keys();
+    Resp r = postFile(T2Data.ALICE, T2Data.CARD, "casse.png", "image/png", bytes);
+    assertThat(r.status()).as(r.text()).isEqualTo(201);
+    String key = keyOf(r.json().get("url").asString());
+    assertThat(key).matches("^\\d{4}/\\d{2}/[0-9a-f]{32}/casse\\.png$");
+    assertThat(r.json().get("name").asString()).isEqualTo(oracle.get("name").asString());
+    assertThat(r.json().get("mime").asString()).isEqualTo(oracle.get("mime").asString());
+    assertThat(r.json().get("image").asBoolean())
+        .as("Presenter : image d'après l'extension de la clé")
+        .isTrue();
+    assertThat(r.json().get("thumbUrl").isNull()).isTrue();
+    long id = r.json().get("id").asLong();
+    assertThat(T2Data.row(id).get("storage_key")).isEqualTo(key);
+    assertThat(T2Data.row(id).get("thumb_key")).isNull();
+    assertThat(r.text()).isEqualTo(T2Data.expectedJson(id));
+    assertThat(storage().read(key)).isEqualTo(bytes);
+    Set<String> added = new java.util.HashSet<>(storage().keys());
+    added.removeAll(before);
+    assertThat(added).as("l'original seul, aucune miniature").containsExactly(key);
   }
 
   @Test

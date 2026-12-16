@@ -50,8 +50,7 @@ final class T2Compat {
   /** Un côté du miroir : amont, carte jumelle, compte. */
   record Side(String name, String base, int card, Account alice, Account eve) {
     RequestSpecification spec(Account who) {
-      RequestSpecification s = as(base, who).header("Host", T1MirrorSeed.HOST);
-      return s;
+      return as(base, who).header("Host", T1MirrorSeed.HOST);
     }
 
     /** Téléverse un fichier sur la carte jumelle (compte Alice). */

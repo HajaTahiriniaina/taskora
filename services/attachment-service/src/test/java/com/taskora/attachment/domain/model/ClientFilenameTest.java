@@ -36,7 +36,7 @@ class ClientFilenameTest {
   @DisplayName(
       "SC-ATTACH-045 — nom réduit après le dernier « / » ou « \\ » (php_ap_basename), le reste est conservé tel quel")
   void reduces(String raw, String expected) {
-    assertThat(ClientFilename.of(raw)).isEqualTo(expected.equals("''") ? "" : expected);
+    assertThat(ClientFilename.of(raw)).isEqualTo("''".equals(expected) ? "" : expected);
   }
 
   @org.junit.jupiter.api.Test
