@@ -21,8 +21,9 @@ import { afterSecondOf } from './support/t4';
 // T1 de notification-service : phase-5-notification-cadrage.md §7). Les notifications naissent
 // d'actions métier réelles (ajout de membre, assignation) ; aucun comportement du serveur n'est
 // simulé, sauf l'erreur de sondage de SC-NOTIF-006 (500 explicitement demandé par la spec).
-// Les corps d'erreur ne sont jamais comparés (D-NOTIF-7 : Symfony et le service migré diffèrent) :
-// seuls les statuts et l'absence d'effet sont affirmés.
+// Les corps d'erreur ne sont jamais comparés d'un amont à l'autre (D-NOTIF-7 : Symfony et le service
+// migré diffèrent) ; l'égalité « d'un autre » / « inexistante » est exigée au sein de
+// notification-service quand il est l'amont déclaré.
 
 const BELL = { exact: true, name: 'Notifications' } as const;
 
@@ -209,6 +210,26 @@ test.describe('Panneau des notifications', () => {
       expect(stolenDelete.status()).toBe(404);
       const unknownDelete = await raw(request, bob, 'DELETE', '/api/notifications/2000000000');
       expect(unknownDelete.status()).toBe(404);
+      // Aucune fuite d'existence par le corps. Non exigé sur Symfony (EN2, non corrigé).
+      const declared = process.env['E2E_NOTIFICATION_T1_BACKEND'];
+      if (declared === 'notification') {
+        expect(await stolen.text()).toBe(await unknown.text());
+        expect(await stolenDelete.text()).toBe(await unknownDelete.text());
+      } else {
+        test.info().annotations.push(
+          declared
+            ? {
+                description:
+                  'EN2 : sur Symfony, le corps du 404 « d’un autre » n’est pas comparé à celui d’une inexistante.',
+                type: 'écart',
+              }
+            : {
+                description:
+                  'E2E_NOTIFICATION_T1_BACKEND non déclarée : égalité des corps 404 « d’un autre » / « inexistante » non vérifiée.',
+                type: 'assertions-sautées',
+              },
+        );
+      }
 
       // Aucun effet sur la notification de Carla : toujours présente et non lue.
       const carlaItems = (await listNotifications(request, carla)).items;
@@ -330,15 +351,38 @@ test.describe('Panneau des notifications', () => {
       await openHome(page, bob);
       await expect(badge(page)).toHaveText('1');
 
+      // Intervalle de sondage de la spec (15 s), plus une marge explicite de 2 s pour la réponse et
+      // le rendu. Le délai court depuis le retour de l'action qui crée la notification.
+      const limit = 15_000 + 2_000;
+      let answeredAt = 0;
+      // Seule compte la réponse qui porte la nouvelle valeur ; l'écoute démarre avant l'action.
       const polled = page.waitForResponse(
-        (r) =>
-          new URL(r.url()).pathname === '/api/notifications/unread-count' && r.status() === 200,
-        { timeout: 20_000 },
+        async (r) => {
+          if (new URL(r.url()).pathname !== '/api/notifications/unread-count') return false;
+          if (r.status() !== 200) return false;
+          const receivedAt = Date.now();
+          if (((await r.json()) as { unread: number }).unread !== 2) return false;
+          answeredAt = receivedAt;
+          return true;
+        },
+        { timeout: 40_000 },
       );
+      // Évite un rejet non géré si l'action échoue avant l'attente.
+      polled.catch(() => undefined);
       await assignedCard(request, alice, listId, bob, `Nouvelle ${unique()}`);
+      const createdAt = Date.now();
       expectNotificationBackend(await polled);
-      // Au plus 15 s de sondage, plus la marge de réponse.
-      await expect(badge(page)).toHaveText('2', { timeout: 20_000 });
+      expect(
+        answeredAt - createdAt,
+        'délai (ms) entre la création et la réponse unread-count { unread: 2 }',
+      ).toBeLessThanOrEqual(limit);
+      await expect(badge(page)).toHaveText('2', {
+        timeout: Math.max(1, createdAt + limit - Date.now()),
+      });
+      expect(
+        Date.now() - createdAt,
+        'délai (ms) entre la création et le badge',
+      ).toBeLessThanOrEqual(limit);
     },
   );
 

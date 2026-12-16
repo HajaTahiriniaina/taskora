@@ -4,9 +4,13 @@ import { readFileSync } from 'node:fs';
 import { TestAccount } from './support/accounts';
 import {
   allBytes,
+  annotate,
+  annotateUndeclared,
   attachFile,
   AttachmentRef,
   bytesOf,
+  declaredBackend,
+  expectServedName,
   fileOf,
   getContent,
   isNosniff,
@@ -21,9 +25,8 @@ import { storeSession } from './support/session';
 
 // Lecture des pièces jointes (docs/specs/attachments.md ; contrat attachment-service.yaml) :
 // /uploads/<clé> public, GET /api/attachments/{id}/content, accès d'un non-membre, clés
-// invalides, visionneuses de la fiche. Rien ne suppose Symfony : les écarts décidés entre Symfony
-// et attachment-service (E1 : non-membre 403 chez Symfony, 404 ailleurs ; corps d'erreur) ne sont
-// jamais comparés au message, seuls les statuts admis et l'absence de fuite le sont.
+// invalides, visionneuses de la fiche. Les écarts entre le pilote `local` de Symfony et
+// attachment-service (DV-10) ne sont exigés ou affirmés que selon l'amont déclaré.
 
 const CONTENT_SAMPLES = (): { content: string | Uint8Array; mime: string; name: string }[] => [
   { content: 'nom,ville\nAda,Paris\nÉmile,Lyon\n', mime: 'text/csv', name: 'liste.csv' },
@@ -45,7 +48,7 @@ const CONTENT_SAMPLES = (): { content: string | Uint8Array; mime: string; name: 
 ];
 
 function declaredAttachmentBackend(): string | undefined {
-  return process.env['E2E_ATTACHMENT_T1_BACKEND'];
+  return declaredBackend('E2E_ATTACHMENT_T1_BACKEND');
 }
 
 /**
@@ -62,9 +65,14 @@ function expectDeliveryRules(
 ): void {
   expect(isNosniff(headers['x-content-type-options'])).toBe(true);
   expect(headers['content-security-policy']).toBe("default-src 'none'; img-src 'self'");
+  annotateUndeclared(
+    'E2E_ATTACHMENT_T1_BACKEND',
+    'type et Content-Disposition exacts de /uploads non vérifiés',
+  );
   if (declaredAttachmentBackend() === 'attachment') {
     expect(headers['content-type']).toMatch(new RegExp(`^${contentType.replace('/', '\\/')}`));
-    expect(headers['content-disposition'] ?? 'inline').toMatch(new RegExp(`^${disposition}`));
+    expect(headers['content-disposition'], 'Content-Disposition obligatoire').toBeDefined();
+    expect(headers['content-disposition']).toMatch(new RegExp(`^${disposition}`));
   }
 }
 
@@ -165,8 +173,9 @@ test.describe('Pièces jointes — lecture', () => {
       const secret = fileOf('secret-017.txt', 'text/plain', 'contenu confidentiel 017');
       const attachment = await attachFile(request, alice, card.id, secret);
 
-      // Écart E1 : Symfony répond 403, les services migrés 404 ; dans tous les cas aucune donnée.
-      const refused = [403, 404];
+      // E1 / U8-a : un non-membre reçoit exactement 404 « Ressource introuvable. », sur
+      // attachment-service (contrat, A-ATT-6) comme sur Symfony (BoardAccess::memberOfChild). Le
+      // corps est exigé pour qu'une route cassée (« No route found ») ne passe pas pour un refus.
       const attempts: {
         label: string;
         response: Promise<import('@playwright/test').APIResponse>;
@@ -199,8 +208,9 @@ test.describe('Pièces jointes — lecture', () => {
       ];
       for (const { label, response } of attempts) {
         const result = await response;
-        expect(refused, label).toContain(result.status());
+        expect(result.status(), label).toBe(404);
         const text = await result.text();
+        expect(JSON.parse(text), label).toEqual({ error: 'Ressource introuvable.' });
         expect(text, `${label} : aucune fuite`).not.toContain('secret-017');
         expect(text, `${label} : aucune fuite`).not.toContain('confidentiel');
         expect(text, `${label} : aucune fuite`).not.toContain(key(attachment.url));
@@ -272,6 +282,10 @@ test.describe('Pièces jointes — lecture', () => {
       expect(download.status()).toBe(200);
       expect(await bytesOf(download)).toBe(sent.base64);
       const disposition = download.headers()['content-disposition'] ?? '';
+      annotateUndeclared(
+        'E2E_ATTACHMENT_T1_BACKEND',
+        'téléchargement forcé par ?download=1 et nom encodé non vérifiés',
+      );
       if (declaredAttachmentBackend() === 'attachment') {
         // Contrat d'attachment-service : téléchargement forcé sous le nom de la pièce jointe.
         expect(disposition).toMatch(/^attachment/);
@@ -284,16 +298,18 @@ test.describe('Pièces jointes — lecture', () => {
   );
 
   test(
-    'SC-ATTACH-007 — clés invalides sous /uploads : 404 sur tout le corpus (hors motif, majuscules, nom trop long, fichier caché, traversée encodée, %0A final)',
+    'SC-ATTACH-007 — clés invalides sous /uploads : 404 sur tout le corpus (hors motif, majuscules, nom trop long, fichier caché, traversée encodée, %0A final) ; clé valide suivie de « / » : 404 sur attachment-service, écart 301 affirmé sur Symfony',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-007', 'Alice');
       const { card } = await seedCard(request, alice, 'Clés 007');
+      // Contenu sentinelle : sa présence dans une réponse de refus serait une fuite du fichier.
+      const sentinel = `sentinelle-007-${alice.user.id}-ne-doit-pas-fuiter`;
       const attachment = await attachFile(
         request,
         alice,
         card.id,
-        fileOf('v.txt', 'text/plain', 'v'),
+        fileOf('v.txt', 'text/plain', sentinel),
       );
       const valid = key(attachment.url);
       const [year, month, hex] = valid.split('/');
@@ -317,11 +333,36 @@ test.describe('Pièces jointes — lecture', () => {
         expect(response.status(), `/uploads/${path}`).toBe(404);
         const body = await response.text();
         expect(body, `/uploads/${path}`).not.toContain('root:');
-        expect(body, `/uploads/${path}`).not.toContain('v.txt contenu');
+        expect(body, `/uploads/${path}`).not.toContain(sentinel);
       }
-      // Toute méthode autre que GET/HEAD sur une clé valide : jamais un succès.
+      // Clé valide suivie de « / ». Contrat attachment-service.yaml, GET /uploads/{key}, point 1 :
+      // correspondance totale de KeyPattern sur le chemin brut, toute clé hors motif → 404 HTML.
+      // Écart constaté sur le pilote local de Symfony (famille DV-10 / D-ATT-13) : 301.
+      const slashed = await request.get(`/uploads/${valid}/`, { maxRedirects: 0 });
+      expect(await slashed.text(), `/uploads/${valid}/ : aucun octet du fichier`).not.toContain(
+        sentinel,
+      );
+      expectAttachmentT1Backend(slashed);
+      if (declaredAttachmentBackend() === 'attachment') {
+        expect(slashed.status(), `/uploads/${valid}/`).toBe(404);
+      } else if (declaredAttachmentBackend() === 'symfony') {
+        annotate(
+          'écart',
+          'GET /uploads/<clé>/ répond 301 sur le pilote local de Symfony ; le contrat (attachment-service.yaml, /uploads/{key}, point 1) demande 404 (DV-10 / D-ATT-13).',
+        );
+        expect(slashed.status(), `/uploads/${valid}/ (écart Symfony)`).toBe(301);
+      } else {
+        annotateUndeclared(
+          'E2E_ATTACHMENT_T1_BACKEND',
+          'statut exact de /uploads/<clé>/ (404 attachment, écart 301 Symfony)',
+        );
+        expect([301, 404], `/uploads/${valid}/`).toContain(slashed.status());
+      }
+      // Toute méthode autre que GET/HEAD sur une clé valide : un refus 4xx (contrat : 404 ;
+      // FrankenPHP : 405), jamais un succès ni une erreur serveur.
       const post = await request.post(attachment.url);
       expect(post.status()).toBeGreaterThanOrEqual(400);
+      expect(post.status()).toBeLessThan(500);
       // La clé valide reste servie.
       expect((await request.get(attachment.url, { maxRedirects: 0 })).status()).toBe(200);
     },
@@ -389,11 +430,13 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
       await expect(viewer.getByRole('cell', { exact: true, name: 'Grace' })).toBeVisible();
       await expect(viewer.getByRole('cell', { exact: true, name: 'Lyon' })).toBeVisible();
       await page.keyboard.press('Escape');
+      await expect(viewer).toHaveCount(0);
 
       viewer = await openViewer(page, 'donnees-010.json');
       await expect(viewer.locator('tk-json-node').first()).toContainText('projet');
       await expect(viewer.locator('tk-json-node').first()).toContainText('Taskora');
       await page.keyboard.press('Escape');
+      await expect(viewer).toHaveCount(0);
 
       // Image : affichée depuis /uploads, réellement décodée.
       viewer = await openViewer(page, 'image-010.png');
@@ -434,6 +477,17 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
         `Content-Type: text/html; charset=utf-8\r\n\r\n${html}\r\n`;
       await attachFile(request, alice, card.id, fileOf('courriel-010.eml', 'message/rfc822', eml));
 
+      // L'hôte distant du pixel est intercepté pour compter les requêtes réellement émises
+      // (SC-ATTACH-010 : images distantes bloquées par défaut).
+      let remoteRequests = 0;
+      await page.route('https://tracker.example.invalid/**', async (route) => {
+        remoteRequests += 1;
+        await route.fulfill({
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>',
+          contentType: 'image/svg+xml',
+        });
+      });
+
       await openCard(page, alice, boardId, card.id);
       const viewer = await openViewer(page, 'courriel-010.eml');
       await expect(viewer.getByRole('heading', { name: 'Sujet 010 piégé' })).toBeVisible();
@@ -442,10 +496,16 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
 
       const frameElement = viewer.locator('iframe.mail-body');
       await expect(frameElement).toBeVisible();
-      // Cadre isolé : aucun droit de script ni d'origine commune.
-      const sandbox = (await frameElement.getAttribute('sandbox')) ?? '';
+      // Cadre isolé : l'attribut doit exister (absent = tous les droits), sans droit de script ni
+      // d'origine commune, et sans aucun jeton hors liste blanche.
+      await expect(frameElement).toHaveAttribute('sandbox', /.*/);
+      const sandbox = await frameElement.getAttribute('sandbox');
+      expect(sandbox).not.toBeNull();
       expect(sandbox).not.toContain('allow-scripts');
       expect(sandbox).not.toContain('allow-same-origin');
+      const allowed = ['allow-popups', 'allow-popups-to-escape-sandbox'];
+      const tokens = sandbox!.toLowerCase().split(/\s+/).filter(Boolean);
+      expect(tokens.filter((token) => !allowed.includes(token))).toEqual([]);
       const body = page.frameLocator('iframe.mail-body');
       await expect(body.getByRole('heading', { name: 'Titre du courriel' })).toBeVisible();
       await expect(body.getByText('Bonjour Bob')).toBeVisible();
@@ -456,10 +516,31 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
           () => (window as unknown as Record<string, unknown>)['__eml_script_ran'],
         ),
       ).toBeUndefined();
-      expect(await page.title()).not.toBe('pwn');
-      // Images distantes bloquées par défaut, avec la possibilité de les afficher.
+      expect(await body.locator('body').evaluate((e) => e.ownerDocument.title)).not.toBe('pwn');
+      // Lien javascript: neutralisé : le texte reste, sans aucune cible javascript:.
+      const trap = body.locator('a', { hasText: 'lien piégé' });
+      await expect(trap).toHaveCount(1);
+      expect(await trap.getAttribute('href')).toBeNull();
+      await expect(body.locator('[href^="javascript:" i]')).toHaveCount(0);
+      // Images distantes bloquées par défaut : CSP du cadre sans http(s), image traitée par le
+      // navigateur sans être chargée, aucune requête émise vers l'hôte distant.
+      const csp = body.locator('meta[http-equiv="Content-Security-Policy"]');
+      await expect(csp).toHaveAttribute('content', /(^|;)\s*img-src data:\s*(;|$)/);
+      expect(await csp.getAttribute('content')).not.toMatch(/https?:/);
+      const pixel = body.locator('img[alt="pixel distant"]');
+      await expect(pixel).toHaveAttribute('src', 'https://tracker.example.invalid/pixel.png');
+      await expect.poll(() => pixel.evaluate((img: HTMLImageElement) => img.complete)).toBe(true);
+      expect(await pixel.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(0);
+      expect(remoteRequests, 'requêtes distantes avant autorisation').toBe(0);
       await expect(viewer.getByText('Les images externes sont masquées')).toBeVisible();
-      await expect(viewer.getByRole('button', { name: 'Afficher les images' })).toBeVisible();
+      // Après autorisation, l'image est demandée et chargée (preuve que le compteur voit le cadre).
+      await viewer.getByRole('button', { name: 'Afficher les images' }).click();
+      await expect
+        .poll(() => remoteRequests, { message: 'requêtes distantes après autorisation' })
+        .toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(() => pixel.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
     },
   );
 
@@ -471,7 +552,13 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
       const { boardId, card } = await seedCard(request, alice, 'Téléchargement');
       const name = 'Relevé de février.txt';
       const text = 'Relevé : 1 234,50 € — accents é è à';
-      await attachFile(request, alice, card.id, fileOf(name, 'text/plain', text));
+      const attachment = await attachFile(
+        request,
+        alice,
+        card.id,
+        fileOf(name, 'text/plain', text),
+      );
+      await expectServedName(request, attachment.url, name);
 
       await openCard(page, alice, boardId, card.id);
       const row = cardModal(page).locator('li.file', { hasText: name });

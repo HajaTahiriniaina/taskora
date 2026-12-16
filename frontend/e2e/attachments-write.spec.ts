@@ -3,9 +3,13 @@ import { APIResponse, expect, Page, test } from '@playwright/test';
 import { TestAccount } from './support/accounts';
 import {
   activityData,
+  annotate,
+  annotateUndeclared,
   attachFile,
   AttachmentRef,
   cardDetail,
+  declaredBackend,
+  expectServedName,
   fileOf,
   getContent,
   isNosniff,
@@ -14,6 +18,7 @@ import {
   pdfFile,
   postAttachment,
   postUpload,
+  refusalStatuses,
   seedCard,
 } from './support/attach';
 import { bearer, confirmDialog, createBoardAccount, expectToast, waitApi } from './support/boards';
@@ -54,8 +59,6 @@ function bigPdf(name: string, bytes: number) {
   const filler = `% ${'x'.repeat(78)}\n`.repeat(Math.ceil(bytes / 81));
   return fileOf(name, 'application/pdf', atob(head.base64) + filler);
 }
-
-const REFUSED_FOR_OTHERS = [400, 403];
 
 test.describe('Pièces jointes — envoi', () => {
   test(
@@ -206,10 +209,21 @@ test.describe('Pièces jointes — envoi', () => {
         );
       }
       // Attachment-service : jamais de SVG affiché (contrat, SC-ATTACH-003).
-      if (process.env['E2E_ATTACHMENT_T1_BACKEND'] === 'attachment') {
+      annotateUndeclared('E2E_ATTACHMENT_T1_BACKEND', 'SVG « jamais affiché » non vérifié');
+      const t1 = declaredBackend('E2E_ATTACHMENT_T1_BACKEND');
+      if (t1 === 'attachment') {
         const headers = (await served(vector)).headers();
         expect(headers['content-type']).toBe('application/octet-stream');
         expect(headers['content-disposition']).toMatch(/^attachment/);
+      } else if (t1 === 'symfony') {
+        // Écart DV-10 (D-ATT-13 ouverte) : FrankenPHP sert le SVG avec son type, sans disposition.
+        annotate(
+          'écart',
+          'DV-10 / D-ATT-13 : sur le pilote local de Symfony, le SVG est servi en image/svg+xml sans Content-Disposition (SC-ATTACH-003 : aucun contenu actif servi inline) ; seules la CSP et nosniff de nginx protègent.',
+        );
+        const headers = (await served(vector)).headers();
+        expect(headers['content-type']).toMatch(/^image\/svg\+xml/);
+        expect(headers['content-disposition']).toBeUndefined();
       }
     },
   );
@@ -252,6 +266,10 @@ test.describe('Pièces jointes — envoi', () => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-014', 'Alice');
       const { boardId, card } = await seedCard(request, alice, 'Dépôt 014');
       await openCard(page, alice, boardId, card.id);
+      // La coquille de la fiche est visible avant son contenu : un dépôt émis trop tôt est perdu.
+      await expect(
+        cardModal(page).getByRole('button', { name: 'Glissez des fichiers ici ou parcourez' }),
+      ).toBeVisible();
       const release = await holdUploads(page, card.id);
       const posted: number[] = [];
       page.on('response', (r) => {
@@ -452,6 +470,8 @@ test.describe('Pièces jointes — renommer, droits, supprimer', () => {
       const pending = page.waitForEvent('download');
       await fileRow(page, 'Rapport final.pdf').getByRole('link', { name: 'Télécharger' }).click();
       expect((await pending).suggestedFilename()).toBe('Rapport final.pdf');
+      // Et l'amont le sert sous ce nom (l'attribut download du front ne le prouve pas).
+      await expectServedName(request, attachment.url, 'Rapport final.pdf');
 
       // Autre extension : conservée telle quelle ; nom vide : 400 sans effet.
       const other = await raw(request, bob, 'PATCH', `/api/attachments/${attachment.id}`, {
@@ -501,13 +521,14 @@ test.describe('Pièces jointes — renommer, droits, supprimer', () => {
       await expect(carlaRow.getByRole('button', { name: 'Renommer' })).toBeVisible();
       await expect(carlaRow.getByRole('button', { name: 'Supprimer' })).toBeVisible();
 
-      // Même refus côté serveur, sans effet.
+      // Même refus côté serveur, sans effet (E3, D-ATT-6 = b) ; statut exact si l'amont est déclaré.
+      const refusedForOthers = refusalStatuses('E2E_ATTACHMENT_T2_BACKEND', 400, 403);
       const rename = await raw(request, carla, 'PATCH', `/api/attachments/${ofBob.id}`, {
         name: 'pirate.pdf',
       });
-      expect(REFUSED_FOR_OTHERS).toContain(rename.status());
+      expect(refusedForOthers).toContain(rename.status());
       const remove = await raw(request, carla, 'DELETE', `/api/attachments/${ofBob.id}`);
-      expect(REFUSED_FOR_OTHERS).toContain(remove.status());
+      expect(refusedForOthers).toContain(remove.status());
       const unchanged = await listAttachments(request, alice, card.id);
       expect(unchanged.map((a) => a.name).sort()).toEqual(['de-bob.pdf', 'de-carla.pdf']);
 
