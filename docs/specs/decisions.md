@@ -287,3 +287,9 @@ Ajout (pas une modification) : `LocalObjectStoragePermissionsTest` (3 cas, écri
 
 ### D-ATTACH-T2-PERM : mode des fichiers locaux d'attachment-service (BackAli, validé par Paul)
 Le produit s'aligne sur Symfony : `LocalObjectStorage#put` n'impose plus `0644`. Les fichiers sont créés en 0666, filtrés par l'umask ou par l'ACL par défaut du dossier, en `NOFOLLOW_LINKS`. Raison : un chmod réécrit le masque d'ACL et empêche le retour arrière vers Symfony de réécrire ou de supprimer les fichiers. SC-ATTACH-051 reste satisfait sans ACL sous umask 022. Spec mise à jour : `phase-4-attachment-workorder-t2.md`. Réserves non bloquantes du Reviewer : l'écrasement n'est pas atomique et conserve le mode, comme PHP.
+
+### PR #54 (Symfony EN1/EN2), commit d673f18 — décision de Paul
+- Oracle PHP T0 de notification (`services/notification-service/src/test/resources/php-oracle/t0-*.json`) régénéré par `generate.sh` sur une image construite depuis les sources corrigées. Cause : la garde de dérive refusait le `NotificationController.php` modifié volontairement par 5c0f887.
+- Changements : en-tête (`header.image`, sha256 de `NotificationController.php`) des 6 fichiers ; corps de `t0-endpoint`, `t0-subscription`, `t0-payload`, `t0-presenter` et `t0-hash` identiques octet pour octet ; dans `t0-webpush` (O6), seul le matériel aléatoire régénéré à chaque passage (clés synthétiques, sels, `exp`) change. Les attendus déterministes et les 608 valeurs scalaires sont inchangés.
+- L'oracle ne contient aucun attendu EN1/EN2 : ceux-ci sont couverts par le nouveau `backend/tests/Controller/NotificationEn1En2Test.php` (SC-NOTIF-022). Aucun test Java ou PHP existant n'est modifié.
+- Suite CI pour Manuel (non bloquant) : ajouter `-o Acquire::Retries=3` à l'`apt-get update` du Dockerfile de board (deux échecs dus à des miroirs Ubuntu désynchronisés).
