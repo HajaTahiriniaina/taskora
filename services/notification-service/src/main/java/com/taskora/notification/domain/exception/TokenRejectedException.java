@@ -1,8 +1,10 @@
 package com.taskora.notification.domain.exception;
 
+import java.io.Serial;
+
 /** Jeton refusé (401 Lexik). */
 public final class TokenRejectedException extends RuntimeException {
-  private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
 
   private final TokenRejection rejection;
 
