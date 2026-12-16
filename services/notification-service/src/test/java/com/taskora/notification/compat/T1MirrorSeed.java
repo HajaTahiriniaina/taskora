@@ -129,7 +129,7 @@ final class T1MirrorSeed {
   static final Rule EN4_ROUTE = new Rule("EN4", List.of(SF_ROUTE_PARAMETER, NOT_FOUND), NOT_FOUND);
   static final Rule EN4_PADDED_READ = new Rule("EN4", List.of(OK_READ), NOT_FOUND);
   static final Rule EN4_PADDED_DELETE = new Rule("EN4", List.of(NO_CONTENT), NOT_FOUND);
-  static final Rule NDV10_ID = new Rule("N-DV-10", List.of(SF_ROUTE_PARAMETER), NOT_FOUND);
+  static final Rule NDV10_ID = new Rule("N-DV-10", List.of(SF_ROUTE_PARAMETER, NOT_FOUND), NOT_FOUND);
   static final Rule NDV10_PATH = new Rule("N-DV-10", List.of(SF_NO_ROUTE), NOT_FOUND);
 
   // ---------------------------------------------------------------- corpus symbolique
