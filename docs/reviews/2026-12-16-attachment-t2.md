@@ -153,3 +153,107 @@ Aucune assertion retirée sans équivalent ou plus fort.
 2. BackCodeur : B1 à B5, M1, M2 ; mineurs au choix, m4 allant avec B5.
 3. BackAli : m1, m3 et m8 (contrat ou DV) ; cas WebP dans la recette mémoire.
 4. Manuel : passes T2 d'`attachment-compat`, sans lesquelles SC-ATTACH-049 à 051 ne peuvent pas passer `vert`.
+
+---
+
+# Boucle 2
+
+Date : 2026-12-16. Branche `feat/attachment-t2`, HEAD relu `01e0881` (PR 61). Relecteur : BackReviewer.
+Périmètre : `a358b94`, `7f9a2f4`, `34161fe`, `f1412ea`, `e8d93d0` (tests), `01e0881`.
+
+## 1. Verdict : REFUSÉ
+
+1 bloquant (B6, nouveau : déni de service reproduit par deux PNG de 467 Ko), 0 majeur, 4 mineurs. B1 à B5, M1 et M2 sont levés. Intégrité des tests conforme (§5). B6 était déjà présent en `7b6e2ec` ; la boucle 1 ne l'avait pas vu.
+
+## 2. Contrôles outillés
+
+| Contrôle | Commande ou job | Statut | Problèmes |
+|---|---|---|---|
+| Formatage et style | local, JDK 25, copie de HEAD hors dépôt : `./mvnw -o -B -pl attachment-service -Pquality spotless:check checkstyle:check` ; CI `attachment-quality` | OK | 0 |
+| Nullité et typage | local : `-Pquality clean verify -DskipTests -DskipITs` ; CI `attachment-quality` | OK | 0. Seule suppression ajoutée : `nullness:argument` sur une méthode d'une instruction, justifiée (`WebpThumbnailGenerator.java:246`) |
+| OpenRewrite | local : `-Pquality rewrite:dryRun` sur HEAD tel quel ; CI `attachment-quality` | OK | aucun changement proposé |
+| Analyse statique | CI `attachment-sonar` + SonarCloud Code Analysis, run 49757796600 | OK | porte verte (SonarLint : plugin d'IDE, non lancé) |
+| Tests et couverture | CI `attachment-build (verify)`, run 49757796600, `01e0881` | OK | 1 961 unitaires et 806 IT, 0 échec, 0 erreur, 0 ignoré ; « All coverage checks have been met » |
+| Dépendances | CI `attachment-security`, `attachment-image (build, Trivy)` | OK | 0 bloquant |
+| Compat | CI `attachment-compat`, `attachment-compose-check` | OK | passes existantes ; la réserve de la boucle 1 sur SC-ATTACH-049 à 051 (passes T2) demeure |
+
+## 3. Bloquants
+
+### B6. Miniatures PNG : le tas dépend de la largeur d'une ligne, qui n'est pas bornée
+`services/attachment-service/src/main/java/com/taskora/attachment/adapter/out/image/WebpThumbnailGenerator.java:101-108`.
+
+Le contrôle porte sur `largeur × hauteur` ; le sous-échantillonnage réduit la destination, mais `PNGImageReader` alloue ses tampons de ligne **à la largeur source entière** (ligne courante, ligne précédente, raster de ligne). IHDR accepte une largeur de 2^31 - 1. Un PNG RGBA 16 bits uni, très large et de quelques lignes, passe `ImageHeaderProbe`, `ThumbnailRule` (plan 640 × 1) et le contrôle des 60 Mpx.
+
+Mesuré avec les classes de `01e0881` compilées hors dépôt, JDK 25, G1, `-XX:+ExitOnOutOfMemoryError`, `WebpThumbnailGenerator.generate` seul, sans Spring, Tika ni SDK S3 :
+
+| Fichier | Appels simultanés | `-Xmx` | Résultat |
+|---|---|---|---|
+| 7745 × 7745, 467 Ko (témoin : 60 Mpx carrés) | 2 | 768 Mio | 2 miniatures, pic de tas 65 Mio |
+| 30 000 000 × 2, 467 Ko | 1 | 768 Mio | miniature, pic de tas **692 Mio** |
+| 30 000 000 × 2 | **1** | 640 Mio | **`OutOfMemoryError`, JVM arrêtée (code 3)** |
+| 20 000 000 × 3, 467 Ko | 1 | 768 Mio | miniature, pic de tas 464 Mio |
+| 20 000 000 × 3 | **2** | **768 Mio** | **`OutOfMemoryError`, JVM arrêtée (code 3)**, 3 essais sur 3 |
+
+768 Mio est le tas du conteneur (75 % de 1 Gio), et il porte aussi l'application. Même effet et même portée que B2 : tout membre d'un tableau arrête le service avec un ou deux envois de moins de 500 Ko.
+
+Correction attendue (BackCodeur) : borner la largeur (au plus simple `max(largeur, hauteur) <= 65 535`, la limite de JPEG et de GIF), ou le coût d'une ligne (`largeur × octets par pixel`), sur les dimensions du décodeur et **avant** `reader.read` ; au-delà, pas de miniature, ajout réussi. Étendre DV-21 (BackAli). Test à ajouter (BackTesteur, ajout seul) : PNG RGBA 16 bits de 20 000 000 × 3, 201 et `thumbUrl` nul, avec un témoin large sous la borne qui garde sa miniature ; ajouter le cas à la recette mémoire de SC-ATTACH-052.
+
+## 4. Suivi de la boucle 1
+
+| Point | État | Preuve |
+|---|---|---|
+| B1 corps urlencodé avant la sécurité | corrigé (`application.yml:16-21`) | mutation (filtre réactivé) : `urlencodedPatchWithoutToken`, `urlencodedDeleteWithoutToken`, `noBodyReadBeforeAuthentication` (2), `urlencodedPatchWithTokenIsReadAsJson`, `urlencodedPatchWithTokenAndFormBody` (2) rouges |
+| B2 WebP de 60 Mpx | corrigé pour WebP, JPEG progressifs et à balayages séparés (DV-21) ; la même classe de défaut reste ouverte en PNG (B6) | mutation (seuils retirés) : 4 tests « over » de `ThumbnailDecodeBudgetIT` rouges, témoins verts. Mesure : deux WebP de 4096 × 3072 et 31 Mio en parallèle, `-Xmx768m`, pic de tas 169 Mio |
+| B3 Checker Framework | corrigé | local et CI verts |
+| B4 Checkstyle | corrigé | local et CI verts |
+| B5 porte Sonar | corrigé (dossier propre `0700`, fichiers `0600`) | SonarCloud vert |
+| M1 substitut isolé | corrigé | mutation (contrôle neutralisé) : `loneSurrogateIsInvalidJson` rouge sur les valeurs, le tableau et la clé en double (les deux cas en nom de clé restent verts : déjà refusés sans le contrôle) |
+| M2 parties non bornées | corrigé (5 000 parties, 20 fichiers) | mutation (deux bornes levées) : `hundredThousandParts` et `fileAfterTwentyOtherFiles` rouges |
+| m1 | documenté, DV-19 | `AttachmentT2ReviewIT`, borne et borne + 1 |
+| m2 | corrigé (60 s, `connectionUploadTimeout` 300 s) | lecture |
+| m3 | corrigé (`UploadSlots`), DV-17 précisée, course documentée en A-ATT-22 | mutation (place prise avant l'accès) : `nonMemberDoesNotWait` et `unknownCardDoesNotWait` rouges à 20 s ; `invalidIdentifierDoesNotWait` garde l'ordre identifiant puis place |
+| m4 | corrigé (purge au démarrage) | `TemporaryFilePurgeTest` ; réserves en n2 |
+| m5 | corrigé (`tryAcquire` de 30 s) | lecture |
+| m6 | corrigé (`close` enveloppé) | lecture |
+| m7 | reporté au miroir SC-ATTACH-049, décision de BackAli | A-ATT-22 |
+| m8 | corrigé et documenté, DV-20 | `malformedKeysAreLeftInPlace` |
+| m9 | corrigé (`--enable-native-access=ALL-UNNAMED`) | `Dockerfile:47` |
+| m10 | fait | `e8d93d0`, 5 fichiers ajoutés |
+
+Les mutations ont été jouées en une passe sur une copie de `01e0881` hors dépôt, sous le verrou Docker (44 IT ; mutants indépendants, un par point).
+
+### Majeurs
+
+Aucun.
+
+### Mineurs (nouveaux)
+
+- **n1. Au-delà de 5 000 parties, 400 même si un `file` valide précède** : `MultipartFileReceiver.java:55-57`. PHP cesse d'analyser et garde ce qui a été lu. Écart absent des DV : à figer par le miroir ou à lister (BackAli).
+- **n2. Portée de la purge** : `TemporaryFiles.java:35` et `config/PropertiesConfig.java:24`. Après un OOM, le redémarrage est immédiat et les orphelins ont moins d'une heure : ils restent jusqu'à un démarrage ultérieur. La garde d'espace libre s'exécute en outre avant la purge : un volume rempli d'orphelins bloque le démarrage qui les aurait supprimés. Purge périodique, ou purge avant la garde.
+- **n3. Nom du dossier temporaire et permissions dupliqués** : `WebpThumbnailGenerator.java:253-263` et `TemporaryFiles.java:20,26-37`. Un renommage d'un côté sortirait les miniatures de la purge sans faire échouer la compilation.
+- **n4. Ordre de travail en retard sur DV-21** : `docs/specs/phase-4-attachment-workorder-t2.md:154` ne cite pas les JPEG à balayages séparés (le contrat et A-ATT-22 les citent). À reprendre avec l'extension de B6.
+
+### Nouveau code relu, conforme
+
+- `UploadSlots` : rien n'est pris avant `take`, libération unique à la fermeture, interruption traitée en 503, fichier temporaire supprimé avant de rendre la place. Aucune transaction ni connexion tenue pendant l'attente.
+- Lecture des marqueurs JPEG : boucles bornées par la fin du flux, segment borné à 65 533 octets, longueur < 2 ou segment tronqué refusés, `SOF` dupliqué ou incohérent refusé, tout doute vaut « non séquentiel ». Au-dessus du seuil seulement.
+- WebP : taille du fichier contrôlée avant `setInput`, pixels avant `read`.
+- PNG : longueurs de bloc mensongères (`PLTE`, `tRNS`, `iCCP` annoncés à 2 Gio) refusées par le lecteur sans allocation notable. Seule réserve : B6.
+- `TemporaryFiles` : purge limitée aux deux préfixes, sans suivre de lien, journal en nombre seul.
+
+## 5. Intégrité des tests : conforme
+
+| Contrôle | Résultat |
+|---|---|
+| `git diff e8d93d0..HEAD -- services/attachment-service/src/test` | vide |
+| `git diff 7b6e2ec..e8d93d0 --diff-filter=MD --name-only -- services/attachment-service/src/test` | vide : 5 fichiers ajoutés, aucun modifié |
+| `git diff origin/main --diff-filter=MD --name-only -- services/attachment-service/src/test` | vide |
+| `a358b94`, `7f9a2f4`, `34161fe`, `f1412ea`, `01e0881` | aucun fichier de `src/test` |
+| `@Disabled`, `assume*`, `@EnabledIf*`, `@DisabledIf*`, exclusions, seuils, `NOSONAR` | aucun ; POM inchangé depuis `7b6e2ec` |
+| Code de production conditionné aux tests | aucun |
+
+## 6. Pour la boucle 3
+
+1. BackTesteur : test rouge de B6 (ajout seul).
+2. BackCodeur : borne de B6.
+3. BackAli : extension de DV-21 ; n1 à n4 au choix, non bloquants.
