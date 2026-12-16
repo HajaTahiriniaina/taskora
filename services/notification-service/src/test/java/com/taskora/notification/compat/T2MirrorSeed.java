@@ -531,7 +531,11 @@ final class T2MirrorSeed {
             + "\"},\"device\":\"Navigateur semé\"}";
     Response r = as(SYMFONY, account).contentType("application/json").body(body).post(S);
     assertThat(r.statusCode()).as("abonnement semé par Symfony").isEqualTo(201);
-    return NotifCompatStack.json(r).get("id").asInt();
+    var node = NotifCompatStack.json(r).path("id");
+    assertThat(node.canConvertToInt() && node.asInt() > 0)
+        .as("identifiant semé par Symfony, entier borné : %s", node)
+        .isTrue();
+    return node.asInt();
   }
 
   private void takeSnapshot() {

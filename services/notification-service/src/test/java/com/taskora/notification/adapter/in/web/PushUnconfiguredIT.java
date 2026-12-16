@@ -89,4 +89,18 @@ class PushUnconfiguredIT extends PushUnconfiguredTestBase {
         .doesNotContain("vapid t=")
         .doesNotContain("activées sur cet appareil");
   }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-017 VAPID absent : un seul WARN « push en échec kind=NOT_CONFIGURED » par id")
+  void oneWarningWithoutVapid(CapturedOutput output) {
+    device(795, BOB, ENDPOINT, "2026-12-01 10:00:00");
+    int start = output.getAll().length();
+    assertError(test(BOB, ENDPOINT), 400, REFUSED_MESSAGE);
+    assertThat(output.getAll().substring(start).lines())
+        .filteredOn(l -> l.contains("WARN") && l.contains("subscription=795"))
+        .singleElement()
+        .asString()
+        .endsWith("push en échec kind=NOT_CONFIGURED subscription=795");
+  }
 }
