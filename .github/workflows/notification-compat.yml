@@ -118,6 +118,7 @@ jobs:
           set -euo pipefail
           $COMPOSE build web
           frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-notification-upstream
+          frontend/docker/tests/nginx-public-log.sh "$PROJECT-web" taskora-ci-notification-log
 
       - name: Démarrer la pile (database, api, db-init, identity, board, attachment, notification, web)
         id: stack
