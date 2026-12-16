@@ -10,13 +10,15 @@ import java.util.regex.Pattern;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * {@code /api/attachments/{id}/content} : seules {@code GET} et {@code HEAD} sont servies ; toute
- * autre méthode (y compris {@code OPTIONS}) répond 405 avant l'authentification, avec le corps de
- * Symfony ({@code No route found for "<M> <URL>": Method Not Allowed (Allow: GET)}, URL sans chaîne
- * de requête), sans en-tête {@code Allow} (A-ATT-14 point 1).
+ * {@code /api/attachments/{id}/content} et {@code /api/attachments/{id}/preview} : seules {@code
+ * GET} et {@code HEAD} sont servies ; toute autre méthode (y compris {@code OPTIONS}) répond 405
+ * avant l'authentification, avec le corps de Symfony ({@code No route found for "<M> <URL>": Method
+ * Not Allowed (Allow: GET)}, URL sans chaîne de requête), sans en-tête {@code Allow} (A-ATT-14
+ * point 1).
  */
 public final class ContentMethodGateFilter extends OncePerRequestFilter {
-  private static final Pattern CONTENT = Pattern.compile("^/api/attachments/[^/]+/content$");
+  private static final Pattern CONTENT =
+      Pattern.compile("^/api/attachments/[^/]+/(?:content|preview)$");
 
   @Override
   protected void doFilterInternal(

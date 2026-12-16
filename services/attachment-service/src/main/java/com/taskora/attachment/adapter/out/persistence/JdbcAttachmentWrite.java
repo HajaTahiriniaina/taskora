@@ -55,6 +55,16 @@ public class JdbcAttachmentWrite implements AttachmentWritePort {
   }
 
   @Override
+  public int updatePreviewKeyIfAbsent(int id, String previewKey) {
+    return jdbc.sql(
+            "UPDATE attachment SET preview_key = ? WHERE id = ?"
+                + " AND (preview_key IS NULL OR preview_key IN ('', '0'))")
+        .param(previewKey)
+        .param(id)
+        .update();
+  }
+
+  @Override
   public int delete(int id) {
     return jdbc.sql("DELETE FROM attachment WHERE id = ?").param(id).update();
   }

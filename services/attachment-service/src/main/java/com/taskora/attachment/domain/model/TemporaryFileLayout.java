@@ -14,6 +14,9 @@ public final class TemporaryFileLayout {
   /** Préfixe des miniatures. */
   public static final String THUMBNAIL_PREFIX = "taskora-thumb-";
 
+  /** Préfixe des originaux et des PDF de l'aperçu. */
+  public static final String PREVIEW_PREFIX = "taskora-preview-";
+
   /** Permissions POSIX du dossier ({@code 0700}). */
   public static final String DIRECTORY_PERMISSIONS = "rwx------";
 

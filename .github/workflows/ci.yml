@@ -43,6 +43,7 @@ jobs:
       notification_security: ${{ steps.diff.outputs.notification_security }}
       notification_compat: ${{ steps.diff.outputs.notification_compat }}
       frontend: ${{ steps.diff.outputs.frontend }}
+      frontend_e2e_attachment_notif: ${{ steps.diff.outputs.frontend_e2e_attachment_notif }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +114,9 @@ jobs:
           notification_security="$(match '^(services/notification-service/pom\.xml$|services/pom\.xml$|\.github/workflows/notification-security\.yml$)')"
           notification_compat="$(match '^(services/notification-service/|services/board-service/|services/identity-service/|services/attachment-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/notification-compose-check\.sh$|\.github/workflows/notification-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # e2e @notif et @attachment : zone propre, pour ne pas relancer tout frontend.yml sur une
+          # modification d'attachment-service ou de notification-service.
+          frontend_e2e_attachment_notif="$(match '^(frontend/|services/attachment-service/|services/notification-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|\.github/workflows/frontend-e2e-attachment-notif\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
           # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1) et
@@ -144,6 +148,7 @@ jobs:
             echo "notification_security=$notification_security"
             echo "notification_compat=$notification_compat"
             echo "frontend=$frontend"
+            echo "frontend_e2e_attachment_notif=$frontend_e2e_attachment_notif"
           } | tee -a "$GITHUB_OUTPUT"
 
   backend:
@@ -278,11 +283,18 @@ jobs:
       checks: write # frontend-test-report (seul job appelé qui l'utilise)
     uses: ./.github/workflows/frontend.yml
 
+  frontend-e2e-attachment-notif:
+    needs: changes
+    if: needs.changes.outputs.frontend_e2e_attachment_notif == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/frontend-e2e-attachment-notif.yml
+
   # Seul check requis par la protection de branche. Toujours exécuté (même après un échec ou une
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, frontend]
+    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, frontend, frontend-e2e-attachment-notif]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

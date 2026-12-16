@@ -1,0 +1,291 @@
+# e2e @notif et @attachment (docs/ci/requests/frontend-e2e-attachment-notif.md), une pile jetable par
+# configuration :
+#   symfony          @notif|@attachment, profil par défaut, aucune bascule (job 1) ;
+#   attachment-t1    @attachment, T1 sur attachment-service, T2 sur Symfony (job 2) ;
+#   notification-t1  @notif, T1 sur notification-service (job 3). La configuration n'entre dans la
+#                    matrice que si T1 de notification-service est présente dans l'arbre testé
+#                    (NotificationController.java, livré par la tranche T1) : aucun test n'est ignoré.
+name: frontend-e2e-attachment-notif
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « frontend_e2e_attachment_notif », requis
+# par ci-gate.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  frontend-e2e-notif-attachment-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: services/notification-service/src/main/java/com/taskora/notification/adapter/in/web
+      - name: Configurations à jouer
+        id: matrix
+        env:
+          MARKER_FILE: services/notification-service/src/main/java/com/taskora/notification/adapter/in/web/NotificationController.java
+        run: |
+          include='[
+            {"config":"symfony","grep":"@notif|@attachment","profiles":"","key":"","upstream":"","service":""},
+            {"config":"attachment-t1","grep":"@attachment","profiles":"-f docker-compose.attachment-local.yml --profile attachment","key":"ATTACHMENT_T1_UPSTREAM","upstream":"attachment:8080","service":"attachment"}
+          ]'
+          if [ -f "$MARKER_FILE" ]; then
+            include="$(jq -c '. + [{"config":"notification-t1","grep":"@notif","profiles":"--profile notification","key":"NOTIFICATION_T1_UPSTREAM","upstream":"notification:8080","service":"notification"}]' <<< "$include")"
+          else
+            echo "::notice::T1 de notification-service absente de cet arbre : configuration notification-t1 non jouée."
+          fi
+          echo "include=$(jq -c . <<< "$include")" >> "$GITHUB_OUTPUT"
+
+  frontend-e2e-notif-attachment:
+    name: frontend-e2e-notif-attachment (${{ matrix.config }})
+    needs: frontend-e2e-notif-attachment-matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.frontend-e2e-notif-attachment-matrix.outputs.include) }}
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      # Projet compose dédié (jamais « taskora ») ; down -v ne vise que lui. Aucun .env lu.
+      COMPOSE: docker compose --env-file /dev/null -p taskora-ci-e2e-notif-att -f docker-compose.yml ${{ matrix.profiles }}
+      WEB_BIND: "127.0.0.1"
+      WEB_PORT: "8080"
+      API_BIND: "127.0.0.1"
+      DB_BIND: "127.0.0.1"
+      # Les specs écrivent des données et la baseURL par défaut de Playwright vise une pile locale :
+      # E2E_BASE_URL est toujours posée ici.
+      E2E_BASE_URL: http://127.0.0.1:8080
+      CI: "true"
+      ATTACHMENT_ROUTING_MARKER: ${{ matrix.config == 'attachment-t1' && 'on' || 'off' }}
+      NOTIFICATION_ROUTING_MARKER: ${{ matrix.config == 'notification-t1' && 'on' || 'off' }}
+      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+
+      # Avant de construire la pile : la sélection n'est pas vide. Le total listé est la référence du
+      # contrôle « autant de tests exécutés que listés » (aucun nombre figé).
+      - name: Lister les tests (au moins un)
+        env:
+          GREP: ${{ matrix.grep }}
+        run: |
+          set -euo pipefail
+          list="$(npx playwright test --project=chromium --grep "$GREP" --list --reporter=list)" \
+            || { printf '%s\n' "$list"; echo "::error::liste des tests $GREP impossible (aucun test, ou erreur de chargement)"; exit 1; }
+          printf '%s\n' "$list"
+          total="$(printf '%s\n' "$list" | sed -n 's/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p')"
+          [[ "$total" =~ ^[1-9][0-9]*$ ]] || { echo "::error::aucun test $GREP trouvé"; exit 1; }
+          echo "TESTS_LISTED=$total" >> "$GITHUB_ENV"
+
+      - name: Version de Playwright
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache des navigateurs Playwright
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # Même contournement que frontend-e2e-identity (dépôt apt Microsoft du runner en 403).
+      - name: Désactiver les sources apt Microsoft du runner
+        working-directory: .
+        run: |
+          shopt -s nullglob
+          for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if grep -q 'packages\.microsoft\.com' "$f"; then
+              echo "Source désactivée : $f"
+              sudo mv "$f" "$f.disabled"
+            fi
+          done
+      - name: Installer Chromium et ses dépendances
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Dépendances système de Chromium (cache présent)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # Secrets de CI éphémères, masqués, tous distincts (U12) ; aucun .env n'est créé ni lu.
+      - name: Secrets éphémères
+        working-directory: .
+        run: |
+          seen=""
+          for name in $SECRET_NAMES; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # attachment et notification sont construites par compose : miroir Maven en argument de build.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+
+      - name: Démarrer la pile
+        working-directory: .
+        run: $COMPOSE up -d --build
+
+      - name: Attendre web, api et le service testé
+        working-directory: .
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          ready() {
+            if [ -n "$SERVICE" ]; then
+              [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$SERVICE")" 2>/dev/null)" = healthy ] || return 1
+            fi
+            curl -fsS -o /dev/null "$E2E_BASE_URL/" && curl -fsS -o /dev/null "$E2E_BASE_URL/api/health"
+          }
+          deadline=$((SECONDS + 600))
+          until ready; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              $COMPOSE ps
+              echo "::error::la pile n'est pas prête après 10 min"
+              exit 1
+            fi
+            sleep 5
+          done
+          $COMPOSE ps
+
+      # Sur la pile jetable uniquement. Les amonts effectifs sont relus : sans ce contrôle, une
+      # configuration pourrait tester Symfony sans le dire.
+      - name: Amonts de la configuration
+        working-directory: .
+        env:
+          KEY: ${{ matrix.key }}
+          UPSTREAM: ${{ matrix.upstream }}
+        run: |
+          set -euo pipefail
+          show() { $COMPOSE exec -T web taskora-upstream show | grep -E '^(ATTACHMENT|NOTIFICATION)_T[1-4]_UPSTREAM='; }
+          before="$(show)"
+          if grep -vqE '=api:80$' <<< "$before"; then
+            echo "::error::pile neuve avec un amont d'attachment ou de notification différent d'api:80"
+            exit 1
+          fi
+          expected="$before"
+          if [ -n "$KEY" ]; then
+            $COMPOSE exec -T web taskora-upstream set "$KEY=$UPSTREAM" > /dev/null
+            expected="$(sed "s/^$KEY=.*/$KEY=$UPSTREAM/" <<< "$before")"
+          fi
+          got="$(show)"
+          [ "$got" = "$expected" ] || { echo "::error::amonts effectifs inattendus : $(tr '\n' ' ' <<< "$got")"; exit 1; }
+          printf '%s\n' "$got"
+          deadline=$((SECONDS + 120))
+          until curl -fs -o /dev/null "$E2E_BASE_URL/" && curl -fs -o /dev/null "$E2E_BASE_URL/api/health"; do
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::web non prêt après la commutation"; exit 1; }
+            sleep 2
+          done
+
+      # Les variables E2E_*_BACKEND activent les assertions propres à l'amont ; aucune en configuration
+      # symfony (demande, job 1).
+      - name: Tests e2e (Playwright, Chromium)
+        env:
+          GREP: ${{ matrix.grep }}
+          CONFIG: ${{ matrix.config }}
+        run: |
+          set -euo pipefail
+          export E2E_BACKEND="$CONFIG"
+          case "$CONFIG" in
+            attachment-t1) export E2E_ATTACHMENT_T1_BACKEND=attachment E2E_ATTACHMENT_T2_BACKEND=symfony ;;
+            notification-t1) export E2E_NOTIFICATION_T1_BACKEND=notification ;;
+          esac
+          npx playwright test --project=chromium --grep "$GREP"
+
+      - name: Aucun test ignoré, autant de tests exécutés que listés
+        if: ${{ !cancelled() }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          junit=reports/e2e-junit.xml
+          [ -f "$junit" ] || fail "rapport JUnit absent"
+          head="$(grep -m1 '<testsuites ' "$junit")" || fail "rapport JUnit illisible"
+          attr() { printf '%s' "$head" | grep -oE " $1=\"[0-9]+\"" | grep -oE '[0-9]+'; }
+          tests="$(attr tests)" || fail "rapport JUnit sans attribut tests"
+          skipped="$(attr skipped)" || fail "rapport JUnit sans attribut skipped"
+          echo "::notice::${{ matrix.config }} : $tests tests, $skipped ignorés, ${TESTS_LISTED:-?} listés."
+          [ "$skipped" -eq 0 ] || fail "$skipped test(s) ignoré(s) : aucun skip ni fixme admis"
+          [ "$tests" -eq "${TESTS_LISTED:-0}" ] || fail "$tests tests exécutés, ${TESTS_LISTED:-0} listés"
+
+      # Contrôle de fuite AVANT toute publication : valeurs éphémères ou jeton eyJ….eyJ… → rien n'est publié.
+      - name: Contrôle de fuite des rapports
+        id: scan-reports
+        if: always()
+        run: |
+          [ -d reports ] || { echo "clean=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          leak=0
+          for name in $SECRET_NAMES; do
+            if [ -n "${!name:-}" ] && grep -rqaF -- "${!name}" reports; then leak=1; fi
+          done
+          if grep -rqaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' reports; then leak=1; fi
+          if [ "$leak" = 1 ]; then
+            rm -rf reports
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Les rapports e2e contiennent un secret ou un jeton : non publiés."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Rapports e2e
+        if: always() && steps.scan-reports.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-e2e-notif-attachment-${{ matrix.config }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            frontend/reports/e2e-junit.xml
+            frontend/reports/e2e-html/
+            frontend/reports/e2e-artifacts/
+
+      - name: Journaux compose (échec)
+        id: scan-logs
+        if: failure()
+        working-directory: .
+        run: |
+          mkdir -p "$RUNNER_TEMP/compose-logs"
+          log="$RUNNER_TEMP/compose-logs/compose.log"
+          $COMPOSE logs --no-color > "$log" 2>&1 || true
+          leak=0
+          for name in $SECRET_NAMES; do
+            if [ -n "${!name:-}" ] && grep -qaF -- "${!name}" "$log"; then leak=1; fi
+          done
+          if grep -qaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak=1; fi
+          if [ "$leak" = 1 ]; then
+            rm -f "$log"
+            echo "::error::Les journaux compose contiennent un secret ou un jeton : non publiés."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Publier les journaux compose
+        if: failure() && steps.scan-logs.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-compose-logs-${{ matrix.config }}
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-logs/
+
+      - name: Arrêter la pile (projet taskora-ci-e2e-notif-att)
+        if: always()
+        working-directory: .
+        run: $COMPOSE down -v --remove-orphans

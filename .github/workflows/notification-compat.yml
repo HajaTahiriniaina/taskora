@@ -119,6 +119,7 @@ jobs:
           set -euo pipefail
           $COMPOSE build web
           frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-notification-upstream
+          frontend/docker/tests/nginx-public-log.sh "$PROJECT-web" taskora-ci-notification-log
 
       # Routage des emplacements publics d'attachment (T2, T3) et de notification (T1, T2), dans les deux
       # sens (image nginx légère, amonts factices, ressources jetables).
