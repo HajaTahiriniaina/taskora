@@ -848,9 +848,21 @@ final class T1MirrorSeed {
     }
   }
 
+  /**
+   * Identifiant visé par le chemin. Hors plage entier 32 bits (EN4, N-DV-10 : 2147483648,
+   * 99999999999), aucune notification ne peut correspondre : la valeur neutre 0 est renvoyée. Seul
+   * {@code OK_READ} lit cet id, et jamais pour ces cas qui attendent une erreur 404.
+   */
   private static Integer idOf(String path) {
     Matcher m = ID_IN_PATH.matcher(path);
-    return m.find() ? Integer.valueOf(m.group(1)) : 0;
+    if (!m.find()) {
+      return 0;
+    }
+    try {
+      return Integer.valueOf(m.group(1));
+    } catch (NumberFormatException outOfIntRange) {
+      return 0;
+    }
   }
 
   private static String raw(Response r) {
