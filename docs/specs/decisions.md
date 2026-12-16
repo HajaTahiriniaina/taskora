@@ -271,3 +271,19 @@ Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif
 - **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.
 - **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
 - **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
+
+## 2026-12-16 : modifications de tests autorisées par l'utilisateur (D-TESTS-1612)
+
+L'utilisateur autorise Paul, le 16/12/2026, à modifier les tests existants faux ou périmés (PR #54, #60, #65, #66 et suite), sur sa décision, chaque cas étant consigné ici. Règles maintenues : modifications faites par les Testeurs (jamais par les Codeurs), même intention vérifiée, aucune garde affaiblie.
+
+### PR #65 (attachment-compat T2), commits 19c3fb3 et 996210e — décision de Paul
+| Test | Avant | Après | Motif |
+|---|---|---|---|
+| `T2MirrorCompatibilityTest#sameRename` | `@MethodSource` en `Stream<String[]>` | `Stream<Arguments>`, paramètres `(label, body)` ; 12 cas, valeurs et assertions identiques | test faux par construction : JUnit dépliait le tableau (erreur de conversion) |
+| `T2MirrorCompatibilityTest#sameRefusal` + `T1MirrorSeed#assertSame` | comparaison brute du corps | pour les 4 cas « 044 405 … liste » seulement, normalisation bornée `cards/<id de la jumelle de ce côté>/attachments` → `cards/{card}/attachments` ; statut, en-têtes et reste du corps à l'identique ; 22 cas | les cartes jumelles ont par nature des id différents |
+| `T2MirrorCompatibilityTest#sameListing` | cartes partagées de `PAIR` | deux cartes jumelles dédiées ; mêmes envois et assertions | dépendance à l'ordre (`renameSeparatorsDv15` écrit sur la seule jumelle attachment) |
+
+Ajout (pas une modification) : `LocalObjectStoragePermissionsTest` (3 cas, écrits avant le code).
+
+### D-ATTACH-T2-PERM : mode des fichiers locaux d'attachment-service (BackAli, validé par Paul)
+Le produit s'aligne sur Symfony : `LocalObjectStorage#put` n'impose plus `0644`. Les fichiers sont créés en 0666, filtrés par l'umask ou par l'ACL par défaut du dossier, en `NOFOLLOW_LINKS`. Raison : un chmod réécrit le masque d'ACL et empêche le retour arrière vers Symfony de réécrire ou de supprimer les fichiers. SC-ATTACH-051 reste satisfait sans ACL sous umask 022. Spec mise à jour : `phase-4-attachment-workorder-t2.md`. Réserves non bloquantes du Reviewer : l'écrasement n'est pas atomique et conserve le mode, comme PHP.
