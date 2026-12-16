@@ -293,3 +293,8 @@ Le produit s'aligne sur Symfony : `LocalObjectStorage#put` n'impose plus `0644`.
 - Changements : en-tête (`header.image`, sha256 de `NotificationController.php`) des 6 fichiers ; corps de `t0-endpoint`, `t0-subscription`, `t0-payload`, `t0-presenter` et `t0-hash` identiques octet pour octet ; dans `t0-webpush` (O6), seul le matériel aléatoire régénéré à chaque passage (clés synthétiques, sels, `exp`) change. Les attendus déterministes et les 608 valeurs scalaires sont inchangés.
 - L'oracle ne contient aucun attendu EN1/EN2 : ceux-ci sont couverts par le nouveau `backend/tests/Controller/NotificationEn1En2Test.php` (SC-NOTIF-022). Aucun test Java ou PHP existant n'est modifié.
 - Suite CI pour Manuel (non bloquant) : ajouter `-o Acquire::Retries=3` à l'`apt-get update` du Dockerfile de board (deux échecs dus à des miroirs Ubuntu désynchronisés).
+
+## 2026-12-16 : portes de la bascule de board (Paul, sur avis de Manuel)
+- **D-SURV-PC, dérogation refusée** : GO-PC se déroule après Q7 vert (le démon a démarré le 16/12 à 10:25:13Z, donc Q7 est vert le 17/12 à 10:25Z), selon la règle normale. La dérogation n'économiserait que quelques heures, et la cause des redémarrages de la machine n'est pas traitée.
+- **P4-T5, répétition obligatoire** : avant GO-T5-1, la répétition RB0–RB9 de T5 est faite sur une pile jetable (bascule, retour arrière, exactement un exécutant de purge par passe, SC-TRASH-012), avec compte rendu dans `docs/reviews/`. Elle peut avoir lieu pendant la surveillance de T2 à T4.
+- **Scripts de recette (PR #70)** : leur première exécution doit se faire sur une pile jetable, pas en production.
