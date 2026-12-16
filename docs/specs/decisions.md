@@ -271,3 +271,9 @@ Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif
 - **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.
 - **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
 - **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
+
+## 2026-12-16 : notification T2, test de T1 périmé (D-NOTIF-T2-3)
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-NOTIF-T2-3 | `NotificationAuthIT#pushAndInternalAreNotServed` attend 404 sur les 5 routes push, servies depuis T2 : le modifier ? | **Oui** (Paul, sur délégation écrite de l'utilisateur, 16/12/2026) : les 5 arguments push sont retirés ; `POST /internal/notifications` et `GET /api/notificationsX` restent à 404. Source renommée `notServedInT1` → `notServedByNotification`, `@DisplayName` mis à jour ; méthode inchangée. | Test faux par construction en T2 (workorder T2 §8). Le 401 des 5 routes reste exigé par `PushAuthIT` (sans jeton, Basic, Bearer vide, signature altérée, autre clé, expiré, compte supprimé) : aucun affaiblissement, aucun ajout nécessaire. Commit `cd2bb17`, branche `feat/notification-t2` (PR #71) uniquement. |
