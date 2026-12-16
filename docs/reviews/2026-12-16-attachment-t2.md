@@ -257,3 +257,76 @@ Aucun.
 1. BackTesteur : test rouge de B6 (ajout seul).
 2. BackCodeur : borne de B6.
 3. BackAli : extension de DV-21 ; n1 à n4 au choix, non bloquants.
+
+---
+
+# Boucle 3
+
+Date : 2026-12-16. Branche `feat/attachment-t2`, HEAD relu `19a85e9` (PR 61). Relecteur : BackReviewer.
+Périmètre : `3c1d598` (docs), `a717697` (test ajouté), `19a85e9` (correctif).
+
+## 1. Verdict : ACCEPTÉ
+
+0 bloquant, 0 majeur. B6 est levé, n3 et n4 sont traités, n2 est traité par l'une des deux corrections proposées. Intégrité des tests conforme (§5). Mineurs restants au §4.
+
+## 2. Contrôles outillés
+
+Le démon Docker local ne répondait pas : aucun contrôle sous Docker n'a été lancé localement. Les IT, Sonar, les dépendances et l'image viennent de la CI sur le même SHA.
+
+| Contrôle | Commande ou job | Statut | Problèmes |
+|---|---|---|---|
+| Formatage | local, JDK 25.0.2, archive de `19a85e9` hors dépôt : `./mvnw -o -B -ntp -pl attachment-service -am -Pquality spotless:check` ; CI `attachment-quality` | OK | 0 |
+| Style | local : `-Pquality checkstyle:check` ; CI `attachment-quality` | OK | 0 |
+| Nullité et typage | local : `-Pquality clean verify -DskipTests -DskipITs` ; CI `attachment-quality` | OK | 0 |
+| OpenRewrite | local : `-Pquality rewrite:dryRun` ; CI `attachment-quality` | OK | aucun changement proposé |
+| Analyse statique | CI `attachment-sonar`, run 49769127620 | OK | porte verte (SonarLint : plugin d'IDE, non lancé) |
+| Tests et couverture | CI `attachment-build (verify)`, run 49769127620 | OK | 1 961 unitaires et 811 IT, 0 échec, 0 erreur, 0 ignoré (dont `ThumbnailSideLimitIT`, 5/5) ; « All coverage checks have been met » |
+| Dépendances | CI `attachment-security`, `attachment-image (build, Trivy)` | OK | 0 bloquant |
+| Compat | CI `attachment-compat`, `attachment-compose-check` | OK | passes existantes ; la réserve de la boucle 1 sur SC-ATTACH-049 à 051 (passes T2) demeure |
+
+## 3. Bloquants et majeurs
+
+Aucun.
+
+### B6 : levé
+
+`services/attachment-service/src/main/java/com/taskora/attachment/adapter/out/image/WebpThumbnailGenerator.java:101-105`. `max(largeur, hauteur) > 65 535` est refusé juste après `getWidth`/`getHeight` (dimensions du décodeur), sans condition de format, avant le contrôle des pixels, `getDefaultReadParam` et `reader.read` (l. 115). C'est le seul chemin de décodage ImageIO du service. Avant la borne, seuls les en-têtes sont lus (WebP : fichier entier, déjà borné à 32 Mio l. 97). Le plan de miniature, issu de la sonde, est borné à 640 pixels et n'est utilisé qu'après `decode`.
+
+Mesuré avec les classes de `19a85e9` compilées hors dépôt, JDK 25, G1, `-Xmx768m -XX:+ExitOnOutOfMemoryError`, `WebpThumbnailGenerator.generate` seul, une JVM par ligne :
+
+| Fichier | Appels simultanés | Résultat | Alloué par appel | Pic de tas |
+|---|---|---|---|---|
+| PNG RGBA 16 bits 20 000 000 × 3 (OOM en boucle 2) | 2 | pas de miniature | < 1 Mio | 5 Mio |
+| PNG RGBA 16 bits 30 000 000 × 2 (OOM en boucle 2) | 1 | pas de miniature | < 1 Mio | 4 Mio |
+| PNG RGBA 16 bits 3 × 20 000 000 | 2 | pas de miniature | < 1 Mio | 5 Mio |
+| PNG RGBA 16 bits 65 536 × 2 | 1 | pas de miniature | < 1 Mio | 4 Mio |
+| PNG RGBA 16 bits 65 535 × 915 (borne, 60 Mpx) | 2 | 2 miniatures | ≤ 4 Mio | 15 Mio |
+| PNG RGBA 16 bits 915 × 65 535 | 2 | 2 miniatures | ≤ 3 Mio | 9 Mio |
+| JPEG gris séquentiel 65 500 × 915 (limite de libjpeg) | 2 | 2 miniatures | ≤ 3 Mio | 9 Mio |
+| GIF 65 535 × 915 | 2 | 2 miniatures | ≤ 3 Mio | 9 Mio |
+
+Le WebP ne peut pas approcher la borne en une image VP8/VP8L (16 383 pixels de côté) et garde son budget propre de 12 582 912 pixels. DV-21 est étendue dans le contrat, A-ATT-22 et l'ordre de travail (`3c1d598`).
+
+## 4. Mineurs
+
+Suivi de la boucle 2 :
+
+- **n1** : ouvert, laissé à BackAli (400 au-delà de 5 000 parties, à figer par le miroir ou à lister en DV).
+- **n2** : traité pour la purge avant la garde d'espace libre (`config/PropertiesConfig.java:26`). Reste, non bloquant : des orphelins de moins d'une heure (redémarrage juste après un OOM) ne sont pas purgés et peuvent encore faire échouer la garde ; il n'y a pas de purge périodique.
+- **n3** : levé. `domain/model/TemporaryFileLayout.java` porte dossier, préfixes et permissions ; `TemporaryFiles`, `MultipartFileReceiver` et `WebpThumbnailGenerator` l'utilisent, valeurs identiques aux précédentes, aucun littéral dupliqué. Classe pure, sans dépendance vers Spring ou un adapter.
+- **n4** : levé (`docs/specs/phase-4-attachment-workorder-t2.md:154`).
+
+Nouveaux :
+
+- **n5. Effet de bord dans un bean de configuration partagé** : `config/PropertiesConfig.java:26`. `PropertiesConfig` est importée par `VerifyContext.java:21` et `StorageCheckContext.java:10` : les commandes de vérification (annoncée en lecture seule pour les données) et de contrôle du stockage suppriment désormais elles aussi les fichiers temporaires de plus d'une heure. Sans risque pour les données (deux préfixes, dossier propre, sans suivi de lien). La purge est en outre appelée deux fois au démarrage du serveur (`config/WebConfig.java:145`), via une méthode statique d'un contrôleur. À déplacer dans la configuration web seule, avant la garde, à l'occasion.
+- **n6. Attribution de commit** : `19a85e9` porte `Co-Authored-By: Claude Sonnet 5.5`, la règle commune demande `Claude Opus 5.5`. Signalé, sans effet sur le verdict.
+
+## 5. Intégrité des tests : conforme
+
+| Contrôle | Résultat |
+|---|---|
+| `git diff a717697..HEAD -- services/attachment-service/src/test` | vide |
+| `git diff e8d93d0..a717697 --diff-filter=MD --name-only -- services/attachment-service/src/test` | vide : un fichier ajouté (`ThumbnailSideLimitIT`), aucun modifié |
+| `git diff origin/main --diff-filter=MD --name-only -- services/attachment-service/src/test` (`origin/main` = `edeff1b`) | vide |
+| `@Disabled`, skip, exclusions, seuils | aucun ; aucun POM touché depuis la boucle 2 ; 0 test ignoré en CI |
+| Code de production conditionné aux tests | aucun |
