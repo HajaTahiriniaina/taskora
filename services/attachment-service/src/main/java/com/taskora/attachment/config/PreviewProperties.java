@@ -3,8 +3,8 @@ package com.taskora.attachment.config;
 import java.time.Duration;
 
 /**
- * Propriétés internes {@code attachment.preview.*} (A-ATT-24 point 2). Squelette de T3 : ni
- * liaison, ni valeurs par défaut, ni bean.
+ * Propriétés internes {@code attachment.preview.*} (A-ATT-24 point 2), liées par {@link
+ * PreviewConfig}.
  *
  * @param connectTimeout {@code connect-timeout}, 5 s par défaut
  * @param timeout {@code timeout}, 240 s par défaut

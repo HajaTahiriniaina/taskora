@@ -38,6 +38,15 @@ public interface AttachmentWritePort {
   int updateName(int id, String name);
 
   /**
+   * Pose la clé d'aperçu si la ligne n'en a pas encore (ni nulle, ni {@code ''}, ni {@code '0'}).
+   *
+   * @param id pièce jointe
+   * @param previewKey clé de l'aperçu
+   * @return nombre de lignes modifiées (0 : ligne absente ou aperçu déjà posé)
+   */
+  int updatePreviewKeyIfAbsent(int id, String previewKey);
+
+  /**
    * Supprime.
    *
    * @param id pièce jointe

@@ -2,7 +2,7 @@ package com.taskora.attachment.application.port.out;
 
 import java.nio.file.Path;
 
-/** Conversion d'un document bureautique en PDF (A-ATT-23). Squelette de T3. */
+/** Conversion d'un document bureautique en PDF (A-ATT-23). */
 public interface DocumentConverterPort {
   /**
    * Convertit {@code source} en PDF dans {@code target}.

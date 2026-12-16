@@ -2,7 +2,7 @@ package com.taskora.attachment.domain.model;
 
 import org.checkerframework.checker.nullness.qual.Nullable;
 
-/** Règle de la clé d'aperçu « vraie » au sens de PHP (A-ATT-23). Squelette de T3. */
+/** Règle de la clé d'aperçu « vraie » au sens de PHP (A-ATT-23). */
 public final class PreviewKeyRule {
   private PreviewKeyRule() {}
 
@@ -13,6 +13,6 @@ public final class PreviewKeyRule {
    * @return faux pour nul, {@code ''} et {@code '0'} ; vrai sinon
    */
   public static boolean isKnown(@Nullable String previewKey) {
-    throw new UnsupportedOperationException("T3 : PreviewKeyRule.isKnown");
+    return previewKey != null && !PhpString.falsy(previewKey);
   }
 }

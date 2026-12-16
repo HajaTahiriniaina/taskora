@@ -1,8 +1,9 @@
 package com.taskora.attachment.domain.model;
 
 import java.time.YearMonth;
+import java.util.Locale;
 
-/** Fabrication de la clé {@code AAAA/MM/<32 hex>/apercu.pdf} (A-ATT-23). Squelette de T3. */
+/** Fabrication de la clé {@code AAAA/MM/<32 hex>/apercu.pdf} (A-ATT-23). */
 public final class PreviewKeyFactory {
   private PreviewKeyFactory() {}
 
@@ -14,6 +15,8 @@ public final class PreviewKeyFactory {
    * @return clé conforme à {@link KeyPattern}
    */
   public static StorageKey create(String hex, YearMonth month) {
-    throw new UnsupportedOperationException("T3 : PreviewKeyFactory.create");
+    return StorageKey.of(
+        String.format(
+            Locale.ROOT, "%04d/%02d/%s/apercu.pdf", month.getYear(), month.getMonthValue(), hex));
   }
 }
