@@ -119,6 +119,11 @@ jobs:
           $COMPOSE build web
           frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-notification-upstream
 
+      # Routage des emplacements publics d'attachment (T2, T3) et de notification (T1, T2), dans les deux
+      # sens (image nginx légère, amonts factices, ressources jetables).
+      - name: Routage nginx des emplacements publics (attachment, notification)
+        run: frontend/docker/tests/nginx-routing-attachment-notification.sh taskora-ci-notification-routing
+
       - name: Démarrer la pile (database, api, db-init, identity, board, attachment, notification, web)
         id: stack
         run: $COMPOSE up -d --build
