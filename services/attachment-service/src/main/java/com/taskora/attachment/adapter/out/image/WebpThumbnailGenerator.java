@@ -112,37 +112,52 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
     }
   }
 
-  /** Faux pour un JPEG qui n'est pas séquentiel (progressif ou de type non reconnu). */
+  /** Faux pour un JPEG qui n'est pas séquentiel entrelacé, ou de type non reconnu. */
   private static boolean subsampledSafely(ImageReader reader, Path source) throws IOException {
     return !"JPEG".equalsIgnoreCase(reader.getFormatName()) || sequentialJpeg(source);
   }
 
   /**
-   * Lit les marqueurs comme libjpeg jusqu'au premier {@code SOFn}, sans rien décoder : vrai pour
-   * {@code SOF0} et {@code SOF1} seulement. Tout doute vaut « non séquentiel ».
+   * Lit les marqueurs comme libjpeg jusqu'au premier {@code SOS}, sans rien décoder : vrai pour un
+   * unique {@code SOF0} ou {@code SOF1} suivi d'un balayage portant toutes ses composantes. Avec
+   * des balayages séparés, libjpeg garde les coefficients de toute l'image (DV-21). Tout doute vaut
+   * « non séquentiel ».
    */
   private static boolean sequentialJpeg(Path source) throws IOException {
     try (InputStream in = new BufferedInputStream(Files.newInputStream(source))) {
       if (in.read() != 0xFF || in.read() != 0xD8) {
         return false;
       }
+      int frameComponents = 0;
       while (true) {
         int marker = nextMarker(in);
-        if (marker == 0xC0 || marker == 0xC1) {
-          return true;
-        }
-        if (marker < 0 || marker == 0xD9 || marker == 0xDA || isOtherStartOfFrame(marker)) {
+        if (marker < 0 || marker == 0xD9 || isOtherStartOfFrame(marker)) {
           return false;
         }
-        boolean standalone = marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8);
-        if (!standalone) {
-          int high = in.read();
-          int low = in.read();
-          int length = (high << 8) | low;
-          if (high < 0 || low < 0 || length < 2) {
+        if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8)) {
+          continue;
+        }
+        int high = in.read();
+        int low = in.read();
+        int length = (high << 8) | low;
+        if (high < 0 || low < 0 || length < 2) {
+          return false;
+        }
+        byte[] payload = in.readNBytes(length - 2);
+        if (payload.length != length - 2) {
+          return false;
+        }
+        if (marker == 0xC0 || marker == 0xC1) {
+          int components = payload.length > 5 ? payload[5] & 0xFF : 0;
+          if (frameComponents != 0 || components == 0 || payload.length != 6 + 3 * components) {
             return false;
           }
-          in.skipNBytes(length - 2L);
+          frameComponents = components;
+        } else if (marker == 0xDA) {
+          int components = payload.length > 0 ? payload[0] & 0xFF : 0;
+          return frameComponents != 0
+              && components == frameComponents
+              && payload.length == 4 + 2 * components;
         }
       }
     }
