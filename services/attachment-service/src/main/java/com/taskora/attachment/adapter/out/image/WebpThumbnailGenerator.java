@@ -7,7 +7,9 @@ import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.awt.image.ImageObserver;
+import java.io.BufferedInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -38,8 +40,9 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   private static final long MAX_PIXELS = 60_000_000L;
   // webp-imageio ignore le sous-échantillonnage : il lit tout le fichier en mémoire et décode
   // l'image entière (int[] sur le tas, tampons natifs de libwebp). Le WebP a donc son propre
-  // budget, contrôlé avant le décodage : 4096 × 3072 pixels et 32 Mio de fichier.
-  private static final long MAX_WEBP_PIXELS = 12_582_912L;
+  // budget, contrôlé avant le décodage : 4096 × 3072 pixels et 32 Mio de fichier. Même limite de
+  // pixels pour un JPEG progressif (DV-21) : libjpeg garde les coefficients de toute l'image.
+  private static final long MAX_FULL_DECODE_PIXELS = 12_582_912L;
   private static final long MAX_WEBP_BYTES = 32L * 1024 * 1024;
   private static final long DECODER_WAIT_SECONDS = 30;
   private static final ImageObserver NO_OBSERVER = (_, _, _, _, _, _) -> false;
@@ -94,7 +97,9 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
         // Second rempart : les dimensions lues par le décodeur, et non celles de la sonde.
-        if ((long) width * height > (webp ? MAX_WEBP_PIXELS : MAX_PIXELS)) {
+        long pixels = (long) width * height;
+        if (pixels > MAX_PIXELS
+            || (pixels > MAX_FULL_DECODE_PIXELS && (webp || !subsampledSafely(reader, source)))) {
           throw new IOException("too many pixels");
         }
         int step = Math.max(1, Math.max(width, height) / DECODE_TARGET);
@@ -103,6 +108,65 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
         return reader.read(0, param);
       } finally {
         reader.dispose();
+      }
+    }
+  }
+
+  /** Faux pour un JPEG qui n'est pas séquentiel (progressif ou de type non reconnu). */
+  private static boolean subsampledSafely(ImageReader reader, Path source) throws IOException {
+    return !"JPEG".equalsIgnoreCase(reader.getFormatName()) || sequentialJpeg(source);
+  }
+
+  /**
+   * Lit les marqueurs comme libjpeg jusqu'au premier {@code SOFn}, sans rien décoder : vrai pour
+   * {@code SOF0} et {@code SOF1} seulement. Tout doute vaut « non séquentiel ».
+   */
+  private static boolean sequentialJpeg(Path source) throws IOException {
+    try (InputStream in = new BufferedInputStream(Files.newInputStream(source))) {
+      if (in.read() != 0xFF || in.read() != 0xD8) {
+        return false;
+      }
+      while (true) {
+        int marker = nextMarker(in);
+        if (marker == 0xC0 || marker == 0xC1) {
+          return true;
+        }
+        if (marker < 0 || marker == 0xD9 || marker == 0xDA || isOtherStartOfFrame(marker)) {
+          return false;
+        }
+        boolean standalone = marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8);
+        if (!standalone) {
+          int high = in.read();
+          int low = in.read();
+          int length = (high << 8) | low;
+          if (high < 0 || low < 0 || length < 2) {
+            return false;
+          }
+          in.skipNBytes(length - 2L);
+        }
+      }
+    }
+  }
+
+  private static boolean isOtherStartOfFrame(int marker) {
+    return marker >= 0xC2 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+  }
+
+  /** Marqueur suivant : octets hors marqueur, bourrage {@code FF} et {@code FF 00} sautés. */
+  private static int nextMarker(InputStream in) throws IOException {
+    int c = in.read();
+    while (true) {
+      while (c != 0xFF) {
+        if (c < 0) {
+          return -1;
+        }
+        c = in.read();
+      }
+      do {
+        c = in.read();
+      } while (c == 0xFF);
+      if (c != 0) {
+        return c;
       }
     }
   }

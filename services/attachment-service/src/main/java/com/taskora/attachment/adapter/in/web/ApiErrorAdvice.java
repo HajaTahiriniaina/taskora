@@ -70,6 +70,20 @@ public class ApiErrorAdvice {
   }
 
   /**
+   * Aucune place de téléversement dans le délai : 503 (DV-17).
+   *
+   * @param e saturation
+   * @param response réponse
+   * @throws IOException écriture impossible
+   */
+  @ExceptionHandler(UploadSlots.Unavailable.class)
+  void saturated(UploadSlots.Unavailable e, HttpServletResponse response) throws IOException {
+    if (!response.isCommitted()) {
+      WebErrors.json(response, 503, WebErrors.INTERNAL);
+    }
+  }
+
+  /**
    * Toute autre erreur : 500 sans détail.
    *
    * @param e erreur

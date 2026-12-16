@@ -11,11 +11,11 @@ import com.taskora.attachment.adapter.in.web.RenameDeleteAttachmentController;
 import com.taskora.attachment.adapter.in.web.RoutingMarkerFilter;
 import com.taskora.attachment.adapter.in.web.T2MethodGateFilter;
 import com.taskora.attachment.adapter.in.web.UploadAttachmentController;
-import com.taskora.attachment.adapter.in.web.UploadConcurrencyFilter;
 import com.taskora.attachment.adapter.in.web.UploadDeliveryController;
 import com.taskora.attachment.adapter.in.web.UploadErrorAdvice;
 import com.taskora.attachment.adapter.in.web.UploadMethodGateFilter;
 import com.taskora.attachment.adapter.in.web.UploadResponder;
+import com.taskora.attachment.adapter.in.web.UploadSlots;
 import com.taskora.attachment.application.port.in.DeleteAttachmentUseCase;
 import com.taskora.attachment.application.port.in.DeliverUploadUseCase;
 import com.taskora.attachment.application.port.in.ListCardAttachmentsUseCase;
@@ -93,19 +93,6 @@ public class WebConfig {
   }
 
   /**
-   * Limiteur de téléversements simultanés, après la chaîne de sécurité.
-   *
-   * @param properties configuration validée
-   * @return enregistrement du filtre
-   */
-  @Bean
-  public FilterRegistrationBean<UploadConcurrencyFilter> uploadConcurrencyFilter(
-      AttachmentProperties properties) {
-    return ordered(
-        new UploadConcurrencyFilter(properties.uploadConcurrency(), Duration.ofSeconds(120)), 0);
-  }
-
-  /**
    * Liste des pièces jointes.
    *
    * @param useCase liste
@@ -121,12 +108,18 @@ public class WebConfig {
    *
    * @param cardUpload ajout d'une pièce jointe
    * @param richTextUpload fichier du texte riche
+   * @param properties configuration validée
    * @return contrôleur
    */
   @Bean
   public UploadAttachmentController uploadAttachmentController(
-      UploadCardAttachmentUseCase cardUpload, UploadRichTextFileUseCase richTextUpload) {
-    return new UploadAttachmentController(cardUpload, richTextUpload);
+      UploadCardAttachmentUseCase cardUpload,
+      UploadRichTextFileUseCase richTextUpload,
+      AttachmentProperties properties) {
+    return new UploadAttachmentController(
+        cardUpload,
+        richTextUpload,
+        new UploadSlots(properties.uploadConcurrency(), Duration.ofSeconds(120)));
   }
 
   /**

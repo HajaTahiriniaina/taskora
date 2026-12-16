@@ -16,21 +16,27 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * {@code POST /api/cards/{id}/attachments} et {@code POST /api/uploads}. Le corps n'est lu qu'après
- * l'authentification, l'identifiant et l'accès ; le fichier temporaire est supprimé en sortie.
+ * l'authentification, l'identifiant, l'accès et la prise d'une place de téléversement ; le fichier
+ * temporaire est supprimé en sortie.
  */
 @RestController
 public class UploadAttachmentController {
   private final UploadCardAttachmentUseCase cardUpload;
   private final UploadRichTextFileUseCase richTextUpload;
+  private final UploadSlots slots;
 
   /**
    * Crée le contrôleur.
    *
    * @param cardUpload ajout d'une pièce jointe
    * @param richTextUpload fichier du texte riche
+   * @param slots places de téléversement
    */
   public UploadAttachmentController(
-      UploadCardAttachmentUseCase cardUpload, UploadRichTextFileUseCase richTextUpload) {
+      UploadCardAttachmentUseCase cardUpload,
+      UploadRichTextFileUseCase richTextUpload,
+      UploadSlots slots) {
+    this.slots = slots;
     this.cardUpload = cardUpload;
     this.richTextUpload = richTextUpload;
   }
@@ -53,8 +59,16 @@ public class UploadAttachmentController {
       throws IOException {
     int cardId = PathIdConverter.parse(id);
     AttachmentView created;
-    try (MultipartFileReceiver receiver = new MultipartFileReceiver()) {
-      created = cardUpload.upload(me.id(), cardId, () -> receiver.receive(request));
+    try (UploadSlots.Slot slot = slots.open();
+        MultipartFileReceiver receiver = new MultipartFileReceiver()) {
+      created =
+          cardUpload.upload(
+              me.id(),
+              cardId,
+              () -> {
+                slot.take();
+                return receiver.receive(request);
+              });
     }
     JsonResponses.write(response, 201, AttachmentJson.write(created));
   }
@@ -70,7 +84,9 @@ public class UploadAttachmentController {
   public void richText(HttpServletRequest request, HttpServletResponse response)
       throws IOException {
     UploadRichTextFileUseCase.RichTextUpload stored;
-    try (MultipartFileReceiver receiver = new MultipartFileReceiver()) {
+    try (UploadSlots.Slot slot = slots.open();
+        MultipartFileReceiver receiver = new MultipartFileReceiver()) {
+      slot.take();
       stored = richTextUpload.upload(receiver.receive(request));
     }
     Map<String, Object> json = new LinkedHashMap<>();
