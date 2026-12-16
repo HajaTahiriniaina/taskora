@@ -308,3 +308,10 @@ Chemins sous `services/notification-service/src/test/java/com/taskora/notificati
 | `support/SqlInstrumentation` l. 77 et 80 (#60) | `name.equals("…")` | `"…".equals(name)` | OpenRewrite EqualsAvoidsNull ; aucune différence de comportement |
 | `compat/T1MirrorSeed#idOf` (#66) | `Integer.valueOf` sans garde | 0 en cas de `NumberFormatException` | les cas 19 et 20 (2147483648, 99999999999) plantaient avant toute assertion ; leurs contrôles n'utilisent pas l'id |
 | `compat/T1MirrorSeed` `NDV10_ID` (#66) | côté Symfony : `SF_ROUTE_PARAMETER` seul | `SF_ROUTE_PARAMETER` ou `NOT_FOUND` | attendu faux : PHP 64 bits convertit ces id et Symfony répond 404 « Ressource introuvable. ». La règle du miroir (réponse de main ou réponse corrigée) s'applique, comme pour EN4_ROUTE. L'attente sur le service est inchangée |
+
+### PR #71 (notification T2) — décisions de Paul
+- Commit de référence des tests de T2 : `25e9825`. Code : `6372a42`. `git diff 25e9825..6372a42 -- services/notification-service/src/test` est vide.
+- `compat/T2MirrorSeed#subscribeBySymfony` (fichier du WIP 4598a54) : `json(r).get("id").asInt()` devient « `path("id")` entier > 0, sinon échec explicite ». C'est un renforcement (semis borné, §3.2 de l'ordre de travail).
+- **D-NOTIF-T2-3** : `security/NotificationAuthIT#pushAndInternalAreNotServed` (source `notServedInT1`) est périmé par T2. Les 5 cas push, qui attendaient 404 avec un jeton valide, sont retirés **sur #71 seulement**, car le test reste juste sur #60. `/internal/notifications` et `/api/notificationsX` sont conservés. Le 401 de ces routes est couvert par `PushAuthIT`. Modification faite par BackTesteur dans un commit dédié.
+- **D-NOTIF-T2-5** : les passes compat T2 (NT1-T2) sont une condition de bascule de T2, pas de fusion.
+- Mineurs du Reviewer acceptés et différés : `SendTestPushService:55` (vérifier VAPID par le port), `JdbcUnitOfWork:36` (rejeu sans pause sur 1213/1020), `PushController#decode` (corps > 1 Mio → 400, absent du contrat : à spécifier).
