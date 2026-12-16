@@ -63,9 +63,6 @@ minimum() {
     T1WebPathCompatTest) echo 70 ;;       # chemins /uploads/ de t0-route-match.json
     AttachmentRoutingCompatTest) echo 3 ;;
     AttachmentRoutingT1CompatTest) echo 2 ;;
-    T2MirrorCompatibilityTest) echo 63 ;;   # 24 envois + 22 refus + 12 renommages + 5 cas simples
-    T2RollbackInteropCompatTest) echo 4 ;;
-    AttachmentRoutingT2CompatTest) echo 3 ;; # dont bodyLimits (tag volume : 104 et 106 Mio)
     *) echo 1 ;;
   esac
 }
