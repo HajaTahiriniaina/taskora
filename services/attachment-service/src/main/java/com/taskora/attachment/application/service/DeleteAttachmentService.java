@@ -93,10 +93,12 @@ public final class DeleteAttachmentService implements DeleteAttachmentUseCase {
 
   private void deleteObjects(AttachmentRow row) {
     Set<StorageKey> keys = new LinkedHashSet<>();
-    add(keys, row.thumbKey());
-    add(keys, row.previewKey());
+    int skipped = add(keys, row.thumbKey()) + add(keys, row.previewKey());
     if (row.commentId() == null) {
-      add(keys, row.storageKey());
+      skipped += add(keys, row.storageKey());
+    }
+    if (skipped > 0) {
+      LOG.log(Level.WARNING, "malformed object keys skipped, keyCount=" + skipped);
     }
     if (keys.isEmpty()) {
       return;
@@ -108,10 +110,16 @@ public final class DeleteAttachmentService implements DeleteAttachmentUseCase {
     }
   }
 
-  private static void add(Set<StorageKey> keys, @Nullable String value) {
+  /** Ajoute la clé si elle suit le motif ; rend 1 pour une clé présente mais hors motif. */
+  private static int add(Set<StorageKey> keys, @Nullable String value) {
     // Une valeur hors motif (dont nulle, vide ou « 0 ») n'atteint jamais le stockage.
-    if (value != null && KeyPattern.matches(value)) {
-      keys.add(StorageKey.of(value));
+    if (value == null || value.isEmpty() || "0".equals(value)) {
+      return 0;
     }
+    if (!KeyPattern.matches(value)) {
+      return 1;
+    }
+    keys.add(StorageKey.of(value));
+    return 0;
   }
 }

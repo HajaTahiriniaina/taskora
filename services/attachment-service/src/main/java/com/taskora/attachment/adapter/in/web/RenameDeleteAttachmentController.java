@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.json.JsonMapper;
 
 /** {@code PATCH|DELETE /api/attachments/{id}}. */
@@ -91,6 +93,9 @@ public class RenameDeleteAttachmentController {
         throw invalid();
       }
       data = JSON.readValue(body, Object.class);
+      if (containsLoneSurrogate(body)) {
+        throw invalid();
+      }
     } catch (IOException | JacksonException e) {
       throw invalid();
     }
@@ -99,6 +104,22 @@ public class RenameDeleteAttachmentController {
       case List<?> _ -> null;
       case null, default -> throw invalid();
     };
+  }
+
+  /**
+   * {@code json_decode} refuse un substitut UTF-16 isolé ({@code JSON_ERROR_UTF16}), Jackson
+   * l'accepte. Parcours des jetons : clés comprises, et valeurs d'une clé en double.
+   */
+  private static boolean containsLoneSurrogate(byte[] body) {
+    try (JsonParser parser = JSON.createParser(body)) {
+      for (JsonToken token = parser.nextToken(); token != null; token = parser.nextToken()) {
+        if ((token == JsonToken.VALUE_STRING || token == JsonToken.PROPERTY_NAME)
+            && parser.getString().codePoints().anyMatch(c -> c >= 0xD800 && c <= 0xDFFF)) {
+          return true;
+        }
+      }
+      return false;
+    }
   }
 
   private static InvalidRequestException invalid() {

@@ -2,7 +2,6 @@ package com.taskora.attachment.adapter.out.persistence;
 
 import com.taskora.attachment.application.port.out.AttachmentWritePort;
 import java.time.LocalDateTime;
-import java.util.Objects;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -43,7 +42,11 @@ public class JdbcAttachmentWrite implements AttachmentWritePort {
         .param(thumbKey)
         .param(createdAt)
         .update(keys);
-    return Objects.requireNonNull(keys.getKey()).intValue();
+    Number key = keys.getKey();
+    if (key == null) {
+      throw new IllegalStateException("no generated key");
+    }
+    return key.intValue();
   }
 
   @Override

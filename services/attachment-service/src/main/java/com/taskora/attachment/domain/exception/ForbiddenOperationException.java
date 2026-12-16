@@ -8,7 +8,7 @@ public final class ForbiddenOperationException extends AttachmentDomainException
 
   /** Message du contrat. */
   public static final String NOT_AUTHOR_OR_MANAGER =
-      "Seul l\u2019auteur de la pièce jointe ou un administrateur du tableau peut la modifier.";
+      "Seul l’auteur de la pièce jointe ou un administrateur du tableau peut la modifier.";
 
   /** Crée le refus. */
   public ForbiddenOperationException() {

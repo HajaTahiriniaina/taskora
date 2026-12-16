@@ -37,8 +37,16 @@ final class AttachmentRowMapping {
         rs.getLong("size"),
         rs.getString("thumb_key"),
         rs.getString("preview_key"),
-        Objects.requireNonNull(rs.getObject("created_at", LocalDateTime.class)),
+        dateTime(rs, "created_at"),
         uploader);
+  }
+
+  private static LocalDateTime dateTime(ResultSet rs, String column) throws SQLException {
+    LocalDateTime value = rs.getObject(column, LocalDateTime.class);
+    if (value == null) {
+      throw new SQLException("null value in a non-null column: " + column);
+    }
+    return value;
   }
 
   private static @Nullable Long nullableLong(ResultSet rs, String column) throws SQLException {

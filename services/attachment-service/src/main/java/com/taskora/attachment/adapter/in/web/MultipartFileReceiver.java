@@ -31,6 +31,10 @@ final class MultipartFileReceiver implements AutoCloseable {
   static final long MAX_FILE = 104_857_600L;
   static final long MAX_REQUEST = 110_100_480L;
   private static final int MAX_PART_HEADERS = 64 * 1024;
+  // Au-delà de ce que PHP analyse (max_multipart_body_parts : 1 020 par défaut), marge comprise.
+  static final int MAX_PARTS = 5_000;
+  // max_file_uploads de PHP : les fichiers suivants sont ignorés, sans fichier temporaire.
+  static final int MAX_FILE_UPLOADS = 20;
 
   private @Nullable Path temporary;
 
@@ -52,14 +56,22 @@ final class MultipartFileReceiver implements AutoCloseable {
           new MultipartStream(
               new BoundedInput(request.getInputStream()),
               boundary.getBytes(StandardCharsets.ISO_8859_1),
-              null);
+              new MultipartStream.ProgressNotifier((read, length, items) -> {}, -1L));
       stream.setHeaderEncoding(StandardCharsets.UTF_8.name());
       stream.setPartHeaderSizeMax(MAX_PART_HEADERS);
+      int parts = 0;
+      int files = 0;
       boolean next = stream.skipPreamble();
       while (next) {
+        if (++parts > MAX_PARTS) {
+          throw missing();
+        }
         Disposition part = Disposition.of(stream.readHeaders());
         String filename = part.filename();
-        if (filename != null && "file".equals(part.name())) {
+        boolean upload = filename != null && !filename.isEmpty();
+        if (upload && ++files > MAX_FILE_UPLOADS) {
+          stream.discardBodyData();
+        } else if (filename != null && "file".equals(part.name())) {
           found = filePart(stream, filename);
         } else {
           if (filename != null && part.name().startsWith("file[")) {
@@ -95,7 +107,7 @@ final class MultipartFileReceiver implements AutoCloseable {
     Path path;
     OutputStream file;
     try {
-      path = Files.createTempFile("taskora-upload-", ".part");
+      path = TemporaryFiles.create("taskora-upload-", ".part");
       temporary = path;
       file = Files.newOutputStream(path);
     } catch (IOException e) {
@@ -204,7 +216,11 @@ final class MultipartFileReceiver implements AutoCloseable {
 
     @Override
     public void close() throws IOException {
-      out.close();
+      try {
+        out.close();
+      } catch (IOException e) {
+        throw new TemporaryFileException(e);
+      }
     }
   }
 
@@ -247,7 +263,7 @@ final class MultipartFileReceiver implements AutoCloseable {
         while (i < n && header.charAt(i) != '=' && header.charAt(i) != ';') {
           i++;
         }
-        String key = header.substring(start, i).strip();
+        final String key = header.substring(start, i).strip();
         if (i >= n || header.charAt(i) == ';') {
           i++;
           continue;

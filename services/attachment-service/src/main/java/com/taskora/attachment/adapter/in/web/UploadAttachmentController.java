@@ -81,4 +81,9 @@ public class UploadAttachmentController {
     json.put("image", stored.image());
     JsonResponses.write(response, 201, JsonResponses.encode(json));
   }
+
+  /** Supprime les fichiers temporaires d'envoi et de miniature laissés par un arrêt brutal. */
+  public static void purgeOrphanTemporaryFiles() {
+    TemporaryFiles.purgeOrphans();
+  }
 }

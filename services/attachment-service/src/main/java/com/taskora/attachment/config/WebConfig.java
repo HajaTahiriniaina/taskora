@@ -27,6 +27,7 @@ import jakarta.servlet.Filter;
 import java.time.Duration;
 import org.apache.catalina.Lifecycle;
 import org.apache.coyote.ProtocolHandler;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.tomcat.TomcatConnectorCustomizer;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -141,6 +142,16 @@ public class WebConfig {
     return new RenameDeleteAttachmentController(rename, delete);
   }
 
+  /**
+   * Supprime au démarrage les fichiers temporaires laissés par un arrêt brutal.
+   *
+   * @return tâche de démarrage
+   */
+  @Bean
+  public ApplicationRunner temporaryFilePurge() {
+    return _ -> UploadAttachmentController.purgeOrphanTemporaryFiles();
+  }
+
   private static <T extends Filter> FilterRegistrationBean<T> ordered(T filter, int order) {
     FilterRegistrationBean<T> registration = new FilterRegistrationBean<>(filter);
     registration.setOrder(order);
@@ -158,6 +169,9 @@ public class WebConfig {
   public TomcatConnectorCustomizer attachmentConnectorCustomizer(AttachmentProperties properties) {
     return connector -> {
       connector.setAllowTrace(true);
+      // Délai d'inactivité pendant la lecture d'un corps, distinct de celui des en-têtes.
+      connector.setProperty("disableUploadTimeout", "false");
+      connector.setProperty("connectionUploadTimeout", "300000");
       // « 100 Continue » seulement quand l'application lit le corps : après la prise d'une place
       // de téléversement et après le contrôle d'accès (A-ATT-20).
       connector.setProperty("continueResponseTiming", "onRead");

@@ -6,12 +6,15 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.awt.image.ImageObserver;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Iterator;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReadParam;
@@ -33,6 +36,13 @@ import org.slf4j.LoggerFactory;
 public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   private static final Logger LOG = LoggerFactory.getLogger(WebpThumbnailGenerator.class);
   private static final long MAX_PIXELS = 60_000_000L;
+  // webp-imageio ignore le sous-échantillonnage : il lit tout le fichier en mémoire et décode
+  // l'image entière (int[] sur le tas, tampons natifs de libwebp). Le WebP a donc son propre
+  // budget, contrôlé avant le décodage : 4096 × 3072 pixels et 32 Mio de fichier.
+  private static final long MAX_WEBP_PIXELS = 12_582_912L;
+  private static final long MAX_WEBP_BYTES = 32L * 1024 * 1024;
+  private static final long DECODER_WAIT_SECONDS = 30;
+  private static final ImageObserver NO_OBSERVER = (_, _, _, _, _, _) -> false;
   private static final int DECODE_TARGET = 1280;
   private static final float QUALITY = 0.8F;
 
@@ -41,7 +51,10 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   @Override
   public Optional<Path> generate(Path source, ThumbnailPlan plan) {
     try {
-      decoders.acquire();
+      if (!decoders.tryAcquire(DECODER_WAIT_SECONDS, TimeUnit.SECONDS)) {
+        LOG.warn("thumbnail not generated, decoders busy");
+        return Optional.empty();
+      }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return Optional.empty();
@@ -72,11 +85,16 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
       }
       ImageReader reader = readers.next();
       try {
+        boolean webp = "webp".equalsIgnoreCase(reader.getFormatName());
+        // Avant getWidth : le lecteur WebP charge le fichier entier dès la lecture de l'en-tête.
+        if (webp && Files.size(source) > MAX_WEBP_BYTES) {
+          throw new IOException("webp file too large");
+        }
         reader.setInput(in, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
         // Second rempart : les dimensions lues par le décodeur, et non celles de la sonde.
-        if ((long) width * height > MAX_PIXELS) {
+        if ((long) width * height > (webp ? MAX_WEBP_PIXELS : MAX_PIXELS)) {
           throw new IOException("too many pixels");
         }
         int step = Math.max(1, Math.max(width, height) / DECODE_TARGET);
@@ -114,7 +132,7 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
     Graphics2D g = target.createGraphics();
     try {
       g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, interpolation);
-      g.drawImage(source, 0, 0, width, height, null);
+      g.drawImage(source, 0, 0, width, height, NO_OBSERVER);
     } finally {
       g.dispose();
     }
@@ -137,11 +155,32 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
     BufferedImage target = new BufferedImage(plan.width(), plan.height(), image.getType());
     Graphics2D g = target.createGraphics();
     try {
-      g.drawImage(image, transform, null);
+      g.drawImage(image, transform, NO_OBSERVER);
     } finally {
       g.dispose();
     }
     return target;
+  }
+
+  // ImageIO documente null pour « sans métadonnées » et « sans vignette » ; le JDK annoté du
+  // Checker Framework ne le déclare pas.
+  @SuppressWarnings("nullness:argument")
+  private static void write(ImageWriter writer, BufferedImage image, ImageWriteParam param)
+      throws IOException {
+    writer.write(null, new IIOImage(image, null, null), param);
+  }
+
+  /** Même dossier que les envois : propre au service, en {@code 0700}, fichier en {@code 0600}. */
+  private static Path createTemporary() throws IOException {
+    Path directory =
+        Files.createDirectories(
+            Path.of(System.getProperty("java.io.tmpdir"), "taskora-attachment-tmp"),
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+    return Files.createTempFile(
+        directory,
+        "taskora-thumb-",
+        ".webp",
+        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
   }
 
   private static Path encode(BufferedImage image) throws IOException {
@@ -150,7 +189,7 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
       throw new IOException("no writer");
     }
     ImageWriter writer = writers.next();
-    Path target = Files.createTempFile("taskora-thumb-", ".webp");
+    Path target = createTemporary();
     boolean done = false;
     try (ImageOutputStream out = new FileImageOutputStream(target.toFile())) {
       ImageWriteParam param = writer.getDefaultWriteParam();
@@ -158,7 +197,7 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
       param.setCompressionType("Lossy");
       param.setCompressionQuality(QUALITY);
       writer.setOutput(out);
-      writer.write(null, new IIOImage(image, null, null), param);
+      write(writer, image, param);
       done = true;
       return target;
     } finally {
