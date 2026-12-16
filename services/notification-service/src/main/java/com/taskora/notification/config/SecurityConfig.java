@@ -1,5 +1,6 @@
 package com.taskora.notification.config;
 
+import com.taskora.notification.adapter.in.web.TrailingSlashGateFilter;
 import com.taskora.notification.adapter.in.web.security.LexikAuthenticationEntryPoint;
 import com.taskora.notification.adapter.in.web.security.LexikCompatibleJwtFilter;
 import com.taskora.notification.adapter.in.web.security.LexikTokenExtractor;
@@ -12,6 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -19,8 +21,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * Sécurité de T1, sans état : {@code /api/notifications} et {@code /api/notifications/**} exigent
- * un JWT au format Lexik ; la santé ({@code /actuator/health}, port de gestion) et la page d'erreur
- * sont permises ; tout le reste est refusé et répond 404, comme une route inexistante.
+ * un JWT au format Lexik (y compris les chemins à barre finale, redirigés seulement après ce
+ * contrôle) ; la santé ({@code /actuator/health}, port de gestion) et la page d'erreur sont
+ * permises ; tout le reste est refusé et répond 404, comme une route inexistante.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
@@ -70,6 +73,8 @@ public class SecurityConfig {
                 .accessDeniedHandler((request, response, ex) ->
                     response.sendError(HttpServletResponse.SC_NOT_FOUND)))
         .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+        // Après la règle d'autorisation : le 301 de barre finale exige un jeton valide.
+        .addFilterAfter(new TrailingSlashGateFilter(), AuthorizationFilter.class)
         .build();
   }
 }

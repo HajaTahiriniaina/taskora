@@ -6,7 +6,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -19,8 +23,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * point 2) : chemin hors des 5 gabarits → 404 {@code Ressource introuvable.} (N-DV-10) ; gabarit
  * connu, méthode non servie → 405 avec le corps de Symfony, sans en-tête {@code Allow} ; {@code
  * HEAD} suit {@code GET} ; {@code GET}/{@code HEAD} d'un gabarit servi en {@code GET} suivi de
- * barres finales → 301 du {@code RedirectableUrlMatcher} de Symfony. Ce filtre ne fait que refuser
- * ou rediriger : l'autorisation reste décidée par la chaîne de sécurité, sur le chemin routé.
+ * barres finales → 301 du {@code RedirectableUrlMatcher} de Symfony, émis <b>après</b> le contrôle
+ * du jeton (voir {@link TrailingSlashGateFilter}). L'autorisation reste décidée par la chaîne de
+ * sécurité, sur le chemin routé.
  *
  * <p>C'est aussi le dernier rempart de la zone : une exception qui traverse la chaîne (base
  * injoignable pendant la résolution du compte, clé JWT illisible) devient le 500 du contrat, et le
@@ -62,7 +67,7 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
     String method = request.getMethod();
     Matcher slashed = GET_WITH_TRAILING_SLASH.matcher(path);
     if (isGet(method) && slashed.matches()) {
-      redirect(request, response, path.substring(0, slashed.end(1)));
+      redirectAfterAuthentication(request, response, chain, path.substring(0, slashed.end(1)));
       return;
     }
     String allow = refusedWith(method, path.substring(ROOT.length()));
@@ -114,6 +119,27 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
 
   private static boolean isGet(String method) {
     return "GET".equals(method) || "HEAD".equals(method);
+  }
+
+  /**
+   * Fait passer la requête par la chaîne de sécurité ; un refus (401) est rendu tel quel. Jeton
+   * valide : les en-têtes posés par la chaîne sont retirés, ceux posés avant elle sont conservés,
+   * puis le 301 est écrit.
+   */
+  private static void redirectAfterAuthentication(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain, String path)
+      throws IOException {
+    Map<String, Collection<String>> before = new LinkedHashMap<>();
+    for (String name : response.getHeaderNames()) {
+      before.put(name, List.copyOf(response.getHeaders(name)));
+    }
+    forward(TrailingSlashGateFilter.pending(request, path), response, chain);
+    if (!TrailingSlashGateFilter.authorized(request) || response.isCommitted()) {
+      return;
+    }
+    response.reset();
+    before.forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
+    redirect(request, response, path);
   }
 
   /**
