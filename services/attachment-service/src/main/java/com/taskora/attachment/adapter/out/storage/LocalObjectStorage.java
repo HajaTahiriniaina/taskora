@@ -84,7 +84,8 @@ public final class LocalObjectStorage implements ObjectStoragePort {
               target,
               StandardOpenOption.CREATE,
               StandardOpenOption.TRUNCATE_EXISTING,
-              StandardOpenOption.WRITE)) {
+              StandardOpenOption.WRITE,
+              LinkOption.NOFOLLOW_LINKS)) {
         Files.copy(source, out);
       }
     } catch (IOException e) {
