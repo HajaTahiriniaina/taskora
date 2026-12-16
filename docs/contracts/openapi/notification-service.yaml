@@ -63,7 +63,7 @@ x-tranches:
          `/{id}`, `{id}` sans contrainte) → 404 `Ressource introuvable.` **sans authentification** (N-DV-10) ;
          exception de parité (miroir du 16/12/2026) : `GET`/`HEAD` d'un gabarit servi en `GET` suivi d'une barre
          finale (`/api/notifications/`, `/api/notifications/unread-count/`) → **301** vers le même chemin sans la
-         barre, avant l'authentification, comme le `RedirectableUrlMatcher` de Symfony (en-têtes et corps de Symfony) ;
+         barre, **après** l'authentification (le pare-feu de Symfony précède `RedirectController` : sans jeton valide → 401), comme le `RedirectableUrlMatcher` de Symfony (en-têtes et corps de Symfony) ;
       2. méthode : gabarit connu, méthode non servie → **405 avant l'authentification**, corps et en-têtes de Symfony
          (`{"error":"No route found for \"<MÉTHODE> http://<Host><chemin>\": Method Not Allowed (Allow: <méthodes>)"}`,
          sans en-tête `Allow`), forme exacte figée par le miroir ; `HEAD` suit `GET` ;
