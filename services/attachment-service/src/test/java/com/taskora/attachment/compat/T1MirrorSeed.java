@@ -225,6 +225,25 @@ final class T1MirrorSeed {
    * pour octet. {@code Content-Type} : seuls les espaces autour de {@code ;} sont ignorés (DV-14).
    */
   static void assertSame(String label, Response sf, Response at) {
+    assertSame(
+        label,
+        sf,
+        at,
+        java.util.function.UnaryOperator.identity(),
+        java.util.function.UnaryOperator.identity());
+  }
+
+  /**
+   * Comme {@link #assertSame(String, Response, Response)}, le corps de chaque côté étant d'abord
+   * normalisé (par exemple l'identifiant de la carte jumelle remplacé par un jeton) ; tout le reste
+   * du corps, statut et en-têtes restent comparés à l'identique.
+   */
+  static void assertSame(
+      String label,
+      Response sf,
+      Response at,
+      java.util.function.UnaryOperator<String> sfBody,
+      java.util.function.UnaryOperator<String> atBody) {
     assertThat(at.statusCode()).as("%s : statut", label).isEqualTo(sf.statusCode());
     Map<String, String> a = headers(sf);
     Map<String, String> b = headers(at);
@@ -247,8 +266,8 @@ final class T1MirrorSeed {
       assertSamePresigned(label, expected, actual);
     }
     assertThat(b).as("%s : en-têtes", label).isEqualTo(a);
-    String sb = sf.asString();
-    String ab = at.asString();
+    String sb = sfBody.apply(sf.asString());
+    String ab = atBody.apply(at.asString());
     if (sf.getHeader("Location") != null && sf.statusCode() >= 300 && sf.statusCode() < 400) {
       sb = sb.replace(escape(sf.getHeader("Location")), "{url}");
       ab = ab.replace(escape(at.getHeader("Location")), "{url}");
