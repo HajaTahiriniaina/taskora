@@ -62,7 +62,7 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
     String method = request.getMethod();
     Matcher slashed = GET_WITH_TRAILING_SLASH.matcher(path);
     if (isGet(method) && slashed.matches()) {
-      redirect(request, response, slashed.group(1));
+      redirect(request, response, path.substring(0, slashed.end(1)));
       return;
     }
     String allow = refusedWith(method, path.substring(ROOT.length()));
