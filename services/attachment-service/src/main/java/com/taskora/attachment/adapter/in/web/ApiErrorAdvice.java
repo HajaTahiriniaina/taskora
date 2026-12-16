@@ -1,10 +1,13 @@
 package com.taskora.attachment.adapter.in.web;
 
+import com.taskora.attachment.application.port.in.GetAttachmentPreviewUseCase;
+import com.taskora.attachment.application.port.out.ConversionFailedException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.exception.AttachmentDomainException;
 import com.taskora.attachment.domain.exception.ForbiddenOperationException;
 import com.taskora.attachment.domain.exception.InvalidRequestException;
 import com.taskora.attachment.domain.exception.TokenRejectedException;
+import com.taskora.attachment.domain.exception.UnsupportedPreviewTypeException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.slf4j.Logger;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(
     assignableTypes = {
       AttachmentContentController.class,
+      AttachmentPreviewController.class,
       ListAttachmentsController.class,
       UploadAttachmentController.class,
       RenameDeleteAttachmentController.class
@@ -49,6 +53,7 @@ public class ApiErrorAdvice {
     return switch (e) {
       case InvalidRequestException _ -> 400;
       case ForbiddenOperationException _ -> 403;
+      case UnsupportedPreviewTypeException _ -> 422;
       default -> 404;
     };
   }
@@ -80,6 +85,38 @@ public class ApiErrorAdvice {
   void saturated(UploadSlots.Unavailable e, HttpServletResponse response) throws IOException {
     if (!response.isCommitted()) {
       WebErrors.json(response, 503, WebErrors.INTERNAL);
+    }
+  }
+
+  /**
+   * Aucune place de conversion dans le délai : 503 (DV-26).
+   *
+   * @param e saturation
+   * @param response réponse
+   * @throws IOException écriture impossible
+   */
+  @ExceptionHandler(GetAttachmentPreviewUseCase.SlotUnavailableException.class)
+  void conversionSaturated(
+      GetAttachmentPreviewUseCase.SlotUnavailableException e, HttpServletResponse response)
+      throws IOException {
+    if (!response.isCommitted()) {
+      WebErrors.json(response, 503, WebErrors.INTERNAL);
+    }
+  }
+
+  /**
+   * Conversion en échec : 502 au message du contrat (DV-23). La cause, journalisée sans détail par
+   * l'adaptateur, ne sort pas.
+   *
+   * @param e échec de conversion
+   * @param response réponse
+   * @throws IOException écriture impossible
+   */
+  @ExceptionHandler(ConversionFailedException.class)
+  void conversion(ConversionFailedException e, HttpServletResponse response) throws IOException {
+    if (!response.isCommitted()) {
+      WebErrors.json(
+          response, 502, "La conversion du document a échoué. Téléchargez-le pour l’ouvrir.");
     }
   }
 
