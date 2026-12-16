@@ -149,3 +149,6 @@ Sortie attendue : `./mvnw -B -pl attachment-service -am verify` compile, échoue
 | DV-18 | renommage ou suppression d'une ligne disparue entre le contrôle et l'écriture (0 ligne) : rollback, 404 `Ressource introuvable.`, aucune activité ni suppression d'objet | Symfony écrirait l'activité d'une ligne absente ; course non observable par le miroir séquentiel |
 | E12 (T2) | DV-12 étendue aux identifiants des 4 routes de T2 | cohérence avec T1 et board (D-ATT-7 = a) |
 | Miniature | encodeur `webp-imageio` (natif libwebp, `.so` extrait dans `/tmp`, volume `attachment_tmp`, exécutable) ; tout échec → pas de miniature | ImageIO n'encode pas le WebP ; D-ATT-9 = a tolère les octets |
+| DV-19 | corps de `PATCH` > 8 Mio → 400 `JSON invalide.` | borne saine, Symfony n'a que `post_max_size` (revue m1) |
+| DV-20 | suppression des seules clés conformes à `KeyPattern`, les autres comptées en `WARN` | prudence : une clé hors motif ne doit jamais viser un objet hors du préfixe (revue m8) |
+| DV-21 | WebP et JPEG progressifs > 12 582 912 pixels (ou WebP > 32 Mio) : pas de miniature | décodeurs sans sous-échantillonnage : 654 Mio de tas pour deux WebP de 60 Mpx (revue B2) |

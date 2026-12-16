@@ -140,7 +140,7 @@ x-tranches:
         `T2MirrorCompatibilityTest` (SC-ATTACH-049) : mêmes règles d'en-têtes que T1. Pour un 201/200 de pièce jointe,
         arbre JSON comparé **hors** `id`, segment hexadécimal de 32 caractères de `url` et `thumbUrl`, `createdAt`
         (même décalage, écart ≤ 2 s) et `mime` des fichiers non affichables (DV-7) ; extension, `image`, présence de
-        `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-18.
+        `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-21.
   T3:
     status: listée
     upstream: ATTACHMENT_T3_UPSTREAM
@@ -168,6 +168,9 @@ x-divergences:
   DV-16: { statut: 'décidée (D-ATT-6 = b)', objet: 'PATCH|DELETE /api/attachments/{id} par un membre ni auteur ni gestionnaire', symfony: '400', valeur: '403, même corps `{"error":"Seul l\u2019auteur de la pi\u00e8ce jointe ou un administrateur du tableau peut la modifier."}`' }
   DV-17: { statut: 'proposée (BackAli, A-ATT-20), à consigner par Paul', objet: 'téléversement au-delà de `ATTACHMENT_UPLOAD_CONCURRENCY` (4) simultanés', symfony: 'aucune limite propre (nombre de workers de FrankenPHP)', valeur: 'attente d''une place ≤ 120 s, puis 503 `{"error":"Erreur interne du serveur."}` ; aucun objet, aucune ligne' }
   DV-18: { statut: 'proposée (BackAli, A-ATT-19), à consigner par Paul', objet: 'renommage ou suppression d''une ligne disparue entre le contrôle d''accès et l''écriture', symfony: 'activité écrite, `UPDATE`/`DELETE` sans effet, objets supprimés', valeur: 'rollback, 404 `Ressource introuvable.`, ni activité ni suppression d''objet ; non observable en séquentiel' }
+  DV-19: { statut: 'proposée (BackAli, revue T2 m1), à consigner par Paul', objet: 'PATCH /api/attachments/{id} : corps de plus de 8 Mio', symfony: 'accepté jusqu''à `post_max_size`', valeur: '400 `JSON invalide.`, avant toute écriture' }
+  DV-20: { statut: 'proposée (BackAli, revue T2 m8), à consigner par Paul', objet: 'DELETE : clés à supprimer du stockage', symfony: 'toute valeur non « fausse » (`NULL`, `''''`, `''0''` exclus)', valeur: 'seules les clés conformes à `KeyPattern` sont supprimées ; les autres sont laissées et leur nombre journalisé en `WARN`' }
+  DV-21: { statut: 'proposée (BackAli, A-ATT-21, revue T2 B2), à consigner par Paul', objet: 'miniature d''un WebP ou d''un JPEG progressif de plus de 12 582 912 pixels (4096 × 3072) ou d''un WebP de plus de 32 Mio', symfony: 'miniature jusqu''à 60 Mpx (GD décode tout)', valeur: 'pas de miniature (`thumbUrl` nul), ajout réussi ; ces décodeurs ignorent le sous-échantillonnage et dépasseraient le budget de tas d''A-ATT-7' }
   DV-13: { statut: 'décidée (BackAli, A-ATT-14, conséquence du flux)', objet: '/content : panne du stockage **après** l''envoi des en-têtes', symfony: 'jamais observable : le SDK PHP télécharge tout l''objet avant de répondre (500 avant les en-têtes)', valeur: 'connexion interrompue (corps incomplet), aucun 500 tardif ; une panne **avant** le premier octet reste 404 ou 500 comme ci-dessus' }
 tags:
   - name: attachments
