@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.taskora.attachment.adapter.out.detection.TikaContentTypeDetector;
 import com.taskora.attachment.adapter.out.text.IcuAsciiSlugger;
+import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.StorageKey;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -100,6 +101,42 @@ class LocalObjectStoragePermissionsTest {
     assertThat(m.get("reference")).as(out).isEqualTo("rw-------");
     assertThat(m.get("put")).as("put : " + out).isEqualTo(m.get("reference"));
     assertThat(m.get("overwrite")).as("écrasement : " + out).isEqualTo(m.get("reference"));
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-051 — put sur une clé qui est un lien symbolique n'écrit jamais à travers le lien : le fichier hors"
+          + " racine reste intact ; put échoue (StorageUnavailableException) ou remplace le lien par un fichier ordinaire")
+  void putNeverWritesThroughSymlink() throws IOException {
+    Path outside = Files.createTempDirectory("outside");
+    Path victim = outside.resolve("victime.txt");
+    Path source = Files.createTempFile("src", ".bin");
+    try {
+      Files.writeString(victim, "ORIGINAL", StandardCharsets.UTF_8);
+      Files.writeString(source, "NOUVEAU", StandardCharsets.UTF_8);
+      Files.createDirectories(root.resolve(DIR));
+      Path target = root.resolve(DIR).resolve("objet.bin");
+      Files.createSymbolicLink(target, victim);
+      LocalObjectStorage storage =
+          new LocalObjectStorage(root, new TikaContentTypeDetector(), new IcuAsciiSlugger());
+      boolean failed = false;
+      try {
+        storage.put(StorageKey.of(DIR + "/objet.bin"), source, "application/octet-stream");
+      } catch (StorageUnavailableException e) {
+        failed = true;
+      }
+      assertThat(Files.readString(victim, StandardCharsets.UTF_8))
+          .as("fichier hors racine")
+          .isEqualTo("ORIGINAL");
+      if (!failed) {
+        assertThat(Files.isSymbolicLink(target)).as("la clé n'est plus un lien").isFalse();
+        assertThat(Files.readString(target, StandardCharsets.UTF_8)).isEqualTo("NOUVEAU");
+      }
+    } finally {
+      Files.deleteIfExists(source);
+      Files.deleteIfExists(victim);
+      Files.deleteIfExists(outside);
+    }
   }
 
   /** Processus fils (umask 077). */
