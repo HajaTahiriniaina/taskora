@@ -28,6 +28,9 @@ FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d
 RUN apt-get update \
  && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales \
  && rm -rf /var/lib/apt/lists/*
+# pebble (binaire Go de l'image de base Ubuntu, inutilisé par nos services) : CVE HIGH de la stdlib Go
+# (CVE-2026-97044 et voisines), non corrigées au digest du 16/12/2026 (encore en go1.27.3).
+RUN rm -f /usr/bin/pebble
 RUN groupadd --system --gid 10001 identity \
  && useradd --system --uid 10001 --gid identity --no-create-home --shell /usr/sbin/nologin identity
 WORKDIR /app
