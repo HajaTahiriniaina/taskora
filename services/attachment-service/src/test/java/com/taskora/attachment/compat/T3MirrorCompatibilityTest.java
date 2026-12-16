@@ -8,10 +8,10 @@ import io.restassured.response.Response;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -192,7 +192,7 @@ class T3MirrorCompatibilityTest {
     command.add(action);
     command.add("converter");
     Process p = new ProcessBuilder(command).inheritIO().start();
-    assertThat(p.waitFor(3, TimeUnit.MINUTES)).as("%s converter terminé", action).isTrue();
+    assertThat(p.waitFor(Duration.ofMinutes(3))).as("%s converter terminé", action).isTrue();
     assertThat(p.exitValue()).as("%s converter", action).isZero();
   }
 

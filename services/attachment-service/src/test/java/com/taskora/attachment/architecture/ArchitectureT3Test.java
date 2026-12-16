@@ -75,7 +75,7 @@ class ArchitectureT3Test {
     assertThat(port.isInterface()).isTrue();
     assertThat(
             classes.stream()
-                .filter(c -> c.getPackageName().equals(GOTENBERG))
+                .filter(c -> GOTENBERG.equals(c.getPackageName()))
                 .anyMatch(c -> !c.isInterface() && c.isAssignableTo(port.getName())))
         .isTrue();
   }
@@ -86,7 +86,7 @@ class ArchitectureT3Test {
   void httpClientIsConfined() {
     assertThat(
             classes.stream()
-                .filter(c -> c.getPackageName().equals(GOTENBERG))
+                .filter(c -> GOTENBERG.equals(c.getPackageName()))
                 .anyMatch(c ->
                     c.getDirectDependenciesFromSelf().stream()
                         .anyMatch(
