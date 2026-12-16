@@ -51,6 +51,8 @@ final class TemporaryFiles {
                 + TemporaryFileLayout.UPLOAD_PREFIX
                 + ","
                 + TemporaryFileLayout.THUMBNAIL_PREFIX
+                + ","
+                + TemporaryFileLayout.PREVIEW_PREFIX
                 + "}*")) {
       for (Path file : files) {
         try {

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Taskora attachment-service
-  version: 0.2.0
+  version: 0.3.0
   summary: Pièces jointes des cartes, fichiers du texte riche, diffusion `/uploads`, aperçus PDF
   description: |
     Contrat **public** d'attachment-service (phase 4). Publié **avant** le code (BackAli, 08/12/2026, étape 0 de T0).
@@ -21,8 +21,10 @@ info:
       `ApiController`, `Presenter`, `ActivityLogger`) ; ce qui dépend du moteur PHP (multipart, `php_ap_basename`,
       limites `upload_max_filesize`/`post_max_size`, 405 du routeur) est marqué « à confirmer par le miroir CI » et figé
       par `T2MirrorCompatibilityTest` (SC-ATTACH-049). Ordre de travail : docs/specs/phase-4-attachment-workorder-t2.md.
-    - **T3** (aperçus) : comportements décrits d'après le code de Symfony au 08/12/2026 ; ils seront **détaillés et
-      figés par le miroir** avant les tests de la tranche.
+    - **T3 (aperçus) : publiée le 16/12/2026** (BackAli, étape 0 de T3) pour `getAttachmentPreview`. Comportements
+      **lus** dans le code de Symfony de `main` (`AttachmentController::preview`, `DocumentPreview`, stockages,
+      `ApiExceptionListener`) ; ce qui dépend du moteur PHP ou de Gotenberg est figé par `T3MirrorCompatibilityTest`
+      (SC-ATTACH-058). Ordre de travail : docs/specs/phase-4-attachment-workorder-t3.md.
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony (`AttachmentController`, `UploadController`,
     `Uploads`, `DocumentPreview`, `S3FileStorage`, `LocalFileStorage`), **sauf** les divergences décidées
@@ -142,10 +144,24 @@ x-tranches:
         (même décalage, écart ≤ 2 s) et `mime` des fichiers non affichables (DV-7) ; extension, `image`, présence de
         `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-22.
   T3:
-    status: listée
+    status: publiée (16/12/2026) ; aucune route basculée (ATTACHMENT_T3_UPSTREAM=api:80)
     upstream: ATTACHMENT_T3_UPSTREAM
     operations: [getAttachmentPreview]
-    scenarios: [SC-ATTACH-008]
+    scenarios: [SC-ATTACH-008, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-032, SC-ATTACH-053, SC-ATTACH-054, SC-ATTACH-055, SC-ATTACH-056, SC-ATTACH-057, SC-ATTACH-058, SC-ATTACH-059]
+    gotenberg:
+      description: |
+        Service `converter` de compose (image épinglée par empreinte, `--api-timeout=240s`), réseau `converter`
+        (`internal: true`) déjà rejoint par `attachment`. Adresse : `GOTENBERG_URL` (défaut `http://converter:3000`,
+        contrôlée au démarrage par `ConfigurationGuard`). Délais : connexion 5 s, réponse complète 240 s (AF21).
+        Aucun appel à Gotenberg au démarrage ni dans la santé (`/actuator/health` ne dépend pas de Gotenberg, comme
+        Symfony).
+    mirror:
+      description: |
+        `T3MirrorCompatibilityTest` (SC-ATTACH-058) : mêmes règles d'en-têtes que T1. Pour un 200 : `url` comparée
+        **hors** segment `AAAA/MM/<32 hex>` (forme `^\/uploads\/\d{4}\/\d{2}\/[a-f0-9]{32}\/apercu\.pdf$` exigée des
+        deux côtés) ; PDF des deux côtés commençant par `%PDF-` et de même nombre de pages ; objets écrits avec les
+        mêmes options. Divergences exclues nommément : DV-12, DV-23 (502 : statut égal, corps différent), DV-24,
+        DV-25, DV-26, DV-27 ; aucune autre.
   T4:
     status: endpoints internes, voir attachment-service.internal.yaml
     upstream: ATTACHMENT_T4_UPSTREAM
@@ -156,7 +172,12 @@ x-divergences:
   DV-7: { statut: décidée (D-ATT-9 = a), objet: type MIME des fichiers non affichables, valeur: type de Tika ; extension et `image` identiques }
   E3: { statut: 'décidée (D-ATT-6 = b), voir DV-16', objet: renommer ou supprimer la pièce jointe d'un autre, valeur: 403, message inchangé }
   D-ATT-7: { statut: 'décidée le 09/12/2026 (a)', objet: 'T1 : objet absent sur /content (DV-11), identifiant de chemin hors E12 (DV-12) ; T2 : corps non objet, `name` non chaîne, troncature du renommage', valeur: 'T1 : 404 `Ressource introuvable.` ; T2 : corrections, détaillées avant les tests de T2' }
-  D-ATT-8: { statut: ouverte, objet: message du 502 de l'aperçu, valeur par défaut: 'parité (`Erreur interne du serveur.`)' }
+  D-ATT-8: { statut: 'décidée le 09/12/2026 (b), voir DV-23', objet: message du 502 de l'aperçu, valeur: 'message explicite de la spec' }
+  DV-23: { statut: 'décidée (D-ATT-8 = b)', objet: 'GET /api/attachments/{id}/preview : conversion en échec', symfony: '502 `{"error":"Erreur interne du serveur."}` (message remplacé en production, AF10)', valeur: '502 `{"error":"La conversion du document a échoué. Téléchargez-le pour l’ouvrir."}`' }
+  DV-24: { statut: 'proposée (BackAli, A-ATT-25, extension de DV-11 et D-ATT-7 = a), à consigner par Paul', objet: '/preview : original absent du stockage ou `storage_key` hors `KeyPattern`', symfony: 'S3 : 500 `Erreur interne du serveur.` ; local : 404 `{"error":"Erreur"}` ; clé hors motif : lue telle quelle', valeur: '404 `Ressource introuvable.`, aucun appel à Gotenberg ; clé hors motif jamais lue ; S3 403, 5xx, délai : 500 inchangé' }
+  DV-25: { statut: 'proposée (BackAli, A-ATT-23 ; tranche l''HYPOTHÈSE de SC-ATTACH-008), à consigner par Paul', objet: '/preview : deux conversions simultanées de la même pièce jointe, ou pièce jointe supprimée pendant la conversion', symfony: 'aucun verrou : deux conversions, chaque appelant reçoit sa clé, le dernier `flush` gagne, l''autre PDF reste orphelin ; ligne supprimée : 200 avec un PDF orphelin', valeur: 'mise à jour conditionnelle : la première clé écrite est retenue, les deux appelants reçoivent la même URL, le PDF perdant est supprimé après la transaction ; ligne supprimée → 404 `Ressource introuvable.` et PDF supprimé' }
+  DV-26: { statut: 'proposée (BackAli, A-ATT-24), à consigner par Paul', objet: '/preview : plus de 2 conversions simultanées par instance', symfony: 'aucune limite propre (workers de FrankenPHP ; Gotenberg met en file)', valeur: 'attente d''une place ≤ 120 s (prise après l''accès, le 422 et avant la lecture de l''original), puis 503 `{"error":"Erreur interne du serveur."}`' }
+  DV-27: { statut: 'proposée (BackAli, A-ATT-24), à consigner par Paul', objet: '/preview : PDF rendu par Gotenberg de plus de 104 857 600 octets', symfony: 'écrit sans limite (`sink`)', valeur: 'lecture interrompue, 502 (DV-23), aucun objet écrit ; borne l''espace de `/tmp` à 2 × (100 Mio + 100 Mio)' }
   D-ATT-11: { statut: 'décidée le 09/12/2026 (a)', objet: '`/uploads` public (E5), `/api/uploads` sans tableau (E6)', valeur: conservés en phase 4 }
   AF31: { statut: 'décidée le 09/12/2026 (D-ATT-7 = a) : parité en T1', objet: 'nom contenant `/` ou `\` → 500 HTML sur /uploads (302 présigné et pilote local) ; le 301 public ne construit pas de Content-Disposition et répond 301', valeur: 'parité ; le renommage est corrigé en T2' }
   DV-9: { statut: 'décidée (BackAli, A-ATT-13, sécurité)', objet: 'pilote local : lien symbolique dans le volume', symfony: 'suivi, même hors de la racine (constaté : `/etc/passwd` servi, 200)', valeur: '404 HTML (page `error-404.html`) dès que le chemin réel sort de la racine ; jamais suivi' }
@@ -404,23 +425,97 @@ paths:
       tags: [attachments]
       summary: Aperçu PDF d'un document bureautique (converti au premier appel)
       description: |
-        Membre. `preview_key` connue → renvoyée (même si l'extension n'est plus prise en charge) ; sinon extension du nom
-        (puis de la clé) parmi les 27 de `DocumentPreview::OFFICE`, conversion par Gotenberg (240 s, connexion 5 s),
-        PDF écrit puis `preview_key` mise à jour. Aucun appel à Gotenberg ni au stockage dans une transaction (A-ATT-1).
+        **T3 publiée le 16/12/2026** (BackAli ; comportements lus dans `AttachmentController::preview`,
+        `DocumentPreview`, `Attachment::getExtension`, `S3FileStorage::download`, `LocalFileStorage::download`,
+        `ApiExceptionListener` de `main` ; ce qui dépend du moteur PHP est figé par `T3MirrorCompatibilityTest`,
+        SC-ATTACH-058). Ordre exact (A-ATT-23) :
+        1. **Méthode** : `GET` et `HEAD` servies (`HEAD` = `GET` sans corps, conversion comprise, comme Symfony qui
+           sert `HEAD` sur toute route `GET`) ; toute autre méthode → **405 avant l'authentification**, corps
+           `{"error":"No route found for "<MÉTHODE> http:\/\/<hôte><chemin>": Method Not Allowed (Allow: GET)"}`,
+           sans `Allow` (modèle de `/content`, AF-T1-10 ; à confirmer par le miroir CI).
+        2. **Jeton** : 401 Lexik, avant l'identifiant.
+        3. **Identifiant** (DV-12 étendue à T3) : `[1-9][0-9]{0,9}` et ≤ 2147483647, sinon 404 `Ressource introuvable.`,
+           aucune requête SQL.
+        4. **Accès** (A-ATT-6, U8-a) : inexistant ou non-membre → 404 `Ressource introuvable.` (identiques : statut,
+           corps, en-têtes, nombre de requêtes) ; corbeille → 404 `Cet élément est dans la corbeille.` ; carte archivée →
+           accès normal. Aucun appel au stockage ni à Gotenberg sur un refus.
+        5. **Aperçu connu** : `preview_key` « vraie » au sens de PHP (ni `NULL`, ni `''`, ni `'0'`) → 200 avec cette clé,
+           **sans** contrôle d'extension, de motif ni d'existence de l'objet, sans appel au stockage ni à Gotenberg.
+        6. **Type** : extension = `Attachment::getExtension()` (`AttachmentNaming.extension` : extension du nom, sinon
+           de `storage_key`, en minuscules ASCII) ∉ les 27 de `DocumentPreview::OFFICE` (`OfficePreview`) → **422**.
+        7. **Place de conversion** (DV-26) : au plus 2 conversions simultanées par instance ; attente ≤ 120 s, sinon
+           503 `Erreur interne du serveur.`.
+        8. **Original** : lu du stockage vers un fichier temporaire de `/tmp` (jamais en mémoire). `storage_key` hors
+           `KeyPattern`, objet absent (S3 `NoSuchKey`/404, fichier local absent) → **404 `Ressource introuvable.`**
+           (DV-24) ; toute autre erreur du stockage → 500. Aucun appel à Gotenberg dans ces cas.
+        9. **Conversion** : `POST <GOTENBERG_URL>/forms/libreoffice/convert`, HTTP/1.1, `multipart/form-data` avec une
+           seule partie `files`, `filename="document.<ext>"` (LibreOffice choisit le filtre d'après l'extension),
+           octets de l'original ; connexion ≤ 5 s, réponse complète ≤ 240 s ; réponse 2xx écrite dans un fichier
+           temporaire, au plus 104 857 600 octets (DV-27). Connexion refusée ou trop lente, délai, statut non 2xx,
+           coupure, PDF trop grand → **502** (D-ATT-8 = b, DV-23), aucun objet écrit, `preview_key` inchangée.
+           Le corps rendu par Gotenberg n'est pas contrôlé (parité : il est stocké tel quel).
+        10. **Écriture** : clé `AAAA/MM/<32 hex>/apercu.pdf` (`AAAA/MM` = date **de la conversion**, heure de Paris ;
+            16 octets aléatoires), `put` avec `Content-Type: application/pdf` et les options d'écriture d'AF13 ; échec →
+            500, aucune mise à jour.
+        11. **Mise à jour conditionnelle** (DV-25) : une transaction `UPDATE attachment SET preview_key = ? WHERE id = ?
+            AND (preview_key IS NULL OR preview_key IN ('', '0'))`. 1 ligne → 200 avec la nouvelle clé. 0 ligne : la
+            ligne est relue ; une autre conversion a gagné → 200 avec **sa** clé ; ligne supprimée entre-temps → 404
+            `Ressource introuvable.` ; dans les deux cas le PDF qui vient d'être écrit est supprimé **après** la
+            transaction (échec : `WARN`, nombre seulement). Échec de la transaction → 500, PDF orphelin (`WARN`).
+        Aucun appel à Gotenberg ni au stockage dans une transaction ; aucune connexion JDBC tenue pendant ces appels
+        (A-ATT-1, R-ATT7). Fichiers temporaires supprimés sur tous les chemins. Journaux : ni nom, ni clé, ni URL de
+        Gotenberg, ni corps de réponse de Gotenberg en `INFO` ; `WARN` avec la classe d'erreur, le statut HTTP éventuel
+        et une durée.
+        Réponses JSON : octets de `json_encode($data, 15)` (règle « Corps JSON »), `Cache-Control: no-cache, private`,
+        `Content-Type: application/json`.
       x-tranche: T3
-      x-compat: [AF10, AF21]
-      x-divergence: [D-ATT-8]
-      x-scenarios: [SC-ATTACH-008]
+      x-compat: [AF10, AF21, C-AF21, AF-T1-10]
+      x-divergence: [DV-12, DV-23, DV-24, DV-25, DV-26, DV-27]
+      x-scenarios: [SC-ATTACH-008, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-053, SC-ATTACH-054, SC-ATTACH-055, SC-ATTACH-056, SC-ATTACH-057, SC-ATTACH-058, SC-ATTACH-059]
+      x-head: 'servi : mêmes contrôles, même conversion, mêmes statuts et en-têtes que `GET`, sans corps'
       responses:
         '200':
-          description: URL du PDF
+          description: |
+            URL du PDF. Octets exacts : `{"url":"\/uploads\/2026\/12\/<32 hex>\/apercu.pdf"}` (règle « Corps JSON » :
+            `/` → `\/`). Une `preview_key` connue est renvoyée telle quelle, encodée de la même façon.
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PreviewResult' }
+              examples:
+                converted: { value: { url: /uploads/2026/12/0123456789abcdef0123456789abcdef/apercu.pdf } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            Identifiant hors E12, inexistant, non-membre, original absent ou clé hors motif (DV-24), ligne supprimée
+            pendant la conversion (DV-25) : `{"error":"Ressource introuvable."}` ; corbeille :
+            `{"error":"Cet élément est dans la corbeille."}`.
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                notFound: { value: { error: Ressource introuvable. } }
+                trashed: { value: { error: Cet élément est dans la corbeille. } }
+        '405':
+          description: 'Méthode autre que GET/HEAD, avant l''authentification, sans `Allow` (point 1)'
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                post: { value: { error: 'No route found for "POST http://taskora.exemple.test/api/attachments/4/preview": Method Not Allowed (Allow: GET)' } }
         '422':
-          description: Type non pris en charge
+          description: 'Type non pris en charge. Octets : `{"error":"Aucun aperçu PDF pour ce type de fichier."}`'
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -428,12 +523,24 @@ paths:
                 unsupported: { value: { error: Aucun aperçu PDF pour ce type de fichier. } }
         '500': { $ref: '#/components/responses/InternalError' }
         '502':
-          description: Conversion en échec. Parité par défaut (AF10) ; message de la spec seulement si D-ATT-8 = b
+          description: |
+            Conversion en échec (D-ATT-8 = b, DV-23 ; Symfony en production : `Erreur interne du serveur.`, AF10).
+            Octets : `{"error":"La conversion du document a échoué. Téléchargez-le pour l’ouvrir."}`.
+          headers:
+            Cache-Control: { schema: { type: string, const: 'no-cache, private' } }
+            Content-Type: { schema: { type: string, const: application/json } }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               examples:
-                parity: { value: { error: Erreur interne du serveur. } }
+                conversionFailed: { value: { error: La conversion du document a échoué. Téléchargez-le pour l’ouvrir. } }
+        '503':
+          description: 'Aucune place de conversion libérée en 120 s (DV-26). Octets : `{"error":"Erreur interne du serveur."}`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                busy: { value: { error: Erreur interne du serveur. } }
   /api/uploads:
     post:
       operationId: uploadRichTextFile
@@ -566,7 +673,7 @@ components:
       description: |
         Identifiant de pièce jointe. T1 (`/content`, D-ATT-7 = a, E12 comme `PathIdConverter` de board) : segment
         `[1-9][0-9]{0,9}` et ≤ 2147483647, sinon 404 `Ressource introuvable.` après l'authentification (DV-12).
-        T2 et T3 : même règle, confirmée avant leurs tests.
+        T2 et T3 : même règle (DV-12 étendue, x-tranches.T2.rules point 3 et getAttachmentPreview point 3).
       schema: { type: integer, format: int32, minimum: 1, maximum: 2147483647 }
     StorageKey:
       name: key
