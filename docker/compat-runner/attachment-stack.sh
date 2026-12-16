@@ -4,6 +4,7 @@
 #   attachment-stack.sh snapshot               relève identity, board, web et les amonts de web
 #   attachment-stack.sh unchanged <passe>      identity, board et web ni recréés ni redémarrés
 #   attachment-stack.sh set-t1 <amont>         commute ATTACHMENT_T1_UPSTREAM par rechargement de nginx
+#   attachment-stack.sh set-t1-t2 <T1> <T2>    commute T1 et T2 ensemble (une seule commande, un rechargement)
 #   attachment-stack.sh wait-healthy <svc…>    attend « healthy » (300 s)
 #   attachment-stack.sh wait-web               attend que web joigne son amont (résolveur nginx, 60 s)
 #   attachment-stack.sh capture <phase>        journaux compose (avant qu'un conteneur soit recréé)
@@ -54,6 +55,18 @@ case "${1:-}" in
     echo "ATTACHMENT_T1_UPSTREAM=$value ; autres amonts inchangés."
     unchanged "set $value"
     ;;
+  set-t1-t2)
+    t1="$2"
+    t2="$3"
+    $COMPOSE exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$t1" "ATTACHMENT_T2_UPSTREAM=$t2" > /dev/null \
+      || fail "taskora-upstream set T1=$t1 T2=$t2 refusé"
+    expected="$(sed -e "s/^ATTACHMENT_T1_UPSTREAM=.*/ATTACHMENT_T1_UPSTREAM=$t1/" \
+      -e "s/^ATTACHMENT_T2_UPSTREAM=.*/ATTACHMENT_T2_UPSTREAM=$t2/" "$RUNNER_TEMP/upstreams.ref")"
+    shown="$(upstreams)"
+    [ "$shown" = "$expected" ] || fail "amonts inattendus après set T1=$t1 T2=$t2 : $(tr '\n' ' ' <<< "$shown")"
+    echo "ATTACHMENT_T1_UPSTREAM=$t1, ATTACHMENT_T2_UPSTREAM=$t2 ; autres amonts inchangés."
+    unchanged "set T1=$t1 T2=$t2"
+    ;;
   wait-healthy)
     shift
     deadline=$((SECONDS + 300))
@@ -87,6 +100,6 @@ case "${1:-}" in
     echo "Journaux de la phase $phase capturés."
     ;;
   *)
-    fail "usage : attachment-stack.sh snapshot|unchanged|set-t1|wait-healthy|wait-web|capture"
+    fail "usage : attachment-stack.sh snapshot|unchanged|set-t1|set-t1-t2|wait-healthy|wait-web|capture"
     ;;
 esac

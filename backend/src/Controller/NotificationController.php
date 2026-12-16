@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Notification;
 use App\Repository\NotificationRepository;
+use App\Service\BoardAccess;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
@@ -32,7 +33,8 @@ class NotificationController extends ApiController
     {
         $n = $this->find(Notification::class, $id);
         if ($n->getRecipient() !== $this->me()) {
-            throw new NotFoundHttpException();
+            // EN2 (D-NOTIF-7) : même 404 que l'inexistante, pour ne pas révéler l'existence.
+            throw new NotFoundHttpException(BoardAccess::RESOURCE_NOT_FOUND);
         }
         $n->setRead(true);
         $this->em->flush();
@@ -51,7 +53,8 @@ class NotificationController extends ApiController
     {
         $n = $this->find(Notification::class, $id);
         if ($n->getRecipient() !== $this->me()) {
-            throw new NotFoundHttpException();
+            // EN2 (D-NOTIF-7) : même 404 que l'inexistante, pour ne pas révéler l'existence.
+            throw new NotFoundHttpException(BoardAccess::RESOURCE_NOT_FOUND);
         }
         $this->em->remove($n);
         $this->em->flush();
