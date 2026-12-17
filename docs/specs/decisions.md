@@ -272,6 +272,52 @@ Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif
 - **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
 - **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
 
+## 2026-12-16 : modifications de tests autorisées par l'utilisateur (D-TESTS-1612)
+
+L'utilisateur autorise Paul, le 16/12/2026, à modifier les tests existants faux ou périmés (PR #54, #60, #65, #66 et suite), sur sa décision, chaque cas étant consigné ici. Règles maintenues : modifications faites par les Testeurs (jamais par les Codeurs), même intention vérifiée, aucune garde affaiblie.
+
+### PR #65 (attachment-compat T2), commits 19c3fb3 et 996210e — décision de Paul
+| Test | Avant | Après | Motif |
+|---|---|---|---|
+| `T2MirrorCompatibilityTest#sameRename` | `@MethodSource` en `Stream<String[]>` | `Stream<Arguments>`, paramètres `(label, body)` ; 12 cas, valeurs et assertions identiques | test faux par construction : JUnit dépliait le tableau (erreur de conversion) |
+| `T2MirrorCompatibilityTest#sameRefusal` + `T1MirrorSeed#assertSame` | comparaison brute du corps | pour les 4 cas « 044 405 … liste » seulement, normalisation bornée `cards/<id de la jumelle de ce côté>/attachments` → `cards/{card}/attachments` ; statut, en-têtes et reste du corps à l'identique ; 22 cas | les cartes jumelles ont par nature des id différents |
+| `T2MirrorCompatibilityTest#sameListing` | cartes partagées de `PAIR` | deux cartes jumelles dédiées ; mêmes envois et assertions | dépendance à l'ordre (`renameSeparatorsDv15` écrit sur la seule jumelle attachment) |
+
+Ajout (pas une modification) : `LocalObjectStoragePermissionsTest` (3 cas, écrits avant le code).
+
+### D-ATTACH-T2-PERM : mode des fichiers locaux d'attachment-service (BackAli, validé par Paul)
+Le produit s'aligne sur Symfony : `LocalObjectStorage#put` n'impose plus `0644`. Les fichiers sont créés en 0666, filtrés par l'umask ou par l'ACL par défaut du dossier, en `NOFOLLOW_LINKS`. Raison : un chmod réécrit le masque d'ACL et empêche le retour arrière vers Symfony de réécrire ou de supprimer les fichiers. SC-ATTACH-051 reste satisfait sans ACL sous umask 022. Spec mise à jour : `phase-4-attachment-workorder-t2.md`. Réserves non bloquantes du Reviewer : l'écrasement n'est pas atomique et conserve le mode, comme PHP.
+
+### PR #54 (Symfony EN1/EN2), commit d673f18 — décision de Paul
+- Oracle PHP T0 de notification (`services/notification-service/src/test/resources/php-oracle/t0-*.json`) régénéré par `generate.sh` sur une image construite depuis les sources corrigées. Cause : la garde de dérive refusait le `NotificationController.php` modifié volontairement par 5c0f887.
+- Changements : en-tête (`header.image`, sha256 de `NotificationController.php`) des 6 fichiers ; corps de `t0-endpoint`, `t0-subscription`, `t0-payload`, `t0-presenter` et `t0-hash` identiques octet pour octet ; dans `t0-webpush` (O6), seul le matériel aléatoire régénéré à chaque passage (clés synthétiques, sels, `exp`) change. Les attendus déterministes et les 608 valeurs scalaires sont inchangés.
+- L'oracle ne contient aucun attendu EN1/EN2 : ceux-ci sont couverts par le nouveau `backend/tests/Controller/NotificationEn1En2Test.php` (SC-NOTIF-022). Aucun test Java ou PHP existant n'est modifié.
+- Suite CI pour Manuel (non bloquant) : ajouter `-o Acquire::Retries=3` à l'`apt-get update` du Dockerfile de board (deux échecs dus à des miroirs Ubuntu désynchronisés).
+
+## 2026-12-16 : portes de la bascule de board (Paul, sur avis de Manuel)
+- **D-SURV-PC, dérogation refusée** : GO-PC se déroule après Q7 vert (le démon a démarré le 16/12 à 10:25:13Z, donc Q7 est vert le 17/12 à 10:25Z), selon la règle normale. La dérogation n'économiserait que quelques heures, et la cause des redémarrages de la machine n'est pas traitée.
+- **P4-T5, répétition obligatoire** : avant GO-T5-1, la répétition RB0–RB9 de T5 est faite sur une pile jetable (bascule, retour arrière, exactement un exécutant de purge par passe, SC-TRASH-012), avec compte rendu dans `docs/reviews/`. Elle peut avoir lieu pendant la surveillance de T2 à T4.
+- **Scripts de recette (PR #70)** : leur première exécution doit se faire sur une pile jetable, pas en production.
+
+### PR #60 et #66 (notification T1) — décision de Paul
+Chemins sous `services/notification-service/src/test/java/com/taskora/notification/`. Modifications faites par BackTesteur.
+| Test | Avant | Après | Motif |
+|---|---|---|---|
+| `security/NotificationAuthIT#methodsNotServed`, cas 4 (#60) | `Allow: GET` attendu pour `POST /api/notifications/unread-count` | `Allow: GET, DELETE` ; égalité exacte conservée | test faux : la route Symfony `DELETE /api/notifications/{id}` n'a pas de requirement et capte `unread-count` ; Symfony cumule les méthodes et répond `GET, DELETE`, comme le service |
+| `adapter/in/web/NotificationMarkingIT#maximumIdentifier` (#60) | insertion de l'id `Integer.MAX_VALUE` sans nettoyage | mêmes corps et assertions ; `finally` : suppression de la ligne et `AUTO_INCREMENT = 1` | pollution du conteneur partagé : `NotificationDbPrivilegesIT.allowedWrites` (non modifié) échouait selon l'ordre d'exécution (« Out of range ») |
+| `support/SqlInstrumentation` l. 77 et 80 (#60) | `name.equals("…")` | `"…".equals(name)` | OpenRewrite EqualsAvoidsNull ; aucune différence de comportement |
+| `compat/T1MirrorSeed#idOf` (#66) | `Integer.valueOf` sans garde | 0 en cas de `NumberFormatException` | les cas 19 et 20 (2147483648, 99999999999) plantaient avant toute assertion ; leurs contrôles n'utilisent pas l'id |
+| `compat/T1MirrorSeed` `NDV10_ID` (#66) | côté Symfony : `SF_ROUTE_PARAMETER` seul | `SF_ROUTE_PARAMETER` ou `NOT_FOUND` | attendu faux : PHP 64 bits convertit ces id et Symfony répond 404 « Ressource introuvable. ». La règle du miroir (réponse de main ou réponse corrigée) s'applique, comme pour EN4_ROUTE. L'attente sur le service est inchangée |
+
+### PR #71 (notification T2) — décisions de Paul
+- Commit de référence des tests de T2 : `25e9825`. Code : `6372a42`. `git diff 25e9825..6372a42 -- services/notification-service/src/test` est vide.
+- `compat/T2MirrorSeed#subscribeBySymfony` (fichier du WIP 4598a54) : `json(r).get("id").asInt()` devient « `path("id")` entier > 0, sinon échec explicite ». C'est un renforcement (semis borné, §3.2 de l'ordre de travail).
+- **D-NOTIF-T2-3** : `security/NotificationAuthIT#pushAndInternalAreNotServed` (source `notServedInT1`) est périmé par T2. Les 5 cas push, qui attendaient 404 avec un jeton valide, sont retirés **sur #71 seulement**, car le test reste juste sur #60. `/internal/notifications` et `/api/notificationsX` sont conservés. Le 401 de ces routes est couvert par `PushAuthIT`. Modification faite par BackTesteur dans un commit dédié.
+- **D-NOTIF-T2-5** : les passes compat T2 (NT1-T2) sont une condition de bascule de T2, pas de fusion.
+- Mineurs du Reviewer acceptés et différés : `SendTestPushService:55` (vérifier VAPID par le port), `JdbcUnitOfWork:36` (rejeu sans pause sur 1213/1020), `PushController#decode` (corps > 1 Mio → 400, absent du contrat : à spécifier).
+- **P4-T5 levée (17/12/2026)** : la répétition de T5 sur la pile jetable `taskora-rep-t5` est conforme (`docs/reviews/2026-12-17-repetition-t5.md`, PR #70). Recréation d'`api` : 502 sur 1 requête par route Symfony (< 0,2 s) ; une seule passe `executed`, côté board ; le retour arrière est conforme, avec `verify_check t5` à 0. Limites : pile quasi vide (le 502 peut être plus long en production), sans notification, sans surveillance de 4 h. GO-T5-1 reste conditionné à T4 conforme à T+4 h.
+- **Scripts de recette (PR #70)** : validés sur la pile jetable, avec une correction de l'idempotence. Compte de recette de production : `hr@ubix-software.com` (trousseau `taskora-recette`, connexion vérifiée le 16/12, champ `token` confirmé).
+
 ## 2026-12-17 : notification, Sonar sur le 301 de la barre finale et S5852 (D-TESTS-1612)
 
 | Réf. | Question | Décision | Justification |

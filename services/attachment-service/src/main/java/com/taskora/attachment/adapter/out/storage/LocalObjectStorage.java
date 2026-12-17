@@ -13,6 +13,7 @@ import com.taskora.attachment.domain.model.Slugger;
 import com.taskora.attachment.domain.model.StorageKey;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -20,17 +21,17 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileAttribute;
-import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Stockage local (A-ATT-2 point 4) : {@code <racine>/<clé>}, dossiers créés ({@code rwxrwxr-x}
- * demandé), type par le détecteur, diffusion {@code private, max-age=2592000}.
+ * demandé), fichiers créés au mode ordinaire (0666 filtré par l'umask ou l'ACL du dossier), type
+ * par le détecteur, diffusion {@code private, max-age=2592000}.
  */
 public final class LocalObjectStorage implements ObjectStoragePort {
   /** {@code LocalFileStorage::respond} : 30 jours, privé. */
@@ -39,9 +40,6 @@ public final class LocalObjectStorage implements ObjectStoragePort {
   /** {@code mkdir 0775} (le masque du processus s'applique, comme en PHP). */
   private static final FileAttribute<?> DIRECTORY_MODE =
       PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxrwxr-x"));
-
-  private static final Set<PosixFilePermission> FILE_MODE =
-      PosixFilePermissions.fromString("rw-r--r--");
 
   private final Path root;
   private final ContentTypeDetectorPort detector;
@@ -77,11 +75,18 @@ public final class LocalObjectStorage implements ObjectStoragePort {
       if (parent != null) {
         createDirectories(parent);
       }
-      Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
-      // Files.copy reprend le mode de la source, un fichier temporaire souvent privé (0600) :
-      // api, qui tourne sous un autre uid, doit pouvoir lire l'objet (SC-ATTACH-051).
-      if (target.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-        Files.setPosixFilePermissions(target, FILE_MODE);
+      // Création ordinaire comme file_put_contents : 0666 filtré par l'umask du processus ou par
+      // l'ACL par défaut du dossier. Pas de Files.copy (il reprend le mode de la source, souvent
+      // 0600) ni de chmod : SC-ATTACH-051 reste satisfait sous umask 022 sans ACL (0644), et le
+      // retour arrière vers Symfony peut réécrire et supprimer selon l'ACL du dossier.
+      try (OutputStream out =
+          Files.newOutputStream(
+              target,
+              StandardOpenOption.CREATE,
+              StandardOpenOption.TRUNCATE_EXISTING,
+              StandardOpenOption.WRITE,
+              LinkOption.NOFOLLOW_LINKS)) {
+        Files.copy(source, out);
       }
     } catch (IOException e) {
       throw unavailable("put", e);

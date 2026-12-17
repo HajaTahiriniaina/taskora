@@ -46,6 +46,12 @@ for fixed in 'X-Amz-Credential=' 'response-content-disposition' 'Bearer ' 'eyJ' 
   png.png pdf-minimal.pdf image.svg donnees.csv renomme.pdf "${tab}at " '\tat '; do
   if grep -qF -- "$fixed" "${att[@]}"; then found "« ${fixed//$tab/TAB} »(attachment)"; fi
 done
+# Noms de fichiers des passes de T2 (docs/ci/requests/attachment-t2.md §2.4). Contrôlés à tout niveau,
+# donc a fortiori dans les lignes INFO.
+for fixed in 'Rapport final' 'Retour été' 'Aller été' 'retour.pdf' 'renomme-par-' 'options.pdf' 'texte.pdf' \
+  'vignette.png' 'droits.png' 'a-supprimer.png' 'rapport.pdf' 'paysage.jpg' 'gros.bin' 'lettre.docx' 'Échéancier'; do
+  if grep -qF -- "$fixed" "${att[@]}"; then found "« $fixed »(attachment)"; fi
+done
 if grep -qE '[0-9]{4}/[0-9]{2}/[a-f0-9]{32}' "${att[@]}"; then found "clé-de-stockage(attachment)"; fi
 if grep -qE '^[[:space:]]+at [a-z]' "${att[@]}"; then found "trace-de-pile(attachment)"; fi
 
