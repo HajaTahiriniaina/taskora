@@ -331,3 +331,6 @@ Délégation de l'utilisateur (« tranche et consigne », 16 et 17/12/2026).
 - **DP-GW-1 à DP-GW-7 retenues telles que proposées.**
 - **Q-GW-1** : seuils E9 = 10 échecs par 15 min, par IP et par e-mail (valeur proposée), avec un interrupteur séparé pour couper la limite sans redéploiement.
 - **Q-GW-2** : principe accepté pour F3 (retrait de `backend/` après une étiquette d'archive, image `api` conservée 30 jours). Ce point est lointain : il sera rappelé à l'utilisateur avant F3, car le retrait du code touche tout le dépôt.
+
+### PR #70 (scripts de recette), commit 6be9d9b — D-TESTS-1612, décision de Paul
+- `services/board-service/src/test/java/com/taskora/board/config/NginxClaimListenerStaticTest#noSecretAnywhere` est périmé depuis #58 (format `public_timed`, M12). L'interdiction globale de `$http_` dans un `log_format` devient une liste blanche stricte : seules `$http_referer` et `$http_user_agent` sont admises, et toute autre variable `$http_*` fait échouer le test en la nommant. Les autres assertions sont inchangées. Ajout du cas négatif `httpVariablesWhitelist` (`$http_authorization` et `$HTTP_COOKIE` refusées). Modification faite par BackTesteur. L'intention, aucun en-tête sensible dans les journaux, est conservée.
