@@ -1289,7 +1289,7 @@ Revue : [2026-12-14-notification-t0.md](../reviews/2026-12-14-notification-t0.md
 
 ## 13. Décisions d'architecture d'import-service (phase 6)
 
-Références : [phase-6-import-cadrage.md](../specs/phase-6-import-cadrage.md) (IF1–IF24, EI1–EI10, §4, §6), [phase-6-import-workorder-t0.md](../specs/phase-6-import-workorder-t0.md), décisions D-IMP-1 à D-IMP-9 retenues telles que proposées au §13 du cadrage (PR #73). Contrats : `import-service.yaml`, `import-service.internal.yaml`, ajouts publiés dans `board-service.internal.yaml` et `attachment-service.internal.yaml`. BackAli, 17/12/2026, étape 0 de T0.
+Références : [phase-6-import-cadrage.md](../specs/phase-6-import-cadrage.md) (IF1–IF24, EI1–EI10, §4, §6), [phase-6-import-workorder-t0.md](../specs/phase-6-import-workorder-t0.md), décisions D-IMP-1 à D-IMP-9 retenues telles que proposées au §13 du cadrage (PR #73). Contrats : `import-service.yaml`, `import-service.internal.yaml`, ajouts publiés dans `board-service.internal.yaml` et dans `attachment-service.imports.internal.yaml` (fichier distinct, car `ContractCoverageTest#internalOperations` d'attachment fixe la liste de `attachment-service.internal.yaml` ; fusion en T2). BackAli, 17/12/2026, étape 0 de T0.
 
 ### I-ADR-1 — Structure hexagonale, JDBC, ni JPA ni Spring Data REST
 - **Décision** :
