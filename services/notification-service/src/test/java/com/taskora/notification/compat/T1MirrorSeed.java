@@ -129,7 +129,8 @@ final class T1MirrorSeed {
   static final Rule EN4_ROUTE = new Rule("EN4", List.of(SF_ROUTE_PARAMETER, NOT_FOUND), NOT_FOUND);
   static final Rule EN4_PADDED_READ = new Rule("EN4", List.of(OK_READ), NOT_FOUND);
   static final Rule EN4_PADDED_DELETE = new Rule("EN4", List.of(NO_CONTENT), NOT_FOUND);
-  static final Rule NDV10_ID = new Rule("N-DV-10", List.of(SF_ROUTE_PARAMETER), NOT_FOUND);
+  static final Rule NDV10_ID =
+      new Rule("N-DV-10", List.of(SF_ROUTE_PARAMETER, NOT_FOUND), NOT_FOUND);
   static final Rule NDV10_PATH = new Rule("N-DV-10", List.of(SF_NO_ROUTE), NOT_FOUND);
 
   // ---------------------------------------------------------------- corpus symbolique
@@ -848,9 +849,21 @@ final class T1MirrorSeed {
     }
   }
 
+  /**
+   * Identifiant visé par le chemin. Hors plage entier 32 bits (EN4, N-DV-10 : 2147483648,
+   * 99999999999), aucune notification ne peut correspondre : la valeur neutre 0 est renvoyée. Seul
+   * {@code OK_READ} lit cet id, et jamais pour ces cas qui attendent une erreur 404.
+   */
   private static Integer idOf(String path) {
     Matcher m = ID_IN_PATH.matcher(path);
-    return m.find() ? Integer.valueOf(m.group(1)) : 0;
+    if (!m.find()) {
+      return 0;
+    }
+    try {
+      return Integer.valueOf(m.group(1));
+    } catch (NumberFormatException outOfIntRange) {
+      return 0;
+    }
   }
 
   private static String raw(Response r) {
