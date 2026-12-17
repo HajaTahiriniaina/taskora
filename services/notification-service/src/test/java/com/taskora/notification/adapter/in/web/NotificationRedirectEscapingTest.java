@@ -21,26 +21,28 @@ class NotificationRedirectEscapingTest {
   private static final String RAW_URL = "http://a&b\"c<d>e'f/api/notifications?q=\"<>'&r=1";
 
   private static final String EXPECTED_BODY =
-      "<!DOCTYPE html>\n"
-          + "<html>\n"
-          + "    <head>\n"
-          + "        <meta charset=\"UTF-8\" />\n"
-          + "        <meta http-equiv=\"refresh\" content=\"0;url='"
-          + "http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1"
-          + "'\" />\n"
-          + "\n"
-          + "        <title>Redirecting to "
-          + "http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1"
-          + "</title>\n"
-          + "    </head>\n"
-          + "    <body>\n"
-          + "        Redirecting to <a href=\""
-          + "http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1"
-          + "\">"
-          + "http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1"
-          + "</a>.\n"
-          + "    </body>\n"
-          + "</html>";
+      """
+      <!DOCTYPE html>
+      <html>
+          <head>
+              <meta charset="UTF-8" />
+              <meta http-equiv="refresh" content="0;url='\
+      http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1\
+      '" />
+
+              <title>Redirecting to \
+      http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1\
+      </title>
+          </head>
+          <body>
+              Redirecting to <a href="\
+      http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1\
+      ">\
+      http://a&amp;b&quot;c&lt;d&gt;e&#039;f/api/notifications?q=&quot;&lt;&gt;&#039;&amp;r=1\
+      </a>.
+          </body>
+      </html>\
+      """;
 
   private MockHttpServletResponse call(String method) throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest(method, "/api/notifications/");
