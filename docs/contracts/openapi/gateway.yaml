@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Taskora gateway
+  version: 0.1.0-g0
+  description: |
+    Gateway de Taskora (phase 7, tranche G0 ; backend-hexagonal.md §14, G-ADR-1 à 9).
+    La gateway n'a **aucune route métier propre** : toute route de `/api/**` est relayée à l'amont
+    choisi par la table de routage (G-ADR-4), avec statut, en-têtes et corps à l'identique
+    (contrats des services : identity-service.yaml, board-service.yaml, attachment-service.yaml,
+    notification-service.yaml, et Symfony par défaut).
+    Ce contrat décrit seulement les réponses que la gateway **émet elle-même** :
+    - 401 au format Lexik sur les routes protégées (tout `/api/**` hors `/api/auth*` et `/api/health*`) ;
+    - 502, 503, 504 quand l'amont est injoignable, absent ou trop lent.
+    Aucune en-tête CORS n'est émise (DP-GW-6). E9 (429) et U21 (413) ne sont pas actifs en G0.
+    Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
+    supprimés avant l'amont. `/internal/**` et `/api/internal/**` ne sont jamais routés vers un service.
+servers:
+  - url: http://gateway:8080
+    description: Réseau backend seulement, derrière nginx (DP-GW-1). Aucun port publié.
+paths:
+  /api/{relayedPath}:
+    parameters:
+      - name: relayedPath
+        in: path
+        required: true
+        description: Chemin brut relayé sans décodage ni ré-encodage (G-ADR-5).
+        schema: { type: string }
+    get: &relayed
+      summary: Relais vers l'amont (toutes méthodes)
+      description: |
+        Réponse de l'amont relayée à l'identique. Les réponses ci-dessous sont émises par la gateway.
+        Routes publiques (`/api/auth*`, `/api/health*`) : jamais de 401 de la gateway.
+      security:
+        - bearerAuth: []
+      responses:
+        default:
+          description: Réponse de l'amont, relayée à l'identique (statut, en-têtes, corps).
+        '401': { $ref: '#/components/responses/LexikUnauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamError' }
+    head: *relayed
+    post: *relayed
+    put: *relayed
+    patch: *relayed
+    delete: *relayed
+    options: *relayed
+  /actuator/health:
+    get:
+      summary: Santé (interne, non relayée par nginx)
+      security: []
+      responses:
+        '200':
+          description: Gateway prête.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [UP] }
+        '503':
+          description: Gateway non prête.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT RS256 (Lexik)
+  responses:
+    LexikUnauthorized:
+      description: |
+        Jeton absent, mal formé, de mauvaise signature, `alg` ≠ RS256 ou expiré. Octets identiques à
+        identity-service (SC-IDENT-010), sans appel à l'amont.
+      headers:
+        Content-Type:
+          schema: { type: string, const: application/json }
+        Cache-Control:
+          schema: { type: string, const: 'no-cache, private' }
+        WWW-Authenticate:
+          schema: { type: string, const: Bearer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/LexikError' }
+          examples:
+            notFound: { value: { code: 401, message: JWT Token not found } }
+            invalid: { value: { code: 401, message: Invalid JWT Token } }
+            expired: { value: { code: 401, message: Expired JWT Token } }
+    UpstreamError:
+      description: |
+        Émise par la gateway : 502 (connexion refusée, DNS), 503 (aucun amont résoluble),
+        504 (délai de réponse dépassé). Aucun nom d'hôte ni trace. Une 5xx émise par l'amont
+        lui-même est relayée telle quelle.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Erreur interne du serveur. }
+  schemas:
+    LexikError:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: integer, const: 401 }
+        message:
+          type: string
+          enum: [JWT Token not found, Invalid JWT Token, Expired JWT Token]
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string, const: Erreur interne du serveur. }

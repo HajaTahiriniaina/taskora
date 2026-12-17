@@ -1286,3 +1286,56 @@ Revue : [2026-12-14-notification-t0.md](../reviews/2026-12-14-notification-t0.md
 6. **m5, m6, m7 (BackAli, faits)** : N-ADR-8 point 2 (`xxx`), N-ADR-5 point 3 (règle IPv6), backend.md NT6 (SHA et accords).
 7. **Points signalés par les codeurs et acceptés par la revue** : branches défensives d'`EndpointAllowlist` conservées (protègent si `STRICT_URI` est un jour assoupli) ; filtre IPv6 plus strict (point 6).
 8. **Reste à consigner avant la recette** (revue §9, Manuel, backend.md NT8) : trace de `NotificationRoutingCompatTest` sur pile jetable (SC-NOTIF-008, critique), cas (j) et (k) de `taskora-upstream-migration.sh`, inspection du conteneur (SC-NOTIF-019), job `notification-security` vert. Mesures de N-ADR-7 : reçues (N-ADR-7, NT7).
+
+## 14. Décisions d'architecture de la gateway (phase 7, tranche G0)
+
+BackAli, 17/12/2026. Cadrage : [phase-7-gateway-cadrage.md](../specs/phase-7-gateway-cadrage.md) ; ordre de travail : [phase-7-gateway-workorder-g0.md](../specs/phase-7-gateway-workorder-g0.md). Décisions DP-GW-1 à 7 et Q-GW-1 retenues (decisions.md, PR #73). Numérotée §14 parce que §13 est réservé à import-service (branche `feat/import-t0`). G0 ne route rien et ne touche à aucun fichier d'identity, board, attachment, notification, nginx ou compose.
+
+### G-ADR-1 — Deux modules neufs, déclarés par profil
+1. `services/security-jwt` (jar, `com.taskora.security.jwt`) et `services/gateway` (Spring Boot, `com.taskora.gateway`), déclarés dans `services/pom.xml` par deux profils `security-jwt-module` et `gateway-module` activés par la présence de leur `pom.xml` (même mécanisme qu'A-ATT-8). C'est la **seule** modification du parent : aucune version ajoutée (Spring Cloud 2026.0.0 y est déjà importé ; gateway 5.1.0 vérifiée sur Maven Central le 17/12/2026).
+2. `security-jwt` ne dépend que de `nimbus-jose-jwt` (et de JUnit/AssertJ en test). **Aucune** dépendance `org.springframework..`, `jakarta.servlet..`, `reactor..` (règle ArchUnit). Il sert ainsi au réactif (gateway) et, plus tard, au servlet (un lot par service, hors G0).
+3. `gateway` : `spring-cloud-starter-gateway-server-webflux` (Netty réactif, flux natif), `spring-boot-starter-actuator`, `security-jwt`. Pas de Spring Security, pas de base de données, pas de Spring Data REST (aucune donnée propre, §4 sans objet).
+
+### G-ADR-2 — `security-jwt` : copie fidèle du filtre d'identity
+API publique (noms fixés pour les tests) :
+- `LexikTokenExtractor.extract(String authorizationHeader) → Optional<String>` : même règle que `identity…security.LexikTokenExtractor` (préfixe `Bearer` et tolérances identiques).
+- `LexikJwtValidator(RSAPublicKey key, Clock clock)` avec `validate(String token) → JwtValidation`, type scellé `Valid(String username, Instant expiresAt)` | `Rejected(LexikError error)`.
+- `LexikError` : `NOT_FOUND("JWT Token not found")`, `INVALID("Invalid JWT Token")`, `EXPIRED("Expired JWT Token")`, avec la précédence d'A1 point 3 copiée de `NimbusTokenVerifier` (RS256 seul, signature avant expiration, mêmes cas « alg » et « none »).
+- `LexikErrorResponse.of(LexikError)` : statut 401, corps en octets `{"code":401,"message":"…"}` identiques à `LexikAuthenticationEntryPoint`, en-têtes `Content-Type: application/json` (sans charset), `Cache-Control: no-cache, private`, `WWW-Authenticate: Bearer`.
+- `PublicKeyLoader.fromPem(Path)` : copie de `LexikKeyLoader` (clé publique seulement ; la gateway ne signe rien).
+La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test du module (`LexikJwtValidatorCaseTableTest`) ; les tests d'identity ne bougent pas.
+
+### G-ADR-3 — Hexagone de la gateway
+- `domain.routing` : modèle pur — `Family` (IDENTITY, BOARD_T1..T5, ATTACHMENT_T1..T4, NOTIFICATION_T1..T3, DEFAULT), `RouteTable.resolve(method, rawPath) → Family` (fonction pure, sans Spring), `UpstreamSettings` (clé → `host:port`, défaut `api:80`), `PublicRoutes`, `ForbiddenRoutes`.
+- `application` : `ResolveUpstreamUseCase` (famille + réglages → URI d'amont), port sortant `UpstreamSettingsSource`.
+- `adapter.out.upstreams` : `UpstreamsFileSource` lit le format de `taskora-upstream` (`map "" $upstream_x { default "valeur"; }`, une ligne par clé, clés de la liste fermée), relu à chaud (`GATEWAY_UPSTREAMS_FILE`, contrôle de `lastModified` toutes les `GATEWAY_UPSTREAMS_POLL` = 2 s). Fichier absent, illisible ou valeur hors format `^[a-z0-9.-]+:[0-9]{1,5}$` : la **dernière valeur valide** est gardée, sinon `api:80` ; une ligne `WARN` sans contenu du fichier.
+- `adapter.in.web` : filtres globaux WebFlux de Spring Cloud Gateway (`StripIdentityHeadersFilter`, `LexikJwtGatewayFilter`, `InternalPathGuard`, `UpstreamErrorHandler`) et un `RouteLocator` unique dont la cible est calculée par requête par `ResolveUpstreamUseCase`.
+- ArchUnit (`GatewayArchitectureTest`) : `domain` sans Spring ; `application` sans `adapter` ; aucune dépendance vers `com.taskora.identity|board|attachment|notification` ; aucune classe `jakarta.servlet` ; `security-jwt` sans Spring (règle dans le module).
+
+### G-ADR-4 — Table de routage = expressions de `frontend/nginx.conf`
+`RouteTable` reproduit, dans le même ordre de priorité que nginx (`=` exact, `^~`, expressions régulières dans l'ordre du fichier, puis `/api/` → DEFAULT), chaque emplacement de tranche ; méthode prise en compte là où nginx utilise un `map` (attachment T1 `/content` : GET et HEAD seulement, A-ATT-18). Les clés lues sont exactement celles de `taskora-upstream` (`IDENTITY_UPSTREAM`, `BOARD_T1..T5_UPSTREAM`, `ATTACHMENT_T1..T4_UPSTREAM`, `NOTIFICATION_T1..T3_UPSTREAM`). `IDENTITY_WRITE_FREEZE` et `TRASH_PURGE_OWNER` ne sont **pas** interprétés en G0 (nginx garde le gel ; G1 le reprendra ou le laissera à nginx, à décider). Le test SC-GW-001 génère le corpus de chemins à partir des expressions de `nginx.conf` (lecture du fichier, pas de copie) et compare.
+
+### G-ADR-5 — Transparence (SC-GW-002, NF-GW-3)
+- Relais en flux de Netty, **aucun** `modifyRequestBody`/`modifyResponseBody`, aucune lecture du corps (le filtre JWT ne lit que l'en-tête `Authorization`).
+- Chemin et chaîne de requête transmis **sous forme brute** (`%2F`, `[`, `]` non décodés ni ré-encodés).
+- `Location`, `Content-Length`, `Transfer-Encoding`, `Cache-Control`, `Content-Disposition`, `Allow`, `WWW-Authenticate` relayés tels quels : pas de `RewriteLocationResponseHeader`, pas de `DedupeResponseHeader`, pas de `SecureHeaders`, CORS désactivé (DP-GW-6).
+- En-têtes vers l'amont comme nginx : `Host` d'origine conservé (`PreserveHostHeader`), `X-Real-IP`, `X-Forwarded-For` (ajout), `X-Forwarded-Proto` ; l'en-tête `Forwarded` et `X-Forwarded-Host|Port|Prefix` ne sont **pas** ajoutés (`spring.cloud.gateway.server.webflux.forwarded.enabled=false`, `x-forwarded.*-enabled` limités à `for` et `proto`). Derrière nginx, `X-Real-IP` et `X-Forwarded-For` reçus de `web` sont conservés (réseau `backend` seul).
+- Délais : connexion 5 s ; réponse 300 s sur toutes les routes (valeur de `location /api/` dans nginx, borne haute des tranches), configurable `GATEWAY_RESPONSE_TIMEOUT`.
+
+### G-ADR-6 — Sécurité (SC-GW-003 à 006, 011)
+1. Routes publiques (non filtrées, jeton ignoré même invalide) : préfixes `^/api/auth` et `^/api/health`, **comme `access_control` de Symfony** (et le `PUBLIC_PREFIX` d'identity). Le cadrage cite trois chemins ; la règle par préfixe est retenue pour la parité (aucun 401 que Symfony n'émettrait pas). Écart consigné ici, sans effet sur SC-GW-004.
+2. Toute autre requête sous `/api/` : `LexikJwtGatewayFilter` ; rejet → réponse de `LexikErrorResponse`, **sans appel à l'amont**. `OPTIONS` suit la même règle que Symfony (filtré).
+3. Requêtes hors `/api/` : 404 de la gateway, corps vide (nginx ne les lui envoie jamais).
+4. En-têtes supprimés en entrée, sur toutes les routes, avant tout autre filtre (insensible à la casse) : `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret`, et tout en-tête préfixé `X-Internal-`. Aucun en-tête d'identité n'est injecté (DP-GW-2).
+5. `/internal/**` et `/api/internal/**` (comparaison sur le chemin **décodé et normalisé**, pour fermer `%2F`, `//`, `/./`, `..`) : jamais routés vers un service ; renvoyés à l'amont DEFAULT `api:80` pour obtenir son 404 (« comme aujourd'hui », SC-GW-006), jamais vers identity, board, attachment ou notification.
+6. Journaux : ni `Authorization`, ni corps, ni chaîne de requête, ni valeur d'en-tête supprimé ; une ligne d'accès `méthode chemin statut famille durée` ; niveaux Netty/Reactor `wiretap` désactivés.
+
+### G-ADR-7 — Erreurs émises par la gateway (contrat `gateway.yaml`)
+Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont résoluble pour la route (réglage invalide sans valeur de repli) → **503**. Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont).
+
+### G-ADR-8 — Ce qui n'est pas fait en G0
+- E9 (SC-GW-007) : propriétés `gateway.login-limit.enabled=false` (interrupteur, `GATEWAY_LOGIN_LIMIT_ENABLED`), `max-failures=10`, `window=15m` présentes et liées ; **aucun** filtre (G1). Un test vérifie seulement que l'activer en G0 ne change rien et que la valeur par défaut est `false`.
+- U21 (2 Mio, G2), JWKS / `kid` (G1), CORS (jamais, DP-GW-6).
+
+### G-ADR-9 — Image et exploitation (NF-GW-4, NF-GW-5)
+Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exécution JRE 25, utilisateur non-root `10001`, `/tmp` seul en écriture), santé `/actuator/health` sur le port 8080 interne ; seules `health` et `info` exposées. Variables (noms seulement) : `GATEWAY_UPSTREAMS_FILE`, `GATEWAY_UPSTREAMS_POLL`, `GATEWAY_RESPONSE_TIMEOUT`, `JWT_PUBLIC_KEY_PATH`, `GATEWAY_LOGIN_LIMIT_ENABLED`. Refus de démarrer si la clé publique est absente ou illisible. Le service compose `gateway` (profil `gateway`, non activé, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, réseau `backend`, aucun port publié, volumes `jwt_keys` et `web_upstreams` en lecture seule) est demandé à Manuel ([gateway-g0.md](../ci/requests/gateway-g0.md)).
