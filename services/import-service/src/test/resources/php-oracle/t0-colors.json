@@ -1,0 +1,66 @@
+{
+    "header": {
+        "generator": "services/import-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:6f072e408f800477a1b052bfa81ac3ec39afbe250f264c3be22239ed6e3dc3ca",
+        "php": "8.4.28",
+        "timezone": "Europe/Paris",
+        "iconv": "libiconv 1.18",
+        "sources": {
+            "src/Service/TrelloImporter.php": "b2ff5d8801b74f84e6443dc6cbfbd40d6fde4b1d974b1cc69deb6717c6f15665",
+            "src/Service/TrelloFileTransfer.php": "dfb9aa3a8bb44e3df2710dc911442a205a1b3dd0ed4a5a8815f55bee61e0ca80",
+            "src/Controller/ImportController.php": "078b3313c2025240bc0d58b658800a09ecd23bcbaba208cab5ad35ad376ceaf1",
+            "src/Entity/TrelloImportFile.php": "a1b9a5f9ae459f6ef3535dfe8baf625ee80b776683517a0cde79903c8b64719f",
+            "src/Service/ActivityLogger.php": "f31028b930b18271ba56e927e2b09f6675da019a07787f8fe604832f2436c711",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "doctrine-orm": "3.8.0",
+        "doctrine-dbal": "4.6.0"
+    },
+    "results": [
+        {
+            "colors": {
+                "green": "#4bce97",
+                "yellow": "#e2b203",
+                "orange": "#fea362",
+                "red": "#f87168",
+                "purple": "#9f8fef",
+                "blue": "#579dff",
+                "sky": "#6cc3e0",
+                "lime": "#94c748",
+                "pink": "#e774bb",
+                "black": "#8590a2",
+                "green_dark": "#1f845a",
+                "yellow_dark": "#946f00",
+                "orange_dark": "#c25100",
+                "red_dark": "#c9372c",
+                "purple_dark": "#6e5dc6",
+                "blue_dark": "#0c66e4",
+                "sky_dark": "#227d9b",
+                "lime_dark": "#5b7f24",
+                "pink_dark": "#ae4787",
+                "black_dark": "#626f86",
+                "green_light": "#7ee2b8",
+                "yellow_light": "#f5cd47",
+                "orange_light": "#fec195",
+                "red_light": "#fd9891",
+                "purple_light": "#b8acf6",
+                "blue_light": "#85b8ff",
+                "sky_light": "#9dd9ee",
+                "lime_light": "#b3df72",
+                "pink_light": "#f797d2",
+                "black_light": "#b3b9c4"
+            },
+            "backgrounds": {
+                "blue": "ocean",
+                "orange": "sunset",
+                "green": "forest",
+                "red": "berry",
+                "purple": "aurora",
+                "pink": "peach",
+                "lime": "lagoon",
+                "sky": "lagoon",
+                "grey": "graphite"
+            }
+        }
+    ]
+}

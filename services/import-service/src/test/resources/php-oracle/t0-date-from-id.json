@@ -1,0 +1,138 @@
+{
+    "header": {
+        "generator": "services/import-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:6f072e408f800477a1b052bfa81ac3ec39afbe250f264c3be22239ed6e3dc3ca",
+        "php": "8.4.28",
+        "timezone": "Europe/Paris",
+        "iconv": "libiconv 1.18",
+        "sources": {
+            "src/Service/TrelloImporter.php": "b2ff5d8801b74f84e6443dc6cbfbd40d6fde4b1d974b1cc69deb6717c6f15665",
+            "src/Service/TrelloFileTransfer.php": "dfb9aa3a8bb44e3df2710dc911442a205a1b3dd0ed4a5a8815f55bee61e0ca80",
+            "src/Controller/ImportController.php": "078b3313c2025240bc0d58b658800a09ecd23bcbaba208cab5ad35ad376ceaf1",
+            "src/Entity/TrelloImportFile.php": "a1b9a5f9ae459f6ef3535dfe8baf625ee80b776683517a0cde79903c8b64719f",
+            "src/Service/ActivityLogger.php": "f31028b930b18271ba56e927e2b09f6675da019a07787f8fe604832f2436c711",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "doctrine-orm": "3.8.0",
+        "doctrine-dbal": "4.6.0"
+    },
+    "results": [
+        {
+            "input": "5f0b9c1a2d3e4f5061728394",
+            "result": {
+                "wall": "2020-07-13 01:26:18",
+                "timestamp": 1594596378,
+                "offset": "+02:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "00000000abcdef0123456789",
+            "result": {
+                "wall": "1970-01-01 01:00:00",
+                "timestamp": 0,
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "ffffffffffffffffffffffff",
+            "result": {
+                "wall": "2106-02-07 07:28:15",
+                "timestamp": 4294967295,
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "65b5f1e0000000000000000a",
+            "result": {
+                "wall": "2024-01-28 07:19:12",
+                "timestamp": 1706422752,
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "68fd4d58aaaaaaaaaaaaaaaa",
+            "result": {
+                "wall": "2025-10-26 00:21:12",
+                "timestamp": 1761430872,
+                "offset": "+02:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "67e5aa80bbbbbbbbbbbbbbbb",
+            "result": {
+                "wall": "2025-03-27 20:44:00",
+                "timestamp": 1743104640,
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "68fd3c70cccccccccccccccc",
+            "result": {
+                "wall": "2025-10-25 23:09:04",
+                "timestamp": 1761426544,
+                "offset": "+02:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "5f0b9c1",
+            "result": {
+                "wall": "<now>",
+                "timestamp": "<now>",
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "",
+            "result": {
+                "wall": "<now>",
+                "timestamp": "<now>",
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "zz-not-hex",
+            "result": {
+                "wall": "<now>",
+                "timestamp": "<now>",
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "5F0B9C1A2D3E4F5061728394",
+            "result": {
+                "wall": "<now>",
+                "timestamp": "<now>",
+                "offset": "+01:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "5f0b9c1aXYZ",
+            "result": {
+                "wall": "2020-07-13 01:26:18",
+                "timestamp": 1594596378,
+                "offset": "+02:00"
+            },
+            "warnings": 0
+        },
+        {
+            "input": "12345678",
+            "result": {
+                "wall": "1979-09-06 00:51:36",
+                "timestamp": 305419896,
+                "offset": "+02:00"
+            },
+            "warnings": 0
+        }
+    ]
+}

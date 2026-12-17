@@ -1,0 +1,20 @@
+{
+ "name": "Mini",
+ "lists": [
+  {
+   "id": "li1",
+   "name": "L",
+   "pos": 1
+  }
+ ],
+ "cards": [
+  {
+   "id": "68188c2000501cc8c55a893f",
+   "idList": "li1",
+   "pos": 1,
+   "name": "A",
+   "idShort": 1,
+   "due": "pas une date"
+  }
+ ]
+}
