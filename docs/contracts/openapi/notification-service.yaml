@@ -75,11 +75,38 @@ x-tranches:
       comparés ; exclus `Date`, `Server`, `X-Powered-By`, `X-Taskora-Backend`, `Vary`, `Content-Length`, `X-Robots-Tag`.
       Divergences admises : EN1, EN2, EN3, EN4, N-DV-8, N-DV-10 (Symfony de `main` ou corrigé par la PR #54).
   T2:
-    status: listée
+    status: publiée (BackAli, 16/12/2026, avant les tests de T2 ; ordre de travail phase-5-notification-workorder-t2.md, N-ADR-12)
     upstream: NOTIFICATION_T2_UPSTREAM
     nginx: '^/api/push(/.*)?$'
     operations: [getPushConfig, subscribePush, unsubscribePush, removePushDevice, sendTestPush]
-    scenarios: [SC-PUSH-001, SC-PUSH-002, SC-PUSH-003, SC-PUSH-004, SC-PUSH-007, SC-PUSH-008, SC-PUSH-010, SC-NOTIF-024, SC-NOTIF-025]
+    scenarios: [SC-PUSH-001, SC-PUSH-002, SC-PUSH-003, SC-PUSH-004, SC-PUSH-007, SC-PUSH-008, SC-PUSH-010, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-020, SC-NOTIF-024, SC-NOTIF-025, SC-NOTIF-029, SC-NOTIF-031]
+    order: |
+      Ordre des contrôles sous `/api/push` (comme Symfony : routage, puis pare-feu, puis contrôleur ; N-ADR-12) :
+      1. chemin : hors des 4 gabarits de Symfony (`/api/push`, `/api/push/subscriptions`, `/api/push/devices/{id}`
+         avec l'exigence `\d+`, `/api/push/test`) → 404 **sans authentification** (N-DV-10) : `Appareil introuvable.`
+         pour `/api/push/devices/<segment>` (un seul segment, vide compris, hors `\d+`), `Ressource introuvable.`
+         pour tout autre chemin ; exception de parité (comme T1) : `GET`/`HEAD` de `/api/push/` → **301** vers
+         `/api/push` **après** l'authentification ; forme exacte figée par le miroir ;
+      2. méthode : gabarit connu, méthode non servie → **405 avant l'authentification**, corps et en-têtes de Symfony
+         (même forme qu'en T1, sans en-tête `Allow`) ; `HEAD` suit `GET` ;
+      3. jeton : 401 Lexik (identique à board-service) ;
+      4. identifiant (`/devices/{id}`, `\d+` reconnu) : hors forme canonique `[1-9][0-9]{0,9}` ≤ 2 147 483 647
+         (`0`, `06`, `2147483648`, `99999999999`) → 404 `Appareil introuvable.`, sans requête SQL (N-DV-10) ;
+      5. corps (`POST`/`DELETE /subscriptions`, `POST /test`) : vide = `{}` ; non objet JSON → 400 `JSON invalide.` (U13) ;
+      6. règles de l'opération (liste blanche, clés, propriétaire) ; `POST /test` : abonnement du compte courant
+         (sinon 404), **puis** VAPID configuré (sinon 400 sans appel, N-DV-9), **puis** envoi synchrone hors
+         transaction (8 s au plus).
+    mirror: |
+      SC-NOTIF-024 : mêmes règles de comparaison que T1 (statut, arbre JSON, `Content-Type`, `Cache-Control`,
+      `WWW-Authenticate`, présence d'`Allow`). Divergences admises : EN5, EN6, EN7, U13, N-DV-1, N-DV-2, N-DV-3,
+      N-DV-6, N-DV-8, N-DV-9, N-DV-10. `POST /api/push/test` n'est **jamais** joué contre Symfony sur un abonnement
+      existant quand VAPID est configuré (aucun appel sortant réel depuis une pile jetable) ; l'envoi est prouvé en
+      intégration (service push simulé) puis manuellement à T0+1 min (SC-NOTIF-025).
+    fingerprint: |
+      Contrôle avant commutation (SC-NOTIF-025, cadrage §9 risque 1) : `--notification.vapid-fingerprint` affiche
+      `vapid.configured=<true|false>` et `vapid.publicKey.sha256=<64 hex>` (SHA-256 de la chaîne configurée, octets
+      UTF-8), rien d'autre ; comparé au SHA-256 de `publicKey` de `GET /api/push` servi par Symfony. Différence → pas
+      de bascule.
   T3:
     status: endpoint interne, voir notification-service.internal.yaml
     upstream: NOTIFICATION_T3_UPSTREAM
@@ -97,6 +124,8 @@ x-divergences:
   N-DV-2: { statut: décidée (N-ADR-5), objet: endpoint non URI RFC 3986 ASCII (contrôle, espace, non-ASCII), valeur: refus (plus strict) }
   N-DV-3: { statut: décidée (N-ADR-5), objet: hôte différent entre parse_url et l'analyseur d'envoi, valeur: refus (plus strict) }
   N-DV-6: { statut: 'décidée (famille EN5, confirmée par Paul le 16/12/2026)', objet: '`device` non chaîne stocké en texte', valeur: '`null`' }
+  EN10: { statut: 'décidée (confirmée par Paul le 16/12/2026)', objet: un abonnement aux clés indécodables interrompt tout l'envoi (exception hors rapport), valeur: 'échec de cet abonnement seul (`INVALID_SUBSCRIPTION`), journal par id ; en T2 : même 400 que Symfony' }
+  EN11: { statut: 'décidée (confirmée par Paul le 16/12/2026)', objet: 'rapport rattaché par l''URI normalisée : endpoint à hôte en majuscules → `last_success_at` jamais mis à jour, 404/410 sans suppression', valeur: rapport rattaché par l'id de l'abonnement }
   N-DV-8: { statut: décidée (R-N8), objet: ordre des ex aequo, valeur: '`created_at DESC, id DESC`' }
   N-DV-9: { statut: 'décidée (confirmée par Paul le 16/12/2026)', objet: 'POST /api/push/test sans VAPID configuré → 500 chez Symfony (C-NF19)', valeur: '400 `Le service de notification du navigateur a refusé le message.`, aucun appel' }
   N-DV-10: { statut: 'décidée (famille E12, confirmée par Paul le 16/12/2026)', objet: 'chemin inconnu sous /api/notifications ou /api/push, ou id hors entier 32 bits → 404 `No route found …` ou `The value for the "id" route parameter is invalid.`', valeur: '404 avec le message de l''opération (`Ressource introuvable.` ; `Appareil introuvable.` pour /api/push/devices/{id})' }
@@ -297,7 +326,7 @@ paths:
       - name: id
         in: path
         required: true
-        description: Exigence `\d+` de Symfony ; autre forme, `0` ou au-delà de 2 147 483 647 → 404 `Appareil introuvable.` (N-DV-10)
+        description: 'Exigence `\d+` de Symfony ; hors `\d+` → 404 `Appareil introuvable.` sans authentification ; `\d+` non canonique (`0`, `06`, au-delà de 2 147 483 647) → 404 `Appareil introuvable.` après authentification, sans requête SQL (N-DV-10)'
         schema: { type: integer, minimum: 1 }
     delete:
       operationId: removePushDevice
@@ -332,7 +361,7 @@ paths:
         blanche → aucun appel, 400 (N-ADR-5). VAPID non configuré → aucun appel, 400 (N-DV-9 ; Symfony : 500).
       x-tranche: T2
       x-compat: [NF21, NF22, NF25]
-      x-divergence: [U13, N-DV-9]
+      x-divergence: [U13, N-DV-9, EN10, EN11]
       x-scenarios: [SC-PUSH-001, SC-NOTIF-025]
       requestBody:
         required: false

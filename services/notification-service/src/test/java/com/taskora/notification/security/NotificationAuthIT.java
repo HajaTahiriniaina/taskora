@@ -308,22 +308,17 @@ class NotificationAuthIT extends NotificationWebTestBase {
   }
 
   @ParameterizedTest(name = "{0} {1}")
-  @MethodSource("notServedInT1")
+  @MethodSource("notServedByNotification")
   @DisplayName(
-      "SC-NOTIF-020 aucune route push ni interne en T1 : même avec un jeton valide, 404 (T2 et T3"
-          + " restent sur Symfony)")
+      "SC-NOTIF-020 route interne et chemin voisin non servis : même avec un jeton valide, 404 (T3"
+          + " reste sur Symfony ; push couvert par PushAuthIT depuis T2)")
   void pushAndInternalAreNotServed(String method, String path) {
     Response r = as(NotifData.BOB).request(method, path);
     assertThat(r.statusCode()).as("%s %s : %s", method, path, r.asString()).isEqualTo(404);
   }
 
-  static Stream<Arguments> notServedInT1() {
+  static Stream<Arguments> notServedByNotification() {
     return Stream.of(
-        Arguments.of("GET", "/api/push"),
-        Arguments.of("POST", "/api/push/subscriptions"),
-        Arguments.of("DELETE", "/api/push/subscriptions"),
-        Arguments.of("DELETE", "/api/push/devices/1"),
-        Arguments.of("POST", "/api/push/test"),
         Arguments.of("POST", "/internal/notifications"),
         Arguments.of("GET", "/api/notificationsX"));
   }

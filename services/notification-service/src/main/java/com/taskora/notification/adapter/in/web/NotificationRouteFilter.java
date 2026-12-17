@@ -35,10 +35,19 @@ import org.springframework.web.util.HtmlUtils;
 public final class NotificationRouteFilter extends OncePerRequestFilter {
   private static final Logger LOG = LoggerFactory.getLogger(NotificationRouteFilter.class);
   private static final String ROOT = "/api/notifications";
+  private static final String PUSH_ROOT = "/api/push";
+  private static final Pattern DEVICE_ID = Pattern.compile("/devices/[0-9]+");
+  private static final Pattern DEVICE_SEGMENT = Pattern.compile("/devices/[^/]*");
+
+  /** Chemin inconnu de la forme {@code /devices/<segment>} : 404 {@code Appareil introuvable.}. */
+  private static final String UNKNOWN_DEVICE = "!device";
+
   private static final Pattern MARK_READ = Pattern.compile("/[^/]+/read");
   private static final Pattern ONE = Pattern.compile("/[^/]+");
   private static final Pattern GET_WITH_TRAILING_SLASH =
       Pattern.compile("(" + ROOT + "(?:/unread-count)?)/++");
+  private static final Pattern PUSH_GET_WITH_TRAILING_SLASH =
+      Pattern.compile("(" + PUSH_ROOT + ")/++");
 
   private static final String REDIRECT_BODY =
       """
@@ -61,19 +70,25 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     String path = request.getRequestURI();
-    if (!ROOT.equals(path) && !path.startsWith(ROOT + "/")) {
+    boolean push = PUSH_ROOT.equals(path) || path.startsWith(PUSH_ROOT + "/");
+    if (!push && !ROOT.equals(path) && !path.startsWith(ROOT + "/")) {
       chain.doFilter(request, response);
       return;
     }
     String method = request.getMethod();
-    Matcher slashed = GET_WITH_TRAILING_SLASH.matcher(path);
+    Matcher slashed = (push ? PUSH_GET_WITH_TRAILING_SLASH : GET_WITH_TRAILING_SLASH).matcher(path);
     if (isGet(method) && slashed.matches()) {
       redirectAfterAuthentication(request, response, chain, path.substring(0, slashed.end(1)));
       return;
     }
-    String allow = refusedWith(method, path.substring(ROOT.length()));
+    String allow =
+        push
+            ? pushRefusedWith(method, path.substring(PUSH_ROOT.length()))
+            : refusedWith(method, path.substring(ROOT.length()));
     if (allow == null) {
       forward(request, response, chain);
+    } else if (UNKNOWN_DEVICE.equals(allow)) {
+      JsonResponses.error(response, 404, PushErrorHandler.DEVICE_NOT_FOUND);
     } else if (allow.isEmpty()) {
       JsonResponses.error(response, 404, JsonResponses.NOT_FOUND);
     } else {
@@ -114,6 +129,26 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
           yield delete ? null : "DELETE";
         }
         yield "";
+      }
+    };
+  }
+
+  /**
+   * Décision de routage de {@code /api/push} (N-ADR-12 point 3) : mêmes valeurs de retour que
+   * {@link #refusedWith}, plus le 404 des appareils pour un segment hors {@code \d+}.
+   */
+  private static @Nullable String pushRefusedWith(String method, String suffix) {
+    boolean post = "POST".equals(method);
+    boolean delete = "DELETE".equals(method);
+    return switch (suffix) {
+      case "" -> isGet(method) ? null : "GET";
+      case "/subscriptions" -> post || delete ? null : "POST, DELETE";
+      case "/test" -> post ? null : "POST";
+      default -> {
+        if (DEVICE_ID.matcher(suffix).matches()) {
+          yield delete ? null : "DELETE";
+        }
+        yield DEVICE_SEGMENT.matcher(suffix).matches() ? UNKNOWN_DEVICE : "";
       }
     };
   }
