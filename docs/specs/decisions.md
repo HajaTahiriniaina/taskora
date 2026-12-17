@@ -271,3 +271,9 @@ Tests : `LegacyClockPhpParityTest` **nouveau** (25 cas, 7 rouges avant correctif
 - **D-TK1-2** : le `Cache-Control` du 404 d'un tableau inexistant côté board, qui diffère de Symfony, est **accepté comme divergence** (même traitement que D-TK1-1). Statut et corps sont identiques.
 - **VAPID** : l'utilisateur indique que ses clés viennent de `app:push:keys` (base64url sans remplissage) : le format est compatible avec notification-service, aucune conversion.
 - **Heure ambiguë d'octobre (board)** : l'utilisateur demande un ordre de travail board (mesure sur pile jetable, puis correctif proposé). Aucun test existant ne sera modifié sans son accord écrit.
+
+## 2026-12-17 : notification, Sonar sur le 301 de la barre finale et S5852 (D-TESTS-1612)
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-TESTS-1612 | Modifier un test existant et ajouter un test pour les alertes Sonar de la PR #60 ? | **Oui.** (1) `T1MirrorSeed.normalizedType` (S5852) : avant `contentType.replaceAll("[ \t]*;[ \t]*", ";")`, après `contentType.replaceAll("[ \t]*+;[ \t]*+", ";")`. (2) Test **nouveau** `NotificationRedirectEscapingTest` (SC-NOTIF-001) : verrouille le corps du 301 (échappement `& < > " '`, octets écrits littéralement), `Location` brute, `Content-Type` `text/html; charset=utf-8`, `Content-Length`, HEAD sans corps. | (1) Quantificateurs possessifs : la classe `[ \t]` ne contient pas `;`, donc aucun retour arrière n'est jamais utile ; mêmes correspondances (tabulations, espaces, plusieurs `;`), sémantique inchangée. (2) Non-régression avant remplacement de la méthode maison `escape()` par un assainisseur reconnu (alerte « Reflected XSS »). Le chemin ne porte que des barres finales : les caractères sensibles passent par la requête et l'en-tête `Host`. |
