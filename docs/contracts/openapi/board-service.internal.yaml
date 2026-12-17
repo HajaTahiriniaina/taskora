@@ -99,14 +99,128 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               examples:
                 internal: { value: { error: Erreur interne du serveur. } }
+  /internal/imports/trello:
+    post:
+      operationId: applyTrelloImport
+      x-status: publié en T0 (import-service I-ADR-3), implémenté en T1 d'import ; non servi avant
+      summary: Appliquer en une transaction une commande d'import Trello normalisée par import-service (D-IMP-2)
+      description: |
+        Appelé par import-service via l'adresse fixe `http://web:8088` (D-IMP-3, U14), secret `INTERNAL_SECRET_IMPORT_TO_BOARD`
+        (seul accepté, temps constant ; autre → 401 `Accès interne refusé.`). **Une** transaction : tableau, adhésions
+        (propriétaire + `memberIds`, sans notification ni historique, IF11), étiquettes, listes, cartes (numéros fournis ;
+        refus si un numéro dépasse `cardSeq`), `card_label`, `card_assignee`, éléments de checklist, commentaires,
+        activités, lignes `trello_import_file` (`pending`), `board.card_seq`, puis réécriture des liens internes
+        (IF14) dans descriptions et commentaires une fois les ids connus. Revérifie que chaque `memberIds` et chaque
+        `assigneeIds`/`authorId`/`userId`/`uploaderId` partage un tableau avec `ownerId` (sinon 400, rien d'écrit).
+        Aucune notification, aucun événement (IF15). Corps ≤ 64 Mio. Valeurs écrites **telles quelles** (I-ADR-3 point 2).
+      security: [ { importToBoard: [] } ]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TrelloImportCommand' } } }
+      responses:
+        '201':
+          description: Tableau créé
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: false, required: [boardId, cardLinks], properties: { boardId: { type: integer, minimum: 1 }, cardLinks: { type: integer, minimum: 0 } } }
+        '400': { description: Commande invalide (`Le champ "<chemin>" est invalide.`), rien d'écrit, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: "`Accès interne refusé.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: Erreur interne, rien d'écrit (SC-IMPORT-020), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /internal/imports/trello/{boardId}/abandon:
+    post:
+      operationId: abandonTrelloFiles
+      x-status: publié en T0, implémenté en T2 d'import
+      summary: Ajouter en liens les fichiers laissés sur Trello à la description de leur carte (IF20)
+      description: Une transaction ; idempotent par contenu (une ligne déjà présente n'est pas répétée). import-service supprime ensuite les lignes de la file.
+      security: [ { importToBoard: [] } ]
+      parameters: [ { name: boardId, in: path, required: true, schema: { type: integer, minimum: 1 } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [files]
+              properties:
+                files: { type: array, items: { type: object, additionalProperties: false, required: [cardId, name, url], properties: { cardId: { type: integer }, name: { type: string }, url: { type: string } } } }
+      responses:
+        '204': { description: Fait }
+        '400': { description: Corps invalide, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: "`Accès interne refusé.`" }
 components:
   securitySchemes:
+    importToBoard:
+      type: apiKey
+      in: header
+      name: X-Internal-Secret
+      description: Secret `INTERNAL_SECRET_IMPORT_TO_BOARD` (import-service → board-service), variable d'environnement, jamais commité (U12, D-IMP-3)
     identityToBoard:
       type: apiKey
       in: header
       name: X-Internal-Secret
       description: Secret `INTERNAL_SECRET_IDENTITY_TO_BOARD` (identity-service → board-service), variable d'environnement, jamais commité (U12)
   schemas:
+    WallTime:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$'
+      description: Heure murale telle que Symfony l'écrit en base (I-ADR-3 point 2), écrite sans conversion
+    TrelloImportCommand:
+      x-schema-id: taskora.import.TrelloImportCommand/v1
+      title: TrelloImportCommand/v1
+      description: Produite par l'analyseur pur d'import-service (I-ADR-3). Références internes par index dans les tableaux.
+      type: object
+      additionalProperties: false
+      required: [version, ownerId, board, memberIds, labels, lists, cards, comments, activities, files, cardSeq]
+      properties:
+        version: { const: 1 }
+        ownerId: { type: integer, minimum: 1 }
+        board:
+          type: object
+          additionalProperties: false
+          required: [title, description, background]
+          properties:
+            title: { type: string, minLength: 1, maxLength: 160 }
+            description: { type: [string, 'null'] }
+            background: { type: string, enum: [ocean, sunset, forest, berry, aurora, peach, lagoon, graphite, midnight] }
+        memberIds: { type: array, uniqueItems: true, items: { type: integer, minimum: 1 }, description: membres rapprochés hors propriétaire, ordre de première rencontre }
+        labels:
+          type: array
+          items: { type: object, additionalProperties: false, required: [name, color], properties: { name: { type: string, maxLength: 60 }, color: { type: string, pattern: '^#[0-9a-f]{6}$' } } }
+        lists:
+          type: array
+          items: { type: object, additionalProperties: false, required: [title, position, archivedAt], properties: { title: { type: string, minLength: 1, maxLength: 160 }, position: { type: integer, minimum: 0 }, archivedAt: { oneOf: [ { $ref: '#/components/schemas/WallTime' }, { type: 'null' } ] } } }
+        cards:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [list, title, position, number, createdAt, archivedAt, description, dueDate, completed, cover, labels, assigneeIds, checklist, shortLink]
+            properties:
+              list: { type: integer, minimum: 0, description: index dans `lists` }
+              title: { type: string, minLength: 1, maxLength: 255 }
+              position: { type: integer, minimum: -1, description: -1 pour une carte archivée (IF7) }
+              number: { type: integer, minimum: 1 }
+              createdAt: { $ref: '#/components/schemas/WallTime' }
+              archivedAt: { oneOf: [ { $ref: '#/components/schemas/WallTime' }, { type: 'null' } ] }
+              description: { type: [string, 'null'], description: avant réécriture des liens internes (faite par board-service) }
+              dueDate: { oneOf: [ { $ref: '#/components/schemas/WallTime' }, { type: 'null' } ] }
+              completed: { type: boolean }
+              cover: { type: [string, 'null'], pattern: '^#[0-9a-f]{6}$' }
+              labels: { type: array, uniqueItems: true, items: { type: integer, minimum: 0, description: index dans `labels` } }
+              assigneeIds: { type: array, uniqueItems: true, items: { type: integer, minimum: 1 } }
+              checklist: { type: array, items: { type: object, additionalProperties: false, required: [title, done], properties: { title: { type: string, maxLength: 255 }, done: { type: boolean } } }, description: positions = rang (0..n-1) }
+              shortLink: { type: [string, 'null'], pattern: '^[A-Za-z0-9]{8}$' }
+        comments:
+          type: array
+          items: { type: object, additionalProperties: false, required: [card, authorId, externalAuthor, content, createdAt], properties: { card: { type: integer, minimum: 0 }, authorId: { type: integer, minimum: 1 }, externalAuthor: { type: [string, 'null'] }, content: { type: string }, createdAt: { $ref: '#/components/schemas/WallTime' } } }
+        activities:
+          type: array
+          items: { type: object, additionalProperties: false, required: [card, userId, type, data, createdAt, externalActor], properties: { card: { type: integer, minimum: 0 }, userId: { type: [integer, 'null'] }, type: { type: string, enum: [created, moved, completed, reopened, due_set, due_removed, renamed, description, member_added, member_removed, attachment, label_added, label_removed, checklist_done, checklist_undone] }, data: { type: object, description: charge de `historyEntries`, encodée par board-service comme ActivityLogger }, createdAt: { $ref: '#/components/schemas/WallTime' }, externalActor: { type: [string, 'null'] } } }
+        files:
+          type: array
+          items: { type: object, additionalProperties: false, required: [card, trelloId, url, name, bytes, date, uploaderId, cover], properties: { card: { type: integer, minimum: 0 }, trelloId: { type: string, maxLength: 24 }, url: { type: string, maxLength: 1000 }, name: { type: string, maxLength: 255 }, bytes: { type: integer }, date: { $ref: '#/components/schemas/WallTime' }, uploaderId: { type: [integer, 'null'] }, cover: { type: boolean } } }
+        cardSeq: { type: integer, minimum: 0, description: plus grand numéro attribué (E14, EI3) }
     Error:
       type: object
       additionalProperties: false

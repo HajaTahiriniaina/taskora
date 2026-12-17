@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: Taskora import-service — API publique (phase 6)
+  version: 0.1.0
+  summary: Reprise, au même contrat, des routes d'import Trello de Symfony
+  description: |
+    Routes **identiques** à docs/specs/trello-import.md §2 (statuts, corps, messages), sauf divergences D-IMP-6
+    (`x-divergences`). Architecture : docs/architecture/backend-hexagonal.md §13 (I-ADR-1 à I-ADR-8).
+    T0 : aucune route servie (`IMPORT_T1_UPSTREAM` et `IMPORT_T2_UPSTREAM` valent `api:80`) ; les contrôleurs de T1
+    existent et sont testés en MockMvc seulement.
+    Sécurité : JWT (B-ADR-2) ; erreurs `{"error": "<message>"}` comme Symfony. Identifiants Trello : en mémoire de
+    requête seulement, jamais journalisés, jamais renvoyés (R-I3).
+servers:
+  - url: /
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche (`IMPORT_Tn_UPSTREAM`)
+security:
+  - bearerAuth: []
+x-route-count: 6
+x-tranches:
+  T0: { status: socle, aucune route servie, routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
+  T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello] }
+  T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles] }
+x-divergences:
+  EI1: { statut: décidée (D-IMP-6), objet: deux transfer simultanés copient le même fichier, valeur: prise atomique import.file_claim }
+  EI2: { statut: décidée (D-IMP-6), objet: type JSON inattendu ou date illisible → 500, valeur: "400 `Ce fichier n'est pas un export JSON de tableau Trello.`" }
+  EI3: { statut: décidée (D-IMP-6), objet: idShort en double → 500, valeur: numéro libre suivant, cardSeq suit }
+  EI4: { statut: décidée (D-IMP-6), objet: message brut d'exception stocké, valeur: "`Copie impossible (stockage)`" }
+  EI5: { statut: décidée (D-IMP-6), objet: flux sans Content-Length non borné, valeur: "coupure à 100 Mio + 1, `Plus de 100 Mo`" }
+  EI6: { statut: décidée (D-IMP-6), objet: passe jusqu'à ~160 s, valeur: passe ≤ 45 s, fichier en cours laissé pending }
+  EI7: { statut: décidée (D-IMP-6), objet: check en panne réseau → 500, valeur: "502 `Trello ne répond pas correctement. Réessayez plus tard.`" }
+  ID1: { statut: décidée (I-ADR-7), objet: ordre des utilisateurs connus non spécifié, valeur: u.id croissant }
+  ID2: { statut: décidée (I-ADR-7), objet: redirection HTTPS hors liste blanche suivie par Guzzle, valeur: refus sans connexion }
+  ID3: { statut: décidée (I-ADR-7), objet: "idShort non entier → (int) 0 → numéro libre", valeur: 400 (EI2) }
+paths:
+  /api/import/trello/check:
+    post:
+      operationId: checkTrello
+      summary: Vérifier une clé et un jeton Trello (IF16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrelloCredentials' }
+      responses:
+        '200':
+          description: Compte Trello
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fullName, username]
+                properties: { fullName: { type: string }, username: { type: string } }
+        '400': { $ref: '#/components/responses/MalformedCredentials' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422': { $ref: '#/components/responses/TokenRejected' }
+        '502':
+          description: "`Trello ne répond pas correctement (HTTP n). Réessayez plus tard.` ; panne réseau ou délai (EI7) : `Trello ne répond pas correctement. Réessayez plus tard.`"
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  /api/import/trello:
+    post:
+      operationId: importTrello
+      summary: Créer un tableau depuis un export JSON Trello (IF4–IF15)
+      description: Analyse dans import-service, écriture en une transaction par board-service (`POST /internal/imports/trello`). Échec de board → 5xx, rien d'écrit (SC-IMPORT-004, 020).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties: { file: { type: string, format: binary, maxLength: 20971520 } }
+      responses:
+        '201':
+          description: Tableau créé
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [boardId, report]
+                properties:
+                  boardId: { type: integer, minimum: 1 }
+                  report: { $ref: '#/components/schemas/ImportReport' }
+        '400':
+          description: "`Fichier manquant ou trop volumineux (20 Mo max).` | `Fichier trop volumineux (20 Mo max).` | `JSON invalide.` | `Ce fichier n'est pas un export JSON de tableau Trello.`"
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /api/boards/{id}/trello-files:
+    parameters: [ { $ref: '#/components/parameters/BoardId' } ]
+    get:
+      operationId: getTrelloFiles
+      summary: État de la file (IF21) — T2
+      responses:
+        '200': { description: État, content: { application/json: { schema: { $ref: '#/components/schemas/FileState' } } } }
+        '403': { $ref: '#/components/responses/NotManager' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+    delete:
+      operationId: abandonTrelloFiles
+      summary: Laisser sur Trello (IF20) — T2, via `POST /internal/imports/trello/{boardId}/abandon` de board-service
+      responses:
+        '200': { description: État, content: { application/json: { schema: { $ref: '#/components/schemas/FileState' } } } }
+        '403': { $ref: '#/components/responses/NotManager' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+  /api/boards/{id}/trello-files/transfer:
+    parameters: [ { $ref: '#/components/parameters/BoardId' } ]
+    post:
+      operationId: transferTrelloFiles
+      summary: Copier les fichiers en attente pendant une passe ≤ 45 s (IF18, EI6) — T2
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TrelloCredentials' } } }
+      responses:
+        '200':
+          description: État et résultat de la passe
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/FileState'
+                  - type: object
+                    required: [transferred, errors, retryAfter]
+                    properties:
+                      transferred: { type: array, items: { type: object, required: [name, cardId], properties: { name: { type: string }, cardId: { type: integer } } } }
+                      errors: { type: array, items: { type: object, required: [name, error], properties: { name: { type: string }, error: { type: string } } } }
+                      retryAfter: { type: [integer, 'null'], minimum: 1, maximum: 60 }
+        '400': { $ref: '#/components/responses/MalformedCredentials' }
+        '403': { $ref: '#/components/responses/NotManager' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '422': { $ref: '#/components/responses/TokenRejected' }
+  /api/boards/{id}/trello-files/retry:
+    parameters: [ { $ref: '#/components/parameters/BoardId' } ]
+    post:
+      operationId: retryTrelloFiles
+      summary: Remettre en attente les 100 premiers échecs (IF20) — T2
+      responses:
+        '200': { description: État, content: { application/json: { schema: { $ref: '#/components/schemas/FileState' } } } }
+        '403': { $ref: '#/components/responses/NotManager' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    BoardId: { name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }
+  responses:
+    Unauthenticated: { description: JWT absent ou invalide (comme board-service) }
+    MalformedCredentials:
+      description: "`Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.`"
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TokenRejected:
+      description: "`Trello a refusé la clé ou le jeton (expiré ou révoqué ?). Générez un nouveau jeton.`"
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotManager:
+      description: "`Seuls les administrateurs du tableau peuvent transférer les pièces jointes Trello.`"
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    BoardNotFound:
+      description: "`Tableau introuvable.` (absent, à la corbeille ou non-membre, U8 = a, D-IMP-8)"
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error: { type: object, required: [error], properties: { error: { type: string } } }
+    TrelloCredentials:
+      type: object
+      description: "Après `trim((string) …)` : `key` `^[a-f0-9]{32}$`, `token` `^[A-Za-z0-9]{32,256}$`. Jamais conservés."
+      properties: { key: { type: string }, token: { type: string } }
+    ImportReport:
+      type: object
+      description: Clés dans cet ordre (ordre de Symfony).
+      required: [lists, cards, labels, comments, history, commentsInTrello, attachments, files, filesBytes, filesMalicious, cardLinks, assignments, archivedLists, skippedArchivedLists, archivedCards, skippedArchivedCards, membersMatched, membersUnmatched, nextCardNumber]
+      properties:
+        lists: { type: integer }
+        cards: { type: integer }
+        labels: { type: integer }
+        comments: { type: integer }
+        history: { type: integer }
+        commentsInTrello: { type: integer }
+        attachments: { type: integer }
+        files: { type: integer }
+        filesBytes: { type: integer }
+        filesMalicious: { type: integer }
+        cardLinks: { type: integer }
+        assignments: { type: integer }
+        archivedLists: { type: integer }
+        skippedArchivedLists: { type: integer, const: 0 }
+        archivedCards: { type: integer }
+        skippedArchivedCards: { type: integer }
+        membersMatched: { type: array, items: { type: string } }
+        membersUnmatched: { type: array, items: { type: string } }
+        nextCardNumber: { type: integer }
+    FileState:
+      type: object
+      description: "`stats` à plat puis `failures` (`[...$files->stats($board), 'failures' => …]`), `pendingBytes` = somme des `bytes` en attente."
+      required: [pending, done, failed, total, pendingBytes, failures]
+      properties:
+        pending: { type: integer }
+        done: { type: integer }
+        failed: { type: integer }
+        total: { type: integer }
+        pendingBytes: { type: integer }
+        failures:
+          type: array
+          maxItems: 100
+          items: { type: object, required: [id, name, error, cardId], properties: { id: { type: integer }, name: { type: string }, error: { type: [string, 'null'] }, cardId: { type: integer } } }
