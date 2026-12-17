@@ -37,7 +37,8 @@ class Trash
             $o instanceof Board => $o->isDeleted(),
             $o instanceof BoardList => $o->isDeleted() || $o->getBoard()->isDeleted(),
             $o instanceof Card => $o->isDeleted() || self::isTrashed($o->getList()),
-            method_exists($o, 'getCard') => self::isTrashed($o->getCard()),
+            // EN1 (D-NOTIF-7) : un objet sans carte (ex. notification) n'est pas dans la corbeille.
+            method_exists($o, 'getCard') => null !== ($c = $o->getCard()) && self::isTrashed($c),
             default => false,
         };
     }
