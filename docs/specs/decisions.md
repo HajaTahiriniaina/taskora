@@ -317,3 +317,20 @@ Chemins sous `services/notification-service/src/test/java/com/taskora/notificati
 - Mineurs du Reviewer acceptés et différés : `SendTestPushService:55` (vérifier VAPID par le port), `JdbcUnitOfWork:36` (rejeu sans pause sur 1213/1020), `PushController#decode` (corps > 1 Mio → 400, absent du contrat : à spécifier).
 - **P4-T5 levée (17/12/2026)** : la répétition de T5 sur la pile jetable `taskora-rep-t5` est conforme (`docs/reviews/2026-12-17-repetition-t5.md`, PR #70). Recréation d'`api` : 502 sur 1 requête par route Symfony (< 0,2 s) ; une seule passe `executed`, côté board ; le retour arrière est conforme, avec `verify_check t5` à 0. Limites : pile quasi vide (le 502 peut être plus long en production), sans notification, sans surveillance de 4 h. GO-T5-1 reste conditionné à T4 conforme à T+4 h.
 - **Scripts de recette (PR #70)** : validés sur la pile jetable, avec une correction de l'idempotence. Compte de recette de production : `hr@ubix-software.com` (trousseau `taskora-recette`, connexion vérifiée le 16/12, champ `token` confirmé).
+
+## 2026-12-17 : import-service (phase 6) et gateway (phase 7), décisions de Paul
+
+Délégation de l'utilisateur (« tranche et consigne », 16 et 17/12/2026).
+
+### Import (phase-6-import-cadrage.md §13)
+- **D-IMP-1 à D-IMP-9 retenues telles que proposées** : table `trello_import_file` partagée et schéma `import` (1) ; écritures du tableau par board-service via `POST /internal/imports/trello` (2) ; pas de RabbitMQ, appels internes par `web:8088` avec un secret par appelant (3) ; fichiers copiés par attachment-service (4) ; tranches T0, T1 et T2, T1 après T5 de board, T2 après T2 et T4 d'attachment (5) ; EI1–EI7 corrigés, EI8–EI10 conservés, redirections limitées à la liste blanche (6) ; reprise de la commande en ligne (7) ; SC-IMPORT-015 : non-membre → 404 (8) ; mesures I1–I6 en lecture seule (9). La porte P0-T0 est levée.
+- **Q-I1** (compte Trello de recette) : `HYPOTHÈSE:` aucun compte n'est disponible. Le contrôle à chaud de T2 se fait donc sur le Trello simulé, et le premier transfert réel sera surveillé. Aucun agent ne crée ni ne lit d'identifiants Trello. À revoir si l'utilisateur en fournit un.
+- **Q-I2** (usage du transfert) : la fonctionnalité est conservée à l'identique. Son retrait serait une décision métier, que Paul ne prend pas. La mesure I1 renseignera l'usage.
+
+### Gateway (phase-7-gateway-cadrage.md §11, §13)
+- **DP-GW-1 à DP-GW-7 retenues telles que proposées.**
+- **Q-GW-1** : seuils E9 = 10 échecs par 15 min, par IP et par e-mail (valeur proposée), avec un interrupteur séparé pour couper la limite sans redéploiement.
+- **Q-GW-2** : principe accepté pour F3 (retrait de `backend/` après une étiquette d'archive, image `api` conservée 30 jours). Ce point est lointain : il sera rappelé à l'utilisateur avant F3, car le retrait du code touche tout le dépôt.
+
+### PR #70 (scripts de recette), commit 6be9d9b — D-TESTS-1612, décision de Paul
+- `services/board-service/src/test/java/com/taskora/board/config/NginxClaimListenerStaticTest#noSecretAnywhere` est périmé depuis #58 (format `public_timed`, M12). L'interdiction globale de `$http_` dans un `log_format` devient une liste blanche stricte : seules `$http_referer` et `$http_user_agent` sont admises, et toute autre variable `$http_*` fait échouer le test en la nommant. Les autres assertions sont inchangées. Ajout du cas négatif `httpVariablesWhitelist` (`$http_authorization` et `$HTTP_COOKIE` refusées). Modification faite par BackTesteur. L'intention, aucun en-tête sensible dans les journaux, est conservée.
