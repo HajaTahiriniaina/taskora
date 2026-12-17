@@ -89,7 +89,7 @@ Validation : compatibilité (`AttachmentRoutingT2CompatTest`) [Manuel] — Accep
 #### SC-ATTACH-051 — Retour arrière de T2 : données lisibles par Symfony (critique)
 Étant donné des pièces jointes, miniatures et fichiers de texte riche créés par attachment-service (S3 et local)
 Quand Symfony les liste, les diffuse (`/uploads`, `/content`), les renomme et les supprime, et inversement
-Alors aucune différence de comportement : mêmes clés (motif), mêmes options d'objet, fichiers locaux lisibles par `api` (mode `0644`, dossiers `0755`, sans dépendre de l'uid), miniatures WebP affichées ; les objets supprimés par l'un ne sont plus servis par l'autre
+Alors aucune différence de comportement : mêmes clés (motif), mêmes options d'objet, fichiers locaux lisibles par `api` (sans ACL et sous umask 022 : mode `0644`, dossiers `0755` ; sinon les modes de Symfony, c'est-à-dire 0666 / 0777 filtrés par l'umask ou l'ACL par défaut du dossier, décision D-ATTACH-T2-PERM ; sans dépendre de l'uid), miniatures WebP affichées ; les objets supprimés par l'un ne sont plus servis par l'autre
 Validation : compatibilité (`T2RollbackInteropCompatTest`), intégration (`LocalWritePermissionsIT`) [back] — Acceptation : 0 écart
 
 #### SC-ATTACH-052 — Mémoire, concurrence et espace temporaire (important)
