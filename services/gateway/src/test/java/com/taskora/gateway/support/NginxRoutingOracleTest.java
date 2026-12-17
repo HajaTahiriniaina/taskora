@@ -1,0 +1,73 @@
+package com.taskora.gateway.support;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Garde-fou du test de parité : l'oracle lit bien nginx.conf et n'est pas vide (un corpus vide
+ * ferait passer SC-GW-001 sans rien prouver). Ne dépend d'aucun code de production.
+ */
+class NginxRoutingOracleTest {
+  private final NginxRoutingOracle oracle = NginxRoutingOracle.load();
+
+  @Test
+  @DisplayName("SC-GW-001 — l'oracle applique l'algorithme d'emplacements de nginx aux limites connues")
+  void knownLimits() {
+    assertThat(oracle.resolve("GET", "/api/me")).isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(oracle.resolve("POST", "/api/auth/login")).isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/me/x")).isEqualTo(NginxRoutingOracle.DEFAULT);
+    assertThat(oracle.resolve("GET", "/api/boards")).isEqualTo("BOARD_T1_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/notifications")).isEqualTo("NOTIFICATION_T1_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/notificationsX")).isEqualTo(NginxRoutingOracle.DEFAULT);
+    assertThat(oracle.resolve("GET", "/api/push/devices")).isEqualTo("NOTIFICATION_T2_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/boards/1/trello-files/x"))
+        .isEqualTo(NginxRoutingOracle.DEFAULT);
+    assertThat(oracle.resolve("GET", "/api/attachments/1/content"))
+        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
+    assertThat(oracle.resolve("HEAD", "/api/attachments/1/content"))
+        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
+    assertThat(oracle.resolve("POST", "/api/attachments/1/content"))
+        .isEqualTo(NginxRoutingOracle.DEFAULT);
+    assertThat(oracle.resolve("GET", "/api/attachments/1/preview"))
+        .isEqualTo("ATTACHMENT_T3_UPSTREAM");
+    assertThat(oracle.resolve("POST", "/api/uploads")).isEqualTo("ATTACHMENT_T2_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/trash/boards")).isEqualTo("BOARD_T1_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/trash/cards/3")).isEqualTo("BOARD_T5_UPSTREAM");
+  }
+
+  @Test
+  @DisplayName("SC-GW-001 — le corpus généré couvre les 13 clés d'amont et l'amont par défaut")
+  void corpusCoversEveryFamily() {
+    Set<String> paths = oracle.corpus();
+    Set<String> families = new java.util.TreeSet<>();
+    for (String path : paths) {
+      families.add(oracle.resolve("GET", path));
+    }
+
+    assertThat(paths.size()).isGreaterThan(100);
+    assertThat(families)
+        .containsExactlyInAnyOrder(
+            "IDENTITY_UPSTREAM",
+            "BOARD_T1_UPSTREAM",
+            "BOARD_T2_UPSTREAM",
+            "BOARD_T3_UPSTREAM",
+            "BOARD_T4_UPSTREAM",
+            "BOARD_T5_UPSTREAM",
+            "ATTACHMENT_T1_UPSTREAM",
+            "ATTACHMENT_T2_UPSTREAM",
+            "ATTACHMENT_T3_UPSTREAM",
+            "NOTIFICATION_T1_UPSTREAM",
+            "NOTIFICATION_T2_UPSTREAM",
+            NginxRoutingOracle.DEFAULT);
+  }
+
+  @Test
+  @DisplayName("SC-GW-001 — le développeur d'expressions produit les alternatives et les parties facultatives")
+  void expandsAlternativesAndOptionalGroups() {
+    assertThat(NginxRoutingOracle.expand("/api/(?:a|b)(/.*)?"))
+        .contains("/api/a", "/api/b", "/api/a/", "/api/b/x/y");
+  }
+}
