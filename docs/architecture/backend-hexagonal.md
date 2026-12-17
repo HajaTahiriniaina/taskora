@@ -1331,7 +1331,7 @@ La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test
 6. Journaux : ni `Authorization`, ni corps, ni chaîne de requête, ni valeur d'en-tête supprimé ; une ligne d'accès `méthode chemin statut famille durée` ; niveaux Netty/Reactor `wiretap` désactivés.
 
 ### G-ADR-7 — Erreurs émises par la gateway (contrat `gateway.yaml`)
-Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont résoluble pour la route (réglage invalide sans valeur de repli) → **503**. Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont).
+Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont utilisable pour la route → **503** (cas retenu à la réception des tests : valeur conforme au format de G-ADR-3 mais port hors 1–65535, p. ex. `127.0.0.1:99999` ; une valeur hors format reste traitée par le repli de G-ADR-3). Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont).
 
 ### G-ADR-8 — Ce qui n'est pas fait en G0
 - E9 (SC-GW-007) : propriétés `gateway.login-limit.enabled=false` (interrupteur, `GATEWAY_LOGIN_LIMIT_ENABLED`), `max-failures=10`, `window=15m` présentes et liées ; **aucun** filtre (G1). Un test vérifie seulement que l'activer en G0 ne change rien et que la valeur par défaut est `false`.
