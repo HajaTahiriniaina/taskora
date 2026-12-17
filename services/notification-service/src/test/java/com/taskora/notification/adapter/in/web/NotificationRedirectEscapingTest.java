@@ -13,8 +13,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 /**
  * SC-NOTIF-001 — 301 de la barre finale : verrouille l'échappement du corps (RedirectResponse de
  * Symfony, htmlspecialchars ENT_QUOTES) et l'URL brute de Location. Non-régression avant le
- * remplacement de la méthode maison d'échappement. Le chemin ne peut porter que des barres
- * finales (gabarit du filtre) : les caractères sensibles passent par la requête et l'en-tête Host.
+ * remplacement de la méthode maison d'échappement. Le chemin ne peut porter que des barres finales
+ * (gabarit du filtre) : les caractères sensibles passent par la requête et l'en-tête Host.
  */
 class NotificationRedirectEscapingTest {
 
@@ -48,7 +48,8 @@ class NotificationRedirectEscapingTest {
     request.setQueryString("q=\"<>'&r=1");
     request.addHeader("Host", "a&b\"c<d>e'f");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    MockFilterChain chain = new MockFilterChain(new HttpServlet() {}, new TrailingSlashGateFilter());
+    MockFilterChain chain =
+        new MockFilterChain(new HttpServlet() {}, new TrailingSlashGateFilter());
     new NotificationRouteFilter().doFilter(request, response, chain);
     return response;
   }
