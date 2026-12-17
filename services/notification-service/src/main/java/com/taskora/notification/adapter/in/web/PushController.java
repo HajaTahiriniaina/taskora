@@ -113,13 +113,13 @@ public class PushController {
       HttpServletRequest request, @AuthenticationPrincipal AuthenticatedUser me)
       throws IOException {
     Object body = decode(request);
-    SubscriptionRules.Outcome outcome = SubscriptionRules.subscribe(body);
-    if (outcome instanceof SubscriptionRules.Rejected rejected) {
-      return error(HttpStatus.BAD_REQUEST, rejected.message());
-    }
-    SubscriptionRules.Accepted ok = (SubscriptionRules.Accepted) outcome;
-    int id = subscribe.subscribe(me.id(), ok.endpoint(), ok.p256dh(), ok.auth(), ok.device());
-    return json(HttpStatus.CREATED, new IdOnly(id));
+    return switch (SubscriptionRules.subscribe(body)) {
+      case SubscriptionRules.Rejected rejected -> error(HttpStatus.BAD_REQUEST, rejected.message());
+      case SubscriptionRules.Accepted ok -> {
+        int id = subscribe.subscribe(me.id(), ok.endpoint(), ok.p256dh(), ok.auth(), ok.device());
+        yield json(HttpStatus.CREATED, new IdOnly(id));
+      }
+    };
   }
 
   /**
