@@ -67,6 +67,23 @@ class NginxRoutingOracleTest {
 
   @Test
   @DisplayName(
+      "SC-GW-001 — les routes d'import restent dans le corpus, sur l'amont par défaut (D-TESTS-2212)")
+  void importRoutesStayOnDefaultUpstreamAndInCorpus() {
+    String[] paths = {
+      "/api/import/trello",
+      "/api/import/trello/check",
+      "/api/boards/1/trello-files",
+      "/api/boards/1/trello-files/transfer",
+      "/api/boards/1/trello-files/retry"
+    };
+    for (String path : paths) {
+      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo(NginxRoutingOracle.DEFAULT);
+    }
+    assertThat(oracle.corpus()).contains(paths);
+  }
+
+  @Test
+  @DisplayName(
       "SC-GW-001 — le développeur d'expressions produit les alternatives et les parties facultatives")
   void expandsAlternativesAndOptionalGroups() {
     assertThat(NginxRoutingOracle.expand("/api/(?:a|b)(/.*)?"))

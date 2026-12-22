@@ -149,6 +149,12 @@ public final class GatewayFixture {
     // Clés interprétées par nginx seulement (G-ADR-4) : la gateway doit les ignorer.
     sb.append("map \"\" $identity_write_freeze { default \"off\"; }\n");
     sb.append("map \"\" $trash_purge_owner { default \"api\"; }\n");
+    // Clés d'import (D-TESTS-2212) : ignorées en G0. Elles visent un amont observé pour qu'un usage
+    // par la gateway apparaisse comme un écart de routage.
+    for (String tranche : List.of("t1", "t2")) {
+      sb.append("map \"\" $upstream_import_").append(tranche);
+      sb.append(" { default \"").append(hostPort("IDENTITY_UPSTREAM")).append("\"; }\n");
+    }
     return sb.toString();
   }
 

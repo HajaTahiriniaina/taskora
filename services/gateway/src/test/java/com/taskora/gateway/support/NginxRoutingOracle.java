@@ -100,6 +100,11 @@ public final class NginxRoutingOracle {
       if ("upstream_identity".equals(var)) {
         return "IDENTITY_UPSTREAM";
       }
+      // D-TESTS-2212 : import-service n'a pas d'amont dans la gateway en G0, ses routes restent
+      // dans le corpus et doivent aller sur l'amont par défaut (api:80).
+      if (var.matches("upstream_import_t[12]")) {
+        return DEFAULT;
+      }
       Matcher family =
           Pattern.compile("upstream_(board|attachment|notification)_t(\\d)").matcher(var);
       if (family.matches()) {
