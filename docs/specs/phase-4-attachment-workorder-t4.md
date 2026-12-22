@@ -227,3 +227,10 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 | D-ATT-T4-3 | Si la mesure trouve d'anciennes clés hors motif, leurs fichiers ne seraient plus supprimés à la purge. Que faire ? | **Ne pas basculer T4 tant que le compte n'est pas 0** ; décider alors sur le nombre réel. Si 0 : garder DV-6 |
 | D-ATT-T4-4 | Autoriser d'avance Manuel à remettre en `PENDING` un message de suppression passé `FAILED`, une fois la cause corrigée ? | **Oui** (rejeu sans effet nuisible), avec un compte rendu |
 | D-ATT-T4-5 | Notification T3 peut être prête bien avant T4, qui attend la bascule de T3 d'attachment. Poser quand même `STORAGE_INTERNAL_URL` lors de la recréation de `board` pour T3 ? | **Oui si les lots C, D et E de T4 sont fusionnés et les sondes de l'étape 4 vertes sur `api:80` et `web:8088`** : une seule coupure, amont T4 laissé à `api:80`. Sinon T3 seule (décision T3-2) |
+
+## Décisions de Paul (22/12/2026, par délégation)
+- **D-ATT-T4-1 = oui** : les 3 modifications de tests listées, par BackTesteur (Manuel pour les scripts CI), en commit séparé, sans retrait d'assertion.
+- **D-ATT-T4-2 = oui** : DV-28 à DV-31 acceptés.
+- **D-ATT-T4-3** : pas de bascule tant que `V-ATT1` n'est pas à 0.
+- **D-ATT-T4-4 = oui** : relance d'un message `FAILED` après correction de la cause, avec compte rendu.
+- **D-ATT-T4-5 = oui**, si C, D et E sont fusionnés et les sondes vertes ; sinon T3 de notification seule.
