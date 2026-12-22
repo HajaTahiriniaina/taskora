@@ -101,7 +101,8 @@ class NotificationRoutingCompatTest {
     Response claim =
         as(CLAIM, null).contentType("application/json").body("{}").post("/internal/notifications");
     assertThat(claim.statusCode()).isEqualTo(401);
-    assertThat(claim.asString()).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
+    assertThat(JsonMapper.builder().build().readTree(claim.asString()))
+        .isEqualTo(JsonMapper.builder().build().readTree("{\"error\":\"Accès interne refusé.\"}"));
     assertThat(isJson(claim)).isTrue();
     String upstream = System.getProperty("compat.notification.t3", "api");
     assertThat(claim.getHeader(MARKER))

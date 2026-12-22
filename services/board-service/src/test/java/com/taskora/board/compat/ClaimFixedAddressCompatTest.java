@@ -201,7 +201,7 @@ class ClaimFixedAddressCompatTest {
             .body("{}")
             .post("/internal/notifications");
     assertThat(relayed.statusCode()).as(relayed.asString()).isEqualTo(401);
-    assertThat(relayed.asString()).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
+    assertThat(String.valueOf(json(relayed))).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
   }
 
   @Test

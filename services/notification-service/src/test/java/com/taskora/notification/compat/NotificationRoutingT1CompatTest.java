@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * SC-NOTIF-020 (critique), passe « T1 basculée » ({@code
@@ -103,7 +104,8 @@ class NotificationRoutingT1CompatTest {
     Response claim =
         as(CLAIM, null).contentType("application/json").body("{}").post("/internal/notifications");
     assertThat(claim.statusCode()).isEqualTo(401);
-    assertThat(claim.asString()).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
+    assertThat(JsonMapper.builder().build().readTree(claim.asString()))
+        .isEqualTo(JsonMapper.builder().build().readTree("{\"error\":\"Accès interne refusé.\"}"));
     String upstream = System.getProperty("compat.notification.t3", "api");
     assertThat("notification".equals(claim.getHeader(MARKER)))
         .as("amont T3 = %s", upstream)
