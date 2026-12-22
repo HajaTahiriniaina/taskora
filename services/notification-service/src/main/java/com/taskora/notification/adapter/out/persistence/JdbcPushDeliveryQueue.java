@@ -3,10 +3,12 @@ package com.taskora.notification.adapter.out.persistence;
 import com.taskora.notification.application.port.out.PushDeliveryQueuePort;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -16,19 +18,26 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * File {@code notification.push_delivery} : instants en UTC, à la microseconde. Le nombre de lignes
  * <b>trouvées</b> fait foi ({@code useAffectedRows=false}, défaut du pilote).
+ *
+ * <p>{@code available_at} porte l'échéance d'envoi (ou le jeton de bail) d'une ligne {@code
+ * PENDING}, et la date de l'état final d'une ligne {@code DONE} ou {@code FAILED} : toute lecture
+ * d'une échéance filtre sur {@code status = 'PENDING'}.
  */
 public final class JdbcPushDeliveryQueue implements PushDeliveryQueuePort {
   private static final String HELD = " WHERE id = ? AND status = 'PENDING' AND available_at = ?";
 
   private final JdbcClient jdbc;
+  private final Clock clock;
 
   /**
    * Crée l'adaptateur.
    *
    * @param jdbc client JDBC
+   * @param clock horloge, qui date l'état final
    */
-  public JdbcPushDeliveryQueue(JdbcClient jdbc) {
+  public JdbcPushDeliveryQueue(JdbcClient jdbc, Clock clock) {
     this.jdbc = jdbc;
+    this.clock = clock;
   }
 
   @Override
@@ -72,7 +81,9 @@ public final class JdbcPushDeliveryQueue implements PushDeliveryQueuePort {
 
   @Override
   public boolean complete(long id, Instant token) {
-    return jdbc.sql("UPDATE notification.push_delivery SET status = 'DONE'" + HELD)
+    return jdbc.sql(
+                "UPDATE notification.push_delivery SET status = 'DONE', available_at = ?" + HELD)
+            .param(finalAt())
             .param(id)
             .param(utc(token))
             .update()
@@ -98,7 +109,10 @@ public final class JdbcPushDeliveryQueue implements PushDeliveryQueuePort {
   @Override
   public boolean fail(long id, Instant token, String lastError) {
     return jdbc.sql(
-                "UPDATE notification.push_delivery SET status = 'FAILED', last_error = ?" + HELD)
+                "UPDATE notification.push_delivery SET status = 'FAILED', available_at = ?,"
+                    + " last_error = ?"
+                    + HELD)
+            .param(finalAt())
             .param(lastError)
             .param(id)
             .param(utc(token))
@@ -128,8 +142,9 @@ public final class JdbcPushDeliveryQueue implements PushDeliveryQueuePort {
   @Override
   public int abandonPending() {
     return jdbc.sql(
-            "UPDATE notification.push_delivery SET status = 'FAILED', last_error = 'abandoned'"
-                + " WHERE status = 'PENDING'")
+            "UPDATE notification.push_delivery SET status = 'FAILED', available_at = ?,"
+                + " last_error = 'abandoned' WHERE status = 'PENDING'")
+        .param(finalAt())
         .update();
   }
 
@@ -145,9 +160,13 @@ public final class JdbcPushDeliveryQueue implements PushDeliveryQueuePort {
   public int deleteFinishedBefore(Instant limit) {
     return jdbc.sql(
             "DELETE FROM notification.push_delivery"
-                + " WHERE status IN ('DONE', 'FAILED') AND created_at < ?")
+                + " WHERE status IN ('DONE', 'FAILED') AND available_at < ?")
         .param(utc(limit))
         .update();
+  }
+
+  private LocalDateTime finalAt() {
+    return utc(clock.instant().truncatedTo(ChronoUnit.MICROS));
   }
 
   private static LocalDateTime utc(Instant instant) {

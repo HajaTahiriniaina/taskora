@@ -6,7 +6,7 @@ import com.taskora.notification.application.port.out.SchedulerLockPort;
 import java.time.Clock;
 import java.time.Duration;
 
-/** Purge des lignes terminées de plus de 7 jours, sous verrou (N-ADR-6 point 6). */
+/** Purge des lignes terminées depuis plus de 7 jours, sous verrou (N-ADR-6 point 6). */
 public final class PushPurgeService implements PurgePushDeliveriesUseCase {
   private static final String LOCK = "push-delivery-purge";
   private static final Duration LOCK_DURATION = Duration.ofMinutes(10);

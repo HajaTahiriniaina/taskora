@@ -8,6 +8,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 /**
  * File {@code notification.push_delivery} (N-ADR-13 points 4, 5 et 9). Toute finalisation est
  * conditionnée par le jeton de bail : {@code status = 'PENDING'} et {@code available_at = jeton}.
+ * Le passage à {@code DONE} ou {@code FAILED} date l'état final dans {@code available_at}.
  */
 public interface PushDeliveryQueuePort {
 
@@ -132,7 +133,7 @@ public interface PushDeliveryQueuePort {
   long countPending();
 
   /**
-   * Supprime les lignes {@code DONE} et {@code FAILED} créées avant la limite.
+   * Supprime les lignes {@code DONE} et {@code FAILED} dont l'état final précède la limite.
    *
    * @param limit limite
    * @return nombre de lignes

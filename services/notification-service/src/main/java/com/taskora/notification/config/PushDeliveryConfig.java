@@ -27,8 +27,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 public class PushDeliveryConfig {
 
   @Bean
-  PushDeliveryQueuePort pushDeliveryQueue(JdbcClient jdbc) {
-    return new JdbcPushDeliveryQueue(jdbc);
+  PushDeliveryQueuePort pushDeliveryQueue(JdbcClient jdbc, Clock clock) {
+    return new JdbcPushDeliveryQueue(jdbc, clock);
   }
 
   @Bean
