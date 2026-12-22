@@ -1,0 +1,33 @@
+{
+ "name": "Mini",
+ "lists": [
+  {
+   "id": "li1",
+   "name": "L",
+   "pos": 1
+  }
+ ],
+ "cards": [
+  {
+   "id": "68188c202ac19c51a12bfc87",
+   "idList": "li1",
+   "pos": 1,
+   "name": "A",
+   "idShort": 7
+  },
+  {
+   "id": "68188c203ce08765b3713e72",
+   "idList": "li1",
+   "pos": 2,
+   "name": "B",
+   "idShort": 7
+  },
+  {
+   "id": "68188c209c0f2ac1dcfd1f6c",
+   "idList": "li1",
+   "pos": 3,
+   "name": "C",
+   "idShort": 3
+  }
+ ]
+}

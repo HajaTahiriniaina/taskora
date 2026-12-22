@@ -1,0 +1,53 @@
+# import-service (I-ADR-6) : la configuration métier est lue par ses noms (IMPORT_DB_URL,
+# INTERNAL_SECRET_IMPORT_TO_BOARD…) et validée par ConfigurationGuard avant toute connexion.
+# Aucun secret ici : rien que des réglages techniques.
+spring:
+  application:
+    name: import-service
+  main:
+    banner-mode: "off"
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
+  flyway:
+    # Flyway ne gère que le schéma import, créé par l'init SQL (aucun DDL sur taskora).
+    schemas: import
+    default-schema: import
+    create-schemas: false
+    clean-disabled: true
+    locations: classpath:db/migration
+  web:
+    # Erreurs : jamais de trace, de message ni d'exception.
+    error:
+      include-stacktrace: never
+      include-message: never
+      include-binding-errors: never
+      include-exception: false
+      whitelabel:
+        enabled: false
+
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    # Un envoi trop gros est lu jusqu'au bout pour que le 400 parvienne au navigateur.
+    max-swallow-size: 30MB
+
+management:
+  server:
+    # /actuator/health pour le healthcheck Docker, jamais publié ni routé par nginx.
+    port: 8092
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    # Les journaux de fil du client HTTP Apache 5 contiennent les en-têtes, donc le jeton Trello.
+    org.apache.hc: WARN

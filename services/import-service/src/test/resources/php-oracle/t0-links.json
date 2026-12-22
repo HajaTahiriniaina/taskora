@@ -1,0 +1,165 @@
+{
+    "header": {
+        "generator": "services/import-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:6f072e408f800477a1b052bfa81ac3ec39afbe250f264c3be22239ed6e3dc3ca",
+        "php": "8.4.28",
+        "timezone": "Europe/Paris",
+        "iconv": "libiconv 1.18",
+        "sources": {
+            "src/Service/TrelloImporter.php": "b2ff5d8801b74f84e6443dc6cbfbd40d6fde4b1d974b1cc69deb6717c6f15665",
+            "src/Service/TrelloFileTransfer.php": "dfb9aa3a8bb44e3df2710dc911442a205a1b3dd0ed4a5a8815f55bee61e0ca80",
+            "src/Controller/ImportController.php": "078b3313c2025240bc0d58b658800a09ecd23bcbaba208cab5ad35ad376ceaf1",
+            "src/Entity/TrelloImportFile.php": "a1b9a5f9ae459f6ef3535dfe8baf625ee80b776683517a0cde79903c8b64719f",
+            "src/Service/ActivityLogger.php": "f31028b930b18271ba56e927e2b09f6675da019a07787f8fe604832f2436c711",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "doctrine-orm": "3.8.0",
+        "doctrine-dbal": "4.6.0"
+    },
+    "results": [
+        {
+            "input": "https://trello.com/c/AbCd1234/12-titre",
+            "result": {
+                "description": "/boards/@B?card=@C12",
+                "comment": "/boards/@B?card=@C12",
+                "cardLinks": 2
+            },
+            "warnings": 0
+        },
+        {
+            "input": "http://trello.com/c/AbCd1234",
+            "result": {
+                "description": "/boards/@B?card=@C12",
+                "comment": "/boards/@B?card=@C12",
+                "cardLinks": 2
+            },
+            "warnings": 0
+        },
+        {
+            "input": "voir https://trello.com/c/AbCd1234/12-titre-long?x=1, et https://trello.com/c/Zz9y8x7w.",
+            "result": {
+                "description": "voir /boards/@B?card=@C12 et /boards/@B?card=@C3.",
+                "comment": "voir /boards/@B?card=@C12 et /boards/@B?card=@C3.",
+                "cardLinks": 4
+            },
+            "warnings": 0
+        },
+        {
+            "input": "(https://trello.com/c/AbCd1234/titre) [https://trello.com/c/AbCd1234/t] \"https://trello.com/c/AbCd1234/t\" 'https://trello.com/c/AbCd1234/t' <https://trello.com/c/AbCd1234/t>",
+            "result": {
+                "description": "(/boards/@B?card=@C12) [/boards/@B?card=@C12] \"/boards/@B?card=@C12\" '/boards/@B?card=@C12' </boards/@B?card=@C12>",
+                "comment": "(/boards/@B?card=@C12) [/boards/@B?card=@C12] \"/boards/@B?card=@C12\" '/boards/@B?card=@C12' </boards/@B?card=@C12>",
+                "cardLinks": 10
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/ZzZz9999 autre tableau",
+            "result": {
+                "description": "https://trello.com/c/ZzZz9999 autre tableau",
+                "comment": "https://trello.com/c/ZzZz9999 autre tableau",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/AbCd1234extra",
+            "result": {
+                "description": "/boards/@B?card=@C12extra",
+                "comment": "/boards/@B?card=@C12extra",
+                "cardLinks": 2
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/AbCd123",
+            "result": {
+                "description": "https://trello.com/c/AbCd123",
+                "comment": "https://trello.com/c/AbCd123",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://www.trello.com/c/AbCd1234/x",
+            "result": {
+                "description": "https://www.trello.com/c/AbCd1234/x",
+                "comment": "https://www.trello.com/c/AbCd1234/x",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/b/AbCd1234/x",
+            "result": {
+                "description": "https://trello.com/b/AbCd1234/x",
+                "comment": "https://trello.com/b/AbCd1234/x",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "HTTPS://trello.com/c/AbCd1234/x",
+            "result": {
+                "description": "HTTPS://trello.com/c/AbCd1234/x",
+                "comment": "HTTPS://trello.com/c/AbCd1234/x",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/abcd1234/x",
+            "result": {
+                "description": "https://trello.com/c/abcd1234/x",
+                "comment": "https://trello.com/c/abcd1234/x",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/AbCd1234/é-accent",
+            "result": {
+                "description": "/boards/@B?card=@C12",
+                "comment": "/boards/@B?card=@C12",
+                "cardLinks": 2
+            },
+            "warnings": 0
+        },
+        {
+            "input": "https://trello.com/c/AbCd1234/a\nhttps://trello.com/c/Zz9y8x7w/b",
+            "result": {
+                "description": "/boards/@B?card=@C12\n/boards/@B?card=@C3",
+                "comment": "/boards/@B?card=@C12\n/boards/@B?card=@C3",
+                "cardLinks": 4
+            },
+            "warnings": 0
+        },
+        {
+            "input": "sans lien trello.com/c/AbCd1234",
+            "result": {
+                "description": "sans lien trello.com/c/AbCd1234",
+                "comment": "sans lien trello.com/c/AbCd1234",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        },
+        {
+            "input": "trello.com/c/ puis https://trello.com/c/AbCd1234",
+            "result": {
+                "description": "trello.com/c/ puis /boards/@B?card=@C12",
+                "comment": "trello.com/c/ puis /boards/@B?card=@C12",
+                "cardLinks": 2
+            },
+            "warnings": 0
+        },
+        {
+            "input": "",
+            "result": {
+                "description": null,
+                "comment": "",
+                "cardLinks": 0
+            },
+            "warnings": 0
+        }
+    ]
+}

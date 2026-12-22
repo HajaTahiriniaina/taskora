@@ -1,0 +1,251 @@
+{
+ "name": "   ",
+ "desc": "0",
+ "prefs": {
+  "background": "grey"
+ },
+ "members": [
+  {
+   "id": "67c2daa05c9a8ce583e2f4e6",
+   "fullName": "Zoë NOBODY"
+  },
+  {
+   "id": "67c2daa0a3bf1053fcc9a4fb",
+   "fullName": "chloé  trash"
+  },
+  {
+   "id": "67c2daa074ce740d70722f12",
+   "fullName": "Ørsted Straße"
+  }
+ ],
+ "labels": [
+  {
+   "id": "l1",
+   "name": "0",
+   "color": "black_dark"
+  },
+  {
+   "id": "l2",
+   "name": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "color": null
+  }
+ ],
+ "lists": [
+  {
+   "id": "67c2daa02d1852e36c352338",
+   "name": "0",
+   "pos": 3
+  },
+  {
+   "id": "67c2daa0b3c221d6601f8f4d",
+   "name": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "pos": 3
+  },
+  {
+   "id": "67c2daa0f0201eadaf1bff45",
+   "name": "",
+   "pos": 2
+  },
+  {
+   "id": "67c2daa01caf21b2ae0097b6",
+   "name": "Fermée",
+   "pos": 1,
+   "closed": true
+  },
+  {
+   "id": "67c2daa079e4f3fd362a3744",
+   "name": "Sans pos"
+  }
+ ],
+ "cards": [
+  {
+   "id": "68fd6b8887c31c69cc4a2459",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "0",
+   "pos": 0,
+   "idShort": 7
+  },
+  {
+   "id": "68fd6b88277f91d89077a40f",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+   "pos": 1,
+   "idShort": 300,
+   "desc": "0",
+   "due": "2026-03-01T10:00:00.000Z"
+  },
+  {
+   "id": "68fd6b88c894e0753b6c234a",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "pos": 2,
+   "desc": "  \n ",
+   "due": "2026-03-01T10:00:00+02:00"
+  },
+  {
+   "id": "68fd6b88efd9696a68ea5c6e",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "",
+   "pos": 3,
+   "idShort": 0,
+   "due": "2026-03-01T10:00:00",
+   "closed": true
+  },
+  {
+   "id": "zz-not-hex",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "id non hexadécimal",
+   "pos": 4,
+   "due": "2026-03-01",
+   "closed": true,
+   "dateLastActivity": "2025-07-01T00:00:00.000Z"
+  },
+  {
+   "id": "68fd6b88b6505cd96b61c754",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "due gap printemps",
+   "pos": 5,
+   "due": "2026-03-29T02:30:00"
+  },
+  {
+   "id": "68fd6b8837093cea11e34c4d",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "due vide",
+   "pos": 6,
+   "due": "",
+   "dueComplete": true
+  },
+  {
+   "id": "68fd6b88a79a2bc156a1321c",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "due nulle",
+   "pos": 7,
+   "due": null,
+   "dueComplete": false
+  },
+  {
+   "id": "68fd6b880742a902a42629f2",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "due et couleurs",
+   "pos": 8,
+   "due": "2026-10-25T02:30:00",
+   "cover": {
+    "color": "pink_light"
+   }
+  },
+  {
+   "id": "68fd6b882237c6b521d49b6e",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "cover inconnue",
+   "pos": 9,
+   "cover": {
+    "color": "magenta"
+   },
+   "idMembers": [
+    "67c2daa05c9a8ce583e2f4e6",
+    "67c2daa0a3bf1053fcc9a4fb",
+    "67c2daa074ce740d70722f12"
+   ],
+   "idLabels": [
+    "inconnu"
+   ]
+  },
+  {
+   "id": "68fd6b886a160a1ddb0e77fa",
+   "idList": "67c2daa02d1852e36c352338",
+   "name": "liens",
+   "pos": 10,
+   "desc": "http://trello.com/c/Abcdefgh/x puis https://trello.com/c/Abcdefgh) et https://trello.com/c/Abcdefg (7) et https://trello.com/c/abcdefghi/x",
+   "shortLink": "Abcdefgh"
+  },
+  {
+   "id": "68fd6b88310c104d236c31a7",
+   "idList": "67c2daa0b3c221d6601f8f4d",
+   "name": "autre liste",
+   "pos": 5,
+   "idShort": 8
+  },
+  {
+   "id": "68fd6b88ce0327a1f4b9f19a",
+   "idList": "67c2daa01caf21b2ae0097b6",
+   "name": "liste fermée",
+   "pos": 12
+  },
+  {
+   "id": "68fd6b883bdedbad80e21848",
+   "idList": "67c2daa079e4f3fd362a3744",
+   "name": "liste sans pos",
+   "pos": null
+  },
+  {
+   "id": "68fd6b88e58c4345cf396446",
+   "idList": "67c2daa0f0201eadaf1bff45",
+   "name": "mêmes pos",
+   "pos": 2.0
+  },
+  {
+   "id": "68fd6b88813c462f63cd6592",
+   "idList": "67c2daa0f0201eadaf1bff45",
+   "name": "mêmes pos 2",
+   "pos": 2
+  }
+ ],
+ "checklists": [],
+ "actions": [
+  {
+   "id": "a1",
+   "type": "commentCard",
+   "date": "2025-05-05T05:05:05.000Z",
+   "idMemberCreator": "ext",
+   "memberCreator": {
+    "fullName": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+   },
+   "data": {
+    "card": {
+     "id": "68fd6b8887c31c69cc4a2459"
+    },
+    "text": "long auteur"
+   }
+  },
+  {
+   "id": "a2",
+   "type": "createCard",
+   "date": "2025-05-05T05:05:06+02:00",
+   "idMemberCreator": "ext",
+   "memberCreator": {
+    "fullName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "data": {
+    "card": {
+     "id": "68fd6b8887c31c69cc4a2459"
+    },
+    "list": {
+     "name": "0"
+    }
+   }
+  },
+  {
+   "id": "a3",
+   "type": "commentCard",
+   "date": "2025-05-05",
+   "idMemberCreator": "67c2daa05c9a8ce583e2f4e6",
+   "data": {
+    "card": {
+     "id": "68fd6b88277f91d89077a40f"
+    },
+    "text": "membre rapproché sur export"
+   }
+  },
+  {
+   "id": "a4",
+   "type": "commentCard",
+   "idMemberCreator": "67c2daa074ce740d70722f12",
+   "data": {
+    "card": {
+     "id": "68fd6b88c894e0753b6c234a"
+    },
+    "text": "sans date"
+   }
+  }
+ ]
+}

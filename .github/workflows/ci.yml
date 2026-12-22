@@ -42,6 +42,9 @@ jobs:
       notification_service: ${{ steps.diff.outputs.notification_service }}
       notification_security: ${{ steps.diff.outputs.notification_security }}
       notification_compat: ${{ steps.diff.outputs.notification_compat }}
+      import_service: ${{ steps.diff.outputs.import_service }}
+      import_security: ${{ steps.diff.outputs.import_security }}
+      import_compat: ${{ steps.diff.outputs.import_compat }}
       frontend: ${{ steps.diff.outputs.frontend }}
       frontend_e2e_attachment_notif: ${{ steps.diff.outputs.frontend_e2e_attachment_notif }}
       gateway: ${{ steps.diff.outputs.gateway }}
@@ -114,6 +117,11 @@ jobs:
           notification_service="$(match '^(services/notification-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
           notification_security="$(match '^(services/notification-service/pom\.xml$|services/pom\.xml$|\.github/workflows/notification-security\.yml$)')"
           notification_compat="$(match '^(services/notification-service/|services/board-service/|services/identity-service/|services/attachment-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/notification-compose-check\.sh$|\.github/workflows/notification-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
+          # import-service (phase 6, demande IC1) ; import_compat inclut backend/ (sources comparées par la
+          # garde de l'oracle) et l'outillage du job.
+          import_service="$(match '^(services/import-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/import-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docs/contracts/openapi/attachment-service\.imports\.internal\.yaml$|\.github/scripts/import-trello-leak-check\.sh$|\.github/workflows/import-service\.yml$)|^\.github/actions/maven-mirror/')"
+          import_security="$(match '^(services/import-service/pom\.xml$|services/pom\.xml$|\.github/workflows/import-security\.yml$)')"
+          import_compat="$(match '^(services/import-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/import-[^/]*$|\.github/workflows/import-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # e2e @notif et @attachment : zone propre, pour ne pas relancer tout frontend.yml sur une
           # modification d'attachment-service ou de notification-service.
@@ -124,8 +132,8 @@ jobs:
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/docker/taskora-upstream$|\.github/workflows/gateway-(service|security)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
-          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1) et
-          # notification (NT1).
+          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1),
+          # notification (NT1) et import (IC1).
           if [ "$EVENT" = push ]; then
             backend=false
             identity_security=false
@@ -136,6 +144,8 @@ jobs:
             attachment_compat=false
             notification_security=false
             notification_compat=false
+            import_security=false
+            import_compat=false
           fi
 
           {
@@ -152,6 +162,9 @@ jobs:
             echo "notification_service=$notification_service"
             echo "notification_security=$notification_security"
             echo "notification_compat=$notification_compat"
+            echo "import_service=$import_service"
+            echo "import_security=$import_security"
+            echo "import_compat=$import_compat"
             echo "frontend=$frontend"
             echo "frontend_e2e_attachment_notif=$frontend_e2e_attachment_notif"
             echo "gateway=$gateway"
@@ -280,6 +293,35 @@ jobs:
       contents: read
     uses: ./.github/workflows/notification-compat.yml
 
+  import-service:
+    needs: changes
+    if: needs.changes.outputs.import_service == 'true'
+    permissions:
+      contents: read
+      actions: read # import-test-report
+      checks: write # import-test-report (seul job appelé qui l'utilise)
+    uses: ./.github/workflows/import-service.yml
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  import-security:
+    needs: changes
+    if: needs.changes.outputs.import_security == 'true'
+    permissions:
+      contents: read
+      actions: read # upload-sarif
+      security-events: write # upload-sarif
+    uses: ./.github/workflows/import-security.yml
+    secrets:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+  import-compat:
+    needs: changes
+    if: needs.changes.outputs.import_compat == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/import-compat.yml
+
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -320,7 +362,7 @@ jobs:
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, frontend, frontend-e2e-attachment-notif, gateway-service, gateway-security]
+    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, import-service, import-security, import-compat, frontend, frontend-e2e-attachment-notif, gateway-service, gateway-security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1369,3 +1369,87 @@ Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exé
   8. **Sortie réseau** : surcouche `docker-compose.notification-egress.yml` (Manuel, déjà présente, inchangée) attachée au moment de la bascule de T2 ; liste blanche et filtre d'adresses du service seuls garants des destinations (N-ADR-5).
   9. **Tests** : commit de référence `test(notification): tranche T2` ; ajouts ultérieurs par BackTesteur seulement, avec l'accord écrit de BackAli, listés dans la revue ; **aucun test de `main` ni de T1 modifié**. Le test de T1 `NotificationAuthIT#pushAndInternalAreNotServed` (5 cas push attendus à 404) devient faux par construction : demande d'autorisation à l'utilisateur, aucune modification sans elle.
 - **Conséquences** : SC-PUSH-001 à 004, 007, 008, 010 ; SC-NOTIF-017 (T2), 018, 020 (T2), 024, 025, 029 (volet code), 031 (volet T2) ; demande CI [notification-t2.md](../ci/requests/notification-t2.md).
+
+## 13. Décisions d'architecture d'import-service (phase 6)
+
+Références : [phase-6-import-cadrage.md](../specs/phase-6-import-cadrage.md) (IF1–IF24, EI1–EI10, §4, §6), [phase-6-import-workorder-t0.md](../specs/phase-6-import-workorder-t0.md), décisions D-IMP-1 à D-IMP-9 retenues telles que proposées au §13 du cadrage (PR #73). Contrats : `import-service.yaml`, `import-service.internal.yaml`, ajouts publiés dans `board-service.internal.yaml` et dans `attachment-service.imports.internal.yaml` (fichier distinct, car `ContractCoverageTest#internalOperations` d'attachment fixe la liste de `attachment-service.internal.yaml` ; fusion en T2). BackAli, 17/12/2026, étape 0 de T0.
+
+### I-ADR-1 — Structure hexagonale, JDBC, ni JPA ni Spring Data REST
+- **Décision** :
+  1. Module `services/import-service`, paquet racine **`com.taskora.imports`** (`import` est un mot réservé Java), profil Maven `import-module` activé par `${basedir}/import-service/pom.xml` (comme A-ATT-8, N-ADR-1). Couches :
+     | Couche | Contenu T0 |
+     |---|---|
+     | `domain.trello` | analyseur **pur** : `TrelloExportParser` (validation de forme IF4/EI2, puis normalisation), `TrelloNameNormalizer` (`norm`), `TrelloColors` (`COLORS`, `BACKGROUNDS`), `TrelloDates` (`dateFromId`, dates d'export → heure murale), `TrelloHistoryMapper` (`historyEntries`), `CardNumbering` (IF7, E14, EI3), `TrelloFileUrl` (`FILE_URL`, `isTrelloFileUrl`), `TrelloCredentials` (`assertCredentials`, `toString()` masqué), `PhpString` (`trim`, `mb_substr`, conversions `(string)`) |
+     | `domain.model` | `TrelloImportCommand` (v1, I-ADR-3), `ImportReport`, `KnownUser`, `TrelloImportFile`, `FileStats`, `ImportValidationException` (message exact) |
+     | `domain.client` | résultats scellés du client Trello : `Downloaded`, `TokenRejected`, `NotFound`, `Refused(status)`, `RateLimited(seconds)`, `TooLarge`, `NetworkError`, `Timeout` ; `TrelloAccount(fullName, username)` |
+     | `application.port.in` | T0 : `ImportTrelloExportUseCase`, `CheckTrelloCredentialsUseCase` (servis derrière le routage par défaut, testés en MockMvc) ; T2 : `TransferFilesUseCase`, `RetryFilesUseCase`, `AbandonFilesUseCase`, `FileStatusQuery` |
+     | `application.port.out` | `KnownUsersPort`, `BoardImportPort` (appel de `POST /internal/imports/trello`), `TrelloClientPort`, `TrelloImportFilePort`, `FileClaimPort`, `BoardAccessPort`, `LegacyClockPort`, `UnitOfWorkPort` |
+     | `application.service`, `application.tx` | Java pur ; seul `application.tx` appelle `UnitOfWorkPort.inTransaction` |
+     | `adapter.in.web` (+ `.security`) | `ImportController`, `TrelloCheckController` (T0) ; `TrelloFilesController` (T2) ; `ApiErrorHandler`, filtre JWT copié de board (B-ADR-2), `RoutingMarkerFilter` (`IMPORT_ROUTING_MARKER`) |
+     | `adapter.in.cli` | `--import.trello=<fichier> --import.owner=<email>` (D-IMP-7) et `--import.verify=baseline|check` : **T1**, rien en T0 |
+     | `adapter.out.persistence` | `Jdbc*` (`JdbcClient`, SQL écrit à la main), `JdbcUnitOfWork`, `LegacyClock` (I-ADR-5), `DatabaseStartupCheck` |
+     | `adapter.out.trello` | `HttpTrelloClient` (I-ADR-4), `TrelloHostResolver` (adresses publiques seulement) |
+     | `adapter.out.internal` | `HttpBoardImportClient` (RestClient vers `web:8088`, secret `INTERNAL_SECRET_IMPORT_TO_BOARD`) ; attachment en T2 |
+     | `config` | assemblage, `ConfigurationGuard`, `ImportProperties` (I-ADR-6), `SecurityConfig` |
+  2. **Ni JPA, ni Hibernate, ni Spring Data REST** (B-ADR-1, A-ATT-1, N-ADR-1) : aucune lecture publique triviale, toutes les réponses sont des rapports calculés.
+  3. Une seule `DataSource` (compte `import`, base par défaut `taskora`). Flyway : `spring.flyway.schemas=import`, `default-schema=import`, `create-schemas=false`, `clean-disabled=true`, `V1__create_file_claim.sql` (`file_id INT PRIMARY KEY`, `claimed_until DATETIME(3) NOT NULL`, `owner CHAR(36) NOT NULL`). Table toujours qualifiée `` `import`.file_claim `` (nom réservé SQL, entre accents graves). `sql_mode` contrôlé avant Flyway (refus sans `STRICT_TRANS_TABLES`). **Aucun DDL sur `taskora`.**
+  4. ArchUnit (`ArchitectureTest`, SC-IMPORT-035) en plus des règles du §3 : `domain` sans Spring, `java.sql`, JDBC, Jackson, `java.net`, `javax.net`, `org.apache.hc` ; `org.apache.hc` et `javax.net.ssl` confinés à `..adapter.out.trello..` ; `RestClient` confiné à `..adapter.out.internal..` ; aucun `WebClient`, `RestTemplate`, `java.net.http.HttpClient`, `URL#openConnection` ; `..application.tx..` ne dépend d'aucun port réseau (`TrelloClientPort`, `BoardImportPort`) ni de `..adapter.out.trello..`/`..adapter.out.internal..` (R-I4, `allowEmptyShould(true)`) ; aucune `RepositoryRestResource` ; aucune propriété nommée `*allowlist*|*whitelist*|*ssrf*|*allowed-host*` ; `TrelloCredentials` jamais passé à un journal.
+  5. Le domaine reçoit **le JSON déjà analysé** sous une forme neutre (`Map`/`List`/`String`/`Number`/`Boolean`/`null`) produite par l'adaptateur web avec Jackson (`USE_BIG_DECIMAL_FOR_FLOATS`, doublons de clé : **le dernier l'emporte**, comme `json_decode`) ; le domaine ne dépend pas de Jackson.
+
+### I-ADR-2 — Données et droits (D-IMP-1), compte `import`
+- **Décision** : `taskora.trello_import_file` partagée en place ; schéma technique `import`. Droits **exacts** du compte `import` (cadrage §4.2, figés ici ; la ligne `card` est **retirée** : `card_id` de la ligne suffit) :
+  | Objet | Droits |
+  |---|---|
+  | `taskora.trello_import_file` | `SELECT`, `UPDATE (status, error, attachment_id)`, `DELETE` |
+  | `taskora.board` | `SELECT (id, deleted_at)` |
+  | `taskora.board_member` | `SELECT (board_id, user_id, role)` |
+  | `taskora.user` | `SELECT (id, name, email)` |
+  | `import.*` | `SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES` (comme `notification.*`) |
+  Rien d'autre (ni `INSERT` sur `trello_import_file` : les lignes naissent chez board-service, D-IMP-2). Ajouts aux autres comptes (`GRANT` additifs, T1/T2, hors T0) : `board` → `INSERT` sur `taskora.trello_import_file` ; `attachment` → `UPDATE (description, cover_attachment_id, cover)` sur `card`, `UPDATE (content)` sur `comment`.
+- **Requêtes** : rapprochement (IF11) `SELECT DISTINCT u.id, u.name FROM user u JOIN board_member m ON m.user_id = u.id WHERE m.board_id IN (SELECT board_id FROM board_member WHERE user_id = ?) ORDER BY u.id` — l'ordre de PHP n'est pas spécifié (DQL sans `ORDER BY`) ; on fixe `u.id` croissant, homonymes : le dernier l'emporte (I-ADR-7, ID1). L'importateur est inséré en tête, comme `knownUsers`.
+- **Preuve (SC-IMPORT-033)** : la liste ci-dessus est versionnée par BackTesteur dans `services/import-service/src/test/resources/db/import-grants.sql` (source unique) ; `ImportDbPrivilegesIT` (Testcontainers) l'applique, vérifie que chaque requête du service passe et que les autres échouent (1142/1143), que Flyway ne crée que `import`, et que l'empreinte du schéma `taskora` est inchangée. **La conformité de `db-init` à ce fichier** (rejeu de `10-taskora-init.sh` avec `IMPORT_DB_PASSWORD`, `SHOW GRANTS` comparé) est l'objet du job `import-compat` de Manuel (étape 4, hors de cette PR), car `docker/mariadb/**` est à Manuel.
+
+### I-ADR-3 — Analyseur pur et `TrelloImportCommand/v1` (D-IMP-2)
+- **Décision** :
+  1. `TrelloExportParser.parse(Object json, long ownerId, List<KnownUser> known, Instant now)` → `TrelloImportCommand` ou `ImportValidationException`. **Pur et déterministe** (l'instant « maintenant » est un paramètre). Ordre : contrôles IF4 (taille et `JSON invalide.` à l'adaptateur web, avant le domaine), puis forme (IF4 + EI2 : tout type inattendu, `idShort` non entier, date illisible → `Ce fichier n'est pas un export JSON de tableau Trello.`), **avant** toute production.
+  2. La commande porte des **valeurs prêtes à écrire**, identiques à ce que Doctrine écrirait : titres tronqués (`mb_substr` en points de code), défauts, couleurs hexadécimales, fonds, positions, numéros, `cardSeq`, et **dates en heure murale** `yyyy-MM-dd HH:mm:ss` telle que Symfony l'enregistre (l'oracle tranche les cas : `dateFromId`, dates ISO avec `Z` ou décalage, « now »). board-service n'interprète rien (sauf la réécriture des liens internes IF14, qui exige les ids).
+  3. Références internes par **index** dans la commande (`labels[i]`, `lists[i]`, `cards[i]`) ; aucun id Trello ne sort de l'analyseur sauf `trelloId` et `url` des fichiers en attente et `shortLink` des cartes (IF14).
+  4. Le rapport est calculé par l'analyseur, sauf `cardLinks` rendu par board-service (`{boardId, cardLinks}`) ; import-service assemble `{boardId, report}` dans l'ordre des clés de Symfony.
+  5. Schéma : `TrelloImportCommandV1` dans `board-service.internal.yaml` (publié en T0, implémenté en T1). Borne : 64 Mio.
+
+### I-ADR-4 — Client Trello (Apache HttpClient 5 classique, comme N-ADR-3/5)
+- **Décision** : `HttpTrelloClient` derrière `TrelloClientPort` (`check(credentials)`, `download(credentials, url, sink, deadline)`), un client par instance avec `DnsResolver` et `SSLContext` **injectés par le constructeur** (test : WireMock HTTPS + résolveur de test fournis par le contexte de test, jamais par une propriété lisible en exploitation).
+  1. **Liste blanche dans le code** : `trello.com`, `api.trello.com`, schéma `https`, port 443 implicite ; non désactivable. URL de fichier : motif `FILE_URL` d'IF12 contrôlé avant toute connexion, **à la parité de PHP** pour le classement (le `$` de PCRE accepte un `\n` final, oracle `t0-file-url.json`, comme `assertCredentials`) ; le client refuse ensuite toute URL contenant un caractère de contrôle ou non analysable en URI (`NetworkError`, aucune connexion).
+  2. **Résolution** : toute adresse non publique (boucle, privée RFC 1918, lien local, ULA, CGNAT, multicast, non spécifiée, IPv4 mappée) → aucune connexion (`NetworkError`) ; le résolveur est la seule source d'adresses (aucune résolution implicite).
+  3. **Redirections** gérées à la main : ≤ 3, HTTPS seulement, **cible dans la liste blanche** (plus strict que Guzzle, D-IMP-6) ; sinon `NetworkError` sans connexion. `Authorization: OAuth oauth_consumer_key="…", oauth_token="…"` construit à chaque requête juste avant l'envoi, jamais stocké dans un champ, jamais journalisé (journal de `org.apache.hc` au niveau `WARN` au plus, et masquage vérifié par SC-IMPORT-031).
+  4. **Échéances** : connexion 10 s ; lecture par paquet 10 s ; passe entière 45 s (EI6, utilisée en T2) ; `check` : 10 s de connexion, 20 s au total.
+  5. **Résultats** (IF16, IF18) : 200 → succès (`check` : `{fullName, username}`, chaînes vides si corps illisible) ; 401 → `TokenRejected` (422) ; 404 → `NotFound` ; 429 → `RateLimited(clamp(Retry-After, 1, 60), défaut 10)` (absent → 10 ; valeur non entière ou date HTTP → `(int)` de PHP = 0, bornée à **1**, parité constatée par BackTesteur le 17/12/2026) ; autre → `Refused(n)` ; `Content-Length` > 100 Mio → `TooLarge` sans lire le corps ; flux sans longueur : coupure à 100 Mio + 1 octet → `TooLarge` (EI5) ; exception d'E/S → `NetworkError` ; échéance → `Timeout`. `check` en `NetworkError`/`Timeout` → 502 `Trello ne répond pas correctement. Réessayez plus tard.` (EI7) ; statut ≠ 200/401 → 502 `Trello ne répond pas correctement (HTTP n). Réessayez plus tard.`
+  6. Flux vers un fichier temporaire sous `/tmp` (borné par le `tmpfs` de 2 × 105 Mio), supprimé dans `finally` ; jamais en mémoire.
+
+### I-ADR-5 — `LegacyClock`
+Copie identique de celle d'attachment (A-ATT-5, N-ADR-8 point 1), dans `com.taskora.imports.adapter.out.persistence`, avec mention d'origine. Sert à `date` de `trello_import_file` (lecture) et à `now` de l'analyseur. La présentation ATOM n'est pas utilisée en T0.
+
+### I-ADR-6 — Configuration et refus de démarrer (noms seulement)
+`ImportProperties` (`record`, `toString()` sans valeur) construit par `ConfigurationGuard` avant toute connexion ; message d'arrêt sans valeur (SC-IMPORT-034) :
+| Variable | Règle |
+|---|---|
+| `IMPORT_DB_URL` / `IMPORT_DB_USER` | défauts `jdbc:mariadb://database:3306/taskora` / `import` |
+| `IMPORT_DB_PASSWORD` | obligatoire, sinon `IMPORT_DB_PASSWORD est obligatoire.` |
+| `INTERNAL_SECRET_IMPORT_TO_BOARD`, `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` | obligatoires dès T0, ≥ 32 caractères, distincts entre eux et du mot de passe, sinon `<NOM> est vide, trop court ou réutilisé.` |
+| `BOARD_INTERNAL_URL`, `ATTACHMENT_INTERNAL_URL` | défaut `http://web:8088` ; URL absolue `http` ou `https` avec hôte, sans informations d'utilisateur, requête ni fragment, sinon `<NOM> est invalide.` |
+| `LEGACY_ZONE` | défaut `Europe/Paris` |
+| `JWT_PUBLIC_KEY_PATH` | défaut `/run/taskora/jwt/public.pem` |
+| `IMPORT_ROUTING_MARKER` | `on` → `X-Taskora-Backend: import` ; défaut `off` |
+| `INTERNAL_API_SECRET`, `INTERNAL_SECRET_BOARD_TO_SYMFONY`, `INTERNAL_SECRET_IDENTITY_TO_BOARD`, `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`, `JWT_PASSPHRASE`, `JWT_SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`, `VAPID_PRIVATE_KEY`, `TRELLO_KEY`, `TRELLO_TOKEN` | **interdites** : présentes et non vides → `<NOM> ne doit pas être fourni à import-service.` |
+Compte sans droits (aucun `SELECT` sur `trello_import_file`) → refus `Le compte import n'a pas les droits attendus.` Ports : 8080 (API), 8092 (gestion, `/actuator/health` seul). Conteneur : uid **10005**, `read_only`, `tmpfs /tmp` 210 Mio, `cap_drop ALL`, `no-new-privileges`, réseau `backend` (+ `import-egress` par surcouche), aucun port publié, `mem_limit` = `memswap_limit` = **1536m**, `-XX:MaxRAMPercentage=37` (tas ~568 Mio : export de 20 Mio analysé + commande jusqu'à 64 Mio ; le reste pour le hors tas et `tmpfs /tmp`) — décision de Paul : à 768m, le conteneur est tué après cinq analyses d'un export de 20 Mio. Multipart : `max-file-size` 20 Mio, `max-request-size` 21 Mio, dépassement → 400 de Symfony (pas 413).
+
+### I-ADR-7 — Divergences voulues (liste fermée)
+EI1 à EI7 corrigées (D-IMP-6), EI8 à EI10 conservées. Plus, nommées dans les tests oracle :
+- **ID1** ordre des utilisateurs connus non spécifié chez PHP → `u.id` croissant (homonymes : le plus grand id l'emporte) ;
+- **ID2** redirection hors liste blanche refusée (Guzzle la suivait sans `Authorization`) ;
+- **ID3** EI2 couvre aussi `idShort` non entier (PHP : `(int)"x"` = 0 → numéro libre) et toute valeur de date illisible (PHP : exception → 500).
+Constats de l'oracle (BackTesteur, 17/12/2026), **parité retenue** : translittération `iconv ASCII//TRANSLIT` de libiconv 1.18 de l'image (« É » → « 'E », donc « Élodie Durand » ne rapproche pas « elodie durand » : SC-IMPORT-005 sera relu par Paul) ; dates d'export : chiffres conservés sans conversion quand un décalage est présent, heure de Paris sinon (heure inexistante de mars décalée) ; `dateFromId` hors `^[0-9a-f]{8}` → maintenant ; chaîne `"0"` fausse (défauts) ; auteurs externes tronqués à 120.
+Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est un défaut.
+
+### I-ADR-8 — Oracle PHP de T0
+`services/import-service/src/test/resources/php-oracle/` (BackTesteur) : `generate.sh` sur le modèle de notification (garde des sha256 de `TrelloImporter.php`, `TrelloFileTransfer.php`, `ImportController.php`, `TrelloImportFile.php`, `ActivityLogger.php`, `composer.lock`), conteneur jetable `--network none --read-only --cap-drop ALL`, sans variable ni base de pile. Image : construite depuis `backend/` sous `docker-build.lock` (`taskora-import-t0-oracle-api:local`), supprimée après génération. Liste fermée : `norm`, `dateFromId`, `COLORS`/`BACKGROUNDS`, `historyEntries`, réécriture des liens internes, `isTrelloFileUrl`, `assertCredentials` (appelées par réflexion), et **projection de l'import complet** de la fixture de SC-IMPORT-001 (+ cas sans doublon de SC-IMPORT-029) : `TrelloImporter::import` sur SQLite jetable dans `/tmp` du conteneur (schéma créé par `doctrine:schema:create`, utilisateurs de la fixture insérés), tableau relu en JSON canonique (colonnes telles qu'écrites, heure murale). Si `pdo_sqlite` manque à l'image, repli : MariaDB jetable sur un réseau Docker interne jetable (`-p taskora-import-t0-oracle`), `down -v`. La CI ne relance jamais PHP ; `import-compat` contrôle les sha256.

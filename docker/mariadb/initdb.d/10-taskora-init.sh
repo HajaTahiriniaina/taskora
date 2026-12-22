@@ -17,13 +17,17 @@
 #     UPDATE (is_read) ; push_subscription sans UPDATE d'endpoint ; internal_event_receipt : SELECT,
 #     INSERT ; SELECT par colonne sur board, card, user ; jamais de DDL sur taskora) — seulement si
 #     NOTIFICATION_DB_PASSWORD est défini (profil notification) ;
+#   * schéma `import` + compte `import` avec EXACTEMENT les droits d'I-ADR-2
+#     (services/import-service/src/test/resources/db/import-grants.sql : trello_import_file SELECT,
+#     DELETE, UPDATE (status, error, attachment_id) ; SELECT par colonne sur board, board_member,
+#     user ; jamais de DDL sur taskora) — seulement si IMPORT_DB_PASSWORD est défini (profil import) ;
 #   * base `<DB_NAME>_test` pour PHPUnit (doctrine.yaml when@test ajoute « _test »)
 #     et droits du compte applicatif dessus.
 #
 # Trois façons de l'exécuter (même script, ré-exécutable sans effet de bord) :
 #   1. volume vide : automatiquement par /docker-entrypoint-initdb.d (socket local) ;
 #   2. volume existant : docker compose exec database /docker-entrypoint-initdb.d/10-taskora-init.sh
-#   3. service `db-init` (profils identity, board, attachment et notification) : client MariaDB en TCP (DB_HOST=database),
+#   3. service `db-init` (profils identity, board, attachment, notification et import) : client MariaDB en TCP (DB_HOST=database),
 #      après les migrations Symfony, pour accorder les droits sur les tables de taskora.
 #   (4. tests d'intégration de board-service : copié dans /docker-entrypoint-initdb.d/ d'un
 #      conteneur Testcontainers APRÈS le schéma taskora généré, voir docs/ci/requests/backend.md §B6 ;
@@ -36,7 +40,8 @@
 #   BOARD_DB_PASSWORD (facultatif : vide = compte board non créé ni modifié),
 #   BOARD_GRANT_COMMENT_FILES (on | off, défaut off : INSERT sur taskora.attachment, T4 seulement),
 #   ATTACHMENT_DB_PASSWORD (facultatif : vide = schéma et compte attachment ni créés ni modifiés),
-#   NOTIFICATION_DB_PASSWORD (facultatif : vide = schéma et compte notification ni créés ni modifiés).
+#   NOTIFICATION_DB_PASSWORD (facultatif : vide = schéma et compte notification ni créés ni modifiés),
+#   IMPORT_DB_PASSWORD (facultatif : vide = schéma et compte import ni créés ni modifiés).
 set -eu
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}"
@@ -160,6 +165,33 @@ if [ "$has_notification_tables" = "$notification_tables_expected" ] && [ "$has_n
   notification_taskora_ready=1
 fi
 
+# I-ADR-2 (import-service) : mêmes règles, 4 tables et 12 colonnes contrôlées avant d'émettre.
+IMPORT_TABLES="trello_import_file board board_member user"
+IMPORT_COLUMNS="trello_import_file.status trello_import_file.error trello_import_file.attachment_id
+board.id board.deleted_at
+board_member.board_id board_member.user_id board_member.role
+user.id user.name user.email"
+import_tables_expected=0
+import_tables_in=""
+for t in $IMPORT_TABLES; do
+  import_tables_expected=$((import_tables_expected + 1))
+  import_tables_in="${import_tables_in:+$import_tables_in,}'$t'"
+done
+import_columns_expected=0
+import_columns_in=""
+for tc in $IMPORT_COLUMNS; do
+  import_columns_expected=$((import_columns_expected + 1))
+  import_columns_in="${import_columns_in:+$import_columns_in,}('${tc%%.*}','${tc#*.}')"
+done
+has_import_tables=$(echo "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${APP_DB}' AND TABLE_NAME IN (${import_tables_in});" \
+  | sql "$@" --batch --skip-column-names)
+has_import_columns=$(echo "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='${APP_DB}' AND (TABLE_NAME, COLUMN_NAME) IN (${import_columns_in});" \
+  | sql "$@" --batch --skip-column-names)
+import_taskora_ready=0
+if [ "$has_import_tables" = "$import_tables_expected" ] && [ "$has_import_columns" = "$import_columns_expected" ]; then
+  import_taskora_ready=1
+fi
+
 {
   cat <<SQL
 CREATE DATABASE IF NOT EXISTS identity CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -247,6 +279,27 @@ GRANT SELECT (id, email, name, avatar_color) ON \`${APP_DB}\`.\`user\` TO 'notif
 SQL
     fi
   fi
+  if [ -n "${IMPORT_DB_PASSWORD:-}" ]; then
+    impw=$(sql_escape "$IMPORT_DB_PASSWORD")
+    # « import » est un mot réservé SQL : schéma toujours entre accents graves. REVOKE retire aussi les
+    # droits par colonne : une ré-exécution redonne exactement l'ensemble d'I-ADR-2.
+    cat <<SQL
+CREATE DATABASE IF NOT EXISTS \`import\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'import'@'%' IDENTIFIED BY '${impw}';
+ALTER USER 'import'@'%' IDENTIFIED BY '${impw}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'import'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON \`import\`.* TO 'import'@'%';
+SQL
+    if [ "$import_taskora_ready" = "1" ]; then
+      cat <<SQL
+GRANT SELECT, DELETE ON \`${APP_DB}\`.\`trello_import_file\` TO 'import'@'%';
+GRANT UPDATE (status, error, attachment_id) ON \`${APP_DB}\`.\`trello_import_file\` TO 'import'@'%';
+GRANT SELECT (id, deleted_at) ON \`${APP_DB}\`.\`board\` TO 'import'@'%';
+GRANT SELECT (board_id, user_id, role) ON \`${APP_DB}\`.\`board_member\` TO 'import'@'%';
+GRANT SELECT (id, name, email) ON \`${APP_DB}\`.\`user\` TO 'import'@'%';
+SQL
+    fi
+  fi
   echo "FLUSH PRIVILEGES;"
 } | sql "$@"
 
@@ -282,4 +335,12 @@ elif [ "$notification_taskora_ready" = "1" ]; then
 else
   echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_notification_tables}/${notification_tables_expected} tables, ${has_notification_columns}/${notification_columns_expected} colonnes) :"
   echo "taskora-init: droits du compte notification sur ${APP_DB} à accorder en relançant ce script (service db-init)."
+fi
+if [ -z "${IMPORT_DB_PASSWORD:-}" ]; then
+  echo "taskora-init: IMPORT_DB_PASSWORD absent : schéma et compte import ni créés ni modifiés."
+elif [ "$import_taskora_ready" = "1" ]; then
+  echo "taskora-init: OK (schéma import, compte import, droits sur ${APP_DB} selon I-ADR-2)"
+else
+  echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_import_tables}/${import_tables_expected} tables, ${has_import_columns}/${import_columns_expected} colonnes) :"
+  echo "taskora-init: droits du compte import sur ${APP_DB} à accorder en relançant ce script (service db-init)."
 fi
