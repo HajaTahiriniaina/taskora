@@ -371,3 +371,42 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 | gateway `LargeBodyStreamingTest`, `MemoryWatch` | pause entre deux `System.gc()` ; seuil de 32 Mio inchangé | la boucle sans pause affame la JVM |
 | gateway, oracle `NginxRoutingOracle` | `upstream_import_tN` lu comme l'amont par défaut (après fusion d'import T0) | nouvelles variables nginx, valeur par défaut `api:80` |
 | fichiers de test de `security-jwt` et `gateway` | Spotless | mise en forme |
+
+## 2026-12-22 : import T0, gateway G0 et notification T3 (décisions de Paul, par délégation)
+
+### Import T0 (revue du 22/12 et mesures du Dockerfile)
+- **Mémoire** : `mem_limit` et `memswap_limit` à 1536 Mio, `MaxRAMPercentage=37`. À 768 Mio, le conteneur est tué (code 137) après cinq analyses d'un export de 20 Mio. I-ADR-6, compose, contrôle compose et Dockerfile changent ensemble. À remesurer en T1, avec HTTP.
+- **Report à T2** : lecture et mise à jour de `trello_import_file`, et usage de `import.file_claim` (aucun scénario de T0 ne les couvre).
+- **Report à T1, critères d'entrée** : filtre JWT, chargement de la clé, 401 et test de couverture ; borne de 64 Mio sur la commande produite et sur la multiplication des checklists de cartes de même `id` (M1 de la revue).
+- **Écarts acceptés** : tri de `pos` en `BigDecimal` (à nommer dans I-ADR-7) ; date hors ISO 8601 → 400 (à préciser dans ID3).
+- **Ouvert, à trancher avant T2** : redirection de Trello vers un stockage hors liste blanche (ID2), et `FILE_URL` contenant `..`.
+- **D-TESTS-2212, extension** : Spotless sur les 23 autres fichiers de test d'import-service (f80fd35, mise en forme seule) ; `ImportRoutingCompatTest#checkMalformedAnsweredBySymfony` compare le champ `error` décodé, car Symfony échappe les accents en `\u00e9`.
+
+### Gateway G0
+- **G-ADR-5** : le chemin brut (`{`, `}`, `|`) et la requête brute sont relayés, mais la cible envoyée doit être celle qui a été jugée. Un contournement par `#` a été trouvé et corrigé avant toute fusion (293d874) ; des tests de non-régression sont ajoutés. `\` et `^` dans le chemin restent en 400 : écart accepté, plus sûr.
+
+### Notification T3 (ordre de travail T3 §10)
+- **T3-1 = oui** : les 6 tests listés au §6 peuvent être modifiés par BackTesteur, sans retrait d'assertion.
+- **T3-2** : recréation de `board` regroupée avec attachment T4 si elle est prête, sinon T3 seule.
+- **T3-3 = oui** (courts 502 acceptés, sans utilisateurs), **T3-4 = oui**, **T3-5 = oui** (abandon seulement si les bannières sont fautives), **T3-6 = oui** (21 min).
+- **T3-7** : une hausse des échecs push n'impose pas le retour arrière, sauf 401/403 VAPID ou échecs répétés sur plusieurs hôtes.
+
+### Compléments du 22/12 (après-midi)
+- **Tomcat 11.0.29** retenu pour CVE-2026-118028. 11.0.30 est reportée : elle répond 414 au lieu de 400 à une ligne de requête trop longue (`TomcatQueryDivergenceIT`), à traiter dans une PR dédiée.
+- **Notification T3, SC-NOTIF-038** : si le nouveau secret est égal à un secret d'identity, il est refusé avec un `ERROR`, et l'ancien secret de board reste accepté. Ancien vide et nouveau posé : seul le nouveau est accepté.
+- **Notification T3, relais désactivé** : aucun envoi, y compris par le réveil après validation. `push-drain` reste possible sur commande.
+- **Notification T3, purge** : les 7 jours se comptent depuis l'état final (dernière mise à jour). `push-drain.timeout` est une durée ISO 8601 ; la sortie ne contient que des nombres.
+- **Notification T3, SC-NOTIF-032** : un chemin encodé vers `/internal/**` est refusé en 404 avec le corps standard, même avec le bon secret.
+- **Gateway G0, revue du 22/12** : B1, B2, M1, M2 et M3 sont corrigés avant fusion. Limites alignées sur les valeurs par défaut de nginx : 8 Kio pour la ligne de requête, 32 Kio pour l’ensemble des en-têtes (Netty réglé à 40 Kio pour garder une marge). `ba1c117` applique aussi OpenRewrite aux tests : accepté, sans effet sur les assertions.
+- **Notification T3, tests** : `CreateNotificationsRulesTest#nominal` et `#vanishedParent` sont faux (le stub de `receipts.record` n'écrit pas dans le journal attendu) : le stub écrit désormais `record`, assertions inchangées. `PushRetryOwnershipIT` : référence de méthode demandée par OpenRewrite. `notification-compose-check.sh` : liste fermée étendue et contrôles exacts sur `api` et `board` (26b0b87).
+- **Notification T3, relais** : plusieurs relais concurrents sont permis (`SKIP LOCKED` et bail, N-ADR-13), pas de verrou global. Si l'ancien secret de board est égal à un secret d'identity, tout est refusé : retenu.
+- **D-TESTS-2212, seconde extension** : `NotificationRoutingCompatTest` (l. 104), `NotificationRoutingT1CompatTest` (l. 106) et `ClaimFixedAddressCompatTest` (l. 204) comparent l'arbre JSON au lieu du texte brut, car Symfony échappe les accents. `RawBytesTargetTest` : le chemin `/api/boards/été/€` ne correspond à aucune tranche et part vers `api:80`, absent du test ; il devient `/api/boards/été€/cards`. Aucune assertion retirée.
+- **Notification T3, purge (M1 de la revue)** : à corriger avant fusion, l'état final est daté dans `available_at` et la purge part de cette colonne ; nouveau test avec deux dates différentes.
+- **Notification T3, écarts nommés** : clé JSON commençant par `\u0000` (200 au lieu de 400) et plus de 505 niveaux d'imbrication (400 au lieu de 200) : acceptés, board n'émet jamais ces corps. EN9 : Symfony répond en fait 200 à un `eventId` suivi d'un saut de ligne ; contrat et `notification-migration.md` à corriger.
+- **Gateway, suite G1** : un POST `chunked` à bloc invalide atteint l'amont avec un corps vide. À corriger avant toute mise en service du gateway.
+- **Incident du 22/12 (vers 13 h 45)** : un agent a envoyé par erreur 12 requêtes de sonde sur `127.0.0.1:8080`, donc sur la pile de production. Toutes ont été refusées (400, 401, 404, 414, 505). Aucune écriture attendue.
+- **Notification T3, miroir des charges push** : la passe A3 tourne sans VAPID, donc cette comparaison ne s'exécute pas. Une passe avec VAPID est une **condition de bascule de T3**, pas de fusion (comme D-NOTIF-T2-5).
+
+## 2026-12-22 : bascules de board
+- **GO-PC conforme** (11:31 UTC) : `verify` code 0, V1–V8 à 0, 0 `ERROR`, `FAILED=0`, 0 redémarrage, empreintes de secrets égales. Le seul 5xx de la fenêtre est un 505 rendu par nginx lui-même à la sonde envoyée par erreur (`HTTP/9x`) : exception expliquée.
+- **GO-T2 préparé, non lancé** : sauvegarde `dump-avant-t2.sql`, tableau de recette et référence `verify-t2` faits à 11:32 UTC. La commutation a été refusée par le contrôle d'autorisations de l'agent. À refaire si elle est lancée un autre jour : pré-contrôle, sauvegarde et référence.
