@@ -35,8 +35,8 @@ info:
       `eventId` mis en minuscules avant tout usage ;
     - Web Push : lignes `notification.push_delivery` écrites dans la même transaction, envoyées après validation
       (D-NOTIF-5 = a, N-ADR-6) ; la réponse n'attend jamais un service push ;
-    - divergence voulue EN9 (retenue par Paul) : `eventId` suivi de `\n` → 400 `Le champ "eventId" est invalide.` (Symfony : 500,
-      notification-migration.md C-NF10-EN9) ; toutes les autres réponses sont identiques.
+    - divergence voulue EN9 (retenue par Paul) : `eventId` suivi de `\n` → 400 `Le champ "eventId" est invalide.` (Symfony : 200,
+      reçu de 36 caractères, notification-migration.md C-NF10-EN9) ; toutes les autres réponses sont identiques.
 servers:
   - url: http://web:8088
     description: Adresse fixe appelée par board-service (`NOTIFICATION_INTERNAL_URL`), commutée par nginx (T3)
@@ -47,7 +47,7 @@ security:
 x-tranche: T3
 x-same-contract-as: symfony.internal.yaml
 x-divergences:
-  EN9: { statut: 'décidée (famille EN6, retenue par Paul)', objet: '`eventId` suivi de `\n` → 500 (1406)', valeur: '400 `Le champ "eventId" est invalide.`' }
+  EN9: { statut: 'décidée (famille EN6, retenue par Paul)', objet: '`eventId` suivi de `\n` → 200, saut de ligne coupé à l’écriture (reçu de 36 caractères)', valeur: '400 `Le champ "eventId" est invalide.`' }
 paths:
   /internal/notifications:
     post:
