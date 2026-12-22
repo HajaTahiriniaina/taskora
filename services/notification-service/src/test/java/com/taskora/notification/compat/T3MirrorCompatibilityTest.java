@@ -9,7 +9,6 @@ import com.taskora.notification.compat.T3MirrorSeed.Case;
 import com.taskora.notification.compat.T3MirrorSeed.Effect;
 import io.restassured.response.Response;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -103,17 +102,19 @@ class T3MirrorCompatibilityTest {
   @ParameterizedTest(name = "{index}")
   @MethodSource("divergent")
   @DisplayName(
-      "SC-NOTIF-026 divergence EN9 : Symfony 500, notification-service 400, rien d'écrit des deux"
-          + " côtés")
+      "SC-NOTIF-026 divergence EN9 : Symfony accepte (le saut de ligne est perdu à l'écriture),"
+          + " notification-service répond 400 et n'écrit rien")
   void namedDivergence(Case c) {
     Effect symfony = seed.play(SYMFONY, c);
     Effect service = seed.play(NOTIFICATION, c);
 
-    assertThat(symfony.response().statusCode()).as("%s : Symfony", c.label()).isEqualTo(500);
+    // Observé sur la pile (le contrat annonce 500) : MariaDB tronque le saut de ligne du CHAR(36).
+    assertThat(symfony.response().statusCode()).as("%s : Symfony", c.label()).isEqualTo(200);
+    assertThat(symfony.response().asString()).isEqualTo("{\"created\":1}");
+    assertThat(symfony.notifications()).hasSize(1);
     assertAnswer("notification-service", c, service.response());
-    for (Effect e : List.of(symfony, service)) {
-      assertThat(e.notifications()).isEmpty();
-      assertThat(e.payloads()).isEmpty();
-    }
+    assertThat(service.notifications()).isEmpty();
+    assertThat(service.receipts()).isEmpty();
+    assertThat(service.payloads()).isEmpty();
   }
 }

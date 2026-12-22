@@ -185,8 +185,9 @@ class CrossReceiptCompatTest {
     assertThat(json(as(NOTIFICATION, bob).get("/api/notifications"))).isEqualTo(list);
     assertThat(list.get("unread").asInt()).isEqualTo(1);
     int id = list.get("items").get(0).get("id").asInt();
-    assertThat(as(SYMFONY, bob).post("/api/notifications/" + id + "/read").statusCode())
-        .isEqualTo(204);
+    Response read = as(SYMFONY, bob).post("/api/notifications/" + id + "/read");
+    assertThat(read.statusCode()).isEqualTo(200);
+    assertThat(json(read).get("read").asBoolean()).isTrue();
     assertThat(
             json(as(NOTIFICATION, bob).get("/api/notifications/unread-count"))
                 .get("unread")
