@@ -117,6 +117,17 @@
         <configuration>
           <systemPropertyVariables>
             <compat.notification.url>${compat.notification.url}</compat.notification.url>
+            <!-- T3 : relais planifié coupé dans les tests ; les classes qui l'éprouvent le réactivent -->
+            <notification.push.relay.enabled>false</notification.push.relay.enabled>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <notification.push.relay.enabled>false</notification.push.relay.enabled>
           </systemPropertyVariables>
         </configuration>
       </plugin>
