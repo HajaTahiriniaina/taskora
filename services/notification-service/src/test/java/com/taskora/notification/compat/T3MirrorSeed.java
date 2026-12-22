@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +36,9 @@ final class T3MirrorSeed {
   static final java.util.Set<String> INTENTIONAL_DIVERGENCES = java.util.Set.of("EN9");
   static final String PATH = "/internal/notifications";
   static final String SECRET_HEADER = "X-Internal-Secret";
+
+  /** Fuseau des colonnes DATETIME, écrites à l'heure de Paris par les deux amonts. */
+  private static final ZoneId DB_ZONE = ZoneId.of("Europe/Paris");
 
   /** Messages semés : le contrôle de fuite de la CI cherche ce préfixe. */
   static final String MESSAGE = "t3-compat-miroir /é";
@@ -406,7 +410,8 @@ final class T3MirrorSeed {
 
   static boolean closeInTime(List<LocalDateTime> a, List<LocalDateTime> b) {
     for (int i = 0; i < a.size(); i++) {
-      if (Duration.between(a.get(i), b.get(i)).abs().compareTo(Duration.ofMinutes(2)) > 0) {
+      Duration gap = Duration.between(a.get(i).atZone(DB_ZONE), b.get(i).atZone(DB_ZONE));
+      if (gap.abs().compareTo(Duration.ofMinutes(2)) > 0) {
         return false;
       }
     }
