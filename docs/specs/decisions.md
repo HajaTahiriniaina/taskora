@@ -318,6 +318,23 @@ Chemins sous `services/notification-service/src/test/java/com/taskora/notificati
 - **P4-T5 levée (17/12/2026)** : la répétition de T5 sur la pile jetable `taskora-rep-t5` est conforme (`docs/reviews/2026-12-17-repetition-t5.md`, PR #70). Recréation d'`api` : 502 sur 1 requête par route Symfony (< 0,2 s) ; une seule passe `executed`, côté board ; le retour arrière est conforme, avec `verify_check t5` à 0. Limites : pile quasi vide (le 502 peut être plus long en production), sans notification, sans surveillance de 4 h. GO-T5-1 reste conditionné à T4 conforme à T+4 h.
 - **Scripts de recette (PR #70)** : validés sur la pile jetable, avec une correction de l'idempotence. Compte de recette de production : `hr@ubix-software.com` (trousseau `taskora-recette`, connexion vérifiée le 16/12, champ `token` confirmé).
 
+## 2026-12-17 : import-service (phase 6) et gateway (phase 7), décisions de Paul
+
+Délégation de l'utilisateur (« tranche et consigne », 16 et 17/12/2026).
+
+### Import (phase-6-import-cadrage.md §13)
+- **D-IMP-1 à D-IMP-9 retenues telles que proposées** : table `trello_import_file` partagée et schéma `import` (1) ; écritures du tableau par board-service via `POST /internal/imports/trello` (2) ; pas de RabbitMQ, appels internes par `web:8088` avec un secret par appelant (3) ; fichiers copiés par attachment-service (4) ; tranches T0, T1 et T2, T1 après T5 de board, T2 après T2 et T4 d'attachment (5) ; EI1–EI7 corrigés, EI8–EI10 conservés, redirections limitées à la liste blanche (6) ; reprise de la commande en ligne (7) ; SC-IMPORT-015 : non-membre → 404 (8) ; mesures I1–I6 en lecture seule (9). La porte P0-T0 est levée.
+- **Q-I1** (compte Trello de recette) : `HYPOTHÈSE:` aucun compte n'est disponible. Le contrôle à chaud de T2 se fait donc sur le Trello simulé, et le premier transfert réel sera surveillé. Aucun agent ne crée ni ne lit d'identifiants Trello. À revoir si l'utilisateur en fournit un.
+- **Q-I2** (usage du transfert) : la fonctionnalité est conservée à l'identique. Son retrait serait une décision métier, que Paul ne prend pas. La mesure I1 renseignera l'usage.
+
+### Gateway (phase-7-gateway-cadrage.md §11, §13)
+- **DP-GW-1 à DP-GW-7 retenues telles que proposées.**
+- **Q-GW-1** : seuils E9 = 10 échecs par 15 min, par IP et par e-mail (valeur proposée), avec un interrupteur séparé pour couper la limite sans redéploiement.
+- **Q-GW-2** : principe accepté pour F3 (retrait de `backend/` après une étiquette d'archive, image `api` conservée 30 jours). Ce point est lointain : il sera rappelé à l'utilisateur avant F3, car le retrait du code touche tout le dépôt.
+
+### PR #70 (scripts de recette), commit 6be9d9b — D-TESTS-1612, décision de Paul
+- `services/board-service/src/test/java/com/taskora/board/config/NginxClaimListenerStaticTest#noSecretAnywhere` est périmé depuis #58 (format `public_timed`, M12). L'interdiction globale de `$http_` dans un `log_format` devient une liste blanche stricte : seules `$http_referer` et `$http_user_agent` sont admises, et toute autre variable `$http_*` fait échouer le test en la nommant. Les autres assertions sont inchangées. Ajout du cas négatif `httpVariablesWhitelist` (`$http_authorization` et `$HTTP_COOKIE` refusées). Modification faite par BackTesteur. L'intention, aucun en-tête sensible dans les journaux, est conservée.
+
 ## 2026-12-16 : notification T2, test de T1 périmé (D-NOTIF-T2-3)
 
 | Réf. | Question | Décision | Justification |
@@ -337,3 +354,20 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
   - `HeaderNormalizer` (test, package `compat`) est une boucle linéaire sans regex : supprime les espaces et tabulations adjacents à chaque `;`, rien d'autre. Équivalence avec l'ancienne regex vérifiée sur 16 entrées (`""`, `"a"`, `" a "`, `"a ; b"`, `"a\t;\tb"`, `"a;;b"`, `" ;"`, `"; "`, `" \t; \t;\t "`, `"text/html; charset=utf-8"`, etc.) et sur 200 000 chaînes aléatoires de l'alphabet `{espace, tab, ;, a, b}` : 0 divergence. La version possessive restait quadratique avec `replaceAll` sur une longue suite d'espaces sans `;`.
 - `PushSubscribeIT#keyLowerBounds` et `#keyUpperBounds` (S2699) : avant `idOf(subscribe(BOB, subscription(fcm("bornes"), ...)));`, après `int id = idOf(subscribe(...)); assertThat(id).isPositive();`. Test renforcé, jamais affaibli (`idOf` vérifiait déjà le 201 et le schéma `IdOnly`).
 - Test **nouveau** `VapidFingerprintCommandRunnerTest` (SC-NOTIF-025) : couvre en unitaire les 17 lignes du runner, jusqu'ici exercées seulement par un sous-processus (`VapidFingerprintCommandIT`) que JaCoCo ne mesure pas : mode demandé, configuré, non configuré, refus (code 1, message sur stderr), erreur technique (nom de classe seul, aucune valeur).
+
+## 2026-12-22 : portes de board T3 et T4, tests d'import T0 et de gateway G0 (décisions de Paul, par délégation)
+
+- **D-T3-1 à D-T3-5 = b, b, a, b, a** (ordre de travail T3 §10) : ce sont les valeurs par défaut du code déjà livré et répété.
+- **D-T4-1 à D-T4-6 et D-F-T4-1 = a** (Q11, ordre de travail T4) : même motif.
+- **G-T4-ENV** : `.env` n'est ni lu ni écrit par un agent. Tout rejeu de `db-init` passe donc `-e BOARD_GRANT_COMMENT_FILES=on`, tant que l'utilisateur n'a pas ajouté la clé.
+- **D-TESTS-2212** : modifications de tests confiées à BackTesteur, dans des commits `test(...)` séparés, sans retrait d'assertion.
+
+| Test | Modification | Motif |
+|---|---|---|
+| `frontend/docker/tests/taskora-upstream-migration.sh`, cas (a) | ajout de `IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80` à la fin de l'attendu | la liste fermée des clés s'allonge ; égalité exacte conservée |
+| 5 tests d'import-service (`ImportRoutingCompatTest`, `TrelloImportParserFixtureTest`, `TrelloNameNormalizerOracleTest`, `CardNumberingTest`, `TrelloDateFromIdOracleTest`) | Spotless, et `"…".equals(x)` | mise en forme et OpenRewrite, sans effet sur le comportement |
+| gateway `IdentityHeadersStrippedTest#identityHeadersNeverReachUpstream` | tableau passé comme un seul argument | JUnit dépliait le tableau : le corps du test n'était jamais exécuté |
+| gateway `GatewayJwtFilterTest#validTokenReachesTheUpstream` | utilisateur distinct de celui de `schemeCaseIsIgnored` | WireMock (Jetty) réutilise l'en-tête mis en cache sur la connexion, sans tenir compte de la casse |
+| gateway `LargeBodyStreamingTest`, `MemoryWatch` | pause entre deux `System.gc()` ; seuil de 32 Mio inchangé | la boucle sans pause affame la JVM |
+| gateway, oracle `NginxRoutingOracle` | `upstream_import_tN` lu comme l'amont par défaut (après fusion d'import T0) | nouvelles variables nginx, valeur par défaut `api:80` |
+| fichiers de test de `security-jwt` et `gateway` | Spotless | mise en forme |
