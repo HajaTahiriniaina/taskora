@@ -22,6 +22,8 @@ name: taskora
 # Port de développement de board-service (8083) : -f docker-compose.board-dev.yml
 # Port de développement d'attachment-service (8084) : -f docker-compose.attachment-dev.yml
 # Port de développement de notification-service (8085) : -f docker-compose.notification-dev.yml
+# Profil gateway (phase 7, G0) : + jwt-public + gateway (Spring Cloud Gateway). JAMAIS activé par défaut ;
+# rien ne lui est routé (nginx inchangé), aucun port publié, amonts lus dans le volume web_upstreams.
 # Secrets internes (U12, un par appelant, tous distincts) : INTERNAL_API_SECRET (identity → Symfony),
 # INTERNAL_SECRET_IDENTITY_TO_BOARD (identity → board), INTERNAL_SECRET_BOARD_TO_SYMFONY (board → Symfony),
 # INTERNAL_SECRET_BOARD_TO_ATTACHMENT (board → attachment, T4 ; D-ATT-5),
@@ -338,7 +340,7 @@ services:
   jwt-public:
     build:
       context: ./docker/attachment-init
-    profiles: [attachment, notification, import]
+    profiles: [attachment, notification, import, gateway]
     restart: "no"
     user: "0:0"
     read_only: true
@@ -577,6 +579,47 @@ services:
       - "${SONAR_BIND:-127.0.0.1}:${SONAR_PORT:-9000}:9000"
     networks: [quality]
 
+  # ---------------------------------------------------------------- profil gateway (phase 7, G0)
+  # gateway (G-ADR-9) : non root (10001), lecture seule, aucun port publié, réseau interne « backend »
+  # seul. Jamais env_file. Clé JWT PUBLIQUE seule : volume jwt_public (jwt_keys contient aussi la clé
+  # privée). Fichier d'amonts de nginx en lecture seule, relu à chaud.
+  gateway:
+    build:
+      context: ./services
+      dockerfile: gateway/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    profiles: [gateway]
+    restart: unless-stopped
+    user: "10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # Provisoire, à fixer par NF-GW-2 (1,3 × pic mesuré) ; memswap_limit égal : aucun swap.
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    depends_on:
+      jwt-public:
+        condition: service_completed_successfully
+    environment:
+      JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
+      GATEWAY_UPSTREAMS_FILE: /etc/taskora-upstreams/upstreams.conf
+    volumes:
+      - jwt_public:/run/taskora/jwt:ro
+      - web_upstreams:/etc/taskora-upstreams:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 40s
+
 networks:
   default:
   # Base, Symfony, identity-service, board-service, attachment-service, notification-service, import-service et nginx : aucun accès Internet
@@ -593,7 +636,7 @@ volumes:
   # fichier est alors recréé depuis l'environnement de web : contrôler l'amont effectif ensuite.
   web_upstreams:
   jwt_keys:
-  # Clé publique seule (copiée par jwt-public), montée par attachment, notification et import.
+  # Clé publique seule (copiée par jwt-public), montée par attachment, notification, import et gateway.
   jwt_public:
   # Dossier temporaire d'attachment-service (téléversements sur disque, T2). Mode 1777 repris de /tmp de
   # l'image à la création ; purge au démarrage par le service.

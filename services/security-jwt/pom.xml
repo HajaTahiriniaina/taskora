@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!--
+    security-jwt (phase 7, G-ADR-1 et G-ADR-2). Créé par BackTesteur (tests rouges de G0).
+    Module déclaré dans services/pom.xml par le profil « security-jwt-module ».
+    Bibliothèque sans Spring, sans jakarta.servlet, sans reactor (règle ArchUnit du module) : nimbus-jose-jwt seul.
+    BackCodeur peut AJOUTER des dépendances en le justifiant ; il ne touche ni aux seuils JaCoCo, ni à Surefire/Failsafe.
+  -->
+  <parent>
+    <groupId>com.taskora</groupId>
+    <artifactId>taskora-services</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>security-jwt</artifactId>
+  <packaging>jar</packaging>
+  <name>security-jwt</name>
+  <description>Validation des jetons au format Lexik, partagée par la gateway et les services (phase 7)</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.nimbusds</groupId>
+      <artifactId>nimbus-jose-jwt</artifactId>
+    </dependency>
+
+    <!-- test -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Nécessaire à l'agent Mockito explicite de Surefire (${org.mockito:mockito-core:jar}, services/pom.xml) -->
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>
