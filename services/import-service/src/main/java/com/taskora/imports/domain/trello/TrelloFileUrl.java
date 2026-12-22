@@ -1,7 +1,14 @@
 package com.taskora.imports.domain.trello;
 
+import java.util.regex.Pattern;
+
 /** {@code TrelloFileTransfer::isTrelloFileUrl} (IF12), ancrage {@code $} de PCRE. */
 public final class TrelloFileUrl {
+  private static final Pattern FILE_URL =
+      Pattern.compile(
+          "https://(?:api\\.)?trello\\.com/1/cards/[a-f0-9]{24}/attachments/[a-f0-9]{24}"
+              + "/download/[^ \\t\\n\\x0B\\f\\r]+\\n?");
+
   private TrelloFileUrl() {}
 
   /**
@@ -11,6 +18,6 @@ public final class TrelloFileUrl {
    * @return vrai si elle correspond au motif {@code FILE_URL}
    */
   public static boolean isTrelloFileUrl(String url) {
-    throw new UnsupportedOperationException("squelette T0 : à implémenter par BackCodeur");
+    return FILE_URL.matcher(url).matches();
   }
 }

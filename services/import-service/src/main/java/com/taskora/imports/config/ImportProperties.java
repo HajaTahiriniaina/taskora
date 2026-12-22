@@ -27,4 +27,10 @@ public record ImportProperties(
     String attachmentInternalUrl,
     ZoneId legacyZone,
     Path jwtPublicKeyPath,
-    boolean routingMarker) {}
+    boolean routingMarker) {
+
+  @Override
+  public String toString() {
+    return "ImportProperties[masquées]";
+  }
+}

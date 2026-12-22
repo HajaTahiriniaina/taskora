@@ -34,6 +34,25 @@ public record ImportReport(
    * @return rapport complété
    */
   public ImportReport withCardLinks(int links) {
-    throw new UnsupportedOperationException("squelette T0 : à implémenter par BackCodeur");
+    return new ImportReport(
+        lists,
+        cards,
+        labels,
+        comments,
+        history,
+        commentsInTrello,
+        attachments,
+        files,
+        filesBytes,
+        filesMalicious,
+        links,
+        assignments,
+        archivedLists,
+        skippedArchivedLists,
+        archivedCards,
+        skippedArchivedCards,
+        membersMatched,
+        membersUnmatched,
+        nextCardNumber);
   }
 }

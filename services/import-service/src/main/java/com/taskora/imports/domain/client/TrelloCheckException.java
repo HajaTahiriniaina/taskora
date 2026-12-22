@@ -1,8 +1,10 @@
 package com.taskora.imports.domain.client;
 
+import java.io.Serial;
+
 /** Échec de {@code check} à rendre tel quel au navigateur (422 ou 502, EI7). */
 public class TrelloCheckException extends RuntimeException {
-  private static final long serialVersionUID = 1L;
+  @Serial private static final long serialVersionUID = 1L;
   private final int status;
 
   /**

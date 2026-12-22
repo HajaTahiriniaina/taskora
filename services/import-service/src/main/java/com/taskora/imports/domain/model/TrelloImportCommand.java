@@ -2,6 +2,7 @@ package com.taskora.imports.domain.model;
 
 import java.util.List;
 import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * {@code TrelloImportCommand/v1} (board-service.internal.yaml, I-ADR-3) : valeurs prêtes à écrire,
@@ -21,13 +22,13 @@ public record TrelloImportCommand(
     int cardSeq) {
 
   /** Tableau. */
-  public record Board(String title, String description, String background) {}
+  public record Board(String title, @Nullable String description, String background) {}
 
   /** Étiquette. */
   public record Label(String name, String color) {}
 
   /** Liste ({@code archivedAt} : heure murale ou nul). */
-  public record ListItem(String title, int position, String archivedAt) {}
+  public record ListItem(String title, int position, @Nullable String archivedAt) {}
 
   /** Carte ({@code list} et {@code labels} : index). */
   public record Card(
@@ -36,31 +37,31 @@ public record TrelloImportCommand(
       int position,
       int number,
       String createdAt,
-      String archivedAt,
-      String description,
-      String dueDate,
+      @Nullable String archivedAt,
+      @Nullable String description,
+      @Nullable String dueDate,
       boolean completed,
-      String cover,
+      @Nullable String cover,
       List<Integer> labels,
       List<Long> assigneeIds,
       List<ChecklistItem> checklist,
-      String shortLink) {}
+      @Nullable String shortLink) {}
 
   /** Élément de checklist. */
   public record ChecklistItem(String title, boolean done) {}
 
   /** Commentaire ({@code authorId} : importateur si l'auteur n'est pas rapproché). */
   public record Comment(
-      int card, long authorId, String externalAuthor, String content, String createdAt) {}
+      int card, long authorId, @Nullable String externalAuthor, String content, String createdAt) {}
 
   /** Entrée d'historique. */
   public record Activity(
       int card,
-      Long userId,
+      @Nullable Long userId,
       String type,
-      Map<String, Object> data,
+      Map<String, @Nullable Object> data,
       String createdAt,
-      String externalActor) {}
+      @Nullable String externalActor) {}
 
   /** Fichier en attente de copie. */
   public record File(
@@ -70,6 +71,6 @@ public record TrelloImportCommand(
       String name,
       long bytes,
       String date,
-      Long uploaderId,
+      @Nullable Long uploaderId,
       boolean cover) {}
 }

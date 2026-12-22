@@ -1,6 +1,7 @@
 package com.taskora.imports.application.port.in;
 
 import com.taskora.imports.domain.model.ImportReport;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Import d'un export Trello déjà décodé (IF4–IF15). */
 public interface ImportTrelloExportUseCase {
@@ -20,5 +21,5 @@ public interface ImportTrelloExportUseCase {
    * @return tableau et rapport
    * @throws com.taskora.imports.domain.model.ImportValidationException export invalide
    */
-  Outcome importExport(long ownerId, Object json);
+  Outcome importExport(long ownerId, @Nullable Object json);
 }

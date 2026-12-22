@@ -1,11 +1,14 @@
 package com.taskora.imports.domain.trello;
 
 import com.taskora.imports.domain.model.ImportReport;
+import com.taskora.imports.domain.model.ImportValidationException;
 import com.taskora.imports.domain.model.KnownUser;
 import com.taskora.imports.domain.model.TrelloImportCommand;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Analyseur pur d'un export Trello (I-ADR-3) : validation de forme, puis normalisation. */
 public final class TrelloExportParser {
@@ -39,7 +42,13 @@ public final class TrelloExportParser {
    * @return commande et rapport
    * @throws com.taskora.imports.domain.model.ImportValidationException forme invalide (IF4, EI2)
    */
-  public Parsed parse(Object json, long ownerId, List<KnownUser> known, Instant now) {
-    throw new UnsupportedOperationException("squelette T0 : à implémenter par BackCodeur");
+  public Parsed parse(@Nullable Object json, long ownerId, List<KnownUser> known, Instant now) {
+    if (!(json instanceof Map<?, ?> map)
+        || map.get("name") == null
+        || !(map.get("lists") instanceof List<?>)
+        || !(map.get("cards") instanceof List<?>)) {
+      throw ImportValidationException.notAnExport();
+    }
+    return new ExportAnalysis(ExportNode.object(json), ownerId, zone, now).run(known);
   }
 }

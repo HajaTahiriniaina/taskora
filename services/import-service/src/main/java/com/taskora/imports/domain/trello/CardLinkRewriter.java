@@ -1,9 +1,18 @@
 package com.taskora.imports.domain.trello;
 
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
-/** Réécriture des liens internes {@code trello.com/c/<8 car.>} (IF14), reprise par board-service. */
+/**
+ * Réécriture des liens internes {@code trello.com/c/<8 car.>} (IF14), reprise par board-service.
+ */
 public final class CardLinkRewriter {
+  private static final Pattern LINK =
+      Pattern.compile(
+          "https?://trello\\.com/c/([A-Za-z0-9]{8})(?:/[^ \\t\\n\\x0B\\f\\r)\\]\"'<>]*)?");
+
   private CardLinkRewriter() {}
 
   /**
@@ -12,7 +21,7 @@ public final class CardLinkRewriter {
    * @param text texte réécrit
    * @param count nombre de liens réécrits
    */
-  public record Result(String text, int count) {}
+  public record Result(@Nullable String text, int count) {}
 
   /**
    * Réécrit les liens vers les cartes du tableau en {@code /boards/{id}?card={cardId}}.
@@ -24,7 +33,23 @@ public final class CardLinkRewriter {
    * @return texte réécrit et nombre de remplacements
    */
   public static Result rewrite(
-      String text, long boardId, Function<String, Long> cardIdByShortLink) {
-    throw new UnsupportedOperationException("squelette T0 : à implémenter par BackCodeur");
+      @Nullable String text, long boardId, Function<String, @Nullable Long> cardIdByShortLink) {
+    if (text == null) {
+      return new Result(null, 0);
+    }
+    Matcher matcher = LINK.matcher(text);
+    StringBuilder out = new StringBuilder();
+    int count = 0;
+    while (matcher.find()) {
+      Long cardId = cardIdByShortLink.apply(String.valueOf(matcher.group(1)));
+      String replacement = String.valueOf(matcher.group());
+      if (cardId != null) {
+        replacement = "/boards/" + boardId + "?card=" + cardId;
+        count++;
+      }
+      matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
+    }
+    matcher.appendTail(out);
+    return new Result(out.toString(), count);
   }
 }
