@@ -12,9 +12,10 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /**
- * Client de {@code POST /internal/notifications} (Symfony, B-ADR-5), secret {@code
- * INTERNAL_SECRET_BOARD_TO_SYMFONY} (U12), connexion 1 s, lecture 3 s. 2xx → livré ; 400, 401, 409
- * et autres 4xx définitifs → échec définitif ; 404, 408, 429, 5xx, réseau, délai → rejouable.
+ * Client de {@code POST /internal/notifications} (Symfony, B-ADR-5, ou notification-service par
+ * l'adresse fixe, N-ADR-13), adresse et secret choisis par la configuration (U12), connexion 1 s,
+ * lecture 3 s. 2xx → livré ; 400, 401, 409 et autres 4xx définitifs → échec définitif ; 404, 408,
+ * 429, 5xx, réseau, délai → rejouable.
  */
 public class SymfonyNotificationClient implements NotificationDeliveryPort {
   static final String PATH = "/internal/notifications";

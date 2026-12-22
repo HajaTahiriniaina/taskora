@@ -57,6 +57,11 @@ board:
     board-to-symfony-secret: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:}
   symfony:
     internal-url: ${SYMFONY_INTERNAL_URL:http://api:80}
+  notification:
+    # T3 (N-ADR-13) : les deux vides → Symfony direct avec INTERNAL_SECRET_BOARD_TO_SYMFONY ;
+    # sinon les deux obligatoires (secret d'au moins 32 caractères, différent des autres).
+    internal-url: ${NOTIFICATION_INTERNAL_URL:}
+    secret: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:}
   outbox:
     relay:
       enabled: ${BOARD_OUTBOX_RELAY_ENABLED:true}
