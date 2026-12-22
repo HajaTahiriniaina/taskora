@@ -390,3 +390,11 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **T3-2** : recréation de `board` regroupée avec attachment T4 si elle est prête, sinon T3 seule.
 - **T3-3 = oui** (courts 502 acceptés, sans utilisateurs), **T3-4 = oui**, **T3-5 = oui** (abandon seulement si les bannières sont fautives), **T3-6 = oui** (21 min).
 - **T3-7** : une hausse des échecs push n'impose pas le retour arrière, sauf 401/403 VAPID ou échecs répétés sur plusieurs hôtes.
+
+### Compléments du 22/12 (après-midi)
+- **Tomcat 11.0.29** retenu pour CVE-2026-118028. 11.0.30 est reportée : elle répond 414 au lieu de 400 à une ligne de requête trop longue (`TomcatQueryDivergenceIT`), à traiter dans une PR dédiée.
+- **Notification T3, SC-NOTIF-038** : si le nouveau secret est égal à un secret d'identity, il est refusé avec un `ERROR`, et l'ancien secret de board reste accepté. Ancien vide et nouveau posé : seul le nouveau est accepté.
+- **Notification T3, relais désactivé** : aucun envoi, y compris par le réveil après validation. `push-drain` reste possible sur commande.
+- **Notification T3, purge** : les 7 jours se comptent depuis l'état final (dernière mise à jour). `push-drain.timeout` est une durée ISO 8601 ; la sortie ne contient que des nombres.
+- **Notification T3, SC-NOTIF-032** : un chemin encodé vers `/internal/**` est refusé en 404 avec le corps standard, même avec le bon secret.
+- **Gateway G0, revue du 22/12** : B1, B2, M1, M2 et M3 sont corrigés avant fusion. Limites alignées sur nginx : 32 Kio pour la ligne de requête et pour les en-têtes. `ba1c117` applique aussi OpenRewrite aux tests : accepté, sans effet sur les assertions.
