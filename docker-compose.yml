@@ -522,9 +522,10 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    # Valeur proposée par I-ADR-6, à mesurer (pic + 30 %) ; memswap_limit égal à mem_limit : aucun swap.
-    mem_limit: 768m
-    memswap_limit: 768m
+    # I-ADR-6 : à 768 Mio, le conteneur est tué après cinq analyses d'un export de 20 Mio. Tas à 37 %
+    # (MaxRAMPercentage de l'image) ; memswap_limit égal à mem_limit : aucun swap.
+    mem_limit: 1536m
+    memswap_limit: 1536m
     pids_limit: 256
     depends_on:
       database:

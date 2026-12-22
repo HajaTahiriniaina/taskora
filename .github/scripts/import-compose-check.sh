@@ -40,7 +40,7 @@ hardening() { # libellé de la combinaison
   check "$1 : non root (user)" "$(a .services.import.user)" "10005:10005"
   check "$1 : système de fichiers en lecture seule" "$(a .services.import.read_only)" "true"
   check "$1 : tmpfs /tmp borné à 210m" "$(a '.services.import.tmpfs | join(",")')" "/tmp:size=210m"
-  check "$1 : mem_limit 768m" "$(a .services.import.mem_limit)" "805306368"
+  check "$1 : mem_limit 1536m" "$(a .services.import.mem_limit)" "1610612736"
   check "$1 : aucun swap (memswap_limit égal à mem_limit)" "$(a '.services.import | .memswap_limit == .mem_limit')" "true"
   check "$1 : cap_drop" "$(a '.services.import.cap_drop | join(",")')" "ALL"
   check "$1 : cap_add absent" "$(a '.services.import.cap_add // [] | length')" "0"

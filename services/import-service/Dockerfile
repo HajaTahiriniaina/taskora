@@ -48,9 +48,9 @@ USER 10005:10005
 # 8080 : API (routée par nginx, tranche par tranche, à partir de T1) ; 8092 : gestion (/actuator/health, jamais publié).
 EXPOSE 8080 8092
 # Clé PUBLIQUE seule (volume jwt_public, copiée par le service jetable jwt-public) ; ni clé privée ni passphrase.
-# JVM à 75 % de mem_limit (768m dans compose, proposé par I-ADR-6, tmpfs /tmp compris dans la limite, à
-# mesurer) ; arrêt net sur OutOfMemoryError. Seule écriture : /tmp (système de fichiers en lecture seule).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
+# Tas JVM à 37 % de mem_limit (1536m dans compose, I-ADR-6 ; environ 568 Mio), le reste pour la mémoire hors
+# tas et le tmpfs /tmp, compris dans la limite ; arrêt net sur OutOfMemoryError. Seule écriture : /tmp (système de fichiers en lecture seule).
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=37 -XX:+ExitOnOutOfMemoryError" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash). La santé ne dépend ni de Trello
 # ni des services appelés.
