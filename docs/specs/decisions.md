@@ -371,3 +371,22 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 | gateway `LargeBodyStreamingTest`, `MemoryWatch` | pause entre deux `System.gc()` ; seuil de 32 Mio inchangé | la boucle sans pause affame la JVM |
 | gateway, oracle `NginxRoutingOracle` | `upstream_import_tN` lu comme l'amont par défaut (après fusion d'import T0) | nouvelles variables nginx, valeur par défaut `api:80` |
 | fichiers de test de `security-jwt` et `gateway` | Spotless | mise en forme |
+
+## 2026-12-22 : import T0, gateway G0 et notification T3 (décisions de Paul, par délégation)
+
+### Import T0 (revue du 22/12 et mesures du Dockerfile)
+- **Mémoire** : `mem_limit` et `memswap_limit` à 1536 Mio, `MaxRAMPercentage=37`. À 768 Mio, le conteneur est tué (code 137) après cinq analyses d'un export de 20 Mio. I-ADR-6, compose, contrôle compose et Dockerfile changent ensemble. À remesurer en T1, avec HTTP.
+- **Report à T2** : lecture et mise à jour de `trello_import_file`, et usage de `import.file_claim` (aucun scénario de T0 ne les couvre).
+- **Report à T1, critères d'entrée** : filtre JWT, chargement de la clé, 401 et test de couverture ; borne de 64 Mio sur la commande produite et sur la multiplication des checklists de cartes de même `id` (M1 de la revue).
+- **Écarts acceptés** : tri de `pos` en `BigDecimal` (à nommer dans I-ADR-7) ; date hors ISO 8601 → 400 (à préciser dans ID3).
+- **Ouvert, à trancher avant T2** : redirection de Trello vers un stockage hors liste blanche (ID2), et `FILE_URL` contenant `..`.
+- **D-TESTS-2212, extension** : Spotless sur les 23 autres fichiers de test d'import-service (f80fd35, mise en forme seule) ; `ImportRoutingCompatTest#checkMalformedAnsweredBySymfony` compare le champ `error` décodé, car Symfony échappe les accents en `\u00e9`.
+
+### Gateway G0
+- **G-ADR-5** : le chemin brut (`{`, `}`, `|`) et la requête brute sont relayés, mais la cible envoyée doit être celle qui a été jugée. Un contournement par `#` a été trouvé et corrigé avant toute fusion (293d874) ; des tests de non-régression sont ajoutés. `\` et `^` dans le chemin restent en 400 : écart accepté, plus sûr.
+
+### Notification T3 (ordre de travail T3 §10)
+- **T3-1 = oui** : les 6 tests listés au §6 peuvent être modifiés par BackTesteur, sans retrait d'assertion.
+- **T3-2** : recréation de `board` regroupée avec attachment T4 si elle est prête, sinon T3 seule.
+- **T3-3 = oui** (courts 502 acceptés, sans utilisateurs), **T3-4 = oui**, **T3-5 = oui** (abandon seulement si les bannières sont fautives), **T3-6 = oui** (21 min).
+- **T3-7** : une hausse des échecs push n'impose pas le retour arrière, sauf 401/403 VAPID ou échecs répétés sur plusieurs hôtes.
