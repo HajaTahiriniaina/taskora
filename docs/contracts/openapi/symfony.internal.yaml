@@ -22,6 +22,12 @@ info:
     - jamais de donnée personnelle dans les journaux (identifiants numériques seulement).
     Par tranche : T1 `/internal/notifications` ; T2 `/internal/attachments/{id}/thumbnail` ; T4 `/internal/storage/inspect` ;
     T5 `/internal/storage/release`. `/internal/invitations/claim` : voir identity-service.internal.yaml.
+    **Phase 4, T4 (D-ATT-5 = b, SC-ATTACH-068)** : pendant la transition vers attachment-service,
+    `/internal/attachments/{id}/thumbnail`, `/internal/storage/inspect` et `/internal/storage/release` acceptent **en
+    plus** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, et eux seuls. Variable vide → ignorée ; égale à
+    `INTERNAL_SECRET_BOARD_TO_SYMFONY` → 401 pour les deux ; égale à un secret d'identity ou à
+    `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` → ignorée, l'ancien secret reste accepté ; `ERROR` sans valeur à chaque
+    fois. Ancien secret vide et nouveau posé → le nouveau seul est accepté. Board appelle alors `http://web:8088`.
     Architecture : docs/architecture/backend-hexagonal.md B-ADR-5, B-ADR-6, B-ADR-9.
 servers:
   - url: http://api:80
@@ -285,7 +291,7 @@ components:
       name: X-Internal-Secret
       in: header
       required: true
-      description: '`INTERNAL_SECRET_BOARD_TO_SYMFONY` uniquement (U12) ; `INTERNAL_API_SECRET` ou `INTERNAL_SECRET_IDENTITY_TO_BOARD` → 401'
+      description: '`INTERNAL_SECRET_BOARD_TO_SYMFONY` (U12), ou le second secret propre à l''endpoint pendant une transition (voir info.description) ; `INTERNAL_API_SECRET` ou `INTERNAL_SECRET_IDENTITY_TO_BOARD` → 401'
       schema: { type: string, minLength: 32 }
   responses:
     Denied:

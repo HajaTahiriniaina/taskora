@@ -163,7 +163,7 @@ x-tranches:
         mêmes options. Divergences exclues nommément : DV-12, DV-23 (502 : statut égal, corps différent), DV-24,
         DV-25, DV-26, DV-27 ; aucune autre.
   T4:
-    status: endpoints internes, voir attachment-service.internal.yaml
+    status: endpoints internes précisés le 22/12/2026, voir attachment-service.internal.yaml (DV-6, DV-28 à DV-31) ; ATTACHMENT_T4_UPSTREAM=api:80
     upstream: ATTACHMENT_T4_UPSTREAM
     operations: []
 x-divergences:
