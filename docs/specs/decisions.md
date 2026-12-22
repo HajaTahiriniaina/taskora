@@ -312,7 +312,7 @@ Chemins sous `services/notification-service/src/test/java/com/taskora/notificati
 ### PR #71 (notification T2) — décisions de Paul
 - Commit de référence des tests de T2 : `25e9825`. Code : `6372a42`. `git diff 25e9825..6372a42 -- services/notification-service/src/test` est vide.
 - `compat/T2MirrorSeed#subscribeBySymfony` (fichier du WIP 4598a54) : `json(r).get("id").asInt()` devient « `path("id")` entier > 0, sinon échec explicite ». C'est un renforcement (semis borné, §3.2 de l'ordre de travail).
-- **D-NOTIF-T2-3** : `security/NotificationAuthIT#pushAndInternalAreNotServed` (source `notServedInT1`) est périmé par T2. Les 5 cas push, qui attendaient 404 avec un jeton valide, sont retirés **sur #71 seulement**, car le test reste juste sur #60. `/internal/notifications` et `/api/notificationsX` sont conservés. Le 401 de ces routes est couvert par `PushAuthIT`. Modification faite par BackTesteur dans un commit dédié.
+- **D-NOTIF-T2-3** : voir la section « notification T2, test de T1 périmé (D-NOTIF-T2-3) » ci-dessous (commit `cd2bb17`, #71 seulement).
 - **D-NOTIF-T2-5** : les passes compat T2 (NT1-T2) sont une condition de bascule de T2, pas de fusion.
 - Mineurs du Reviewer acceptés et différés : `SendTestPushService:55` (vérifier VAPID par le port), `JdbcUnitOfWork:36` (rejeu sans pause sur 1213/1020), `PushController#decode` (corps > 1 Mio → 400, absent du contrat : à spécifier).
 - **P4-T5 levée (17/12/2026)** : la répétition de T5 sur la pile jetable `taskora-rep-t5` est conforme (`docs/reviews/2026-12-17-repetition-t5.md`, PR #70). Recréation d'`api` : 502 sur 1 requête par route Symfony (< 0,2 s) ; une seule passe `executed`, côté board ; le retour arrière est conforme, avec `verify_check t5` à 0. Limites : pile quasi vide (le 502 peut être plus long en production), sans notification, sans surveillance de 4 h. GO-T5-1 reste conditionné à T4 conforme à T+4 h.
@@ -335,8 +335,39 @@ Délégation de l'utilisateur (« tranche et consigne », 16 et 17/12/2026).
 ### PR #70 (scripts de recette), commit 6be9d9b — D-TESTS-1612, décision de Paul
 - `services/board-service/src/test/java/com/taskora/board/config/NginxClaimListenerStaticTest#noSecretAnywhere` est périmé depuis #58 (format `public_timed`, M12). L'interdiction globale de `$http_` dans un `log_format` devient une liste blanche stricte : seules `$http_referer` et `$http_user_agent` sont admises, et toute autre variable `$http_*` fait échouer le test en la nommant. Les autres assertions sont inchangées. Ajout du cas négatif `httpVariablesWhitelist` (`$http_authorization` et `$HTTP_COOKIE` refusées). Modification faite par BackTesteur. L'intention, aucun en-tête sensible dans les journaux, est conservée.
 
+## 2026-12-16 : notification T2, test de T1 périmé (D-NOTIF-T2-3)
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-NOTIF-T2-3 | `NotificationAuthIT#pushAndInternalAreNotServed` attend 404 sur les 5 routes push, servies depuis T2 : le modifier ? | **Oui** (Paul, sur délégation écrite de l'utilisateur, 16/12/2026) : les 5 arguments push sont retirés ; `POST /internal/notifications` et `GET /api/notificationsX` restent à 404. Source renommée `notServedInT1` → `notServedByNotification`, `@DisplayName` mis à jour ; méthode inchangée. | Test faux par construction en T2 (workorder T2 §8). Le 401 des 5 routes reste exigé par `PushAuthIT` (sans jeton, Basic, Bearer vide, signature altérée, autre clé, expiré, compte supprimé) : aucun affaiblissement, aucun ajout nécessaire. Commit `cd2bb17`, branche `feat/notification-t2` (PR #71) uniquement. |
+
 ## 2026-12-17 : notification, Sonar sur le 301 de la barre finale et S5852 (D-TESTS-1612)
 
 | Réf. | Question | Décision | Justification |
 |---|---|---|---|
 | D-TESTS-1612 | Modifier un test existant et ajouter un test pour les alertes Sonar de la PR #60 ? | **Oui.** (1) `T1MirrorSeed.normalizedType` (S5852) : avant `contentType.replaceAll("[ \t]*;[ \t]*", ";")`, après `contentType.replaceAll("[ \t]*+;[ \t]*+", ";")`. (2) Test **nouveau** `NotificationRedirectEscapingTest` (SC-NOTIF-001) : verrouille le corps du 301 (échappement `& < > " '`, octets écrits littéralement), `Location` brute, `Content-Type` `text/html; charset=utf-8`, `Content-Length`, HEAD sans corps. | (1) Quantificateurs possessifs : la classe `[ \t]` ne contient pas `;`, donc aucun retour arrière n'est jamais utile ; mêmes correspondances (tabulations, espaces, plusieurs `;`), sémantique inchangée. (2) Non-régression avant remplacement de la méthode maison `escape()` par un assainisseur reconnu (alerte « Reflected XSS »). Le chemin ne porte que des barres finales : les caractères sensibles passent par la requête et l'en-tête `Host`. |
+
+Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S2699, couverture du nouveau code 79,8 % < 80 %) :
+
+- `T1MirrorSeed.normalizedType` (l. 763) : avant `contentType.replaceAll("[ \t]*+;[ \t]*+", ";")`, après `HeaderNormalizer.compactSemicolons(contentType)`.
+- `T2MirrorSeed.compared` (l. 696) : avant `type.replaceAll("[ \t]*;[ \t]*", ";")`, après `HeaderNormalizer.compactSemicolons(type)`.
+  - `HeaderNormalizer` (test, package `compat`) est une boucle linéaire sans regex : supprime les espaces et tabulations adjacents à chaque `;`, rien d'autre. Équivalence avec l'ancienne regex vérifiée sur 16 entrées (`""`, `"a"`, `" a "`, `"a ; b"`, `"a\t;\tb"`, `"a;;b"`, `" ;"`, `"; "`, `" \t; \t;\t "`, `"text/html; charset=utf-8"`, etc.) et sur 200 000 chaînes aléatoires de l'alphabet `{espace, tab, ;, a, b}` : 0 divergence. La version possessive restait quadratique avec `replaceAll` sur une longue suite d'espaces sans `;`.
+- `PushSubscribeIT#keyLowerBounds` et `#keyUpperBounds` (S2699) : avant `idOf(subscribe(BOB, subscription(fcm("bornes"), ...)));`, après `int id = idOf(subscribe(...)); assertThat(id).isPositive();`. Test renforcé, jamais affaibli (`idOf` vérifiait déjà le 201 et le schéma `IdOnly`).
+- Test **nouveau** `VapidFingerprintCommandRunnerTest` (SC-NOTIF-025) : couvre en unitaire les 17 lignes du runner, jusqu'ici exercées seulement par un sous-processus (`VapidFingerprintCommandIT`) que JaCoCo ne mesure pas : mode demandé, configuré, non configuré, refus (code 1, message sur stderr), erreur technique (nom de classe seul, aucune valeur).
+
+## 2026-12-22 : portes de board T3 et T4, tests d'import T0 et de gateway G0 (décisions de Paul, par délégation)
+
+- **D-T3-1 à D-T3-5 = b, b, a, b, a** (ordre de travail T3 §10) : ce sont les valeurs par défaut du code déjà livré et répété.
+- **D-T4-1 à D-T4-6 et D-F-T4-1 = a** (Q11, ordre de travail T4) : même motif.
+- **G-T4-ENV** : `.env` n'est ni lu ni écrit par un agent. Tout rejeu de `db-init` passe donc `-e BOARD_GRANT_COMMENT_FILES=on`, tant que l'utilisateur n'a pas ajouté la clé.
+- **D-TESTS-2212** : modifications de tests confiées à BackTesteur, dans des commits `test(...)` séparés, sans retrait d'assertion.
+
+| Test | Modification | Motif |
+|---|---|---|
+| `frontend/docker/tests/taskora-upstream-migration.sh`, cas (a) | ajout de `IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80` à la fin de l'attendu | la liste fermée des clés s'allonge ; égalité exacte conservée |
+| 5 tests d'import-service (`ImportRoutingCompatTest`, `TrelloImportParserFixtureTest`, `TrelloNameNormalizerOracleTest`, `CardNumberingTest`, `TrelloDateFromIdOracleTest`) | Spotless, et `"…".equals(x)` | mise en forme et OpenRewrite, sans effet sur le comportement |
+| gateway `IdentityHeadersStrippedTest#identityHeadersNeverReachUpstream` | tableau passé comme un seul argument | JUnit dépliait le tableau : le corps du test n'était jamais exécuté |
+| gateway `GatewayJwtFilterTest#validTokenReachesTheUpstream` | utilisateur distinct de celui de `schemeCaseIsIgnored` | WireMock (Jetty) réutilise l'en-tête mis en cache sur la connexion, sans tenir compte de la casse |
+| gateway `LargeBodyStreamingTest`, `MemoryWatch` | pause entre deux `System.gc()` ; seuil de 32 Mio inchangé | la boucle sans pause affame la JVM |
+| gateway, oracle `NginxRoutingOracle` | `upstream_import_tN` lu comme l'amont par défaut (après fusion d'import T0) | nouvelles variables nginx, valeur par défaut `api:80` |
+| fichiers de test de `security-jwt` et `gateway` | Spotless | mise en forme |
