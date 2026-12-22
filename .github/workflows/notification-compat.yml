@@ -4,8 +4,8 @@
 #   notification-compat         pile compose jetable : migration du fichier d'amonts de nginx, SC-NOTIF-008
 #                               (aucune route basculée en T0), passes de T1 (docs/ci/requests/notification-t1.md
 #                               NT1-T1 : A tout sur Symfony, B T1 basculée, C retour), passes de T2
-#                               (notification-t2.md NT1-T2 : A2, B2, C2, puis A2-VAPID), garde de dérive de l'oracle
-#                               PHP, fuite des journaux.
+#                               (notification-t2.md NT1-T2 : A2, B2, C2, puis A2-VAPID), de T3 (notification-t3.md
+#                               NT1-T3 : A3, B3, C3), garde de dérive de l'oracle PHP, fuite des journaux.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet, comme attachment-compat (écart accepté, AT3 point 6). Aucun appel à un service push
 # réel : clés VAPID vides (Web Push non configuré) sauf la passe A2-VAPID (paire synthétique générée dans le
@@ -77,6 +77,8 @@ jobs:
       NOTIFICATION_ROUTING_MARKER: "on"
       ATTACHMENT_ROUTING_MARKER: "on"
       BOARD_ROUTING_MARKER: "on"
+      # T3 : board appelle l'adresse fixe avec le secret board → notification (généré plus bas).
+      NOTIFICATION_INTERNAL_URL: http://web:8088
       RUNNER_IMAGE: taskora-ci-notification-runner:local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -128,6 +130,8 @@ jobs:
       # sens (image nginx légère, amonts factices, ressources jetables).
       - name: Routage nginx des emplacements publics (attachment, notification)
         run: frontend/docker/tests/nginx-routing-attachment-notification.sh taskora-ci-notification-routing
+      - name: Routage nginx de l'adresse fixe des notifications (SC-NOTIF-036)
+        run: frontend/docker/tests/nginx-routing-notification-internal.sh taskora-ci-notification-internal
 
       - name: Démarrer la pile (database, api, db-init, identity, board, attachment, notification, web)
         id: stack
@@ -301,6 +305,102 @@ jobs:
           done
           echo "Aucun service redémarré entre A2 et C2."
 
+      # NT1-T3. AVANT A2-VAPID (qui recrée api et notification) : aucun conteneur ne bouge entre A3 et C3.
+      - name: Relever l'état de tous les services (T3)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          for svc in database identity board attachment api web notification; do
+            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")" > "$RUNNER_TEMP/$svc-t3.ref"
+          done
+      - name: "T3 passe A3 : amont T3 à api:80, miroir et reçus croisés"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/notification-run.sh t3-a T3MirrorCompatibilityTest,T3MirrorScopeTest,CrossReceiptCompatTest
+      # Retour à api:80 dans le « trap » : fait même si la passe échoue. Le parcours passe par board en
+      # direct (8083) : ajout d'un membre existant → outbox → web:8088 → notification-service.
+      - name: "T3 passe B3 : T3 sur notification-service, parcours board → outbox → web:8088, puis retour"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          show() { $COMPOSE exec -T web taskora-upstream show; }
+          before="$(show)"
+          back() { $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=api:80 > /dev/null; }
+          trap back EXIT
+          $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=notification:8080 > /dev/null
+          # shellcheck disable=SC2001 # même forme que les passes B et B2
+          expected="$(sed 's/^NOTIFICATION_T3_UPSTREAM=.*/NOTIFICATION_T3_UPSTREAM=notification:8080/' <<< "$before")"
+          got="$(show)"
+          [ "$got" = "$expected" ] || fail "amonts inattendus en passe B3 : $(tr '\n' ' ' <<< "$got")"
+          docker/compat-runner/notification-run.sh t3-b NotificationRoutingT3CompatTest,NotificationRoutingCompatTest \
+            -Dcompat.notification.t3=notification
+
+          # Comptes synthétiques ; les jetons ne sont jamais affichés.
+          password="t3-compat-$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          register() { # e-mail → jeton
+            curl -fsS --max-time 30 -H 'Content-Type: application/json' \
+              --data "$(jq -nc --arg e "$1" --arg p "$password" '{name:"t3-compat-parcours",email:$e,password:$p}')" \
+              http://127.0.0.1:8080/api/auth/register | jq -er .token
+          }
+          run="$(openssl rand -hex 8)"
+          owner="$(register "t3-compat-a-$run@exemple.test")"
+          member="$(register "t3-compat-b-$run@exemple.test")"
+          echo "::add-mask::$owner"
+          echo "::add-mask::$member"
+          unread() { curl -fsS --max-time 10 -H "Authorization: Bearer $member" http://127.0.0.1:8080/api/notifications/unread-count | jq -er .unread; }
+          [ "$(unread)" = 0 ] || fail "parcours : compte neuf avec des notifications"
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          board="$(curl -fsS --max-time 30 -H "Authorization: Bearer $owner" -H 'Content-Type: application/json' \
+            --data '{"title":"t3-compat-parcours"}' http://127.0.0.1:8083/api/boards | jq -er .id)"
+          curl -fsS --max-time 30 -o /dev/null -H "Authorization: Bearer $owner" -H 'Content-Type: application/json' \
+            --data "{\"email\":\"t3-compat-b-$run@exemple.test\"}" "http://127.0.0.1:8083/api/boards/$board/members"
+          deadline=$((SECONDS + 60))
+          until [ "$(unread)" = 1 ]; do
+            [ "$SECONDS" -lt "$deadline" ] || fail "parcours : notification absente après 60 s"
+            sleep 1
+          done
+          # Port 8080 de l'amont : notification-service (api écoute sur 80).
+          weblog="$($COMPOSE logs --no-color --since "$since" web)"
+          grep -qE '"POST /internal/notifications HTTP/1\.1" 200 [0-9]+ upstream=[0-9.]+:8080/200' <<< "$weblog" \
+            || fail "parcours : aucun POST /internal/notifications en 200 relayé vers notification-service par web:8088"
+          echo "Parcours board → outbox → web:8088 → notification-service : notification créée."
+      - name: "T3 passe C3 : retour sur Symfony"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          shown="$($COMPOSE exec -T web taskora-upstream show | grep '^NOTIFICATION_' | tr '\n' ' ')"
+          [ "$shown" = "NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 " ] \
+            || { echo "::error::amonts notification « $shown » après le retour, attendu api:80 partout"; exit 1; }
+          docker/compat-runner/notification-run.sh t3-c NotificationRoutingT3CompatTest,NotificationRoutingCompatTest \
+            -Dcompat.notification.t3=api
+      - name: Aucun service recréé ni redémarré entre A3 et C3
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          for svc in database identity board attachment api web notification; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-t3.ref")" ] \
+              || { echo "::error::$svc recréé ou redémarré pendant les passes de T3"; exit 1; }
+          done
+          echo "Aucun service redémarré entre A3 et C3."
+      # Sans message de l'outbox en attente ni en échec : rien n'est perdu à la bascule ni au retour.
+      - name: "T3 : outbox symfony-notifications vide, sans échec"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2016 # $MARIADB_ROOT_PASSWORD et $1 sont développés dans le conteneur
+          count() {
+            $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh \
+              "SELECT COUNT(*) FROM board.outbox_message WHERE destination = 'symfony-notifications' AND status = '$1'"
+          }
+          deadline=$((SECONDS + 120))
+          until [ "$(count PENDING)" = 0 ]; do
+            [ "$SECONDS" -lt "$deadline" ] || { echo "::error::outbox : messages PENDING après 2 min"; exit 1; }
+            sleep 5
+          done
+          [ "$(count FAILED)" = 0 ] || { echo "::error::outbox : messages FAILED"; exit 1; }
+          echo "Outbox symfony-notifications : PENDING = 0, FAILED = 0."
+
       # Passe A2-VAPID, APRÈS C2 (la recréation d'api et de notification ne doit pas toucher A2..C2) : paire
       # P-256 synthétique générée ici (base64url sans remplissage, format d'app:push:keys), masquée avant
       # toute écriture, jamais affichée, détruite avec la pile. Aucun POST /api/push/test dans cette passe.
@@ -406,6 +506,11 @@ jobs:
           for k in NOTIFICATION_VAPID_PUBLIC_KEY NOTIFICATION_VAPID_PRIVATE_KEY; do
             if [ -n "${!k:-}" ] && grep -qF -- "${!k}" "$log"; then leak="$leak clé-VAPID($k)"; fi
           done
+          # NT1-T3 : aucun message semé (t3-compat-), p256dh, auth ni vapid t= dans les journaux d'api, board,
+          # web et notification (les secrets sont contrôlés plus haut, sur tous les services).
+          t3log="$($COMPOSE logs --no-color api board web notification 2>/dev/null || true)"
+          if grep -qF 't3-compat-' <<<"$t3log"; then leak="$leak message-semé(t3-compat-)"; fi
+          if grep -qiE 'p256dh|"auth"|auth=|vapid t=' <<<"$t3log"; then leak="$leak p256dh-auth-vapid(api,board,web,notification)"; fi
           if [ -n "$leak" ]; then
             rm -f "$log"
             echo "clean=false" >> "$GITHUB_OUTPUT"
