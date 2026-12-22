@@ -340,6 +340,26 @@ class ResponseTransparencyTest {
     assertThat(r.bodyText()).isEqualTo(target);
   }
 
+  static Stream<String> unencodedPathTargets() {
+    return Stream.of(
+        "/api/notifications/{id}",
+        "/api/notifications/a|b",
+        "/api/notifications/{x|y}?z=1",
+        "/api/notifications/a%2F{b}|c");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("unencodedPathTargets")
+  @DisplayName(
+      "SC-GW-002 — accolades et barre verticale dans le chemin relayées telles quelles, comme nginx")
+  void bracesAndPipeInPathReachUpstreamUnchanged(String target) {
+    RawHttp.Response r = call("GET", target);
+
+    assertThat(r.status()).isEqualTo(200);
+    assertThat(UPSTREAM.requests()).extracting(RawUpstream.Request::target).containsExactly(target);
+    assertThat(r.bodyText()).isEqualTo(target);
+  }
+
   @Test
   @DisplayName(
       "SC-GW-002 — en-têtes vers l'amont comme nginx : Host d'origine, X-Real-IP, X-Forwarded-For, X-Forwarded-Proto")
