@@ -1,7 +1,9 @@
 package com.taskora.notification.config;
 
+import com.taskora.notification.adapter.in.cli.VapidFingerprintCommandRunner;
 import com.taskora.notification.adapter.in.cli.VerifyCommandRunner;
 import com.taskora.notification.application.port.in.VerifyNotificationInvariantsUseCase;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
@@ -34,6 +36,9 @@ public class NotificationServiceApplication {
    * @param args arguments
    */
   public static void main(String[] args) {
+    if (VapidFingerprintCommandRunner.requested(args)) {
+      System.exit(fingerprint());
+    }
     if (VerifyCommandRunner.requested(args)) {
       System.exit(verify(args));
     }
@@ -43,6 +48,33 @@ public class NotificationServiceApplication {
       // Déjà rapporté par Spring Boot (analyseur d'échec) ; code de sortie non nul.
       System.exit(1);
     }
+  }
+
+  /**
+   * Empreinte VAPID ({@code --notification.vapid-fingerprint}) : configuration validée par {@link
+   * ConfigurationGuard}, sans contexte Spring, sans base ni client Web Push (N-ADR-12 point 7).
+   *
+   * @return code de sortie (0 ou 1)
+   */
+  static int fingerprint() {
+    return VapidFingerprintCommandRunner.run(
+        () -> {
+          try {
+            NotificationProperties properties =
+                ConfigurationGuard.validate(NotificationServiceApplication::variable);
+            return new VapidFingerprintCommandRunner.Settings(
+                properties.pushConfigured(), properties.vapidPublicKey());
+          } catch (ConfigurationException e) {
+            throw new VapidFingerprintCommandRunner.Refused(String.valueOf(e.getMessage()));
+          }
+        },
+        System.out,
+        System.err);
+  }
+
+  private static @Nullable String variable(String name) {
+    String value = System.getenv(name);
+    return value != null ? value : System.getProperty(name);
   }
 
   /**
