@@ -53,7 +53,8 @@ class KnownUsersAdapterIT extends ImportContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-005 importateur en tête, partenaires de tableau par id croissant, corbeille comprise")
+  @DisplayName(
+      "SC-IMPORT-005 importateur en tête, partenaires de tableau par id croissant, corbeille comprise")
   void knownUsers() {
     assertThat(port.knownUsers(9301))
         .containsExactly(
@@ -65,7 +66,8 @@ class KnownUsersAdapterIT extends ImportContextTestBase {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-005 un utilisateur sans tableau partagé ne voit que lui-même (pas de fuite d'annuaire)")
+  @DisplayName(
+      "SC-IMPORT-005 un utilisateur sans tableau partagé ne voit que lui-même (pas de fuite d'annuaire)")
   void noDirectoryLeak() {
     assertThat(port.knownUsers(9305)).containsExactly(new KnownUser(9305, "Zoë Nobody"));
   }

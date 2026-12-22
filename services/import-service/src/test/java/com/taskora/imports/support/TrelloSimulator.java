@@ -34,14 +34,15 @@ import org.springframework.context.annotation.Primary;
 
 /**
  * Trello simulé (SC-IMPORT-030, 031, 032) : WireMock en HTTPS dans la JVM (réponses ordinaires et
- * pannes) et un petit serveur HTTPS du JDK pour les flux longs sans {@code Content-Length}
- * (URL de fichier dont le dernier segment est le nombre d'octets, codage par blocs). Certificat généré à l'exécution pour les seuls
- * noms {@code trello.com} et {@code api.trello.com}. Le résolveur DNS de test et le {@code
- * SSLContext} sont fournis par le contexte de test ({@link Beans}) ou passés au constructeur du
- * client : aucune propriété d'exploitation ne les change, la liste blanche reste active.
+ * pannes) et un petit serveur HTTPS du JDK pour les flux longs sans {@code Content-Length} (URL de
+ * fichier dont le dernier segment est le nombre d'octets, codage par blocs). Certificat généré à
+ * l'exécution pour les seuls noms {@code trello.com} et {@code api.trello.com}. Le résolveur DNS de
+ * test et le {@code SSLContext} sont fournis par le contexte de test ({@link Beans}) ou passés au
+ * constructeur du client : aucune propriété d'exploitation ne les change, la liste blanche reste
+ * active.
  *
- * <p>Tout nom inconnu du résolveur de test mène à un piège ({@link #tripwireConnections()}) :
- * toute connexion établie vers lui est comptée et prouve une sortie hors liste.
+ * <p>Tout nom inconnu du résolveur de test mène à un piège ({@link #tripwireConnections()}) : toute
+ * connexion établie vers lui est comptée et prouve une sortie hors liste.
  */
 public final class TrelloSimulator {
   public static final String TRELLO = "trello.com";
@@ -150,7 +151,8 @@ public final class TrelloSimulator {
 
   private static HttpsServer streams() {
     try {
-      KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+      KeyManagerFactory kmf =
+          KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
       kmf.init(loadStore(), STORE_PASSWORD.toCharArray());
       SSLContext context = SSLContext.getInstance("TLS");
       context.init(kmf.getKeyManagers(), null, new SecureRandom());
@@ -217,8 +219,7 @@ public final class TrelloSimulator {
       InetAddress loopback = InetAddress.getByAddress(host, new byte[] {127, 0, 0, 1});
       return switch (host) {
         case TRELLO, API ->
-            List.of(
-                new InetSocketAddress(loopback, ROUTES.getOrDefault(host, SERVER.httpsPort())));
+            List.of(new InetSocketAddress(loopback, ROUTES.getOrDefault(host, SERVER.httpsPort())));
         default -> List.of(new InetSocketAddress(loopback, TRIPWIRE.getLocalPort()));
       };
     }

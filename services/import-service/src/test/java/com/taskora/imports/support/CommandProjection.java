@@ -54,7 +54,9 @@ public final class CommandProjection {
   private static String oracleForm(String text) {
     return text == null
         ? null
-        : REWRITTEN.matcher(text).replaceAll(r -> "/boards/@B?card=@C" + (Long.parseLong(r.group(1)) - CARD_BASE));
+        : REWRITTEN
+            .matcher(text)
+            .replaceAll(r -> "/boards/@B?card=@C" + (Long.parseLong(r.group(1)) - CARD_BASE));
   }
 
   /** Projection de la commande d'un analyseur, dans l'ordre et les noms de l'oracle. */
@@ -93,7 +95,15 @@ public final class CommandProjection {
     out.put(
         "lists",
         c.lists().stream()
-            .map(l -> (Object) map("title", l.title(), "position", (long) l.position(), "archived_at", wall(l.archivedAt())))
+            .map(l ->
+                (Object)
+                    map(
+                        "title",
+                        l.title(),
+                        "position",
+                        (long) l.position(),
+                        "archived_at",
+                        wall(l.archivedAt())))
             .toList());
 
     List<Object> cards = new ArrayList<>();
@@ -120,7 +130,15 @@ public final class CommandProjection {
       long rank = 0;
       for (TrelloImportCommand.ChecklistItem item : card.checklist()) {
         checklist.add(
-            map("card", (long) card.number(), "content", item.title(), "done", bit(item.done()), "position", rank++));
+            map(
+                "card",
+                (long) card.number(),
+                "content",
+                item.title(),
+                "done",
+                bit(item.done()),
+                "position",
+                rank++));
       }
     }
     out.put("cards", cards);

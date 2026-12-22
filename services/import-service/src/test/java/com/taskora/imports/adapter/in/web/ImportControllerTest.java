@@ -56,10 +56,25 @@ class ImportControllerTest {
   private static final int MAX = 20 * 1024 * 1024;
   private static final List<String> REPORT_KEYS =
       List.of(
-          "lists", "cards", "labels", "comments", "history", "commentsInTrello", "attachments",
-          "files", "filesBytes", "filesMalicious", "cardLinks", "assignments", "archivedLists",
-          "skippedArchivedLists", "archivedCards", "skippedArchivedCards", "membersMatched",
-          "membersUnmatched", "nextCardNumber");
+          "lists",
+          "cards",
+          "labels",
+          "comments",
+          "history",
+          "commentsInTrello",
+          "attachments",
+          "files",
+          "filesBytes",
+          "filesMalicious",
+          "cardLinks",
+          "assignments",
+          "archivedLists",
+          "skippedArchivedLists",
+          "archivedCards",
+          "skippedArchivedCards",
+          "membersMatched",
+          "membersUnmatched",
+          "nextCardNumber");
 
   private BoardImportPort board;
   private MockMvc mvc;
@@ -105,23 +120,41 @@ class ImportControllerTest {
   static Stream<Arguments> refused() {
     return Stream.of(
         Arguments.of("fichier vide", bytes(""), INVALID_JSON),
-        Arguments.of("20 Mio + 1 octet", padded("{\"name\":\"x\",\"lists\":[],\"cards\":[]}", MAX + 1), TOO_BIG),
+        Arguments.of(
+            "20 Mio + 1 octet",
+            padded("{\"name\":\"x\",\"lists\":[],\"cards\":[]}", MAX + 1),
+            TOO_BIG),
         Arguments.of("texte non JSON", bytes("ceci n'est pas du JSON"), INVALID_JSON),
         Arguments.of("scalaire JSON : chaîne", bytes("\"abc\""), INVALID_JSON),
         Arguments.of("scalaire JSON : nombre", bytes("12"), INVALID_JSON),
         Arguments.of("scalaire JSON : null", bytes("null"), INVALID_JSON),
-        Arguments.of("octets non UTF-8", new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xff, '"', '}'}, INVALID_JSON),
-        Arguments.of("imbrication de 1000 niveaux", bytes("[".repeat(1000) + "]".repeat(1000)), INVALID_JSON),
+        Arguments.of(
+            "octets non UTF-8",
+            new byte[] {'{', '"', 'a', '"', ':', '"', (byte) 0xff, '"', '}'},
+            INVALID_JSON),
+        Arguments.of(
+            "imbrication de 1000 niveaux",
+            bytes("[".repeat(1000) + "]".repeat(1000)),
+            INVALID_JSON),
         Arguments.of("[] (tableau vide)", bytes("[]"), NOT_AN_EXPORT),
         Arguments.of("JSON sans lists", bytes("{\"name\":\"x\",\"cards\":[]}"), NOT_AN_EXPORT),
-        Arguments.of("EI2 name tableau", bytes("{\"name\":[\"a\"],\"lists\":[],\"cards\":[]}"), NOT_AN_EXPORT),
+        Arguments.of(
+            "EI2 name tableau",
+            bytes("{\"name\":[\"a\"],\"lists\":[],\"cards\":[]}"),
+            NOT_AN_EXPORT),
         Arguments.of(
             "EI2 idShort « x »",
-            bytes("{\"name\":\"x\",\"lists\":[" + LIST + "],\"cards\":[{\"id\":\"c\",\"idList\":\"l\",\"name\":\"C\",\"idShort\":\"x\"}]}"),
+            bytes(
+                "{\"name\":\"x\",\"lists\":["
+                    + LIST
+                    + "],\"cards\":[{\"id\":\"c\",\"idList\":\"l\",\"name\":\"C\",\"idShort\":\"x\"}]}"),
             NOT_AN_EXPORT),
         Arguments.of(
             "EI2 due invalide",
-            bytes("{\"name\":\"x\",\"lists\":[" + LIST + "],\"cards\":[{\"id\":\"c\",\"idList\":\"l\",\"name\":\"C\",\"due\":\"pas une date\"}]}"),
+            bytes(
+                "{\"name\":\"x\",\"lists\":["
+                    + LIST
+                    + "],\"cards\":[{\"id\":\"c\",\"idList\":\"l\",\"name\":\"C\",\"due\":\"pas une date\"}]}"),
             NOT_AN_EXPORT));
   }
 
@@ -129,7 +162,9 @@ class ImportControllerTest {
   @MethodSource("refused")
   @DisplayName("SC-IMPORT-028 fichier refusé : 400, message exact, board-service jamais appelé")
   void refusedFile(String label, byte[] content, String message) throws Exception {
-    mvc.perform(multipart("/api/import/trello").file(new MockMultipartFile("file", "export.json", "application/json", content)))
+    mvc.perform(
+            multipart("/api/import/trello")
+                .file(new MockMultipartFile("file", "export.json", "application/json", content)))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith("application/json"))
         .andExpect(jsonPath("$.error").value(message));
@@ -150,16 +185,24 @@ class ImportControllerTest {
   void exactlyTwentyMebibytes() throws Exception {
     mvc.perform(
             multipart("/api/import/trello")
-                .file(new MockMultipartFile("file", "export.json", "application/json", padded("{\"name\":\"x\",\"lists\":[],\"cards\":[]}", MAX))))
+                .file(
+                    new MockMultipartFile(
+                        "file",
+                        "export.json",
+                        "application/json",
+                        padded("{\"name\":\"x\",\"lists\":[],\"cards\":[]}", MAX))))
         .andExpect(status().isCreated());
   }
 
   @Test
-  @DisplayName("SC-IMPORT-001 export de référence : 201 {boardId, report}, un seul appel à board-service")
+  @DisplayName(
+      "SC-IMPORT-001 export de référence : 201 {boardId, report}, un seul appel à board-service")
   void created() throws Exception {
     byte[] export = PhpOracle.JSON.writeValueAsBytes(PhpOracle.export("reference"));
     String body =
-        mvc.perform(multipart("/api/import/trello").file(new MockMultipartFile("file", "export.json", "application/json", export)))
+        mvc.perform(
+                multipart("/api/import/trello")
+                    .file(new MockMultipartFile("file", "export.json", "application/json", export)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.boardId").value(42))
             .andExpect(jsonPath("$.report.cardLinks").value(3))
@@ -171,7 +214,8 @@ class ImportControllerTest {
     JsonNode json = PhpOracle.JSON.readTree(body);
     assertThat(json.propertyNames()).containsExactly("boardId", "report");
     assertThat(json.get("report").propertyNames()).containsExactlyElementsOf(REPORT_KEYS);
-    ArgumentCaptor<TrelloImportCommand> command = ArgumentCaptor.forClass(TrelloImportCommand.class);
+    ArgumentCaptor<TrelloImportCommand> command =
+        ArgumentCaptor.forClass(TrelloImportCommand.class);
     verify(board).apply(command.capture());
     assertThat(command.getValue().ownerId()).isEqualTo(OWNER);
     assertThat(command.getValue().version()).isEqualTo(1);
@@ -182,9 +226,16 @@ class ImportControllerTest {
   void duplicateKeysLastWins() throws Exception {
     mvc.perform(
             multipart("/api/import/trello")
-                .file(new MockMultipartFile("file", "export.json", "application/json", bytes("{\"name\":\"premier\",\"name\":\"dernier\",\"lists\":[],\"cards\":[]}"))))
+                .file(
+                    new MockMultipartFile(
+                        "file",
+                        "export.json",
+                        "application/json",
+                        bytes(
+                            "{\"name\":\"premier\",\"name\":\"dernier\",\"lists\":[],\"cards\":[]}"))))
         .andExpect(status().isCreated());
-    ArgumentCaptor<TrelloImportCommand> command = ArgumentCaptor.forClass(TrelloImportCommand.class);
+    ArgumentCaptor<TrelloImportCommand> command =
+        ArgumentCaptor.forClass(TrelloImportCommand.class);
     verify(board).apply(command.capture());
     assertThat(command.getValue().board().title()).isEqualTo("dernier");
   }
@@ -196,9 +247,13 @@ class ImportControllerTest {
         "{\"name\":\"x\",\"lists\":["
             + "{\"id\":\"b\",\"name\":\"B\",\"pos\":16384.0000000000000001},"
             + "{\"id\":\"a\",\"name\":\"A\",\"pos\":16384}],\"cards\":[]}";
-    mvc.perform(multipart("/api/import/trello").file(new MockMultipartFile("file", "export.json", "application/json", bytes(json))))
+    mvc.perform(
+            multipart("/api/import/trello")
+                .file(
+                    new MockMultipartFile("file", "export.json", "application/json", bytes(json))))
         .andExpect(status().isCreated());
-    ArgumentCaptor<TrelloImportCommand> command = ArgumentCaptor.forClass(TrelloImportCommand.class);
+    ArgumentCaptor<TrelloImportCommand> command =
+        ArgumentCaptor.forClass(TrelloImportCommand.class);
     verify(board).apply(command.capture());
     assertThat(command.getValue().lists().stream().map(TrelloImportCommand.ListItem::title))
         .containsExactly("A", "B");
@@ -213,7 +268,12 @@ class ImportControllerTest {
       status =
           mvc.perform(
                   multipart("/api/import/trello")
-                      .file(new MockMultipartFile("file", "export.json", "application/json", bytes("{\"name\":\"x\",\"lists\":[],\"cards\":[]}"))))
+                      .file(
+                          new MockMultipartFile(
+                              "file",
+                              "export.json",
+                              "application/json",
+                              bytes("{\"name\":\"x\",\"lists\":[],\"cards\":[]}"))))
               .andReturn()
               .getResponse()
               .getStatus();

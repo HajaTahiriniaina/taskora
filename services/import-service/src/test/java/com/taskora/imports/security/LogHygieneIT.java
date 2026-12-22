@@ -42,9 +42,11 @@ import org.springframework.test.context.DynamicPropertySource;
 class LogHygieneIT extends ImportContextTestBase {
   private static final String CARD = "5f0b9c1a2d3e4f5061728394";
   private static final String ATTACHMENT = "5f0b9c1a2d3e4f5061728395";
-  private static final String PATH = "/1/cards/" + CARD + "/attachments/" + ATTACHMENT + "/download/f.bin";
+  private static final String PATH =
+      "/1/cards/" + CARD + "/attachments/" + ATTACHMENT + "/download/f.bin";
   private static final String URL = "https://trello.com" + PATH;
-  private static final TrelloCredentials CREDENTIALS = new TrelloCredentials(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN);
+  private static final TrelloCredentials CREDENTIALS =
+      new TrelloCredentials(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN);
 
   @Autowired TrelloClientPort client;
   @Autowired CheckTrelloCredentialsUseCase check;
@@ -64,27 +66,39 @@ class LogHygieneIT extends ImportContextTestBase {
   }
 
   private static void assertNoSecret(String where, String text) {
-    assertThat(text).as(where).doesNotContain(TrelloTestCredentials.KEY).doesNotContain(TrelloTestCredentials.TOKEN);
+    assertThat(text)
+        .as(where)
+        .doesNotContain(TrelloTestCredentials.KEY)
+        .doesNotContain(TrelloTestCredentials.TOKEN);
     for (String secret : Sentinels.secrets()) {
       assertThat(text).as(where).doesNotContain(secret);
     }
   }
 
   @Test
-  @DisplayName("SC-IMPORT-031 check, téléchargement, 401, 429, réseau, exception interne : 0 occurrence")
+  @DisplayName(
+      "SC-IMPORT-031 check, téléchargement, 401, 429, réseau, exception interne : 0 occurrence")
   void noOccurrenceAnywhere(CapturedOutput output) {
     List<Object> observed = new ArrayList<>();
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withStatus(200).withBody("{\"fullName\":\"Ada\",\"username\":\"ada\"}")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo("/1/members/me"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withBody("{\"fullName\":\"Ada\",\"username\":\"ada\"}")));
     observed.add(client.check(CREDENTIALS));
     observed.add(check.check(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN));
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody("contenu")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody("contenu")));
     observed.add(client.download(CREDENTIALS, URL, discard(), Duration.ofSeconds(20)));
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(401)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(401)));
     observed.add(client.download(CREDENTIALS, URL, discard(), Duration.ofSeconds(20)));
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withStatus(401)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withStatus(401)));
     try {
       check.check(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN);
     } catch (RuntimeException e) {
@@ -93,19 +107,26 @@ class LogHygieneIT extends ImportContextTestBase {
       observed.add(stack(e));
     }
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(429).withHeader("Retry-After", "30")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "30")));
     observed.add(client.download(CREDENTIALS, URL, discard(), Duration.ofSeconds(20)));
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
     observed.add(client.download(CREDENTIALS, URL, discard(), Duration.ofSeconds(20)));
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo("/1/members/me"))
+            .willReturn(aResponse().withFault(Fault.EMPTY_RESPONSE)));
     try {
       check.check(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN);
     } catch (RuntimeException e) {
       observed.add(stack(e));
     }
 
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody("contenu")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody("contenu")));
     OutputStream failing =
         new OutputStream() {
           @Override

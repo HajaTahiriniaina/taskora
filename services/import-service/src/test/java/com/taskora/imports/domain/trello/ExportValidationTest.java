@@ -31,9 +31,7 @@ class ExportValidationTest {
 
   private static void refused(Object export) {
     assertThatThrownBy(
-            () ->
-                new TrelloExportParser(PARIS)
-                    .parse(export, OWNER, Fixtures.knownUsers(), NOW))
+            () -> new TrelloExportParser(PARIS).parse(export, OWNER, Fixtures.knownUsers(), NOW))
         .isInstanceOf(ImportValidationException.class)
         .hasMessage(NOT_AN_EXPORT);
   }
@@ -51,8 +49,10 @@ class ExportValidationTest {
         Arguments.of("cards nul", "{\"name\":\"x\",\"lists\":[],\"cards\":null}"),
         Arguments.of("EI2 name tableau", "{\"name\":[\"a\"],\"lists\":[],\"cards\":[]}"),
         Arguments.of("EI2 name objet", "{\"name\":{\"a\":1},\"lists\":[],\"cards\":[]}"),
-        Arguments.of("EI2 lists contenant un scalaire", "{\"name\":\"x\",\"lists\":[1],\"cards\":[]}"),
-        Arguments.of("EI2 cards contenant un scalaire", "{\"name\":\"x\",\"lists\":[],\"cards\":[\"c\"]}"),
+        Arguments.of(
+            "EI2 lists contenant un scalaire", "{\"name\":\"x\",\"lists\":[1],\"cards\":[]}"),
+        Arguments.of(
+            "EI2 cards contenant un scalaire", "{\"name\":\"x\",\"lists\":[],\"cards\":[\"c\"]}"),
         Arguments.of(
             "EI2/ID3 idShort texte",
             "{\"name\":\"x\",\"lists\":[{\"id\":\"l\",\"name\":\"L\",\"pos\":1}],\"cards\":[{\"id\":\"c\",\"idList\":\"l\",\"name\":\"C\",\"idShort\":\"x\"}]}"),
@@ -66,7 +66,8 @@ class ExportValidationTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("invalidShapes")
-  @DisplayName("SC-IMPORT-028 forme invalide : 400 « Ce fichier n'est pas un export JSON de tableau Trello. »")
+  @DisplayName(
+      "SC-IMPORT-028 forme invalide : 400 « Ce fichier n'est pas un export JSON de tableau Trello. »")
   void invalidShape(String label, String text) {
     refused(json(text));
   }
@@ -85,13 +86,18 @@ class ExportValidationTest {
   void minimalValid() {
     var parsed =
         new TrelloExportParser(PARIS)
-            .parse(json("{\"name\":\"x\",\"lists\":[],\"cards\":[]}"), OWNER, Fixtures.knownUsers(), NOW);
+            .parse(
+                json("{\"name\":\"x\",\"lists\":[],\"cards\":[]}"),
+                OWNER,
+                Fixtures.knownUsers(),
+                NOW);
     assertThat(parsed.command().board().title()).isEqualTo("x");
     assertThat(parsed.command().cards()).isEmpty();
   }
 
   @Test
-  @DisplayName("SC-IMPORT-028 EI2 / ID3 : l'oracle montre que PHP ne répond pas 400 sur ces entrées")
+  @DisplayName(
+      "SC-IMPORT-028 EI2 / ID3 : l'oracle montre que PHP ne répond pas 400 sur ces entrées")
   void phpDivergencesAreReal() {
     List<JsonNode> results = PhpOracle.results("t0-import.json");
     JsonNode idShort = byName(results, "id3-idshort-text");
@@ -106,6 +112,9 @@ class ExportValidationTest {
   }
 
   private static JsonNode byName(List<JsonNode> results, String name) {
-    return results.stream().filter(r -> r.get("name").asString().equals(name)).findFirst().orElseThrow();
+    return results.stream()
+        .filter(r -> r.get("name").asString().equals(name))
+        .findFirst()
+        .orElseThrow();
   }
 }

@@ -27,7 +27,8 @@ class TrelloColorsOracleTest {
   @DisplayName("SC-IMPORT-018 les fonds de tableau, identiques à PHP")
   void backgrounds() {
     @SuppressWarnings("unchecked")
-    Map<String, Object> expected = (Map<String, Object>) PhpOracle.java(oracle().get("backgrounds"));
+    Map<String, Object> expected =
+        (Map<String, Object>) PhpOracle.java(oracle().get("backgrounds"));
     assertThat(expected).hasSize(9);
     assertThat(TrelloColors.backgrounds()).containsExactlyInAnyOrderEntriesOf(toStrings(expected));
   }

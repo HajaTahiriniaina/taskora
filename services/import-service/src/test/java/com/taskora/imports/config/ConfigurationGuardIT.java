@@ -22,17 +22,31 @@ class ConfigurationGuardIT {
   static Stream<Arguments> refusals() {
     return Stream.of(
         Arguments.of("IMPORT_DB_PASSWORD", "", "IMPORT_DB_PASSWORD est obligatoire."),
-        Arguments.of("INTERNAL_SECRET_IMPORT_TO_BOARD", "trop-court", "INTERNAL_SECRET_IMPORT_TO_BOARD est vide, trop court ou réutilisé."),
-        Arguments.of("INTERNAL_SECRET_IMPORT_TO_ATTACHMENT", "", "INTERNAL_SECRET_IMPORT_TO_ATTACHMENT est vide, trop court ou réutilisé."),
+        Arguments.of(
+            "INTERNAL_SECRET_IMPORT_TO_BOARD",
+            "trop-court",
+            "INTERNAL_SECRET_IMPORT_TO_BOARD est vide, trop court ou réutilisé."),
+        Arguments.of(
+            "INTERNAL_SECRET_IMPORT_TO_ATTACHMENT",
+            "",
+            "INTERNAL_SECRET_IMPORT_TO_ATTACHMENT est vide, trop court ou réutilisé."),
         Arguments.of("BOARD_INTERNAL_URL", "ftp://web:8088", "BOARD_INTERNAL_URL est invalide."),
-        Arguments.of("ATTACHMENT_INTERNAL_URL", "http://u:p@web", "ATTACHMENT_INTERNAL_URL est invalide."),
-        Arguments.of("JWT_PASSPHRASE", "phrase-factice", "JWT_PASSPHRASE ne doit pas être fourni à import-service."),
-        Arguments.of("TRELLO_TOKEN", "jeton-factice", "TRELLO_TOKEN ne doit pas être fourni à import-service."));
+        Arguments.of(
+            "ATTACHMENT_INTERNAL_URL", "http://u:p@web", "ATTACHMENT_INTERNAL_URL est invalide."),
+        Arguments.of(
+            "JWT_PASSPHRASE",
+            "phrase-factice",
+            "JWT_PASSPHRASE ne doit pas être fourni à import-service."),
+        Arguments.of(
+            "TRELLO_TOKEN",
+            "jeton-factice",
+            "TRELLO_TOKEN ne doit pas être fourni à import-service."));
   }
 
   @ParameterizedTest(name = "{0} → {2}")
   @MethodSource("refusals")
-  @DisplayName("SC-IMPORT-034 le processus refuse de démarrer avec un message explicite sans valeur")
+  @DisplayName(
+      "SC-IMPORT-034 le processus refuse de démarrer avec un message explicite sans valeur")
   void processRefuses(String variable, String value, String message) {
     Map<String, String> env = Sentinels.baseEnv();
     env.put(variable, value);
@@ -47,7 +61,8 @@ class ConfigurationGuardIT {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-034 compte MariaDB sans droit sur trello_import_file : refus, message sans valeur")
+  @DisplayName(
+      "SC-IMPORT-034 compte MariaDB sans droit sur trello_import_file : refus, message sans valeur")
   void accountWithoutRights() {
     Map<String, String> env = Sentinels.baseEnv();
     env.put("IMPORT_DB_URL", ImportDatabase.jdbcUrl("taskora"));

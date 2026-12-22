@@ -14,13 +14,17 @@ public final class Fixtures {
   /** Fuseau historique (LEGACY_ZONE). */
   public static final ZoneId PARIS = ZoneId.of("Europe/Paris");
 
-  /** « Maintenant » des tests : l'oracle écrit « &lt;now&gt; » pour les valeurs dérivées de l'horloge. */
+  /**
+   * « Maintenant » des tests : l'oracle écrit « &lt;now&gt; » pour les valeurs dérivées de
+   * l'horloge.
+   */
   public static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
 
   /** Importateur de l'oracle. */
   public static final long OWNER = 1;
 
-  public static final String NOT_AN_EXPORT = "Ce fichier n'est pas un export JSON de tableau Trello.";
+  public static final String NOT_AN_EXPORT =
+      "Ce fichier n'est pas un export JSON de tableau Trello.";
 
   private Fixtures() {}
 

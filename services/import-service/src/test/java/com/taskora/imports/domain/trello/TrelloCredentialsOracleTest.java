@@ -16,23 +16,22 @@ import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 
 /**
- * SC-IMPORT-007, SC-IMPORT-018, SC-IMPORT-031 — {@code assertCredentials} contre le vrai PHP
- * (clé {@code ^[a-f0-9]{32}$}, jeton {@code ^[A-Za-z0-9]{32,256}$}, ancrage {@code $} : un retour à
- * la ligne final est accepté) et {@code toString()} sans valeur.
+ * SC-IMPORT-007, SC-IMPORT-018, SC-IMPORT-031 — {@code assertCredentials} contre le vrai PHP (clé
+ * {@code ^[a-f0-9]{32}$}, jeton {@code ^[A-Za-z0-9]{32,256}$}, ancrage {@code $} : un retour à la
+ * ligne final est accepté) et {@code toString()} sans valeur.
  */
 class TrelloCredentialsOracleTest {
   static Stream<Arguments> oracle() {
     return PhpOracle.results("t0-credentials.json").stream()
-        .map(
-            r -> {
-              boolean threw = PhpOracle.threw(r);
-              String shown = r.get("key").asString().replace("\n", "\\n");
-              return Arguments.of(
-                  r.get("key").asString(),
-                  r.get("token").asString(),
-                  threw ? r.get("message").asString() : null,
-                  shown.length() > 12 ? shown.substring(0, 12) : shown);
-            });
+        .map(r -> {
+          boolean threw = PhpOracle.threw(r);
+          String shown = r.get("key").asString().replace("\n", "\\n");
+          return Arguments.of(
+              r.get("key").asString(),
+              r.get("token").asString(),
+              threw ? r.get("message").asString() : null,
+              shown.length() > 12 ? shown.substring(0, 12) : shown);
+        });
   }
 
   @ParameterizedTest(name = "clé « {3}… »")
@@ -40,7 +39,8 @@ class TrelloCredentialsOracleTest {
   @DisplayName("SC-IMPORT-018 assertCredentials() : même verdict et même message que PHP")
   void sameAsPhp(String key, String token, String expectedMessage, String label) {
     if (expectedMessage == null) {
-      assertThatCode(() -> TrelloCredentials.assertCredentials(key, token)).doesNotThrowAnyException();
+      assertThatCode(() -> TrelloCredentials.assertCredentials(key, token))
+          .doesNotThrowAnyException();
     } else {
       assertThatThrownBy(() -> TrelloCredentials.assertCredentials(key, token))
           .isInstanceOf(ImportValidationException.class)
