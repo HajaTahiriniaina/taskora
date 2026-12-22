@@ -94,8 +94,8 @@ class ImportRoutingCompatTest {
             .body("{\"key\":\"x\",\"token\":\"y\"}")
             .post("/api/import/trello/check");
     assertThat(r.statusCode()).isEqualTo(400);
-    assertThat(r.asString())
-        .contains("Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.");
+    assertThat(JsonMapper.builder().build().readTree(r.asString()).get("error").asString())
+        .isEqualTo("Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.");
     assertThat(r.getHeader(MARKER)).isNull();
   }
 
