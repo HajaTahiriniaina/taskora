@@ -405,3 +405,8 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **Notification T3, écarts nommés** : clé JSON commençant par `\u0000` (200 au lieu de 400) et plus de 505 niveaux d'imbrication (400 au lieu de 200) : acceptés, board n'émet jamais ces corps. EN9 : Symfony répond en fait 200 à un `eventId` suivi d'un saut de ligne ; contrat et `notification-migration.md` à corriger.
 - **Gateway, suite G1** : un POST `chunked` à bloc invalide atteint l'amont avec un corps vide. À corriger avant toute mise en service du gateway.
 - **Incident du 22/12 (vers 13 h 45)** : un agent a envoyé par erreur 12 requêtes de sonde sur `127.0.0.1:8080`, donc sur la pile de production. Toutes ont été refusées (400, 401, 404, 414, 505). Aucune écriture attendue.
+- **Notification T3, miroir des charges push** : la passe A3 tourne sans VAPID, donc cette comparaison ne s'exécute pas. Une passe avec VAPID est une **condition de bascule de T3**, pas de fusion (comme D-NOTIF-T2-5).
+
+## 2026-12-22 : bascules de board
+- **GO-PC conforme** (11:31 UTC) : `verify` code 0, V1–V8 à 0, 0 `ERROR`, `FAILED=0`, 0 redémarrage, empreintes de secrets égales. Le seul 5xx de la fenêtre est un 505 rendu par nginx lui-même à la sonde envoyée par erreur (`HTTP/9x`) : exception expliquée.
+- **GO-T2 préparé, non lancé** : sauvegarde `dump-avant-t2.sql`, tableau de recette et référence `verify-t2` faits à 11:32 UTC. La commutation a été refusée par le contrôle d'autorisations de l'agent. À refaire si elle est lancée un autre jour : pré-contrôle, sauvegarde et référence.
