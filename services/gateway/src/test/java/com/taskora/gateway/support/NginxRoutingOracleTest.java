@@ -14,7 +14,8 @@ class NginxRoutingOracleTest {
   private final NginxRoutingOracle oracle = NginxRoutingOracle.load();
 
   @Test
-  @DisplayName("SC-GW-001 — l'oracle applique l'algorithme d'emplacements de nginx aux limites connues")
+  @DisplayName(
+      "SC-GW-001 — l'oracle applique l'algorithme d'emplacements de nginx aux limites connues")
   void knownLimits() {
     assertThat(oracle.resolve("GET", "/api/me")).isEqualTo("IDENTITY_UPSTREAM");
     assertThat(oracle.resolve("POST", "/api/auth/login")).isEqualTo("IDENTITY_UPSTREAM");
@@ -65,7 +66,8 @@ class NginxRoutingOracleTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — le développeur d'expressions produit les alternatives et les parties facultatives")
+  @DisplayName(
+      "SC-GW-001 — le développeur d'expressions produit les alternatives et les parties facultatives")
   void expandsAlternativesAndOptionalGroups() {
     assertThat(NginxRoutingOracle.expand("/api/(?:a|b)(/.*)?"))
         .contains("/api/a", "/api/b", "/api/a/", "/api/b/x/y");

@@ -86,11 +86,7 @@ class ResponseTransparencyTest {
               "<a href=\"/uploads/a%2Fb\">moved</a>".getBytes(StandardCharsets.UTF_8));
       case "/api/notifications/r302" ->
           RawUpstream.respond(
-              out,
-              302,
-              "Found",
-              List.of("Location: http://api:80/api/boards/1?a=b"),
-              new byte[0]);
+              out, 302, "Found", List.of("Location: http://api:80/api/boards/1?a=b"), new byte[0]);
       case "/api/notifications/nocontent" ->
           RawUpstream.respond(out, 204, "No Content", List.of(), null);
       case "/api/notifications/head" ->
@@ -123,7 +119,11 @@ class ResponseTransparencyTest {
               "{\"error\":\"x\"}".getBytes(StandardCharsets.UTF_8));
       case "/api/notifications/bare" ->
           RawUpstream.respond(
-              out, 200, "OK", List.of("Content-Type: text/plain"), "ok".getBytes(StandardCharsets.UTF_8));
+              out,
+              200,
+              "OK",
+              List.of("Content-Type: text/plain"),
+              "ok".getBytes(StandardCharsets.UTF_8));
       case "/api/notifications/chunked" -> {
         out.write(
             ("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nTransfer-Encoding: chunked\r\n\r\n"
@@ -155,11 +155,19 @@ class ResponseTransparencyTest {
                 + request.header("Content-Type")
                 + "\"}";
         RawUpstream.respond(
-            out, 200, "OK", List.of("Content-Type: application/json"), json.getBytes(StandardCharsets.UTF_8));
+            out,
+            200,
+            "OK",
+            List.of("Content-Type: application/json"),
+            json.getBytes(StandardCharsets.UTF_8));
       }
       default ->
           RawUpstream.respond(
-              out, 200, "OK", List.of("Content-Type: text/plain"), target.getBytes(StandardCharsets.UTF_8));
+              out,
+              200,
+              "OK",
+              List.of("Content-Type: text/plain"),
+              target.getBytes(StandardCharsets.UTF_8));
     }
   }
 
@@ -179,7 +187,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — 301 : Location relatif relayé octet pour octet, corps et en-têtes intacts")
+  @DisplayName(
+      "SC-GW-002 — 301 : Location relatif relayé octet pour octet, corps et en-têtes intacts")
   void redirect301IsRelayedUntouched() {
     RawHttp.Response r = call("GET", "/api/notifications/r301");
 
@@ -227,7 +236,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — statut, Content-Type, Cache-Control, Content-Disposition, Allow, WWW-Authenticate, Set-Cookie identiques")
+  @DisplayName(
+      "SC-GW-002 — statut, Content-Type, Cache-Control, Content-Disposition, Allow, WWW-Authenticate, Set-Cookie identiques")
   void headersAreRelayedAsIs() {
     RawHttp.Response r = call("POST", "/api/notifications/headers");
 
@@ -246,7 +256,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — aucun en-tête de sécurité, de cache ou CORS ajouté à une réponse qui n'en porte pas")
+  @DisplayName(
+      "SC-GW-002 — aucun en-tête de sécurité, de cache ou CORS ajouté à une réponse qui n'en porte pas")
   void noHeaderIsAdded() {
     RawHttp.Response r = call("GET", "/api/notifications/bare");
 
@@ -292,7 +303,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — 500 de l'amont (corps HTML) relayé tel quel, sans forme d'erreur de la gateway")
+  @DisplayName(
+      "SC-GW-002 — 500 de l'amont (corps HTML) relayé tel quel, sans forme d'erreur de la gateway")
   void upstreamServerErrorIsRelayedAsIs() {
     RawHttp.Response r = call("GET", "/api/notifications/status500");
 
@@ -318,7 +330,8 @@ class ResponseTransparencyTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("rawTargets")
-  @DisplayName("SC-GW-002 — chemin et chaîne de requête transmis sous forme brute (%2F, crochets, U19, U22)")
+  @DisplayName(
+      "SC-GW-002 — chemin et chaîne de requête transmis sous forme brute (%2F, crochets, U19, U22)")
   void rawTargetReachesUpstreamUnchanged(String target) {
     RawHttp.Response r = call("GET", target);
 
@@ -328,7 +341,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — en-têtes vers l'amont comme nginx : Host d'origine, X-Real-IP, X-Forwarded-For, X-Forwarded-Proto")
+  @DisplayName(
+      "SC-GW-002 — en-têtes vers l'amont comme nginx : Host d'origine, X-Real-IP, X-Forwarded-For, X-Forwarded-Proto")
   void requestHeadersTowardsUpstreamLikeNginx() {
     RawHttp.Response r =
         call(
@@ -353,7 +367,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — derrière nginx : X-Real-IP et X-Forwarded-For reçus sont conservés, l'adresse du pair est ajoutée")
+  @DisplayName(
+      "SC-GW-002 — derrière nginx : X-Real-IP et X-Forwarded-For reçus sont conservés, l'adresse du pair est ajoutée")
   void forwardedChainFromNginxIsPreserved() {
     call(
         "GET",
@@ -370,7 +385,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — corps de requête (binaire, 1 Mio) relayé à l'octet près, Content-Type conservé")
+  @DisplayName(
+      "SC-GW-002 — corps de requête (binaire, 1 Mio) relayé à l'octet près, Content-Type conservé")
   void requestBodyIsRelayedByteForByte() throws Exception {
     byte[] body = new byte[1 << 20];
     new Random(7).nextBytes(body);
@@ -393,7 +409,8 @@ class ResponseTransparencyTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 — corps JSON UTF-8 avec CRLF et caractères non ASCII relayé sans ré-encodage")
+  @DisplayName(
+      "SC-GW-002 — corps JSON UTF-8 avec CRLF et caractères non ASCII relayé sans ré-encodage")
   void jsonBodyIsNotReencoded() {
     byte[] body = "{\"t\":\"é€\\r\\n\",\"raw\":\"a\r\nb\"}".getBytes(StandardCharsets.UTF_8);
 

@@ -27,7 +27,9 @@ class GatewayArchitectureTest {
   @DisplayName("G-ADR-3 — le modèle de routage existe aux emplacements fixés")
   void routingModelExistsWhereTheAdrPutsIt() {
     for (String name :
-        new String[] {"Family", "RouteTable", "UpstreamSettings", "PublicRoutes", "ForbiddenRoutes"}) {
+        new String[] {
+          "Family", "RouteTable", "UpstreamSettings", "PublicRoutes", "ForbiddenRoutes"
+        }) {
       classes()
           .that()
           .haveSimpleName(name)
@@ -72,7 +74,11 @@ class GatewayArchitectureTest {
         .should()
         .dependOnClassesThat()
         .resideInAnyPackage(
-            "org.springframework..", "reactor..", "io.netty..", "jakarta..", "com.taskora.gateway.adapter..",
+            "org.springframework..",
+            "reactor..",
+            "io.netty..",
+            "jakarta..",
+            "com.taskora.gateway.adapter..",
             "com.taskora.gateway.application..")
         .check(classes);
   }
@@ -104,7 +110,8 @@ class GatewayArchitectureTest {
   }
 
   @Test
-  @DisplayName("G-ADR-3 / G-ADR-1 — aucune classe jakarta.servlet ni Spring Security, MVC ou accès aux données")
+  @DisplayName(
+      "G-ADR-3 / G-ADR-1 — aucune classe jakarta.servlet ni Spring Security, MVC ou accès aux données")
   void noServletNoSecurityNoData() {
     noClasses()
         .should()

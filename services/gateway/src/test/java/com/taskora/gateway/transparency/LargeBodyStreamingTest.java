@@ -27,9 +27,9 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-GW-002 (corps de 100 Mio en flux) et NF-GW-3 : aucun corps n'est mis en tampon au-delà de 64
- * Kio ; un envoi ou un téléchargement de 100 Mio traverse la gateway avec une mémoire stable (±
- * 32 Mio de tas). La mémoire est mesurée après ramasse-miettes pendant le transfert ; le tampon
- * direct de Netty est borné à 64 Mio pour ne pas confondre un flux avec une mise en tampon.
+ * Kio ; un envoi ou un téléchargement de 100 Mio traverse la gateway avec une mémoire stable (± 32
+ * Mio de tas). La mémoire est mesurée après ramasse-miettes pendant le transfert ; le tampon direct
+ * de Netty est borné à 64 Mio pour ne pas confondre un flux avec une mise en tampon.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LargeBodyStreamingTest {
@@ -39,8 +39,7 @@ class LargeBodyStreamingTest {
   private static final long DIRECT_BUDGET = 64L * 1024 * 1024;
 
   private static final RawUpstream UPSTREAM = new RawUpstream(LargeBodyStreamingTest::script);
-  private static final GatewayFixture FIX =
-      GatewayFixture.create(allKeysTo(UPSTREAM), "60s");
+  private static final GatewayFixture FIX = GatewayFixture.create(allKeysTo(UPSTREAM), "60s");
 
   private static Map<String, String> allKeysTo(RawUpstream upstream) {
     Map<String, String> m = new LinkedHashMap<>();
@@ -97,9 +96,17 @@ class LargeBodyStreamingTest {
         total += n;
       }
       String json =
-          "{\"length\":" + total + ",\"sha256\":\"" + HexFormat.of().formatHex(sha.digest()) + "\"}";
+          "{\"length\":"
+              + total
+              + ",\"sha256\":\""
+              + HexFormat.of().formatHex(sha.digest())
+              + "\"}";
       RawUpstream.respond(
-          out, 201, "Created", List.of("Content-Type: application/json"), json.getBytes(StandardCharsets.UTF_8));
+          out,
+          201,
+          "Created",
+          List.of("Content-Type: application/json"),
+          json.getBytes(StandardCharsets.UTF_8));
     } else {
       out.write(
           ("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "
@@ -132,13 +139,12 @@ class LargeBodyStreamingTest {
       thread =
           Thread.ofPlatform()
               .daemon()
-              .start(
-                  () -> {
-                    while (!stop) {
-                      heapPeak = Math.max(heapPeak, liveHeap());
-                      directPeak = Math.max(directPeak, direct());
-                    }
-                  });
+              .start(() -> {
+                while (!stop) {
+                  heapPeak = Math.max(heapPeak, liveHeap());
+                  directPeak = Math.max(directPeak, direct());
+                }
+              });
     }
 
     private static long liveHeap() {
@@ -171,7 +177,8 @@ class LargeBodyStreamingTest {
   }
 
   @Test
-  @DisplayName("SC-GW-002 / NF-GW-3 — envoi de 100 Mio (POST attachments) relayé en flux, octets identiques, mémoire stable")
+  @DisplayName(
+      "SC-GW-002 / NF-GW-3 — envoi de 100 Mio (POST attachments) relayé en flux, octets identiques, mémoire stable")
   void hundredMebibyteUploadStreams() throws Exception {
     UPSTREAM.clear();
     String expected = expectedHash();
@@ -206,13 +213,17 @@ class LargeBodyStreamingTest {
     assertThat(response.bodyText())
         .contains("\"length\":" + SIZE)
         .contains("\"sha256\":\"" + expected + "\"");
-    assertThat(UPSTREAM.requests().getFirst().header("Content-Length")).isEqualTo(String.valueOf(SIZE));
+    assertThat(UPSTREAM.requests().getFirst().header("Content-Length"))
+        .isEqualTo(String.valueOf(SIZE));
     assertThat(heapGrowth).as("croissance du tas (octets)").isLessThan(HEAP_BUDGET);
-    assertThat(directGrowth).as("croissance des tampons directs (octets)").isLessThan(DIRECT_BUDGET);
+    assertThat(directGrowth)
+        .as("croissance des tampons directs (octets)")
+        .isLessThan(DIRECT_BUDGET);
   }
 
   @Test
-  @DisplayName("SC-GW-002 / NF-GW-3 — téléchargement de 100 Mio (GET content) relayé en flux, octets identiques, mémoire stable")
+  @DisplayName(
+      "SC-GW-002 / NF-GW-3 — téléchargement de 100 Mio (GET content) relayé en flux, octets identiques, mémoire stable")
   void hundredMebibyteDownloadStreams() throws Exception {
     String expected = expectedHash();
     MessageDigest sha = sha256();
@@ -223,7 +234,8 @@ class LargeBodyStreamingTest {
     try (MemoryWatch watch = new MemoryWatch();
         Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(120_000);
-      socket.getOutputStream()
+      socket
+          .getOutputStream()
           .write(
               RawHttp.head(
                   "GET", "/api/attachments/1/content", port, -1, FIX.bearer("camille@exemple.fr")));
@@ -250,8 +262,12 @@ class LargeBodyStreamingTest {
 
     assertThat(received).isEqualTo(SIZE);
     assertThat(HexFormat.of().formatHex(sha.digest())).isEqualTo(expected);
-    assertThat(contentLength).as("Content-Length de l'amont conservé").isEqualTo(String.valueOf(SIZE));
+    assertThat(contentLength)
+        .as("Content-Length de l'amont conservé")
+        .isEqualTo(String.valueOf(SIZE));
     assertThat(heapGrowth).as("croissance du tas (octets)").isLessThan(HEAP_BUDGET);
-    assertThat(directGrowth).as("croissance des tampons directs (octets)").isLessThan(DIRECT_BUDGET);
+    assertThat(directGrowth)
+        .as("croissance des tampons directs (octets)")
+        .isLessThan(DIRECT_BUDGET);
   }
 }

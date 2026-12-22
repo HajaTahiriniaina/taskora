@@ -88,7 +88,8 @@ class LexikJwtValidatorCaseTableTest {
 
   @ParameterizedTest(name = "{0} → {2}")
   @MethodSource("rejected")
-  @DisplayName("SC-GW-003 / SC-IDENT-010 — chaque variante est refusée avec le message Lexik attendu")
+  @DisplayName(
+      "SC-GW-003 / SC-IDENT-010 — chaque variante est refusée avec le message Lexik attendu")
   void rejects(String label, Function<TokenFactory, String> token, LexikError expected) {
     JwtValidation result = validator.validate(token.apply(tokens));
 
@@ -111,7 +112,8 @@ class LexikJwtValidatorCaseTableTest {
   }
 
   @Test
-  @DisplayName("SC-GW-003 — alg ≠ RS256 est refusé AVANT la vérification de signature (INVALID, pas EXPIRED)")
+  @DisplayName(
+      "SC-GW-003 — alg ≠ RS256 est refusé AVANT la vérification de signature (INVALID, pas EXPIRED)")
   void algIsCheckedBeforeSignatureOnNonExpiredToken() {
     assertThat(validator.validate(tokens.rs512(U)))
         .isInstanceOfSatisfying(
@@ -142,7 +144,8 @@ class LexikJwtValidatorCaseTableTest {
   }
 
   @Test
-  @DisplayName("SC-GW-003 — exp en chaîne numérique valide (is_numeric PHP, lcobucci) accepté (E14)")
+  @DisplayName(
+      "SC-GW-003 — exp en chaîne numérique valide (is_numeric PHP, lcobucci) accepté (E14)")
   void acceptsNumericStringExp() {
     String exp = String.valueOf(START.getEpochSecond() + TokenFactory.TTL);
 
@@ -153,13 +156,16 @@ class LexikJwtValidatorCaseTableTest {
   }
 
   @Test
-  @DisplayName("SC-GW-003 — jeton sans username accepté par le module (le service le refuse lui-même)")
+  @DisplayName(
+      "SC-GW-003 — jeton sans username accepté par le module (le service le refuse lui-même)")
   void acceptsTokenWithoutUsername() {
-    assertThat(validator.validate(tokens.withoutUsername())).isInstanceOf(JwtValidation.Valid.class);
+    assertThat(validator.validate(tokens.withoutUsername()))
+        .isInstanceOf(JwtValidation.Valid.class);
   }
 
   @Test
-  @DisplayName("SC-GW-003 — tolérance 0 s : exp = maintenant + 1 accepté, refusé une seconde plus tard")
+  @DisplayName(
+      "SC-GW-003 — tolérance 0 s : exp = maintenant + 1 accepté, refusé une seconde plus tard")
   void zeroLeeway() {
     Map<String, Object> c = tokens.symfonyClaims(U);
     c.put("exp", CLOCK.epochSecond() + 1);
@@ -173,7 +179,8 @@ class LexikJwtValidatorCaseTableTest {
   }
 
   @Test
-  @DisplayName("SC-GW-003 — iat = maintenant + 1 : INVALID (tolérance 0) ; iat = maintenant : accepté")
+  @DisplayName(
+      "SC-GW-003 — iat = maintenant + 1 : INVALID (tolérance 0) ; iat = maintenant : accepté")
   void iatBoundary() {
     Map<String, Object> future = tokens.symfonyClaims(U);
     future.put("iat", CLOCK.epochSecond() + 1);
@@ -181,8 +188,7 @@ class LexikJwtValidatorCaseTableTest {
     present.put("iat", CLOCK.epochSecond());
 
     assertThat(
-            validator.validate(
-                tokens.rs256(TokenFactory.lexikHeader(), future, keys.privateKey())))
+            validator.validate(tokens.rs256(TokenFactory.lexikHeader(), future, keys.privateKey())))
         .isInstanceOfSatisfying(
             JwtValidation.Rejected.class, r -> assertThat(r.error()).isEqualTo(LexikError.INVALID));
     assertThat(
@@ -197,8 +203,7 @@ class LexikJwtValidatorCaseTableTest {
     Map<String, Object> ok = tokens.symfonyClaims(U);
     ok.put("nbf", CLOCK.epochSecond());
 
-    assertThat(
-            validator.validate(tokens.rs256(TokenFactory.lexikHeader(), ok, keys.privateKey())))
+    assertThat(validator.validate(tokens.rs256(TokenFactory.lexikHeader(), ok, keys.privateKey())))
         .isInstanceOf(JwtValidation.Valid.class);
     assertThat(validator.validate(tokens.futureNbf(U)))
         .isInstanceOfSatisfying(

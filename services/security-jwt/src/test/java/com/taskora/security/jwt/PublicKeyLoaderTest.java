@@ -87,7 +87,8 @@ class PublicKeyLoaderTest {
   @DisplayName("SC-GW-003 — une clé publique non RSA (EC) est refusée")
   void nonRsaKeyIsRejected() {
     KeyPair ec = TestKeys.newKeyPair("EC", 256);
-    Path pem = TestKeys.write(dir, "ec.pem", TestKeys.pem("PUBLIC KEY", ec.getPublic().getEncoded()));
+    Path pem =
+        TestKeys.write(dir, "ec.pem", TestKeys.pem("PUBLIC KEY", ec.getPublic().getEncoded()));
 
     assertThatThrownBy(() -> PublicKeyLoader.fromPem(pem))
         .isInstanceOf(IllegalStateException.class);

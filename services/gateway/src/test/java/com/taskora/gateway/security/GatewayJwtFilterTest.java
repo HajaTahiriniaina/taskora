@@ -86,7 +86,8 @@ class GatewayJwtFilterTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("rejected")
-  @DisplayName("SC-GW-003 — jeton refusé : 401 Lexik, mêmes octets qu'identity, aucun appel à l'amont")
+  @DisplayName(
+      "SC-GW-003 — jeton refusé : 401 Lexik, mêmes octets qu'identity, aucun appel à l'amont")
   void rejectedTokenGivesLexik401WithoutUpstreamCall(
       String label, Function<GatewayFixture, String> header, String expectedBody) {
     String line = header.apply(FIX);
@@ -119,7 +120,8 @@ class GatewayJwtFilterTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("protectedRoutes")
-  @DisplayName("SC-GW-003 — toute famille de routes (y compris l'amont par défaut) refuse l'absence de jeton")
+  @DisplayName(
+      "SC-GW-003 — toute famille de routes (y compris l'amont par défaut) refuse l'absence de jeton")
   void everyFamilyRequiresAToken(String route) {
     RawHttp.Response r = RawHttp.send(port, "GET", route);
 
@@ -153,10 +155,8 @@ class GatewayJwtFilterTest {
     assertThat(r.bodyText()).isEqualTo("BOARD_T1_UPSTREAM");
     assertThat(FIX.server("BOARD_T1_UPSTREAM").getAllServeEvents())
         .singleElement()
-        .satisfies(
-            e ->
-                assertThat(e.getRequest().getHeader("Authorization"))
-                    .isEqualTo("Bearer " + token));
+        .satisfies(e ->
+            assertThat(e.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + token));
   }
 
   @Test
@@ -169,7 +169,8 @@ class GatewayJwtFilterTest {
   }
 
   @Test
-  @DisplayName("SC-GW-003 — jeton sans username : accepté par la gateway, le service le refuse avec son propre message")
+  @DisplayName(
+      "SC-GW-003 — jeton sans username : accepté par la gateway, le service le refuse avec son propre message")
   void tokenWithoutUsernameIsLeftToTheService() {
     RawHttp.Response r =
         RawHttp.send(
@@ -185,8 +186,7 @@ class GatewayJwtFilterTest {
     String token = FIX.tokens.valid(U);
 
     RawHttp.Response inQuery = RawHttp.send(port, "GET", "/api/boards?access_token=" + token);
-    RawHttp.Response inCookie =
-        RawHttp.send(port, "GET", "/api/boards", "Cookie: BEARER=" + token);
+    RawHttp.Response inCookie = RawHttp.send(port, "GET", "/api/boards", "Cookie: BEARER=" + token);
 
     assertLexik401(inQuery, NOT_FOUND);
     assertLexik401(inCookie, NOT_FOUND);

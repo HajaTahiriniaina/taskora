@@ -15,8 +15,8 @@ import java.util.regex.Pattern;
 /**
  * Oracle de routage : lit {@code frontend/nginx.conf} (écoute 80) et applique l'algorithme
  * d'emplacements de nginx (G-ADR-4) : correspondance exacte {@code =}, plus long préfixe (arrêt si
- * {@code ^~}), expressions régulières {@code ~} dans l'ordre du fichier, sinon le plus long préfixe.
- * Le corpus de chemins est GÉNÉRÉ à partir des expressions du fichier, jamais recopié.
+ * {@code ^~}), expressions régulières {@code ~} dans l'ordre du fichier, sinon le plus long
+ * préfixe. Le corpus de chemins est GÉNÉRÉ à partir des expressions du fichier, jamais recopié.
  */
 public final class NginxRoutingOracle {
   /** Route vers l'amont par défaut (api:80, Symfony). */
@@ -33,7 +33,9 @@ public final class NginxRoutingOracle {
     this.locations = locations;
   }
 
-  /** nginx.conf : propriété {@code nginx.conf.path}, sinon recherche en remontant l'arborescence. */
+  /**
+   * nginx.conf : propriété {@code nginx.conf.path}, sinon recherche en remontant l'arborescence.
+   */
   public static Path locate() {
     String configured = System.getProperty("nginx.conf.path");
     if (configured != null) {
@@ -98,7 +100,8 @@ public final class NginxRoutingOracle {
       if ("upstream_identity".equals(var)) {
         return "IDENTITY_UPSTREAM";
       }
-      Matcher family = Pattern.compile("upstream_(board|attachment|notification)_t(\\d)").matcher(var);
+      Matcher family =
+          Pattern.compile("upstream_(board|attachment|notification)_t(\\d)").matcher(var);
       if (family.matches()) {
         return family.group(1).toUpperCase(Locale.ROOT) + "_T" + family.group(2) + "_UPSTREAM";
       }
@@ -120,7 +123,8 @@ public final class NginxRoutingOracle {
       Location best = null;
       for (Location l : locations) {
         boolean prefix = l.modifier.isEmpty() || "^~".equals(l.modifier);
-        if (prefix && path.startsWith(l.pattern)
+        if (prefix
+            && path.startsWith(l.pattern)
             && (best == null || l.pattern.length() > best.pattern.length())) {
           best = l;
         }

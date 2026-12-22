@@ -36,7 +36,8 @@ class OperationsEndpointsTest {
   }
 
   @Test
-  @DisplayName("SC-GW-009 / G-ADR-9 — /actuator/health : 200 {\"status\":\"UP\"}, sans jeton, sans appel amont")
+  @DisplayName(
+      "SC-GW-009 / G-ADR-9 — /actuator/health : 200 {\"status\":\"UP\"}, sans jeton, sans appel amont")
   void healthIsUp() {
     RawHttp.Response r = RawHttp.send(port, "GET", "/actuator/health");
 
@@ -58,7 +59,8 @@ class OperationsEndpointsTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("hiddenEndpoints")
-  @DisplayName("G-ADR-9 — seuls health et info sont exposés : les autres points d'administration sont absents")
+  @DisplayName(
+      "G-ADR-9 — seuls health et info sont exposés : les autres points d'administration sont absents")
   void otherActuatorEndpointsAreNotExposed(String path) {
     RawHttp.Response r = RawHttp.send(port, "GET", path);
 

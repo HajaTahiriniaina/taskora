@@ -37,10 +37,10 @@ class LoginLimitSwitchTest {
   }
 
   @Test
-  @DisplayName("SC-GW-007 / G-ADR-8 — interrupteur gateway.login-limit.enabled désactivé par défaut, seuils 10 échecs / 15 min liés")
+  @DisplayName(
+      "SC-GW-007 / G-ADR-8 — interrupteur gateway.login-limit.enabled désactivé par défaut, seuils 10 échecs / 15 min liés")
   void defaultsAreBound() {
-    assertThat(environment.getProperty("gateway.login-limit.enabled", Boolean.class))
-        .isFalse();
+    assertThat(environment.getProperty("gateway.login-limit.enabled", Boolean.class)).isFalse();
     assertThat(environment.getProperty("gateway.login-limit.max-failures", Integer.class))
         .isEqualTo(10);
     assertThat(environment.getProperty("gateway.login-limit.window", Duration.class))
@@ -48,21 +48,25 @@ class LoginLimitSwitchTest {
   }
 
   @Test
-  @DisplayName("SC-GW-007 / G-ADR-8 — par défaut, 15 échecs de connexion consécutifs : aucun 429, identity appelée 15 fois")
+  @DisplayName(
+      "SC-GW-007 / G-ADR-8 — par défaut, 15 échecs de connexion consécutifs : aucun 429, identity appelée 15 fois")
   void noRateLimitByDefault() {
-    FIX.server("IDENTITY_UPSTREAM").stubFor(
-        com.github.tomakehurst.wiremock.client.WireMock.post(
-                com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo("/api/auth/login"))
-            .atPriority(1)
-            .willReturn(
-                com.github.tomakehurst.wiremock.client.WireMock.aResponse()
-                    .withStatus(401)
-                    .withBody("{\"code\":401,\"message\":\"Invalid credentials.\"}")));
+    FIX.server("IDENTITY_UPSTREAM")
+        .stubFor(
+            com.github.tomakehurst.wiremock.client.WireMock.post(
+                    com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo("/api/auth/login"))
+                .atPriority(1)
+                .willReturn(
+                    com.github.tomakehurst.wiremock.client.WireMock.aResponse()
+                        .withStatus(401)
+                        .withBody("{\"code\":401,\"message\":\"Invalid credentials.\"}")));
 
     for (int i = 0; i < 15; i++) {
       RawHttp.Response r =
           RawHttp.send(
-              port, "POST", "/api/auth/login",
+              port,
+              "POST",
+              "/api/auth/login",
               "{\"email\":\"jane@example.test\",\"password\":\"x\"}".getBytes());
 
       assertThat(r.status()).isEqualTo(401);

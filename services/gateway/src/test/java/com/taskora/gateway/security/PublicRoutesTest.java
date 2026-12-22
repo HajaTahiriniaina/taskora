@@ -51,7 +51,8 @@ class PublicRoutesTest {
 
   @ParameterizedTest(name = "[{0}]")
   @MethodSource("authorizationVariants")
-  @DisplayName("SC-GW-004 — POST /api/auth/login et /api/auth/register passent sans jeton valable, jusqu'à identity")
+  @DisplayName(
+      "SC-GW-004 — POST /api/auth/login et /api/auth/register passent sans jeton valable, jusqu'à identity")
   void authRoutesAreNotFiltered(String authorization) {
     for (String route : new String[] {"/api/auth/login", "/api/auth/register"}) {
       FIX.resetAll();

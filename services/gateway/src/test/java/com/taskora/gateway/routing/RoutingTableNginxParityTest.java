@@ -58,7 +58,8 @@ class RoutingTableNginxParityTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — chaque chemin du corpus généré depuis nginx.conf est servi par l'amont que nginx choisit")
+  @DisplayName(
+      "SC-GW-001 — chaque chemin du corpus généré depuis nginx.conf est servi par l'amont que nginx choisit")
   void everyPathGoesToTheUpstreamNginxWouldPick() throws Exception {
     NginxRoutingOracle oracle = NginxRoutingOracle.load();
     Map<String, String> expected = new TreeMap<>();
@@ -74,8 +75,7 @@ class RoutingTableNginxParityTest {
 
     Map<String, Set<String>> servedBy = new TreeMap<>();
     for (String key : GatewayFixture.KEYS) {
-      for (LoggedRequest r :
-          FIX.server(key).findAll(WireMock.anyRequestedFor(WireMock.anyUrl()))) {
+      for (LoggedRequest r : FIX.server(key).findAll(WireMock.anyRequestedFor(WireMock.anyUrl()))) {
         servedBy
             .computeIfAbsent(r.getMethod().getName() + " " + r.getUrl(), k -> new HashSet<>())
             .add(key);
@@ -98,7 +98,8 @@ class RoutingTableNginxParityTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — limites : /api/notificationsX, trello-files et POST /content restent sur l'amont par défaut")
+  @DisplayName(
+      "SC-GW-001 — limites : /api/notificationsX, trello-files et POST /content restent sur l'amont par défaut")
   void namedLimitsStayOnDefaultUpstream() throws Exception {
     get("GET", "/api/notificationsX");
     get("GET", "/api/boards/1/trello-files/x");
@@ -110,12 +111,15 @@ class RoutingTableNginxParityTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — GET et HEAD /api/attachments/{id}/content suivent ATTACHMENT_T1 ; les autres méthodes non")
+  @DisplayName(
+      "SC-GW-001 — GET et HEAD /api/attachments/{id}/content suivent ATTACHMENT_T1 ; les autres méthodes non")
   void attachmentContentFollowsMethod() throws Exception {
     assertThat(get("GET", "/api/attachments/1/content")).isEqualTo(200);
     assertThat(get("HEAD", "/api/attachments/2/content")).isEqualTo(200);
-    int hitsBefore = FIX.server("ATTACHMENT_T1_UPSTREAM")
-        .findAll(WireMock.anyRequestedFor(WireMock.anyUrl())).size();
+    int hitsBefore =
+        FIX.server("ATTACHMENT_T1_UPSTREAM")
+            .findAll(WireMock.anyRequestedFor(WireMock.anyUrl()))
+            .size();
     get("DELETE", "/api/attachments/3/content");
     get("PATCH", "/api/attachments/3/content");
 
@@ -124,11 +128,11 @@ class RoutingTableNginxParityTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — IDENTITY_WRITE_FREEZE et TRASH_PURGE_OWNER du fichier sont ignorés (nginx seul les interprète)")
+  @DisplayName(
+      "SC-GW-001 — IDENTITY_WRITE_FREEZE et TRASH_PURGE_OWNER du fichier sont ignorés (nginx seul les interprète)")
   void nginxOnlyKeysAreIgnored() throws Exception {
     assertThat(get("GET", "/api/me")).isEqualTo(200);
-    assertThat(FIX.server("IDENTITY_UPSTREAM")
-            .findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+    assertThat(FIX.server("IDENTITY_UPSTREAM").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
         .hasSize(1);
   }
 }

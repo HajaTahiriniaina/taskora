@@ -17,8 +17,8 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * G-ADR-9 — refus de démarrer si la clé publique est absente ou illisible : la gateway ne doit
- * jamais accepter des requêtes sans pouvoir valider les jetons. Aucune erreur ne cite le contenu
- * de la clé. Un démarrage avec une clé correcte sert de témoin.
+ * jamais accepter des requêtes sans pouvoir valider les jetons. Aucune erreur ne cite le contenu de
+ * la clé. Un démarrage avec une clé correcte sert de témoin.
  */
 class StartupWithoutPublicKeyTest {
   private static final GatewayFixture FIXTURE = GatewayFixture.create(java.util.Map.of());
@@ -97,7 +97,8 @@ class StartupWithoutPublicKeyTest {
   }
 
   @Test
-  @DisplayName("G-ADR-9 — une clé PRIVÉE à la place de la publique : démarrage refusé, sans écho de la clé")
+  @DisplayName(
+      "G-ADR-9 — une clé PRIVÉE à la place de la publique : démarrage refusé, sans écho de la clé")
   void refusesAPrivateKey() throws Exception {
     TestKeys keys = TestKeys.generate();
     Path key = TestKeys.write(dir, "private.pem", keys.privatePemText());

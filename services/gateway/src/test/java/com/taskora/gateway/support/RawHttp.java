@@ -92,7 +92,9 @@ public final class RawHttp {
     return sb.toString().getBytes(StandardCharsets.ISO_8859_1);
   }
 
-  /** Lit une réponse complète (Content-Length, chunked ou jusqu'à EOF ; HEAD, 204, 304 sans corps). */
+  /**
+   * Lit une réponse complète (Content-Length, chunked ou jusqu'à EOF ; HEAD, 204, 304 sans corps).
+   */
   public static Response read(InputStream in, String method) throws IOException {
     String statusLine = readLine(in);
     if (statusLine == null) {

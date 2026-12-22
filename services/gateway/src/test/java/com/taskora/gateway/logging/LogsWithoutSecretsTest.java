@@ -53,7 +53,8 @@ class LogsWithoutSecretsTest {
   }
 
   @Test
-  @DisplayName("SC-GW-011 — aucune valeur sensible (jeton, corps, requête, e-mail, en-têtes supprimés) dans les journaux, succès comme erreurs")
+  @DisplayName(
+      "SC-GW-011 — aucune valeur sensible (jeton, corps, requête, e-mail, en-têtes supprimés) dans les journaux, succès comme erreurs")
   void logsNeverContainSecrets() {
     FIX.resetAll();
     String validToken = FIX.tokens.valid("jane.doe@example.test");
@@ -81,7 +82,8 @@ class LogsWithoutSecretsTest {
           "Content-Type: application/json",
           "X-Internal-Secret: INTERNALSECRET456");
       // jeton falsifié et jeton absent : 401 sans appel amont
-      RawHttp.send(port, "GET", "/api/boards?token=QUERYSECRET123", "Authorization: Bearer " + forgedToken);
+      RawHttp.send(
+          port, "GET", "/api/boards?token=QUERYSECRET123", "Authorization: Bearer " + forgedToken);
       RawHttp.send(port, "GET", "/api/me?email=jane.doe%40example.test");
       // amont refusé : 502 avec trace côté serveur
       RawHttp.send(
@@ -92,12 +94,12 @@ class LogsWithoutSecretsTest {
           "Authorization: Bearer " + validToken,
           "X-User-Id: ATTACKERID789");
 
-      await().atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () -> {
-                assertThat(accessLine(logs.events(), "POST /api/cards/1 502")).isTrue();
-                assertThat(accessLine(logs.events(), "GET /api/me 401")).isTrue();
-              });
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .untilAsserted(() -> {
+            assertThat(accessLine(logs.events(), "POST /api/cards/1 502")).isTrue();
+            assertThat(accessLine(logs.events(), "GET /api/me 401")).isTrue();
+          });
 
       String all = logs.all();
       assertThat(all)
@@ -118,7 +120,8 @@ class LogsWithoutSecretsTest {
   }
 
   @Test
-  @DisplayName("SC-GW-011 — une ligne d'accès « méthode chemin statut famille durée » par requête, sans chaîne de requête")
+  @DisplayName(
+      "SC-GW-011 — une ligne d'accès « méthode chemin statut famille durée » par requête, sans chaîne de requête")
   void oneAccessLinePerRequest() {
     FIX.resetAll();
     try (LogCapture logs = new LogCapture()) {
@@ -128,12 +131,12 @@ class LogsWithoutSecretsTest {
           "/api/boards?secret=1",
           "Authorization: Bearer " + FIX.tokens.valid("camille@exemple.fr"));
 
-      await().atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () ->
-                  assertThat(accessLine(logs.events(), "GET /api/boards 200 BOARD_T1\\b.*\\d"))
-                      .as("ligne d'accès : méthode chemin statut famille durée")
-                      .isTrue());
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .untilAsserted(() ->
+              assertThat(accessLine(logs.events(), "GET /api/boards 200 BOARD_T1\\b.*\\d"))
+                  .as("ligne d'accès : méthode chemin statut famille durée")
+                  .isTrue());
       assertThat(logs.all()).doesNotContain("secret=1");
     }
   }

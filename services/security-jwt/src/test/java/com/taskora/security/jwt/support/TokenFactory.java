@@ -97,8 +97,7 @@ public final class TokenFactory {
   }
 
   public String signedByOtherKey(String username) {
-    return rs256(
-        lexikHeader(), symfonyClaims(username), TestKeys.generate().privateKey());
+    return rs256(lexikHeader(), symfonyClaims(username), TestKeys.generate().privateKey());
   }
 
   /** RS512 signé par la bonne clé : seul RS256 est accepté. */

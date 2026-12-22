@@ -12,8 +12,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * SC-GW-003 : copie de {@code identity…LexikTokenExtractor} (AuthorizationHeaderTokenExtractor de
- * Lexik) : l'en-tête se découpe en exactement deux morceaux sur l'espace, le premier valant
- * « Bearer » (casse ignorée), le second non vide. Sinon : aucun jeton (→ « JWT Token not found »).
+ * Lexik) : l'en-tête se découpe en exactement deux morceaux sur l'espace, le premier valant «
+ * Bearer » (casse ignorée), le second non vide. Sinon : aucun jeton (→ « JWT Token not found »).
  */
 class LexikTokenExtractorTest {
   private final LexikTokenExtractor extractor = new LexikTokenExtractor();

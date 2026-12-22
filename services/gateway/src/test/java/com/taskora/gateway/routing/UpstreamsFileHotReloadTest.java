@@ -42,13 +42,14 @@ class UpstreamsFileHotReloadTest {
   }
 
   private String servedBy(String path) {
-    RawHttp.Response r =
-        RawHttp.send(port, "GET", path, FIX.bearer("camille@exemple.fr"));
+    RawHttp.Response r = RawHttp.send(port, "GET", path, FIX.bearer("camille@exemple.fr"));
     return r.status() == 200 ? r.bodyText() : "HTTP " + r.status();
   }
 
   private void awaitServedBy(String path, String key) {
-    await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(100))
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .pollInterval(Duration.ofMillis(100))
         .untilAsserted(() -> assertThat(servedBy(path)).isEqualTo(key));
   }
 
@@ -60,11 +61,14 @@ class UpstreamsFileHotReloadTest {
     FIX.writeUpstreams(Map.of("IDENTITY_UPSTREAM", FIX.hostPort("BOARD_T4_UPSTREAM")));
 
     awaitServedBy("/api/me", "BOARD_T4_UPSTREAM");
-    assertThat(servedBy("/api/boards")).as("les autres clés ne bougent pas").isEqualTo("BOARD_T1_UPSTREAM");
+    assertThat(servedBy("/api/boards"))
+        .as("les autres clés ne bougent pas")
+        .isEqualTo("BOARD_T1_UPSTREAM");
   }
 
   @Test
-  @DisplayName("SC-GW-001 — valeur hors format : dernière valeur valide gardée, WARN sans contenu du fichier")
+  @DisplayName(
+      "SC-GW-001 — valeur hors format : dernière valeur valide gardée, WARN sans contenu du fichier")
   void invalidValueKeepsLastValid() {
     FIX.writeUpstreams(Map.of("IDENTITY_UPSTREAM", FIX.hostPort("BOARD_T4_UPSTREAM")));
     awaitServedBy("/api/me", "BOARD_T4_UPSTREAM");
@@ -73,12 +77,13 @@ class UpstreamsFileHotReloadTest {
     try (LogCapture logs = new LogCapture()) {
       FIX.writeUpstreams(Map.of("IDENTITY_UPSTREAM", marker));
 
-      await().atMost(Duration.ofSeconds(10))
-          .untilAsserted(
-              () ->
-                  assertThat(logs.events())
-                      .anyMatch(e -> e.getLevel().isGreaterOrEqual(Level.WARN)));
-      await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5))
+      await()
+          .atMost(Duration.ofSeconds(10))
+          .untilAsserted(() ->
+              assertThat(logs.events()).anyMatch(e -> e.getLevel().isGreaterOrEqual(Level.WARN)));
+      await()
+          .during(Duration.ofSeconds(1))
+          .atMost(Duration.ofSeconds(5))
           .untilAsserted(() -> assertThat(servedBy("/api/me")).isEqualTo("BOARD_T4_UPSTREAM"));
       assertThat(logs.all()).doesNotContain("MARKER-4242").doesNotContain("rm -rf");
     }
@@ -91,7 +96,9 @@ class UpstreamsFileHotReloadTest {
     awaitServedBy("/api/me", "BOARD_T4_UPSTREAM");
 
     FIX.deleteUpstreamsFile();
-    await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(5))
+    await()
+        .during(Duration.ofSeconds(1))
+        .atMost(Duration.ofSeconds(5))
         .untilAsserted(() -> assertThat(servedBy("/api/me")).isEqualTo("BOARD_T4_UPSTREAM"));
 
     FIX.writeUpstreams(Map.of("IDENTITY_UPSTREAM", FIX.hostPort("NOTIFICATION_T2_UPSTREAM")));
@@ -99,12 +106,15 @@ class UpstreamsFileHotReloadTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — une valeur invalide pour une clé n'affecte pas les autres clés du même fichier")
+  @DisplayName(
+      "SC-GW-001 — une valeur invalide pour une clé n'affecte pas les autres clés du même fichier")
   void invalidValueDoesNotAffectOtherKeys() {
     FIX.writeUpstreams(
         Map.of(
-            "IDENTITY_UPSTREAM", "pas un hôte",
-            "BOARD_T2_UPSTREAM", FIX.hostPort("BOARD_T5_UPSTREAM")));
+            "IDENTITY_UPSTREAM",
+            "pas un hôte",
+            "BOARD_T2_UPSTREAM",
+            FIX.hostPort("BOARD_T5_UPSTREAM")));
 
     awaitServedBy("/api/cards/1", "BOARD_T5_UPSTREAM");
     assertThat(servedBy("/api/boards")).isEqualTo("BOARD_T1_UPSTREAM");

@@ -36,7 +36,8 @@ class LoginLimitSwitchEnabledNoOpTest {
   }
 
   @Test
-  @DisplayName("SC-GW-007 / G-ADR-8 — interrupteur activé en G0 : propriété liée, 15 échecs consécutifs, aucun 429 ni Retry-After")
+  @DisplayName(
+      "SC-GW-007 / G-ADR-8 — interrupteur activé en G0 : propriété liée, 15 échecs consécutifs, aucun 429 ni Retry-After")
   void enablingTheSwitchChangesNothingInG0() {
     FIX.server("IDENTITY_UPSTREAM")
         .stubFor(

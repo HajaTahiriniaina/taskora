@@ -21,8 +21,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-GW-005 — X-User-Id, X-Forwarded-User, X-Internal-Secret et tout X-Internal-* entrants sont
- * supprimés avant tout autre filtre, sur toutes les routes (G-ADR-6 point 4), insensible à la
- * casse ; la gateway n'injecte aucun en-tête d'identité (DP-GW-2).
+ * supprimés avant tout autre filtre, sur toutes les routes (G-ADR-6 point 4), insensible à la casse
+ * ; la gateway n'injecte aucun en-tête d'identité (DP-GW-2).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class IdentityHeadersStrippedTest {
@@ -41,9 +41,11 @@ class IdentityHeadersStrippedTest {
   }
 
   private List<String> headerNamesSeenBy(String key) {
-    List<LoggedRequest> seen = FIX.server(key).findAll(
-        com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor(
-            com.github.tomakehurst.wiremock.client.WireMock.anyUrl()));
+    List<LoggedRequest> seen =
+        FIX.server(key)
+            .findAll(
+                com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor(
+                    com.github.tomakehurst.wiremock.client.WireMock.anyUrl()));
     assertThat(seen).as("l'amont " + key + " a reçu la requête").hasSize(1);
     return seen.getFirst().getHeaders().all().stream()
         .map(HttpHeader::key)
@@ -55,12 +57,15 @@ class IdentityHeadersStrippedTest {
     return Stream.of(
         new String[] {"X-User-Id: 42", "X-Forwarded-User: admin", "X-Internal-Secret: s3cret-test"},
         new String[] {"x-user-id: 42", "x-forwarded-user: admin", "x-internal-secret: s3cret-test"},
-        new String[] {"X-USER-ID: 42", "X-FORWARDED-USER: admin", "X-INTERNAL-SECRET: s3cret-test"});
+        new String[] {
+          "X-USER-ID: 42", "X-FORWARDED-USER: admin", "X-INTERNAL-SECRET: s3cret-test"
+        });
   }
 
   @ParameterizedTest
   @MethodSource("casings")
-  @DisplayName("SC-GW-005 — X-User-Id, X-Forwarded-User, X-Internal-Secret n'atteignent jamais l'amont (toutes casses)")
+  @DisplayName(
+      "SC-GW-005 — X-User-Id, X-Forwarded-User, X-Internal-Secret n'atteignent jamais l'amont (toutes casses)")
   void identityHeadersNeverReachUpstream(String[] forged) {
     String[] headers = new String[forged.length + 2];
     System.arraycopy(forged, 0, headers, 0, forged.length);
@@ -117,7 +122,8 @@ class IdentityHeadersStrippedTest {
   }
 
   @Test
-  @DisplayName("SC-GW-005 — la suppression précède le contrôle du jeton : requête refusée, aucun appel amont")
+  @DisplayName(
+      "SC-GW-005 — la suppression précède le contrôle du jeton : requête refusée, aucun appel amont")
   void forgedHeadersWithoutTokenGive401AndNoUpstreamCall() {
     RawHttp.Response r =
         RawHttp.send(port, "GET", "/api/boards", "X-User-Id: 1", "X-Internal-Secret: s3cret-test");
@@ -132,6 +138,7 @@ class IdentityHeadersStrippedTest {
     RawHttp.send(port, "GET", "/api/boards", FIX.bearer("camille@exemple.fr"));
 
     assertThat(headerNamesSeenBy("BOARD_T1_UPSTREAM"))
-        .noneMatch(n -> n.startsWith("x-user") || n.startsWith("x-internal") || n.equals("x-forwarded-user"));
+        .noneMatch(n ->
+            n.startsWith("x-user") || n.startsWith("x-internal") || "x-forwarded-user".equals(n));
   }
 }

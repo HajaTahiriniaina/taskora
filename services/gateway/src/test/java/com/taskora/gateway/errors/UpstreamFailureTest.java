@@ -36,8 +36,10 @@ class UpstreamFailureTest {
   private static final GatewayFixture FIX =
       GatewayFixture.create(
           Map.of(
-              "BOARD_T1_UPSTREAM", "127.0.0.1:" + CLOSED_PORT,
-              "ATTACHMENT_T3_UPSTREAM", "127.0.0.1:99999"));
+              "BOARD_T1_UPSTREAM",
+              "127.0.0.1:" + CLOSED_PORT,
+              "ATTACHMENT_T3_UPSTREAM",
+              "127.0.0.1:99999"));
 
   private static String closedPort() {
     try (ServerSocket s = new ServerSocket(0)) {
@@ -82,13 +84,15 @@ class UpstreamFailureTest {
   }
 
   @Test
-  @DisplayName("SC-GW-009 — connexion refusée par l'amont : 502 au corps exact, sans nom d'hôte ni trace")
+  @DisplayName(
+      "SC-GW-009 — connexion refusée par l'amont : 502 au corps exact, sans nom d'hôte ni trace")
   void refusedConnectionGives502() {
     assertGatewayError(get("/api/boards"), 502);
   }
 
   @Test
-  @DisplayName("SC-GW-009 — un amont refusé n'affecte pas les autres familles (identity, board T2, attachment, notification)")
+  @DisplayName(
+      "SC-GW-009 — un amont refusé n'affecte pas les autres familles (identity, board T2, attachment, notification)")
   void otherFamiliesAreUnaffected() {
     assertGatewayError(get("/api/boards"), 502);
 
@@ -100,7 +104,8 @@ class UpstreamFailureTest {
   }
 
   @Test
-  @DisplayName("SC-GW-009 — délai de réponse dépassé : 504 au corps exact, avant la fin du délai de l'amont")
+  @DisplayName(
+      "SC-GW-009 — délai de réponse dépassé : 504 au corps exact, avant la fin du délai de l'amont")
   void slowUpstreamGives504() {
     FIX.server("BOARD_T2_UPSTREAM")
         .stubFor(
@@ -113,12 +118,17 @@ class UpstreamFailureTest {
     long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
 
     assertGatewayError(r, 504);
-    assertThat(elapsedMillis).as("répondu au délai configuré, pas à celui de l'amont").isLessThan(4000);
-    assertThat(get("/api/me").bodyText()).as("autres familles intactes").isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(elapsedMillis)
+        .as("répondu au délai configuré, pas à celui de l'amont")
+        .isLessThan(4000);
+    assertThat(get("/api/me").bodyText())
+        .as("autres familles intactes")
+        .isEqualTo("IDENTITY_UPSTREAM");
   }
 
   @Test
-  @DisplayName("SC-GW-009 — aucun amont résoluble pour la route (réglage hors plage sans repli) : 503 au corps exact")
+  @DisplayName(
+      "SC-GW-009 — aucun amont résoluble pour la route (réglage hors plage sans repli) : 503 au corps exact")
   void unresolvableUpstreamGives503() {
     assertGatewayError(get("/api/attachments/1/preview"), 503);
     assertThat(get("/api/attachments/1/content").bodyText())
@@ -127,7 +137,8 @@ class UpstreamFailureTest {
   }
 
   @Test
-  @DisplayName("SC-GW-009 — amont par défaut (api:80) injoignable sur une route publique : 502 au même corps, pas de forme Lexik")
+  @DisplayName(
+      "SC-GW-009 — amont par défaut (api:80) injoignable sur une route publique : 502 au même corps, pas de forme Lexik")
   void unreachableDefaultUpstreamGives502OnPublicRoutes() {
     assumeThat(apiHostIsUnresolvable()).as("l'hôte « api » ne doit pas exister ici").isTrue();
 
@@ -144,7 +155,8 @@ class UpstreamFailureTest {
   }
 
   @Test
-  @DisplayName("SC-GW-009 — 502, 503 et 504 renvoyés par l'amont lui-même sont relayés à l'identique (statut, en-têtes, corps)")
+  @DisplayName(
+      "SC-GW-009 — 502, 503 et 504 renvoyés par l'amont lui-même sont relayés à l'identique (statut, en-têtes, corps)")
   void upstreamOwnServerErrorsAreRelayedAsIs() {
     int[] statuses = {502, 503, 504};
     for (int status : statuses) {
