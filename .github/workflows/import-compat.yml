@@ -118,7 +118,9 @@ jobs:
         id: base
         run: |
           set -euo pipefail
-          $COMPOSE up -d --build database api web
+          # Variable vide au premier démarrage : sur un volume neuf, initdb créerait sinon le compte import
+          # avant le contrôle « sans IMPORT_DB_PASSWORD » de SC-IMPORT-033.
+          IMPORT_DB_PASSWORD='' $COMPOSE up -d --build database api web
           deadline=$((SECONDS + 600))
           until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)")" = healthy ] \
             && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
