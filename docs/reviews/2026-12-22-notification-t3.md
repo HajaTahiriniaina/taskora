@@ -79,3 +79,34 @@ Attendu : aucune migration n'étant prévue en T3, dater l'état final dans `ava
 `git diff db3c8d3 c19a309 -- 'services/**/src/test/**' 'backend/tests/**'` : vide.
 
 `db3c8d3` modifie les six tests du §6 de l'ordre de travail, et eux seuls : chaque 404 devient un 401 exact ou une liste fermée plus longue. Un test de script est ajouté (`frontend/docker/tests/nginx-routing-notification-internal.sh`). Surefire et Failsafe posent `notification.push.relay.enabled=false`, comme prévu au §4. Aucun seuil abaissé, aucune exclusion ajoutée.
+
+## Contre-revue du 22/12/2026 (BackReviewer)
+
+Périmètre : `git diff c19a309 1ef40b3 -- services docs`. CI lue sur `1ef40b3`, tête de la PR #77.
+
+### Verdict : les motifs du refus sont levés ; la PR reste REFUSÉE (CI rouge)
+
+| Point | État | Preuve |
+|---|---|---|
+| B1 classes compat T3 | levé | commitées et relues ; CI : A3 (71, 4, 7 cas), B3 (21, 4) et C3 (21, 4), aucun ignoré ; parcours et outbox conformes |
+| B2 tests rouges | levé | `notification-build (verify)` vert |
+| M1 purge | levé | `JdbcPushDeliveryQueue` date `DONE`, `FAILED` et l'abandon dans `available_at`, jeton toujours dans le `WHERE` ; les échéances ne lisent que `PENDING` ; `PushPurgeIT` distingue les deux dates |
+
+### Bloquants
+1. **`notification-compat` rouge**, étape « Garde de dérive de l'oracle PHP » (`.github/workflows/notification-compat.yml:448`) : `backend/src/Controller/InternalNotificationController.php` a changé (`32e8d8f`, T3) et l'empreinte des en-têtes de `services/notification-service/src/test/resources/php-oracle/*.json` (par exemple `t0-payload.json:21`) n'a pas suivi. Attendu : régénérer l'oracle par BackTesteur, passe verte.
+2. **`notification-sonar` rouge** (quality gate) : couverture du code neuf 78,6 % (80 % requis), sécurité B, fiabilité C. Problèmes annotés :
+   - `adapter/in/web/InternalNotificationController.java:94` : `@RequestMapping` sans méthode HTTP. Le 404 pour toute méthode est voulu : lister les méthodes, ou faire accepter le point dans Sonar avec justification.
+   - `application/service/PushPurgeService.java:16` : champ `lock` en conflit de nom avec `LOCK`.
+   - `test/.../compat/T3MirrorSeed.java:409` : durée calculée entre des `LocalDateTime` (BackTesteur).
+   Attendu : quality gate vert, sans baisse de seuil.
+
+### Majeur
+- **La comparaison de la file est vide en CI** : `compat/T3MirrorCompatibilityTest.java:83-97`, `.github/workflows/notification-compat.yml:315-317`. La passe A3 tourne sans clés VAPID : `configured` est faux des deux côtés, la file attendue a 0 ligne et `expectedPayload` n'est jamais exécuté. L'ordre de travail demande de comparer les charges dans la file. Attendu : rejouer le miroir dans une passe avec la paire VAPID synthétique, et y exiger `configured`. La charge exacte reste couverte par `CreateNotificationsIT` et `PushDeliveryIT`.
+
+### Mineurs
+1. `docker/compat-runner/notification-run.sh:55-69` : pas de minimum de cas pour `CrossReceiptCompatTest` ni `T3MirrorScopeTest` (1 par défaut).
+2. Les mineurs de la revue initiale restent hors de cette contre-revue.
+
+### Contrôles et limites
+- Java 25 absent du poste et Docker interdit : notification-service ne compile pas avec le JDK 21 (`ScopedValue`, `IO`). Aucun test ni contrôle local ; résultats repris de la CI. `notification-quality`, `-image` et `-security` verts. Des jobs e2e, attachment et board étaient encore en cours.
+- **Intégrité des tests** : aucune assertion retirée ni affaiblie. Comparaison d'arbres JSON dans trois tests (D-TESTS-2212), stub de `CreateNotificationsRulesTest` qui écrit `record` (assertions inchangées), référence de méthode dans `PushRetryOwnershipIT`, ajouts dans `PushPurgeIT` et `PushDeliveryMaskingTest`, quatre classes neuves. Aucun `@Disabled`, seuil ni exclusion modifiés.
