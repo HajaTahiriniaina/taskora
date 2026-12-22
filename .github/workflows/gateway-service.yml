@@ -134,16 +134,17 @@ jobs:
           cache-dependency-path: services/**/pom.xml
       - if: steps.cfg.outputs.enabled == 'true'
         uses: ./.github/actions/maven-mirror
-      # Deux projets Sonar : « install » d'abord (tests, JaCoCo, security-jwt dans ~/.m2), puis une
-      # analyse par module. Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
+      # Deux projets Sonar, une analyse par commande, comme les autres services : « -am » garde l'agrégateur
+      # dans le réacteur (sans lui, sonar:sonar échoue : « no top level project ») et « verify » produit les
+      # tests et JaCoCo. taskora-gateway couvre donc aussi security-jwt, dont la gateway dépend. Le jeton est
+      # lu par le plugin dans la variable d'environnement SONAR_TOKEN.
       - if: steps.cfg.outputs.enabled == 'true'
         name: Analyses Sonar (quality gate attendu)
         run: |
           args=(-Dsonar.host.url="$SONAR_HOST_URL" -Dsonar.qualitygate.wait=true)
           if [ -n "$SONAR_ORGANIZATION" ]; then args+=(-Dsonar.organization="$SONAR_ORGANIZATION"); fi
-          ./mvnw -B -ntp -pl security-jwt,gateway -am install
-          ./mvnw -B -ntp -pl security-jwt sonar:sonar "${args[@]}" -Dsonar.projectKey=taskora-security-jwt
-          ./mvnw -B -ntp -pl gateway sonar:sonar "${args[@]}" -Dsonar.projectKey=taskora-gateway
+          ./mvnw -B -ntp -pl security-jwt -am verify sonar:sonar "${args[@]}" -Dsonar.projectKey=taskora-security-jwt
+          ./mvnw -B -ntp -pl gateway -am verify sonar:sonar "${args[@]}" -Dsonar.projectKey=taskora-gateway
 
   # Construction sans publication, puis démarrage jetable durci (NF-GW-4, NF-GW-5).
   gateway-image:
