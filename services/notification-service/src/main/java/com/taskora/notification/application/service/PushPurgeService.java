@@ -13,31 +13,32 @@ public final class PushPurgeService implements PurgePushDeliveriesUseCase {
   private static final Duration RETENTION = Duration.ofDays(7);
 
   private final PushDeliveryQueuePort queue;
-  private final SchedulerLockPort lock;
+  private final SchedulerLockPort schedulerLock;
   private final Clock clock;
 
   /**
    * Crée la purge.
    *
    * @param queue file
-   * @param lock verrou de planification
+   * @param schedulerLock verrou de planification
    * @param clock horloge
    */
-  public PushPurgeService(PushDeliveryQueuePort queue, SchedulerLockPort lock, Clock clock) {
+  public PushPurgeService(
+      PushDeliveryQueuePort queue, SchedulerLockPort schedulerLock, Clock clock) {
     this.queue = queue;
-    this.lock = lock;
+    this.schedulerLock = schedulerLock;
     this.clock = clock;
   }
 
   @Override
   public int purge() {
-    if (!lock.tryLock(LOCK, LOCK_DURATION)) {
+    if (!schedulerLock.tryLock(LOCK, LOCK_DURATION)) {
       return 0;
     }
     try {
       return queue.deleteFinishedBefore(clock.instant().minus(RETENTION));
     } finally {
-      lock.unlock(LOCK);
+      schedulerLock.unlock(LOCK);
     }
   }
 }

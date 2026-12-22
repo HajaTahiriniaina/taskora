@@ -19,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
@@ -35,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class InternalNotificationController {
   private static final Logger LOG = LoggerFactory.getLogger(InternalNotificationController.class);
   private static final String PATH = "/internal/notifications";
+  private static final String OTHER_PATHS = "/internal/**";
   private static final int MAX_BODY = 1 << 20;
   private static final JsonMapper JSON =
       JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
@@ -86,13 +88,32 @@ public class InternalNotificationController {
   }
 
   /**
-   * Reste de {@code /internal/**} : 404.
+   * Reste de {@code /internal/**}, méthodes de lecture : 404.
    *
    * @param response réponse
    * @throws IOException écriture impossible
    */
-  @RequestMapping("/internal/**")
-  public void unknown(HttpServletResponse response) throws IOException {
+  @RequestMapping(
+      path = OTHER_PATHS,
+      method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS, RequestMethod.TRACE})
+  public void unknownRead(HttpServletResponse response) throws IOException {
+    notFound(response);
+  }
+
+  /**
+   * Reste de {@code /internal/**}, méthodes d'écriture : 404.
+   *
+   * @param response réponse
+   * @throws IOException écriture impossible
+   */
+  @RequestMapping(
+      path = OTHER_PATHS,
+      method = {RequestMethod.POST, RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE})
+  public void unknownWrite(HttpServletResponse response) throws IOException {
+    notFound(response);
+  }
+
+  private static void notFound(HttpServletResponse response) throws IOException {
     JsonResponses.error(response, 404, JsonResponses.NOT_FOUND);
   }
 
