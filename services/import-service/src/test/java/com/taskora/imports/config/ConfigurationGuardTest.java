@@ -38,13 +38,27 @@ class ConfigurationGuardTest {
   }
 
   private static void refused(Map<String, String> env, String message) {
-    assertThatThrownBy(() -> validate(env)).isInstanceOf(ConfigurationException.class).hasMessage(message);
+    assertThatThrownBy(() -> validate(env))
+        .isInstanceOf(ConfigurationException.class)
+        .hasMessage(message);
   }
 
   @Test
   @DisplayName("SC-IMPORT-034 configuration valide : valeurs lues et défauts d'I-ADR-6")
   void valid() {
-    ImportProperties p = validate(env("IMPORT_DB_URL", null, "IMPORT_DB_USER", null, "BOARD_INTERNAL_URL", null, "ATTACHMENT_INTERNAL_URL", null, "LEGACY_ZONE", null));
+    ImportProperties p =
+        validate(
+            env(
+                "IMPORT_DB_URL",
+                null,
+                "IMPORT_DB_USER",
+                null,
+                "BOARD_INTERNAL_URL",
+                null,
+                "ATTACHMENT_INTERNAL_URL",
+                null,
+                "LEGACY_ZONE",
+                null));
     assertThat(p.dbUrl()).isEqualTo("jdbc:mariadb://database:3306/taskora");
     assertThat(p.dbUser()).isEqualTo("import");
     assertThat(p.dbPassword()).isEqualTo(Sentinels.DB_PASSWORD);
@@ -71,7 +85,8 @@ class ConfigurationGuardTest {
   @ValueSource(strings = {"on", "off", "ON", "true", ""})
   @DisplayName("SC-IMPORT-017 le marqueur de routage n'est activé que par la valeur « on »")
   void marker(String value) {
-    assertThat(validate(env("IMPORT_ROUTING_MARKER", value)).routingMarker()).isEqualTo("on".equals(value));
+    assertThat(validate(env("IMPORT_ROUTING_MARKER", value)).routingMarker())
+        .isEqualTo("on".equals(value));
   }
 
   @Test
@@ -86,17 +101,28 @@ class ConfigurationGuardTest {
     return Stream.of(
         Arguments.of("secret board absent", env(BOARD_SECRET, null), BOARD_SECRET),
         Arguments.of("secret board vide", env(BOARD_SECRET, ""), BOARD_SECRET),
-        Arguments.of("secret board de 31 caractères", env(BOARD_SECRET, "s".repeat(31)), BOARD_SECRET),
-        Arguments.of("secret board égal au mot de passe", env("IMPORT_DB_PASSWORD", reused, BOARD_SECRET, reused), BOARD_SECRET),
+        Arguments.of(
+            "secret board de 31 caractères", env(BOARD_SECRET, "s".repeat(31)), BOARD_SECRET),
+        Arguments.of(
+            "secret board égal au mot de passe",
+            env("IMPORT_DB_PASSWORD", reused, BOARD_SECRET, reused),
+            BOARD_SECRET),
         Arguments.of("secret attachment absent", env(ATTACHMENT_SECRET, null), ATTACHMENT_SECRET),
         Arguments.of("secret attachment vide", env(ATTACHMENT_SECRET, ""), ATTACHMENT_SECRET),
-        Arguments.of("secret attachment de 31 caractères", env(ATTACHMENT_SECRET, "s".repeat(31)), ATTACHMENT_SECRET),
-        Arguments.of("secret attachment égal au mot de passe", env("IMPORT_DB_PASSWORD", reused, ATTACHMENT_SECRET, reused), ATTACHMENT_SECRET));
+        Arguments.of(
+            "secret attachment de 31 caractères",
+            env(ATTACHMENT_SECRET, "s".repeat(31)),
+            ATTACHMENT_SECRET),
+        Arguments.of(
+            "secret attachment égal au mot de passe",
+            env("IMPORT_DB_PASSWORD", reused, ATTACHMENT_SECRET, reused),
+            ATTACHMENT_SECRET));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("invalidSecrets")
-  @DisplayName("SC-IMPORT-034 secret interne absent, court ou réutilisé : message exact sans valeur")
+  @DisplayName(
+      "SC-IMPORT-034 secret interne absent, court ou réutilisé : message exact sans valeur")
   void invalidSecret(String label, Map<String, String> env, String name) {
     assertThatThrownBy(() -> validate(env))
         .isInstanceOf(ConfigurationException.class)
@@ -118,7 +144,16 @@ class ConfigurationGuardTest {
   @ValueSource(strings = {"BOARD_INTERNAL_URL", "ATTACHMENT_INTERNAL_URL"})
   @DisplayName("SC-IMPORT-034 URL interne invalide : message exact sans valeur")
   void invalidInternalUrl(String name) {
-    for (String bad : new String[] {"ftp://web:8088", "http://u:p@web:8088", "http://web:8088?x=1", "http://web:8088#f", "http:///x", "pas une url", "web:8088"}) {
+    for (String bad :
+        new String[] {
+          "ftp://web:8088",
+          "http://u:p@web:8088",
+          "http://web:8088?x=1",
+          "http://web:8088#f",
+          "http:///x",
+          "pas une url",
+          "web:8088"
+        }) {
       assertThatThrownBy(() -> validate(env(name, bad)))
           .as(bad)
           .isInstanceOf(ConfigurationException.class)
@@ -127,7 +162,8 @@ class ConfigurationGuardTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"http://web:8088", "https://board.interne.exemple.test", "http://localhost:9/"})
+  @ValueSource(
+      strings = {"http://web:8088", "https://board.interne.exemple.test", "http://localhost:9/"})
   @DisplayName("SC-IMPORT-034 URL interne http ou https avec hôte : acceptée")
   void validInternalUrl(String url) {
     ImportProperties p = validate(env("BOARD_INTERNAL_URL", url));
@@ -135,11 +171,22 @@ class ConfigurationGuardTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {
-    "INTERNAL_API_SECRET", "INTERNAL_SECRET_BOARD_TO_SYMFONY", "INTERNAL_SECRET_IDENTITY_TO_BOARD",
-    "INTERNAL_SECRET_BOARD_TO_ATTACHMENT", "INTERNAL_SECRET_BOARD_TO_NOTIFICATION", "JWT_PASSPHRASE",
-    "JWT_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "VAPID_PRIVATE_KEY", "TRELLO_KEY", "TRELLO_TOKEN"})
-  @DisplayName("SC-IMPORT-034 variable interdite fournie : refus, nom seul dans le message, valeur jamais")
+  @ValueSource(
+      strings = {
+        "INTERNAL_API_SECRET",
+        "INTERNAL_SECRET_BOARD_TO_SYMFONY",
+        "INTERNAL_SECRET_IDENTITY_TO_BOARD",
+        "INTERNAL_SECRET_BOARD_TO_ATTACHMENT",
+        "INTERNAL_SECRET_BOARD_TO_NOTIFICATION",
+        "JWT_PASSPHRASE",
+        "JWT_SECRET_KEY",
+        "AWS_SECRET_ACCESS_KEY",
+        "VAPID_PRIVATE_KEY",
+        "TRELLO_KEY",
+        "TRELLO_TOKEN"
+      })
+  @DisplayName(
+      "SC-IMPORT-034 variable interdite fournie : refus, nom seul dans le message, valeur jamais")
   void forbiddenVariable(String name) {
     assertThatThrownBy(() -> validate(env(name, "valeur-factice-interdite")))
         .isInstanceOf(ConfigurationException.class)
@@ -149,7 +196,8 @@ class ConfigurationGuardTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-034 variable interdite vide : acceptée (seule une valeur non vide est refusée)")
+  @DisplayName(
+      "SC-IMPORT-034 variable interdite vide : acceptée (seule une valeur non vide est refusée)")
   void forbiddenVariableEmptyIsIgnored() {
     assertThat(validate(env("JWT_PASSPHRASE", "", "TRELLO_KEY", ""))).isNotNull();
   }
@@ -167,8 +215,14 @@ class ConfigurationGuardTest {
   @DisplayName("SC-IMPORT-034 aucun message de refus ne contient une valeur secrète")
   void noMessageLeaksSecrets() {
     for (Map<String, String> env :
-        java.util.List.of(env("IMPORT_DB_PASSWORD", null), env(BOARD_SECRET, "court"), env("BOARD_INTERNAL_URL", "http://u:" + Sentinels.DB_PASSWORD + "@web"))) {
-      assertThatThrownBy(() -> validate(env)).message().doesNotContain(Sentinels.DB_PASSWORD).doesNotContain(Sentinels.SECRET_TO_BOARD);
+        java.util.List.of(
+            env("IMPORT_DB_PASSWORD", null),
+            env(BOARD_SECRET, "court"),
+            env("BOARD_INTERNAL_URL", "http://u:" + Sentinels.DB_PASSWORD + "@web"))) {
+      assertThatThrownBy(() -> validate(env))
+          .message()
+          .doesNotContain(Sentinels.DB_PASSWORD)
+          .doesNotContain(Sentinels.SECRET_TO_BOARD);
     }
   }
 }

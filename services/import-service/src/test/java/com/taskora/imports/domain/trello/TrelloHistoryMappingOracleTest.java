@@ -19,7 +19,8 @@ class TrelloHistoryMappingOracleTest {
   @SuppressWarnings("unchecked")
   private static List<Map<String, Object>> actions() {
     Map<String, Object> reference = (Map<String, Object>) PhpOracle.export("reference");
-    List<Map<String, Object>> out = new ArrayList<>((List<Map<String, Object>>) reference.get("actions"));
+    List<Map<String, Object>> out =
+        new ArrayList<>((List<Map<String, Object>>) reference.get("actions"));
     for (JsonNode extra : PhpOracle.cases().get("history").get("extra")) {
       out.add((Map<String, Object>) PhpOracle.java(extra));
     }
@@ -33,7 +34,9 @@ class TrelloHistoryMappingOracleTest {
     for (Map<String, Object> m : (List<Map<String, Object>>) reference.get("members")) {
       Object full = m.get("fullName");
       Object user = m.get("username");
-      names.put((String) m.get("id"), full != null ? (String) full : user != null ? (String) user : "Membre Trello");
+      names.put(
+          (String) m.get("id"),
+          full != null ? (String) full : user != null ? (String) user : "Membre Trello");
     }
     return names;
   }
@@ -51,7 +54,8 @@ class TrelloHistoryMappingOracleTest {
         expected.add(List.of(e.get(0).asString(), PhpOracle.javaEmptyAsMap(e.get(1))));
       }
       List<List<Object>> actual = new ArrayList<>();
-      for (TrelloHistoryMapper.Entry e : TrelloHistoryMapper.historyEntries(actions.get(i), names)) {
+      for (TrelloHistoryMapper.Entry e :
+          TrelloHistoryMapper.historyEntries(actions.get(i), names)) {
         actual.add(List.of(e.type(), PhpOracle.canonical(e.data())));
       }
       assertThat(actual).as("action %d : %s", i, actions.get(i)).isEqualTo(expected);
@@ -67,8 +71,20 @@ class TrelloHistoryMappingOracleTest {
     }
     assertThat(types)
         .contains(
-            "created", "moved", "completed", "reopened", "due_set", "due_removed", "renamed",
-            "description", "member_added", "member_removed", "attachment", "label_added",
-            "label_removed", "checklist_done", "checklist_undone");
+            "created",
+            "moved",
+            "completed",
+            "reopened",
+            "due_set",
+            "due_removed",
+            "renamed",
+            "description",
+            "member_added",
+            "member_removed",
+            "attachment",
+            "label_added",
+            "label_removed",
+            "checklist_done",
+            "checklist_undone");
   }
 }

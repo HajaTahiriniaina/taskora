@@ -43,19 +43,28 @@ class HttpTrelloClientTest {
   private static final long LIMIT = 100L * 1024 * 1024;
   private static final String CARD = "5f0b9c1a2d3e4f5061728394";
   private static final String ATTACHMENT = "5f0b9c1a2d3e4f5061728395";
-  private static final String PATH = "/1/cards/" + CARD + "/attachments/" + ATTACHMENT + "/download/f.bin";
+  private static final String PATH =
+      "/1/cards/" + CARD + "/attachments/" + ATTACHMENT + "/download/f.bin";
   private static final String URL = "https://trello.com" + PATH;
   private static final TrelloCredentials CREDENTIALS =
       new TrelloCredentials(TrelloTestCredentials.KEY, TrelloTestCredentials.TOKEN);
   private static final String AUTHORIZATION =
-      "OAuth oauth_consumer_key=\"" + TrelloTestCredentials.KEY + "\", oauth_token=\"" + TrelloTestCredentials.TOKEN + "\"";
+      "OAuth oauth_consumer_key=\""
+          + TrelloTestCredentials.KEY
+          + "\", oauth_token=\""
+          + TrelloTestCredentials.TOKEN
+          + "\"";
 
   private HttpTrelloClient client;
 
   @BeforeEach
   void setUp() {
     TrelloSimulator.reset();
-    client = new HttpTrelloClient(new TrelloSimulator.Resolver(), TrelloSimulator.trustingContext(), Duration.ofSeconds(2));
+    client =
+        new HttpTrelloClient(
+            new TrelloSimulator.Resolver(),
+            TrelloSimulator.trustingContext(),
+            Duration.ofSeconds(2));
   }
 
   /** Destination qui compte les octets reçus et ne garde que le début. */
@@ -85,7 +94,8 @@ class HttpTrelloClientTest {
   }
 
   private static void stub(String path, int status, String body) {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(path)).willReturn(aResponse().withStatus(status).withBody(body)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(path)).willReturn(aResponse().withStatus(status).withBody(body)));
   }
 
   private static List<LoggedRequest> requests() {
@@ -95,7 +105,8 @@ class HttpTrelloClientTest {
   // ------------------------------------------------------------------ SC-IMPORT-030
 
   @Test
-  @DisplayName("SC-IMPORT-030 téléchargement : GET sur l'URL, Authorization OAuth exact, contenu reçu")
+  @DisplayName(
+      "SC-IMPORT-030 téléchargement : GET sur l'URL, Authorization OAuth exact, contenu reçu")
   void downloadSucceeds() {
     stub(PATH, 200, "contenu du fichier");
     Sink sink = new Sink();
@@ -132,14 +143,22 @@ class HttpTrelloClientTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-030 redirection vers api.trello.com : suivie, Authorization sur chaque saut de la liste")
+  @DisplayName(
+      "SC-IMPORT-030 redirection vers api.trello.com : suivie, Authorization sur chaque saut de la liste")
   void redirectInsideAllowlist() {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(302).withHeader("Location", "https://api.trello.com/1/files/x")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(
+                aResponse()
+                    .withStatus(302)
+                    .withHeader("Location", "https://api.trello.com/1/files/x")));
     stub("/1/files/x", 200, "ok");
     Sink sink = new Sink();
     assertThat(download(URL, sink)).isEqualTo(new TrelloResult.Downloaded(2));
     assertThat(TrelloSimulator.RESOLVED).containsExactly("trello.com", "api.trello.com");
-    assertThat(requests()).hasSize(2).allSatisfy(r -> assertThat(r.getHeader("Authorization")).isEqualTo(AUTHORIZATION));
+    assertThat(requests())
+        .hasSize(2)
+        .allSatisfy(r -> assertThat(r.getHeader("Authorization")).isEqualTo(AUTHORIZATION));
   }
 
   private static void redirectChain(int hops) {
@@ -147,7 +166,10 @@ class HttpTrelloClientTest {
     String previous = PATH;
     for (int i = 1; i <= hops; i++) {
       String next = "/h" + i;
-      TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(previous)).willReturn(aResponse().withStatus(302).withHeader("Location", "https://trello.com" + next)));
+      TrelloSimulator.SERVER.stubFor(
+          get(urlPathEqualTo(previous))
+              .willReturn(
+                  aResponse().withStatus(302).withHeader("Location", "https://trello.com" + next)));
       previous = next;
     }
     stub(previous, 200, "fin");
@@ -162,7 +184,8 @@ class HttpTrelloClientTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-030 quatrième redirection : refusée, le quatrième saut n'est jamais appelé")
+  @DisplayName(
+      "SC-IMPORT-030 quatrième redirection : refusée, le quatrième saut n'est jamais appelé")
   void fourthRedirectionRefused() {
     redirectChain(4);
     assertThat(download(URL, new Sink())).isInstanceOf(TrelloResult.NetworkError.class);
@@ -174,16 +197,21 @@ class HttpTrelloClientTest {
     return Stream.of(
         Arguments.of("vers http (rétrogradation)", "http://trello.com/x"),
         Arguments.of("ID2 vers un hôte hors liste", "https://evil.example.test/x"),
-        Arguments.of("ID2 vers l'adresse de métadonnées", "https://169.254.169.254/latest/meta-data"),
-        Arguments.of("ID2 vers trello.com.evil.example.test", "https://trello.com.evil.example.test/x"),
+        Arguments.of(
+            "ID2 vers l'adresse de métadonnées", "https://169.254.169.254/latest/meta-data"),
+        Arguments.of(
+            "ID2 vers trello.com.evil.example.test", "https://trello.com.evil.example.test/x"),
         Arguments.of("vers un autre port", "https://trello.com:8443/x"));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("hostileRedirects")
-  @DisplayName("SC-IMPORT-012 redirection hostile : refusée, aucune connexion hors liste, un seul appel à Trello")
+  @DisplayName(
+      "SC-IMPORT-012 redirection hostile : refusée, aucune connexion hors liste, un seul appel à Trello")
   void hostileRedirect(String label, String location) {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(302).withHeader("Location", location)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(aResponse().withStatus(302).withHeader("Location", location)));
     assertThat(download(URL, new Sink())).isInstanceOf(TrelloResult.NetworkError.class);
     assertThat(TrelloSimulator.RESOLVED).containsExactly("trello.com");
     assertThat(TrelloSimulator.tripwireConnections()).isZero();
@@ -191,7 +219,8 @@ class HttpTrelloClientTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-030 nom de la liste blanche résolu vers 10.0.0.1 : aucune connexion, résultat réseau immédiat")
+  @DisplayName(
+      "SC-IMPORT-030 nom de la liste blanche résolu vers 10.0.0.1 : aucune connexion, résultat réseau immédiat")
   void allowlistedNameResolvingToPrivateAddress() {
     DnsResolver system =
         new DnsResolver() {
@@ -205,11 +234,15 @@ class HttpTrelloClientTest {
             return host;
           }
         };
-    HttpTrelloClient production = new HttpTrelloClient(new TrelloHostResolver(system), TrelloSimulator.trustingContext());
+    HttpTrelloClient production =
+        new HttpTrelloClient(new TrelloHostResolver(system), TrelloSimulator.trustingContext());
     long start = System.nanoTime();
-    assertThat(production.download(CREDENTIALS, URL, new Sink(), Duration.ofSeconds(20))).isInstanceOf(TrelloResult.NetworkError.class);
+    assertThat(production.download(CREDENTIALS, URL, new Sink(), Duration.ofSeconds(20)))
+        .isInstanceOf(TrelloResult.NetworkError.class);
     assertThat(production.check(CREDENTIALS)).isInstanceOf(TrelloResult.NetworkError.class);
-    assertThat(Duration.ofNanos(System.nanoTime() - start)).as("refus sans tentative de connexion (10 s de délai sinon)").isLessThan(Duration.ofSeconds(5));
+    assertThat(Duration.ofNanos(System.nanoTime() - start))
+        .as("refus sans tentative de connexion (10 s de délai sinon)")
+        .isLessThan(Duration.ofSeconds(5));
     assertThat(requests()).isEmpty();
   }
 
@@ -221,7 +254,10 @@ class HttpTrelloClientTest {
     for (Field f : HttpTrelloClient.class.getDeclaredFields()) {
       f.setAccessible(true);
       String value = String.valueOf(f.get(client));
-      assertThat(value).as(f.getName()).doesNotContain(TrelloTestCredentials.KEY).doesNotContain(TrelloTestCredentials.TOKEN);
+      assertThat(value)
+          .as(f.getName())
+          .doesNotContain(TrelloTestCredentials.KEY)
+          .doesNotContain(TrelloTestCredentials.TOKEN);
       assertThat(f.getType()).as(f.getName()).isNotEqualTo(TrelloCredentials.class);
     }
   }
@@ -254,7 +290,9 @@ class HttpTrelloClientTest {
   @org.junit.jupiter.params.provider.CsvSource({"30, 30", "600, 60", "1, 1", "60, 60"})
   @DisplayName("SC-IMPORT-032 429 : débit limité, délai borné de 1 à 60 s")
   void rateLimited(String header, int expected) {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(429).withHeader("Retry-After", header)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(aResponse().withStatus(429).withHeader("Retry-After", header)));
     assertThat(download(URL, new Sink())).isEqualTo(new TrelloResult.RateLimited(expected));
   }
 
@@ -266,16 +304,28 @@ class HttpTrelloClientTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-010 Content-Length de 150 Mio annoncé : trop gros dès les en-têtes, aucun octet lu")
+  @DisplayName(
+      "SC-IMPORT-010 Content-Length de 150 Mio annoncé : trop gros dès les en-têtes, aucun octet lu")
   void announcedTooLarge() {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withHeader("Content-Length", String.valueOf(150L * 1024 * 1024)).withBody("court")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Length", String.valueOf(150L * 1024 * 1024))
+                    .withBody("court")));
     Sink sink = new Sink();
     assertThat(download(URL, sink)).isEqualTo(new TrelloResult.TooLarge());
     assertThat(sink.count).as("corps non lu").isZero();
   }
 
   private static String streamUrl(long bytes) {
-    return "https://trello.com/1/cards/" + CARD + "/attachments/" + ATTACHMENT + "/download/" + bytes;
+    return "https://trello.com/1/cards/"
+        + CARD
+        + "/attachments/"
+        + ATTACHMENT
+        + "/download/"
+        + bytes;
   }
 
   @Test
@@ -297,17 +347,27 @@ class HttpTrelloClientTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"CONNECTION_RESET_BY_PEER", "EMPTY_RESPONSE", "MALFORMED_RESPONSE_CHUNK", "RANDOM_DATA_THEN_CLOSE"})
+  @ValueSource(
+      strings = {
+        "CONNECTION_RESET_BY_PEER",
+        "EMPTY_RESPONSE",
+        "MALFORMED_RESPONSE_CHUNK",
+        "RANDOM_DATA_THEN_CLOSE"
+      })
   @DisplayName("SC-IMPORT-032 coupure réseau : erreur réseau")
   void networkCut(String fault) {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withFault(Fault.valueOf(fault))));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH)).willReturn(aResponse().withFault(Fault.valueOf(fault))));
     assertThat(download(URL, new Sink())).isInstanceOf(TrelloResult.NetworkError.class);
   }
 
   @Test
-  @DisplayName("SC-IMPORT-032 délai : échéance atteinte, résultat « échéance » sans attendre la réponse")
+  @DisplayName(
+      "SC-IMPORT-032 délai : échéance atteinte, résultat « échéance » sans attendre la réponse")
   void deadline() {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo(PATH)).willReturn(aResponse().withStatus(200).withBody("tard").withFixedDelay(3000)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo(PATH))
+            .willReturn(aResponse().withStatus(200).withBody("tard").withFixedDelay(3000)));
     long start = System.nanoTime();
     TrelloResult result = client.download(CREDENTIALS, URL, new Sink(), Duration.ofMillis(400));
     assertThat(result).isEqualTo(new TrelloResult.Timeout());
@@ -317,12 +377,25 @@ class HttpTrelloClientTest {
   // ------------------------------------------------------------------ check (IF16, EI7)
 
   @Test
-  @DisplayName("SC-IMPORT-007 check : GET members/me?fields=fullName,username sur api.trello.com, compte rendu")
+  @DisplayName(
+      "SC-IMPORT-007 check : GET members/me?fields=fullName,username sur api.trello.com, compte rendu")
   void checkOk() {
-    TrelloSimulator.SERVER.stubFor(get(urlEqualTo("/1/members/me?fields=fullName,username")).willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody("{\"fullName\":\"Ada Lovelace\",\"username\":\"ada\"}")));
-    assertThat(client.check(CREDENTIALS)).isEqualTo(new TrelloResult.Checked(new TrelloAccount("Ada Lovelace", "ada")));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlEqualTo("/1/members/me?fields=fullName,username"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"fullName\":\"Ada Lovelace\",\"username\":\"ada\"}")));
+    assertThat(client.check(CREDENTIALS))
+        .isEqualTo(new TrelloResult.Checked(new TrelloAccount("Ada Lovelace", "ada")));
     assertThat(TrelloSimulator.RESOLVED).containsExactly("api.trello.com");
-    TrelloSimulator.SERVER.verify(1, getRequestedFor(urlEqualTo("/1/members/me?fields=fullName,username")).withHeader("Authorization", com.github.tomakehurst.wiremock.client.WireMock.equalTo(AUTHORIZATION)));
+    TrelloSimulator.SERVER.verify(
+        1,
+        getRequestedFor(urlEqualTo("/1/members/me?fields=fullName,username"))
+            .withHeader(
+                "Authorization",
+                com.github.tomakehurst.wiremock.client.WireMock.equalTo(AUTHORIZATION)));
   }
 
   @ParameterizedTest
@@ -330,7 +403,8 @@ class HttpTrelloClientTest {
   @DisplayName("SC-IMPORT-007 check : corps illisible, chaînes vides")
   void checkUnreadableBody(String body) {
     stub("/1/members/me", 200, body);
-    assertThat(client.check(CREDENTIALS)).isEqualTo(new TrelloResult.Checked(new TrelloAccount("", "")));
+    assertThat(client.check(CREDENTIALS))
+        .isEqualTo(new TrelloResult.Checked(new TrelloAccount("", "")));
   }
 
   @Test
@@ -344,12 +418,17 @@ class HttpTrelloClientTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-032 EI7 check en panne réseau ou hors délai : erreur réseau / échéance (502 côté web)")
+  @DisplayName(
+      "SC-IMPORT-032 EI7 check en panne réseau ou hors délai : erreur réseau / échéance (502 côté web)")
   void checkNetworkAndDeadline() {
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo("/1/members/me"))
+            .willReturn(aResponse().withFault(Fault.CONNECTION_RESET_BY_PEER)));
     assertThat(client.check(CREDENTIALS)).isInstanceOf(TrelloResult.NetworkError.class);
     TrelloSimulator.SERVER.resetAll();
-    TrelloSimulator.SERVER.stubFor(get(urlPathEqualTo("/1/members/me")).willReturn(aResponse().withStatus(200).withBody("{}").withFixedDelay(4000)));
+    TrelloSimulator.SERVER.stubFor(
+        get(urlPathEqualTo("/1/members/me"))
+            .willReturn(aResponse().withStatus(200).withBody("{}").withFixedDelay(4000)));
     long start = System.nanoTime();
     assertThat(client.check(CREDENTIALS)).isEqualTo(new TrelloResult.Timeout());
     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(3500));

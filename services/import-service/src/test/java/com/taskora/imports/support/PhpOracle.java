@@ -105,7 +105,9 @@ public final class PhpOracle {
       return b.longValueExact();
     }
     if (v instanceof BigDecimal d) {
-      return d.stripTrailingZeros().scale() <= 0 ? (Object) d.longValueExact() : d.stripTrailingZeros();
+      return d.stripTrailingZeros().scale() <= 0
+          ? (Object) d.longValueExact()
+          : d.stripTrailingZeros();
     }
     if (v instanceof Double d) {
       return canonical(BigDecimal.valueOf(d));

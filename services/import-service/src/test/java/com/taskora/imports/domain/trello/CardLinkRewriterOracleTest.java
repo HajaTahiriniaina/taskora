@@ -30,7 +30,9 @@ class CardLinkRewriterOracleTest {
     return ids;
   }
 
-  /** {@code /boards/9000000?card=1000012} devient la forme de l'oracle {@code /boards/@B?card=@C12}. */
+  /**
+   * {@code /boards/9000000?card=1000012} devient la forme de l'oracle {@code /boards/@B?card=@C12}.
+   */
   private static String toOracleForm(String text) {
     if (text == null) {
       return null;
@@ -42,14 +44,13 @@ class CardLinkRewriterOracleTest {
 
   static Stream<Arguments> oracle() {
     return PhpOracle.results("t0-links.json").stream()
-        .map(
-            r -> {
-              JsonNode result = r.get("result");
-              return Arguments.of(
-                  r.get("input").asString(),
-                  result.get("comment").asString(),
-                  result.get("cardLinks").asInt() / 2);
-            });
+        .map(r -> {
+          JsonNode result = r.get("result");
+          return Arguments.of(
+              r.get("input").asString(),
+              result.get("comment").asString(),
+              result.get("cardLinks").asInt() / 2);
+        });
   }
 
   @ParameterizedTest(name = "« {0} »")
@@ -73,7 +74,8 @@ class CardLinkRewriterOracleTest {
   @DisplayName("SC-IMPORT-006 lien vers une carte d'un autre tableau : inchangé, non compté")
   void otherBoardUnchanged() {
     CardLinkRewriter.Result result =
-        CardLinkRewriter.rewrite("https://trello.com/c/ZzZz9999 autre tableau", BOARD, cardIds()::get);
+        CardLinkRewriter.rewrite(
+            "https://trello.com/c/ZzZz9999 autre tableau", BOARD, cardIds()::get);
     assertThat(result.text()).isEqualTo("https://trello.com/c/ZzZz9999 autre tableau");
     assertThat(result.count()).isZero();
   }

@@ -93,7 +93,8 @@ public final class ImportDatabase {
       setup.add("CREATE DATABASE IF NOT EXISTS `import` CHARACTER SET utf8mb4");
       setup.add("CREATE USER 'import'@'%' IDENTIFIED BY '" + IMPORT_PASSWORD + "'");
       setup.addAll(grantStatements());
-      setup.add("CREATE USER '" + NO_RIGHTS_USER + "'@'%' IDENTIFIED BY '" + NO_RIGHTS_PASSWORD + "'");
+      setup.add(
+          "CREATE USER '" + NO_RIGHTS_USER + "'@'%' IDENTIFIED BY '" + NO_RIGHTS_PASSWORD + "'");
       setup.add(
           "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON `import`.* TO"
               + " '"

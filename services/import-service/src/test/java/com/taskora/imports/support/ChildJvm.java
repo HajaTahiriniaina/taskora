@@ -10,13 +10,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lance {@code com.taskora.imports.config.ImportServiceApplication} dans un processus
- * Java séparé, avec le classpath des tests et un environnement <b>vide</b> complété par les seules
- * variables données (jamais celles de la machine ni de la CI).
+ * Lance {@code com.taskora.imports.config.ImportServiceApplication} dans un processus Java séparé,
+ * avec le classpath des tests et un environnement <b>vide</b> complété par les seules variables
+ * données (jamais celles de la machine ni de la CI).
  */
 public final class ChildJvm {
-  public static final String MAIN =
-      "com.taskora.imports.config.ImportServiceApplication";
+  public static final String MAIN = "com.taskora.imports.config.ImportServiceApplication";
 
   private ChildJvm() {}
 

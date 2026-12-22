@@ -39,9 +39,26 @@ class TrelloHostResolverTest {
 
   static Stream<Arguments> nonPublic() {
     return Stream.of(
-        "10.0.0.1", "172.16.0.1", "172.31.255.254", "192.168.1.1", "127.0.0.1", "127.1.2.3", "169.254.169.254",
-        "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "::1", "::", "fc00::1", "fd12:3456::1",
-        "fe80::1", "ff02::1", "::ffff:10.0.0.1", "::ffff:127.0.0.1", "::ffff:169.254.169.254")
+            "10.0.0.1",
+            "172.16.0.1",
+            "172.31.255.254",
+            "192.168.1.1",
+            "127.0.0.1",
+            "127.1.2.3",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::1",
+            "::",
+            "fc00::1",
+            "fd12:3456::1",
+            "fe80::1",
+            "ff02::1",
+            "::ffff:10.0.0.1",
+            "::ffff:127.0.0.1",
+            "::ffff:169.254.169.254")
         .map(Arguments::of);
   }
 
@@ -54,7 +71,8 @@ class TrelloHostResolverTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-030 nom de la liste blanche résolu vers 10.0.0.1 : aucune adresse, aucune connexion")
+  @DisplayName(
+      "SC-IMPORT-030 nom de la liste blanche résolu vers 10.0.0.1 : aucune adresse, aucune connexion")
   void allowlistedNameToPrivateAddress() {
     TrelloHostResolver resolver = new TrelloHostResolver(system("10.0.0.1"));
     assertThatThrownBy(() -> resolver.resolve("api.trello.com")).isInstanceOf(IOException.class);
@@ -63,9 +81,13 @@ class TrelloHostResolverTest {
   @Test
   @DisplayName("SC-IMPORT-030 adresses mixtes : seules les publiques sont gardées, dans l'ordre")
   void keepsOnlyPublic() throws Exception {
-    TrelloHostResolver resolver = new TrelloHostResolver(system("10.0.0.1", "151.101.1.69", "192.168.0.9", "2606:4700::6810:84e5"));
+    TrelloHostResolver resolver =
+        new TrelloHostResolver(
+            system("10.0.0.1", "151.101.1.69", "192.168.0.9", "2606:4700::6810:84e5"));
     InetAddress[] resolved = resolver.resolve("trello.com");
-    assertThat(resolved).extracting(InetAddress::getHostAddress).containsExactly("151.101.1.69", "2606:4700:0:0:0:0:6810:84e5");
+    assertThat(resolved)
+        .extracting(InetAddress::getHostAddress)
+        .containsExactly("151.101.1.69", "2606:4700:0:0:0:0:6810:84e5");
   }
 
   @Test
