@@ -334,3 +334,9 @@ Délégation de l'utilisateur (« tranche et consigne », 16 et 17/12/2026).
 
 ### PR #70 (scripts de recette), commit 6be9d9b — D-TESTS-1612, décision de Paul
 - `services/board-service/src/test/java/com/taskora/board/config/NginxClaimListenerStaticTest#noSecretAnywhere` est périmé depuis #58 (format `public_timed`, M12). L'interdiction globale de `$http_` dans un `log_format` devient une liste blanche stricte : seules `$http_referer` et `$http_user_agent` sont admises, et toute autre variable `$http_*` fait échouer le test en la nommant. Les autres assertions sont inchangées. Ajout du cas négatif `httpVariablesWhitelist` (`$http_authorization` et `$HTTP_COOKIE` refusées). Modification faite par BackTesteur. L'intention, aucun en-tête sensible dans les journaux, est conservée.
+
+## 2026-12-17 : notification, Sonar sur le 301 de la barre finale et S5852 (D-TESTS-1612)
+
+| Réf. | Question | Décision | Justification |
+|---|---|---|---|
+| D-TESTS-1612 | Modifier un test existant et ajouter un test pour les alertes Sonar de la PR #60 ? | **Oui.** (1) `T1MirrorSeed.normalizedType` (S5852) : avant `contentType.replaceAll("[ \t]*;[ \t]*", ";")`, après `contentType.replaceAll("[ \t]*+;[ \t]*+", ";")`. (2) Test **nouveau** `NotificationRedirectEscapingTest` (SC-NOTIF-001) : verrouille le corps du 301 (échappement `& < > " '`, octets écrits littéralement), `Location` brute, `Content-Type` `text/html; charset=utf-8`, `Content-Length`, HEAD sans corps. | (1) Quantificateurs possessifs : la classe `[ \t]` ne contient pas `;`, donc aucun retour arrière n'est jamais utile ; mêmes correspondances (tabulations, espaces, plusieurs `;`), sémantique inchangée. (2) Non-régression avant remplacement de la méthode maison `escape()` par un assainisseur reconnu (alerte « Reflected XSS »). Le chemin ne porte que des barres finales : les caractères sensibles passent par la requête et l'en-tête `Host`. |

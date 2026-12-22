@@ -53,6 +53,11 @@
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-mysql</artifactId>
     </dependency>
+    <!-- T1 (N-ADR-11 point 1) : Nimbus JOSE pour NimbusTokenVerifier, comme board et attachment -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-oauth2-jose</artifactId>
+    </dependency>
     <!-- Seule sortie réseau (N-ADR-3) : version gérée par le BOM de Spring Boot -->
     <dependency>
       <groupId>org.apache.httpcomponents.client5</groupId>
