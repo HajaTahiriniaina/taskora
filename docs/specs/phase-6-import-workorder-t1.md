@@ -259,3 +259,9 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 | **Q-T1-4** | SC-IMPORT-005 : « Élodie Durand » n'est pas rapprochée de « elodie durand », car PHP translittère « É » en « 'E » | Garder la parité en T1 et corriger l'exemple du scénario ; améliorer le rapprochement après le retrait de Symfony |
 | **Q-T1-5** | SC-IMPORT-002 annonce `nextCardNumber` = 249 ; depuis E14 c'est 250 | Corriger la spécification, pas le code |
 | **Q-T1-6** | Accord sur les 6 modifications de tests du §6 | **Oui** : listes exactes allongées, aucune assertion retirée |
+
+## Décisions de Paul (22/12/2026, par délégation)
+- **Q-T1-1** : la surcouche de sortie Internet est livrée en T1. Son activation en production reste soumise à l'accord de l'utilisateur, avec la bascule.
+- **Q-T1-2, Q-T1-3, Q-T1-5 = oui** (`nextCardNumber` = 250 dans SC-IMPORT-002).
+- **Q-T1-4** : parité PHP conservée ; l'exemple de SC-IMPORT-005 est à corriger.
+- **Q-T1-6 = oui** : modifications de tests du §6, en commit séparé, sans retrait d'assertion d'exigence.
