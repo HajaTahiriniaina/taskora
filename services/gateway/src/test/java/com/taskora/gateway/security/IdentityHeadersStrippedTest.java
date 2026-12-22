@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -53,13 +54,23 @@ class IdentityHeadersStrippedTest {
         .toList();
   }
 
-  static Stream<String[]> casings() {
+  static Stream<Arguments> casings() {
     return Stream.of(
-        new String[] {"X-User-Id: 42", "X-Forwarded-User: admin", "X-Internal-Secret: s3cret-test"},
-        new String[] {"x-user-id: 42", "x-forwarded-user: admin", "x-internal-secret: s3cret-test"},
-        new String[] {
-          "X-USER-ID: 42", "X-FORWARDED-USER: admin", "X-INTERNAL-SECRET: s3cret-test"
-        });
+        Arguments.of(
+            (Object)
+                new String[] {
+                  "X-User-Id: 42", "X-Forwarded-User: admin", "X-Internal-Secret: s3cret-test"
+                }),
+        Arguments.of(
+            (Object)
+                new String[] {
+                  "x-user-id: 42", "x-forwarded-user: admin", "x-internal-secret: s3cret-test"
+                }),
+        Arguments.of(
+            (Object)
+                new String[] {
+                  "X-USER-ID: 42", "X-FORWARDED-USER: admin", "X-INTERNAL-SECRET: s3cret-test"
+                }));
   }
 
   @ParameterizedTest

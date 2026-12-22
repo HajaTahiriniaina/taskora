@@ -17,6 +17,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,7 @@ class LargeBodyStreamingTest {
   private static final int BLOCK = 64 * 1024;
   private static final long HEAP_BUDGET = 32L * 1024 * 1024;
   private static final long DIRECT_BUDGET = 64L * 1024 * 1024;
+  private static final long SAMPLING_PAUSE_MILLIS = 20;
 
   private static final RawUpstream UPSTREAM = new RawUpstream(LargeBodyStreamingTest::script);
   private static final GatewayFixture FIX = GatewayFixture.create(allKeysTo(UPSTREAM), "60s");
@@ -128,7 +131,7 @@ class LargeBodyStreamingTest {
     private final long directBaseline;
     private volatile long heapPeak;
     private volatile long directPeak;
-    private volatile boolean stop;
+    private final CountDownLatch stop = new CountDownLatch(1);
     private final Thread thread;
 
     MemoryWatch() {
@@ -140,11 +143,21 @@ class LargeBodyStreamingTest {
           Thread.ofPlatform()
               .daemon()
               .start(() -> {
-                while (!stop) {
+                do {
                   heapPeak = Math.max(heapPeak, liveHeap());
                   directPeak = Math.max(directPeak, direct());
-                }
+                } while (!stopRequestedWithin(SAMPLING_PAUSE_MILLIS));
               });
+    }
+
+    /** Pause entre deux mesures : des {@code System.gc()} sans répit affament la JVM. */
+    private boolean stopRequestedWithin(long millis) {
+      try {
+        return stop.await(millis, TimeUnit.MILLISECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return true;
+      }
     }
 
     private static long liveHeap() {
@@ -167,7 +180,7 @@ class LargeBodyStreamingTest {
 
     @Override
     public void close() {
-      stop = true;
+      stop.countDown();
       try {
         thread.join();
       } catch (InterruptedException e) {
@@ -185,7 +198,8 @@ class LargeBodyStreamingTest {
     RawHttp.Response response;
     long heapGrowth;
     long directGrowth;
-    try (MemoryWatch watch = new MemoryWatch();
+    MemoryWatch watch = new MemoryWatch();
+    try (watch;
         Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(120_000);
       OutputStream out = socket.getOutputStream();
@@ -204,10 +218,9 @@ class LargeBodyStreamingTest {
       }
       out.flush();
       response = RawHttp.read(socket.getInputStream(), "POST");
-      watch.close();
-      heapGrowth = watch.heapGrowth();
-      directGrowth = watch.directGrowth();
     }
+    heapGrowth = watch.heapGrowth();
+    directGrowth = watch.directGrowth();
 
     assertThat(response.status()).isEqualTo(201);
     assertThat(response.bodyText())
@@ -231,7 +244,8 @@ class LargeBodyStreamingTest {
     long heapGrowth;
     long directGrowth;
     String contentLength;
-    try (MemoryWatch watch = new MemoryWatch();
+    MemoryWatch watch = new MemoryWatch();
+    try (watch;
         Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(120_000);
       socket
@@ -255,10 +269,9 @@ class LargeBodyStreamingTest {
         sha.update(buf, 0, n);
         received += n;
       }
-      watch.close();
-      heapGrowth = watch.heapGrowth();
-      directGrowth = watch.directGrowth();
     }
+    heapGrowth = watch.heapGrowth();
+    directGrowth = watch.directGrowth();
 
     assertThat(received).isEqualTo(SIZE);
     assertThat(HexFormat.of().formatHex(sha.digest())).isEqualTo(expected);

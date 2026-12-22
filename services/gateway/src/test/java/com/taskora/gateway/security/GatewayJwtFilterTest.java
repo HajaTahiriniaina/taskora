@@ -147,7 +147,9 @@ class GatewayJwtFilterTest {
   @Test
   @DisplayName("SC-GW-003 — un jeton valable est relayé à l'amont (avec son en-tête Authorization)")
   void validTokenReachesTheUpstream() {
-    String token = FIX.tokens.valid(U);
+    // Utilisateur propre à ce test : Jetty (WireMock) met les en-têtes en cache par connexion sans
+    // tenir compte de la casse, et rendrait le « bearer » d'un autre test portant le même jeton.
+    String token = FIX.tokens.valid("louise@exemple.fr");
 
     RawHttp.Response r = RawHttp.send(port, "GET", "/api/boards", "Authorization: Bearer " + token);
 
