@@ -2,11 +2,13 @@ package com.taskora.notification.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.taskora.notification.application.port.in.AdministerPushQueueUseCase;
 import com.taskora.notification.application.port.in.DeliverPendingPushUseCase;
 import com.taskora.notification.application.port.in.PurgePushDeliveriesUseCase;
 import com.taskora.notification.support.NotifData;
 import com.taskora.notification.support.NotificationDatabase;
 import com.taskora.notification.support.PushServiceSimulator;
+import com.taskora.notification.support.PushT2TestConfig;
 import com.taskora.notification.support.T3Probe;
 import com.taskora.notification.support.T3TestBase;
 import io.restassured.response.Response;
@@ -69,6 +71,82 @@ class PushPurgeIT extends T3TestBase {
                 "SELECT COUNT(*) FROM notification.scheduler_lock WHERE name = ?",
                 "push-delivery-purge"))
         .isEqualTo(1);
+  }
+
+  /** Ligne terminée : créée à {@code createdAgo}, passée à l'état final à {@code finalAgo}. */
+  private static long finished(String status, Duration createdAgo, Duration finalAgo) {
+    Instant now = Instant.now();
+    Instant created = now.minus(createdAgo);
+    return delivery(
+        BOB, null, "{}", status, 0, now.minus(finalAgo), created, created.plusSeconds(86_400));
+  }
+
+  @Test
+  @DisplayName(
+      "SC-NOTIF-040 les 7 jours partent de l'état final (available_at), pas de la création")
+  void retentionStartsAtFinalState() {
+    Duration tenDays = Duration.ofDays(10);
+    Duration oneHour = Duration.ofHours(1);
+    long failedLately = finished("FAILED", tenDays, oneHour);
+    long doneLately = finished("DONE", tenDays, oneHour);
+    finished("FAILED", Duration.ofDays(20), Duration.ofDays(8));
+    finished("DONE", Duration.ofDays(20), Duration.ofDays(8));
+
+    assertThat(purge().purge()).isEqualTo(2);
+    assertThat(ids()).containsExactly(failedLately, doneLately);
+  }
+
+  /** Ligne PENDING créée dix jours avant {@link #NOW}, due depuis une heure. */
+  private static long pendingSinceTenDays(Instant expiresAt) {
+    return delivery(
+        BOB,
+        null,
+        "{}",
+        "PENDING",
+        0,
+        NOW.minus(Duration.ofHours(1)),
+        NOW.minus(Duration.ofDays(10)),
+        expiresAt);
+  }
+
+  private static void assertFinalAtNow(long id, String status) {
+    assertThat(row(id).get("status")).isEqualTo(status);
+    assertThat(utc(row(id).get("available_at"))).as("date de l'état final").isEqualTo(NOW);
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-040 passage à DONE : available_at prend la date de l'état final")
+  void doneIsDated() {
+    PushT2TestConfig.freezeAt(NOW);
+    device(9801, BOB, fcm("date-done"));
+    stub(201);
+    long id = pendingSinceTenDays(NOW.plusSeconds(3_600));
+
+    context.getBean(DeliverPendingPushUseCase.class).deliverDue();
+
+    assertFinalAtNow(id, "DONE");
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-040 passage à FAILED : available_at prend la date de l'état final")
+  void failedIsDated() {
+    PushT2TestConfig.freezeAt(NOW);
+    long id = pendingSinceTenDays(NOW.minusSeconds(1));
+
+    context.getBean(DeliverPendingPushUseCase.class).deliverDue();
+
+    assertFinalAtNow(id, "FAILED");
+  }
+
+  @Test
+  @DisplayName("SC-NOTIF-040 abandon des PENDING : available_at prend la date de l'état final")
+  void abandonedIsDated() {
+    PushT2TestConfig.freezeAt(NOW);
+    long id = pendingSinceTenDays(NOW.plusSeconds(3_600));
+
+    assertThat(context.getBean(AdministerPushQueueUseCase.class).abandonPending()).isEqualTo(1);
+
+    assertFinalAtNow(id, "FAILED");
   }
 
   @Test
