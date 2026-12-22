@@ -123,9 +123,9 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: false, required: [boardId, cardLinks], properties: { boardId: { type: integer, minimum: 1 }, cardLinks: { type: integer, minimum: 0 } } }
-        '400': { description: Commande invalide (`Le champ "<chemin>" est invalide.`), rien d'écrit, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: "Commande invalide (`Le champ \"<chemin>\" est invalide.`), rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: "`Accès interne refusé.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '500': { description: Erreur interne, rien d'écrit (SC-IMPORT-020), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "Erreur interne, rien d'écrit (SC-IMPORT-020)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /internal/imports/trello/{boardId}/abandon:
     post:
       operationId: abandonTrelloFiles
@@ -183,7 +183,7 @@ components:
             title: { type: string, minLength: 1, maxLength: 160 }
             description: { type: [string, 'null'] }
             background: { type: string, enum: [ocean, sunset, forest, berry, aurora, peach, lagoon, graphite, midnight] }
-        memberIds: { type: array, uniqueItems: true, items: { type: integer, minimum: 1 }, description: membres rapprochés hors propriétaire, ordre de première rencontre }
+        memberIds: { type: array, uniqueItems: true, items: { type: integer, minimum: 1 }, description: "membres rapprochés hors propriétaire, ordre de première rencontre" }
         labels:
           type: array
           items: { type: object, additionalProperties: false, required: [name, color], properties: { name: { type: string, maxLength: 60 }, color: { type: string, pattern: '^#[0-9a-f]{6}$' } } }
@@ -216,11 +216,11 @@ components:
           items: { type: object, additionalProperties: false, required: [card, authorId, externalAuthor, content, createdAt], properties: { card: { type: integer, minimum: 0 }, authorId: { type: integer, minimum: 1 }, externalAuthor: { type: [string, 'null'] }, content: { type: string }, createdAt: { $ref: '#/components/schemas/WallTime' } } }
         activities:
           type: array
-          items: { type: object, additionalProperties: false, required: [card, userId, type, data, createdAt, externalActor], properties: { card: { type: integer, minimum: 0 }, userId: { type: [integer, 'null'] }, type: { type: string, enum: [created, moved, completed, reopened, due_set, due_removed, renamed, description, member_added, member_removed, attachment, label_added, label_removed, checklist_done, checklist_undone] }, data: { type: object, description: charge de `historyEntries`, encodée par board-service comme ActivityLogger }, createdAt: { $ref: '#/components/schemas/WallTime' }, externalActor: { type: [string, 'null'] } } }
+          items: { type: object, additionalProperties: false, required: [card, userId, type, data, createdAt, externalActor], properties: { card: { type: integer, minimum: 0 }, userId: { type: [integer, 'null'] }, type: { type: string, enum: [created, moved, completed, reopened, due_set, due_removed, renamed, description, member_added, member_removed, attachment, label_added, label_removed, checklist_done, checklist_undone] }, data: { type: object, description: "charge de `historyEntries`, encodée par board-service comme ActivityLogger" }, createdAt: { $ref: '#/components/schemas/WallTime' }, externalActor: { type: [string, 'null'] } } }
         files:
           type: array
           items: { type: object, additionalProperties: false, required: [card, trelloId, url, name, bytes, date, uploaderId, cover], properties: { card: { type: integer, minimum: 0 }, trelloId: { type: string, maxLength: 24 }, url: { type: string, maxLength: 1000 }, name: { type: string, maxLength: 255 }, bytes: { type: integer }, date: { $ref: '#/components/schemas/WallTime' }, uploaderId: { type: [integer, 'null'] }, cover: { type: boolean } } }
-        cardSeq: { type: integer, minimum: 0, description: plus grand numéro attribué (E14, EI3) }
+        cardSeq: { type: integer, minimum: 0, description: "plus grand numéro attribué (E14, EI3)" }
     Error:
       type: object
       additionalProperties: false

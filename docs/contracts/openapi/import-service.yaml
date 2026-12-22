@@ -17,16 +17,16 @@ security:
   - bearerAuth: []
 x-route-count: 6
 x-tranches:
-  T0: { status: socle, aucune route servie, routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
+  T0: { status: "socle, aucune route servie", routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
   T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello] }
   T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles] }
 x-divergences:
   EI1: { statut: décidée (D-IMP-6), objet: deux transfer simultanés copient le même fichier, valeur: prise atomique import.file_claim }
   EI2: { statut: décidée (D-IMP-6), objet: type JSON inattendu ou date illisible → 500, valeur: "400 `Ce fichier n'est pas un export JSON de tableau Trello.`" }
-  EI3: { statut: décidée (D-IMP-6), objet: idShort en double → 500, valeur: numéro libre suivant, cardSeq suit }
+  EI3: { statut: décidée (D-IMP-6), objet: idShort en double → 500, valeur: "numéro libre suivant, cardSeq suit" }
   EI4: { statut: décidée (D-IMP-6), objet: message brut d'exception stocké, valeur: "`Copie impossible (stockage)`" }
   EI5: { statut: décidée (D-IMP-6), objet: flux sans Content-Length non borné, valeur: "coupure à 100 Mio + 1, `Plus de 100 Mo`" }
-  EI6: { statut: décidée (D-IMP-6), objet: passe jusqu'à ~160 s, valeur: passe ≤ 45 s, fichier en cours laissé pending }
+  EI6: { statut: décidée (D-IMP-6), objet: passe jusqu'à ~160 s, valeur: "passe ≤ 45 s, fichier en cours laissé pending" }
   EI7: { statut: décidée (D-IMP-6), objet: check en panne réseau → 500, valeur: "502 `Trello ne répond pas correctement. Réessayez plus tard.`" }
   ID1: { statut: décidée (I-ADR-7), objet: ordre des utilisateurs connus non spécifié, valeur: u.id croissant }
   ID2: { statut: décidée (I-ADR-7), objet: redirection HTTPS hors liste blanche suivie par Guzzle, valeur: refus sans connexion }

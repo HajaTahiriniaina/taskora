@@ -13,8 +13,8 @@ public record TrelloCredentials(String key, String token) {
   private static final String MALFORMED =
       "Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.";
   // « \n? » : le « $ » de PCRE accepte un saut de ligne final (parité PHP).
-  private static final Pattern KEY = Pattern.compile("[a-f0-9]{32}\n?");
-  private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9]{32,256}\n?");
+  private static final Pattern KEY_PATTERN = Pattern.compile("[a-f0-9]{32}\n?");
+  private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9]{32,256}\n?");
 
   /**
    * {@code TrelloFileTransfer::assertCredentials}.
@@ -24,7 +24,7 @@ public record TrelloCredentials(String key, String token) {
    * @throws com.taskora.imports.domain.model.ImportValidationException mal formé
    */
   public static void assertCredentials(String key, String token) {
-    if (!KEY.matcher(key).matches() || !TOKEN.matcher(token).matches()) {
+    if (!KEY_PATTERN.matcher(key).matches() || !TOKEN_PATTERN.matcher(token).matches()) {
       throw new ImportValidationException(MALFORMED);
     }
   }
