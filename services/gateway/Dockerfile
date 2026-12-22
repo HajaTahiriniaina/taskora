@@ -24,8 +24,10 @@ RUN --mount=type=cache,target=/root/.m2 sh config/maven/mvnw-retry.sh -B -ntp -q
 # ---------------------------------------------------------------- exécution
 FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d6318a02a4f893931658
 # CVE-2026-136270 (glibc) : mise à niveau ciblée, comme identity-service (retirer avec l'image de base corrigée).
+# CVE-2026-150246 (shadow-utils, HIGH, corrigé en 1:4.17.4-2ubuntu3.2) : même traitement pour passwd et
+# login.defs.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales \
+ && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales passwd login.defs \
  && rm -rf /var/lib/apt/lists/*
 # pebble (binaire Go de l'image de base, inutilisé) : CVE HIGH de la stdlib Go.
 RUN rm -f /usr/bin/pebble
