@@ -78,7 +78,7 @@ class RawBytesTargetTest {
         "/api/boards?q=€&r=😀",
         "/api/boards?q=é%C3%A9%zz",
         "/api/boards/é",
-        "/api/boards/été/€?x=1",
+        "/api/boards/été€/cards?x=1",
         "/api/boards/{é}|"
       })
   @DisplayName("SC-GW-002 — octets UTF-8 bruts de la requête et du chemin relayés à l'identique")
