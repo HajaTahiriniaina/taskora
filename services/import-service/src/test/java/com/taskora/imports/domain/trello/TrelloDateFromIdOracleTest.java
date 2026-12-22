@@ -33,12 +33,11 @@ class TrelloDateFromIdOracleTest {
 
   static Stream<Arguments> dateFromId() {
     return PhpOracle.results("t0-date-from-id.json").stream()
-        .map(
-            r -> {
-              JsonNode result = r.get("result");
-              String wall = result.get("wall").asString();
-              return Arguments.of(r.get("input").asString(), "<now>".equals(wall) ? nowWall() : wall);
-            });
+        .map(r -> {
+          JsonNode result = r.get("result");
+          String wall = result.get("wall").asString();
+          return Arguments.of(r.get("input").asString(), "<now>".equals(wall) ? nowWall() : wall);
+        });
   }
 
   @ParameterizedTest(name = "« {0} »")
@@ -65,7 +64,7 @@ class TrelloDateFromIdOracleTest {
   void wallTimeSameAsPhp(String text, int cardNumber) {
     JsonNode edge =
         PhpOracle.results("t0-import.json").stream()
-            .filter(r -> r.get("name").asString().equals("edge"))
+            .filter(r -> "edge".equals(r.get("name").asString()))
             .findFirst()
             .orElseThrow()
             .get("result");
@@ -95,7 +94,8 @@ class TrelloDateFromIdOracleTest {
     "2026-03-29T03:30:00, 2026-03-29 03:30:00",
     "2026-10-25T02:30:00, 2026-10-25 02:30:00"
   })
-  @DisplayName("SC-IMPORT-018 heure inexistante de mars décalée vers l'avant, ambiguë d'octobre inchangée")
+  @DisplayName(
+      "SC-IMPORT-018 heure inexistante de mars décalée vers l'avant, ambiguë d'octobre inchangée")
   void daylightSavingEdges(String text, String expected) {
     assertThat(TrelloDates.wallTime(text, PARIS)).isEqualTo(expected);
   }

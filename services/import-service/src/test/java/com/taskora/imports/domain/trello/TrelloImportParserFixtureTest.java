@@ -30,8 +30,16 @@ import tools.jackson.databind.JsonNode;
 class TrelloImportParserFixtureTest {
   private static final List<String> SECTIONS =
       List.of(
-          "board", "members", "labels", "lists", "cards", "checklist", "comments", "activities",
-          "files", "report");
+          "board",
+          "members",
+          "labels",
+          "lists",
+          "cards",
+          "checklist",
+          "comments",
+          "activities",
+          "files",
+          "report");
 
   private static JsonNode oracle(String name) {
     return PhpOracle.results("t0-import.json").stream()
@@ -55,11 +63,11 @@ class TrelloImportParserFixtureTest {
             .parse(PhpOracle.export(export), OWNER, Fixtures.knownUsers(), NOW);
     Map<String, Object> projection = CommandProjection.project(parsed);
     JsonNode expected = oracle(export);
-    if (section.equals("members")) {
+    if ("members".equals(section)) {
       List<Object> ids = new java.util.ArrayList<>();
       expected.get("members").forEach(m -> ids.add(m.get("user_id").asLong()));
       assertThat(projection.get("members")).as(export + " members").isEqualTo(ids);
-    } else if (section.equals("board")) {
+    } else if ("board".equals(section)) {
       Map<String, Object> board = new java.util.LinkedHashMap<>();
       for (String k : List.of("title", "description", "background", "card_seq", "owner_id")) {
         board.put(k, PhpOracle.java(expected.get("board").get(k)));
@@ -74,7 +82,7 @@ class TrelloImportParserFixtureTest {
 
   /** Colonnes de la projection de l'oracle que la commande détermine. */
   private static Object subset(String section, JsonNode rows) {
-    if (section.equals("report")) {
+    if ("report".equals(section)) {
       return PhpOracle.java(rows);
     }
     Map<String, List<String>> keys =
@@ -83,15 +91,32 @@ class TrelloImportParserFixtureTest {
             "lists", List.of("title", "position", "archived_at"),
             "cards",
                 List.of(
-                    "number", "title", "description", "position", "due_date", "completed",
-                    "archived_at", "cover", "created_at", "list", "labels", "assignees"),
+                    "number",
+                    "title",
+                    "description",
+                    "position",
+                    "due_date",
+                    "completed",
+                    "archived_at",
+                    "cover",
+                    "created_at",
+                    "list",
+                    "labels",
+                    "assignees"),
             "checklist", List.of("card", "content", "done", "position"),
             "comments", List.of("card", "author_id", "external_author", "content", "created_at"),
             "activities",
                 List.of("card", "actor_id", "external_actor", "type", "data", "created_at"),
             "files",
                 List.of(
-                    "card", "trello_id", "url", "name", "bytes", "date", "uploader_id", "cover",
+                    "card",
+                    "trello_id",
+                    "url",
+                    "name",
+                    "bytes",
+                    "date",
+                    "uploader_id",
+                    "cover",
                     "status"));
     java.util.ArrayList<Object> out = new java.util.ArrayList<>();
     for (JsonNode row : rows) {
@@ -99,7 +124,7 @@ class TrelloImportParserFixtureTest {
       for (String k : keys.get(section)) {
         m.put(
             k,
-            k.equals("data") ? PhpOracle.javaEmptyAsMap(row.get(k)) : PhpOracle.java(row.get(k)));
+            "data".equals(k) ? PhpOracle.javaEmptyAsMap(row.get(k)) : PhpOracle.java(row.get(k)));
       }
       out.add(m);
     }
@@ -107,7 +132,8 @@ class TrelloImportParserFixtureTest {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-001 la fixture de référence : 5 listes, 39 cartes importées, 5 fichiers en attente")
+  @DisplayName(
+      "SC-IMPORT-001 la fixture de référence : 5 listes, 39 cartes importées, 5 fichiers en attente")
   void referenceShape() {
     TrelloExportParser.Parsed parsed =
         new TrelloExportParser(PARIS)

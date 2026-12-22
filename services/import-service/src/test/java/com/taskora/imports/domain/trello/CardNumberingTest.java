@@ -33,11 +33,12 @@ class CardNumberingTest {
     List<Integer> numbers =
         parsed.command().cards().stream().map(TrelloImportCommand.Card::number).sorted().toList();
     assertThat(numbers).hasSize(249);
-    assertThat(numbers.subList(0, 248)).containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 248).boxed().toList());
+    assertThat(numbers.subList(0, 248))
+        .containsExactlyElementsOf(java.util.stream.IntStream.rangeClosed(1, 248).boxed().toList());
     assertThat(numbers.get(248)).isEqualTo(249);
     TrelloImportCommand.Card withoutIdShort =
         parsed.command().cards().stream()
-            .filter(c -> c.title().equals("sans idShort"))
+            .filter(c -> "sans idShort".equals(c.title()))
             .findFirst()
             .orElseThrow();
     assertThat(withoutIdShort.number()).isEqualTo(249);
@@ -50,14 +51,17 @@ class CardNumberingTest {
   void sameAsPhpWithoutDuplicate() {
     JsonNode oracle =
         PhpOracle.results("t0-import.json").stream()
-            .filter(r -> r.get("name").asString().equals("numbering-248"))
+            .filter(r -> "numbering-248".equals(r.get("name").asString()))
             .findFirst()
             .orElseThrow()
             .get("result");
     TrelloExportParser.Parsed parsed = parse("numbering-248");
     List<Integer> phpNumbers = new java.util.ArrayList<>();
     oracle.get("cards").forEach(c -> phpNumbers.add(c.get("number").asInt()));
-    assertThat(parsed.command().cards().stream().map(TrelloImportCommand.Card::number).collect(Collectors.toList()))
+    assertThat(
+            parsed.command().cards().stream()
+                .map(TrelloImportCommand.Card::number)
+                .collect(Collectors.toList()))
         .containsExactlyElementsOf(phpNumbers);
     assertThat(parsed.command().cardSeq()).isEqualTo(oracle.get("board").get("card_seq").asInt());
     assertThat(parsed.report().nextCardNumber())
@@ -71,7 +75,7 @@ class CardNumberingTest {
   void duplicateIdShortGetsNextFreeNumber() {
     JsonNode phpResult =
         PhpOracle.results("t0-import.json").stream()
-            .filter(r -> r.get("name").asString().equals("ei3-duplicate-idshort"))
+            .filter(r -> "ei3-duplicate-idshort".equals(r.get("name").asString()))
             .findFirst()
             .orElseThrow();
     assertThat(PhpOracle.threw(phpResult)).as("PHP : violation d'unicité, 500").isTrue();

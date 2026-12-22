@@ -45,10 +45,10 @@ class TrelloNameNormalizerOracleTest {
     String accented = null;
     String plain = null;
     for (JsonNode r : results) {
-      if (r.get("input").asString().equals("Élodie Durand")) {
+      if ("Élodie Durand".equals(r.get("input").asString())) {
         accented = r.get("result").asString();
       }
-      if (r.get("input").asString().equals("elodie durand")) {
+      if ("elodie durand".equals(r.get("input").asString())) {
         plain = r.get("result").asString();
       }
     }
