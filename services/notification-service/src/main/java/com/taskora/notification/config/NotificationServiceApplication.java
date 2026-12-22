@@ -1,7 +1,10 @@
 package com.taskora.notification.config;
 
+import com.taskora.notification.adapter.in.cli.PushDrainCommandRunner;
 import com.taskora.notification.adapter.in.cli.VapidFingerprintCommandRunner;
 import com.taskora.notification.adapter.in.cli.VerifyCommandRunner;
+import com.taskora.notification.application.port.in.AdministerPushQueueUseCase;
+import com.taskora.notification.application.port.in.DeliverPendingPushUseCase;
 import com.taskora.notification.application.port.in.VerifyNotificationInvariantsUseCase;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.boot.SpringApplication;
@@ -26,7 +29,9 @@ import org.springframework.context.annotation.FilterType;
       @ComponentScan.Filter(
           type = FilterType.CUSTOM,
           classes = AutoConfigurationExcludeFilter.class),
-      @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = VerifyContext.class)
+      @ComponentScan.Filter(
+          type = FilterType.ASSIGNABLE_TYPE,
+          classes = {VerifyContext.class, PushDrainContext.class})
     })
 public class NotificationServiceApplication {
 
@@ -41,6 +46,9 @@ public class NotificationServiceApplication {
     }
     if (VerifyCommandRunner.requested(args)) {
       System.exit(verify(args));
+    }
+    if (PushDrainCommandRunner.requested(args)) {
+      System.exit(drain(args));
     }
     try {
       SpringApplication.run(NotificationServiceApplication.class, args);
@@ -90,17 +98,7 @@ public class NotificationServiceApplication {
       IO.println("notification.verify : mode ou fichier d'état invalide");
       return 1;
     }
-    try (ConfigurableApplicationContext context =
-        new SpringApplicationBuilder(VerifyContext.class)
-            .web(WebApplicationType.NONE)
-            .logStartupInfo(false)
-            // Ces journaux peuvent porter l'adresse JDBC : la sortie de la commande n'en a aucune.
-            .properties(
-                "logging.level.org.flywaydb=OFF",
-                "logging.level.com.zaxxer.hikari=OFF",
-                "logging.level.org.mariadb=OFF",
-                "logging.level.org.springframework=OFF")
-            .run(args)) {
+    try (ConfigurableApplicationContext context = commandContext(VerifyContext.class, args)) {
       context.getBean("schemaValidation", Runnable.class).run();
       return new VerifyCommandRunner(
               context.getBean(VerifyNotificationInvariantsUseCase.class), System.out)
@@ -110,5 +108,44 @@ public class NotificationServiceApplication {
       IO.println("notification.verify : erreur technique (" + e.getClass().getSimpleName() + ")");
       return 1;
     }
+  }
+
+  /**
+   * Vidage ou abandon de la file push ({@code --notification.push-drain}) dans un contexte minimal,
+   * sans serveur web ni relais (N-ADR-13 points 8 et 9).
+   *
+   * @param args arguments
+   * @return code de sortie (0, 1 ou 2)
+   */
+  static int drain(String... args) {
+    PushDrainCommandRunner.Request request = PushDrainCommandRunner.parse(args);
+    if (request == null) {
+      IO.println("notification.push-drain : mode ou attente invalide");
+      return 1;
+    }
+    try (ConfigurableApplicationContext context = commandContext(PushDrainContext.class, args)) {
+      return new PushDrainCommandRunner(
+              context.getBean(DeliverPendingPushUseCase.class),
+              context.getBean(AdministerPushQueueUseCase.class),
+              System.out)
+          .run(request);
+    } catch (RuntimeException e) {
+      IO.println(
+          "notification.push-drain : erreur technique (" + e.getClass().getSimpleName() + ")");
+      return 1;
+    }
+  }
+
+  private static ConfigurableApplicationContext commandContext(Class<?> source, String... args) {
+    return new SpringApplicationBuilder(source)
+        .web(WebApplicationType.NONE)
+        .logStartupInfo(false)
+        // Ces journaux peuvent porter l'adresse JDBC : la sortie de la commande n'en a aucune.
+        .properties(
+            "logging.level.org.flywaydb=OFF",
+            "logging.level.com.zaxxer.hikari=OFF",
+            "logging.level.org.mariadb=OFF",
+            "logging.level.org.springframework=OFF")
+        .run(args);
   }
 }
