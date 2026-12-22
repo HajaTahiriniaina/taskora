@@ -176,7 +176,7 @@ Les tests miroir et les tests d'oracle portent une constante par famille (`INTEN
 | EN7 | abonnement concurrent → 500 | `UPDATE` par empreinte, sinon `INSERT`, 1062 → `UPDATE` (N-ADR-2, sans `ON DUPLICATE KEY UPDATE`, §3) : 201 pour tous, une ligne, même id | D-NOTIF-7 = a | T2 |
 | EN8 | journal avec l'URL complète de l'endpoint | code HTTP, hôte, id de l'abonnement | R-N9 | T0 (adaptateur) |
 | U13 | corps JSON tableau accepté comme objet vide | 400 `JSON invalide.` | D-NOTIF-7 = a | T1, T2 |
-| EN9 (proposé) | `eventId` suivi de `\n` → 500 | 400 `Le champ "eventId" est invalide.` | famille EN6, **à confirmer par Paul** | T0 (règles), T3 |
+| EN9 | `eventId` suivi de `\n` → 500 | 400 `Le champ "eventId" est invalide.` | famille EN6, retenu par Paul ([validation de T0](../reviews/2026-12-14-notification-t0-validation-paul.md)) | T0 (règles), T3 |
 | EN10 (proposé) | un abonnement corrompu interrompt tout le lot d'envoi | chaque abonnement est envoyé indépendamment ; l'abonnement invalide est journalisé (id seul) | robustesse, sans effet visible ; **à confirmer par Paul** | T0 (adaptateur), T3 |
 | EN11 (proposé) | rapport non rattaché quand l'URI normalisée diffère (C-NF22 d) | rapport rattaché par l'id de l'abonnement | idem | T0 (adaptateur), T2 |
 | N-DV-1 | port `:0` ou vide, informations d'utilisateur vides, `"0"` ou avec mot de passe acceptés | toute autorité contenant `@` ou un port explicite est refusée | anti-SSRF, plus strict ; aucun navigateur ne produit ces formes | T0 |
@@ -185,7 +185,7 @@ Les tests miroir et les tests d'oracle portent une constante par famille (`INTEN
 | N-DV-4 | clés VAPID en base64 standard (`+/=`) acceptées ; paire non contrôlée ; préfixe `0x04` non contrôlé | refus de démarrer (SC-NOTIF-016) ; la clé produite par `app:push:keys` (base64url sans remplissage) est acceptée telle quelle | N-ADR-7 ; la clé exposée reste la chaîne configurée | T0 |
 | N-DV-5 | `VAPID_SUBJECT` non contrôlé | `mailto:` ou `https://` en ASCII imprimable, sinon refus de démarrer ; vide → `mailto:admin@example.com` | SC-NOTIF-016 | T0 |
 | N-DV-6 | `device` non chaîne stocké (`Array`, `1`, nombre en texte) | `null` | famille EN5, sans nouveau message ; **à confirmer par Paul** | T2 |
-| N-DV-7 | envoi sans nouvel essai, file en mémoire | file `notification.push_delivery`, nouveaux essais (N-ADR-6) | D-NOTIF-5 = a | T3 |
+| N-DV-7 | envoi sans nouvel essai, file en mémoire | file `notification.push_delivery`, nouveaux essais (N-ADR-6, N-ADR-13) ; un nouvel essai n'est envoyé que si l'abonnement appartient toujours au destinataire | D-NOTIF-5 = a | T3 |
 | N-DV-8 | ordre `created_at DESC` seul (notifications, appareils) | `created_at DESC, id DESC` | R-N8 | T1, T2 |
 | N-DV-9 (proposé) | `POST /api/push/test` sans VAPID configuré : `new WebPush` lève hors du `try` → 500 (C-NF19) | aucun appel, 400 `Le service de notification du navigateur a refusé le message.` | **à confirmer par Paul** | T2 |
 | N-DV-10 (proposé) | chemin inconnu sous `/api/notifications` ou `/api/push` → 404 `No route found for "<méthode> <URL absolue>"` ; id hors entier → 404 `The value for the "id" route parameter is invalid.` | 404 avec le message de l'opération : `Ressource introuvable.`, ou `Appareil introuvable.` pour `/api/push/devices/{id}` | famille E12, **à confirmer par Paul** | T1, T2 |
