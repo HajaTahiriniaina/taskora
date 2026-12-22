@@ -2,8 +2,9 @@
 # phase 5 T0 §5) :
 #   notification-compose-check  SC-NOTIF-019 sur « docker compose config », sans construction ;
 #   notification-compat         pile compose jetable : migration du fichier d'amonts de nginx, SC-NOTIF-008
-#                               (aucune route basculée en T0), garde de dérive de l'oracle PHP, fuite des
-#                               journaux.
+#                               (aucune route basculée en T0), passes de T1 (docs/ci/requests/notification-t1.md
+#                               NT1-T1 : A tout sur Symfony, B T1 basculée, C retour), garde de dérive de l'oracle
+#                               PHP, fuite des journaux.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet, comme attachment-compat (écart accepté, AT3 point 6). Aucun appel à un service push
 # réel : clés VAPID vides (Web Push non configuré), réseau push_egress jamais attaché.
@@ -49,7 +50,7 @@ jobs:
 
   notification-compat:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     permissions:
       contents: read
     env:
@@ -199,6 +200,50 @@ jobs:
           grep -q ' skipped="0"' <<<"$head" || { echo "::error::NotificationRoutingCompatTest : tests ignorés"; exit 1; }
           echo "NotificationRoutingCompatTest : exécuté, aucun test ignoré."
 
+      # NT1-T1. api et web s'ajoutent aux services qui ne doivent être ni recréés ni redémarrés entre les
+      # passes A et C (la commutation est un rechargement de nginx).
+      - name: Relever l'état d'api et de web
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          for svc in api web; do
+            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")" > "$RUNNER_TEMP/$svc-state.ref"
+          done
+      - name: "T1 passe A : tout sur Symfony, miroir et écrivains croisés (SC-NOTIF-021, 029)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/notification-run.sh t1-a T1MirrorCompatibilityTest,MirrorScopeTest,CrossWritersCompatTest
+      # Retour à api:80 dans le « trap » : fait même si la passe échoue.
+      - name: "T1 passe B : T1 sur notification-service, puis retour (SC-NOTIF-020)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          show() { $COMPOSE exec -T web taskora-upstream show; }
+          before="$(show)"
+          back() { $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80 > /dev/null; }
+          trap back EXIT
+          $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=notification:8080 > /dev/null
+          expected="$(sed 's/^NOTIFICATION_T1_UPSTREAM=.*/NOTIFICATION_T1_UPSTREAM=notification:8080/' <<< "$before")"
+          got="$(show)"
+          [ "$got" = "$expected" ] || { echo "::error::amonts inattendus en passe B : $(tr '\n' ' ' <<< "$got")"; exit 1; }
+          docker/compat-runner/notification-run.sh t1-b 'NotificationRoutingT1CompatTest,NotificationRoutingCompatTest#internalNotExposed+othersUnchanged+markerActiveOnDirectPort'
+      - name: "T1 passe C : retour sur Symfony (SC-NOTIF-008 de nouveau vrai)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          shown="$($COMPOSE exec -T web taskora-upstream show | grep '^NOTIFICATION_' | tr '\n' ' ')"
+          [ "$shown" = "NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 " ] \
+            || { echo "::error::amonts notification « $shown » après le retour, attendu api:80 partout"; exit 1; }
+          docker/compat-runner/notification-run.sh t1-c NotificationRoutingCompatTest
+      - name: api et web ni recréés ni redémarrés
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          for svc in api web; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
+              || { echo "::error::$svc recréé ou redémarré pendant les passes de T1"; exit 1; }
+          done
+          echo "api et web inchangés."
+
       - name: identity, board et attachment inchangés
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
@@ -260,6 +305,10 @@ jobs:
           if grep -qiE 'https://([a-z0-9.-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|fcm\.googleapis\.com|android\.googleapis\.com|(updates\.)?push\.services\.mozilla\.com)' <<<"$notif"; then
             leak="$leak endpoint-push(notification)"
           fi
+          # NT1-T1 point 5 : aucun texte de message semé par les passes de T1.
+          for seeded in 'msg-t1-compat-' 'Ex aequo ' 'Croisée ' 'Insérée par un autre écrivain'; do
+            if grep -qF -- "$seeded" <<<"$notif"; then leak="$leak message-semé(notification)"; fi
+          done
           if [ -n "$leak" ]; then
             rm -f "$log"
             echo "clean=false" >> "$GITHUB_OUTPUT"

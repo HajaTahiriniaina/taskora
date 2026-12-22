@@ -6,6 +6,11 @@ spring:
     name: notification-service
   main:
     banner-mode: "off"
+  mvc:
+    formcontent:
+      filter:
+        # Aucune route ne lit de formulaire : le corps ne doit pas être décodé avant la sécurité.
+        enabled: false
   flyway:
     # Flyway ne gère que le schéma notification, créé par l'init SQL (aucun DDL sur taskora).
     schemas: notification
