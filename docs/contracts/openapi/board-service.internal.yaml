@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Taskora board-service — contrats internes (phase 3)
-  version: 0.1.0
+  version: 0.2.0
   summary: Consommation des invitations servie par board-service (T1) et charges de son outbox
   description: |
     **Non public.** Jamais routé par l'écoute publique de nginx (port 80 : `/internal/**` → 404). Réseau Docker interne `backend`.
@@ -102,30 +102,40 @@ paths:
   /internal/imports/trello:
     post:
       operationId: applyTrelloImport
-      x-status: publié en T0 (import-service I-ADR-3), implémenté en T1 d'import ; non servi avant
+      x-status: implémenté en T1 d'import (I-ADR-10) ; fermé (401) tant que `INTERNAL_SECRET_IMPORT_TO_BOARD` n'est pas configuré
+      x-scenarios: [SC-IMPORT-001, SC-IMPORT-002, SC-IMPORT-004, SC-IMPORT-006, SC-IMPORT-020, SC-IMPORT-040, SC-IMPORT-042, SC-IMPORT-043, SC-IMPORT-044, SC-IMPORT-045, SC-IMPORT-046, SC-IMPORT-047, SC-IMPORT-048, SC-IMPORT-049]
       summary: Appliquer en une transaction une commande d'import Trello normalisée par import-service (D-IMP-2)
       description: |
-        Appelé par import-service via l'adresse fixe `http://web:8088` (D-IMP-3, U14), secret `INTERNAL_SECRET_IMPORT_TO_BOARD`
-        (seul accepté, temps constant ; autre → 401 `Accès interne refusé.`). **Une** transaction : tableau, adhésions
-        (propriétaire + `memberIds`, sans notification ni historique, IF11), étiquettes, listes, cartes (numéros fournis ;
-        refus si un numéro dépasse `cardSeq`), `card_label`, `card_assignee`, éléments de checklist, commentaires,
-        activités, lignes `trello_import_file` (`pending`), `board.card_seq`, puis réécriture des liens internes
-        (IF14) dans descriptions et commentaires une fois les ids connus. Revérifie que chaque `memberIds` et chaque
-        `assigneeIds`/`authorId`/`userId`/`uploaderId` partage un tableau avec `ownerId` (sinon 400, rien d'écrit).
-        Aucune notification, aucun événement (IF15). Corps ≤ 64 Mio. Valeurs écrites **telles quelles** (I-ADR-3 point 2).
+        Appelé par import-service via l'adresse fixe `http://web:8088` (D-IMP-3, U14, I-ADR-12), relayée à `board:8080`.
+        Ordre : secret (401, corps non lu) ; `Idempotency-Key` (400) ; taille ≤ 64 Mio (413) ; place d'import (503) ;
+        forme et références (400) ; reçu d'idempotence (200 ou 409) ; droits (400) ; écriture (201).
+        **Une** transaction : tableau avec `card_seq` = `cardSeq`, adhésions (propriétaire `owner` et `memberIds` en
+        `member`, sans notification ni historique, IF11), étiquettes, listes, cartes (`created_by_id` nul, priorité
+        `none`), `card_label`, `card_assignee`, checklists, commentaires, activités, lignes `trello_import_file`
+        (`pending`), réécriture des liens internes (IF14).
+        Droits : `ownerId` existe ; chaque `memberIds` partage un tableau avec lui ; `assigneeIds`, `authorId`, `userId`
+        et `uploaderId` appartiennent à {`ownerId`} ∪ `memberIds`. Numéros uniques et ≤ `cardSeq` ; `trelloId` uniques.
+        Événement : un `BoardCreated` en `HELD` ; aucune notification (IF15), ni `MemberAdded` ni `CommentPosted`.
+        Valeurs écrites **telles quelles** (I-ADR-3 point 2).
       security: [ { importToBoard: [] } ]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: UUID tiré par import-service pour chaque import, réutilisé pour son seul rejeu (I-ADR-11 point 5)
+          schema: { type: string, format: uuid }
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TrelloImportCommand' } } }
       responses:
-        '201':
-          description: Tableau créé
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: false, required: [boardId, cardLinks], properties: { boardId: { type: integer, minimum: 1 }, cardLinks: { type: integer, minimum: 0 } } }
-        '400': { description: "Commande invalide (`Le champ \"<chemin>\" est invalide.`), rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '200': { description: "Rejeu : même clé, même commande ; résultat enregistré, rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/TrelloImportResult' } } } }
+        '201': { description: Tableau créé, content: { application/json: { schema: { $ref: '#/components/schemas/TrelloImportResult' } } } }
+        '400': { description: "Commande ou en-tête invalide, rien d'écrit : `JSON invalide.` ou `Le champ \"<chemin>\" est invalide.` (chemin JSON, par exemple `cards[3].number` ; jamais la valeur)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: "`Accès interne refusé.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '500': { description: "Erreur interne, rien d'écrit (SC-IMPORT-020)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: "`Clé d'idempotence déjà utilisée pour une autre commande.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '413': { description: "`Commande trop volumineuse.` (plus de 64 Mio ; nginx peut répondre 413 avant board, corps HTML)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: "`Erreur interne du serveur.`, rien d'écrit (SC-IMPORT-020)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '503': { description: "`Un autre import est en cours.` (attente de 90 s dépassée), rien d'écrit ; rejouable avec la même clé", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /internal/imports/trello/{boardId}/abandon:
     post:
       operationId: abandonTrelloFiles
@@ -165,6 +175,13 @@ components:
       type: string
       pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$'
       description: Heure murale telle que Symfony l'écrit en base (I-ADR-3 point 2), écrite sans conversion
+    TrelloImportResult:
+      type: object
+      additionalProperties: false
+      required: [boardId, cardLinks]
+      properties:
+        boardId: { type: integer, minimum: 1 }
+        cardLinks: { type: integer, minimum: 0, description: liens internes réécrits (IF14) }
     TrelloImportCommand:
       x-schema-id: taskora.import.TrelloImportCommand/v1
       title: TrelloImportCommand/v1
@@ -200,7 +217,7 @@ components:
               list: { type: integer, minimum: 0, description: index dans `lists` }
               title: { type: string, minLength: 1, maxLength: 255 }
               position: { type: integer, minimum: -1, description: -1 pour une carte archivée (IF7) }
-              number: { type: integer, minimum: 1 }
+              number: { type: integer, minimum: 1, maximum: 2147483647 }
               createdAt: { $ref: '#/components/schemas/WallTime' }
               archivedAt: { oneOf: [ { $ref: '#/components/schemas/WallTime' }, { type: 'null' } ] }
               description: { type: [string, 'null'], description: avant réécriture des liens internes (faite par board-service) }
@@ -219,7 +236,7 @@ components:
           items: { type: object, additionalProperties: false, required: [card, userId, type, data, createdAt, externalActor], properties: { card: { type: integer, minimum: 0 }, userId: { type: [integer, 'null'] }, type: { type: string, enum: [created, moved, completed, reopened, due_set, due_removed, renamed, description, member_added, member_removed, attachment, label_added, label_removed, checklist_done, checklist_undone] }, data: { type: object, description: "charge de `historyEntries`, encodée par board-service comme ActivityLogger" }, createdAt: { $ref: '#/components/schemas/WallTime' }, externalActor: { type: [string, 'null'] } } }
         files:
           type: array
-          items: { type: object, additionalProperties: false, required: [card, trelloId, url, name, bytes, date, uploaderId, cover], properties: { card: { type: integer, minimum: 0 }, trelloId: { type: string, maxLength: 24 }, url: { type: string, maxLength: 1000 }, name: { type: string, maxLength: 255 }, bytes: { type: integer }, date: { $ref: '#/components/schemas/WallTime' }, uploaderId: { type: [integer, 'null'] }, cover: { type: boolean } } }
+          items: { type: object, additionalProperties: false, required: [card, trelloId, url, name, bytes, date, uploaderId, cover], properties: { card: { type: integer, minimum: 0 }, trelloId: { type: string, minLength: 1, maxLength: 24 }, url: { type: string, maxLength: 1000 }, name: { type: string, maxLength: 255 }, bytes: { type: integer, minimum: -2147483648, maximum: 2147483647 }, date: { $ref: '#/components/schemas/WallTime' }, uploaderId: { type: [integer, 'null'] }, cover: { type: boolean } } }
         cardSeq: { type: integer, minimum: 0, description: "plus grand numéro attribué (E14, EI3)" }
     Error:
       type: object
