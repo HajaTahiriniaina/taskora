@@ -3,7 +3,7 @@ package com.taskora.notification.application.port.out;
 import java.util.Map;
 
 /**
- * Compteurs d'invariants (N-ADR-11 point 4, V-N1 à V-N5), lecture seule : nombres seulement, jamais
+ * Compteurs d'invariants (N-ADR-11 point 4, V-N1 à V-N6), lecture seule : nombres seulement, jamais
  * un message, un endpoint ni une clé.
  */
 public interface InvariantQueryPort {
