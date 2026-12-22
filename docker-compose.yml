@@ -13,6 +13,10 @@ name: taskora
 #                phase 5). JAMAIS activé par défaut ; en T0 aucune route n'y est envoyée (tous les
 #                NOTIFICATION_Tn_UPSTREAM valent api:80). Aucune sortie Internet sans la surcouche
 #                -f docker-compose.notification-egress.yml (réseau push_egress, préparée, inutilisée avant T2)
+#   import       + db-init (schéma et compte import) + jwt-public + import (import-service, phase 6).
+#                JAMAIS activé par défaut ; en T0 aucune route n'y est envoyée (IMPORT_T1_UPSTREAM et
+#                IMPORT_T2_UPSTREAM valent api:80). Aucune sortie Internet sans la surcouche
+#                -f docker-compose.import-egress.yml (réseau import-egress, préparée, inutilisée avant T2)
 #   quality    + sonarqube (http://localhost:9000, pour BackReviewer)
 # Ports de développement d'identity (8082) : -f docker-compose.identity-dev.yml
 # Port de développement de board-service (8083) : -f docker-compose.board-dev.yml
@@ -47,6 +51,8 @@ services:
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
       # Schéma et compte notification (notification-migration.md §3) ; vide = non créés.
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      # Schéma et compte import (I-ADR-2) ; vide = non créés.
+      IMPORT_DB_PASSWORD: ${IMPORT_DB_PASSWORD:-}
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - db_data:/var/lib/mysql
@@ -159,6 +165,9 @@ services:
       NOTIFICATION_T1_UPSTREAM: ${NOTIFICATION_T1_UPSTREAM:-api:80}
       NOTIFICATION_T2_UPSTREAM: ${NOTIFICATION_T2_UPSTREAM:-api:80}
       NOTIFICATION_T3_UPSTREAM: ${NOTIFICATION_T3_UPSTREAM:-api:80}
+      # Amonts des tranches d'import-service (phase 6) : api:80 ou import:8080.
+      IMPORT_T1_UPSTREAM: ${IMPORT_T1_UPSTREAM:-api:80}
+      IMPORT_T2_UPSTREAM: ${IMPORT_T2_UPSTREAM:-api:80}
       # Propriétaire de la purge planifiée (T5, D-T5-1 = b) : api, board ou none. Valeur initiale d'un
       # volume neuf seulement ; commutée avec BOARD_T5_UPSTREAM, dans la MÊME commande taskora-upstream
       # (une valeur incohérente avec BOARD_T5_UPSTREAM empêche web de démarrer).
@@ -172,12 +181,12 @@ services:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8080}:80"
     networks: [default, backend]
 
-  # ---------------------------------------------------------------- profils identity, board, attachment et notification
+  # ---------------------------------------------------------------- profils identity, board, attachment, notification et import
   # Init root idempotente sur un volume existant, après les migrations Symfony
   # (les droits sur les tables de taskora exigent qu'elles existent).
   db-init:
     image: mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
-    profiles: [identity, board, attachment, notification]
+    profiles: [identity, board, attachment, notification, import]
     restart: "no"
     user: "999:999"
     depends_on:
@@ -196,6 +205,7 @@ services:
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
+      IMPORT_DB_PASSWORD: ${IMPORT_DB_PASSWORD:-}
     volumes:
       - ./docker/mariadb/initdb.d:/docker-entrypoint-initdb.d:ro
     networks: [backend]
@@ -328,7 +338,7 @@ services:
   jwt-public:
     build:
       context: ./docker/attachment-init
-    profiles: [attachment, notification]
+    profiles: [attachment, notification, import]
     restart: "no"
     user: "0:0"
     read_only: true
@@ -490,6 +500,67 @@ services:
       retries: 6
       start_period: 60s
 
+  # ---------------------------------------------------------------- profil import (phase 6)
+  # import-service (I-ADR-6, SC-IMPORT-036) : non root (10005), lecture seule, tmpfs borné sur /tmp
+  # (2 × 105 Mio ; ses pages comptent dans mem_limit), aucun port publié, réseau interne « backend »
+  # SEUL : la sortie vers Trello n'existe qu'avec docker-compose.import-egress.yml (à partir de T2).
+  # Jamais env_file: backend/.env : le service refuse de démarrer si un secret d'un autre service,
+  # JWT_PASSPHRASE, AWS_SECRET_ACCESS_KEY, TRELLO_KEY ou TRELLO_TOKEN lui sont fournis.
+  import:
+    build:
+      context: ./services
+      dockerfile: import-service/Dockerfile
+      # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
+      args:
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    profiles: [import]
+    restart: unless-stopped
+    user: "10005:10005"
+    read_only: true
+    tmpfs:
+      - /tmp:size=210m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    # I-ADR-6 : à 768 Mio, le conteneur est tué après cinq analyses d'un export de 20 Mio. Tas à 37 %
+    # (MaxRAMPercentage de l'image) ; memswap_limit égal à mem_limit : aucun swap.
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    pids_limit: 256
+    depends_on:
+      database:
+        condition: service_healthy
+      # Migrations Doctrine passées (tables de taskora pour les droits de db-init).
+      api:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      jwt-public:
+        condition: service_completed_successfully
+    environment:
+      IMPORT_DB_URL: jdbc:mariadb://database:3306/${DB_NAME:-taskora}
+      IMPORT_DB_USER: import
+      IMPORT_DB_PASSWORD: ${IMPORT_DB_PASSWORD:-}
+      # Secrets dédiés (U12), au moins 32 caractères, distincts ; appels à partir de T1 et T2.
+      INTERNAL_SECRET_IMPORT_TO_BOARD: ${INTERNAL_SECRET_IMPORT_TO_BOARD:-}
+      INTERNAL_SECRET_IMPORT_TO_ATTACHMENT: ${INTERNAL_SECRET_IMPORT_TO_ATTACHMENT:-}
+      # Adresse fixe de l'écoute interne de nginx, jamais commutée.
+      BOARD_INTERNAL_URL: http://web:8088
+      ATTACHMENT_INTERNAL_URL: http://web:8088
+      LEGACY_ZONE: Europe/Paris
+      JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
+      # on = en-tête X-Taskora-Backend: import (tests de routage, CI et recette ; off en exploitation).
+      IMPORT_ROUTING_MARKER: ${IMPORT_ROUTING_MARKER:-off}
+    volumes:
+      - jwt_public:/run/taskora/jwt:ro
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8092 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
+
   # ---------------------------------------------------------------- profil quality
   sonarqube:
     image: sonarqube:26.10.0.133078-community@sha256:f95aaa9016dd4e92c7d70691167a6d96dbb5d8acffd61eba1cb4335d364a7840
@@ -508,7 +579,7 @@ services:
 
 networks:
   default:
-  # Base, Symfony, identity-service, board-service, attachment-service, notification-service et nginx : aucun accès Internet
+  # Base, Symfony, identity-service, board-service, attachment-service, notification-service, import-service et nginx : aucun accès Internet
   # depuis ce réseau.
   backend:
     internal: true
@@ -522,7 +593,7 @@ volumes:
   # fichier est alors recréé depuis l'environnement de web : contrôler l'amont effectif ensuite.
   web_upstreams:
   jwt_keys:
-  # Clé publique seule (copiée par jwt-public), montée par attachment et notification.
+  # Clé publique seule (copiée par jwt-public), montée par attachment, notification et import.
   jwt_public:
   # Dossier temporaire d'attachment-service (téléversements sur disque, T2). Mode 1777 repris de /tmp de
   # l'image à la création ; purge au démarrage par le service.

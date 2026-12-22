@@ -1,0 +1,113 @@
+{
+    "header": {
+        "generator": "services/import-service/src/test/resources/php-oracle/generate.sh",
+        "image": "sha256:6f072e408f800477a1b052bfa81ac3ec39afbe250f264c3be22239ed6e3dc3ca",
+        "php": "8.4.28",
+        "timezone": "Europe/Paris",
+        "iconv": "libiconv 1.18",
+        "sources": {
+            "src/Service/TrelloImporter.php": "b2ff5d8801b74f84e6443dc6cbfbd40d6fde4b1d974b1cc69deb6717c6f15665",
+            "src/Service/TrelloFileTransfer.php": "dfb9aa3a8bb44e3df2710dc911442a205a1b3dd0ed4a5a8815f55bee61e0ca80",
+            "src/Controller/ImportController.php": "078b3313c2025240bc0d58b658800a09ecd23bcbaba208cab5ad35ad376ceaf1",
+            "src/Entity/TrelloImportFile.php": "a1b9a5f9ae459f6ef3535dfe8baf625ee80b776683517a0cde79903c8b64719f",
+            "src/Service/ActivityLogger.php": "f31028b930b18271ba56e927e2b09f6675da019a07787f8fe604832f2436c711",
+            "composer.lock": "f72ef025e41d4e07ef4bc3476d8af015c4eaf4d1854b01895a18e6d53ebe2f33"
+        },
+        "doctrine-orm": "3.8.0",
+        "doctrine-dbal": "4.6.0"
+    },
+    "results": [
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": true
+        },
+        {
+            "input": "https://api.trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": true
+        },
+        {
+            "input": "https://api.trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/",
+            "result": false
+        },
+        {
+            "input": "http://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com.evil.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://evil.com/https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://169.254.169.254/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com@evil.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com:443/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com:8443/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://TRELLO.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5F0B9C1A2D3E4F5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f506172839/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a b.pdf",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/previews/a.png",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf\n",
+            "result": true
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf\nhttps://evil.com",
+            "result": false
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/é.pdf",
+            "result": true
+        },
+        {
+            "input": "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/../../x",
+            "result": true
+        },
+        {
+            "input": "ftp://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+            "result": false
+        },
+        {
+            "input": "",
+            "result": false
+        },
+        {
+            "input": " ",
+            "result": false
+        },
+        {
+            "input": "trello.com",
+            "result": false
+        }
+    ]
+}

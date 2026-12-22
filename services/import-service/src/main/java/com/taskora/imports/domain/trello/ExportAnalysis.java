@@ -1,0 +1,423 @@
+package com.taskora.imports.domain.trello;
+
+import com.taskora.imports.domain.model.ImportReport;
+import com.taskora.imports.domain.model.ImportValidationException;
+import com.taskora.imports.domain.model.KnownUser;
+import com.taskora.imports.domain.model.TrelloImportCommand;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.checkerframework.checker.nullness.qual.Nullable;
+
+/** Une analyse, dans l'ordre de {@code TrelloImporter::import} ; à usage unique. */
+final class ExportAnalysis {
+  private static final String NAME = "name";
+  private static final String POS = "pos";
+  private static final String DATE = "date";
+  private static final String COVER = "cover";
+  private static final String FULL_NAME = "fullName";
+  private static final String UNKNOWN_MEMBER = "Membre Trello";
+  private static final int MAX_EXTERNAL_NAME = 120;
+
+  private final Map<String, @Nullable Object> data;
+  private final long ownerId;
+  private final ZoneId zone;
+  private final Instant now;
+
+  private final Map<String, KnownUser> members = new LinkedHashMap<>();
+  private final Map<String, String> memberNames = new HashMap<>();
+  private final Set<Long> memberIds = new LinkedHashSet<>();
+  private final List<String> unmatched = new ArrayList<>();
+  private final List<TrelloImportCommand.Label> labels = new ArrayList<>();
+  private final Map<String, Integer> labelIndex = new HashMap<>();
+  private final List<TrelloImportCommand.ListItem> lists = new ArrayList<>();
+  private final Map<String, Integer> listIndex = new HashMap<>();
+  private final List<TrelloImportCommand.Card> cards = new ArrayList<>();
+  private final Map<String, Integer> cardIndex = new HashMap<>();
+  private final List<TrelloImportCommand.Comment> comments = new ArrayList<>();
+  private final List<TrelloImportCommand.Activity> activities = new ArrayList<>();
+  private final List<TrelloImportCommand.File> files = new ArrayList<>();
+  private final Map<String, List<Map<String, @Nullable Object>>> checklists = new HashMap<>();
+  private int assignments;
+  private int linkAttachments;
+  private int malicious;
+  private long filesBytes;
+  private int archivedCards;
+  private long expectedComments;
+
+  ExportAnalysis(Map<String, @Nullable Object> data, long ownerId, ZoneId zone, Instant now) {
+    this.data = data;
+    this.ownerId = ownerId;
+    this.zone = zone;
+    this.now = now;
+  }
+
+  TrelloExportParser.Parsed run(List<KnownUser> known) {
+    final TrelloImportCommand.Board board = board();
+    matchMembers(known);
+    readLabels();
+    final int archivedLists = readLists();
+    final CardNumbering numbering = readCards();
+    readComments();
+    readHistory();
+    int nextFree = numbering.highest();
+    TrelloImportCommand command =
+        new TrelloImportCommand(
+            1,
+            ownerId,
+            board,
+            List.copyOf(memberIds),
+            labels,
+            lists,
+            cards,
+            comments,
+            activities,
+            files,
+            nextFree);
+    ImportReport report =
+        new ImportReport(
+            listIndex.size(),
+            cardIndex.size(),
+            labelIndex.size(),
+            comments.size(),
+            activities.size(),
+            Math.toIntExact(expectedComments),
+            linkAttachments,
+            files.size(),
+            filesBytes,
+            malicious,
+            0,
+            assignments,
+            archivedLists,
+            0,
+            archivedCards,
+            ExportNode.array(data.get("cards")).size() - cardIndex.size(),
+            members.values().stream().map(KnownUser::name).distinct().toList(),
+            List.copyOf(unmatched),
+            nextFree + 1);
+    return new TrelloExportParser.Parsed(command, report);
+  }
+
+  private TrelloImportCommand.Board board() {
+    String title = PhpString.trim(PhpString.of(data.get(NAME)));
+    String description = PhpString.trim(PhpString.of(data.get("desc")));
+    Object background = ExportNode.object(data.get("prefs")).get("background");
+    return new TrelloImportCommand.Board(
+        PhpString.prefix(PhpString.truthy(title) ? title : "Import Trello", 160),
+        PhpString.truthy(description) ? description : null,
+        TrelloColors.backgrounds().getOrDefault(PhpString.of(background), "midnight"));
+  }
+
+  /** Rapprochement par nom (IF11) : l'importateur, puis les autres par id, le dernier gagne. */
+  private void matchMembers(List<KnownUser> known) {
+    Map<String, KnownUser> byName = new HashMap<>();
+    known.stream()
+        .filter(u -> u.id() == ownerId)
+        .findFirst()
+        .ifPresent(u -> byName.put(TrelloNameNormalizer.normalize(u.name()), u));
+    known.stream()
+        .sorted(Comparator.comparingLong(KnownUser::id))
+        .forEach(u -> byName.put(TrelloNameNormalizer.normalize(u.name()), u));
+    for (Map<String, @Nullable Object> member : ExportNode.objects(data.get("members"))) {
+      String id = ExportNode.key(member.get("id"));
+      Object fullName = member.get(FULL_NAME);
+      Object username = member.get("username");
+      Object display = fullName != null ? fullName : username;
+      KnownUser user = byName.get(TrelloNameNormalizer.normalize(ExportNode.text(fullName, "")));
+      if (user != null) {
+        members.put(id, user);
+        if (user.id() != ownerId) {
+          memberIds.add(user.id());
+        }
+      } else {
+        unmatched.add(ExportNode.text(display, "?"));
+      }
+      memberNames.put(id, ExportNode.text(display, UNKNOWN_MEMBER));
+    }
+  }
+
+  private void readLabels() {
+    for (Map<String, @Nullable Object> label : ExportNode.objects(data.get("labels"))) {
+      labelIndex.put(ExportNode.key(label.get("id")), labels.size());
+      labels.add(
+          new TrelloImportCommand.Label(
+              PhpString.prefix(PhpString.of(label.get(NAME)), 60),
+              TrelloColors.colors().getOrDefault(PhpString.of(label.get("color")), "#94a3b8")));
+    }
+  }
+
+  /** Toutes les listes, dans l'ordre de Trello ; rend le nombre de listes fermées. */
+  private int readLists() {
+    List<Map<String, @Nullable Object>> sorted =
+        new ArrayList<>(ExportNode.objects(data.get("lists")));
+    sorted.sort(Comparator.comparing(l -> ExportNode.position(l.get(POS))));
+    int archived = 0;
+    for (Map<String, @Nullable Object> list : sorted) {
+      boolean closed = !PhpString.empty(list.get("closed"));
+      if (closed) {
+        archived++;
+      }
+      String title = PhpString.prefix(PhpString.of(list.get(NAME)), 160);
+      listIndex.put(ExportNode.key(list.get("id")), lists.size());
+      lists.add(
+          new TrelloImportCommand.ListItem(
+              PhpString.truthy(title) ? title : "Liste",
+              lists.size(),
+              closed ? TrelloDates.wall(now, zone) : null));
+    }
+    return archived;
+  }
+
+  private CardNumbering readCards() {
+    List<Map<String, @Nullable Object>> all = ExportNode.objects(data.get("cards"));
+    int highest = 0;
+    for (Map<String, @Nullable Object> card : all) {
+      highest = Math.max(highest, ExportNode.cardNumber(card.get("idShort")));
+    }
+    for (Map<String, @Nullable Object> list : ExportNode.objects(data.get("checklists"))) {
+      checklists
+          .computeIfAbsent(ExportNode.key(list.get("idCard")), k -> new ArrayList<>())
+          .add(list);
+    }
+    Comparator<Map<String, @Nullable Object>> order =
+        Comparator.<Map<String, @Nullable Object>, String>comparing(
+                c -> ExportNode.key(c.get("idList")))
+            .thenComparing(c -> ExportNode.position(c.get(POS)), BigDecimal::compareTo);
+    List<Map<String, @Nullable Object>> kept =
+        all.stream()
+            .filter(c -> listIndex.containsKey(ExportNode.key(c.get("idList"))))
+            .sorted(order)
+            .toList();
+    CardNumbering numbering = new CardNumbering(highest);
+    Map<Integer, Integer> positions = new HashMap<>();
+    for (Map<String, @Nullable Object> card : kept) {
+      readCard(card, numbering, positions);
+    }
+    return numbering;
+  }
+
+  private void readCard(
+      Map<String, @Nullable Object> source,
+      CardNumbering numbering,
+      Map<Integer, Integer> positions) {
+    final String id = ExportNode.key(source.get("id"));
+    int list = listOf(source);
+    boolean closed = !PhpString.empty(source.get("closed"));
+    int position = -1;
+    if (!closed) {
+      position = positions.getOrDefault(list, 0);
+      positions.put(list, position + 1);
+    }
+    final int number = numbering.assign(ExportNode.cardNumber(source.get("idShort")));
+    final String title = PhpString.prefix(PhpString.of(source.get(NAME)), 255);
+    String archivedAt = null;
+    if (closed) {
+      archivedAt = dateOrNow(source.get("dateLastActivity"));
+      archivedCards++;
+    }
+    Map<String, @Nullable Object> cover = ExportNode.object(source.get(COVER));
+    List<Map<String, @Nullable Object>> uploads = new ArrayList<>();
+    final String description = description(source, uploads);
+    Object due = source.get("due");
+    String dueDate = null;
+    if (!PhpString.empty(due)) {
+      if (!(due instanceof String text)) {
+        throw ImportValidationException.notAnExport();
+      }
+      dueDate = TrelloDates.wallTime(text, zone);
+    }
+    Object color = cover.get("color");
+    Object shortLink = source.get("shortLink");
+    cardIndex.put(id, cards.size());
+    for (Map<String, @Nullable Object> upload : uploads) {
+      readFile(upload, cards.size(), cover.get("idAttachment"));
+    }
+    cards.add(
+        new TrelloImportCommand.Card(
+            list,
+            PhpString.truthy(title) ? title : "Sans titre",
+            position,
+            number,
+            TrelloDates.dateFromId(id, zone, now),
+            archivedAt,
+            description,
+            dueDate,
+            !PhpString.empty(source.get("dueComplete")),
+            PhpString.empty(color) ? null : TrelloColors.colors().get(PhpString.of(color)),
+            cardLabels(source),
+            cardAssignees(source),
+            checklist(id),
+            PhpString.empty(shortLink) ? null : PhpString.of(shortLink)));
+    expectedComments += ExportNode.integer(ExportNode.object(source.get("badges")).get("comments"));
+  }
+
+  /** Index de la liste d'une carte retenue. */
+  private int listOf(Map<String, @Nullable Object> card) {
+    Integer index = listIndex.get(ExportNode.key(card.get("idList")));
+    if (index == null) {
+      throw new IllegalStateException("Carte sans liste.");
+    }
+    return index;
+  }
+
+  /** Description et liens ; les fichiers déposés sur Trello sont rendus dans {@code uploads}. */
+  private @Nullable String description(
+      Map<String, @Nullable Object> card, List<Map<String, @Nullable Object>> uploads) {
+    String description = PhpString.trim(PhpString.of(card.get("desc")));
+    List<String> links = new ArrayList<>();
+    for (Map<String, @Nullable Object> attachment : ExportNode.objects(card.get("attachments"))) {
+      Object url = attachment.get("url");
+      if (PhpString.empty(url)) {
+        continue;
+      }
+      String address = PhpString.of(url);
+      if (!PhpString.empty(attachment.get("isUpload")) && TrelloFileUrl.isTrelloFileUrl(address)) {
+        if (PhpString.empty(attachment.get("isMalicious"))) {
+          uploads.add(attachment);
+        } else {
+          malicious++;
+        }
+        continue;
+      }
+      links.add("- [" + ExportNode.text(attachment.get(NAME), "Lien") + "](" + address + ")");
+      linkAttachments++;
+    }
+    if (!links.isEmpty()) {
+      description +=
+          (PhpString.truthy(description) ? "\n\n---\n" : "")
+              + "Liens (Trello) :\n"
+              + String.join("\n", links);
+    }
+    return PhpString.truthy(description) ? description : null;
+  }
+
+  private void readFile(
+      Map<String, @Nullable Object> upload, int card, @Nullable Object coverAttachment) {
+    Object name = upload.get(NAME) != null ? upload.get(NAME) : upload.get("fileName");
+    String shortened = PhpString.prefix(ExportNode.text(name, "fichier"), 255);
+    long bytes = ExportNode.integer(upload.get("bytes"));
+    KnownUser uploader = members.get(ExportNode.key(upload.get("idMember")));
+    files.add(
+        new TrelloImportCommand.File(
+            card,
+            PhpString.of(upload.get("id")),
+            PhpString.prefix(PhpString.of(upload.get("url")), 1000),
+            PhpString.truthy(shortened) ? shortened : "fichier",
+            bytes,
+            dateOrNow(upload.get(DATE)),
+            uploader == null ? null : uploader.id(),
+            Objects.equals(coverAttachment, upload.get("id"))));
+    filesBytes += bytes;
+  }
+
+  private List<Integer> cardLabels(Map<String, @Nullable Object> card) {
+    Set<Integer> out = new LinkedHashSet<>();
+    for (Object id : ExportNode.array(card.get("idLabels"))) {
+      Integer index = labelIndex.get(ExportNode.key(id));
+      if (index != null) {
+        out.add(index);
+      }
+    }
+    return List.copyOf(out);
+  }
+
+  private List<Long> cardAssignees(Map<String, @Nullable Object> card) {
+    Set<Long> out = new LinkedHashSet<>();
+    for (Object id : ExportNode.array(card.get("idMembers"))) {
+      KnownUser user = members.get(ExportNode.key(id));
+      if (user != null) {
+        out.add(user.id());
+      }
+    }
+    assignments += out.size();
+    return List.copyOf(out);
+  }
+
+  private List<TrelloImportCommand.ChecklistItem> checklist(String cardId) {
+    List<TrelloImportCommand.ChecklistItem> out = new ArrayList<>();
+    for (Map<String, @Nullable Object> list : checklists.getOrDefault(cardId, List.of())) {
+      List<Map<String, @Nullable Object>> items =
+          new ArrayList<>(ExportNode.objects(list.get("checkItems")));
+      items.sort(Comparator.comparing(i -> ExportNode.position(i.get(POS))));
+      for (Map<String, @Nullable Object> item : items) {
+        out.add(
+            new TrelloImportCommand.ChecklistItem(
+                PhpString.prefix(PhpString.of(item.get(NAME)), 255),
+                "complete".equals(item.get("state"))));
+      }
+    }
+    return out;
+  }
+
+  private void readComments() {
+    for (Map<String, @Nullable Object> action : ExportNode.objects(data.get("actions"))) {
+      Integer card = cardOf(action);
+      if (card == null || !"commentCard".equals(action.get("type"))) {
+        continue;
+      }
+      KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
+      comments.add(
+          new TrelloImportCommand.Comment(
+              card,
+              user == null ? ownerId : user.id(),
+              user == null ? externalName(action) : null,
+              PhpString.of(ExportNode.object(action.get("data")).get("text")),
+              dateOrNow(action.get(DATE))));
+    }
+  }
+
+  private void readHistory() {
+    for (Map<String, @Nullable Object> action : ExportNode.objects(data.get("actions"))) {
+      Integer card = cardOf(action);
+      if (card == null) {
+        continue;
+      }
+      KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
+      for (TrelloHistoryMapper.Entry entry :
+          TrelloHistoryMapper.historyEntries(action, memberNames)) {
+        activities.add(
+            new TrelloImportCommand.Activity(
+                card,
+                user == null ? null : user.id(),
+                entry.type(),
+                entry.data(),
+                dateOrNow(action.get(DATE)),
+                user == null ? externalName(action) : null));
+      }
+    }
+  }
+
+  private @Nullable Integer cardOf(Map<String, @Nullable Object> action) {
+    Map<String, @Nullable Object> payload = ExportNode.object(action.get("data"));
+    return cardIndex.get(ExportNode.key(ExportNode.object(payload.get("card")).get("id")));
+  }
+
+  private @Nullable String externalName(Map<String, @Nullable Object> action) {
+    Object name = ExportNode.object(action.get("memberCreator")).get(FULL_NAME);
+    if (name == null) {
+      name = memberNames.get(ExportNode.key(action.get("idMemberCreator")));
+    }
+    String text = ExportNode.text(name, UNKNOWN_MEMBER);
+    return PhpString.truthy(text) ? PhpString.prefix(text, MAX_EXTERNAL_NAME) : null;
+  }
+
+  /** {@code new DateTimeImmutable($value ?? 'now')} ; une chaîne vide vaut « maintenant ». */
+  private String dateOrNow(@Nullable Object value) {
+    if (value == null || "".equals(value)) {
+      return TrelloDates.wall(now, zone);
+    }
+    if (value instanceof String text) {
+      return TrelloDates.wallTime(text, zone);
+    }
+    throw ImportValidationException.notAnExport();
+  }
+}
