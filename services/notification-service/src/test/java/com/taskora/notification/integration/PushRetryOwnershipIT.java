@@ -2,6 +2,7 @@ package com.taskora.notification.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.taskora.notification.application.port.in.DeliverPendingPushUseCase;
 import com.taskora.notification.support.NotifData;
 import com.taskora.notification.support.PushT2TestConfig;
@@ -91,7 +92,7 @@ class PushRetryOwnershipIT extends T3TestBase {
 
     relay();
 
-    assertThat(pushRequests()).extracting(q -> q.getUrl()).containsExactly("/fcm/send/vise");
+    assertThat(pushRequests()).extracting(LoggedRequest::getUrl).containsExactly("/fcm/send/vise");
     assertThat(row(id).get("status")).isEqualTo("DONE");
   }
 }

@@ -69,7 +69,11 @@ class CreateNotificationsRulesTest {
   void world() {
     when(clock.nowWall()).thenReturn(WALL);
     when(vapid.configured()).thenReturn(true);
-    when(receipts.record(EVENT, "NotificationRequested", WALL)).thenReturn(true);
+    when(receipts.record(EVENT, "NotificationRequested", WALL))
+        .thenAnswer(invocation -> {
+          journal.add("record");
+          return true;
+        });
     when(directory.boardTitle(7)).thenReturn(Optional.of("Alpha"));
     when(directory.cardExists(8)).thenReturn(true);
     when(directory.existingUsers(any())).thenReturn(Set.of(1L, 2L, 3L));
