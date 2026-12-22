@@ -17,6 +17,7 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * Routage de {@code /api/notifications} <b>avant</b> l'authentification, comme Symfony (N-ADR-11
@@ -195,7 +196,8 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
       suffix = "?" + ("0".equals(query) ? "0=" : query);
     }
     String url = scheme + "://" + host + path + suffix;
-    byte[] body = REDIRECT_BODY.replace("%s", escape(url)).getBytes(StandardCharsets.UTF_8);
+    byte[] body =
+        REDIRECT_BODY.replace("%s", htmlSpecialChars(url)).getBytes(StandardCharsets.UTF_8);
     response.setStatus(301);
     response.setHeader("Location", url);
     response.setContentType("text/html; charset=utf-8");
@@ -206,14 +208,14 @@ public final class NotificationRouteFilter extends OncePerRequestFilter {
     response.flushBuffer();
   }
 
-  /** {@code htmlspecialchars(…, ENT_QUOTES)} de PHP. */
-  private static String escape(String value) {
-    return value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&#039;");
+  /**
+   * Équivalent de {@code htmlspecialchars(…, ENT_QUOTES)} de PHP. En UTF-8, {@code HtmlUtils}
+   * n'échappe que les cinq caractères spéciaux ; l'apostrophe sort en {@code &#39;}, PHP écrit
+   * {@code &#039;} (le remplacement est sûr : un {@code &#39;} d'entrée est déjà devenu {@code
+   * &amp;#39;}).
+   */
+  private static String htmlSpecialChars(String value) {
+    return HtmlUtils.htmlEscape(value, "UTF-8").replace("&#39;", "&#039;");
   }
 
   private static void forward(

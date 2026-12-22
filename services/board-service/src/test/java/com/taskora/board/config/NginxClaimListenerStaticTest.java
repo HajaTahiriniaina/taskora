@@ -447,9 +447,37 @@ class NginxClaimListenerStaticTest {
 
   // ------------------------------------------------------------------ tout le fichier
 
+  private static final Pattern HTTP_VARIABLE = Pattern.compile("\\$http_[a-z0-9_]+");
+  private static final List<String> ALLOWED_HTTP_VARIABLES =
+      List.of("$http_referer", "$http_user_agent");
+
+  /** Variables $http_ d'un log_format qui ne sont pas dans la liste blanche. */
+  static List<String> forbiddenHttpVariables(String formatArgs) {
+    List<String> forbidden = new ArrayList<>();
+    Matcher m = HTTP_VARIABLE.matcher(formatArgs.toLowerCase(Locale.ROOT));
+    while (m.find()) {
+      if (!ALLOWED_HTTP_VARIABLES.contains(m.group())) {
+        forbidden.add(m.group());
+      }
+    }
+    return forbidden;
+  }
+
   @Test
   @DisplayName(
-      "U14-T2 — aucun secret ni corps : ni $http_x_internal_secret, ni $request_body, ni $http_ dans un log_format, ni proxy_set_header X-Internal-Secret")
+      "U14-T2 — liste blanche $http_ : referer et user_agent admis, authorization et cookie refusés")
+  void httpVariablesWhitelist() {
+    assertThat(forbiddenHttpVariables("'$remote_addr \"$http_referer\" \"$http_user_agent\"'"))
+        .isEmpty();
+    assertThat(forbiddenHttpVariables("'$remote_addr \"$http_authorization\"'"))
+        .containsExactly("$http_authorization");
+    assertThat(forbiddenHttpVariables("'\"$http_referer\" $HTTP_COOKIE'"))
+        .containsExactly("$http_cookie");
+  }
+
+  @Test
+  @DisplayName(
+      "U14-T2 — aucun secret ni corps : ni $http_x_internal_secret, ni $request_body, ni $http_ hors liste blanche (referer, user_agent) dans un log_format, ni proxy_set_header X-Internal-Secret")
   void noSecretAnywhere() {
     String effective = withoutComments(source).toLowerCase(Locale.ROOT);
     assertThat(effective).doesNotContain("$http_x_internal_secret").doesNotContain("$request_body");
@@ -458,9 +486,11 @@ class NginxClaimListenerStaticTest {
       formats.addAll(s.allDirectives("log_format"));
     }
     root.blocks("http").forEach(h -> formats.addAll(h.allDirectives("log_format")));
-    assertThat(formats)
-        .as("log_format sans en-tête de requête")
-        .noneMatch(f -> String.join(" ", f.args()).toLowerCase(Locale.ROOT).contains("$http_"));
+    for (Directive f : formats) {
+      assertThat(forbiddenHttpVariables(String.join(" ", f.args())))
+          .as("log_format : variables $http_ hors liste blanche (referer, user_agent)")
+          .isEmpty();
+    }
     List<Directive> headers = new ArrayList<>(root.allDirectives("proxy_set_header"));
     root.blocks("http").forEach(h -> headers.addAll(h.allDirectives("proxy_set_header")));
     for (Block s : servers()) {

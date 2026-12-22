@@ -761,7 +761,7 @@ final class T1MirrorSeed {
   }
 
   private static String normalizedType(String contentType) {
-    return contentType == null ? null : contentType.replaceAll("[ \t]*;[ \t]*", ";");
+    return contentType == null ? null : HeaderNormalizer.compactSemicolons(contentType);
   }
 
   /**

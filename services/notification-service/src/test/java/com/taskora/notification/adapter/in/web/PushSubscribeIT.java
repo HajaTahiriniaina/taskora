@@ -202,13 +202,16 @@ class PushSubscribeIT extends PushConfiguredTestBase {
   @Test
   @DisplayName("SC-PUSH-003 bornes basses acceptées : p256dh de 20 caractères, auth de 8")
   void keyLowerBounds() {
-    idOf(subscribe(BOB, subscription(fcm("bornes"), "A".repeat(20), "B".repeat(8), "x")));
+    int id = idOf(subscribe(BOB, subscription(fcm("bornes"), "A".repeat(20), "B".repeat(8), "x")));
+    assertThat(id).isPositive();
   }
 
   @Test
   @DisplayName("SC-PUSH-003 bornes hautes acceptées : p256dh de 200 caractères, auth de 100")
   void keyUpperBounds() {
-    idOf(subscribe(BOB, subscription(fcm("bornes"), "A".repeat(200), "B".repeat(100), "x")));
+    int id =
+        idOf(subscribe(BOB, subscription(fcm("bornes"), "A".repeat(200), "B".repeat(100), "x")));
+    assertThat(id).isPositive();
   }
 
   @ParameterizedTest(name = "endpoint = {0}")

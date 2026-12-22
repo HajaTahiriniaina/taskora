@@ -693,7 +693,7 @@ final class T2MirrorSeed {
     r.getHeaders().forEach(x -> h.put(x.getName().toLowerCase(Locale.ROOT), x.getValue()));
     Map<String, String> out = new LinkedHashMap<>();
     String type = h.get("content-type");
-    out.put("content-type", type == null ? null : type.replaceAll("[ \t]*;[ \t]*", ";"));
+    out.put("content-type", type == null ? null : HeaderNormalizer.compactSemicolons(type));
     out.put("cache-control", h.get("cache-control"));
     out.put("www-authenticate", h.get("www-authenticate"));
     out.put("allow présent", String.valueOf(h.containsKey("allow")));
