@@ -90,8 +90,8 @@ class NotificationRoutingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-NOTIF-008 POST /internal/notifications : 404 JSON sur l'écoute 80, 404 JSON de nginx (corps"
-          + " exact) sur 8088")
+      "SC-NOTIF-008 POST /internal/notifications : 404 JSON sur l'écoute 80 ; 401 de l'amont T3 sur"
+          + " 8088, marqueur selon l'amont")
   void internalNotExposed() {
     Response web =
         as(WEB, null).contentType("application/json").body("{}").post("/internal/notifications");
@@ -100,10 +100,13 @@ class NotificationRoutingCompatTest {
     assertThat(web.getHeader(MARKER)).isNull();
     Response claim =
         as(CLAIM, null).contentType("application/json").body("{}").post("/internal/notifications");
-    assertThat(claim.statusCode()).isEqualTo(404);
-    assertThat(claim.asString()).isEqualTo("{\"error\":\"Ressource introuvable.\"}");
+    assertThat(claim.statusCode()).isEqualTo(401);
+    assertThat(claim.asString()).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
     assertThat(isJson(claim)).isTrue();
-    assertThat(claim.getHeader(MARKER)).isNull();
+    String upstream = System.getProperty("compat.notification.t3", "api");
+    assertThat(claim.getHeader(MARKER))
+        .as("amont T3 = %s", upstream)
+        .isEqualTo("notification".equals(upstream) ? "notification" : null);
   }
 
   @Test

@@ -354,13 +354,15 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "U14-T2 — écoute 8088 : une seule location relayée, exactement « location = /internal/invitations/claim »")
+      "U14-T2 — écoute 8088 : deux locations relayées, exactement le claim et « location = /internal/notifications » (T3)")
   void onlyClaimIsRelayed() {
     List<Block> relayed =
         internalServer().blocks("location").stream()
             .filter(l -> !l.allDirectives("proxy_pass").isEmpty())
             .toList();
-    assertThat(relayed).extracting(Block::headerText).containsExactly(CLAIM_LOCATION);
+    assertThat(relayed)
+        .extracting(Block::headerText)
+        .containsExactlyInAnyOrder(CLAIM_LOCATION, "location = /internal/notifications");
   }
 
   @Test
