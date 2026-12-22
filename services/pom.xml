@@ -534,6 +534,13 @@
       <modules><module>notification-service</module></modules>
     </profile>
 
+    <!-- import-service (I-ADR-1) : même mécanisme qu'attachment-module (A-ATT-8). -->
+    <profile>
+      <id>import-module</id>
+      <activation><file><exists>${basedir}/import-service/pom.xml</exists></file></activation>
+      <modules><module>import-service</module></modules>
+    </profile>
+
     <!-- Contrôles de qualité (BackReviewer) : Spotless, Checkstyle Google, Nullness Checker sur src/main -->
     <profile>
       <id>quality</id>

@@ -1,0 +1,1427 @@
+{
+ "id": "67c2daa0d917700ff9aff530",
+ "name": "Projet Lancement 2026 — Édition spéciale",
+ "desc": "  Tableau de référence\n(synthétique)  ",
+ "closed": false,
+ "prefs": {
+  "background": "blue"
+ },
+ "members": [
+  {
+   "id": "67c2daa0232d82e8b41ac2dc",
+   "fullName": "Élodie Durand",
+   "username": "elodie.durand"
+  },
+  {
+   "id": "67c2daa0d4caaa5d911570d3",
+   "fullName": "bob  lemoine",
+   "username": "bobl"
+  },
+  {
+   "id": "67c2daa096e760ef3137ab7c",
+   "fullName": "Inconnu Tiers",
+   "username": "inconnu"
+  },
+  {
+   "id": "67c2daa04e9a4d5f8d0ffac8",
+   "username": "fantome"
+  }
+ ],
+ "labels": [
+  {
+   "id": "67c2daa05793618ba3fc69b1",
+   "name": "Urgent",
+   "color": "red"
+  },
+  {
+   "id": "67c2daa0759c097bc4f78c50",
+   "name": "Design",
+   "color": "purple_dark"
+  },
+  {
+   "id": "67c2daa071074fc087b7cd75",
+   "name": "Backend",
+   "color": "blue_light"
+  },
+  {
+   "id": "67c2daa0c75bcf5bf77e3ab4",
+   "name": "",
+   "color": null
+  },
+  {
+   "id": "67c2daa01aec25630c9fb8c1",
+   "name": "Sans couleur connue",
+   "color": "fuchsia"
+  },
+  {
+   "id": "67c2daa0d0da2f10b01d250e",
+   "name": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+   "color": "lime"
+  }
+ ],
+ "lists": [
+  {
+   "id": "67c2daa07984cff93d025ac6",
+   "name": "À faire",
+   "pos": 65536,
+   "closed": false
+  },
+  {
+   "id": "67c2daa0bbf8873ecfc7d20a",
+   "name": "En cours",
+   "pos": 16384.5,
+   "closed": false
+  },
+  {
+   "id": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Revue",
+   "pos": 32768,
+   "closed": false
+  },
+  {
+   "id": "67c2daa0d5708430e874305f",
+   "name": "Terminé (archivé)",
+   "pos": 131072,
+   "closed": true
+  },
+  {
+   "id": "67c2daa0353a85a2086a85db",
+   "name": "Idées",
+   "pos": 8192,
+   "closed": false
+  }
+ ],
+ "cards": [
+  {
+   "id": "65bcaf4c7d00c96195790e6f",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 1 — é",
+   "idShort": 1,
+   "pos": 1024,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0001",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa0165be31978af1c44",
+     "name": "cahier des charges.pdf",
+     "fileName": "cahier des charges.pdf",
+     "bytes": 1048576,
+     "isUpload": true,
+     "isMalicious": false,
+     "date": "2025-02-02T09:00:00.000Z",
+     "url": "https://trello.com/1/cards/65bcaf4c7d00c96195790e6f/attachments/67c2daa0165be31978af1c44/download/cahier_des_charges.pdf",
+     "idMember": "67c2daa0232d82e8b41ac2dc"
+    }
+   ]
+  },
+  {
+   "id": "65e44a98dcf183e325673ef5",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 2 — éé",
+   "idShort": 2,
+   "pos": 2048,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0002",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa0b3e05b85fc321fdb",
+     "name": "maquette.png",
+     "fileName": "maquette.png",
+     "bytes": 20480,
+     "isUpload": true,
+     "isMalicious": false,
+     "date": "2025-02-02T09:00:00.000Z",
+     "url": "https://trello.com/1/cards/65e44a98dcf183e325673ef5/attachments/67c2daa0b3e05b85fc321fdb/download/maquette.png",
+     "idMember": "67c2daa0d4caaa5d911570d3"
+    }
+   ],
+   "cover": {
+    "idAttachment": "67c2daa0b3e05b85fc321fdb"
+   }
+  },
+  {
+   "id": "660e88e4ab09a95bbde9369a",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 3 — ééé",
+   "idShort": 3,
+   "pos": 3072,
+   "closed": true,
+   "desc": "Description de la carte 3\n\nvoir https://trello.com/c/AbCd0001/1-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "AbCd0003",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [],
+   "dateLastActivity": "2025-06-15T12:00:00.000Z"
+  },
+  {
+   "id": "663775b0d091d36347807f29",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 4 — ",
+   "idShort": 4,
+   "pos": 4096,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0004",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa07d14a86429a9079b",
+     "name": "virus.exe",
+     "fileName": "virus.exe",
+     "bytes": 666,
+     "isUpload": true,
+     "isMalicious": true,
+     "date": "2025-02-02T09:00:00.000Z",
+     "url": "https://trello.com/1/cards/663775b0d091d36347807f29/attachments/67c2daa07d14a86429a9079b/download/virus.exe"
+    }
+   ],
+   "due": "2026-05-05T09:30:00.000Z",
+   "dueComplete": false
+  },
+  {
+   "id": "6661b3fc17b20189066fbf6b",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 5 — é",
+   "idShort": 5,
+   "pos": 5120,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0005",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa08eeaa69c4bcb54f4",
+     "name": "notes.txt",
+     "fileName": "notes.txt",
+     "bytes": 0,
+     "isUpload": true,
+     "isMalicious": false,
+     "date": "2025-02-02T09:00:00.000Z",
+     "url": "https://trello.com/1/cards/6661b3fc17b20189066fbf6b/attachments/67c2daa08eeaa69c4bcb54f4/download/notes.txt",
+     "idMember": "67c2daa096e760ef3137ab7c"
+    }
+   ],
+   "cover": {
+    "color": "unknown",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "668aa0c85a6e1701f5977cca",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 6 — éé",
+   "idShort": 6,
+   "pos": 6144,
+   "closed": false,
+   "desc": "Description de la carte 6\n\nvoir https://trello.com/c/AbCd0004/4-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa0232d82e8b41ac2dc",
+    "67c2daa0d4caaa5d911570d3",
+    "67c2daa0232d82e8b41ac2dc"
+   ],
+   "shortLink": "AbCd0006",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": []
+  },
+  {
+   "id": "66b4df141c103f321d084e6f",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 7 — ééé",
+   "idShort": 7,
+   "pos": 7168.5,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0007",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa0713339784e00b114",
+     "name": "budget.xlsx",
+     "fileName": "budget.xlsx",
+     "bytes": 99999,
+     "isUpload": true,
+     "isMalicious": false,
+     "date": "2025-02-02T09:00:00.000Z",
+     "url": "https://trello.com/1/cards/66b4df141c103f321d084e6f/attachments/67c2daa0713339784e00b114/download/budget.xlsx"
+    }
+   ]
+  },
+  {
+   "id": "66df1d60df58cc269bb67811",
+   "idList": "67c2daa07984cff93d025ac6",
+   "name": "Carte 8 — ",
+   "idShort": 8,
+   "pos": 8192,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0008",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [],
+   "due": "2026-09-09T09:30:00.000Z",
+   "dueComplete": true
+  },
+  {
+   "id": "67080a2c6af92b1375bc28f4",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 9 — é",
+   "idShort": 9,
+   "pos": 1024,
+   "closed": false,
+   "desc": "Description de la carte 9\n\nvoir https://trello.com/c/AbCd0007/7-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa096e760ef3137ab7c"
+   ],
+   "shortLink": "AbCd0009",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa0da792e7d18592bed",
+     "name": "photo été.jpg",
+     "fileName": "photo été.jpg",
+     "bytes": 5000000,
+     "isUpload": true,
+     "isMalicious": false,
+     "date": "2025-10-26T00:30:00.000Z",
+     "url": "https://trello.com/1/cards/67080a2c6af92b1375bc28f4/attachments/67c2daa0da792e7d18592bed/download/photo_été.jpg"
+    }
+   ]
+  },
+  {
+   "id": "6731bbd8f2b6c9c4edce3102",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 10 — éé",
+   "idShort": 10,
+   "pos": 2048,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0010",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [],
+   "cover": {
+    "color": "sky_dark",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "65a102242a7665885f352fc4",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 11 — ééé",
+   "idShort": 11,
+   "pos": 3072,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0011",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa03b46ba43ee71adc7",
+     "name": "Site du client",
+     "url": "https://exemple.test/client",
+     "isUpload": false
+    },
+    {
+     "id": "67c2daa03a502f051a5c5ee1",
+     "url": "https://exemple.test/sans-nom",
+     "isUpload": false
+    }
+   ]
+  },
+  {
+   "id": "65cb40703a9cdadee0220bd2",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 12 — ",
+   "idShort": 12,
+   "pos": 4096,
+   "closed": false,
+   "desc": "Description de la carte 12\n\nvoir https://trello.com/c/AbCd0010/10-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa0232d82e8b41ac2dc",
+    "67c2daa0d4caaa5d911570d3",
+    "67c2daa0232d82e8b41ac2dc"
+   ],
+   "shortLink": "AbCd0012",
+   "badges": {
+    "comments": 1
+   },
+   "attachments": [
+    {
+     "id": "67c2daa02f97d48f6814a4d7",
+     "name": "faux fichier",
+     "url": "https://evil.example.test/1/cards/23b9bfedbf1b2fe5d628323b/attachments/dbc103d6c27750a98b58f6ad/download/x",
+     "isUpload": true
+    }
+   ],
+   "due": "2026-01-13T09:30:00.000Z",
+   "dueComplete": false
+  },
+  {
+   "id": "65f2dbbce6142646b58363de",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 13 — é",
+   "idShort": 13,
+   "pos": 5120,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0013",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [
+    {
+     "id": "67c2daa04691ce1ba2336545",
+     "name": "sans url",
+     "isUpload": false
+    }
+   ]
+  },
+  {
+   "id": "661d1a08b17f8c749f11d1fc",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 14 — éé",
+   "idShort": 14,
+   "pos": 6144.5,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0014",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "664606d42e05c40891615034",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 15 — ééé",
+   "idShort": 15,
+   "pos": 7168,
+   "closed": true,
+   "desc": "Description de la carte 15\n\nvoir https://trello.com/c/AbCd0013/13-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "AbCd0015",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "cover": {
+    "color": "green",
+    "idAttachment": null
+   },
+   "dateLastActivity": "2025-06-15T12:00:00.000Z"
+  },
+  {
+   "id": "66704520bf0a2a441b8937af",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 16 — ",
+   "idShort": 16,
+   "pos": 8192,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0016",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-05-17T09:30:00.000Z",
+   "dueComplete": true
+  },
+  {
+   "id": "669931eca2a95c83a5178fb6",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 17 — é",
+   "idShort": 17,
+   "pos": 9216,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0017",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "66c37038a63487ed273f09e4",
+   "idList": "67c2daa0bbf8873ecfc7d20a",
+   "name": "Carte 18 — éé",
+   "idShort": 18,
+   "pos": 10240,
+   "closed": false,
+   "desc": "Description de la carte 18\n\nvoir https://trello.com/c/AbCd0016/16-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa096e760ef3137ab7c"
+   ],
+   "shortLink": "AbCd0018",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "66edae841bfd56209048c661",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 19 — ééé",
+   "idShort": 19,
+   "pos": 1024,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0019",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "67160eb027139eab9c3e8109",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 20 — ",
+   "idShort": 20,
+   "pos": 2048,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0020",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-09-21T09:30:00.000Z",
+   "dueComplete": false,
+   "cover": {
+    "color": "unknown",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "67404cfc48299d2e215dff48",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 21 — é",
+   "idShort": 21,
+   "pos": 3072.5,
+   "closed": false,
+   "desc": "Description de la carte 21\n\nvoir https://trello.com/c/AbCd0019/19-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "AbCd0021",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "65af9348ffab8e423812d228",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 22 — éé",
+   "idShort": 22,
+   "pos": 4096,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0022",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "65d9d1944376391316633002",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 23 — ééé",
+   "idShort": 23,
+   "pos": 5120,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0023",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "66016ce0e2f48cd69b009d66",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 24 — ",
+   "idShort": 24,
+   "pos": 6144,
+   "closed": false,
+   "desc": "Description de la carte 24\n\nvoir https://trello.com/c/AbCd0022/22-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa0232d82e8b41ac2dc",
+    "67c2daa0d4caaa5d911570d3",
+    "67c2daa0232d82e8b41ac2dc"
+   ],
+   "shortLink": "AbCd0024",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-01-25T09:30:00.000Z",
+   "dueComplete": true
+  },
+  {
+   "id": "662bab2c2e78fd51b21d1f4a",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 25 — é",
+   "idShort": 25,
+   "pos": 7168,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0025",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "cover": {
+    "color": "sky_dark",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "665497f83a1834df3c9f0be2",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 26 — éé",
+   "idShort": 26,
+   "pos": 8192,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0026",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "665b3dc4f953ee29bbf0b803",
+   "idList": "67c2daa0bf1d4450d05b4fe1",
+   "name": "Carte 27 — ééé",
+   "idShort": 27,
+   "pos": 9216,
+   "closed": false,
+   "desc": "Description de la carte 27\n\nvoir https://trello.com/c/AbCd0025/25-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa096e760ef3137ab7c"
+   ],
+   "shortLink": "AbCd0027",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "66842a905ddfb1a5bb1f95b2",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 28 — ",
+   "idShort": 28,
+   "pos": 1024.5,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0028",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-05-02T09:30:00.000Z",
+   "dueComplete": false
+  },
+  {
+   "id": "66ae68dc08ac35d2ee99c9ea",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 29 — é",
+   "idShort": 29,
+   "pos": 2048,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0029",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "66d81a8862f83ad4d206fcc0",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 30 — éé",
+   "idShort": 30,
+   "pos": 3072,
+   "closed": false,
+   "desc": "Description de la carte 30\n\nvoir https://trello.com/c/AbCd0028/28-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa0232d82e8b41ac2dc",
+    "67c2daa0d4caaa5d911570d3",
+    "67c2daa0232d82e8b41ac2dc"
+   ],
+   "shortLink": "AbCd0030",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "cover": {
+    "color": "green",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "670107541c41bd23d2f38c39",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 31 — ééé",
+   "idShort": 31,
+   "pos": 4096,
+   "closed": true,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0031",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "672b45a0fac33e972c79598b",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 32 — ",
+   "idShort": 32,
+   "pos": 5120,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0032",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-09-06T09:30:00.000Z",
+   "dueComplete": true
+  },
+  {
+   "id": "659a8becdd77bcbd72c1bf9b",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 33 — é",
+   "idShort": 33,
+   "pos": 6144,
+   "closed": false,
+   "desc": "Description de la carte 33\n\nvoir https://trello.com/c/AbCd0031/31-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "AbCd0033",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "65c4ca3852fd70068c76fc64",
+   "idList": "67c2daa0d5708430e874305f",
+   "name": "Carte 34 — éé",
+   "idShort": 34,
+   "pos": 7168,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa01aec25630c9fb8c1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0034",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "65ec65842a3f1e9bcbd79a2c",
+   "idList": "67c2daa0353a85a2086a85db",
+   "name": "Carte 35 — ééé",
+   "idShort": 35,
+   "pos": 1024.5,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0d0da2f10b01d250e",
+    "67c2daa05793618ba3fc69b1"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0035",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "cover": {
+    "color": "unknown",
+    "idAttachment": null
+   }
+  },
+  {
+   "id": "6616a3d0665eb2be91a4f455",
+   "idList": "67c2daa0353a85a2086a85db",
+   "name": "Carte 36 — ",
+   "idShort": 36,
+   "pos": 2048,
+   "closed": false,
+   "desc": "Description de la carte 36\n\nvoir https://trello.com/c/AbCd0034/34-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [
+    "67c2daa096e760ef3137ab7c"
+   ],
+   "shortLink": "AbCd0036",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": [],
+   "due": "2026-01-10T09:30:00.000Z",
+   "dueComplete": false
+  },
+  {
+   "id": "663f909cd777bd79625e5d6c",
+   "idList": "67c2daa0353a85a2086a85db",
+   "name": "Carte 37 — é",
+   "idShort": 37,
+   "pos": 3072,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa0759c097bc4f78c50"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0037",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "6669cee8648ac47be7f2d07e",
+   "idList": "67c2daa0353a85a2086a85db",
+   "name": "Carte 38 — éé",
+   "idShort": 38,
+   "pos": 4096,
+   "closed": false,
+   "desc": "",
+   "idLabels": [
+    "67c2daa071074fc087b7cd75",
+    "67c2daa0c75bcf5bf77e3ab4"
+   ],
+   "idMembers": [],
+   "shortLink": "AbCd0038",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "6692bbb49f83065c8713fd01",
+   "idList": "67c2daa0353a85a2086a85db",
+   "name": "Carte archivée avec la liste",
+   "idShort": 39,
+   "pos": 5120,
+   "closed": false,
+   "desc": "Description de la carte 39\n\nvoir https://trello.com/c/AbCd0037/37-titre et https://trello.com/c/ZzZz9999 ailleurs.",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "AbCd0039",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  },
+  {
+   "id": "67c2daa0237e1f37e7e4fbe4",
+   "idList": "67c2daa01b22a0cdcbd0eb5f",
+   "name": "Orpheline",
+   "idShort": 99,
+   "pos": 1,
+   "closed": false,
+   "desc": "",
+   "idLabels": [],
+   "idMembers": [],
+   "shortLink": "OrPhEl01",
+   "badges": {
+    "comments": 0
+   },
+   "attachments": []
+  }
+ ],
+ "checklists": [
+  {
+   "id": "67c2daa0ddbd4ca2b237967b",
+   "idCard": "65bcaf4c7d00c96195790e6f",
+   "name": "A",
+   "checkItems": [
+    {
+     "name": "troisième",
+     "pos": 3,
+     "state": "incomplete"
+    },
+    {
+     "name": "première",
+     "pos": 1,
+     "state": "complete"
+    },
+    {
+     "name": "deuxième",
+     "pos": 2.5,
+     "state": "complete"
+    }
+   ]
+  },
+  {
+   "id": "67c2daa09a9fe97e2f75962a",
+   "idCard": "65bcaf4c7d00c96195790e6f",
+   "name": "B",
+   "checkItems": [
+    {
+     "name": "autre liste xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "pos": 1,
+     "state": "incomplete"
+    }
+   ]
+  },
+  {
+   "id": "67c2daa09e85639b89f23852",
+   "idCard": "668aa0c85a6e1701f5977cca",
+   "name": "C",
+   "checkItems": [
+    {
+     "name": "seul",
+     "pos": 1,
+     "state": "complete"
+    }
+   ]
+  },
+  {
+   "id": "67c2daa0a838ae4ef10cd217",
+   "idCard": "66df1d60df58cc269bb67811",
+   "name": "vide",
+   "checkItems": []
+  }
+ ],
+ "actions": [
+  {
+   "id": "67c2daa06c60d93e41def091",
+   "type": "commentCard",
+   "date": "2025-04-01T09:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    },
+    "text": "Commentaire 0 avec https://trello.com/c/AbCd0004/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa0a716e4f8cbb1707f",
+   "type": "commentCard",
+   "date": "2025-04-02T09:01:00.000Z",
+   "idMemberCreator": "67c2daa0d4caaa5d911570d3",
+   "data": {
+    "card": {
+     "id": "65e44a98dcf183e325673ef5",
+     "name": "Carte 2 — éé"
+    },
+    "text": "Commentaire 1 avec https://trello.com/c/AbCd0005/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa0c1d854d96f5345bf",
+   "type": "commentCard",
+   "date": "2025-04-03T09:02:00.000Z",
+   "idMemberCreator": "67c2daa096e760ef3137ab7c",
+   "data": {
+    "card": {
+     "id": "660e88e4ab09a95bbde9369a",
+     "name": "Carte 3 — ééé"
+    },
+    "text": "Commentaire 2 avec https://trello.com/c/AbCd0006/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa07423e2edf915d28a",
+   "type": "commentCard",
+   "date": "2025-04-04T09:03:00.000Z",
+   "idMemberCreator": "67c2daa04e9a4d5f8d0ffac8",
+   "data": {
+    "card": {
+     "id": "663775b0d091d36347807f29",
+     "name": "Carte 4 — "
+    },
+    "text": "Commentaire 3 avec https://trello.com/c/AbCd0007/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa017d83bf2d24cc196",
+   "type": "commentCard",
+   "date": "2025-04-05T09:04:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "6661b3fc17b20189066fbf6b",
+     "name": "Carte 5 — é"
+    },
+    "text": "Commentaire 4 avec https://trello.com/c/AbCd0008/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa02fcf44e4cbd51c68",
+   "type": "commentCard",
+   "date": "2025-04-06T09:05:00.000Z",
+   "idMemberCreator": "67c2daa0d4caaa5d911570d3",
+   "data": {
+    "card": {
+     "id": "668aa0c85a6e1701f5977cca",
+     "name": "Carte 6 — éé"
+    },
+    "text": "Commentaire 5 avec https://trello.com/c/AbCd0009/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   },
+   "memberCreator": {
+    "fullName": "Auteur Externe"
+   }
+  },
+  {
+   "id": "67c2daa056b7f029ccf59d87",
+   "type": "commentCard",
+   "date": "2025-04-07T09:06:00.000Z",
+   "idMemberCreator": "67c2daa096e760ef3137ab7c",
+   "data": {
+    "card": {
+     "id": "66b4df141c103f321d084e6f",
+     "name": "Carte 7 — ééé"
+    },
+    "text": "Commentaire 6 avec https://trello.com/c/AbCd0010/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa0e9fa6bc6991709f9",
+   "type": "commentCard",
+   "date": "2025-04-08T09:07:00.000Z",
+   "idMemberCreator": "67c2daa04e9a4d5f8d0ffac8",
+   "data": {
+    "card": {
+     "id": "66df1d60df58cc269bb67811",
+     "name": "Carte 8 — "
+    },
+    "text": null
+   }
+  },
+  {
+   "id": "67c2daa03efdb1945ad086b7",
+   "type": "commentCard",
+   "date": "2025-04-09T09:08:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "67080a2c6af92b1375bc28f4",
+     "name": "Carte 9 — é"
+    },
+    "text": "Commentaire 8 avec https://trello.com/c/AbCd0002/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa00ec22c84c469114e",
+   "type": "commentCard",
+   "date": "2025-04-10T09:09:00.000Z",
+   "idMemberCreator": "67c2daa0d4caaa5d911570d3",
+   "data": {
+    "card": {
+     "id": "6731bbd8f2b6c9c4edce3102",
+     "name": "Carte 10 — éé"
+    },
+    "text": "Commentaire 9 avec https://trello.com/c/AbCd0003/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa070f54219504b71ae",
+   "type": "commentCard",
+   "date": "2025-04-11T09:10:00.000Z",
+   "idMemberCreator": "67c2daa096e760ef3137ab7c",
+   "data": {
+    "card": {
+     "id": "65a102242a7665885f352fc4",
+     "name": "Carte 11 — ééé"
+    },
+    "text": "Commentaire 10 avec https://trello.com/c/AbCd0004/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa082749de7338af0b2",
+   "type": "commentCard",
+   "date": "2025-04-12T09:11:00.000Z",
+   "idMemberCreator": "67c2daa04e9a4d5f8d0ffac8",
+   "data": {
+    "card": {
+     "id": "65cb40703a9cdadee0220bd2",
+     "name": "Carte 12 — "
+    },
+    "text": "Commentaire 11 avec https://trello.com/c/AbCd0005/lien et https://trello.com/c/ZzZz9999/x — « é »"
+   }
+  },
+  {
+   "id": "67c2daa0933bb6652f0a95b3",
+   "type": "commentCard",
+   "date": "2025-04-30T10:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "67c2daa07253ac48f3c4c8ff"
+    },
+    "text": "carte inconnue"
+   }
+  },
+  {
+   "id": "67c2daa05979448381413ce8",
+   "type": "createCard",
+   "date": "2025-01-01T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    },
+    "list": {
+     "name": "À faire"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0f52e970b2b712345",
+   "type": "updateCard",
+   "date": "2025-01-02T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65e44a98dcf183e325673ef5",
+     "name": "Carte 2 — éé"
+    },
+    "listBefore": {
+     "name": "À faire"
+    },
+    "listAfter": {
+     "name": "En cours"
+    },
+    "old": {
+     "idList": "x"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0d94ab3e53bb12b80",
+   "type": "updateCard",
+   "date": "2025-01-03T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65e44a98dcf183e325673ef5",
+     "name": "Carte 2 — éé",
+     "dueComplete": true
+    },
+    "old": {
+     "dueComplete": false
+    }
+   }
+  },
+  {
+   "id": "67c2daa0c38962b9f8784cc3",
+   "type": "updateCard",
+   "date": "2025-01-04T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65e44a98dcf183e325673ef5",
+     "name": "nouveau",
+     "due": "2026-02-02T10:00:00.000Z"
+    },
+    "old": {
+     "due": null,
+     "name": "ancien",
+     "desc": ""
+    }
+   }
+  },
+  {
+   "id": "67c2daa00a966ce6e8c86d4f",
+   "type": "updateCard",
+   "date": "2025-01-05T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "660e88e4ab09a95bbde9369a",
+     "name": "Carte 3 — ééé",
+     "due": null
+    },
+    "old": {
+     "due": "x"
+    }
+   }
+  },
+  {
+   "id": "67c2daa09654ea31a28cfecb",
+   "type": "addMemberToCard",
+   "date": "2025-01-06T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "663775b0d091d36347807f29",
+     "name": "Carte 4 — "
+    },
+    "idMember": "67c2daa0d4caaa5d911570d3"
+   }
+  },
+  {
+   "id": "67c2daa092567354c09a66a1",
+   "type": "removeMemberFromCard",
+   "date": "2025-01-07T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "663775b0d091d36347807f29",
+     "name": "Carte 4 — "
+    },
+    "idMember": "67c2daa096e760ef3137ab7c"
+   },
+   "member": {
+    "fullName": "Nom Explicite"
+   }
+  },
+  {
+   "id": "67c2daa0c444ce4d2b326cb9",
+   "type": "removeMemberFromCard",
+   "date": "2025-01-08T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "663775b0d091d36347807f29",
+     "name": "Carte 4 — "
+    }
+   }
+  },
+  {
+   "id": "67c2daa0bce38df6b13640f6",
+   "type": "addAttachmentToCard",
+   "date": "2025-01-09T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    },
+    "attachment": {
+     "name": "cahier des charges.pdf"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0cbb7150741ab1de2",
+   "type": "addAttachmentToCard",
+   "date": "2025-01-09T09:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    }
+   }
+  },
+  {
+   "id": "67c2daa08d12164322051ff8",
+   "type": "addLabelToCard",
+   "date": "2025-01-10T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "6661b3fc17b20189066fbf6b",
+     "name": "Carte 5 — é"
+    },
+    "label": {
+     "name": "Urgent",
+     "color": "red"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0c50a9182aba19a05",
+   "type": "removeLabelFromCard",
+   "date": "2025-01-11T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "6661b3fc17b20189066fbf6b",
+     "name": "Carte 5 — é"
+    },
+    "text": "ancien texte",
+    "label": {
+     "color": "nope"
+    }
+   }
+  },
+  {
+   "id": "67c2daa03d8a9918e8d7f41f",
+   "type": "updateCheckItemStateOnCard",
+   "date": "2025-01-12T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    },
+    "checkItem": {
+     "name": "première",
+     "state": "complete"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0a2f43c945d605203",
+   "type": "updateCheckItemStateOnCard",
+   "date": "2025-01-13T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    },
+    "checkItem": {
+     "name": "première",
+     "state": "incomplete"
+    }
+   }
+  },
+  {
+   "id": "67c2daa0db8265400a876fbb",
+   "type": "deleteCard",
+   "date": "2025-01-14T08:00:00.000Z",
+   "idMemberCreator": "67c2daa0232d82e8b41ac2dc",
+   "data": {
+    "card": {
+     "id": "65bcaf4c7d00c96195790e6f",
+     "name": "Carte 1 — é"
+    }
+   }
+  }
+ ]
+}
