@@ -34,6 +34,13 @@
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
     <!-- Versions épinglées (§7) ; tout le reste vient du BOM Spring Boot 4.2.0 -->
+    <!--
+      Tomcat : le BOM Boot 4.2.0 apporte 11.0.27, touché par CVE-2026-118028 (CRITICAL, corrigée en 11.0.29).
+      Pas encore 11.0.30 : elle répond 414 et non 400 à une ligne de requête trop longue, comportement figé par
+      TomcatQueryDivergenceIT (board, U22) ; la montée demande une décision et la mise à jour du test.
+      Retirer cette surcharge quand le BOM Boot gère 11.0.29 ou plus.
+    -->
+    <tomcat.version>11.0.29</tomcat.version>
     <spring-cloud.version>2026.0.0</spring-cloud.version>
     <archunit.version>1.5.1</archunit.version>
     <rest-assured.version>6.3.0</rest-assured.version>
@@ -525,6 +532,13 @@
       <id>notification-module</id>
       <activation><file><exists>${basedir}/notification-service/pom.xml</exists></file></activation>
       <modules><module>notification-service</module></modules>
+    </profile>
+
+    <!-- import-service (I-ADR-1) : même mécanisme qu'attachment-module (A-ATT-8). -->
+    <profile>
+      <id>import-module</id>
+      <activation><file><exists>${basedir}/import-service/pom.xml</exists></file></activation>
+      <modules><module>import-service</module></modules>
     </profile>
 
     <!-- Contrôles de qualité (BackReviewer) : Spotless, Checkstyle Google, Nullness Checker sur src/main -->

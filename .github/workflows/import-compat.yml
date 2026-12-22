@@ -1,0 +1,263 @@
+# Compatibilité Symfony ↔ import-service (docs/ci/requests/import-t0.md IC2, job import-compat ; ordre de
+# travail phase 6 T0 §5) :
+#   import-compose-check  SC-IMPORT-036 sur « docker compose config », sans construction ;
+#   import-compat         pile compose jetable : compte MariaDB (SC-IMPORT-033), routage (SC-IMPORT-017,
+#                         aucune route basculée en T0), garde de dérive de l'oracle PHP, démarrage
+#                         d'import-service, fuite des journaux (SC-IMPORT-031).
+# Aucun appel à Trello : réseau import-egress jamais attaché, aucun secret Trello.
+name: import-compat
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « import_compat » ; PR seulement.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  import-compose-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: SC-IMPORT-036 (docker compose config)
+        run: |
+          set -euo pipefail
+          .github/scripts/import-compose-check.sh
+          mkdir -p "$RUNNER_TEMP/compose-config"
+          # Configuration publiée sans aucune valeur d'environnement (noms de variables seulement).
+          docker compose --env-file /dev/null -p taskora-ci-import-cfg -f docker-compose.yml --profile import config --format json \
+            | jq '.services.import | .environment |= with_entries(.value = "…")' > "$RUNNER_TEMP/compose-config/import.json"
+      - name: Configuration contrôlée
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-compose-config
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-config/
+
+  import-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-import-t0
+      # Projet dédié (jamais « taskora » ni « taskora-e2e »). --env-file /dev/null : aucun .env lu.
+      # La surcouche import-egress n'est JAMAIS ajoutée ici.
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-import-t0
+        -f docker-compose.yml --profile import
+      API_BIND: 127.0.0.1
+      WEB_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      # Le marqueur est activé : le test de routage vérifie qu'aucune réponse passée par nginx ne le porte.
+      IMPORT_ROUTING_MARKER: "on"
+      RUNNER_IMAGE: taskora-ci-import-runner:local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+
+      # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12). IDENTITY_DB_PASSWORD est
+      # exigé par le script d'init.
+      - name: Secrets éphémères
+        run: |
+          names="JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT IMPORT_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET"
+          seen=""
+          for name in $names; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # (c) Garde de l'oracle : les JSON versionnés ont été produits par les sources Symfony actuelles, et
+      # couvrent la liste de generate.sh. PHP n'est jamais lancé.
+      - name: Garde de dérive de l'oracle PHP
+        run: |
+          set -euo pipefail
+          dir=services/import-service/src/test/resources/php-oracle
+          jq -r 'objects | .header.sources // {} | to_entries[] | "\(.value)  backend/\(.key)"' "$dir"/*.json \
+            | sort -u > "$RUNNER_TEMP/oracle.sha256"
+          listed="$(sed -n '/^SOURCES="/,/"$/p' "$dir/generate.sh" | sed -e 's/^SOURCES="//' -e 's/"$//' | tr -s ' ' '\n' | sed '/^$/d' | sed 's|^|backend/|' | sort)"
+          [ -n "$listed" ] || { echo "::error::liste SOURCES de generate.sh illisible"; exit 1; }
+          [ "$(awk '{print $2}' "$RUNNER_TEMP/oracle.sha256" | sort)" = "$listed" ] \
+            || { echo "::error::Les en-têtes des JSON ne couvrent pas exactement les sources de generate.sh."; exit 1; }
+          if ! sha256sum -c --quiet "$RUNNER_TEMP/oracle.sha256"; then
+            echo "::error::Sources Symfony modifiées depuis la génération de l'oracle : régénérer l'oracle (import)."
+            exit 1
+          fi
+          echo "Oracle à jour : $(wc -l < "$RUNNER_TEMP/oracle.sha256") sources vérifiées."
+
+      # (b) Routage nginx et taskora-upstream dans les deux sens (ressources jetables, hors pile).
+      - name: Routage des emplacements d'import et liste fermée des clés IMPORT_*
+        run: frontend/docker/tests/nginx-routing-import.sh taskora-ci-import-routing
+
+      - name: Préchauffage Maven (hors ligne ensuite)
+        working-directory: services
+        run: ./mvnw -B -ntp -pl import-service -am verify -Pcompat -DskipITs -Dtest=ArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Conteneur des tests compat (JDK + client Docker)
+        run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
+
+      - name: Démarrer database, api et web
+        id: base
+        run: |
+          set -euo pipefail
+          # Variable vide au premier démarrage : sur un volume neuf, initdb créerait sinon le compte import
+          # avant le contrôle « sans IMPORT_DB_PASSWORD » de SC-IMPORT-033.
+          IMPORT_DB_PASSWORD='' $COMPOSE up -d --build database api web
+          deadline=$((SECONDS + 600))
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)")" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::api ou web pas prêt après 10 min"; exit 1; }
+            sleep 5
+          done
+
+      # (a) SC-IMPORT-033 : sans IMPORT_DB_PASSWORD, ni compte ni schéma ; avec, droits EXACTS
+      # d'import-grants.sql, y compris après un second passage ; schéma taskora inchangé.
+      - name: SC-IMPORT-033 — compte import (db-init rejoué)
+        if: ${{ !cancelled() && steps.base.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, jamais sur le runner
+          root_sql() {
+            $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot --batch --skip-column-names'
+          }
+          fingerprint() {
+            root_sql <<'SQL' | sha256sum | cut -d' ' -f1
+          SELECT TABLE_NAME, COLUMN_NAME, ORDINAL_POSITION, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='taskora' ORDER BY 1,3;
+          SELECT TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, NON_UNIQUE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='taskora' ORDER BY 1,2,3;
+          SELECT TABLE_NAME, CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA='taskora' ORDER BY 1,2;
+          SQL
+          }
+          before="$(fingerprint)"
+          $COMPOSE run --rm --no-deps -e IMPORT_DB_PASSWORD= db-init
+          [ "$(echo "SELECT COUNT(*) FROM mysql.user WHERE User='import';" | root_sql)" = 0 ] \
+            || fail "compte import créé sans IMPORT_DB_PASSWORD"
+          [ "$(echo "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='import';" | root_sql)" = 0 ] \
+            || fail "schéma import créé sans IMPORT_DB_PASSWORD"
+          expected="$(python3 -I .github/scripts/import-grants.py < services/import-service/src/test/resources/db/import-grants.sql)"
+          [ -n "$expected" ] || fail "import-grants.sql vide"
+          for pass in 1 2; do
+            $COMPOSE run --rm --no-deps db-init
+            # IDENTIFIED BY retiré avant tout traitement : l'empreinte du mot de passe n'est jamais affichée.
+            got="$(echo "SHOW GRANTS FOR 'import'@'%';" | root_sql \
+              | sed -E "s/ IDENTIFIED BY PASSWORD '[^']*'//" | python3 -I .github/scripts/import-grants.py)"
+            if [ "$got" != "$expected" ]; then
+              diff <(echo "$expected") <(echo "$got") || true
+              fail "droits du compte import différents d'import-grants.sql (passage $pass)"
+            fi
+          done
+          [ "$(fingerprint)" = "$before" ] || fail "schéma taskora modifié par db-init"
+          echo "Compte import : droits exacts ; schéma taskora inchangé."
+
+      # (d) import-service non routé : construit, puis « healthy » en moins de 60 s, sur « backend » seul.
+      - name: Démarrer import (healthy en moins de 60 s, aucune sortie réseau)
+        id: stack
+        if: ${{ !cancelled() && steps.base.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          $COMPOSE build import jwt-public
+          $COMPOSE run --rm --no-deps jwt-public
+          start=$SECONDS
+          $COMPOSE up -d --no-deps import
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q import)")" = healthy ]; do
+            [ $((SECONDS - start)) -lt 60 ] || { $COMPOSE ps; echo "::error::import pas « healthy » en 60 s"; exit 1; }
+            sleep 2
+          done
+          echo "import healthy en $((SECONDS - start)) s."
+          networks="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$($COMPOSE ps -q import)")"
+          [ "$networks" = "${PROJECT}_backend " ] || { echo "::error::réseaux d'import « $networks »"; exit 1; }
+          [ "$(docker network inspect -f '{{.Internal}}' "${PROJECT}_backend")" = true ] \
+            || { echo "::error::réseau backend non interne"; exit 1; }
+
+      # (b) Tests dans le conteneur, réseau « backend » du projet, Maven hors ligne, sans socket Docker.
+      - name: SC-IMPORT-017 — ImportRoutingCompatTest
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          shown="$($COMPOSE exec -T web taskora-upstream show | grep '^IMPORT_' | tr '\n' ' ')"
+          [ "$shown" = "IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80 " ] \
+            || { echo "::error::amonts import « $shown », attendu api:80"; exit 1; }
+          menv=()
+          if [ -n "${MAVEN_ARGS:-}" ]; then menv+=(-e "MAVEN_ARGS=${MAVEN_ARGS//$GITHUB_WORKSPACE//w}"); fi
+          if [ -n "${MAVEN_MIRROR_URL:-}" ]; then menv+=(-e "MAVEN_MIRROR_URL=$MAVEN_MIRROR_URL"); fi
+          if [ -n "${MVNW_REPOURL:-}" ]; then menv+=(-e "MVNW_REPOURL=$MVNW_REPOURL"); fi
+          docker run --rm --network "${PROJECT}_backend" \
+            -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 "${menv[@]}" \
+            "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl import-service verify -Pcompat -DskipITs \
+            -Dtest=ImportRoutingCompatTest -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
+            -Dcompat.claim.url=http://web:8088 -Dcompat.import.url=http://import:8080
+          # Garde « tests réellement exécutés » : rapport présent, au moins un test, aucun ignoré.
+          report="services/import-service/target/surefire-reports/TEST-com.taskora.imports.compat.ImportRoutingCompatTest.xml"
+          head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport ImportRoutingCompatTest absent"; exit 1; }
+          grep -qE ' tests="[1-9][0-9]*"' <<<"$head" || { echo "::error::ImportRoutingCompatTest : aucun test exécuté"; exit 1; }
+          grep -q ' skipped="0"' <<<"$head" || { echo "::error::ImportRoutingCompatTest : tests ignorés"; exit 1; }
+          echo "ImportRoutingCompatTest : exécuté, aucun test ignoré."
+
+      # (e) Toujours exécuté et bloquant : secrets éphémères, jeton JWT, clé et jeton Trello synthétiques.
+      # Journaux et rapports publiés seulement s'ils sont propres.
+      - name: Contrôle de fuite des journaux et des rapports
+        id: leak
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compose-logs"
+          log="$RUNNER_TEMP/compose-logs/compose.log"
+          $COMPOSE logs --no-color > "$log" 2>&1 || true
+          leak=""
+          for name in JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT IMPORT_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+            if [ -n "${!name:-}" ] && grep -qF -- "${!name}" "$log"; then leak="$leak $name"; fi
+          done
+          if grep -qE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak="$leak jeton-JWT"; fi
+          if ! .github/scripts/import-trello-leak-check.sh "$log" \
+            services/import-service/target/surefire-reports services/import-service/target/failsafe-reports; then
+            leak="$leak identifiant-Trello"
+          fi
+          if [ -n "$leak" ]; then
+            rm -f "$log"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Fuite dans les journaux ou rapports :$leak (non publiés)."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Rapports de tests
+        if: always() && steps.leak.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-compat-reports
+          retention-days: 14
+          if-no-files-found: ignore
+          path: services/import-service/target/surefire-reports/
+      - name: Publier les journaux compose
+        if: failure() && steps.leak.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-compat-compose-logs
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-logs/
+
+      # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
+      - name: Arrêt de la pile
+        if: always()
+        run: |
+          $COMPOSE down -v --remove-orphans
+          docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true

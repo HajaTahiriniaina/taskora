@@ -1,0 +1,114 @@
+{
+  "norm": [
+    "Élodie Durand", "elodie durand", "  elodie   DURAND  ", "ÉLODIE\tDURAND", "Žluťoučký kůň", "Ørsted", "Straße", "ß",
+    "Łukasz", "Çağrı", "naïve café", "Cœur d'Ælfred", "Zoë", "ÀÉÎÕÜ àéîõü", "Müller", "Ñandú", "Dvořák", "Łódź", "İstanbul",
+    "O'Brien", "Jean-Pierre", "日本語", "Привет мир", "😀 Smile", "", "   ", "a  b   c", "A\nB", "ǅ", "ﬁnance", "Ａｂｃ", "Mc​Donald", "René Durand"
+  ],
+  "dateFromId": [
+    "5f0b9c1a2d3e4f5061728394", "00000000abcdef0123456789", "ffffffffffffffffffffffff", "65b5f1e0000000000000000a",
+    "68fd4d58aaaaaaaaaaaaaaaa", "67e5aa80bbbbbbbbbbbbbbbb", "68fd3c70cccccccccccccccc", "5f0b9c1", "", "zz-not-hex", "5F0B9C1A2D3E4F5061728394", "5f0b9c1aXYZ", "12345678"
+  ],
+  "history": {
+    "exports": ["exports/reference.json"],
+    "memberNamesFrom": "exports/reference.json",
+    "extra": [
+      {"type": "createCard"},
+      {"type": "createCard", "data": {"list": {"name": 12}}},
+      {"type": "updateCard", "data": {"old": {"due": null, "dueComplete": null, "name": null, "desc": null}, "card": {"name": "N", "dueComplete": 0, "due": "2026-01-01T00:00:00.000Z"}}},
+      {"type": "updateCard", "data": {"old": {"name": "A"}, "card": {}}},
+      {"type": "updateCard", "data": {"listBefore": {"name": "A"}, "listAfter": {}, "old": {"dueComplete": true, "name": "X"}, "card": {"dueComplete": true, "name": "Y"}}},
+      {"type": "updateCard", "data": {"listBefore": {"name": "A"}}},
+      {"type": "addMemberToCard", "data": {"idMember": "inconnu"}},
+      {"type": "addMemberToCard", "member": {"fullName": "Explicite"}, "data": {"idMember": "inconnu"}},
+      {"type": "addLabelToCard", "data": {"text": "texte seul"}},
+      {"type": "addLabelToCard", "data": {"label": {"name": "L", "color": "green_dark"}}},
+      {"type": "removeLabelFromCard", "data": {}},
+      {"type": "updateCheckItemStateOnCard", "data": {}},
+      {"type": "updateCheckItemStateOnCard", "data": {"checkItem": {"state": "complete"}}},
+      {"type": "addAttachmentToCard", "data": {"attachment": {"name": "é.pdf"}}},
+      {"type": "unknownType", "data": {}},
+      {}
+    ]
+  },
+  "fileUrl": [
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://api.trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://api.trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/",
+    "http://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com.evil.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://evil.com/https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://169.254.169.254/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com@evil.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com:443/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com:8443/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://TRELLO.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com/1/cards/5F0B9C1A2D3E4F5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f506172839/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a b.pdf",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/previews/a.png",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf\n",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf\nhttps://evil.com",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/é.pdf",
+    "https://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/../../x",
+    "ftp://trello.com/1/cards/5f0b9c1a2d3e4f5061728394/attachments/5f0b9c1a2d3e4f5061728395/download/a.pdf",
+    "", " ", "trello.com"
+  ],
+  "credentials": [
+    {"key": "0123456789abcdef0123456789abcdef", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "A1234567890123456789012345678901"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "A123456789012345678901234567890"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "T-ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "x"},
+    {"key": "0123456789ABCDEF0123456789abcdef", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcde", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcdef0", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcdef\n", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789\n"},
+    {"key": "", "token": ""},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789"},
+    {"key": "0123456789abcdef0123456789abcdef", "token": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef012345678"}
+  ],
+  "links": [
+    "https://trello.com/c/AbCd1234/12-titre",
+    "http://trello.com/c/AbCd1234",
+    "voir https://trello.com/c/AbCd1234/12-titre-long?x=1, et https://trello.com/c/Zz9y8x7w.",
+    "(https://trello.com/c/AbCd1234/titre) [https://trello.com/c/AbCd1234/t] \"https://trello.com/c/AbCd1234/t\" 'https://trello.com/c/AbCd1234/t' <https://trello.com/c/AbCd1234/t>",
+    "https://trello.com/c/ZzZz9999 autre tableau",
+    "https://trello.com/c/AbCd1234extra",
+    "https://trello.com/c/AbCd123",
+    "https://www.trello.com/c/AbCd1234/x",
+    "https://trello.com/b/AbCd1234/x",
+    "HTTPS://trello.com/c/AbCd1234/x",
+    "https://trello.com/c/abcd1234/x",
+    "https://trello.com/c/AbCd1234/é-accent",
+    "https://trello.com/c/AbCd1234/a\nhttps://trello.com/c/Zz9y8x7w/b",
+    "sans lien trello.com/c/AbCd1234",
+    "trello.com/c/ puis https://trello.com/c/AbCd1234",
+    ""
+  ],
+  "linkShortLinks": {"AbCd1234": 12, "Zz9y8x7w": 3},
+  "users": [
+    {"id": 1, "name": "Alice Martin", "email": "alice@exemple.test"},
+    {"id": 2, "name": "Élodie Durand", "email": "elodie@exemple.test"},
+    {"id": 3, "name": "Bob Lemoine", "email": "bob3@exemple.test"},
+    {"id": 4, "name": "Bob Lemoine", "email": "bob4@exemple.test"},
+    {"id": 5, "name": "Zoë Nobody", "email": "zoe@exemple.test"},
+    {"id": 6, "name": "Chloé Trash", "email": "chloe@exemple.test"},
+    {"id": 7, "name": "Ørsted Strasse", "email": "orsted@exemple.test"}
+  ],
+  "boards": [
+    {"title": "Équipe", "owner": 1, "members": [1, 2, 3, 4, 7]},
+    {"title": "Corbeille", "owner": 1, "members": [1, 6], "trashed": true},
+    {"title": "Autre", "owner": 5, "members": [5]}
+  ],
+  "owner": 1,
+  "imports": [
+    {"name": "reference", "export": "exports/reference.json"},
+    {"name": "numbering-248", "export": "exports/numbering-248.json"},
+    {"name": "edge", "export": "exports/edge.json"},
+    {"name": "ei3-duplicate-idshort", "export": "exports/ei3-duplicate-idshort.json"},
+    {"name": "id3-idshort-text", "export": "exports/id3-idshort-text.json"},
+    {"name": "ei2-due-invalid", "export": "exports/ei2-due-invalid.json"},
+    {"name": "ei2-name-array", "export": "exports/ei2-name-array.json"}
+  ]
+}
