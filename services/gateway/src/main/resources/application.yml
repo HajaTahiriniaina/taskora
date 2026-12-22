@@ -1,0 +1,57 @@
+# gateway (G-ADR-9) : toute valeur vient d'une variable d'environnement, jamais du dépôt.
+spring:
+  application:
+    name: gateway
+  main:
+    banner-mode: "off"
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Sans proxy de confiance, Spring Cloud Gateway n'émet aucun X-Forwarded-*. La gateway n'est
+          # joignable que depuis le réseau backend, derrière nginx (DP-GW-1) : la chaîne reçue est gardée.
+          trusted-proxies: ".*"
+          # nginx envoie X-Real-IP, X-Forwarded-For et X-Forwarded-Proto seulement (G-ADR-5).
+          forwarded:
+            enabled: false
+          x-forwarded:
+            for-enabled: true
+            proto-enabled: true
+            host-enabled: false
+            port-enabled: false
+            prefix-enabled: false
+          httpclient:
+            connect-timeout: 5000
+            response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:300s}
+            wiretap: false
+          httpserver:
+            wiretap: false
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+gateway:
+  jwt:
+    public-key-path: ${JWT_PUBLIC_KEY_PATH}
+  upstreams:
+    file: ${GATEWAY_UPSTREAMS_FILE:/run/taskora-switches/upstreams.conf}
+    poll: ${GATEWAY_UPSTREAMS_POLL:2s}
+  # Interrupteur E9, inerte en G0 : aucun filtre (G-ADR-8).
+  login-limit:
+    enabled: ${GATEWAY_LOGIN_LIMIT_ENABLED:false}
+    max-failures: 10
+    window: 15m
+
+logging:
+  level:
+    root: INFO
