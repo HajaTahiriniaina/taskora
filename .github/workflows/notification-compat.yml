@@ -3,11 +3,13 @@
 #   notification-compose-check  SC-NOTIF-019 sur « docker compose config », sans construction ;
 #   notification-compat         pile compose jetable : migration du fichier d'amonts de nginx, SC-NOTIF-008
 #                               (aucune route basculée en T0), passes de T1 (docs/ci/requests/notification-t1.md
-#                               NT1-T1 : A tout sur Symfony, B T1 basculée, C retour), garde de dérive de l'oracle
+#                               NT1-T1 : A tout sur Symfony, B T1 basculée, C retour), passes de T2
+#                               (notification-t2.md NT1-T2 : A2, B2, C2, puis A2-VAPID), garde de dérive de l'oracle
 #                               PHP, fuite des journaux.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet, comme attachment-compat (écart accepté, AT3 point 6). Aucun appel à un service push
-# réel : clés VAPID vides (Web Push non configuré), réseau push_egress jamais attaché.
+# réel : clés VAPID vides (Web Push non configuré) sauf la passe A2-VAPID (paire synthétique générée dans le
+# job, jamais affichée), réseau push_egress jamais attaché.
 name: notification-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « notification_compat » :
@@ -62,6 +64,7 @@ jobs:
         docker compose --env-file /dev/null -p taskora-ci-notification
         -f docker-compose.yml -f docker-compose.board-dev.yml -f docker-compose.attachment-dev.yml
         -f docker-compose.attachment-ci.yml -f docker-compose.notification-dev.yml
+        -f docker-compose.notification-vapid-ci.yml
         --profile identity --profile board --profile attachment --profile notification
       API_BIND: 127.0.0.1
       BOARD_BIND: 127.0.0.1
@@ -255,6 +258,91 @@ jobs:
           done
           echo "identity, board et attachment inchangés."
 
+      # NT1-T2. Mêmes états de référence ; aucun service ne bouge entre A2 et C2.
+      - name: Relever l'état de tous les services (T2)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          for svc in identity board attachment api web notification; do
+            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")" > "$RUNNER_TEMP/$svc-t2.ref"
+          done
+      - name: "T2 passe A2 : tout sur Symfony, VAPID vides (SC-NOTIF-021, N-DV-9)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/notification-run.sh t2-a T2MirrorCompatibilityTest,T2MirrorScopeTest,CrossWritersPushCompatTest
+      # Retour à api:80 dans le « trap » : fait même si la passe échoue.
+      - name: "T2 passe B2 : T2 sur notification-service, puis retour"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          show() { $COMPOSE exec -T web taskora-upstream show; }
+          before="$(show)"
+          back() { $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T2_UPSTREAM=api:80 > /dev/null; }
+          trap back EXIT
+          $COMPOSE exec -T web taskora-upstream set NOTIFICATION_T2_UPSTREAM=notification:8080 > /dev/null
+          expected="$(sed 's/^NOTIFICATION_T2_UPSTREAM=.*/NOTIFICATION_T2_UPSTREAM=notification:8080/' <<< "$before")"
+          got="$(show)"
+          [ "$got" = "$expected" ] || { echo "::error::amonts inattendus en passe B2 : $(tr '\n' ' ' <<< "$got")"; exit 1; }
+          docker/compat-runner/notification-run.sh t2-b 'NotificationRoutingT2CompatTest,NotificationRoutingCompatTest#internalNotExposed+othersUnchanged+markerActiveOnDirectPort'
+      - name: "T2 passe C2 : retour sur Symfony"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          shown="$($COMPOSE exec -T web taskora-upstream show | grep '^NOTIFICATION_' | tr '\n' ' ')"
+          [ "$shown" = "NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80 " ] \
+            || { echo "::error::amonts notification « $shown » après le retour, attendu api:80 partout"; exit 1; }
+          docker/compat-runner/notification-run.sh t2-c NotificationRoutingCompatTest
+      - name: Aucun service recréé ni redémarré entre A2 et C2
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          for svc in identity board attachment api web notification; do
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
+            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-t2.ref")" ] \
+              || { echo "::error::$svc recréé ou redémarré pendant les passes de T2"; exit 1; }
+          done
+          echo "Aucun service redémarré entre A2 et C2."
+
+      # Passe A2-VAPID, APRÈS C2 (la recréation d'api et de notification ne doit pas toucher A2..C2) : paire
+      # P-256 synthétique générée ici (base64url sans remplissage, format d'app:push:keys), masquée avant
+      # toute écriture, jamais affichée, détruite avec la pile. Aucun POST /api/push/test dans cette passe.
+      - name: "T2 passe A2-VAPID : paire synthétique identique pour api et notification"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          b64u() { xxd -r -p | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          dir="$(mktemp -d)"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$dir/k.pem" 2> /dev/null
+          text="$(openssl ec -in "$dir/k.pem" -text -noout 2> /dev/null)"
+          priv="$(awk '/^priv:/{f=1;next} /^pub:/{f=0} f' <<< "$text" | tr -d ' :\n' | tail -c 64)"
+          pub="$(awk '/^pub:/{f=1;next} /^ASN1/{f=0} f' <<< "$text" | tr -d ' :\n')"
+          rm -rf "$dir"
+          pubb="$(printf '%s' "$pub" | b64u)"
+          privb="$(printf '%s' "$priv" | b64u)"
+          [ "${#pub}" -eq 130 ] && [ "${#priv}" -eq 64 ] || { echo "::error::paire VAPID synthétique invalide"; exit 1; }
+          echo "::add-mask::$pubb"
+          echo "::add-mask::$privb"
+          {
+            echo "NOTIFICATION_VAPID_PUBLIC_KEY=$pubb"
+            echo "NOTIFICATION_VAPID_PRIVATE_KEY=$privb"
+            echo "NOTIFICATION_VAPID_SUBJECT=mailto:ci@example.test"
+          } >> "$GITHUB_ENV"
+          expected_sha="$(printf '%s' "$pubb" | sha256sum | cut -d' ' -f1)"
+          export NOTIFICATION_VAPID_PUBLIC_KEY="$pubb" NOTIFICATION_VAPID_PRIVATE_KEY="$privb" NOTIFICATION_VAPID_SUBJECT="mailto:ci@example.test"
+          $COMPOSE up -d --no-deps --force-recreate api notification
+          deadline=$((SECONDS + 300))
+          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
+          until [ "$(health notification)" = healthy ] && [ "$(health api)" = healthy ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then $COMPOSE ps; echo "::error::api ou notification non prêt après recréation"; exit 1; fi
+            sleep 5
+          done
+          # Empreinte (N-ADR-12 point 7) : sha256 de la clé publique configurée dans notification.
+          out="$($COMPOSE exec -T notification java org.springframework.boot.loader.launch.JarLauncher --notification.vapid-fingerprint)"
+          grep -qx 'vapid.configured=true' <<< "$out" || { echo "::error::notification : VAPID non configuré"; exit 1; }
+          grep -qx "vapid.publicKey.sha256=$expected_sha" <<< "$out" || { echo "::error::empreinte VAPID de notification différente de celle de la paire du job"; exit 1; }
+          echo "Empreinte VAPID de notification conforme à la paire du job."
+      - name: "T2 passe A2-VAPID : tests (-Dcompat.vapid=on)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/notification-run.sh t2-vapid T2MirrorCompatibilityTest,T2MirrorScopeTest,CrossWritersPushCompatTest -Dcompat.vapid=on
+
       # Passe 3 (NT3 point 6.3) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
       # PHP n'est jamais lancé.
       - name: Garde de dérive de l'oracle PHP
@@ -308,6 +396,15 @@ jobs:
           # NT1-T1 point 5 : aucun texte de message semé par les passes de T1.
           for seeded in 'msg-t1-compat-' 'Ex aequo ' 'Croisée ' 'Insérée par un autre écrivain'; do
             if grep -qF -- "$seeded" <<<"$notif"; then leak="$leak message-semé(notification)"; fi
+          done
+          # NT1-T2 point 6 : aucun endpoint (préfixe de chemin t2-compat-), p256dh ou auth semé, ni vapid t= dans
+          # les journaux de notification et d'api (VAPID synthétique : clés non plus).
+          apilog="$($COMPOSE logs --no-color api 2>/dev/null || true)"
+          if grep -qF 't2-compat-' "$log"; then leak="$leak endpoint-semé(t2-compat-)"; fi
+          if grep -qiE 'p256dh|"auth"|auth=' <<<"$notif$apilog"; then leak="$leak p256dh-auth(notification,api)"; fi
+          if grep -qiF 'vapid t=' <<<"$notif$apilog"; then leak="$leak en-tête-VAPID(notification,api)"; fi
+          for k in NOTIFICATION_VAPID_PUBLIC_KEY NOTIFICATION_VAPID_PRIVATE_KEY; do
+            if [ -n "${!k:-}" ] && grep -qF -- "${!k}" "$log"; then leak="$leak clé-VAPID($k)"; fi
           done
           if [ -n "$leak" ]; then
             rm -f "$log"
