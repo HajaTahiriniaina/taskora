@@ -15,8 +15,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Calcule l'URL d'amont de chaque requête (G-ADR-3) : {@code http://host:port} de la famille,
- * chemin et chaîne de requête transmis sous forme brute (G-ADR-5). Ajoute {@code X-Real-IP} s'il
- * manque (comme nginx derrière lequel il est conservé).
+ * chemin et chaîne de requête transmis sous forme brute (G-ADR-5). Ajoute {@code X-Real-IP} et
+ * {@code X-Forwarded-Proto} s'ils manquent ; ceux de nginx sont conservés tels quels.
  */
 @Component
 public final class UpstreamRoutingFilter implements GlobalFilter, Ordered {
@@ -55,7 +55,18 @@ public final class UpstreamRoutingFilter implements GlobalFilter, Ordered {
                 + original.getRawPath()
                 + (rawQuery == null ? "" : "?" + rawQuery));
     exchange.getAttributes().put(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR, target);
-    return chain.filter(withRealIp(exchange));
+    return chain.filter(withForwardedProto(withRealIp(exchange)));
+  }
+
+  private static ServerWebExchange withForwardedProto(ServerWebExchange exchange) {
+    String scheme = exchange.getRequest().getURI().getScheme();
+    if (scheme == null || exchange.getRequest().getHeaders().containsHeader("X-Forwarded-Proto")) {
+      return exchange;
+    }
+    return exchange
+        .mutate()
+        .request(request -> request.header("X-Forwarded-Proto", scheme))
+        .build();
   }
 
   private static ServerWebExchange withRealIp(ServerWebExchange exchange) {

@@ -22,6 +22,24 @@
   <name>gateway</name>
   <description>Point d'entrée unique de /api/** (phase 7 de la migration Symfony vers Spring Boot)</description>
 
+  <!--
+    Revue G0, B1 : même import que services/pom.xml, même propriété, donc aucun changement de version. Sans
+    lui, la sous-recette OpenRewrite AddSpringCloudDependenciesBom (UpgradeSpringBoot_4_0) ajoute ici le BOM
+    2025.1.x, un retour en arrière par rapport au train du projet. Elle ne fait rien quand le BOM est déjà
+    déclaré dans ce pom ; aucune recette n'est désactivée.
+  -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <!-- compile -->
     <dependency>

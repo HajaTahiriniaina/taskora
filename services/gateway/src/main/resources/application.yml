@@ -16,7 +16,9 @@ spring:
             enabled: false
           x-forwarded:
             for-enabled: true
-            proto-enabled: true
+            # nginx fixe X-Forwarded-Proto, relayé tel quel : la gateway n'ajoute pas sa propre valeur.
+            # UpstreamRoutingFilter le pose seulement quand il manque.
+            proto-enabled: false
             host-enabled: false
             port-enabled: false
             prefix-enabled: false
@@ -30,6 +32,11 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # Au moins ce que nginx accepte (« large_client_header_buffers » par défaut, 4 x 8 Kio) : ligne de
+  # requête de 8 Kio, en-têtes de 32 Kio au total, avec une marge pour la règle Netty sur les en-têtes.
+  max-http-request-header-size: 40KB
+  netty:
+    max-initial-line-length: 8KB
 
 management:
   endpoints:
@@ -55,3 +62,6 @@ gateway:
 logging:
   level:
     root: INFO
+    # Ce journaliseur écrit l'URI complète, chaîne de requête comprise (G-ADR-6 point 6).
+    # UpstreamErrorHandler traite et journalise lui-même les erreurs, sans elle.
+    org.springframework.web.server.adapter.HttpWebHandlerAdapter: "OFF"
