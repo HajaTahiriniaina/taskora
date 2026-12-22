@@ -26,8 +26,10 @@ FROM eclipse-temurin:25-jre@sha256:dfc3c9a1ed9f76349636383b3d207457dbf79738a392d
 # CVE-2026-136270 (glibc, HIGH, corrigé en 2.43-2ubuntu2.8) : l'étiquette 25-jre n'est pas encore
 # reconstruite par Adoptium (digest du 09/12/2026 encore en 2.43-2ubuntu2.7). Mise à niveau ciblée des
 # seuls paquets glibc ; sans effet une fois l'image de base reconstruite : retirer ce bloc à ce moment-là.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales \
+# CVE-2026-150246 (shadow-utils, HIGH, corrigé en 1:4.17.4-2ubuntu3.2) : même traitement pour passwd et
+# login.defs.
+RUN apt-get -o Acquire::Retries=3 update \
+ && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libc-gconv-modules-extra locales passwd login.defs \
  && rm -rf /var/lib/apt/lists/*
 # pebble (binaire Go de l'image de base Ubuntu, inutilisé par nos services) : CVE HIGH de la stdlib Go
 # (CVE-2026-97044 et voisines), non corrigées au digest du 16/12/2026 (encore en go1.27.3).

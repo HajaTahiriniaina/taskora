@@ -1,0 +1,9 @@
+# CI (notification-compat, passe A2-VAPID) : transmet la MÊME paire VAPID synthétique à api (Symfony) et,
+# via docker-compose.yml, à notification. Valeurs vides sans les variables : comportement inchangé.
+# Jamais dans la pile d'exploitation ; aucune valeur réelle.
+services:
+  api:
+    environment:
+      VAPID_PUBLIC_KEY: ${NOTIFICATION_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${NOTIFICATION_VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${NOTIFICATION_VAPID_SUBJECT:-mailto:admin@example.com}
