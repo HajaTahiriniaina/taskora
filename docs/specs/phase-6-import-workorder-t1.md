@@ -291,3 +291,8 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 ## Décisions de Paul (23/12/2026, après la contre-revue)
 - **B1, seconde partie** : le coût d'un texte tronqué ne dépend que de la longueur gardée, jamais de celle du texte source (`PhpString`, `checklist()`, `externalName()`). Test borné en temps sur les deux chemins, avant la correction.
 - **Commande en ligne, board injoignable à la connexion** : « peut-être créé » réservé aux cas où la requête est partie ; sinon, dire que rien n'a été envoyé.
+
+## Décisions de Paul (23/12/2026, après la seconde contre-revue)
+- **B3** : toute valeur imbriquée des données d'historique (clé ou élément) compte dans la borne des 200 000 éléments ; dépassement → 400 par import-service, sans appel à board. board applique la même borne pendant la lecture, avant l'allocation (400, rien d'écrit). Test rouge des deux côtés d'abord.
+- **M2** : la clé de tri est calculée une fois par carte.
+- **Exposants extrêmes dans `idList`, `old.name` entier hors `long`** : 400 d'ID5, jamais 500.
