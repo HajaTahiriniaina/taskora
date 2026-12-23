@@ -22,11 +22,6 @@
   <name>import-service</name>
   <description>Import Trello et transfert des pièces jointes (phase 6 de la migration Symfony vers Spring Boot)</description>
 
-  <properties>
-    <!-- Port de développement proposé par I-ADR-6 ; surchargé en CI (-Dcompat.import.url) -->
-    <compat.import.url>http://localhost:8086</compat.import.url>
-  </properties>
-
   <dependencies>
     <!-- compile -->
     <dependency>
@@ -110,15 +105,6 @@
 
   <build>
     <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <configuration>
-          <systemPropertyVariables>
-            <compat.import.url>${compat.import.url}</compat.import.url>
-          </systemPropertyVariables>
-        </configuration>
-      </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>

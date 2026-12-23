@@ -38,8 +38,7 @@ import tools.jackson.databind.JsonNode;
 class AttachmentRoutingT4CompatTest {
   private static final boolean T4 =
       "attachment".equals(System.getProperty("compat.t4.upstream", "attachment"));
-  private static final String BOARD =
-      System.getProperty("compat.board.url", "http://localhost:8083");
+  private static final String BOARD = CompatTarget.require("compat.board.url");
 
   private static Account alice;
 

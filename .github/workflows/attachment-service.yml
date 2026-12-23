@@ -45,15 +45,17 @@ jobs:
         working-directory: .
         run: docker/mariadb/tools/taskora-schema.sh --check --output services/attachment-service/src/test/resources/schema/taskora-schema.sql
       # Images des IT par digest seul (Testcontainers refuse « étiquette@digest ») : MariaDB (même digest
-      # que compose) et adobe/s3mock 5.2.3 (A-ATT-9, digest inscrit dans le code de test). WireMock tourne
-      # dans la JVM de test.
+      # que compose), adobe/s3mock 5.2.3 (A-ATT-9, digest inscrit dans le code de test) et Gotenberg
+      # (GotenbergRealConversionIT, même digest que « converter »). WireMock tourne dans la JVM de test.
       - name: Pré-tirer les images Testcontainers
         env:
           ATTACHMENT_IT_MARIADB_IMAGE: mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
           ATTACHMENT_IT_S3MOCK_IMAGE: adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+          ATTACHMENT_IT_GOTENBERG_IMAGE: gotenberg/gotenberg@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
         run: |
           docker pull "$ATTACHMENT_IT_MARIADB_IMAGE"
           docker pull "$ATTACHMENT_IT_S3MOCK_IMAGE"
+          docker pull "$ATTACHMENT_IT_GOTENBERG_IMAGE"
       # Oracles PHP lus depuis les JSON versionnés (la CI ne relance jamais PHP) ; compat exclu (pile
       # compose : attachment-compat).
       - name: Unitaires, ArchUnit, oracles, intégration (Testcontainers), JaCoCo
@@ -222,6 +224,7 @@ jobs:
         run: |
           docker pull mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
           docker pull adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
+          docker pull gotenberg/gotenberg@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
       # Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
       - if: steps.cfg.outputs.enabled == 'true'
         name: Analyse Sonar (quality gate attendu)

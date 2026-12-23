@@ -30,8 +30,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Tag("compat")
 class IdentityTokenCompatTest {
-  private static final String IDENTITY =
-      System.getProperty("compat.identity.url", "http://localhost:8082");
+  private static final String IDENTITY = CompatTarget.require("compat.identity.url");
   private static final byte[] BYTES =
       "%PDF-1.4\n% att-compat jeton identity\n".getBytes(StandardCharsets.UTF_8);
 

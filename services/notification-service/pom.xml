@@ -22,11 +22,6 @@
   <name>notification-service</name>
   <description>Notifications de l'application et Web Push (phase 5 de la migration Symfony vers Spring Boot)</description>
 
-  <properties>
-    <!-- Port de développement proposé par N-ADR-7 ; surchargé en CI (-Dcompat.notification.url) -->
-    <compat.notification.url>http://localhost:8085</compat.notification.url>
-  </properties>
-
   <dependencies>
     <!-- compile -->
     <dependency>
@@ -116,7 +111,6 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
-            <compat.notification.url>${compat.notification.url}</compat.notification.url>
             <!-- T3 : relais planifié coupé dans les tests ; les classes qui l'éprouvent le réactivent -->
             <notification.push.relay.enabled>false</notification.push.relay.enabled>
           </systemPropertyVariables>

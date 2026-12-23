@@ -6,7 +6,9 @@
 #                             S3 puis pilote local), passes de T1 (AT9 : SC-ATTACH-034, 036, 037, 038 :
 #                             S3 302, S3 301, local, à travers web, bascules 1/2/3 par taskora-upstream
 #                             sans recréer web), passes de T2 (docs/ci/requests/attachment-t2.md : SC-ATTACH-049
-#                             à 051, T1 et T2 commutées puis retour, pilotes S3 et local), passes de T4
+#                             à 051, T1 et T2 commutées puis retour, pilotes S3 et local), passes de T3
+#                             (docs/ci/requests/attachment-t3.md : SC-ATTACH-058 et 059, T1 à T3 commutées,
+#                             converter arrêté puis relancé, retour de T3, pilotes S3 et local), passes de T4
 #                             (docs/ci/requests/attachment-t4.md AT1-T4 : A4 amont api, B4 attachment, C4
 #                             retour ; port de stockage de board par web:8088 ; pilotes S3 et local), gardes de dérive de l'oracle PHP et des pages de
 #                             référence, fuite des journaux. Scripts : docker/compat-runner/.
@@ -96,6 +98,13 @@ jobs:
       # T2RollbackInteropCompatTest lit les objets en direct (HeadObject) en concaténant compat.s3.prefix
       # à la clé : préfixe donné ici sous sa forme normalisée. api et attachment gardent « /ci-pref/ ».
       T2_PROPS: -Dcompat.s3.prefix=ci-pref/
+      # Passes de T3 (aperçus PDF, converter de la pile). Même préfixe normalisé que T2.
+      T3_MIRROR: T3MirrorCompatibilityTest,T3RollbackInteropCompatTest
+      T3_SWITCHED: AttachmentRoutingT3CompatTest
+      T3_PROPS: -Dcompat.s3.prefix=ci-pref/
+      # « Gotenberg arrêté » (SC-ATTACH-058) : le test ajoute « stop converter » puis « start converter ».
+      # Exécuté dans le conteneur des tests (workspace monté en /w) ; projet jetable du job.
+      T3_CONVERTER_CONTROL: docker compose --env-file /dev/null -p taskora-ci-attachment -f /w/docker-compose.yml
       # T4 : api accepte le second secret, board appelle l'adresse fixe (compose ne lui transmet le secret
       # que si l'adresse est posée). Amont T4 à api:80 hors passe B4.
       STORAGE_INTERNAL_URL: http://web:8088
@@ -245,6 +254,27 @@ jobs:
       - name: "T1 et T2 s3 : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged s3-t1
+      # T3 (SC-ATTACH-058 et 059). converter relancé et retour à api:80 dans le « trap ».
+      - name: "T3 s3 : T1 à T3 sur attachment-service, miroir, Gotenberg arrêté, retour arrière et routage"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap '$COMPOSE start converter; docker/compat-runner/attachment-stack.sh set-t1-t2-t3 api:80 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2-t3 attachment:8080 attachment:8080 attachment:8080
+          docker/compat-runner/compat-run.sh t3-commutee-s3 s3 "$T3_MIRROR,$T3_SWITCHED" $T3_PROPS \
+            -Dcompat.t2.upstream=attachment -Dcompat.t3.upstream=attachment \
+            "-Dcompat.converter.control=$T3_CONVERTER_CONTROL"
+      - name: "T3 s3 : retour de T3 sur Symfony, T1 et T2 sur attachment-service (SC-ATTACH-059)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1-t2-t3 api:80 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2-t3 attachment:8080 attachment:8080 api:80
+          docker/compat-runner/compat-run.sh t3-retour-s3 s3 "$T3_SWITCHED" $T3_PROPS \
+            -Dcompat.t2.upstream=attachment -Dcompat.t3.upstream=symfony
+      - name: "T3 s3 : identity, board et web inchangés"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: docker/compat-runner/attachment-stack.sh unchanged s3-t3
 
       # T4 s3 (AT1-T4). Aucun conteneur recréé entre A4 et C4 ; retour à api:80 dans le « trap ».
       - name: "T4 s3 : passe A4, miroir et rejeux croisés, amont Symfony (SC-ATTACH-069)"
@@ -356,6 +386,27 @@ jobs:
       - name: "T1 et T2 local : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged local-t1
+      # T3 (SC-ATTACH-058 et 059). converter relancé et retour à api:80 dans le « trap ».
+      - name: "T3 local : T1 à T3 sur attachment-service, miroir, Gotenberg arrêté, retour arrière et routage"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap '$COMPOSE start converter; docker/compat-runner/attachment-stack.sh set-t1-t2-t3 api:80 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2-t3 attachment:8080 attachment:8080 attachment:8080
+          docker/compat-runner/compat-run.sh t3-commutee-local local "$T3_MIRROR,$T3_SWITCHED" $T3_PROPS \
+            -Dcompat.t2.upstream=attachment -Dcompat.t3.upstream=attachment \
+            "-Dcompat.converter.control=$T3_CONVERTER_CONTROL"
+      - name: "T3 local : retour de T3 sur Symfony, T1 et T2 sur attachment-service (SC-ATTACH-059)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t1-t2-t3 api:80 api:80 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t1-t2-t3 attachment:8080 attachment:8080 api:80
+          docker/compat-runner/compat-run.sh t3-retour-local local "$T3_SWITCHED" $T3_PROPS \
+            -Dcompat.t2.upstream=attachment -Dcompat.t3.upstream=symfony
+      - name: "T3 local : identity, board et web inchangés"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: docker/compat-runner/attachment-stack.sh unchanged local-t3
 
       # T4 local (AT1-T4). Aucun conteneur recréé entre A4 et C4 ; retour à api:80 dans le « trap ».
       - name: "T4 local : passe A4, miroir et rejeux croisés, amont Symfony (SC-ATTACH-069)"

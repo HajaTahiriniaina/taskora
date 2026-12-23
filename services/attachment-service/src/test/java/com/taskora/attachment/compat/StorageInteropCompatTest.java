@@ -75,7 +75,7 @@ class StorageInteropCompatTest {
     if ("local".equals(DRIVER)) {
       storage =
           new LocalObjectStorage(
-              Path.of(System.getProperty("compat.local.dir")),
+              Path.of(CompatTarget.require("compat.local.dir")),
               new TikaContentTypeDetector(),
               new IcuAsciiSlugger());
     } else {
@@ -86,7 +86,7 @@ class StorageInteropCompatTest {
                   System.getProperty("compat.s3.region", "eu-west-3"),
                   AttachmentCompatStack.secret("AWS_ACCESS_KEY_ID"),
                   AttachmentCompatStack.secret("AWS_SECRET_ACCESS_KEY"),
-                  System.getProperty("compat.s3.endpoint"),
+                  CompatTarget.require("compat.s3.endpoint"),
                   System.getProperty("compat.s3.prefix", ""),
                   null),
               new IcuAsciiSlugger());
@@ -208,7 +208,7 @@ class StorageInteropCompatTest {
         KeyPattern.fromUrl(AttachmentCompatStack.json(r).get("url").asString()).orElseThrow();
     String month = key.substring(0, 7);
     String containerDir = System.getProperty("compat.local.container.dir", "/srv/uploads");
-    String project = System.getProperty("compat.compose.project", "taskora-att-t0-compat");
+    String project = CompatTarget.composeProject("compat.compose.project");
     // Utilisateur effectif d'api, lu dynamiquement : backend/Dockerfile ne déclare aucun USER et
     // backend/docker/entrypoint.sh finit par « exec docker-php-entrypoint » sans changer
     // d'utilisateur ; FrankenPHP/Symfony écrit donc avec l'uid du processus (root aujourd'hui,

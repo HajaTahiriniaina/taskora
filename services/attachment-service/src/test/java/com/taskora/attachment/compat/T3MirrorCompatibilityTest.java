@@ -100,7 +100,7 @@ class T3MirrorCompatibilityTest {
   }
 
   private static List<String> s3Options(String url) {
-    String endpoint = System.getProperty("compat.s3.endpoint");
+    String endpoint = CompatTarget.require("compat.s3.endpoint");
     var builder =
         S3Client.builder()
             .region(Region.of(System.getProperty("compat.s3.region", "eu-west-3")))
@@ -184,11 +184,7 @@ class T3MirrorCompatibilityTest {
   }
 
   private static void compose(String action) throws Exception {
-    String control = System.getProperty("compat.converter.control");
-    assertThat(control)
-        .as("-Dcompat.converter.control=\"docker compose -p <pile jetable>\" est requis")
-        .isNotBlank();
-    List<String> command = new ArrayList<>(List.of(control.trim().split("\\s+")));
+    List<String> command = new ArrayList<>(CompatTarget.composeCommand("compat.converter.control"));
     command.add(action);
     command.add("converter");
     Process p = new ProcessBuilder(command).inheritIO().start();

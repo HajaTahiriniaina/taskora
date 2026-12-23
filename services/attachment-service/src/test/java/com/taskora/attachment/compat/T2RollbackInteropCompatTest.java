@@ -109,7 +109,7 @@ class T2RollbackInteropCompatTest {
   }
 
   private static Map<String, String> s3Options(String url) {
-    String endpoint = System.getProperty("compat.s3.endpoint");
+    String endpoint = CompatTarget.require("compat.s3.endpoint");
     var builder =
         S3Client.builder()
             .region(Region.of(System.getProperty("compat.s3.region", "eu-west-3")))
@@ -242,7 +242,7 @@ class T2RollbackInteropCompatTest {
       assertThat(DRIVER).isEqualTo("s3");
       return;
     }
-    Path root = Path.of(System.getProperty("compat.local.dir"));
+    Path root = Path.of(CompatTarget.require("compat.local.dir"));
     JsonNode sf = upload(SYMFONY, "droits.png", "image/png", T2Images.noisePng(1000, 800));
     JsonNode at = upload(ATTACHMENT, "droits.png", "image/png", T2Images.noisePng(1000, 800));
     for (String field : new String[] {"url", "thumbUrl"}) {
