@@ -410,3 +410,8 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 ## 2026-12-22 : bascules de board
 - **GO-PC conforme** (11:31 UTC) : `verify` code 0, V1–V8 à 0, 0 `ERROR`, `FAILED=0`, 0 redémarrage, empreintes de secrets égales. Le seul 5xx de la fenêtre est un 505 rendu par nginx lui-même à la sonde envoyée par erreur (`HTTP/9x`) : exception expliquée.
 - **GO-T2 préparé, non lancé** : sauvegarde `dump-avant-t2.sql`, tableau de recette et référence `verify-t2` faits à 11:32 UTC. La commutation a été refusée par le contrôle d'autorisations de l'agent. À refaire si elle est lancée un autre jour : pré-contrôle, sauvegarde et référence.
+
+## 2026-12-23 : surveillance des bascules board (décision de l'utilisateur)
+
+- **À partir de T3, 1 h d'éveil de surveillance après T0, au lieu de 4 h, plus un essai réel de l'utilisateur dans l'application.** Question posée : « réduire la surveillance à 1 h, avec un essai de votre part ? » ; réponse : « Oui, 1 h avec essai ». Remplace le contrôle de T+4 h de D-T2T4-SURV et D-SURV-PC pour T3, T4 et T5. Critères d'arrêt et retours arrière inchangés.
+- **T3** : essai fait par l'utilisateur (étiquettes, champ personnalisé, liste de tâches, cartes) : « tout fonctionne ».
