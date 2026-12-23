@@ -14,6 +14,12 @@
 # exécution, au moins un test, aucun ignoré, aucun échec, aucune erreur, et le nombre minimal de cas.
 set -euo pipefail
 
+# Ces tests écrivent et le script donne l'accord « pile jetable » : jamais sur la pile de travail.
+if [ "${PROJECT:?}" = taskora ]; then
+  echo "::error::PROJECT=taskora refusé : les tests compat exigent une pile jetable"
+  exit 1
+fi
+
 suffix="$1"
 list="$2"
 shift 2
@@ -36,7 +42,8 @@ COMPAT_DB_ROOT_PASSWORD="${DB_ROOT_PASSWORD:?}" docker run --rm --network "${PRO
   "-Dtest=$list" -Dsurefire.failIfNoSpecifiedTests=false "-Dsurefire.reportNameSuffix=$suffix" ${extra[@]+"${extra[@]}"} \
   -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
   -Dcompat.claim.url=http://web:8088 -Dcompat.notification.url=http://notification:8080 \
-  -Dcompat.db.url=jdbc:mariadb://database:3306/taskora -Dcompat.db.user=root || status=$?
+  -Dcompat.db.url=jdbc:mariadb://database:3306/taskora -Dcompat.db.user=root \
+  -Dcompat.disposable.stack=true || status=$?
 
 # Nombre minimal de <testcase> d'un élément de la liste.
 minimum() {

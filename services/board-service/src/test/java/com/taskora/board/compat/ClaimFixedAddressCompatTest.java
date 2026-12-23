@@ -34,8 +34,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Tag("compat")
 class ClaimFixedAddressCompatTest {
-  private static final String CLAIM_URL =
-      System.getProperty("compat.claim.url", "http://localhost:8088");
+  private static final String CLAIM_URL = CompatTarget.require("compat.claim.url");
   private static final boolean T1_ON_BOARD =
       "board".equals(System.getProperty("compat.board.t1", "api"));
   private static final String MARKER = "X-Taskora-Backend";

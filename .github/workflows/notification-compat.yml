@@ -199,7 +199,8 @@ jobs:
             "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl notification-service verify -Pcompat -DskipITs \
             -Dtest=NotificationRoutingCompatTest -Dsurefire.failIfNoSpecifiedTests=false \
             -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
-            -Dcompat.claim.url=http://web:8088 -Dcompat.notification.url=http://notification:8080
+            -Dcompat.claim.url=http://web:8088 -Dcompat.notification.url=http://notification:8080 \
+            -Dcompat.disposable.stack=true
           # Garde « tests réellement exécutés » (NT3 point 6) : rapport présent, au moins un test, aucun ignoré.
           report="services/notification-service/target/surefire-reports/TEST-com.taskora.notification.compat.NotificationRoutingCompatTest.xml"
           head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport NotificationRoutingCompatTest absent"; exit 1; }

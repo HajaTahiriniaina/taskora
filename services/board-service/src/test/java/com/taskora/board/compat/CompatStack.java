@@ -17,9 +17,9 @@ import tools.jackson.databind.json.JsonMapper;
  * l'environnement du job (jamais commités, jamais affichés).
  */
 final class CompatStack {
-  static final String SYMFONY = System.getProperty("compat.symfony.url", "http://localhost:8081");
-  static final String BOARD = System.getProperty("compat.board.url", "http://localhost:8083");
-  static final String WEB = System.getProperty("compat.web.url", "http://localhost:8080");
+  static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  static final String BOARD = CompatTarget.require("compat.board.url");
+  static final String WEB = CompatTarget.require("compat.web.url");
   static final JsonMapper JSON = JsonMapper.builder().build();
   static final String PASSWORD = "motdepasse-compat-" + UUID.randomUUID();
 

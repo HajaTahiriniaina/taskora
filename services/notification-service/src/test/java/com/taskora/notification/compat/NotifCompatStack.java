@@ -20,13 +20,10 @@ import tools.jackson.databind.json.JsonMapper;
  * COMPAT_DB_ROOT_PASSWORD}, jamais écrit ni journalisé).
  */
 final class NotifCompatStack {
-  static final String SYMFONY = System.getProperty("compat.symfony.url", "http://localhost:8081");
-  static final String WEB = System.getProperty("compat.web.url", "http://localhost:8080");
-  static final String CLAIM = System.getProperty("compat.claim.url", "http://localhost:8088");
-  static final String NOTIFICATION =
-      System.getProperty("compat.notification.url", "http://localhost:8085");
-  static final String DB_URL =
-      System.getProperty("compat.db.url", "jdbc:mariadb://localhost:3306/taskora");
+  static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  static final String WEB = CompatTarget.require("compat.web.url");
+  static final String CLAIM = CompatTarget.require("compat.claim.url");
+  static final String NOTIFICATION = CompatTarget.require("compat.notification.url");
   static final String DB_USER = System.getProperty("compat.db.user", "root");
   static final String HOST = "taskora.exemple.test";
   static final String MARKER = "X-Taskora-Backend";
@@ -76,7 +73,7 @@ final class NotifCompatStack {
         .as("variable COMPAT_DB_ROOT_PASSWORD absente de l'environnement du job compat")
         .isNotBlank();
     try {
-      return DriverManager.getConnection(DB_URL, DB_USER, password);
+      return DriverManager.getConnection(CompatTarget.require("compat.db.url"), DB_USER, password);
     } catch (SQLException e) {
       // jamais le message : il peut citer l'adresse ou l'utilisateur
       throw new IllegalStateException(

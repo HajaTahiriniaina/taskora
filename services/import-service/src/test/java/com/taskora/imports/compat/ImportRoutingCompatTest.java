@@ -23,13 +23,10 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Tag("compat")
 class ImportRoutingCompatTest {
-  private static final String SYMFONY =
-      System.getProperty("compat.symfony.url", "http://localhost:8081");
-  private static final String WEB = System.getProperty("compat.web.url", "http://localhost:8080");
-  private static final String CLAIM =
-      System.getProperty("compat.claim.url", "http://localhost:8088");
-  private static final String IMPORT =
-      System.getProperty("compat.import.url", "http://localhost:8086");
+  private static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  private static final String WEB = CompatTarget.require("compat.web.url");
+  private static final String CLAIM = CompatTarget.require("compat.claim.url");
+  private static final String IMPORT = CompatTarget.require("compat.import.url");
   private static final String MARKER = "X-Taskora-Backend";
 
   private static String token;

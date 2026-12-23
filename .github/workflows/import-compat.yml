@@ -204,7 +204,8 @@ jobs:
             "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl import-service verify -Pcompat -DskipITs \
             -Dtest=ImportRoutingCompatTest -Dsurefire.failIfNoSpecifiedTests=false \
             -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
-            -Dcompat.claim.url=http://web:8088 -Dcompat.import.url=http://import:8080
+            -Dcompat.claim.url=http://web:8088 -Dcompat.import.url=http://import:8080 \
+            -Dcompat.disposable.stack=true
           # Garde « tests réellement exécutés » : rapport présent, au moins un test, aucun ignoré.
           report="services/import-service/target/surefire-reports/TEST-com.taskora.imports.compat.ImportRoutingCompatTest.xml"
           head="$(grep -m1 '<testsuite ' "$report")" || { echo "::error::rapport ImportRoutingCompatTest absent"; exit 1; }
