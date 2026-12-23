@@ -98,7 +98,7 @@ class ReleaseCrossReplayCompatTest {
   void partialThenReplayed(String base) {
     List<String> keys = objects(4);
     // État laissé par une livraison en échec : une partie des objets supprimée, aucun reçu.
-    T4Compat.delete(keys.get(0));
+    T4Compat.delete(keys.getFirst());
     T4Compat.delete(keys.get(2));
     String event = UUID.randomUUID().toString();
     T4Compat.assertCounts(base, T4Compat.release(base, event, keys), 4, 0);

@@ -21,7 +21,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -237,9 +236,7 @@ final class T4Compat {
               .redirectErrorStream(true)
               .start();
       String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-      assertThat(p.waitFor(Duration.ofMinutes(1).toMillis(), TimeUnit.MILLISECONDS))
-          .as("requête SQL de test terminée")
-          .isTrue();
+      assertThat(p.waitFor(Duration.ofMinutes(1))).as("requête SQL de test terminée").isTrue();
       assertThat(p.exitValue()).as("requête SQL de test : %s", out).isZero();
       return out.strip();
     } catch (IOException e) {

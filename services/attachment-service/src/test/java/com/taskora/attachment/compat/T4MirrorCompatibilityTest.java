@@ -521,7 +521,7 @@ class T4MirrorCompatibilityTest {
     int card = T4Compat.card(alice);
     for (List<String> order : List.of(List.of(SYMFONY, ATTACHMENT), List.of(ATTACHMENT, SYMFONY))) {
       Piece piece = T4Compat.commentPiece(alice, card, "t4-compat-p.png", T2Images.png(1200, 900));
-      Response first = T4Compat.thumbnail(order.get(0), piece.id());
+      Response first = T4Compat.thumbnail(order.getFirst(), piece.id());
       assertThat(json(first).get("thumbKey").asString()).matches(T4Compat.THUMB_KEY);
       assertSameAnswer(first, T4Compat.thumbnail(order.get(1), piece.id()));
     }
