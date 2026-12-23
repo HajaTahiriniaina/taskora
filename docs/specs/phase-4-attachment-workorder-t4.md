@@ -239,3 +239,9 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 - **SC-ATTACH-028, « tous niveaux »** : `com.taskora` en DEBUG, racine en INFO. La racine en DEBUG ou TRACE est interdite en production.
 - **Miniature d'une ligne `image/png` dont l'objet est en réalité un JPEG** (SC-ATTACH-064, lot B) : `thumbKey: null`, ligne inchangée, comme `Uploads::thumbnail`. Test à ajouter dans `EnsureThumbnailIT` avant le lot B. L'inspection, elle, rend le type réel (pilote local) ou enregistré (S3), comme Symfony.
 - **SC-ATTACH-064** : « image » se juge sur l'extension de la clé, comme Symfony.
+
+## Décisions de Paul (23/12/2026, après la revue des lots A à E)
+- **B1** : appliquer la proposition d'OpenRewrite dans `InternalStorageController`. **B2** levé : les classes compat T4 sont écrites et vertes en CI.
+- **Mineurs 1, 2 et 4** : acceptés pour la fusion (parité ou dégradation sans perte), à reprendre avant la bascule de T4.
+- **Mineur 3, compartiment ou racine absents rendus « absent »** : à corriger avant la fusion, test rouge d'abord ; `inspect` doit répondre 500 (SC-ATTACH-061 : une erreur du stockage n'est jamais « absent »).
+- **Mineur 5** : couvert par la sonde de l'étape 4 du §8.
