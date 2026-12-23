@@ -1,5 +1,7 @@
 # Plan de déploiement — lot N2 + m1 (web), image `api` (N1, T2, T4, rejeu 1020/1213) — pile locale `taskora`
 
+> **23/12/2026** : les images `taskora-*:avant-*` citées dans ce document ont été supprimées à la demande de l'utilisateur. Aucun retour d'image n'est possible avec elles ; le retour par `taskora-upstream` reste valable. Étiqueter l'image en service avant tout redéploiement.
+
 Auteur : Manuel (DevOps), 09/12/2026. Statut : **plan, rien n'est lancé**. Aucune étape ci-dessous ne s'exécute sans le « go » de l'utilisateur donné **au moment de la lancer** (§3).
 
 - Cible : pile Docker locale `taskora` du Mac de l'utilisateur, checkout `/Users/macos/Sites/TrelloScoplan` (détaché sur `fe15fd5` aujourd'hui).
