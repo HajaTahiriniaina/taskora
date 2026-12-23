@@ -288,3 +288,7 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 - **Un succès ne vide jamais le compteur commun.**
 - **Compteurs tous au seuil** : nouvelle tentative refusée en 429, `Retry-After` jusqu'à la première expiration.
 - **Ligne d'amont à la syntaxe cassée** : si une ligne cite une clé connue sans être lisible, le fichier est invalide (503 à la première lecture, dernières valeurs gardées ensuite). Seule une clé réellement absente prend sa valeur par défaut.
+
+## Décision de Paul (23/12/2026, contre-revue GC2)
+- **B2** : une tentative de connexion dont la gateway ne peut pas lire l'e-mail (JSON refusé, trop profond, nom ou nombre trop long, champ absent ou d'un autre type) compte dans le **compteur commun**, comme un e-mail non ASCII ; seuls les 401 comptent. La gateway n'a donc plus à lire le corps exactement comme l'amont. La phrase contraire de SC-GW-026 est remplacée.
+- Un corps au-delà de la taille lue par la gateway suit la même règle, jamais « relayé sans compter ».
