@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.Serial;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -79,31 +80,28 @@ public class HttpBoardImportClient implements BoardImportPort {
   }
 
   private Result send(TrelloImportCommand command, long length, String key) {
-    Result result =
-        client
-            .post()
-            .uri("/internal/imports/trello")
-            .header("Idempotency-Key", key)
-            .contentType(MediaType.APPLICATION_JSON)
-            .contentLength(length)
-            .body(out -> JSON.writeValue(StreamUtils.nonClosing(out), command))
-            .exchange((request, response) -> {
-              int status = response.getStatusCode().value();
-              if (status != 200 && status != 201) {
-                throw new BoardImportException(status);
-              }
-              byte[] body = response.getBody().readAllBytes();
-              try {
-                return JSON.readValue(body, Result.class);
-              } catch (JacksonException e) {
-                // Corps tronqué : la réponse est perdue, le rejeu est sans effet de bord.
-                throw new IOException("Réponse illisible de board-service.");
-              }
-            });
-    if (result == null) {
-      throw new BoardImportException(0);
-    }
-    return result;
+    return client
+        .post()
+        .uri("/internal/imports/trello")
+        .header("Idempotency-Key", key)
+        .contentType(MediaType.APPLICATION_JSON)
+        .contentLength(length)
+        .body(out -> JSON.writeValue(StreamUtils.nonClosing(out), command))
+        .exchange((request, response) -> {
+          int status = response.getStatusCode().value();
+          if (status != 200 && status != 201) {
+            throw new BoardImportException(status);
+          }
+          byte[] body = response.getBody().readAllBytes();
+          try {
+            // Un « null » JSON est lisible mais ne porte aucun résultat.
+            return Optional.ofNullable(JSON.readValue(body, Result.class))
+                .orElseThrow(() -> new BoardImportException(0));
+          } catch (JacksonException e) {
+            // Corps tronqué : la réponse est perdue, le rejeu est sans effet de bord.
+            throw new IOException("Réponse illisible de board-service.");
+          }
+        });
   }
 
   /** Taille de la commande sérialisée, refusée au-delà de 64 Mio. */
