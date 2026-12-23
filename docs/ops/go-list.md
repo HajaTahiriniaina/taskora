@@ -1,5 +1,7 @@
 # Liste ordonnée des go de production
 
+> **23/12/2026** : les images `taskora-*:avant-*` citées dans ce document ont été supprimées à la demande de l'utilisateur. Aucun retour d'image n'est possible avec elles ; le retour par `taskora-upstream` reste valable. Étiqueter l'image en service avant tout redéploiement.
+
 Auteur : Manuel-ops, 16/12/2026. **Aucun go n'est donné ni lancé.** Un go = une ligne ; il se déclenche par un seul « go <identifiant> » de l'utilisateur, **au moment de le lancer** (les relevés de production en font partie). Avant **chaque** go : `bash docs/ops/scripts/precontrole.sh` (Q7 : 24 h sans redémarrage du démon ; au 16/12 04:07 UTC : 22 h, **rouge** jusqu'au 16/12 ~05:29 UTC). Règle de surveillance : **une seule tranche, tous services confondus, de T0 à T+4 h** (D-NOTIF-9) ; contrôles `check-t2.sh` à T0+15 min, T+1 h, T+4 h. Détail et commandes : [runbook board](runbook-bascule-board-T2-T5.md) (§), [plan attachment](plan-deploiement-attachment-P3-T0-T1.md), [plan notification](plan-deploiement-notification-T1.md).
 
 | # | Go | Action | Prérequis (hors pré-contrôle) | Risque | Retour arrière | Durée |
