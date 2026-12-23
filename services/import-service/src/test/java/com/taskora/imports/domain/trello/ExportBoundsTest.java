@@ -34,14 +34,17 @@ import org.junit.jupiter.params.provider.MethodSource;
 class ExportBoundsTest {
   private static final int MAX_ELEMENTS = 200_000;
 
-  private static TrelloImportCommand parse(Map<String, Object> export) {
+  private static TrelloExportParser.Parsed parsed(Map<String, Object> export) {
     return new TrelloExportParser(Fixtures.PARIS)
         .parse(
             export,
             Fixtures.OWNER,
             List.of(new KnownUser(Fixtures.OWNER, "Alice Martin")),
-            Fixtures.NOW)
-        .command();
+            Fixtures.NOW);
+  }
+
+  private static TrelloImportCommand parse(Map<String, Object> export) {
+    return parsed(export).command();
   }
 
   private static void refused(Map<String, Object> export) {
@@ -116,9 +119,13 @@ class ExportBoundsTest {
   @Test
   @DisplayName("SC-IMPORT-039 — l'assigné d'une carte compte comme un élément")
   void assigneeCounts() {
-    Map<String, Object> export = withElements(MAX_ELEMENTS);
+    // liste, carte, MAX - 3 éléments de checklist et le membre rapproché : 200 000
+    Map<String, Object> export = withElements(MAX_ELEMENTS - 1);
     array(export, "members").add(obj("id", MEMBER_ID, "fullName", "Alice Martin"));
-    assertThat(parse(export).cards()).hasSize(1);
+    TrelloExportParser.Parsed parsed = parsed(export);
+    assertThat(parsed.report().membersMatched()).containsExactly("Alice Martin");
+    assertThat(parsed.command().cards().getFirst().checklist()).hasSize(MAX_ELEMENTS - 3);
+    assertThat(parsed.command().cards().getFirst().assigneeIds()).isEmpty();
     firstCard(export).put("idMembers", arr(MEMBER_ID));
     refused(export);
   }
