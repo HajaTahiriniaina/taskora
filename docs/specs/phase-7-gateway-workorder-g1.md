@@ -265,3 +265,8 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 | **U-G1-1** | Accord pour la mise en service, et durée de surveillance ? La règle « 1 h et un essai » a été donnée pour board T3 à T5 ; ici toute l'API change de chemin | Même règle : **1 h d'éveil et un essai**, car le retour tient en une commande |
 | **U-G1-2** | Ajouter le profil `gateway` au démarrage habituel de la pile (`COMPOSE_PROFILES` dans `.env`, que les agents ne lisent pas) ? Sans lui, un `down` puis `up` laisserait toute l'API en 502 | **Oui**, juste avant la commutation |
 | **U-G1-3** | E9 bloque la connexion 15 min après 10 échecs. Par e-mail, un tiers peut bloquer un compte. Par IP, tous les utilisateurs d'un même réseau partagent le compteur, et Docker sur Mac peut présenter tout le monde sous **une seule IP** | Activer **par e-mail à 10** ; laisser le compteur par IP **coupé** jusqu'à vérification des IP, puis 50 plutôt que 10. Cela révise la valeur retenue en Q-GW-1 |
+
+## Décisions de Paul (23/12/2026)
+- **P-G1-1 = oui** : les modifications du §6, en commit séparé, sans retrait d'exigence.
+- **P-G1-2 = non** (JWKS reporté avec la rotation de clé) ; **P-G1-3 = oui** (GD-1 à GD-4) ; **P-G1-4 = non** ; **P-G1-5 = oui** ; **P-G1-6 = reporter**.
+- **U-G1-1 à U-G1-3** : à l'utilisateur, avant la mise en service. Aucune ne bloque le développement ; le compteur par IP est livré coupé.
