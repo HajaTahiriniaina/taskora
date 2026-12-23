@@ -280,3 +280,10 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Fichier de plus de 20 Mio en ligne de commande** : code 1, même message que la route HTTP.
 - **`idShort` = 2147483647** : `nextCardNumber` déborderait l'`INT` → 400 d'ID5. Test à ajouter avant le lot CI1.
 - **`Sentinels#baseEnv` non modifié** : accepté ; `ConfigurationGuardTest#valid` exige le chemin par défaut de la clé.
+
+## Décisions de Paul (23/12/2026, après la revue de CB, CI1 et CI2)
+- **B1, M1** : test rouge d'abord, puis correction. SC-IMPORT-039 vaut aussi pour le temps d'analyse ; SC-IMPORT-041 vaut pour tout multipart, quelle que soit la route ou la méthode (`/tmp` ≤ 21 Mio).
+- **Compteur hors `INT` (`badges.comments`) et donnée d'activité trop imbriquée pour `json_valid`** : refus 400 d'ID5 par import-service, jamais 500.
+- **Commande en ligne, réponse de board perdue** : code 1 et message disant que le tableau a peut-être été créé, à vérifier avant toute relance.
+- **OpenRewrite** : ne pas ajouter `@Configuration` à `CommandConfig` ni à `CommandFlywayStrategyConfig` ; neutralisation ciblée et justifiée.
+- **Passes compat T1** : écrites avant la fusion.
