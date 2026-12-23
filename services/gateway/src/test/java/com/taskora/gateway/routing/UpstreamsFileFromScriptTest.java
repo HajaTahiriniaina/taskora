@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,7 +64,7 @@ class UpstreamsFileFromScriptTest {
     builder.environment().put("UPSTREAMS_DIR", dir.toString());
     builder.redirectErrorStream(true).redirectOutput(dir.resolve("init.log").toFile());
     Process process = builder.start();
-    assertThat(process.waitFor(30, TimeUnit.SECONDS)).isTrue();
+    assertThat(process.waitFor(Duration.ofSeconds(30))).isTrue();
     assertThat(process.exitValue()).as(Files.readString(dir.resolve("init.log"))).isZero();
 
     try (LogCapture logs = new LogCapture();
