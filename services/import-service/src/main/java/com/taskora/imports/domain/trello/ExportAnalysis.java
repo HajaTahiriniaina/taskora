@@ -5,10 +5,12 @@ import com.taskora.imports.domain.model.ImportValidationException;
 import com.taskora.imports.domain.model.KnownUser;
 import com.taskora.imports.domain.model.TrelloImportCommand;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -214,30 +216,34 @@ final class ExportAnalysis {
         checklists.computeIfAbsent(idCard, k -> new ArrayList<>()).add(list);
       }
     }
-    Comparator<Map<String, @Nullable Object>> order =
-        Comparator.<Map<String, @Nullable Object>, String>comparing(
-                c -> ExportNode.key(c.get("idList")))
-            .thenComparing(c -> ExportNode.position(c.get(POS)), BigDecimal::compareTo);
-    List<Map<String, @Nullable Object>> kept =
-        all.stream()
-            .filter(c -> listIndex.containsKey(ExportNode.key(c.get("idList"))))
-            .peek(c -> ExportNode.position(c.get(POS)))
-            .sorted(order)
-            .toList();
+    // Clés calculées une fois par carte : un idList numérique est coûteux à convertir.
+    List<Placed> kept = new ArrayList<>();
+    for (Map<String, @Nullable Object> card : all) {
+      String idList = ExportNode.key(card.get("idList"));
+      Integer list = listIndex.get(idList);
+      if (list != null) {
+        kept.add(new Placed(card, idList, list, ExportNode.position(card.get(POS))));
+      }
+    }
+    kept.sort(Comparator.comparing(Placed::idList).thenComparing(Placed::pos));
     CardNumbering numbering = new CardNumbering(highest);
     Map<Integer, Integer> positions = new HashMap<>();
-    for (Map<String, @Nullable Object> card : kept) {
-      readCard(card, numbering, positions);
+    for (Placed placed : kept) {
+      readCard(placed.source(), placed.list(), numbering, positions);
     }
     return numbering;
   }
 
+  /** Carte retenue : clé et index de sa liste, position dans l'export. */
+  private record Placed(
+      Map<String, @Nullable Object> source, String idList, int list, BigDecimal pos) {}
+
   private void readCard(
       Map<String, @Nullable Object> source,
+      int list,
       CardNumbering numbering,
       Map<Integer, Integer> positions) {
     final String id = ExportNode.key(source.get("id"));
-    int list = listOf(source);
     boolean closed = !PhpString.empty(source.get("closed"));
     int position = -1;
     if (!closed) {
@@ -309,34 +315,30 @@ final class ExportAnalysis {
     return (int) value;
   }
 
-  /** Au plus {@code levels} objets ou tableaux imbriqués, {@code value} compris. */
-  private static boolean fits(@Nullable Object value, int levels) {
-    Iterable<?> children;
+  /**
+   * Contrôle une valeur de donnée d'historique avant sa recopie dans la commande : au plus {@code
+   * levels} objets ou tableaux imbriqués, chaque clé et chaque élément comptés (board-service
+   * applique la même borne), nombres que board sait relire ({@code long}, {@code double} fini).
+   */
+  private void historyValue(@Nullable Object value, int levels) {
+    Collection<?> children;
     if (value instanceof Map<?, ?> map) {
       children = map.values();
     } else if (value instanceof List<?> list) {
       children = list;
+    } else if (value instanceof BigInteger integer && integer.bitLength() >= Long.SIZE
+        || value instanceof BigDecimal decimal && !Double.isFinite(decimal.doubleValue())) {
+      throw ImportValidationException.notAnExport();
     } else {
-      return true;
+      return;
     }
     if (levels == 0) {
-      return false;
+      throw ImportValidationException.notAnExport();
     }
+    count(children.size());
     for (Object child : children) {
-      if (!fits(child, levels - 1)) {
-        return false;
-      }
+      historyValue(child, levels - 1);
     }
-    return true;
-  }
-
-  /** Index de la liste d'une carte retenue. */
-  private int listOf(Map<String, @Nullable Object> card) {
-    Integer index = listIndex.get(ExportNode.key(card.get("idList")));
-    if (index == null) {
-      throw new IllegalStateException("Carte sans liste.");
-    }
-    return index;
   }
 
   /** Description et liens ; les fichiers déposés sur Trello sont rendus dans {@code uploads}. */
@@ -477,10 +479,11 @@ final class ExportAnalysis {
       KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
       for (TrelloHistoryMapper.Entry entry :
           TrelloHistoryMapper.historyEntries(action, memberNames)) {
-        if (!fits(entry.data(), MAX_JSON_DEPTH)) {
-          throw ImportValidationException.notAnExport();
-        }
         count(1);
+        // Les clés de premier niveau, fixées par TrelloHistoryMapper, ne sont pas comptées.
+        for (Object value : entry.data().values()) {
+          historyValue(value, MAX_JSON_DEPTH - 1);
+        }
         activities.add(
             new TrelloImportCommand.Activity(
                 card,

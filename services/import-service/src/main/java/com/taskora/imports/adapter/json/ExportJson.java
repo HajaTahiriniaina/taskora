@@ -61,6 +61,9 @@ public final class ExportJson {
                   new ByteArrayInputStream(content), StandardCharsets.UTF_8.newDecoder()));
     } catch (JacksonException e) {
       throw new ImportValidationException(INVALID);
+    } catch (NumberFormatException | ArithmeticException e) {
+      // Nombre bien écrit mais hors des bornes de BigDecimal : Jackson le laisse sortir (ID5).
+      throw ImportValidationException.notAnExport();
     }
     if (value instanceof Map<?, ?> || value instanceof List<?>) {
       return value;
