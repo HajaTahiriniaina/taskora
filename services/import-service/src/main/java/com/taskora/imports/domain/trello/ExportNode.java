@@ -15,6 +15,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * ou un tableau vide valent l'un pour l'autre, comme avec {@code json_decode}.
  */
 final class ExportNode {
+  /** SC-IMPORT-039 : borne de chaque collection de l'export, et des éléments produits. */
+  static final int MAX_ELEMENTS = 200_000;
+
   private static final Pattern LEADING_INTEGER = Pattern.compile("^\\s*([+-]?[0-9]{1,18})");
 
   private static final BigInteger MIN_LONG = BigInteger.valueOf(Long.MIN_VALUE);
@@ -35,12 +38,15 @@ final class ExportNode {
     throw ImportValidationException.notAnExport();
   }
 
-  /** Tableau ; absent ou objet vide : tableau vide. */
+  /**
+   * Tableau ; absent ou objet vide : tableau vide. Seul accès aux collections de l'export : au-delà
+   * de {@code MAX_ELEMENTS}, refusé avant que le moindre élément soit lu, retenu ou indexé.
+   */
   static List<@Nullable Object> array(@Nullable Object value) {
     if (value == null || value instanceof Map<?, ?> map && map.isEmpty()) {
       return List.of();
     }
-    if (value instanceof List<?> list) {
+    if (value instanceof List<?> list && list.size() <= MAX_ELEMENTS) {
       @SuppressWarnings("unchecked")
       List<@Nullable Object> typed = (List<@Nullable Object>) list;
       return typed;
