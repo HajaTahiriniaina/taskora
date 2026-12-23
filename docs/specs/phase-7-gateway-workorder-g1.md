@@ -287,3 +287,4 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 - **Conséquence acceptée** : au pire 20 essais par 15 min sur un même compte (10 sur sa clé, 10 sur le compteur commun).
 - **Un succès ne vide jamais le compteur commun.**
 - **Compteurs tous au seuil** : nouvelle tentative refusée en 429, `Retry-After` jusqu'à la première expiration.
+- **Ligne d'amont à la syntaxe cassée** : si une ligne cite une clé connue sans être lisible, le fichier est invalide (503 à la première lecture, dernières valeurs gardées ensuite). Seule une clé réellement absente prend sa valeur par défaut.
