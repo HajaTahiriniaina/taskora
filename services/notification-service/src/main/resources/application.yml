@@ -28,6 +28,12 @@ spring:
       whitelabel:
         enabled: false
 
+notification:
+  push:
+    relay:
+      # NOTIFICATION_PUSH_RELAY_ENABLED=false arrête tout envoi de la file (N-ADR-13 point 8).
+      enabled: true
+
 server:
   port: 8080
   shutdown: graceful

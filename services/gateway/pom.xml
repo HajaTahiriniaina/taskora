@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!--
+    gateway (phase 7, G-ADR-1 à G-ADR-9). Créé par BackTesteur (tests rouges de G0).
+    Module déclaré dans services/pom.xml par le profil « gateway-module ».
+    BackCodeur peut AJOUTER des dépendances (en le justifiant) ; il ne touche ni aux seuils JaCoCo, ni à
+    Surefire/Failsafe, ni aux profils compat, quality et security-scan (hérités de services/pom.xml).
+    Interdits (G-ADR-1) : Spring Security, accès base de données, Spring Data REST.
+  -->
+  <parent>
+    <groupId>com.taskora</groupId>
+    <artifactId>taskora-services</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>gateway</artifactId>
+  <packaging>jar</packaging>
+  <name>gateway</name>
+  <description>Point d'entrée unique de /api/** (phase 7 de la migration Symfony vers Spring Boot)</description>
+
+  <!--
+    Revue G0, B1 : même import que services/pom.xml, même propriété, donc aucun changement de version. Sans
+    lui, la sous-recette OpenRewrite AddSpringCloudDependenciesBom (UpgradeSpringBoot_4_0) ajoute ici le BOM
+    2025.1.x, un retour en arrière par rapport au train du projet. Elle ne fait rien quand le BOM est déjà
+    déclaré dans ce pom ; aucune recette n'est désactivée.
+  -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring-cloud.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- compile -->
+    <dependency>
+      <groupId>org.springframework.cloud</groupId>
+      <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.taskora</groupId>
+      <artifactId>security-jwt</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <!-- test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.archunit</groupId>
+      <artifactId>archunit-junit5</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.wiremock</groupId>
+      <artifactId>wiremock-standalone</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>

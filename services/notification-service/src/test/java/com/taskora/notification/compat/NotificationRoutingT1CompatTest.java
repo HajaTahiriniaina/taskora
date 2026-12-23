@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * SC-NOTIF-020 (critique), passe « T1 basculée » ({@code
@@ -93,7 +94,7 @@ class NotificationRoutingT1CompatTest {
   @Test
   @DisplayName(
       "SC-NOTIF-020 POST /internal/notifications : 404 JSON sur l'écoute 80, sans marqueur notification ;"
-          + " 404 de nginx sur 8088 tant que T3 n'est pas basculée")
+          + " 401 de l'amont T3 sur 8088, marqueur selon l'amont")
   void internalIsNotExposedOnPublicListener() {
     Response web =
         as(WEB, null).contentType("application/json").body("{}").post("/internal/notifications");
@@ -102,8 +103,13 @@ class NotificationRoutingT1CompatTest {
     assertThat(web.getHeader(MARKER)).isNotEqualTo("notification");
     Response claim =
         as(CLAIM, null).contentType("application/json").body("{}").post("/internal/notifications");
-    assertThat(claim.statusCode()).isEqualTo(404);
-    assertThat(claim.getHeader(MARKER)).isNotEqualTo("notification");
+    assertThat(claim.statusCode()).isEqualTo(401);
+    assertThat(JsonMapper.builder().build().readTree(claim.asString()))
+        .isEqualTo(JsonMapper.builder().build().readTree("{\"error\":\"Accès interne refusé.\"}"));
+    String upstream = System.getProperty("compat.notification.t3", "api");
+    assertThat("notification".equals(claim.getHeader(MARKER)))
+        .as("amont T3 = %s", upstream)
+        .isEqualTo("notification".equals(upstream));
   }
 
   @Test

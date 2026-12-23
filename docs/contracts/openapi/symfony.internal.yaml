@@ -11,7 +11,9 @@ info:
     - **un secret par appelant (U12)**, en-tête `X-Internal-Secret`, comparé par `hash_equals` :
       `INTERNAL_SECRET_BOARD_TO_SYMFONY` pour les quatre endpoints de ce fichier (appelant : board-service) ;
       `INTERNAL_API_SECRET` (existant, appelant : identity-service) pour `/internal/invitations/claim` **seulement**,
-      conservé jusqu'à la bascule de T1 (ensuite identity appelle board-service). Le secret d'un appelant est refusé
+      conservé jusqu'à la bascule de T1 (ensuite identity appelle board-service) ;
+      `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` est accepté **en plus** sur `/internal/notifications` **seulement**, pendant
+      la transition vers notification-service (D-NOTIF-4 = a, T3 ; variable vide → ignoré, SC-NOTIF-038). Le secret d'un appelant est refusé
       (401) par les endpoints de l'autre. Variable vide ou absente, ou deux variables de même valeur → toujours 401
       `{"error":"Accès interne refusé."}` (et journal `ERROR` sans valeur) ;
     - corps : objet JSON, sinon 400 `JSON invalide.` ; erreurs `{"error"}` (ApiExceptionListener couvre `/internal`) ;
@@ -40,8 +42,10 @@ paths:
         `/boards/{boardId}` ou `/boards`) et l'étiquette (`card-<id>` ou le type) actuels.
         `boardId` ou `cardId` fourni mais inexistant (supprimé entre-temps) → aucune notification (la cascade l'aurait
         supprimée), 200 `{created: 0}`. Une transaction : notifications + reçu `eventId`.
-        **Idempotent** : `eventId` déjà reçu → 200 `{created: 0}`, aucun push.
-      x-scenarios: [SC-BOARD-025, SC-BOARD-030, SC-CARD-038, SC-COMMENT-015, U12]
+        **Idempotent** : `eventId` déjà reçu → 200 `{created: 0}`, aucun push. Le reçu est **partagé** avec
+        notification-service (SC-NOTIF-027) : un message traité par l'un n'est jamais retraité par l'autre.
+        Secrets acceptés : `INTERNAL_SECRET_BOARD_TO_SYMFONY` ou `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` (T3).
+      x-scenarios: [SC-BOARD-025, SC-BOARD-030, SC-CARD-038, SC-COMMENT-015, SC-NOTIF-027, SC-NOTIF-038, U12]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody:

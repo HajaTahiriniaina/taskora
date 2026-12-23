@@ -1,7 +1,7 @@
 {
     "header": {
         "generator": "services/notification-service/src/test/resources/php-oracle/generate.sh",
-        "image": "sha256:8d85c4bbbe7c7896017b479c873822623efd97a1f34581e6e0fa709995a0850d",
+        "image": "sha256:49e964d5cd692965252e90150928c72105344e5448d1b6a58fd6c36e92285e3a",
         "php": "8.4.28",
         "openssl": "OpenSSL 3.5.9 29 Sep 2026",
         "versions": {
@@ -18,7 +18,7 @@
             "src/Service/PushSender.php": "269763e8eec7908d244cfef48799078fb563984b65e353e772606c000dc0c858",
             "src/Controller/PushController.php": "5327b221a08201743a6ac2b2a955d6db9c68455d24ef021fb36d23ed7e3817de",
             "src/Controller/NotificationController.php": "f16245945dd9a8a9eccd2c8a9c1783dfb0303639353e5ca86ab1a0ef131b4cde",
-            "src/Controller/InternalNotificationController.php": "ed55b248201d4763dbd6cf935cd49dd799439e450bdc9280155265012dda32ec",
+            "src/Controller/InternalNotificationController.php": "845353f03fb9e9960edf62eddfcdf9e6eda48ac40adca9e3adcacdeb2413fbda",
             "src/Service/Presenter.php": "c1b9f8de29cce3ece5bd13a56a9cf36992e1c2d4530e793d7b9b8cc5d117e26a",
             "src/Controller/ApiController.php": "8052dbd5b65d07d4e7b74f83665810fc4fd39d7b489d6415e080b518f20e966a",
             "src/Entity/Notification.php": "09f900caee484c995f4589ac591e4dbc4565f0551b9e56e91f2004bd1bf04c9f",

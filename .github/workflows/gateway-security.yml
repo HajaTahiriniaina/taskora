@@ -1,0 +1,242 @@
+# gateway et security-jwt : OWASP Dependency-Check (CVSS >= 7) et Trivy sur l'image gateway
+# (docs/ci/requests/gateway-g0.md §3).
+name: gateway-security
+
+# PR : appelé par ci.yml (zone « gateway »). Hebdomadaire et manuel : autonome.
+on:
+  workflow_call:
+    secrets:
+      NVD_API_KEY:
+        description: "Clé API NVD (obligatoire : le job échoue sans elle)"
+        required: false
+  schedule:
+    - cron: "0 6 * * 1" # lundi 06:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# Nom fixe : appelé, github.workflow vaudrait « ci » et le groupe de l'appelant (interblocage évité).
+concurrency:
+  group: gateway-security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gateway-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # upload-sarif lit le run en cours (dépôt privé)
+      security-events: write # téléversement SARIF (onglet Security)
+    defaults:
+      run:
+        working-directory: services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+      - name: Semaine ISO (clé de cache NVD)
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Cache de la base NVD
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: dependency-check-data-${{ steps.week.outputs.week }}
+          restore-keys: dependency-check-data-
+      # La clé reste dans l'environnement : le plugin la lit par son nom
+      # (nvdApiKeyEnvironmentVariable), jamais en argument de ligne de commande ni affichée.
+      # Secret absent (non créé, ou PR de fork) : échec explicite, dependency-check 13 refuse
+      # de tourner sans clé (« Invalid API Key, length of 0 »).
+      - name: Dependency-Check (CVSS >= 7 bloquant)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::error::NVD_API_KEY absent : dependency-check 13 ne peut pas s'exécuter (secret de dépôt à créer ; indisponible pour les PR de fork)."
+            exit 1
+          fi
+          ./mvnw -B -ntp -pl security-jwt,gateway -am -Psecurity-scan verify -DskipTests -DskipITs -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
+      - name: Rapports OWASP
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-dependency-check
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            services/security-jwt/target/dependency-check-report.*
+            services/gateway/target/dependency-check-report.*
+      - name: SARIF security-jwt → onglet Security
+        if: >-
+          always() && hashFiles('services/security-jwt/target/dependency-check-report.sarif') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        # Confort seulement : le seuil CVSS est appliqué par l'étape Dependency-Check. Sur un dépôt privé,
+        # l'onglet Security exige GitHub Advanced Security ; sans lui l'envoi échoue sans bloquer le job.
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: services/security-jwt/target/dependency-check-report.sarif
+          category: owasp-dependency-check-security-jwt
+      - name: SARIF gateway → onglet Security
+        if: >-
+          always() && hashFiles('services/gateway/target/dependency-check-report.sarif') != '' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        # Confort seulement : le seuil CVSS est appliqué par l'étape Dependency-Check. Sur un dépôt privé,
+        # l'onglet Security exige GitHub Advanced Security ; sans lui l'envoi échoue sans bloquer le job.
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: services/gateway/target/dependency-check-report.sarif
+          category: owasp-dependency-check-gateway
+
+  # Image construite ici (celle de gateway-service n'est pas partagée entre workflows), jamais publiée ;
+  # même Trivy, même seuil que les autres services. Rapport SARIF en artefact.
+  gateway-trivy:
+    name: gateway-trivy (image gateway-image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # aquasec/trivy:0.76.2 ; même index multi-architecture sur Docker Hub et sur GHCR
+      # (vérifié par docker buildx imagetools inspect sur les deux).
+      TRIVY_IMAGE_DIGEST: sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      TRIVY_IMAGES: docker.io/aquasec/trivy:0.76.2 ghcr.io/aquasecurity/trivy:0.76.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      # Build seulement : aucune publication de registre sans accord de l'utilisateur.
+      - name: docker build
+        working-directory: .
+        run: docker build --build-arg MAVEN_MIRROR_URL -f services/gateway/Dockerfile -t taskora/gateway:ci services/
+      - name: Archive de l'image et image Trivy (figée par digest)
+        working-directory: .
+        run: |
+          TRIVY_WORK="$RUNNER_TEMP/trivy"
+          TRIVY_CACHE="$RUNNER_TEMP/trivy-cache"
+          echo "TRIVY_WORK=$TRIVY_WORK" >> "$GITHUB_ENV"
+          echo "TRIVY_CACHE=$TRIVY_CACHE" >> "$GITHUB_ENV"
+          mkdir -p "$TRIVY_WORK" "$TRIVY_CACHE"
+          docker save -o "$TRIVY_WORK/gateway-image.tar" taskora/gateway:ci
+          for attempt in 1 2 3; do
+            for ref in $TRIVY_IMAGES; do
+              if docker pull -q "$ref@$TRIVY_IMAGE_DIGEST"; then
+                echo "TRIVY_REF=$ref@$TRIVY_IMAGE_DIGEST" >> "$GITHUB_ENV"
+                exit 0
+              fi
+            done
+            sleep $((attempt * 15))
+          done
+          echo "::error::Image Trivy introuvable (Docker Hub et GHCR)."
+          exit 1
+      - name: Jour (clé de cache Trivy)
+        id: day
+        working-directory: .
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - name: Cache des bases Trivy (restauration)
+        id: trivy-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: trivy-db-
+      # Base mise à jour si le cache a plus de 6 h (métadonnées Trivy). Dépôts de repli dans l'ordre,
+      # trois tentatives : un échec de téléchargement fait échouer le job (pas d'analyse sur une base périmée).
+      - name: Bases Trivy (vulnérabilités, Java)
+        id: trivy-db
+        working-directory: .
+        run: |
+          trivy() {
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "$TRIVY_CACHE":/cache -v "$TRIVY_WORK":/work -v "$GITHUB_WORKSPACE":/repo:ro \
+              -e TRIVY_CACHE_DIR=/cache -e TRIVY_NO_PROGRESS=true \
+              -e TRIVY_DB_REPOSITORY=mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2 \
+              -e TRIVY_JAVA_DB_REPOSITORY=mirror.gcr.io/aquasec/trivy-java-db:1,ghcr.io/aquasecurity/trivy-java-db:1 \
+              "$TRIVY_REF" "$@"
+          }
+          for db in --download-db-only --download-java-db-only; do
+            ok=false
+            for attempt in 1 2 3; do
+              if trivy image "$db"; then ok=true; break; fi
+              echo "::warning::trivy image $db : tentative $attempt en échec."
+              sleep $((attempt * 20))
+            done
+            [ "$ok" = true ] || { echo "::error::Base Trivy indisponible ($db)."; exit 1; }
+          done
+      # Seuil : HIGH/CRITICAL corrigeables (--ignore-unfixed), paquets OS et bibliothèques Java.
+      # Exceptions : services/gateway/.trivyignore (justification et « exp: », docs/ci/README.md).
+      - name: Trivy (HIGH/CRITICAL corrigeables bloquants)
+        working-directory: .
+        run: |
+          ignore=()
+          if [ -f services/gateway/.trivyignore ]; then
+            ignore=(--ignorefile /repo/services/gateway/.trivyignore)
+          else
+            ignore=(--ignorefile "")
+          fi
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$TRIVY_CACHE":/cache -v "$TRIVY_WORK":/work -v "$GITHUB_WORKSPACE":/repo:ro \
+            -e TRIVY_CACHE_DIR=/cache -e TRIVY_NO_PROGRESS=true \
+            "$TRIVY_REF" image --input /work/gateway-image.tar \
+            --scanners vuln --pkg-types os,library \
+            --severity HIGH,CRITICAL --ignore-unfixed "${ignore[@]}" \
+            --skip-db-update --skip-java-db-update \
+            --format json --output /work/trivy-gateway-image.json --exit-code 1
+          status=$?
+          set -e
+          if [ -s "$TRIVY_WORK/trivy-gateway-image.json" ]; then
+            docker run --rm --user "$(id -u):$(id -g)" -v "$TRIVY_WORK":/work -e TRIVY_CACHE_DIR=/tmp \
+              "$TRIVY_REF" convert --scanners vuln --format table --output /work/trivy-gateway-image.txt /work/trivy-gateway-image.json
+            cat "$TRIVY_WORK/trivy-gateway-image.txt"
+            docker run --rm --user "$(id -u):$(id -g)" -v "$TRIVY_WORK":/work -e TRIVY_CACHE_DIR=/tmp \
+              "$TRIVY_REF" convert --scanners vuln --format sarif --output /work/trivy-gateway-image.sarif /work/trivy-gateway-image.json
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Trivy : vulnérabilité HIGH/CRITICAL corrigeable dans l'image gateway (code $status, voir l'artefact gateway-image-trivy)."
+          fi
+          exit "$status"
+      - name: Cache des bases Trivy (sauvegarde)
+        if: always() && steps.trivy-db.outcome == 'success' && steps.trivy-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+      # Les rapports ne contiennent que des métadonnées de paquets ; contrôle de fuite par principe
+      # (même motif que board-image) avant toute publication.
+      - name: Contrôle de fuite du rapport Trivy
+        id: scan-report
+        if: always()
+        working-directory: .
+        run: |
+          rm -f "$TRIVY_WORK/gateway-image.tar"
+          if grep -rqaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+|-----BEGIN [A-Z ]*PRIVATE KEY-----' "$TRIVY_WORK"; then
+            rm -rf "$TRIVY_WORK"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Le rapport Trivy contient un jeton ou une clé privée : non publié."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Rapport Trivy
+        if: always() && steps.scan-report.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-image-trivy
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/trivy/trivy-gateway-image.json
+            ${{ runner.temp }}/trivy/trivy-gateway-image.txt
+            ${{ runner.temp }}/trivy/trivy-gateway-image.sarif

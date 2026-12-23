@@ -1,0 +1,31 @@
+package com.taskora.gateway.domain.routing;
+
+/**
+ * Familles de routes (une clé d'amont par famille, G-ADR-4). Dans le fichier d'amonts, la variable
+ * est {@code upstream_} suivi du nom de la famille en minuscules.
+ */
+public enum Family {
+  IDENTITY,
+  BOARD_T1,
+  BOARD_T2,
+  BOARD_T3,
+  BOARD_T4,
+  BOARD_T5,
+  ATTACHMENT_T1,
+  ATTACHMENT_T2,
+  ATTACHMENT_T3,
+  ATTACHMENT_T4,
+  NOTIFICATION_T1,
+  NOTIFICATION_T2,
+  NOTIFICATION_T3,
+  DEFAULT;
+
+  /**
+   * Nom de la variable nginx du fichier d'amonts.
+   *
+   * @return par exemple {@code upstream_board_t1}
+   */
+  public String nginxVariable() {
+    return "upstream_" + name().toLowerCase(java.util.Locale.ROOT);
+  }
+}

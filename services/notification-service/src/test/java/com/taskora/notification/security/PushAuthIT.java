@@ -243,11 +243,12 @@ class PushAuthIT extends PushConfiguredTestBase {
 
   @Test
   @DisplayName(
-      "SC-NOTIF-020 T2 servie, /internal/notifications toujours 404 et /api/pushX non servie")
+      "SC-NOTIF-020 T2 servie, /internal/notifications 401 sans secret (avec ou sans JWT) et"
+          + " /api/pushX non servie")
   void internalStillNotServed() {
     assertPushIsServed();
-    assertThat(as(BOB).post("/internal/notifications").statusCode()).isEqualTo(404);
-    assertThat(http().post("/internal/notifications").statusCode()).isEqualTo(404);
+    assertError(as(BOB).post("/internal/notifications"), 401, "Accès interne refusé.");
+    assertError(http().post("/internal/notifications"), 401, "Accès interne refusé.");
     assertThat(as(BOB).get("/api/pushX").statusCode()).isEqualTo(404);
   }
 }
