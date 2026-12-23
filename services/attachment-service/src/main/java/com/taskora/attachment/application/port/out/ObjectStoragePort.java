@@ -33,6 +33,7 @@ public interface ObjectStoragePort {
    *
    * @param key clé
    * @return informations, ou vide si l'objet est absent
+   * @throws StorageContainerMissingException si le compartiment ou la racine est absent
    */
   Optional<ObjectInfo> info(StorageKey key);
 

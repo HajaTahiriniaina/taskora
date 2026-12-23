@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Taskora attachment-service — endpoints internes (port de stockage de board-service)
-  version: 0.1.0
+  version: 0.2.0
   summary: Reprise, au même contrat, des trois endpoints de stockage que board-service appelle aujourd'hui chez Symfony
   description: |
-    **Non public.** Tranche **T4** de la phase 4 (attachment-migration.md §6) ; listés dès T0, non servis avant T4.
+    **Non public.** Tranche **T4** de la phase 4 (attachment-migration.md §6) ; listés dès T0,
+    **précisés le 22/12/2026** (étape 0 de T4, ADR A-ATT-26, docs/specs/phase-4-attachment-workorder-t4.md), non servis avant T4.
     **Même contrat** que [symfony.internal.yaml](symfony.internal.yaml) pour `ensureThumbnail`, `inspectStorageObjects`
     et `releaseStorageKeys` : corps de requête et réponses sont **référencés** depuis ce fichier, jamais recopiés.
     Seuls changent l'appelé et le secret (D-ATT-5 = b, décision du 08/12/2026) :
@@ -14,28 +15,45 @@ info:
     - secret **dédié** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, en-tête `X-Internal-Secret`, comparé en temps constant ;
       attachment-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;
     - pendant la transition, Symfony accepte **aussi** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` sur ces trois endpoints
-      (changement de Symfony à faire en T4, **avant** que board-service ne l'envoie) ; `symfony.internal.yaml` sera
-      mis à jour à ce moment (pas en T0, pour ne pas entrer en conflit avec la PR #30).
+      (SC-ATTACH-068), **avant** que board-service ne l'envoie : un 401 sur `release` est définitif pour l'outbox.
+    Ordre commun : secret (401, avant toute lecture du corps, requête SQL ou appel au stockage) → route (autre chemin
+    ou autre méthode que `POST` → 404 `Ressource introuvable.`) → corps ou identifiant → effet. Corps, messages et
+    statuts d'erreur : ceux de symfony.internal.yaml. Corps vide : `inspect` → 400 `Le champ "keys" est obligatoire.`,
+    `release` → 400 `JSON invalide.` (comme Symfony).
     Règles propres à attachment-service (A-ATT-1, A-ATT-2) :
     - chaîne de sécurité `/internal/**` sur le chemin décodé et normalisé, refus par défaut (B-ADR-5 point 5) ; jamais
       de JWT ; secret vide, de moins de 32 caractères ou réutilisé → refus de démarrer (A-ATT-7) ;
     - `inspect` : une clé hors motif (`KeyPattern.fromUrl` puis `matches`) → `null` **sans appel** au stockage ; objet
-      absent → `null` ; **toute autre erreur du stockage → 500 global** (jamais `null`) ;
+      absent → `null` ; **toute autre erreur du stockage → 500 global** (jamais `null`) ; échéance globale de 2,5 s,
+      vérifiée avant chaque clé → 500 (DV-31) ; pilote local : type affiné par `MimeRefinement` (DV-7) ;
     - `release` : idempotent par `eventId` (`attachment.internal_event_receipt`, reçu écrit **après** la suppression
-      réussie de toutes les clés) ; objet absent = succès ; clé hors motif ignorée et non comptée (DV-6) ; erreur →
-      500, rejouée par l'outbox de board ;
-    - `thumbnail` : aucune écriture en base pendant un appel au stockage (A-ATT-1 point 4) ; mise à jour de
-      `thumb_key` seulement si elle est encore nulle.
-    Limites de l'écoute 8088 de nginx, par emplacement (le serveur impose 16 Kio par défaut ; avis de Manuel §7.4) :
+      réussie de toutes les clés ; table propre à ce service, celle de Symfony n'est pas lue : supprimer deux fois est
+      sans effet) ; objet absent = succès ; `released` = clés distinctes conformes à `KeyPattern`, `skipped` = clés
+      distinctes hors motif, **jamais transmises au stockage** (DV-6 : Symfony n'écarte que les clés dangereuses) ;
+      toutes les clés sont essayées, puis toute erreur → 500 sans reçu, rejouée par l'outbox de board (DV-30) ;
+    - `thumbnail` : `thumb_key` connue (ni nulle, ni `''`, ni `'0'`) ou clé qui n'est pas celle d'une image →
+      `thumb_key` telle quelle, sans appel au stockage ; ni appartenance ni corbeille contrôlées (parité) ; original
+      absent ou hors motif, `mime_type` hors PNG/JPEG/GIF/WebP, image assez petite, décodage ou stockage en échec →
+      `thumbKey: null` ; mise à jour de `thumb_key` seulement si elle est encore vide, **après** le stockage, la
+      première clé étant rendue aux deux appelants et l'objet perdant supprimé (DV-28) ; ligne disparue → 404 ; au
+      plus 2 à la fois, attente ≤ 3 s, puis `thumbKey: null` (DV-29) ; identifiant hors `[1-9][0-9]{0,9}` ou
+      supérieur à 2147483647 → 404 (DV-12) ; base en panne → 500.
+    Limites de l'écoute 8088 de nginx, par emplacement (le serveur impose 16 Kio par défaut). Délai de lecture
+    juste au-dessus de celui de board, qui décide seul du rejeu :
     | Emplacement | Corps | Délai de lecture | Délai côté board |
     |---|---|---|---|
     | `= /internal/storage/inspect` | 32 Kio | 5 s | 3 s |
-    | `~ ^/internal/attachments/[0-9]+/thumbnail$` | 4 Kio | 10 s | 5 s |
-    | `= /internal/storage/release` | 2 Mio (5 000 clés de 255 octets) | 120 s | 3 s puis rejeu (outbox) |
+    | `~ ^/internal/attachments/[0-9]+/thumbnail$` | 4 Kio | 5 s | 4 s |
+    | `= /internal/storage/release` | 2 Mio (5 000 clés de 255 octets) | 25 s | 20 s puis rejeu (outbox) |
     Méthode `POST` seule, URI fixe transmise sans chaîne de requête, journal sans en-têtes ni corps.
-    Délai côté board pour `release` : la lecture de 3 s de l'outbox (B-ADR-5) peut expirer avant la fin d'une
-    suppression de 5 000 objets ; le rejeu est sans effet grâce à l'idempotence. À réexaminer en T4 (lots plus petits
-    côté board, ou délai porté à 120 s pour cette destination).
+    Si board cesse d'attendre `release`, la suppression peut se terminer quand même ; le rejeu est sans effet.
+    Côté board (`release`) : 200 → livré ; **400, 401, 409 → échec définitif** ; 404, 413, 5xx, délai → rejoué.
+x-divergences:
+  DV-6: { statut: 'décidée (A-ATT-10), comptage précisé en T4', objet: '`release` : clé hors `KeyPattern`', symfony: 'supprimée, sauf clé dangereuse comme chemin de fichier (comptée dans `skipped`)', valeur: 'jamais transmise au stockage, comptée dans `skipped`, `WARN` avec un nombre ; bascule de T4 seulement si V-ATT1 = 0' }
+  DV-28: { statut: 'proposée (BackAli, A-ATT-26), à consigner par Paul', objet: '`thumbnail` : deux appels simultanés, ou ligne supprimée pendant le décodage', symfony: 'le dernier `flush` gagne, une miniature orpheline ; ligne supprimée : 200 avec une clé orpheline', valeur: 'première clé retenue et rendue aux deux, objet perdant supprimé ; ligne supprimée → 404 et objet supprimé' }
+  DV-29: { statut: 'proposée (BackAli, A-ATT-26), à consigner par Paul', objet: '`thumbnail` : plus de 2 miniatures simultanées', symfony: aucune limite propre, valeur: 'attente ≤ 3 s, puis 200 `{"thumbKey":null}` ; board affiche l''original, l''appel suivant réessaie' }
+  DV-30: { statut: 'proposée (BackAli, A-ATT-26), à consigner par Paul', objet: '`release`, pilote local : fichier non supprimable', symfony: 'erreur ignorée (`@unlink`), 200 et reçu', valeur: 'autres fichiers supprimés, puis 500 sans reçu, rejoué' }
+  DV-31: { statut: 'proposée (BackAli, A-ATT-26), à consigner par Paul', objet: '`inspect` : stockage lent', symfony: 'répond après le délai de board (3 s)', valeur: '500 à 2,5 s ; même effet pour l''utilisateur (503 de board, U10)' }
 servers:
   - url: http://web:8088
     description: Adresse fixe appelée par board-service (`STORAGE_INTERNAL_URL`), commutée par nginx (T4)
@@ -51,7 +69,8 @@ paths:
       operationId: ensureThumbnail
       summary: Garantir la miniature d'une pièce jointe image (même contrat que Symfony)
       x-tranche: T4
-      x-scenarios: [SC-CARD-018, SC-CARD-037]
+      x-scenarios: [SC-CARD-018, SC-CARD-037, SC-ATTACH-060, SC-ATTACH-064, SC-ATTACH-065]
+      x-divergence: [DV-12, DV-21, DV-28, DV-29]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
         - name: id
@@ -83,7 +102,8 @@ paths:
       operationId: inspectStorageObjects
       summary: Existence, type et taille d'objets du stockage (même contrat que Symfony)
       x-tranche: T4
-      x-scenarios: [SC-COMMENT-007, SC-COMMENT-013, U10]
+      x-scenarios: [SC-COMMENT-007, SC-COMMENT-013, SC-COMMENT-023, U10, SC-ATTACH-060, SC-ATTACH-061]
+      x-divergence: [DV-7, DV-31]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody: { $ref: '#/components/requestBodies/Inspect' }
@@ -97,8 +117,8 @@ paths:
       operationId: releaseStorageKeys
       summary: Supprimer des objets du stockage après une purge (même contrat que Symfony)
       x-tranche: T4
-      x-scenarios: [SC-TRASH-011]
-      x-divergence: [DV-6]
+      x-scenarios: [SC-TRASH-011, SC-TRASH-017, SC-ATTACH-060, SC-ATTACH-062, SC-ATTACH-063]
+      x-divergence: [DV-6, DV-30]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody: { $ref: '#/components/requestBodies/Release' }

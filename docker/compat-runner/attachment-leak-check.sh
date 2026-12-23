@@ -36,6 +36,12 @@ for param in X-Amz-Signature X-Amz-Credential X-Amz-Security-Token; do
   if [ -n "$bad" ]; then found "$param-en-clair"; fi
 done
 
+# --- T4 : lignes d'api, board, web et attachment relatives à /internal/ (docs/ci/requests/attachment-t4.md) :
+# ni clé de stockage ni nom semé (les secrets sont déjà contrôlés sur tous les journaux, ci-dessus).
+internal="$(grep -hE '^(api|board|web|attachment)-[0-9]+ +\|.*/internal/' "${all[@]}" || true)"
+if grep -qE '[0-9]{4}/[0-9]{2}/[a-f0-9]{32}' <<< "$internal"; then found "clé-de-stockage(/internal/)"; fi
+if grep -qF 't4-compat-' <<< "$internal"; then found "« t4-compat- »(/internal/)"; fi
+
 # --- journaux d'attachment, tous niveaux
 bad="$(grep -ohE "X-Amz-Signature=[^&[:space:]\"']*" "${att[@]}" | grep -vxF 'X-Amz-Signature=…' || true)"
 if [ -n "$bad" ]; then found "X-Amz-Signature(attachment)"; fi

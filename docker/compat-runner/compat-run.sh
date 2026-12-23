@@ -39,12 +39,19 @@ if [ -n "${MVNW_REPOURL:-}" ]; then menv+=(-e "MVNW_REPOURL=$MVNW_REPOURL"); fi
 marker="$(mktemp)"
 trap 'rm -f "$marker"' EXIT
 
+# T4 : secrets internes éphémères du job, transmis PAR NOM (aucune valeur en argument), aux seules passes
+# de T4 (les endpoints de stockage sont appelés par les tests eux-mêmes).
+senv=()
+if [[ "$list" == *T4* || "$list" == *ReleaseCrossReplay* ]]; then
+  senv=(-e INTERNAL_SECRET_BOARD_TO_ATTACHMENT -e INTERNAL_SECRET_BOARD_TO_SYMFONY)
+fi
+
 # Identifiants S3 des tests : FACTICES (l'émulateur ne contrôle pas les signatures).
 status=0
 docker run --rm --network "${PROJECT}_backend" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 \
-  ${vols[@]+"${vols[@]}"} ${menv[@]+"${menv[@]}"} \
+  ${vols[@]+"${vols[@]}"} ${menv[@]+"${menv[@]}"} ${senv[@]+"${senv[@]}"} \
   -e AWS_ACCESS_KEY_ID=compat-test-access-key-factice -e AWS_SECRET_ACCESS_KEY=compat-test-secret-key-factice \
   "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl attachment-service verify -Pcompat -DskipITs \
   "-Dtest=$list" "-Dsurefire.reportNameSuffix=$suffix" \
@@ -73,6 +80,9 @@ minimum() {
     T2MirrorCompatibilityTest) echo 63 ;;   # 24 envois + 22 refus + 12 renommages + 5 cas simples
     T2RollbackInteropCompatTest) echo 4 ;;
     AttachmentRoutingT2CompatTest) echo 3 ;; # dont bodyLimits (tag volume : 104 et 106 Mio)
+    T4MirrorCompatibilityTest) echo 72 ;;     # 28 inspect et refus, 24 release, 20 miniature
+    ReleaseCrossReplayCompatTest) echo 7 ;;
+    AttachmentRoutingT4CompatTest) echo 6 ;;  # 3 parcours de board + 3 contrôles de routage
     *) echo 1 ;;
   esac
 }

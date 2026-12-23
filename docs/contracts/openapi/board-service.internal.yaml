@@ -363,7 +363,8 @@ components:
       description: |
         T5 (B-ADR-5, B-ADR-17) : clés de stockage à supprimer après une purge. Écrit dans la transaction de la purge
         (destination `symfony-storage`, statut `PENDING`, `type` = `StorageKeysReleased`, `aggregate_id` = tableau) et
-        envoyé **tel quel** à `POST /internal/storage/release` de Symfony. Clés non nulles, ni `''` ni `'0'`,
+        envoyé **tel quel** à `POST /internal/storage/release` : Symfony, ou l'adresse fixe `STORAGE_INTERNAL_URL` (phase 4,
+        T4 : Symfony ou attachment-service selon nginx ; la destination garde son nom). Clés non nulles, ni `''` ni `'0'`,
         dédoublonnées sur toute la purge, ordre stable (id de pièce jointe, puis original, miniature, aperçu), 5 000 au
         plus par message (plusieurs messages, chacun avec son `eventId`, dans la même transaction). Aucun message si la
         purge n'a aucune clé. Jamais journalisé.

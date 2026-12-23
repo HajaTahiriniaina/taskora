@@ -1,0 +1,6 @@
+# Conteneur « api » tel qu'en production avant GO-T5-0 (runbook §0) : sans le volume des interrupteurs.
+services:
+  api:
+    volumes: !override
+      - jwt_keys:/app/config/jwt
+      - uploads:/app/public/uploads

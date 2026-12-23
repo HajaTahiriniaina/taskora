@@ -112,12 +112,24 @@ public final class FileIngestion {
     if (!stored.image() || dimensions == null) {
       return null;
     }
+    return thumbnail(file.path(), stored.size(), dimensions);
+  }
+
+  /**
+   * Miniature d'une image locale, écrite sous une nouvelle clé (T2, et à la demande en T4).
+   *
+   * @param source image locale
+   * @param size taille du fichier
+   * @param dimensions dimensions de l'en-tête
+   * @return clé écrite, ou nulle
+   */
+  @Nullable String thumbnail(Path source, long size, ImageDimensions dimensions) {
     Optional<ThumbnailPlan> plan =
-        ThumbnailRule.plan(dimensions, stored.size(), orientation(file.path(), dimensions));
+        ThumbnailRule.plan(dimensions, size, orientation(source, dimensions));
     if (plan.isEmpty()) {
       return null;
     }
-    Optional<Path> webp = thumbnails.generate(file.path(), plan.get());
+    Optional<Path> webp = thumbnails.generate(source, plan.get());
     if (webp.isEmpty()) {
       return null;
     }
@@ -141,7 +153,7 @@ public final class FileIngestion {
     }
   }
 
-  private static Optional<ImageDimensions> probe(Path path) {
+  static Optional<ImageDimensions> probe(Path path) {
     try (InputStream in = new BufferedInputStream(Files.newInputStream(path))) {
       return ImageHeaderProbe.probe(in);
     } catch (IOException e) {
