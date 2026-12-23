@@ -19,7 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** SC-GW-007 et 026 — compteurs E9, horloge injectée. */
 class LoginLimiterTest {
@@ -142,20 +142,26 @@ class LoginLimiterTest {
   }
 
   @ParameterizedTest(name = "[{0}]")
-  @ValueSource(
-      strings = {
-        "elodie@example.test",
-        "ELODIE@EXAMPLE.TEST",
-        "Élodie@example.test",
-        "E\u0301lodie@example.test",
-        "élodie@example.test   "
+  @CsvSource(
+      ignoreLeadingAndTrailingWhitespace = false,
+      value = {
+        "elodie@example.test,true",
+        "ELODIE@EXAMPLE.TEST,true",
+        "elodie@example.test   ,true",
+        "Élodie@example.test,false",
+        "E\u0301lodie@example.test,false",
+        "élodie@example.test   ,false"
       })
-  @DisplayName("SC-GW-026 — variantes égales pour la base (casse, accents, espaces finaux)")
-  void equivalentEmailsShareACounter(String variant) {
+  @DisplayName(
+      "SC-GW-026 — variantes ASCII (casse, espaces) : une clé ; non ASCII : le compteur commun")
+  void equivalentEmailsShareACounter(String variant, boolean ascii) {
     LoginLimiter limiter = limiter(10, 0);
-    fail(limiter, "Élodie@Example.test", IP, 10);
+    String reference = ascii ? "Elodie@Example.test" : "Élodie@Example.test";
+    String otherCounter = ascii ? "Élodie@Example.test" : "elodie@example.test";
+    fail(limiter, reference, IP, 10);
 
     assertThat(allowed(limiter, variant, "198.51.100.9")).isFalse();
+    assertThat(allowed(limiter, otherCounter, "198.51.100.9")).as("compteur distinct").isTrue();
   }
 
   @Test
@@ -198,10 +204,12 @@ class LoginLimiterTest {
   }
 
   @Test
-  @DisplayName("SC-GW-026 — 200 000 e-mails : 50 000 compteurs au plus, les plus anciens évincés")
+  @DisplayName(
+      "SC-GW-026 — 200 000 e-mails : 50 000 compteurs au plus, aucun compteur au seuil évincé")
   void memoryIsBounded() {
     LoginLimiter limiter = limiter(10, 0);
-    fail(limiter, "premier@example.test", IP, 10);
+    fail(limiter, "bloque@example.test", IP, 10);
+    fail(limiter, "premier@example.test", IP, 9);
 
     for (int i = 0; i < 200_000; i++) {
       clock.advance(Duration.ofMillis(1));
@@ -209,9 +217,33 @@ class LoginLimiterTest {
     }
 
     assertThat(limiter.counters()).isLessThanOrEqualTo(50_000);
-    assertThat(allowed(limiter, "premier@example.test", IP)).as("évincé").isTrue();
+    // Évincé, donc reparti de zéro : dix échecs passent, et non un seul.
+    fail(limiter, "premier@example.test", IP, 10);
+    assertThat(allowed(limiter, "bloque@example.test", IP)).as("au seuil, gardé").isFalse();
     fail(limiter, "u199999@example.test", IP, 9);
     assertThat(allowed(limiter, "u199999@example.test", IP)).as("récent gardé").isFalse();
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-026 — tous les compteurs au seuil : refus, Retry-After jusqu'à la première expiration")
+  void newAttemptIsRefusedWhenEveryCounterIsAtThreshold() {
+    LoginLimiter limiter = new LoginLimiter(clock, new LoginLimiter.Settings(10, 0, WINDOW, 3));
+    for (int i = 0; i < 3; i++) {
+      fail(limiter, "p" + i + "@example.test", IP, 10);
+      clock.advance(Duration.ofMinutes(1));
+    }
+    clock.advance(Duration.ofMinutes(2));
+    // Le premier à expirer est aussi le dernier sollicité : l'ordre d'usage ne donne pas le délai.
+    assertThat(allowed(limiter, "p0@example.test", IP)).isFalse();
+
+    assertThat(retryAfter(limiter, "nouveau@example.test", IP)).isEqualTo(Duration.ofMinutes(10));
+    assertThat(limiter.counters()).isEqualTo(3);
+
+    clock.advance(Duration.ofMinutes(10).minusSeconds(1));
+    assertThat(retryAfter(limiter, "nouveau@example.test", IP)).isEqualTo(Duration.ofSeconds(1));
+    clock.advance(Duration.ofSeconds(1));
+    assertThat(allowed(limiter, "nouveau@example.test", IP)).as("une place s'est libérée").isTrue();
   }
 
   @Test
