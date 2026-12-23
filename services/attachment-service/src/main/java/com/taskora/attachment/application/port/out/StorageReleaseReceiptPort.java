@@ -3,7 +3,7 @@ package com.taskora.attachment.application.port.out;
 /** Reçus de {@code release} dans {@code attachment.internal_event_receipt} (T4). Squelette. */
 public interface StorageReleaseReceiptPort {
   /**
-   * Événement déjà traité ?
+   * Indique si l’événement a déjà été traité.
    *
    * @param eventId UUID en minuscules
    * @return vrai si le reçu existe
