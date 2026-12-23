@@ -218,7 +218,7 @@ final class T4Compat {
    * passe reste dans le conteneur). Rend la sortie sans en-tête de colonnes.
    */
   static String sql(String query) {
-    String project = System.getProperty("compat.compose.project", "taskora-att-t0-compat");
+    String project = CompatTarget.composeProject("compat.compose.project");
     try {
       Process p =
           new ProcessBuilder(

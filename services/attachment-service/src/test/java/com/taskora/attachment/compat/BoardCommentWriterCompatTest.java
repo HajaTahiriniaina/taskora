@@ -26,8 +26,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Tag("compat")
 class BoardCommentWriterCompatTest {
-  private static final String BOARD =
-      System.getProperty("compat.board.url", "http://localhost:8083");
+  private static final String BOARD = CompatTarget.require("compat.board.url");
   private static final String NAME = "att-compat-board-note.pdf";
 
   private static Account alice;

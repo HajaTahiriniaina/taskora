@@ -12,8 +12,8 @@ import java.util.UUID;
  * compat-&lt;uuid&gt;@exemple.test : à lancer uniquement sur une stack jetable.
  */
 final class CompatStack {
-  static final String SYMFONY = System.getProperty("compat.symfony.url", "http://localhost:8081");
-  static final String IDENTITY = System.getProperty("compat.identity.url", "http://localhost:8082");
+  static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  static final String IDENTITY = CompatTarget.require("compat.identity.url");
 
   private CompatStack() {}
 

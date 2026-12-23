@@ -31,8 +31,7 @@ import tools.jackson.databind.JsonNode;
  */
 @Tag("compat")
 class TrelloTransferWriterCompatTest {
-  private static final String PROJECT =
-      System.getProperty("compat.compose.project", "taskora-att-t0-compat");
+  private static final String PROJECT = CompatTarget.composeProject("compat.compose.project");
   private static final String NAME = "att-compat-Relevé trello.pdf";
   private static final String MIME = "application/pdf";
 

@@ -483,7 +483,9 @@ final class T2Compat {
     }
     try {
       Process p =
-          new ProcessBuilder(command.trim().split("\\s+")).redirectErrorStream(true).start();
+          new ProcessBuilder(CompatTarget.composeCommand("compat.board.verify.command"))
+              .redirectErrorStream(true)
+              .start();
       String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
       int exit = p.waitFor();
       assertThat(exit)
