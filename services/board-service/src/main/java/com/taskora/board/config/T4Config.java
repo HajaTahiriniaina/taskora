@@ -52,9 +52,12 @@ public class T4Config {
   }
 
   @Bean
-  public SymfonyStorageInspectionClient storageInspectionClient(BoardProperties properties) {
-    return new SymfonyStorageInspectionClient(
-        properties.symfony().internalUrl(), properties.internal().boardToSymfonySecret());
+  public SymfonyStorageInspectionClient storageInspectionClient(
+      BoardProperties properties,
+      StorageEndpointProperties storage,
+      NotificationEndpointProperties notification) {
+    StorageEndpointProperties.Target target = storage.target(properties, notification);
+    return new SymfonyStorageInspectionClient(target.url(), target.secret());
   }
 
   @Bean

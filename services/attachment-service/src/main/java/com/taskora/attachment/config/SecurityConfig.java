@@ -1,6 +1,7 @@
 package com.taskora.attachment.config;
 
 import com.taskora.attachment.adapter.in.web.ZoneRequestRejectedHandler;
+import com.taskora.attachment.adapter.in.web.security.InternalSecretFilter;
 import com.taskora.attachment.adapter.in.web.security.LexikAuthenticationEntryPoint;
 import com.taskora.attachment.adapter.in.web.security.LexikCompatibleJwtFilter;
 import com.taskora.attachment.adapter.in.web.security.LexikTokenExtractor;
@@ -9,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -20,13 +22,45 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Sécurité de T1 : sans état, sans en-tête ajouté par Spring Security (les réponses ne portent que
- * leurs en-têtes de contrat). {@code /uploads/**} est public ; {@code /api/**} exige un JWT au
- * format Lexik ; la santé et la page d'erreur sont permises ; tout le reste répond 404.
+ * Deux chaînes : {@code /internal/**} (secret de board seul, T4) puis le reste. Sans état, sans
+ * en-tête ajouté par Spring Security (les réponses ne portent que leurs en-têtes de contrat).
+ * {@code /uploads/**} est public ; {@code /api/**} exige un JWT au format Lexik ; la santé et la
+ * page d'erreur sont permises ; tout le reste répond 404.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
 public class SecurityConfig {
+
+  /**
+   * Chaîne interne, choisie sur le chemin routé : secret seul, jamais de JWT.
+   *
+   * @param http configuration
+   * @param properties configuration du service
+   * @return chaîne
+   * @throws Exception erreur de configuration
+   */
+  @Bean
+  @Order(1)
+  public SecurityFilterChain internalSecurityFilterChain(
+      HttpSecurity http, AttachmentProperties properties) throws Exception {
+    // Filtre instancié ici (pas un bean) : Boot ne doit pas l'enregistrer une seconde fois.
+    InternalSecretFilter secret = new InternalSecretFilter(properties.boardToAttachmentSecret());
+    return http.securityMatcher(PathPatternRequestMatcher.withDefaults().matcher("/internal/**"))
+        .csrf(AbstractHttpConfigurer::disable)
+        .headers(AbstractHttpConfigurer::disable)
+        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .formLogin(AbstractHttpConfigurer::disable)
+        .httpBasic(AbstractHttpConfigurer::disable)
+        .logout(AbstractHttpConfigurer::disable)
+        .requestCache(AbstractHttpConfigurer::disable)
+        .anonymous(AbstractHttpConfigurer::disable)
+        .authorizeHttpRequests(auth -> auth.anyRequest().hasRole(InternalSecretFilter.ROLE))
+        .exceptionHandling(e ->
+            e.authenticationEntryPoint((request, response, ex) -> secret.writeDenied(response))
+                .accessDeniedHandler((request, response, ex) -> secret.writeDenied(response)))
+        .addFilterBefore(secret, UsernamePasswordAuthenticationFilter.class)
+        .build();
+  }
 
   /**
    * Chaîne de filtres.
@@ -37,6 +71,7 @@ public class SecurityConfig {
    * @throws Exception erreur de configuration
    */
   @Bean
+  @Order(2)
   public SecurityFilterChain securityFilterChain(
       HttpSecurity http, ResolveAuthenticatedUserUseCase resolver) throws Exception {
     RequestMatcher api = PathPatternRequestMatcher.withDefaults().matcher("/api/**");

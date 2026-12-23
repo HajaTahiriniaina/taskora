@@ -16,8 +16,8 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Inspection des objets du stockage, appelée par board-service avant la transaction d'un commentaire
  * (T4, B-ADR-6, B-ADR-16, U10), contrat docs/contracts/openapi/symfony.internal.yaml
- * (inspectStorageObjects) : secret INTERNAL_SECRET_BOARD_TO_SYMFONY seul (InternalCaller::requireBoard),
- * contrôlé avant le corps ; lecture seule par FileStorage::info, sans effet ; une entrée par clé demandée,
+ * (inspectStorageObjects) : secret INTERNAL_SECRET_BOARD_TO_SYMFONY, ou INTERNAL_SECRET_BOARD_TO_ATTACHMENT
+ * pendant la transition T4 (InternalCaller::requireStorageCaller), contrôlé avant le corps ; lecture seule par FileStorage::info, sans effet ; une entrée par clé demandée,
  * `objects` toujours un objet JSON ; toute erreur du stockage autre qu'« objet absent » → 500.
  * Journaux : jamais de clé ni de nom de fichier ; une erreur du stockage est journalisée en ERROR avec
  * le nombre de clés seulement.
@@ -44,7 +44,7 @@ class InternalStorageController
     #[Route('/internal/storage/inspect', methods: ['POST'])]
     public function inspect(Request $request): JsonResponse
     {
-        $this->caller->requireBoard($request);
+        $this->caller->requireStorageCaller($request);
         $keys = $this->keys($request);
 
         $objects = [];
@@ -68,7 +68,7 @@ class InternalStorageController
 
     /**
      * Libération des objets du stockage après une purge (T5, B-ADR-17 point 7), contrat
-     * symfony.internal.yaml#releaseStorageKeys : secret de board seul, contrôlé avant le corps ; clés
+     * symfony.internal.yaml#releaseStorageKeys : secret de board (ancien ou nouveau), contrôlé avant le corps ; clés
      * dédoublonnées ; clés dangereuses comme chemin de fichier ignorées et comptées ; suppression par
      * lots de 1 000 ; reçu internal_event_receipt écrit APRÈS toutes les suppressions (un échec ne
      * laisse aucun reçu : le rejeu supprime de nouveau, un objet absent est un succès). Aucune clé
@@ -77,7 +77,7 @@ class InternalStorageController
     #[Route('/internal/storage/release', methods: ['POST'])]
     public function release(Request $request): JsonResponse
     {
-        $this->caller->requireBoard($request);
+        $this->caller->requireStorageCaller($request);
         [$eventId, $keys] = $this->releaseBody($request);
 
         if (false !== $this->connection->fetchOne('SELECT 1 FROM internal_event_receipt WHERE event_id = ?', [$eventId])) {

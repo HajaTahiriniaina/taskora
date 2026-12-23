@@ -161,17 +161,19 @@ amonts
 ## 7. T5 : corbeille (suppressions définitives) et purge planifiée (D-T5-1 = b)
 
 **Écart de procédure constaté.** La purge « une seule opération » (`set BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board`) exige : (1) `web` avec `TRASH_PURGE_OWNER` (déjà : image du 15/12) ; (2) `board` avec l'interrupteur et le volume `web_upstreams` en lecture seule (déjà : `board` recréé le 15/12, montage constaté `/run/taskora-switches rw=false`) ; (3) **`api` avec `/internal/storage/release`, `app:trash:purge-pass`, la boucle à interrupteur et le volume monté : absents de l'image du 09/12 et du conteneur actuel.** Sans (3), la route T5 enverrait à board des suppressions dont les messages `StorageKeysReleased` seraient refusés par Symfony (404, `FAILED`), et la purge de Symfony ne se couperait pas. **Le déploiement d'`api` (T5-0) est donc un go préalable obligatoire.**
-**Porte P4-T5** (répétition RB0–RB9 de T5, SC-TRASH-012 bascule et retour de la purge) : **aucun compte rendu de répétition de T5 n'a été trouvé dans `docs/reviews/`** (seulement recette, front et revue e2e) ; **à confirmer par Paul avant T5-1**.
+**Porte P4-T5** (répétition RB0–RB9 de T5, SC-TRASH-012 bascule et retour de la purge) : jouée le 23/12 avec les images de `a2b018a` ([compte rendu](../reviews/2026-12-23-board-t5-rehearsal.md) ; script [rehearsal-board-t5.sh](scripts/rehearsal-board-t5.sh)). Une première répétition, depuis `910f58c`, est consignée au [16/12](../reviews/2026-12-17-repetition-t5.md). **À prononcer par Paul avant T5-1.**
 
 ### 7.1 GO-T5-0 : déploiement de l'image `api` avec T5
 - **Prérequis** : T4 basculée et conforme (T+4 h) ; pré-contrôle vert ; aucune tranche en surveillance ; checkout sur `a2b018a` (`git rev-parse --short HEAD`) ; disque ≥ 5 Gio ; accord pour un bref 502 sur les routes servies par Symfony (T5, notifications, pièces jointes, `/uploads`, push) pendant le redémarrage (durée **non mesurée** pour cette image ; précédent du 07/12 : 1 × 502 sur 9 sondes).
+- **Étiquetage obligatoire de l'image en service, avant toute construction.** Les images `taskora-*:avant-*` ont été supprimées le 23/12 : sans ce tag, `docker compose build api` déplace `taskora-api:latest` et l'image en service perd son seul nom ; aucun retour d'image n'est alors assuré. La garde ci-dessous doit afficher `tag-ok` ; sinon **stop**, on ne construit pas.
 - **Commande exacte**
 ```
 source docs/ops/scripts/session.sh; verrou <chemin du jour>
-dump avant-t5-api; ids > "$D/t5api-ids-avant.txt"; amonts > "$D/t5api-amonts-avant.txt"
 docker tag "$(docker inspect taskora-api-1 --format '{{.Image}}')" taskora-api:avant-t5          # Id commence par sha256:cbe04895d6f2
-docker compose build api                                                                          # PHP : durée et espace non mesurés ; réseau (Composer) requis
-docker compose --dry-run up -d --no-deps --no-build api                                           # UNE ligne « Container taskora-api-1 Recreate »
+[ "$(docker image inspect taskora-api:avant-t5 --format '{{.Id}}')" = "$(docker inspect taskora-api-1 --format '{{.Image}}')" ] && echo tag-ok || echo "STOP : ne pas construire"
+dump avant-t5-api; ids > "$D/t5api-ids-avant.txt"; amonts > "$D/t5api-amonts-avant.txt"
+docker compose build api                                                                          # sans cache : ≈ 4 min en répétition ; réseau (apk, Composer) requis
+docker compose --dry-run up -d --no-deps --no-build api                                           # UN SEUL conteneur : taskora-api-1 (lignes Recreate, Recreated, Starting, Started)
 sonde_start t5api /api/boards /api/me /api/health /uploads/absent.pdf
 docker compose up -d --no-deps --no-build api
 n=0; until [ "$(docker inspect -f '{{.State.Health.Status}}' taskora-api-1)" = healthy ]; do n=$((n+2)); [ $n -gt 240 ] && break; sleep 2; done; echo "healthy après ~${n}s"
@@ -180,17 +182,18 @@ docker inspect taskora-api-1 --format '{{range .Mounts}}{{.Destination}} rw={{.R
 amonts | grep '^TRASH_PURGE_OWNER=api$'
 docker compose exec -T api php bin/console app:trash:purge-pass --status                          # Symfony actif, sans purger
 docker compose exec -T api sh -c 'curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.1:80/internal/storage/release'   # 401 sans secret
-docker compose exec -T api sh -c 'curl -s -w "\n%{http_code}\n" -X POST -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_BOARD_TO_SYMFONY" -d "{\"eventId\":\"00000000-0000-4000-8000-000000000000\",\"keys\":[]}" http://127.0.0.1:80/internal/storage/release'   # 400 attendu (liste vide hors bornes 1 à 5 000) : À CONFIRMER à la répétition ; aucune suppression
+docker compose exec -T api sh -c 'curl -s -w "\n%{http_code}\n" -X POST -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_BOARD_TO_SYMFONY" -d "{\"eventId\":\"00000000-0000-4000-8000-000000000000\",\"keys\":[]}" http://127.0.0.1:80/internal/storage/release'   # 400 (liste vide hors bornes 1 à 5 000), confirmé en répétition ; aucune suppression
 docker compose logs --no-color --since 5m api | grep -c 'trash-purge'                              # lignes d'interrupteur présentes
 "$D/check-t2.sh" pc <T0> "$D/verify-t4"
 ```
-- **Réussite** : une seule recréation (`ids | diff` : seule la ligne `api` change) ; `healthy` ; montage du volume en lecture seule ; `TRASH_PURGE_OWNER=api` ; `--status` : Symfony actif ; `release` : 401 puis 400 ; sondes : au plus un bref 502 attendu sur les routes Symfony (T2–T4 sur board : aucune route board touchée) ; 0 `ERROR` ; `check-t2.sh` conforme à T0+15 min, T+1 h, T+4 h. Un `WARN` « interrupteur sauté (`switch-unreadable`) » = clé absente du fichier : **stop**, `show` d'abord.
+- **Réussite** : une seule recréation (`ids | diff` : seule la ligne `api` change) ; `healthy` ; montage du volume en lecture seule ; `TRASH_PURGE_OWNER=api` ; `--status` : Symfony actif ; `release` : 401 puis 400 ; sondes : des 502 pendant 3 à 4 s sur les seules routes servies par Symfony (dont `DELETE /api/trash/*`, pièces jointes, `/uploads`, notifications), ≤ 5 sondes sans réponse par route, aucun 5xx sur les routes de board ni d'identity ; `trash-purge pass side=api outcome=executed` environ 5 min après la recréation (la purge de Symfony, inchangée dans ses effets : définitive) ; pas d'`Uncaught` ni de `CRITICAL` dans `api`, hors l'unique refus 400 du contrôle à liste vide (`BadRequestHttpException`, champ `keys`, journalisé par Symfony) ; journal d'`api` conservé avant tout retour d'image ; `check-t2.sh` conforme à T0+15 min, T+1 h, T+4 h. Le compte `ERROR api` de `check-t2.sh` inclut les refus métier 400/409 de Symfony (journalisés au niveau `ERROR`) : lire les lignes avant de conclure. Un `WARN` « interrupteur sauté (`switch-unreadable`) » = clé absente du fichier : **stop**, `show` d'abord.
 - **Arrêt** : pas `healthy` en 240 s ; `ids | diff` montre un autre service ; montage absent ; `release` autre que 401/400.
-- **Retour arrière** : `docker tag taskora-api:avant-t5 taskora-api:latest && docker compose up -d --no-deps --no-build api` puis attendre `healthy` et rejouer le contrôle (E/S nulles). L'ancienne boucle de purge (sans interrupteur) reprend : état identique à aujourd'hui.
-- **Durée** : construction : non mesurée (prévoir 5 à 15 min, sous verrou) ; recréation + `healthy` : < 1 min attendue (à consigner) ; surveillance 4 h.
+- **Retour arrière** : `docker tag taskora-api:avant-t5 taskora-api:latest && docker compose up -d --no-deps --no-build api` puis attendre `healthy` et rejouer le contrôle (E/S nulles). L'ancienne boucle de purge (sans interrupteur) reprend : état identique à aujourd'hui. Répété le 23/12 : `healthy` en 8 s, 502 pendant 3 s sur les routes Symfony, `release` de nouveau 404.
+- **Durée** : construction ≈ 4 min sans cache (répétition, sous verrou) ; recréation jusqu'à `healthy` 7 à 9 s, dont 3 à 4 s de 502 (machine chargée : à consigner) ; surveillance 4 h.
 
 ### 7.2 GO-T5-1 : route T5 et purge, une seule commande
-- **Prérequis** : T5-0 conforme (T+4 h) ; P4-T5 confirmée par Paul ; T2 basculée (T5 en dépend) ; pré-contrôle vert. **Mesure préalable conseillée (go séparé, lecture seule)** : nombre d'éléments de la corbeille échus (F12 de `board-facts.sql`) : la première passe de board, 5 min après l'activation, **supprime définitivement** ce qui est échu (même effet que la purge actuelle de Symfony ; irréversible hors dump).
+- **Prérequis** : T5-0 conforme (T+4 h) ; P4-T5 confirmée par Paul ; T2 basculée (T5 en dépend) ; pré-contrôle vert. **Mesure préalable conseillée (go séparé, lecture seule)** : nombre d'éléments de la corbeille échus (F12 de `board-facts.sql`) : la première passe de board, 5 à 6 min après l'activation (tic d'une minute puis délai de 5 min), **supprime définitivement** ce qui est échu (même effet que la purge actuelle de Symfony ; irréversible hors dump).
+- **Étiquetage** : T5-1 ne construit ni ne recrée rien ; `taskora-api:avant-t5` (T5-0) est conservée jusqu'à la fin de sa surveillance.
 - **Commande exacte**
 ```
 dump avant-t5; ids > "$D/t5-ids-avant.txt"; outbox; verify_baseline t5
@@ -200,10 +203,11 @@ date -u +%Y-%m-%dT%H:%M:%SZ                                    # T0
 time docker compose exec -T web taskora-upstream set BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
 amonts                                                         # T5=board:8080 ET TRASH_PURGE_OWNER=board (l'une sans l'autre est refusée avant écriture)
 ```
-- **Contrôles** : `ids | diff` vide ; `claim` ; dans les 60 s : `docker compose logs --since <T0> board | grep 'trash-purge switch'` → `side=board … active=yes`, et `api` → `active=no` ; `api … --status` : inactif ; preuve d'amont T5 (suppression définitive d'un élément de recette de la corbeille, G-R : 204 par board, outbox `StorageKeysReleased` livrée à `/internal/storage/release`, `PENDING` → 0) ; **5 min après T0** : exactement **un** `trash-purge pass … outcome=executed` côté board et aucun côté api (SC-TRASH-012) ; `verify_check t5` code 0 ; `check-t2.sh t5 <T0>` à T0+15 min, T+1 h, T+4 h ; puis **une fenêtre de 6 h** (passe suivante) : toujours un seul exécutant.
-- **Réussite** : sondes 0 × 5xx, ≤ 5 sans réponse ; `show` cohérent ; un seul exécutant par passe ; `FAILED=0`. **Arrêt** : deux exécutants dans une même fenêtre, `outcome=failed`, `FAILED` ≥ 1, un 5xx, V1/V2/V9 > 0 : retour arrière.
+- **Contrôles** : `ids | diff` vide ; `claim` ; dans les 60 s : `docker compose logs --since <T0> board | grep 'trash-purge switch'` → `side=board … active=yes`, et `api` → `active=no` ; `api … --status` : inactif ; preuve d'amont T5 (suppression définitive d'un élément de recette de la corbeille, G-R : 204 par board, outbox `StorageKeysReleased` livrée à `/internal/storage/release`, `PENDING` → 0 ; `api` ne journalise **pas** une libération réussie : la preuve est le message `DELIVERED` et l'absence de l'objet) ; **5 à 6 min après T0** : exactement **un** `trash-purge pass … outcome=executed` côté board et aucun côté api (SC-TRASH-012) ; `verify_check t5` code 0 ; `check-t2.sh t5 <T0>` à T0+15 min, T+1 h, T+4 h ; puis **une fenêtre de 6 h** (passe suivante) : toujours un seul exécutant.
+- **Réussite** : sondes 0 × 5xx, ≤ 5 sans réponse ; `show` cohérent ; un seul exécutant par passe ; `FAILED=0`. **Arrêt** : deux exécutants dans une même fenêtre, `outcome=failed`, `FAILED` ≥ 1, un 5xx, V1/V2 > 0 (`verify` s'arrête à V8) : retour arrière.
 - **Retour arrière (une commande, aucun conteneur touché)** : `set BOARD_T5_UPSTREAM=api:80 TRASH_PURGE_OWNER=api` ; `amonts` ; `attente_outbox 300` (messages `StorageKeysReleased` livrés à Symfony) ; `verify_check t5`. Option d'urgence : `TRASH_PURGE_OWNER=none` suspend les deux purges (accepté si la route est sur `api:80`). `.env` : réaligner **les deux clés ensemble** (G-ENV-T5), `TRASH_PURGE_ENABLED` et `BOARD_PURGE_ENABLED` restent `on`.
-- **Durée** : commande 0,4 s ; première passe +5 min ; surveillance 4 h (+ passe de 6 h à constater).
+- Après le retour arrière, la première passe de Symfony a lieu 5 à 6 min après la réactivation ; elle purge les éléments échus.
+- **Durée** : commande 0,4 à 0,6 s ; première passe +5 à 6 min ; surveillance 4 h (+ passe de 6 h à constater).
 
 ## 8. Retour arrière : règle LIFO
 
@@ -212,7 +216,7 @@ T5 → T4 → T3 → T2 → (T1 en dernier) ; image `api` : retour d'image seule
 ## 9. Points ouverts et décisions proposées à Paul
 
 1. **Dérogation à D-SURV-PC** : un contrôle unique rétrospectif à la place de T0+15 min/T+1 h/T+4 h (§3).
-2. **P4-T5** : aucune répétition de T5 consignée dans `docs/reviews/` ; à confirmer avant T5-1.
+2. **P4-T5** : répétition du 23/12 consignée ([compte rendu](../reviews/2026-12-23-board-t5-rehearsal.md)) ; porte à prononcer par Paul avant T5-1.
 3. **Déploiement d'`api` (T5-0)** : go préalable de T5, avec ses propres contrôles T+1 h et T+4 h.
 4. **D-T3-1 à D-T3-5** : non consignées dans `decisions.md` (écart documentaire connu).
 5. **Q7** : critère de 24 h appliqué par `precontrole.sh` ; cause des redémarrages : arrêts brutaux de la machine (§1.1), à traiter côté matériel (secteur, veille).

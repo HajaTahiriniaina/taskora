@@ -132,6 +132,8 @@ jobs:
         run: frontend/docker/tests/nginx-routing-attachment-notification.sh taskora-ci-notification-routing
       - name: Routage nginx de l'adresse fixe des notifications (SC-NOTIF-036)
         run: frontend/docker/tests/nginx-routing-notification-internal.sh taskora-ci-notification-internal
+      - name: Routage nginx de l'adresse fixe du stockage de board (SC-ATTACH-066)
+        run: frontend/docker/tests/nginx-routing-storage-internal.sh taskora-ci-notification-storage
 
       - name: Démarrer la pile (database, api, db-init, identity, board, attachment, notification, web)
         id: stack

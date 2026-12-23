@@ -99,6 +99,9 @@ services:
       # T3 de notification : second secret de board, accepté sur POST /internal/notifications seulement
       # (en plus d'INTERNAL_SECRET_BOARD_TO_SYMFONY). Vide = ancien secret seul (comportement inchangé).
       INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}
+      # T4 d'attachment : second secret de board, accepté sur les trois endpoints de stockage seulement
+      # (en plus d'INTERNAL_SECRET_BOARD_TO_SYMFONY). Vide = ancien secret seul (comportement inchangé).
+      INTERNAL_SECRET_BOARD_TO_ATTACHMENT: ${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:-}
       SERVER_NAME: ":80"
       # Purge planifiée de la corbeille (T5, D-T5-1 = b ; board-migration.md §5.2 « Interrupteur de la
       # purge planifiée »). TRASH_PURGE_ENABLED est une AUTORISATION locale lue au démarrage (off = jamais
@@ -321,6 +324,10 @@ services:
       # Adresse vide = notifications envoyées à Symfony avec l'ancien secret (inchangé).
       NOTIFICATION_INTERNAL_URL: ${NOTIFICATION_INTERNAL_URL:-}
       INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${NOTIFICATION_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}}
+      # T4 d'attachment (A-ATT-26) : même règle pour le port de stockage (adresse fixe http://web:8088).
+      # Adresse vide = inspection, miniature et libération vers Symfony avec l'ancien secret (inchangé).
+      STORAGE_INTERNAL_URL: ${STORAGE_INTERNAL_URL:-}
+      INTERNAL_SECRET_BOARD_TO_ATTACHMENT: ${STORAGE_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:-}}
       LEGACY_ZONE: Europe/Paris
       # Import T1 (SC-IMPORT-048) : secret d'import-service pour POST /internal/imports/trello. Vide, court ou
       # égal à un autre secret = endpoint fermé (401), board démarre quand même.

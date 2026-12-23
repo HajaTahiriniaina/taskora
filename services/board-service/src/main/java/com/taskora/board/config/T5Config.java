@@ -79,9 +79,12 @@ public class T5Config {
   }
 
   @Bean
-  public SymfonyStorageReleaseClient storageReleaseClient(BoardProperties properties) {
-    return new SymfonyStorageReleaseClient(
-        properties.symfony().internalUrl(), properties.internal().boardToSymfonySecret());
+  public SymfonyStorageReleaseClient storageReleaseClient(
+      BoardProperties properties,
+      StorageEndpointProperties storage,
+      NotificationEndpointProperties notification) {
+    StorageEndpointProperties.Target target = storage.target(properties, notification);
+    return new SymfonyStorageReleaseClient(target.url(), target.secret());
   }
 
   @Bean

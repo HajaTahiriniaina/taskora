@@ -97,7 +97,7 @@ check_refusals() {
   for m in GET PUT PATCH DELETE OPTIONS; do refused_404 "$INTERNAL" "$m" "$N"; done
   [ "$(curl -s -o /dev/null -I --max-time 10 -w '%{http_code}' "$INTERNAL$N" || true)" = 404 ] || fail "HEAD $N : 404 attendu"
   for p in "$N/" "$N/1" "${N}X" /internal/notification /internal/Notifications "/internal%2Fnotifications%2Fx" \
-    /internal/storage/inspect /internal /api/notifications /; do
+    /internal/storage/inconnu /internal /api/notifications /; do
     refused_404 "$INTERNAL" POST "$p"
   done
   for m in POST GET; do refused_404 "$PUBLIC" "$m" "$N"; done

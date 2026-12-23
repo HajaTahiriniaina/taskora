@@ -1,0 +1,14 @@
+# Surcouche de la répétition de T5 de board (rehearsal-board-t5.sh), appliquée après le docker-compose.yml
+# du commit en production. Étiquettes « t5reh/* » : aucune image « taskora-* » n'est créée ni écrasée.
+services:
+  api:
+    image: t5reh/api:latest
+    environment:
+      # Stockage local seulement : jamais le vrai S3.
+      STORAGE_DRIVER: local
+  web:
+    image: t5reh/web:latest
+  identity:
+    image: t5reh/identity:latest
+  board:
+    image: t5reh/board:latest
