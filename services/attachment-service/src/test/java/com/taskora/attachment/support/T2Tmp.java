@@ -18,8 +18,23 @@ public final class T2Tmp {
   private static final Pattern TRACE =
       Pattern.compile("(?i).*(upload|multipart|thumb|webp|part).*");
   private static final Pattern NATIVE = Pattern.compile("(?i).*\\.(so|dylib|dll|jnilib)(\\.\\d+)*");
+  // Verrou que webp-imageio pose à côté de sa bibliothèque native extraite dans java.io.tmpdir, au
+  // premier chargement de la JVM seulement (NativeLoader.extracted), et garde jusqu'à l'arrêt
+  // (deleteOnExit). Si ce premier chargement tombe pendant le test, ce n'est pas un fichier de la
+  // requête. Nom complet exigé : aucun autre ".lck" n'est ignoré.
+  private static final Pattern WEBP_NATIVE_LOCK =
+      Pattern.compile(
+          "webp-imageio-\\d+(\\.\\d+)*-\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}"
+              + "-(lib)?webp-imageio\\.(so|dylib|dll)\\.lck");
 
   private T2Tmp() {}
+
+  /** Vrai si ce nom de fichier porte la trace d'un envoi. */
+  static boolean isUploadTrace(String name) {
+    return TRACE.matcher(name).matches()
+        && !NATIVE.matcher(name).matches()
+        && !WEBP_NATIVE_LOCK.matcher(name).matches();
+  }
 
   /** Chemins des fichiers temporaires d'envoi présents. */
   public static Set<String> snapshot() {
@@ -35,8 +50,7 @@ public final class T2Tmp {
                 }
               })
           .filter(p -> !p.toString().contains("att-"))
-          .filter(p -> TRACE.matcher(p.getFileName().toString()).matches())
-          .filter(p -> !NATIVE.matcher(p.getFileName().toString()).matches())
+          .filter(p -> isUploadTrace(p.getFileName().toString()))
           .forEach(p -> out.add(p.toString()));
     } catch (IOException | java.io.UncheckedIOException e) {
       // dossiers illisibles du système : ignorés
