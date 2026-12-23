@@ -39,7 +39,7 @@ public final class LexikJwtGatewayFilter implements WebFilter, Ordered {
 
   @Override
   public int getOrder() {
-    return Ordered.HIGHEST_PRECEDENCE + 3;
+    return Ordered.HIGHEST_PRECEDENCE + 4;
   }
 
   @Override
