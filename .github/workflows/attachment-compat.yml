@@ -6,7 +6,9 @@
 #                             S3 puis pilote local), passes de T1 (AT9 : SC-ATTACH-034, 036, 037, 038 :
 #                             S3 302, S3 301, local, à travers web, bascules 1/2/3 par taskora-upstream
 #                             sans recréer web), passes de T2 (docs/ci/requests/attachment-t2.md : SC-ATTACH-049
-#                             à 051, T1 et T2 commutées puis retour, pilotes S3 et local), gardes de dérive de l'oracle PHP et des pages de
+#                             à 051, T1 et T2 commutées puis retour, pilotes S3 et local), passes de T4
+#                             (docs/ci/requests/attachment-t4.md AT1-T4 : A4 amont api, B4 attachment, C4
+#                             retour ; port de stockage de board par web:8088 ; pilotes S3 et local), gardes de dérive de l'oracle PHP et des pages de
 #                             référence, fuite des journaux. Scripts : docker/compat-runner/.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet : l'émulateur S3 n'est pas publié et a la MÊME adresse (http://s3:9090) pour api,
@@ -94,6 +96,12 @@ jobs:
       # T2RollbackInteropCompatTest lit les objets en direct (HeadObject) en concaténant compat.s3.prefix
       # à la clé : préfixe donné ici sous sa forme normalisée. api et attachment gardent « /ci-pref/ ».
       T2_PROPS: -Dcompat.s3.prefix=ci-pref/
+      # T4 : api accepte le second secret, board appelle l'adresse fixe (compose ne lui transmet le secret
+      # que si l'adresse est posée). Amont T4 à api:80 hors passe B4.
+      STORAGE_INTERNAL_URL: http://web:8088
+      T4_MIRROR: T4MirrorCompatibilityTest,ReleaseCrossReplayCompatTest
+      T4_SWITCHED: AttachmentRoutingT4CompatTest
+      T4_PROPS: -Dcompat.board.url=http://board:8080 -Dcompat.identity.url=http://identity:8080 -Dcompat.s3.prefix=ci-pref/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -238,6 +246,30 @@ jobs:
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged s3-t1
 
+      # T4 s3 (AT1-T4). Aucun conteneur recréé entre A4 et C4 ; retour à api:80 dans le « trap ».
+      - name: "T4 s3 : passe A4, miroir et rejeux croisés, amont Symfony (SC-ATTACH-069)"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker/compat-runner/attachment-stack.sh snapshot-t4
+          docker/compat-runner/compat-run.sh t4-a4-s3 s3 "$T4_MIRROR" $T4_PROPS
+      - name: "T4 s3 : passe B4, port de stockage sur attachment-service puis retour"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t4 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t4 attachment:8080
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker/compat-runner/compat-run.sh t4-b4-s3 s3 "$T4_SWITCHED" $T4_PROPS -Dcompat.t4.upstream=attachment
+          docker/compat-runner/attachment-stack.sh board-t4-calls "$since"
+      - name: "T4 s3 : passe C4, retour sur Symfony, outbox et conteneurs"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker/compat-runner/compat-run.sh t4-c4-s3 s3 "$T4_SWITCHED" $T4_PROPS -Dcompat.t4.upstream=symfony
+          docker/compat-runner/attachment-stack.sh outbox-t4
+          docker/compat-runner/attachment-stack.sh unchanged-t4 s3
+
       # Mode 301 : api ET attachment recréés avec la même URL publique ; rien d'autre.
       - name: "T1 s3 : recréer api et attachment avec AWS_S3_PUBLIC_URL (301)"
         id: public
@@ -324,6 +356,30 @@ jobs:
       - name: "T1 et T2 local : identity, board et web inchangés"
         if: ${{ !cancelled() && steps.local.outcome == 'success' }}
         run: docker/compat-runner/attachment-stack.sh unchanged local-t1
+
+      # T4 local (AT1-T4). Aucun conteneur recréé entre A4 et C4 ; retour à api:80 dans le « trap ».
+      - name: "T4 local : passe A4, miroir et rejeux croisés, amont Symfony (SC-ATTACH-069)"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker/compat-runner/attachment-stack.sh snapshot-t4
+          docker/compat-runner/compat-run.sh t4-a4-local local "$T4_MIRROR" $T4_PROPS
+      - name: "T4 local : passe B4, port de stockage sur attachment-service puis retour"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          trap 'docker/compat-runner/attachment-stack.sh set-t4 api:80' EXIT
+          docker/compat-runner/attachment-stack.sh set-t4 attachment:8080
+          since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          docker/compat-runner/compat-run.sh t4-b4-local local "$T4_SWITCHED" $T4_PROPS -Dcompat.t4.upstream=attachment
+          docker/compat-runner/attachment-stack.sh board-t4-calls "$since"
+      - name: "T4 local : passe C4, retour sur Symfony, outbox et conteneurs"
+        if: ${{ !cancelled() && steps.local.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker/compat-runner/compat-run.sh t4-c4-local local "$T4_SWITCHED" $T4_PROPS -Dcompat.t4.upstream=symfony
+          docker/compat-runner/attachment-stack.sh outbox-t4
+          docker/compat-runner/attachment-stack.sh unchanged-t4 local
 
       # Passe 4 (AT3 point 6.4) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
       - name: Garde de dérive de l'oracle PHP
