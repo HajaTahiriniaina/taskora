@@ -228,8 +228,9 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
 
   /**
    * Un {@code HEAD} 404 n'a pas de corps et ne distingue pas la clé absente du compartiment absent
-   * : un {@code GET} d'un octet le fait. Seul {@code NoSuchBucket} est une erreur. Un compartiment
-   * reconnu sain (objet ou autre 404) n'est pas resondé pendant 30 s.
+   * : un {@code GET} d'un octet le fait. {@code NoSuchBucket} signale le compartiment absent ; une
+   * sonde en échec (autre statut que 404, coupure, délai) est une erreur du stockage, jamais «
+   * absent ». Un compartiment reconnu sain (objet ou autre 404) n'est pas resondé pendant 30 s.
    */
   private void requireBucket(StorageKey key) {
     Instant now = clock.instant();
@@ -251,11 +252,10 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
         throw new StorageContainerMissingException("info", NO_SUCH_BUCKET, e);
       }
       if (e.statusCode() != 404) {
-        return;
+        throw unavailable("info", 1, e);
       }
     } catch (SdkException e) {
-      // Sonde sans réponse : le 404 du HEAD reste la réponse, rien n'est mémorisé.
-      return;
+      throw unavailable("info", 1, e);
     }
     bucketHealthyUntil = now.plus(HEALTHY_BUCKET_TTL);
   }
