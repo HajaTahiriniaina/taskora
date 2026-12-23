@@ -297,8 +297,9 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    # JVM à 75 % de mem_limit (-XX:MaxRAMPercentage=75 dans l'image).
-    mem_limit: 768m
+    # JVM à 75 % de mem_limit (-XX:MaxRAMPercentage=75 dans l'image), soit un tas de 768 Mio au plus.
+    # 1024m : ordre de travail phase 6 T1 §7 (commande d'import de 64 Mio, 731 Mio mesurés à 768m).
+    mem_limit: 1024m
     pids_limit: 256
     depends_on:
       database:
