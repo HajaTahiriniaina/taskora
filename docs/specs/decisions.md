@@ -417,3 +417,5 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **T3** : essai fait par l'utilisateur (étiquettes, champ personnalisé, liste de tâches, cartes) : « tout fonctionne ».
 - **T4** : essai fait dans le navigateur, session ouverte par l'utilisateur : commentaire, image collée et suppression conformes.
 - **P4-T5 franchie (Paul)** : répétition du 23/12 (`docs/reviews/2026-12-23-board-t5-rehearsal.md`), aucun défaut de T5. Le 500 de Symfony relevé (MariaDB 1020 sur un déplacement de carte) est antérieur à T5 et hors de son périmètre.
+- **Surveillance, extension (utilisateur : « Oui, je valide »)** : 1 h d'éveil et un essai valent aussi pour les bascules de notification et la mise en service de la gateway (U-G1-1).
+- **Gateway, E9 (U-G1-3, utilisateur)** : blocage de 15 min après 10 échecs par e-mail ; compteur par adresse IP coupé pour l'instant. Révise Q-GW-1.
