@@ -17,7 +17,11 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  * - board-service (/internal/notifications…) : INTERNAL_SECRET_BOARD_TO_SYMFONY seul ; sur
  *   /internal/notifications seulement, INTERNAL_SECRET_BOARD_TO_NOTIFICATION est accepté en plus
  *   pendant la transition vers notification-service (T3, D-NOTIF-4 = a) ; vide → ignoré, égal à un
- *   secret d'identity → refusé seul.
+ *   secret d'identity → refusé seul ;
+ * - board-service (inspection, libération et miniature) : INTERNAL_SECRET_BOARD_TO_ATTACHMENT est
+ *   accepté en plus, sur ces trois endpoints seulement, pendant la transition vers
+ *   attachment-service (T4, SC-ATTACH-068) ; vide → ignoré, égal à un secret d'identity ou de
+ *   notification → refusé seul.
  * Secret attendu vide, ou collision entre secrets non vides (identity = board, ou les deux secrets
  * d'identity égaux) → toujours 401, journal ERROR sans valeur.
  */
@@ -35,6 +39,8 @@ class InternalCaller
         private ?string $identityClaimSecret = null,
         #[Autowire('%env(default::INTERNAL_SECRET_BOARD_TO_NOTIFICATION)%')]
         private ?string $notificationSecret = null,
+        #[Autowire('%env(default::INTERNAL_SECRET_BOARD_TO_ATTACHMENT)%')]
+        private ?string $attachmentSecret = null,
     ) {}
 
     /**
@@ -77,7 +83,7 @@ class InternalCaller
         }
     }
 
-    /** Appelant board-service (miniatures, stockage). */
+    /** Appelant board-service : INTERNAL_SECRET_BOARD_TO_SYMFONY seul. */
     public function requireBoard(Request $request): void
     {
         $expected = (string) $this->boardSecret;
@@ -98,7 +104,27 @@ class InternalCaller
      */
     public function requireNotificationCaller(Request $request): void
     {
-        $new = (string) $this->notificationSecret;
+        $this->requireBoardInTransition($request, (string) $this->notificationSecret, 'INTERNAL_SECRET_BOARD_TO_NOTIFICATION');
+    }
+
+    /**
+     * Appelant board-service sur l'inspection, la libération et la miniature (SC-ATTACH-068) :
+     * ancien ou nouveau secret. Sans INTERNAL_SECRET_BOARD_TO_ATTACHMENT, identique à requireBoard.
+     */
+    public function requireStorageCaller(Request $request): void
+    {
+        $new = (string) $this->attachmentSecret;
+        $this->requireBoardInTransition($request, $new, 'INTERNAL_SECRET_BOARD_TO_ATTACHMENT', [
+            'INTERNAL_SECRET_BOARD_TO_NOTIFICATION' => (string) $this->notificationSecret,
+        ]);
+    }
+
+    /**
+     * @param array<string, string> $otherSecrets secrets, hors identity, auxquels le nouveau ne doit
+     *                                            pas être égal, indexés par nom de variable
+     */
+    private function requireBoardInTransition(Request $request, string $new, string $newName, array $otherSecrets = []): void
+    {
         if ('' === $new) {
             $this->requireBoard($request);
 
@@ -109,12 +135,15 @@ class InternalCaller
             $this->refuseIdentityCollision($old);
         }
         if ($new === $old) {
-            $this->logger->error('Appel interne refusé : INTERNAL_SECRET_BOARD_TO_NOTIFICATION et INTERNAL_SECRET_BOARD_TO_SYMFONY sont égaux.');
+            $this->logger->error(sprintf('Appel interne refusé : %s et INTERNAL_SECRET_BOARD_TO_SYMFONY sont égaux.', $newName));
             throw new UnauthorizedHttpException('Internal', self::DENIED);
         }
         $candidates = '' === $old ? [] : [$old];
+        $collision = array_search($new, $otherSecrets, true);
         if ($new === (string) $this->identitySecret || $new === (string) $this->identityClaimSecret) {
-            $this->logger->error('Secret interne ignoré : INTERNAL_SECRET_BOARD_TO_NOTIFICATION est égal à un secret d\'identity (INTERNAL_SECRET_IDENTITY_TO_BOARD ou INTERNAL_API_SECRET).');
+            $this->logger->error(sprintf('Secret interne ignoré : %s est égal à un secret d\'identity (INTERNAL_SECRET_IDENTITY_TO_BOARD ou INTERNAL_API_SECRET).', $newName));
+        } elseif (false !== $collision) {
+            $this->logger->error(sprintf('Secret interne ignoré : %s est égal à %s.', $newName, $collision));
         } else {
             $candidates[] = $new;
         }

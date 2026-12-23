@@ -6,9 +6,11 @@ import com.taskora.attachment.application.port.out.ObjectInfo;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.ObjectStream;
+import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
+import com.taskora.attachment.domain.model.MimeRefinement;
 import com.taskora.attachment.domain.model.Slugger;
 import com.taskora.attachment.domain.model.StorageKey;
 import java.io.IOException;
@@ -110,16 +112,29 @@ public final class LocalObjectStorage implements ObjectStoragePort {
   public Optional<ObjectInfo> info(StorageKey key) {
     Optional<Path> real = realFile(key);
     if (real.isEmpty()) {
+      // Racine disparue ou qui n'est pas un dossier : ce n'est pas « objet absent ».
+      if (!Files.isDirectory(root)) {
+        throw new StorageContainerMissingException("info", "MissingRoot", null);
+      }
       return Optional.empty();
     }
     Path path = real.get();
     try {
-      return Optional.of(new ObjectInfo(Files.size(path), detector.detect(path)));
+      // DV-7 : types bureautiques affinés d'après l'extension de la clé, comme à l'envoi.
+      String type = MimeRefinement.refine(detector.detect(path), extensionOf(key));
+      return Optional.of(new ObjectInfo(Files.size(path), type));
     } catch (NoSuchFileException e) {
       return Optional.empty();
     } catch (IOException e) {
       throw unavailable("info", e);
     }
+  }
+
+  private static String extensionOf(StorageKey key) {
+    String value = key.value();
+    String name = value.substring(value.lastIndexOf('/') + 1);
+    int dot = name.lastIndexOf('.');
+    return dot < 0 ? "" : name.substring(dot + 1);
   }
 
   @Override
@@ -133,8 +148,20 @@ public final class LocalObjectStorage implements ObjectStoragePort {
 
   @Override
   public void deleteMany(Collection<StorageKey> keys) {
+    // Toutes les clés sont essayées, puis les erreurs sont agrégées comme en S3 (DV-30).
+    int errors = 0;
+    String firstCode = "Unknown";
     for (StorageKey key : new LinkedHashSet<>(keys)) {
-      delete(key);
+      try {
+        delete(key);
+      } catch (StorageUnavailableException e) {
+        if (errors++ == 0) {
+          firstCode = e.errorCode();
+        }
+      }
+    }
+    if (errors > 0) {
+      throw new StorageUnavailableException("deleteMany", errors, firstCode, null);
     }
   }
 

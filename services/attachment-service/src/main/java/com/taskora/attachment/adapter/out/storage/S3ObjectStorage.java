@@ -5,6 +5,7 @@ import com.taskora.attachment.application.port.out.ObjectInfo;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.ObjectStream;
+import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
@@ -18,7 +19,9 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -65,6 +68,8 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
   static final String PRESIGNED_CACHE_CONTROL = "private, max-age=600";
   static final Duration PRESIGN_TTL = Duration.ofMinutes(60);
   static final int BATCH = 1000;
+  private static final Duration HEALTHY_BUCKET_TTL = Duration.ofSeconds(30);
+  private static final String NO_SUCH_BUCKET = "NoSuchBucket";
   private static final String DEFAULT_TYPE = "application/octet-stream";
   private static final int TIMEOUT_THREADS = 5;
 
@@ -72,6 +77,8 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
   private final String prefix;
   private final @Nullable String publicUrl;
   private final Slugger slugger;
+  private final Clock clock;
+  private volatile @Nullable Instant bucketHealthyUntil;
   private final S3Client client;
   private final S3Client readClient;
   private final S3Presigner presigner;
@@ -85,6 +92,18 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
    * @param slugger translittération du nom de repli
    */
   public S3ObjectStorage(S3StorageSettings settings, Slugger slugger) {
+    this(settings, slugger, Clock.systemUTC());
+  }
+
+  /**
+   * Même construction, avec l'horloge de la mémoire du compartiment sain.
+   *
+   * @param settings réglages
+   * @param slugger translittération du nom de repli
+   * @param clock horloge
+   */
+  public S3ObjectStorage(S3StorageSettings settings, Slugger slugger, Clock clock) {
+    this.clock = clock;
     this.bucket = settings.bucket();
     String trimmed = PhpString.trim(nullToEmpty(settings.prefix()), "/");
     this.prefix = trimmed.isEmpty() ? "" : trimmed + "/";
@@ -195,13 +214,50 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
 
   @Override
   public Optional<ObjectInfo> info(StorageKey key) {
-    return head("info", key)
-        .map(h -> {
-          Long length = h.contentLength();
-          String type = h.contentType();
-          return new ObjectInfo(
-              length == null ? 0L : length, type == null || type.isEmpty() ? DEFAULT_TYPE : type);
-        });
+    Optional<HeadObjectResponse> head = head("info", key);
+    if (head.isEmpty()) {
+      requireBucket(key);
+    }
+    return head.map(h -> {
+      Long length = h.contentLength();
+      String type = h.contentType();
+      return new ObjectInfo(
+          length == null ? 0L : length, type == null || type.isEmpty() ? DEFAULT_TYPE : type);
+    });
+  }
+
+  /**
+   * Un {@code HEAD} 404 n'a pas de corps et ne distingue pas la clé absente du compartiment absent
+   * : un {@code GET} d'un octet le fait. {@code NoSuchBucket} signale le compartiment absent ; une
+   * sonde en échec (autre statut que 404, coupure, délai) est une erreur du stockage, jamais «
+   * absent ». Un compartiment reconnu sain (objet ou autre 404) n'est pas resondé pendant 30 s.
+   */
+  private void requireBucket(StorageKey key) {
+    Instant now = clock.instant();
+    Instant until = bucketHealthyUntil;
+    if (until != null && now.isBefore(until)) {
+      return;
+    }
+    try {
+      readClient
+          .getObject(
+              GetObjectRequest.builder()
+                  .bucket(bucket)
+                  .key(objectKey(key))
+                  .range("bytes=0-0")
+                  .build())
+          .abort();
+    } catch (AwsServiceException e) {
+      if (NO_SUCH_BUCKET.equals(errorCode(e))) {
+        throw new StorageContainerMissingException("info", NO_SUCH_BUCKET, e);
+      }
+      if (e.statusCode() != 404) {
+        throw unavailable("info", 1, e);
+      }
+    } catch (SdkException e) {
+      throw unavailable("info", 1, e);
+    }
+    bucketHealthyUntil = now.plus(HEALTHY_BUCKET_TTL);
   }
 
   private Optional<HeadObjectResponse> head(String operation, StorageKey key) {

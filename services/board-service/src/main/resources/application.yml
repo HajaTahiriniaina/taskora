@@ -62,6 +62,12 @@ board:
     # sinon les deux obligatoires (secret d'au moins 32 caractères, différent des autres).
     internal-url: ${NOTIFICATION_INTERNAL_URL:}
     secret: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:}
+  storage:
+    # T4 (SC-ATTACH-067) : inspection, miniature et libération. Les deux vides → Symfony direct avec
+    # INTERNAL_SECRET_BOARD_TO_SYMFONY ; sinon les deux obligatoires (secret d'au moins 32
+    # caractères, différent des autres).
+    internal-url: ${STORAGE_INTERNAL_URL:}
+    secret: ${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:}
   outbox:
     relay:
       enabled: ${BOARD_OUTBOX_RELAY_ENABLED:true}
