@@ -179,7 +179,6 @@ class ClaimFixedAddressCompatTest {
     for (String[] r :
         List.of(
             new String[] {"GET", "/"},
-            new String[] {"POST", "/internal/notifications"},
             new String[] {"GET", "/api/boards"},
             new String[] {"POST", CLAIM + "/"},
             new String[] {"GET", "/actuator/health"})) {
@@ -193,6 +192,16 @@ class ClaimFixedAddressCompatTest {
               .request(r[0], r[1]);
       assertNginx404(resp, r[0] + " " + r[1]);
     }
+    // T3 : relayé à l'amont T3, qui refuse le secret du claim.
+    Response relayed =
+        given()
+            .baseUri(CLAIM_URL)
+            .contentType("application/json")
+            .header("X-Internal-Secret", secret)
+            .body("{}")
+            .post("/internal/notifications");
+    assertThat(relayed.statusCode()).as(relayed.asString()).isEqualTo(401);
+    assertThat(String.valueOf(json(relayed))).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
   }
 
   @Test

@@ -534,6 +534,19 @@
       <modules><module>notification-service</module></modules>
     </profile>
 
+    <!-- security-jwt et gateway (G-ADR-1) : même mécanisme que attachment-module (A-ATT-8). -->
+    <profile>
+      <id>security-jwt-module</id>
+      <activation><file><exists>${basedir}/security-jwt/pom.xml</exists></file></activation>
+      <modules><module>security-jwt</module></modules>
+    </profile>
+
+    <profile>
+      <id>gateway-module</id>
+      <activation><file><exists>${basedir}/gateway/pom.xml</exists></file></activation>
+      <modules><module>gateway</module></modules>
+    </profile>
+
     <!-- import-service (I-ADR-1) : même mécanisme qu'attachment-module (A-ATT-8). -->
     <profile>
       <id>import-module</id>

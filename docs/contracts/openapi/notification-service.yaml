@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Taskora notification-service
-  version: 0.2.0
+  version: 0.3.0
   summary: Notifications de l'application (panneau 🔔) et appareils Web Push
   description: |
     Contrat **public** de notification-service (phase 5). Publié **avant** le code (BackAli, 14/12/2026, étape 0 de T0).
@@ -108,9 +108,13 @@ x-tranches:
       UTF-8), rien d'autre ; comparé au SHA-256 de `publicKey` de `GET /api/push` servi par Symfony. Différence → pas
       de bascule.
   T3:
-    status: endpoint interne, voir notification-service.internal.yaml
+    status: publiée (BackAli, 22/12/2026, avant les tests de T3 ; ordre de travail phase-5-notification-workorder-t3.md, N-ADR-13) ; endpoint interne, voir notification-service.internal.yaml
     upstream: NOTIFICATION_T3_UPSTREAM
     operations: []
+    scenarios: [SC-NOTIF-002, SC-NOTIF-003, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-020, SC-NOTIF-026, SC-NOTIF-027, SC-NOTIF-028, SC-NOTIF-029, SC-NOTIF-030, SC-NOTIF-031, SC-NOTIF-032, SC-NOTIF-033, SC-NOTIF-034, SC-NOTIF-035, SC-NOTIF-036, SC-NOTIF-037, SC-NOTIF-038, SC-NOTIF-039, SC-NOTIF-040, SC-PUSH-005, SC-PUSH-006, SC-PUSH-009]
+    public: |
+      Aucune route publique ajoutée ni modifiée. Seul effet visible : une bannière dont l'envoi échoue est réessayée
+      (+1, +5, +15 min ; jamais après 24 h) avec le même `tag` (N-DV-7).
 x-divergences:
   EN1: { statut: décidée (D-NOTIF-7 = a), objet: notification sans carte → 500 au marquage et à la suppression, valeur: 200 / 204 }
   EN2: { statut: décidée (D-NOTIF-7 = a), objet: 'notification d''un autre → 404 `Erreur`', valeur: '404 `Ressource introuvable.`' }

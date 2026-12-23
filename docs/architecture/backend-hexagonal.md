@@ -1224,9 +1224,10 @@ Les ADR A1–A18, B-ADR-1 à 17 et A-ATT-1 à 12 s'appliquent sauf mention contr
   3. Envoi : tentative juste après la validation (exécuteur borné : 2 fils, file de 1, `DiscardPolicy`, comme B-ADR-5 point 2), puis relais toutes les 5 s (`SELECT … FOR UPDATE SKIP LOCKED`, lot de 50, bail de 30 s par `available_at`, livraison **hors transaction**). Une ligne sans `subscription_id` lit les abonnements du destinataire **au moment de l'envoi** (comme `forUsers`) et envoie à chacun ; un échec rejouable sur un abonnement crée une ligne fille ciblée (`subscription_id` posé, `attempts` + 1), la ligne mère passe `DONE`.
   4. Résultats : `Delivered` → `last_success_at` ; `Expired` → abonnement supprimé (0 ligne = succès) ; `Refused` 429 ou ≥ 500, `Failure(TIMEOUT | CONNECT | IO | TLS)` → nouvel essai à **+1 min, +5 min, +15 min** (3 nouveaux essais au plus), jamais après `expires_at` (`FAILED`) ; `Retry-After` (porté par `Refused.retryAfter`, N-ADR-3 points 1 et 5) d'une 429 ou d'une 503 respecté : prochain essai à `now + max(palier, retryAfter)`, compté comme un nouvel essai, `FAILED` s'il tombe après `expires_at` ; ignoré pour les autres codes ; signature `PushRetryPolicy.decide(PushResult result, int retries, Instant now, Instant expiresAt)` (le délai n'est plus un paramètre séparé, **révisé le 14/12/2026**) ; autres `Refused` et `Failure(NOT_ALLOWED | BLOCKED_ADDRESS | INVALID_SUBSCRIPTION | NOT_CONFIGURED | PAYLOAD_TOO_LARGE)` → `FAILED` pour cet abonnement, sans nouvel essai (les deux dernières causes ajoutées le 14/12/2026, N-ADR-10). `TTL` envoyé = 86 400 au premier essai, puis le temps restant jusqu'à `expires_at` (secondes, ≥ 1).
   5. Un doublon de bannière possible (essai réussi côté service push mais délai dépassé côté client) porte le même `tag` et remplace la précédente dans le navigateur (D-NOTIF-5 = a).
-  6. Purge des lignes `DONE` et `FAILED` de plus de 7 jours, sous le verrou `push-delivery-purge` de `notification.scheduler_lock`. `--notification.push-drain` (T3) : envoie les `PENDING` puis s'arrête.
+  6. Purge des lignes `DONE` et `FAILED` de plus de 7 jours, comptés depuis l'état final (daté dans `available_at` avec l'horloge du service, précision du 22/12/2026), sous le verrou `push-delivery-purge` de `notification.scheduler_lock`. `--notification.push-drain` (T3) : envoie les `PENDING` puis s'arrête.
   7. `POST /api/push/test` reste **synchrone** (parité, 8 s), hors file.
   8. Santé : ne dépend ni de la file ni d'un service push.
+  9. **Amendé le 22/12/2026 (T3)** : bail, finalisation, propriété de la cible, places d'envoi et modes de `push-drain` (qui remplacent la forme sans valeur du point 6) sont précisés par N-ADR-13.
 - **Conséquences** : SC-NOTIF-028 (T3) ; en T0, seuls le schéma et `PushRetryPolicy` (unitaire) existent.
 
 ### N-ADR-7 — Configuration, refus de démarrer, variables (noms seulement)
@@ -1300,6 +1301,59 @@ Revue : [2026-12-14-notification-t0.md](../reviews/2026-12-14-notification-t0.md
 7. **Points signalés par les codeurs et acceptés par la revue** : branches défensives d'`EndpointAllowlist` conservées (protègent si `STRICT_URI` est un jour assoupli) ; filtre IPv6 plus strict (point 6).
 8. **Reste à consigner avant la recette** (revue §9, Manuel, backend.md NT8) : trace de `NotificationRoutingCompatTest` sur pile jetable (SC-NOTIF-008, critique), cas (j) et (k) de `taskora-upstream-migration.sh`, inspection du conteneur (SC-NOTIF-019), job `notification-security` vert. Mesures de N-ADR-7 : reçues (N-ADR-7, NT7).
 
+## 14. Décisions d'architecture de la gateway (phase 7, tranche G0)
+
+BackAli, 17/12/2026. Cadrage : [phase-7-gateway-cadrage.md](../specs/phase-7-gateway-cadrage.md) ; ordre de travail : [phase-7-gateway-workorder-g0.md](../specs/phase-7-gateway-workorder-g0.md). Décisions DP-GW-1 à 7 et Q-GW-1 retenues (decisions.md, PR #73). Numérotée §14 parce que §13 est réservé à import-service (branche `feat/import-t0`). G0 ne route rien et ne touche à aucun fichier d'identity, board, attachment, notification, nginx ou compose.
+
+### G-ADR-1 — Deux modules neufs, déclarés par profil
+1. `services/security-jwt` (jar, `com.taskora.security.jwt`) et `services/gateway` (Spring Boot, `com.taskora.gateway`), déclarés dans `services/pom.xml` par deux profils `security-jwt-module` et `gateway-module` activés par la présence de leur `pom.xml` (même mécanisme qu'A-ATT-8). C'est la **seule** modification du parent : aucune version ajoutée (Spring Cloud 2026.0.0 y est déjà importé ; gateway 5.1.0 vérifiée sur Maven Central le 17/12/2026).
+2. `security-jwt` ne dépend que de `nimbus-jose-jwt` (et de JUnit/AssertJ en test). **Aucune** dépendance `org.springframework..`, `jakarta.servlet..`, `reactor..` (règle ArchUnit). Il sert ainsi au réactif (gateway) et, plus tard, au servlet (un lot par service, hors G0).
+3. `gateway` : `spring-cloud-starter-gateway-server-webflux` (Netty réactif, flux natif), `spring-boot-starter-actuator`, `security-jwt`. Pas de Spring Security, pas de base de données, pas de Spring Data REST (aucune donnée propre, §4 sans objet).
+
+### G-ADR-2 — `security-jwt` : copie fidèle du filtre d'identity
+API publique (noms fixés pour les tests) :
+- `LexikTokenExtractor.extract(String authorizationHeader) → Optional<String>` : même règle que `identity…security.LexikTokenExtractor` (préfixe `Bearer` et tolérances identiques).
+- `LexikJwtValidator(RSAPublicKey key, Clock clock)` avec `validate(String token) → JwtValidation`, type scellé `Valid(String username, Instant expiresAt)` | `Rejected(LexikError error)`.
+- `LexikError` : `NOT_FOUND("JWT Token not found")`, `INVALID("Invalid JWT Token")`, `EXPIRED("Expired JWT Token")`, avec la précédence d'A1 point 3 copiée de `NimbusTokenVerifier` (RS256 seul, signature avant expiration, mêmes cas « alg » et « none »).
+- `LexikErrorResponse.of(LexikError)` : statut 401, corps en octets `{"code":401,"message":"…"}` identiques à `LexikAuthenticationEntryPoint`, en-têtes `Content-Type: application/json` (sans charset), `Cache-Control: no-cache, private`, `WWW-Authenticate: Bearer`.
+- `PublicKeyLoader.fromPem(Path)` : copie de `LexikKeyLoader` (clé publique seulement ; la gateway ne signe rien).
+La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test du module (`LexikJwtValidatorCaseTableTest`) ; les tests d'identity ne bougent pas.
+
+### G-ADR-3 — Hexagone de la gateway
+- `domain.routing` : modèle pur — `Family` (IDENTITY, BOARD_T1..T5, ATTACHMENT_T1..T4, NOTIFICATION_T1..T3, DEFAULT), `RouteTable.resolve(method, rawPath) → Family` (fonction pure, sans Spring), `UpstreamSettings` (clé → `host:port`, défaut `api:80`), `PublicRoutes`, `ForbiddenRoutes`.
+- `application` : `ResolveUpstreamUseCase` (famille + réglages → URI d'amont), port sortant `UpstreamSettingsSource`.
+- `adapter.out.upstreams` : `UpstreamsFileSource` lit le format de `taskora-upstream` (`map "" $upstream_x { default "valeur"; }`, une ligne par clé, clés de la liste fermée), relu à chaud (`GATEWAY_UPSTREAMS_FILE`, contrôle de `lastModified` toutes les `GATEWAY_UPSTREAMS_POLL` = 2 s). Fichier absent, illisible ou valeur hors format `^[a-z0-9.-]+:[0-9]{1,5}$` : la **dernière valeur valide** est gardée, sinon `api:80` ; une ligne `WARN` sans contenu du fichier.
+- `adapter.in.web` : filtres globaux WebFlux de Spring Cloud Gateway (`StripIdentityHeadersFilter`, `LexikJwtGatewayFilter`, `InternalPathGuard`, `UpstreamErrorHandler`) et un `RouteLocator` unique dont la cible est calculée par requête par `ResolveUpstreamUseCase`.
+- ArchUnit (`GatewayArchitectureTest`) : `domain` sans Spring ; `application` sans `adapter` ; aucune dépendance vers `com.taskora.identity|board|attachment|notification` ; aucune classe `jakarta.servlet` ; `security-jwt` sans Spring (règle dans le module).
+
+### G-ADR-4 — Table de routage = expressions de `frontend/nginx.conf`
+`RouteTable` reproduit, dans le même ordre de priorité que nginx (`=` exact, `^~`, expressions régulières dans l'ordre du fichier, puis `/api/` → DEFAULT), chaque emplacement de tranche ; méthode prise en compte là où nginx utilise un `map` (attachment T1 `/content` : GET et HEAD seulement, A-ATT-18). Les clés lues sont exactement celles de `taskora-upstream` (`IDENTITY_UPSTREAM`, `BOARD_T1..T5_UPSTREAM`, `ATTACHMENT_T1..T4_UPSTREAM`, `NOTIFICATION_T1..T3_UPSTREAM`). `IDENTITY_WRITE_FREEZE` et `TRASH_PURGE_OWNER` ne sont **pas** interprétés en G0 (nginx garde le gel ; G1 le reprendra ou le laissera à nginx, à décider). Le test SC-GW-001 génère le corpus de chemins à partir des expressions de `nginx.conf` (lecture du fichier, pas de copie) et compare.
+
+### G-ADR-5 — Transparence (SC-GW-002, NF-GW-3)
+- Relais en flux de Netty, **aucun** `modifyRequestBody`/`modifyResponseBody`, aucune lecture du corps (le filtre JWT ne lit que l'en-tête `Authorization`).
+- Chemin et chaîne de requête transmis **sous forme brute** (`%2F`, `[`, `]` non décodés ni ré-encodés).
+- `Location`, `Content-Length`, `Transfer-Encoding`, `Cache-Control`, `Content-Disposition`, `Allow`, `WWW-Authenticate` relayés tels quels : pas de `RewriteLocationResponseHeader`, pas de `DedupeResponseHeader`, pas de `SecureHeaders`, CORS désactivé (DP-GW-6).
+- En-têtes vers l'amont comme nginx : `Host` d'origine conservé (`PreserveHostHeader`), `X-Real-IP`, `X-Forwarded-For` (ajout), `X-Forwarded-Proto` ; l'en-tête `Forwarded` et `X-Forwarded-Host|Port|Prefix` ne sont **pas** ajoutés (`spring.cloud.gateway.server.webflux.forwarded.enabled=false`, `x-forwarded.*-enabled` limités à `for` et `proto`). Derrière nginx, `X-Real-IP` et `X-Forwarded-For` reçus de `web` sont conservés (réseau `backend` seul).
+- Délais : connexion 5 s ; réponse 300 s sur toutes les routes (valeur de `location /api/` dans nginx, borne haute des tranches), configurable `GATEWAY_RESPONSE_TIMEOUT`.
+
+### G-ADR-6 — Sécurité (SC-GW-003 à 006, 011)
+1. Routes publiques (non filtrées, jeton ignoré même invalide) : préfixes `^/api/auth` et `^/api/health`, **comme `access_control` de Symfony** (et le `PUBLIC_PREFIX` d'identity). Le cadrage cite trois chemins ; la règle par préfixe est retenue pour la parité (aucun 401 que Symfony n'émettrait pas). Écart consigné ici, sans effet sur SC-GW-004.
+2. Toute autre requête sous `/api/` : `LexikJwtGatewayFilter` ; rejet → réponse de `LexikErrorResponse`, **sans appel à l'amont**. `OPTIONS` suit la même règle que Symfony (filtré).
+3. Requêtes hors `/api/` : 404 de la gateway, corps vide (nginx ne les lui envoie jamais).
+4. En-têtes supprimés en entrée, sur toutes les routes, avant tout autre filtre (insensible à la casse) : `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret`, et tout en-tête préfixé `X-Internal-`. Aucun en-tête d'identité n'est injecté (DP-GW-2).
+5. `/internal/**` et `/api/internal/**` (comparaison sur le chemin **décodé et normalisé**, pour fermer `%2F`, `//`, `/./`, `..`) : jamais routés vers un service ; renvoyés à l'amont DEFAULT `api:80` pour obtenir son 404 (« comme aujourd'hui », SC-GW-006), jamais vers identity, board, attachment ou notification.
+6. Journaux : ni `Authorization`, ni corps, ni chaîne de requête, ni valeur d'en-tête supprimé ; une ligne d'accès `méthode chemin statut famille durée` ; niveaux Netty/Reactor `wiretap` désactivés.
+
+### G-ADR-7 — Erreurs émises par la gateway (contrat `gateway.yaml`)
+Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont utilisable pour la route → **503** (cas retenu à la réception des tests : valeur conforme au format de G-ADR-3 mais port hors 1–65535, p. ex. `127.0.0.1:99999` ; une valeur hors format reste traitée par le repli de G-ADR-3). Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont).
+
+### G-ADR-8 — Ce qui n'est pas fait en G0
+- E9 (SC-GW-007) : propriétés `gateway.login-limit.enabled=false` (interrupteur, `GATEWAY_LOGIN_LIMIT_ENABLED`), `max-failures=10`, `window=15m` présentes et liées ; **aucun** filtre (G1). Un test vérifie seulement que l'activer en G0 ne change rien et que la valeur par défaut est `false`.
+- U21 (2 Mio, G2), JWKS / `kid` (G1), CORS (jamais, DP-GW-6).
+
+### G-ADR-9 — Image et exploitation (NF-GW-4, NF-GW-5)
+Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exécution JRE 25, utilisateur non-root `10001`, `/tmp` seul en écriture), santé `/actuator/health` sur le port 8080 interne ; seules `health` et `info` exposées. Variables (noms seulement) : `GATEWAY_UPSTREAMS_FILE`, `GATEWAY_UPSTREAMS_POLL`, `GATEWAY_RESPONSE_TIMEOUT`, `JWT_PUBLIC_KEY_PATH`, `GATEWAY_LOGIN_LIMIT_ENABLED`. Refus de démarrer si la clé publique est absente ou illisible. Le service compose `gateway` (profil `gateway`, non activé, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, réseau `backend`, aucun port publié, volumes `jwt_keys` et `web_upstreams` en lecture seule) est demandé à Manuel ([gateway-g0.md](../ci/requests/gateway-g0.md)).
+
 ### N-ADR-11 — Tranche T1 : sécurité, ordre des contrôles, requêtes, `--notification.verify` (BackAli, 16/12/2026)
 - **Contexte** : T1 sert les 5 routes `^/api/notifications(/.*)?$` ([ordre de travail T1](../specs/phase-5-notification-workorder-t1.md), contrat `x-tranches.T1` publié). D-NOTIF-7 = a ; EN9–EN11, N-DV-6, N-DV-9, N-DV-10 confirmés par Paul le 16/12/2026.
 - **Décision** :
@@ -1329,6 +1383,23 @@ Revue : [2026-12-14-notification-t0.md](../reviews/2026-12-14-notification-t0.md
   8. **Sortie réseau** : surcouche `docker-compose.notification-egress.yml` (Manuel, déjà présente, inchangée) attachée au moment de la bascule de T2 ; liste blanche et filtre d'adresses du service seuls garants des destinations (N-ADR-5).
   9. **Tests** : commit de référence `test(notification): tranche T2` ; ajouts ultérieurs par BackTesteur seulement, avec l'accord écrit de BackAli, listés dans la revue ; **aucun test de `main` ni de T1 modifié**. Le test de T1 `NotificationAuthIT#pushAndInternalAreNotServed` (5 cas push attendus à 404) devient faux par construction : demande d'autorisation à l'utilisateur, aucune modification sans elle.
 - **Conséquences** : SC-PUSH-001 à 004, 007, 008, 010 ; SC-NOTIF-017 (T2), 018, 020 (T2), 024, 025, 029 (volet code), 031 (volet T2) ; demande CI [notification-t2.md](../ci/requests/notification-t2.md).
+
+### N-ADR-13 — Tranche T3 : création interne, file push, vidage, adresse fixe (BackAli, 22/12/2026)
+- **Contexte** : T3 sert `POST /internal/notifications` au contrat de Symfony et envoie les bannières depuis une file persistante ([ordre de travail T3](../specs/phase-5-notification-workorder-t3.md)). D-NOTIF-3, 4 et 5 = a. Aucune migration Flyway, aucun droit nouveau.
+- **Décision** :
+  1. **Sécurité** : chaîne `/internal/**` séparée, `@Order(1)`, `InternalSecretFilter` sur le modèle de board ; `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` seul, en temps constant ; 401 pour tout chemin avant lecture du corps ; jamais de JWT. La chaîne `/api/**` ne change pas.
+  2. **Création** : une transaction `READ COMMITTED` depuis `application.tx` : reçu **en premier** (1062 → `{created:0}`), lecture du tableau, de la carte et des comptes, notifications, lignes `push_delivery` si VAPID est configuré ; réveil du relais **après** validation. `boardId` et `cardId` lus en `Long` : au-delà d'`INT`, absents → `{created:0}`. Parent supprimé entre la lecture et l'insertion (1452) → 500, rejoué par l'outbox, comme Symfony.
+  3. **Idempotence croisée** : le reçu partagé suffit ; la contrainte d'unicité sérialise les deux destinataires et l'annulation du premier rend la main au second. Rejeté : verrou applicatif ou table de reçus propre (aucun des deux n'est vu par Symfony). Aucune purge des reçus.
+  4. **Bail** : réservation par lot de 50, `FOR UPDATE SKIP LOCKED`, `available_at = maintenant + 30 s` (microseconde). Cette valeur est le **jeton** de toute finalisation ; périmé → aucune écriture. Aucun envoi ne commence plus de 17 s après la réservation. Rejeté : colonne de jeton (migration inutile, même garantie dans l'outbox de board).
+  5. **Finalisation** en une transaction : mère `DONE` et filles ciblées (nouvel essai `PENDING`, `attempts` + 1 ; échec définitif `FAILED` ; appareil non traité `PENDING` dû tout de suite, `attempts` inchangé). Une ligne déjà ciblée est replanifiée sur place. Expirée → `FAILED` sans envoi. Sans abonnement → `DONE`.
+  6. **Propriété de la cible** : un nouvel essai relit l'abonnement par `id` **et** `user_id`. Le rattachement d'un navigateur (SC-PUSH-004) conserve l'`id` : sans cette condition, le nouveau compte recevrait le message de l'ancien.
+  7. **Places** : 6 envois de file simultanés au plus sur les 8 permis de `HttpPushGateway`, pour ne pas affamer `POST /api/push/test`.
+  8. **Relais** : `notification.push.relay.enabled` (`NOTIFICATION_PUSH_RELAY_ENABLED`, défaut `true`), hors de `NotificationProperties`. Les modes CLI ne démarrent ni serveur ni relais.
+  9. **Vidage** : le retour arrière ne change que l'amont ; le service reste en marche et vide sa file. `--notification.push-drain=send` envoie les lignes dues sans forcer celles dont l'échéance est future ; `=abandon` les passe `FAILED` (`abandoned`), relais arrêté. Codes 0 (vide), 2 (reste), 1 (erreur). Rejeté : arrêt automatique du relais au retour (il perdrait ou retarderait des bannières de notifications déjà créées).
+  10. **`verify`** : `V-N6.en_attente_en_retard` et `V-N6.echecs` (hors `abandoned`), ajoutés à la fin de la liste.
+  11. **board** : propriétés séparées `board.notification.*` ; les deux variables vides → Symfony direct ; une seule → refus de démarrer. Nom de destination de l'outbox inchangé. **Symfony** : second secret accepté sur ce seul endpoint. **nginx** : seconde `location =` de l'écoute 8088.
+  12. **Ordre de déploiement** : `notification`, `api`, `web`, sondes sans écriture, `board` (une recréation), bascule. Un 401 est définitif pour l'outbox : `board` ne reçoit le nouveau secret qu'après la preuve que les deux amonts l'acceptent.
+- **Conséquences** : SC-NOTIF-002, 003, 017, 018, 020, 026 à 040 ; SC-PUSH-005, 006, 009 ; quatre lots de code et un lot d'infrastructure, sans effet tant que les variables de board sont vides ; six tests existants à modifier avec l'accord de Paul ; demande CI [notification-t3.md](../ci/requests/notification-t3.md).
 
 ## 13. Décisions d'architecture d'import-service (phase 6)
 

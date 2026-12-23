@@ -14,7 +14,10 @@ use Symfony\Component\HttpKernel\Exception\UnauthorizedHttpException;
  *   avec board-service pour l'adresse fixe du claim (U14, phase-3-board-workorder-t0-t1.md §14), et
  *   INTERNAL_API_SECRET, secret historique d'identity gardé pendant la transition. Les deux
  *   appartiennent à identity : U12 est respecté ;
- * - board-service (/internal/notifications…) : INTERNAL_SECRET_BOARD_TO_SYMFONY seul.
+ * - board-service (/internal/notifications…) : INTERNAL_SECRET_BOARD_TO_SYMFONY seul ; sur
+ *   /internal/notifications seulement, INTERNAL_SECRET_BOARD_TO_NOTIFICATION est accepté en plus
+ *   pendant la transition vers notification-service (T3, D-NOTIF-4 = a) ; vide → ignoré, égal à un
+ *   secret d'identity → refusé seul.
  * Secret attendu vide, ou collision entre secrets non vides (identity = board, ou les deux secrets
  * d'identity égaux) → toujours 401, journal ERROR sans valeur.
  */
@@ -30,6 +33,8 @@ class InternalCaller
         private ?string $boardSecret = null,
         #[Autowire('%env(default::INTERNAL_SECRET_IDENTITY_TO_BOARD)%')]
         private ?string $identityClaimSecret = null,
+        #[Autowire('%env(default::INTERNAL_SECRET_BOARD_TO_NOTIFICATION)%')]
+        private ?string $notificationSecret = null,
     ) {}
 
     /**
@@ -72,7 +77,7 @@ class InternalCaller
         }
     }
 
-    /** Appelant board-service (POST /internal/notifications et suivants). */
+    /** Appelant board-service (miniatures, stockage). */
     public function requireBoard(Request $request): void
     {
         $expected = (string) $this->boardSecret;
@@ -80,16 +85,62 @@ class InternalCaller
             $this->logger->error('Appel interne refusé : INTERNAL_SECRET_BOARD_TO_SYMFONY est vide ou absent.');
             throw new UnauthorizedHttpException('Internal', self::DENIED);
         }
+        $this->refuseIdentityCollision($expected);
+        $given = $request->headers->get('X-Internal-Secret');
+        if (!is_string($given) || !hash_equals($expected, $given)) {
+            throw new UnauthorizedHttpException('Internal', self::DENIED);
+        }
+    }
+
+    /**
+     * Appelant board-service sur POST /internal/notifications (SC-NOTIF-038) : ancien ou nouveau
+     * secret. Sans INTERNAL_SECRET_BOARD_TO_NOTIFICATION, identique à requireBoard.
+     */
+    public function requireNotificationCaller(Request $request): void
+    {
+        $new = (string) $this->notificationSecret;
+        if ('' === $new) {
+            $this->requireBoard($request);
+
+            return;
+        }
+        $old = (string) $this->boardSecret;
+        if ('' !== $old) {
+            $this->refuseIdentityCollision($old);
+        }
+        if ($new === $old) {
+            $this->logger->error('Appel interne refusé : INTERNAL_SECRET_BOARD_TO_NOTIFICATION et INTERNAL_SECRET_BOARD_TO_SYMFONY sont égaux.');
+            throw new UnauthorizedHttpException('Internal', self::DENIED);
+        }
+        $candidates = '' === $old ? [] : [$old];
+        if ($new === (string) $this->identitySecret || $new === (string) $this->identityClaimSecret) {
+            $this->logger->error('Secret interne ignoré : INTERNAL_SECRET_BOARD_TO_NOTIFICATION est égal à un secret d\'identity (INTERNAL_SECRET_IDENTITY_TO_BOARD ou INTERNAL_API_SECRET).');
+        } else {
+            $candidates[] = $new;
+        }
+
+        $given = $request->headers->get('X-Internal-Secret');
+        if (!is_string($given)) {
+            throw new UnauthorizedHttpException('Internal', self::DENIED);
+        }
+        // Comparaison contre chaque candidat, sans sortie anticipée.
+        $accepted = false;
+        foreach ($candidates as $candidate) {
+            $accepted = hash_equals($candidate, $given) || $accepted;
+        }
+        if (!$accepted) {
+            throw new UnauthorizedHttpException('Internal', self::DENIED);
+        }
+    }
+
+    private function refuseIdentityCollision(string $expected): void
+    {
         if ($expected === (string) $this->identitySecret) {
             $this->logger->error('Appel interne refusé : INTERNAL_API_SECRET et INTERNAL_SECRET_BOARD_TO_SYMFONY sont égaux.');
             throw new UnauthorizedHttpException('Internal', self::DENIED);
         }
         if ($expected === (string) $this->identityClaimSecret) {
             $this->logger->error('Appel interne refusé : INTERNAL_SECRET_IDENTITY_TO_BOARD et INTERNAL_SECRET_BOARD_TO_SYMFONY sont égaux.');
-            throw new UnauthorizedHttpException('Internal', self::DENIED);
-        }
-        $given = $request->headers->get('X-Internal-Secret');
-        if (!is_string($given) || !hash_equals($expected, $given)) {
             throw new UnauthorizedHttpException('Internal', self::DENIED);
         }
     }

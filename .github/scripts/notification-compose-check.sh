@@ -63,7 +63,7 @@ check "base : backend interne" "$(a .networks.backend.internal)" "true"
 check "base : aucun port publié" "$(a '.services.notification.ports // [] | length')" "0"
 check "base : pas de réseau push_egress" "$(a '.networks | has("push_egress")')" "false"
 check "noms des variables du service" "$(a '.services.notification.environment | keys | sort | join(",")')" \
-  "INTERNAL_SECRET_BOARD_TO_NOTIFICATION,JWT_PUBLIC_KEY_PATH,LEGACY_ZONE,NOTIFICATION_DB_PASSWORD,NOTIFICATION_DB_URL,NOTIFICATION_DB_USER,NOTIFICATION_ROUTING_MARKER,VAPID_PRIVATE_KEY,VAPID_PUBLIC_KEY,VAPID_SUBJECT"
+  "INTERNAL_SECRET_BOARD_TO_NOTIFICATION,JWT_PUBLIC_KEY_PATH,LEGACY_ZONE,NOTIFICATION_DB_PASSWORD,NOTIFICATION_DB_URL,NOTIFICATION_DB_USER,NOTIFICATION_PUSH_RELAY_ENABLED,NOTIFICATION_ROUTING_MARKER,VAPID_PRIVATE_KEY,VAPID_PUBLIC_KEY,VAPID_SUBJECT"
 check "jwt-public : profil notification" "$(a '.services["jwt-public"].profiles | index("notification") != null')" "true"
 check "jwt-public : aucun réseau" "$(a '.services["jwt-public"].network_mode')" "none"
 check "db-init : profil notification" "$(a '.services["db-init"].profiles | index("notification") != null')" "true"
@@ -100,15 +100,52 @@ cfg="$("${DC[@]}" -f docker-compose.yml config --format json)"
 check "profil notification inactif par défaut" "$(a '[.services | keys[] | select(IN("notification","jwt-public"))] | length')" "0"
 unset cfg
 
-# 6. La définition des autres services ne change pas quand les variables NOTIFICATION_* varient.
-#    Empreintes seulement, aucune valeur affichée.
+# 6. T3 (docs/ci/requests/notification-t3.md NT0-T3) : secret et adresse de board dans les seuls services
+#    prévus, vides par défaut ; variables posées ici à des valeurs synthétiques, ôtées de l'environnement
+#    pour les contrôles « à vide » (le job de CI ou le shell peut les définir).
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment --profile notification)
+empty=(env -u INTERNAL_SECRET_BOARD_TO_NOTIFICATION -u NOTIFICATION_INTERNAL_URL -u NOTIFICATION_PUSH_RELAY_ENABLED)
+who() { a "[.services | to_entries[] | select((.value.environment // {}) | has(\"$1\")) | .key] | sort | join(\",\")"; }
+value() { a ".services[\"$1\"].environment[\"$2\"]"; }
+synthetic=synthetique-controle-compose-0123456789abcdef
+url=http://web:8088
+
+cfg="$("${empty[@]}" "${DC[@]}" "${all[@]}" config --format json)"
+check "T3 : porteurs de INTERNAL_SECRET_BOARD_TO_NOTIFICATION" "$(who INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "api,board,notification"
+check "T3 : porteurs de NOTIFICATION_INTERNAL_URL" "$(who NOTIFICATION_INTERNAL_URL)" "board"
+check "T3 : porteurs de NOTIFICATION_PUSH_RELAY_ENABLED" "$(who NOTIFICATION_PUSH_RELAY_ENABLED)" "notification"
+for svc in api board notification; do
+  check "T3 à vide : secret vide sur $svc" "$(value "$svc" INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" ""
+done
+check "T3 à vide : adresse vide sur board" "$(value board NOTIFICATION_INTERNAL_URL)" ""
+check "T3 à vide : relais actif par défaut" "$(value notification NOTIFICATION_PUSH_RELAY_ENABLED)" "true"
+check "T3 : web ne publie que 80" "$(a '[.services.web.ports[]?.target] | join(",")')" "80"
+
+# Secret déjà posé pour notification (T0), adresse vide : board ne le reçoit pas (comportement inchangé).
+cfg="$("${empty[@]}" INTERNAL_SECRET_BOARD_TO_NOTIFICATION="$synthetic" "${DC[@]}" "${all[@]}" config --format json)"
+check "T3 secret seul : board ne reçoit pas le secret" "$(value board INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" ""
+check "T3 secret seul : api le reçoit" "$(value api INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "$synthetic"
+check "T3 secret seul : notification le reçoit" "$(value notification INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "$synthetic"
+# Adresse seule : transmise telle quelle, board refuse de démarrer (SC-NOTIF-037, vérifié par ses tests).
+cfg="$("${empty[@]}" NOTIFICATION_INTERNAL_URL="$url" "${DC[@]}" "${all[@]}" config --format json)"
+check "T3 adresse seule : adresse sur board" "$(value board NOTIFICATION_INTERNAL_URL)" "$url"
+check "T3 adresse seule : secret vide sur board" "$(value board INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" ""
+cfg="$("${empty[@]}" NOTIFICATION_INTERNAL_URL="$url" INTERNAL_SECRET_BOARD_TO_NOTIFICATION="$synthetic" "${DC[@]}" "${all[@]}" config --format json)"
+check "T3 les deux : adresse sur board" "$(value board NOTIFICATION_INTERNAL_URL)" "$url"
+check "T3 les deux : secret sur board" "$(value board INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "$synthetic"
+unset cfg
+
+# 7. La définition des autres services ne change pas quand les variables NOTIFICATION_* varient.
+#    Empreintes seulement, aucune valeur affichée.
 for svc in identity board attachment api database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
   for variant in NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T3_UPSTREAM=notification:8080 \
     NOTIFICATION_ROUTING_MARKER=on NOTIFICATION_VAPID_PUBLIC_KEY=variante NOTIFICATION_VAPID_PRIVATE_KEY=variante \
     NOTIFICATION_VAPID_SUBJECT=variante INTERNAL_SECRET_BOARD_TO_NOTIFICATION=variante; do
     case "$svc:$variant" in
+      # T3 : api et board (ce dernier si l'adresse est posée) reçoivent le secret, contrôlé au point 6.
+      api:INTERNAL_SECRET_BOARD_TO_NOTIFICATION=*) continue ;;
+      board:INTERNAL_SECRET_BOARD_TO_NOTIFICATION=*) [ -z "${NOTIFICATION_INTERNAL_URL:-}" ] || continue ;;
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
       web:NOTIFICATION_T*) continue ;;
     esac

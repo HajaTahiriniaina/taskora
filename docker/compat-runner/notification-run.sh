@@ -31,7 +31,7 @@ trap 'rm -f "$marker"' EXIT
 status=0
 COMPAT_DB_ROOT_PASSWORD="${DB_ROOT_PASSWORD:?}" docker run --rm --network "${PROJECT}_backend" \
   -v "$GITHUB_WORKSPACE":/w -w /w/services -v "$HOME/.m2":/root/.m2 ${menv[@]+"${menv[@]}"} \
-  -e COMPAT_DB_ROOT_PASSWORD \
+  -e COMPAT_DB_ROOT_PASSWORD -e INTERNAL_SECRET_BOARD_TO_NOTIFICATION \
   "$RUNNER_IMAGE" ./mvnw -B -ntp -o -pl notification-service verify -Pcompat -DskipITs \
   "-Dtest=$list" -Dsurefire.failIfNoSpecifiedTests=false "-Dsurefire.reportNameSuffix=$suffix" ${extra[@]+"${extra[@]}"} \
   -Dcompat.symfony.url=http://api:80 -Dcompat.web.url=http://web:80 \
@@ -55,6 +55,8 @@ minimum() {
     NotificationRoutingCompatTest) echo 4 ;;
     T2MirrorCompatibilityTest) echo 40 ;;
     NotificationRoutingT2CompatTest) echo 8 ;;
+    T3MirrorCompatibilityTest) echo 40 ;;
+    NotificationRoutingT3CompatTest) echo 8 ;;
     *) echo 1 ;;
   esac
 }

@@ -310,16 +310,19 @@ class NotificationAuthIT extends NotificationWebTestBase {
   @ParameterizedTest(name = "{0} {1}")
   @MethodSource("notServedByNotification")
   @DisplayName(
-      "SC-NOTIF-020 route interne et chemin voisin non servis : même avec un jeton valide, 404 (T3"
-          + " reste sur Symfony ; push couvert par PushAuthIT depuis T2)")
-  void pushAndInternalAreNotServed(String method, String path) {
+      "SC-NOTIF-020 un jeton valide n'ouvre ni la route interne (401, secret seul depuis T3) ni le"
+          + " chemin voisin (404)")
+  void pushAndInternalAreNotServed(String method, String path, int status) {
     Response r = as(NotifData.BOB).request(method, path);
-    assertThat(r.statusCode()).as("%s %s : %s", method, path, r.asString()).isEqualTo(404);
+    assertThat(r.statusCode()).as("%s %s : %s", method, path, r.asString()).isEqualTo(status);
+    if (status == 401) {
+      assertThat(r.asString()).isEqualTo("{\"error\":\"Accès interne refusé.\"}");
+    }
   }
 
   static Stream<Arguments> notServedByNotification() {
     return Stream.of(
-        Arguments.of("POST", "/internal/notifications"),
-        Arguments.of("GET", "/api/notificationsX"));
+        Arguments.of("POST", "/internal/notifications", 401),
+        Arguments.of("GET", "/api/notificationsX", 404));
   }
 }

@@ -25,7 +25,8 @@ use Symfony\Component\Routing\Attribute\Route;
 /**
  * Endpoint transitoire appelé par l'outbox de board-service (U7-a, B-ADR-5), contrat
  * docs/contracts/openapi/symfony.internal.yaml (corps NotificationRequested). Réseau interne
- * seulement, hors pare-feu /api : secret INTERNAL_SECRET_BOARD_TO_SYMFONY seul (U12).
+ * seulement, hors pare-feu /api : secret INTERNAL_SECRET_BOARD_TO_SYMFONY, ou
+ * INTERNAL_SECRET_BOARD_TO_NOTIFICATION pendant la transition T3 (SC-NOTIF-038).
  * Reprend Notifier::notify (jamais l'acteur, sans doublon, destinataire inconnu ignoré, Web Push
  * après la réponse) ; tableau ou carte supprimé entre-temps → aucune notification ; idempotent par
  * eventId (internal_event_receipt, même transaction que les notifications). Conflit transitoire
@@ -53,7 +54,7 @@ class InternalNotificationController
     #[Route('/internal/notifications', methods: ['POST'])]
     public function create(Request $request): JsonResponse
     {
-        $this->caller->requireBoard($request);
+        $this->caller->requireNotificationCaller($request);
         $data = json_decode($request->getContent());
         if (!$data instanceof \stdClass) {
             throw new BadRequestHttpException('JSON invalide.');
