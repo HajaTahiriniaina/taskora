@@ -19,6 +19,8 @@ check() { # libellé, obtenu, attendu
     note "$1 : obtenu « $2 », attendu « $3 »"
   fi
 }
+# Référence des points 5 et 6 : ni secret ni adresse du port de stockage hérités de l'environnement.
+unset INTERNAL_SECRET_BOARD_TO_ATTACHMENT STORAGE_INTERNAL_URL
 json() { "${DC[@]}" -f docker-compose.yml "$@" --profile attachment config --format json; }
 
 # 1. Toutes les combinaisons de surcouches et de profils sont valides.
@@ -91,6 +93,8 @@ unset cfg
 
 # 5. U14 et R-ATT9 : la définition des autres services ne change pas quand les variables ATTACHMENT_*
 #    (ou la clé AWS d'attachment) varient. Empreintes seulement, aucune valeur affichée.
+#    Exception T4 (D-ATT-T4-1) : « api » reçoit INTERNAL_SECRET_BOARD_TO_ATTACHMENT, et elle seule change
+#    chez lui (vérifié ci-dessous ; porteurs exacts au point 6).
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment)
 for svc in identity board api database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
@@ -100,9 +104,39 @@ for svc in identity board api database web db-init converter; do
     case "$svc:$variant" in
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
       web:ATTACHMENT_T*) continue ;;
+      api:INTERNAL_SECRET_BOARD_TO_ATTACHMENT=*) continue ;;
     esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done
+done
+
+without_secret() { jq -S 'del(.services.api.environment.INTERNAL_SECRET_BOARD_TO_ATTACHMENT) | .services.api' | cksum; }
+check "api : seul le second secret de stockage varie" \
+  "$(INTERNAL_SECRET_BOARD_TO_ATTACHMENT=variante "${DC[@]}" "${all[@]}" config --format json | without_secret)" \
+  "$("${DC[@]}" "${all[@]}" config --format json | without_secret)"
+
+# 6. T4 (A-ATT-26) : porteurs exacts du secret et de l'adresse fixe du port de stockage, dans les quatre
+#    états. Seuls des noms de services et des booléens sont comparés.
+carriers() { # nom de variable → services où elle est non vide
+  jq -r --arg v "$1" '[.services | to_entries[] | select((.value.environment[$v] // "") != "") | .key] | sort | join(",")'
+}
+declared() { jq -r --arg v "$1" '[.services | to_entries[] | select((.value.environment // {}) | has($v)) | .key] | sort | join(",")'; }
+state() { # libellé, secret, adresse, porteurs attendus du secret, porteurs attendus de l'adresse
+  local cfg6
+  cfg6="$(INTERNAL_SECRET_BOARD_TO_ATTACHMENT="$2" STORAGE_INTERNAL_URL="$3" "${DC[@]}" "${all[@]}" config --format json)"
+  check "T4 $1 : porteurs du secret" "$(carriers INTERNAL_SECRET_BOARD_TO_ATTACHMENT <<< "$cfg6")" "$4"
+  check "T4 $1 : porteurs de l'adresse" "$(carriers STORAGE_INTERNAL_URL <<< "$cfg6")" "$5"
+  check "T4 $1 : services déclarant le secret" "$(declared INTERNAL_SECRET_BOARD_TO_ATTACHMENT <<< "$cfg6")" "api,attachment,board"
+  check "T4 $1 : services déclarant l'adresse" "$(declared STORAGE_INTERNAL_URL <<< "$cfg6")" "board"
+}
+state "à vide" "" "" "" ""
+state "secret seul" variante "" "api,attachment" ""
+state "adresse seule" "" http://web:8088 "" "board"
+state "secret et adresse" variante http://web:8088 "api,attachment,board" "board"
+for svc in identity api database web db-init converter attachment; do
+  check "$svc inchangé avec STORAGE_INTERNAL_URL" \
+    "$(STORAGE_INTERNAL_URL=http://web:8088 "${DC[@]}" "${all[@]}" config --hash "$svc")" \
+    "$("${DC[@]}" "${all[@]}" config --hash "$svc")"
 done
 
 echo "attachment-compose-check : $checks contrôles, $errors en échec."
