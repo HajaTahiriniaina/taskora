@@ -13,6 +13,12 @@
 # (un corpus vidé ne doit pas passer).
 set -euo pipefail
 
+# Ces tests écrivent et le script donne l'accord « pile jetable » : jamais sur la pile de travail.
+if [ "${PROJECT:?}" = taskora ]; then
+  echo "::error::PROJECT=taskora refusé : les tests compat exigent une pile jetable"
+  exit 1
+fi
+
 suffix="$1"
 driver="$2"
 list="$3"
@@ -54,7 +60,8 @@ docker run --rm --network "${PROJECT}_backend" \
   "-Dcompat.storage.driver=$driver" -Dcompat.s3.endpoint=http://s3:9090 \
   "-Dcompat.s3.bucket=$ATTACHMENT_CI_S3_BUCKET" "-Dcompat.s3.region=$ATTACHMENT_CI_S3_REGION" \
   "-Dcompat.s3.prefix=$ATTACHMENT_CI_S3_PREFIX" -Dcompat.local.dir=/srv/uploads \
-  -Dcompat.local.container.dir=/app/public/uploads "-Dcompat.compose.project=$PROJECT" "$@" || status=$?
+  -Dcompat.local.container.dir=/app/public/uploads "-Dcompat.compose.project=$PROJECT" \
+  -Dcompat.disposable.stack=true "$@" || status=$?
 
 # Nombre minimal de <testcase> d'un élément de la liste (AT9.3, colonne « min »).
 minimum() {

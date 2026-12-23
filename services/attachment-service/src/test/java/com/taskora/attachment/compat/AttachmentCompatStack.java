@@ -15,11 +15,10 @@ import tools.jackson.databind.json.JsonMapper;
  * secrets lus dans l'environnement du job (jamais écrits dans le dépôt).
  */
 final class AttachmentCompatStack {
-  static final String SYMFONY = System.getProperty("compat.symfony.url", "http://localhost:8081");
-  static final String WEB = System.getProperty("compat.web.url", "http://localhost:8080");
-  static final String CLAIM = System.getProperty("compat.claim.url", "http://localhost:8088");
-  static final String ATTACHMENT =
-      System.getProperty("compat.attachment.url", "http://localhost:8084");
+  static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  static final String WEB = CompatTarget.require("compat.web.url");
+  static final String CLAIM = CompatTarget.require("compat.claim.url");
+  static final String ATTACHMENT = CompatTarget.require("compat.attachment.url");
   static final String DRIVER = System.getProperty("compat.storage.driver", "s3");
   static final String MARKER = "X-Taskora-Backend";
   static final JsonMapper JSON = JsonMapper.builder().build();

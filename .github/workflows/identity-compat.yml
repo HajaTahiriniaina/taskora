@@ -64,6 +64,7 @@ jobs:
           -Dcompat.symfony.url=http://localhost:8081
           -Dcompat.identity.url=http://localhost:8082
           -Dcompat.web.url=http://localhost:8080
+          -Dcompat.disposable.stack=true
 
       - name: Rapports de tests
         if: always()

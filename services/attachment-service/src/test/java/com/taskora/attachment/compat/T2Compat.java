@@ -87,7 +87,7 @@ final class T2Compat {
       if ("local".equals(DRIVER)) {
         storage =
             new LocalObjectStorage(
-                Path.of(System.getProperty("compat.local.dir")),
+                Path.of(CompatTarget.require("compat.local.dir")),
                 new TikaContentTypeDetector(),
                 new IcuAsciiSlugger());
       } else {
@@ -98,7 +98,7 @@ final class T2Compat {
                     System.getProperty("compat.s3.region", "eu-west-3"),
                     AttachmentCompatStack.secret("AWS_ACCESS_KEY_ID"),
                     AttachmentCompatStack.secret("AWS_SECRET_ACCESS_KEY"),
-                    System.getProperty("compat.s3.endpoint"),
+                    CompatTarget.require("compat.s3.endpoint"),
                     System.getProperty("compat.s3.prefix", ""),
                     null),
                 new IcuAsciiSlugger());

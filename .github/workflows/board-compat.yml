@@ -451,7 +451,8 @@ jobs:
             -Dcompat.t2.enabled=true \
             -Dcompat.t3.enabled=true \
             -Dcompat.t4.enabled=true \
-            -Dcompat.t5.enabled=true
+            -Dcompat.t5.enabled=true \
+            -Dcompat.disposable.stack=true
           for class in RoutingCompatTest T4RoutingCompatTest; do
             report="board-service/target/surefire-reports/TEST-com.taskora.board.compat.$class-$1.xml"
             head="$(grep -m1 '<testsuite ' "$report")" || fail "$class : rapport de routage absent ($1)"
@@ -626,6 +627,7 @@ jobs:
           -Dcompat.t4.enabled=true
           -Dcompat.t5.enabled=true
           "-Dcompat.board.verify.command=$BOARD_VERIFY_CHECK"
+          -Dcompat.disposable.stack=true
 
       # Garde (§B8 points 6 et 7, §B9 point 3, §B10 point 4, §B11 point 7) : sans -Dcompat.t2/t3/t4/t5.enabled,
       # les classes compat de T2 à T5 sont ignorées SANS échec. Chaque classe désignée

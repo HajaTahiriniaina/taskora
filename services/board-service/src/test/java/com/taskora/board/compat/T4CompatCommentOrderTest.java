@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -17,6 +18,7 @@ import tools.jackson.databind.node.ObjectNode;
  * indépendant de la seconde où tombent les commentaires.
  */
 class T4CompatCommentOrderTest {
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String T0 = "2026-12-08T10:00:00+01:00";
   private static final String T1 = "2026-12-08T10:00:01+01:00";
   private static final String T2 = "2026-12-08T10:00:02+01:00";
@@ -34,7 +36,7 @@ class T4CompatCommentOrderTest {
           .append(idAndDate[i + 1])
           .append("\"}");
     }
-    return CompatStack.JSON.readTree(json.append("]}").toString());
+    return JSON.readTree(json.append("]}").toString());
   }
 
   private static String ids(JsonNode card) {
@@ -132,7 +134,7 @@ class T4CompatCommentOrderTest {
   @DisplayName(
       "SC-COMMENT-001 — corps sans tableau comments (historique, création, null) : rendu tel quel")
   void bodiesWithoutCommentsAreUntouched() {
-    JsonNode history = CompatStack.JSON.readTree("{\"items\":[{\"id\":2},{\"id\":1}]}");
+    JsonNode history = JSON.readTree("{\"items\":[{\"id\":2},{\"id\":1}]}");
 
     assertThat(T4Compat.canonicalComments("board", "historique", history)).isSameAs(history);
     assertThat(T4Compat.canonicalComments("board", "x", null)).isNull();
