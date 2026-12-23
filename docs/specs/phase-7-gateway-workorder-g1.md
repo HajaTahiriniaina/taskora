@@ -292,3 +292,7 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 ## Décision de Paul (23/12/2026, contre-revue GC2)
 - **B2** : une tentative de connexion dont la gateway ne peut pas lire l'e-mail (JSON refusé, trop profond, nom ou nombre trop long, champ absent ou d'un autre type) compte dans le **compteur commun**, comme un e-mail non ASCII ; seuls les 401 comptent. La gateway n'a donc plus à lire le corps exactement comme l'amont. La phrase contraire de SC-GW-026 est remplacée.
 - Un corps au-delà de la taille lue par la gateway suit la même règle, jamais « relayé sans compter ».
+
+## Clôture de GT1, GC1 et GC2 (Paul, 23/12/2026)
+- Contre-revue B2 acceptée (`eecddab`), CI de la PR #89 verte avec le job d'image corrigé (`2dc6a9b`). Fusion autorisée ; elle ne vaut pas mise en service.
+- **Avant la mise en service** (lots GT2 et INF) : pipelining, en-têtes ajoutés et pile journalisée par coupure ; libellé unique au journal pour le compteur commun ; `-Dio.netty.transport.noNative=true` dans `JAVA_TOOL_OPTIONS` ; ne jamais relayer `/index.php/…`.
