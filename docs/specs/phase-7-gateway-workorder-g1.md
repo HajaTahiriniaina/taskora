@@ -151,8 +151,11 @@ Validation : intégration
 
 #### SC-GW-026 — E9 ne se contourne pas et ne déborde pas (critique, sécurité)
 Étant donné la limite active
-Quand on envoie 50 tentatives simultanées pour un même e-mail ; des variantes équivalentes pour la base (`Élodie@…`, `elodie@…`, espaces finaux) ; un `X-Real-IP` ou `X-Forwarded-For` ajouté par le client à travers `web` ; 200 000 e-mails différents ; un corps non JSON ou de plus de 64 Kio
-Alors au plus 10 tentatives atteignent identity ; les variantes partagent un compteur ; l'IP comptée est celle que voit nginx ; la mémoire reste bornée (50 000 compteurs) ; un corps illisible est relayé à l'identique et compté par IP seulement
+Quand on envoie 50 tentatives simultanées pour un même e-mail ; des variantes d'un e-mail (casse, espaces, `Élodie@…`, formes décomposées, caractères de contrôle ou ignorés en base) ; un `X-Real-IP` ou `X-Forwarded-For` ajouté par le client à travers `web` ; 200 000 e-mails différents ; un corps non JSON ou de plus de 64 Kio
+Alors au plus 10 tentatives atteignent identity pour un même compteur ; l'IP comptée est celle que voit nginx ; un corps illisible est relayé à l'identique et compté par IP seulement
+Et un e-mail en ASCII imprimable a sa propre clé (casse et espaces normalisés) ; tout e-mail contenant un autre caractère, dont `Élodie@…`, compte dans un seul compteur commun ; un même compte peut donc recevoir au pire 20 essais par 15 min (10 sur sa clé, 10 sur le compteur commun)
+Et un succès ne vide jamais le compteur commun
+Et la mémoire reste bornée (50 000 compteurs) ; un compteur au seuil n'est jamais évincé avant la fin de sa fenêtre ; si tous les compteurs sont au seuil, une nouvelle tentative est refusée en 429, avec `Retry-After` jusqu'à la première expiration
 Et seuls les 401 comptent comme échecs, jamais 400, 413 ou 5xx
 Validation : unitaire, concurrence (20 répétitions), sécurité
 
