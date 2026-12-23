@@ -1,17 +1,21 @@
 openapi: 3.1.0
 info:
   title: Taskora gateway
-  version: 0.1.0-g0
+  version: 0.2.0-g1
   description: |
-    Gateway de Taskora (phase 7, tranche G0 ; backend-hexagonal.md §14, G-ADR-1 à 9).
+    Gateway de Taskora (phase 7, tranche G1 ; backend-hexagonal.md §14, G-ADR-1 à 16).
     La gateway n'a **aucune route métier propre** : toute route de `/api/**` est relayée à l'amont
     choisi par la table de routage (G-ADR-4), avec statut, en-têtes et corps à l'identique
     (contrats des services : identity-service.yaml, board-service.yaml, attachment-service.yaml,
     notification-service.yaml, et Symfony par défaut).
     Ce contrat décrit seulement les réponses que la gateway **émet elle-même** :
     - 401 au format Lexik sur les routes protégées (tout `/api/**` hors `/api/auth*` et `/api/health*`) ;
-    - 502, 503, 504 quand l'amont est injoignable, absent ou trop lent.
-    Aucune en-tête CORS n'est émise (DP-GW-6). E9 (429) et U21 (413) ne sont pas actifs en G0.
+    - 400 au corps vide quand le corps de la requête est mal formé ou incomplet (G-ADR-11) : l'amont ne
+      reçoit alors aucune requête complète ;
+    - 429 sur `POST /api/auth/login` seulement, quand la limite E9 est active (inactive par défaut, G-ADR-14) ;
+    - 502, 503, 504 quand l'amont est injoignable, absent ou trop lent ; 503 aussi tant que le fichier
+      d'amonts n'a jamais pu être lu (G-ADR-12).
+    Aucune en-tête CORS n'est émise (DP-GW-6). U21 (413) n'est pas actif avant G2.
     Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
     supprimés avant l'amont. `/internal/**` et `/api/internal/**` ne sont jamais routés vers un service.
 servers:
@@ -35,6 +39,7 @@ paths:
       responses:
         default:
           description: Réponse de l'amont, relayée à l'identique (statut, en-têtes, corps).
+        '400': { $ref: '#/components/responses/MalformedBody' }
         '401': { $ref: '#/components/responses/LexikUnauthorized' }
         '502': { $ref: '#/components/responses/UpstreamError' }
         '503': { $ref: '#/components/responses/UpstreamError' }
@@ -45,6 +50,22 @@ paths:
     patch: *relayed
     delete: *relayed
     options: *relayed
+  /api/auth/login:
+    post:
+      summary: Connexion, relayée à identity ; limite E9 (SC-GW-007)
+      description: |
+        Contrat de la route : identity-service.yaml. La gateway n'ajoute que le 429, quand la limite est active :
+        10 échecs (401) en 15 minutes glissantes pour un même e-mail ; compteur par IP réglable et
+        désactivable. Une connexion réussie remet à zéro le compteur de l'e-mail.
+      security: []
+      responses:
+        default:
+          description: Réponse d'identity, relayée à l'identique.
+        '400': { $ref: '#/components/responses/MalformedBody' }
+        '429': { $ref: '#/components/responses/TooManyLogins' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamError' }
   /actuator/health:
     get:
       summary: Santé (interne, non relayée par nginx)
@@ -60,7 +81,7 @@ paths:
                 properties:
                   status: { type: string, enum: [UP] }
         '503':
-          description: Gateway non prête.
+          description: Gateway non prête (fichier d'amonts jamais lu, G-ADR-12).
 components:
   securitySchemes:
     bearerAuth:
@@ -86,9 +107,27 @@ components:
             notFound: { value: { code: 401, message: JWT Token not found } }
             invalid: { value: { code: 401, message: Invalid JWT Token } }
             expired: { value: { code: 401, message: Expired JWT Token } }
+    MalformedBody:
+      description: |
+        Émise par la gateway : corps `chunked` invalide, corps incomplet ou longueur ambiguë. Corps vide,
+        connexion fermée. Un 400 du service est relayé tel quel, avec son corps.
+    TooManyLogins:
+      description: Émise par la gateway, sans appel à identity (E9).
+      headers:
+        Retry-After:
+          description: Secondes avant la prochaine tentative possible.
+          schema: { type: integer, minimum: 1 }
+        Content-Type:
+          schema: { type: string, const: application/json }
+        Cache-Control:
+          schema: { type: string, const: 'no-cache, private' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TooManyLoginsError' }
+          example: { error: Trop de tentatives de connexion. Réessayez plus tard. }
     UpstreamError:
       description: |
-        Émise par la gateway : 502 (connexion refusée, DNS), 503 (aucun amont résoluble),
+        Émise par la gateway : 502 (connexion refusée, DNS), 503 (aucun amont résoluble ou fichier d'amonts jamais lu),
         504 (délai de réponse dépassé). Aucun nom d'hôte ni trace. Une 5xx émise par l'amont
         lui-même est relayée telle quelle.
       content:
@@ -111,3 +150,9 @@ components:
       required: [error]
       properties:
         error: { type: string, const: Erreur interne du serveur. }
+    TooManyLoginsError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string, const: Trop de tentatives de connexion. Réessayez plus tard. }

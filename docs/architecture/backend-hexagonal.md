@@ -1309,7 +1309,7 @@ La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test
 ### G-ADR-3 — Hexagone de la gateway
 - `domain.routing` : modèle pur — `Family` (IDENTITY, BOARD_T1..T5, ATTACHMENT_T1..T4, NOTIFICATION_T1..T3, DEFAULT), `RouteTable.resolve(method, rawPath) → Family` (fonction pure, sans Spring), `UpstreamSettings` (clé → `host:port`, défaut `api:80`), `PublicRoutes`, `ForbiddenRoutes`.
 - `application` : `ResolveUpstreamUseCase` (famille + réglages → URI d'amont), port sortant `UpstreamSettingsSource`.
-- `adapter.out.upstreams` : `UpstreamsFileSource` lit le format de `taskora-upstream` (`map "" $upstream_x { default "valeur"; }`, une ligne par clé, clés de la liste fermée), relu à chaud (`GATEWAY_UPSTREAMS_FILE`, contrôle de `lastModified` toutes les `GATEWAY_UPSTREAMS_POLL` = 2 s). Fichier absent, illisible ou valeur hors format `^[a-z0-9.-]+:[0-9]{1,5}$` : la **dernière valeur valide** est gardée, sinon `api:80` ; une ligne `WARN` sans contenu du fichier.
+- `adapter.out.upstreams` : `UpstreamsFileSource` lit le format de `taskora-upstream` (`map "" $upstream_x { default "valeur"; }`, une ligne par clé, clés de la liste fermée), relu à chaud (`GATEWAY_UPSTREAMS_FILE`, contrôle de `lastModified` toutes les `GATEWAY_UPSTREAMS_POLL` = 2 s). Fichier absent, illisible ou valeur hors format `^[a-z0-9.-]+:[0-9]{1,5}$` : la **dernière valeur valide** est gardée, sinon `api:80` (**révisé pour le démarrage par G-ADR-12**) ; une ligne `WARN` sans contenu du fichier.
 - `adapter.in.web` : filtres globaux WebFlux de Spring Cloud Gateway (`StripIdentityHeadersFilter`, `LexikJwtGatewayFilter`, `InternalPathGuard`, `UpstreamErrorHandler`) et un `RouteLocator` unique dont la cible est calculée par requête par `ResolveUpstreamUseCase`.
 - ArchUnit (`GatewayArchitectureTest`) : `domain` sans Spring ; `application` sans `adapter` ; aucune dépendance vers `com.taskora.identity|board|attachment|notification` ; aucune classe `jakarta.servlet` ; `security-jwt` sans Spring (règle dans le module).
 
@@ -1332,14 +1332,58 @@ La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test
 6. Journaux : ni `Authorization`, ni corps, ni chaîne de requête, ni valeur d'en-tête supprimé ; une ligne d'accès `méthode chemin statut famille durée` ; niveaux Netty/Reactor `wiretap` désactivés.
 
 ### G-ADR-7 — Erreurs émises par la gateway (contrat `gateway.yaml`)
-Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont utilisable pour la route → **503** (cas retenu à la réception des tests : valeur conforme au format de G-ADR-3 mais port hors 1–65535, p. ex. `127.0.0.1:99999` ; une valeur hors format reste traitée par le repli de G-ADR-3). Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont).
+Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`, aucun nom d'hôte ni trace : connexion refusée / DNS → **502** ; délai de réponse dépassé → **504** ; aucun amont utilisable pour la route → **503** (cas retenu à la réception des tests : valeur conforme au format de G-ADR-3 mais port hors 1–65535, p. ex. `127.0.0.1:99999` ; une valeur hors format reste traitée par le repli de G-ADR-3). Un 502/503/504 **renvoyé par l'amont** est relayé à l'identique (SC-GW-002). Les autres familles ne sont pas affectées (pool de connexions par amont ; **remplacé par G-ADR-13**).
 
 ### G-ADR-8 — Ce qui n'est pas fait en G0
 - E9 (SC-GW-007) : propriétés `gateway.login-limit.enabled=false` (interrupteur, `GATEWAY_LOGIN_LIMIT_ENABLED`), `max-failures=10`, `window=15m` présentes et liées ; **aucun** filtre (G1). Un test vérifie seulement que l'activer en G0 ne change rien et que la valeur par défaut est `false`.
 - U21 (2 Mio, G2), JWKS / `kid` (G1), CORS (jamais, DP-GW-6).
 
 ### G-ADR-9 — Image et exploitation (NF-GW-4, NF-GW-5)
-Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exécution JRE 25, utilisateur non-root `10001`, `/tmp` seul en écriture), santé `/actuator/health` sur le port 8080 interne ; seules `health` et `info` exposées. Variables (noms seulement) : `GATEWAY_UPSTREAMS_FILE`, `GATEWAY_UPSTREAMS_POLL`, `GATEWAY_RESPONSE_TIMEOUT`, `JWT_PUBLIC_KEY_PATH`, `GATEWAY_LOGIN_LIMIT_ENABLED`. Refus de démarrer si la clé publique est absente ou illisible. Le service compose `gateway` (profil `gateway`, non activé, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, réseau `backend`, aucun port publié, volumes `jwt_keys` et `web_upstreams` en lecture seule) est demandé à Manuel ([gateway-g0.md](../ci/requests/gateway-g0.md)).
+Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exécution JRE 25, utilisateur non-root `10001`, `/tmp` seul en écriture), santé `/actuator/health` sur le port 8080 interne ; seules `health` et `info` exposées. Variables (noms seulement) : `GATEWAY_UPSTREAMS_FILE`, `GATEWAY_UPSTREAMS_POLL`, `GATEWAY_RESPONSE_TIMEOUT`, `JWT_PUBLIC_KEY_PATH`, `GATEWAY_LOGIN_LIMIT_ENABLED`. Refus de démarrer si la clé publique est absente ou illisible. Le service compose `gateway` (profil `gateway`, non activé, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, réseau `backend`, aucun port publié, volumes `jwt_public` et `web_upstreams` en lecture seule) est demandé à Manuel ([gateway-g0.md](../ci/requests/gateway-g0.md)).
+
+### G-ADR-10 — Commutation par `API_GATEWAY_UPSTREAM` dans nginx (G1, BackAli, 23/12/2026)
+Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-workorder-g1.md). Contexte : DP-GW-1 et DP-GW-3 ; G1 est un pur relais, le retour arrière doit tenir en une commande.
+1. Clé `API_GATEWAY_UPSTREAM` ∈ {`legacy`, `gateway:8080`}, variable nginx `$upstream_api_gateway`, défaut `legacy`, dans la liste fermée et `KEYS_ADDED_LATER` de `taskora-upstream`.
+2. Dans `nginx.conf`, une `map` par cible : `map $upstream_api_gateway $route_board_t1 { default $upstream_api_gateway; legacy $upstream_board_t1; }`. Cibles : identity, board T1–T5, attachment T1 (`legacy $attachment_t1_content_upstream`), T2, T3, notification T1–T2, import T1–T2, défaut (`legacy api:80`). Les emplacements lisent `$route_…` ; ils gardent leurs limites de corps, leurs délais et le gel d'identité, qui restent donc à nginx (question ouverte de G-ADR-4, tranchée).
+3. Écarté : un `if` qui réécrit la variable dans chaque emplacement (la requête change alors de contexte de configuration) ; un repli `error_page` vers les amonts directs (masque la panne, peut rejouer une écriture).
+4. Conséquence en `legacy` : `api` est résolu à la requête (10 s) et non plus au démarrage de nginx, comme les autres amonts. Une recréation d'`api` n'exige plus de rechargement.
+5. `/uploads/` et l'écoute 8088 (claim, notifications, import, stockage) lisent toujours leurs amonts directs : aucun appel interne ne passe par la gateway.
+6. `set API_GATEWAY_UPSTREAM=gateway:8080` exige `UP` sur `http://gateway:8080/actuator/health` (3 s), avant toute écriture. `legacy` n'exige rien.
+
+### G-ADR-11 — Corps de requête mal formé (G1)
+1. Un corps que Netty ne sait pas décoder, ou qui s'arrête avant sa fin, est une **erreur** du flux, jamais une fin de corps. La connexion vers l'amont est fermée sans bloc final ; le client reçoit 400 au corps vide si la réponse n'a pas commencé, sinon la connexion est fermée.
+2. Motif : aujourd'hui l'amont reçoit une requête complète au corps vide ; une action sans corps serait exécutée.
+3. `Content-Length` avec `Transfer-Encoding`, valeurs multiples ou invalides : 400 ou fermeture, sans relais.
+
+### G-ADR-12 — Fichier d'amonts : pas de repli silencieux au démarrage (G1, révise G-ADR-3)
+1. Tant qu'aucun fichier n'a été lu avec au moins une ligne reconnue : santé 503 (`OUT_OF_SERVICE`), 503 sur `/api/**`, aucun appel. La relecture périodique suffit pour en sortir.
+2. Après une première lecture : dernières valeurs gardées, santé `UP`, `WARN`.
+3. Clé connue absente d'un fichier lu : `api:80` et `WARN` nommant la clé, comme la migration de `taskora-upstream`. Le port `UpstreamSettingsSource` expose l'état « jamais lu ».
+4. Une ligne `INFO` par clé dont la valeur valide change. `Family` et `RouteTable` gagnent `IMPORT_T1` et `IMPORT_T2`, à la place de leurs expressions dans `nginx.conf`.
+
+### G-ADR-13 — Connexions vers les amonts (G1)
+1. `spring.cloud.gateway.server.webflux.httpclient.pool.type=DISABLED` : une connexion par requête, ce que fait nginx aujourd'hui. Pas de connexion périmée après une recréation ou une fermeture pour inactivité.
+2. Rejeu automatique de Reactor Netty désactivé (`HttpClient.disableRetry(true)`) : actif par défaut, il rejoue une fois après une coupure, sans distinguer les écritures (constaté dans `reactor-netty-http` 1.4.0).
+3. Résolution DNS bornée à 10 s (`cacheMaxTimeToLive`), comme `resolver … valid=10s` de nginx.
+4. Délais inchangés : connexion 5 s, réponse 300 s. nginx garde 60 s sur identity et coupe donc en premier.
+5. À revoir seulement si SC-GW-023 dépasse NF-GW-1 : réutilisation avec durée d'inactivité inférieure à celle des services, toujours sans rejeu.
+
+### G-ADR-14 — E9 : limite des tentatives de connexion (G1, SC-GW-007, 025, 026)
+1. **Deux conditions** : autorisation `GATEWAY_LOGIN_LIMIT_ENABLED` (défaut `false`, `true` dans compose) **et** clé `GATEWAY_LOGIN_LIMIT=on` du fichier d'amonts (variable `$gateway_login_limit`, défaut `off`), lue à chaud. Même schéma que la purge de T5.
+2. Limite inactive : aucun corps lu, aucun compteur. Limite active : seul `POST /api/auth/login` est lu, 64 Kio au plus, puis relayé octet pour octet. C'est la seule exception à G-ADR-5.
+3. Compteurs en mémoire (`domain.loginlimit`, horloge injectée), fenêtre glissante de 15 min : par e-mail (`max-failures`, 10) et par IP (`max-failures-per-ip`, `0` = coupé, valeur de compose selon U-G1-3). Une tentative en cours occupe une place, pour qu'une rafale ne dépasse pas la limite. Échec = 401 de l'amont ; tout autre statut rend la place ; un succès vide le compteur de l'e-mail.
+4. Clé d'e-mail : approximation de la collation `utf8mb4_unicode_ci` (NFKD, sans diacritiques, minuscules, sans espaces finaux), gardée hachée. 50 000 compteurs au plus, les plus anciens évincés.
+5. IP : `X-Real-IP`, toujours réécrit par nginx ; `X-Forwarded-For` n'est jamais lu. IPv6 compté par /64. Un conteneur du réseau `backend` pourrait forger cet en-tête, mais il peut déjà joindre identity directement.
+6. Refus : 429, corps du contrat, `Retry-After` en secondes (≥ 1). Journal : IP tronquée et empreinte de l'e-mail. Un redémarrage remet les compteurs à zéro : accepté.
+
+### G-ADR-15 — Mémoire et arrêt (G1)
+1. `mem_limit` et `memswap_limit` égaux, à 1,3 × le pic de SC-GW-022. Point de départ : 512 Mio, `MaxRAMPercentage=40`, `-XX:MaxDirectMemorySize=128m` ; à 75 %, tas et tampons directs peuvent dépasser la limite ensemble. Valeurs finales à inscrire ici, dans le Dockerfile et dans compose en même temps.
+2. Arrêt progressif : `server.shutdown=graceful` (30 s) et `stop_grace_period: 35s` dans compose.
+3. `web` ne dépend pas de `gateway` dans compose : nginx démarre sans elle.
+
+### G-ADR-16 — `kid` et JWKS (G1, à confirmer : P-G1-2)
+1. `security-jwt` ignore `kid` : un jeton est accepté avec ou sans, si la signature correspond à la clé unique. Même règle que dans les services.
+2. `GET /internal/jwks.json` d'identity n'est pas livré en G1. Il le sera avec la rotation : clé courante et clé précédente, `kid` = empreinte RFC 7638, clé lue dans le PEM en secours, jamais routé par nginx ni par la gateway.
 
 ### N-ADR-11 — Tranche T1 : sécurité, ordre des contrôles, requêtes, `--notification.verify` (BackAli, 16/12/2026)
 - **Contexte** : T1 sert les 5 routes `^/api/notifications(/.*)?$` ([ordre de travail T1](../specs/phase-5-notification-workorder-t1.md), contrat `x-tranches.T1` publié). D-NOTIF-7 = a ; EN9–EN11, N-DV-6, N-DV-9, N-DV-10 confirmés par Paul le 16/12/2026.
