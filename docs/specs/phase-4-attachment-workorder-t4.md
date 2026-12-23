@@ -234,3 +234,8 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 - **D-ATT-T4-3** : pas de bascule tant que `V-ATT1` n'est pas à 0.
 - **D-ATT-T4-4 = oui** : relance d'un message `FAILED` après correction de la cause, avec compte rendu.
 - **D-ATT-T4-5 = oui**, si C, D et E sont fusionnés et les sondes vertes ; sinon T3 de notification seule.
+
+## Décisions de Paul (23/12/2026, ambiguïtés relevées par les lots A et B)
+- **SC-ATTACH-028, « tous niveaux »** : `com.taskora` en DEBUG, racine en INFO. La racine en DEBUG ou TRACE est interdite en production.
+- **Clé `.png` dont le contenu est un autre type d'image** : `null`, comme Symfony. Test à ajouter avant le lot A.
+- **SC-ATTACH-064** : « image » se juge sur l'extension de la clé, comme Symfony.
