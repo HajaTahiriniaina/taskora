@@ -5,11 +5,11 @@
 #                               (aucune route basculée en T0), passes de T1 (docs/ci/requests/notification-t1.md
 #                               NT1-T1 : A tout sur Symfony, B T1 basculée, C retour), passes de T2
 #                               (notification-t2.md NT1-T2 : A2, B2, C2, puis A2-VAPID), de T3 (notification-t3.md
-#                               NT1-T3 : A3, B3, C3), garde de dérive de l'oracle PHP, fuite des journaux.
+#                               NT1-T3 : A3, B3, C3, puis A3-VAPID), garde de dérive de l'oracle PHP, fuite des journaux.
 # Les tests JUnit @Tag("compat") tournent dans un conteneur (docker/compat-runner) attaché au réseau
 # « backend » du projet, comme attachment-compat (écart accepté, AT3 point 6). Aucun appel à un service push
-# réel : clés VAPID vides (Web Push non configuré) sauf la passe A2-VAPID (paire synthétique générée dans le
-# job, jamais affichée), réseau push_egress jamais attaché.
+# réel : clés VAPID vides (Web Push non configuré) sauf les passes A2-VAPID et A3-VAPID (paire synthétique
+# générée dans le job, jamais affichée), réseau push_egress jamais attaché.
 name: notification-compat
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « notification_compat » :
@@ -444,6 +444,40 @@ jobs:
       - name: "T2 passe A2-VAPID : tests (-Dcompat.vapid=on)"
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: docker/compat-runner/notification-run.sh t2-vapid T2MirrorCompatibilityTest,T2MirrorScopeTest,CrossWritersPushCompatTest -Dcompat.vapid=on
+
+      # NT1-T3, miroir avec Web Push configuré : sans clés (passe A3), la file comparée est vide. Rejoué ICI,
+      # api et notification portant encore la paire synthétique de l'étape précédente (identique des deux
+      # côtés, masquée, amont T3 à api:80). Les tests acceptent « configured=false » : le job l'exige donc
+      # lui-même, avant la passe, et exige que la file ait reçu les charges comparées (au moins 500 lignes :
+      # le cas « 500 destinataires » du corpus). Aucun abonnement push n'est créé : aucun envoi.
+      - name: "T3 passe A3-VAPID : miroir avec Web Push configuré, file non vide"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          password="t3-compat-$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          token="$(curl -fsS --max-time 30 -H 'Host: taskora.exemple.test' -H 'Content-Type: application/json' \
+            --data "$(jq -nc --arg e "t3-compat-vapid-$(openssl rand -hex 8)@exemple.test" --arg p "$password" '{name:"t3-compat-vapid",email:$e,password:$p}')" \
+            http://127.0.0.1:8081/api/auth/register | jq -er .token)"
+          echo "::add-mask::$token"
+          for side in api:8081 notification:8085; do
+            configured="$(curl -fsS --max-time 30 -H 'Host: taskora.exemple.test' -H "Authorization: Bearer $token" \
+              "http://127.0.0.1:${side#*:}/api/push" | jq -r .configured)"
+            [ "$configured" = true ] || fail "${side%:*} : Web Push non configuré (configured=$configured)"
+          done
+          rows() {
+            # shellcheck disable=SC2016 # $MARIADB_ROOT_PASSWORD et $1 sont développés dans le conteneur
+            $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh \
+              'SELECT COALESCE(MAX(id), 0), COUNT(*) FROM notification.push_delivery'
+          }
+          read -r last _ <<< "$(rows)"
+          docker/compat-runner/notification-run.sh t3-vapid T3MirrorCompatibilityTest
+          # shellcheck disable=SC2016
+          added="$($COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh \
+            "SELECT COUNT(*) FROM notification.push_delivery WHERE id > $last")"
+          [ "$added" -ge 500 ] || fail "file comparée vide ou incomplète : $added ligne(s), au moins 500 attendues"
+          echo "Miroir T3 avec Web Push configuré : $added charges mises en file et comparées."
 
       # Passe 3 (NT3 point 6.3) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
       # PHP n'est jamais lancé.

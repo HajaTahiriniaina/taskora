@@ -27,3 +27,7 @@ Secrets synthétiques générés dans le job, masqués, détruits avec la pile. 
 - Contre-épreuve sur pile jetable : `api` sans le nouveau secret → la sonde de l'étape 4 répond 401 et la procédure s'arrête **avant** la recréation de `board`.
 - `push-drain` : `docker compose … run --rm --no-deps -T notification …`, surcouche egress incluse, jamais `exec`.
 - Runbook et ligne de `docs/ops/go-list.md` (n° 14) : à écrire par Manuel après les décisions D-NOTIF-T3-2 à T3-5.
+
+## Suites (Manuel, 23/12/2026)
+- Passe **A3-VAPID** ajoutée à `notification-compat` : `T3MirrorCompatibilityTest` rejouée avec la paire synthétique ; le job exige `configured=true` des deux côtés et au moins 500 lignes ajoutées à la file.
+- NT2-T3 : [script de répétition](../../ops/scripts/rehearsal-notification-t3.sh) et [plan de bascule](../../ops/plan-deploiement-notification-T3.md). Répétition **non lancée**.
