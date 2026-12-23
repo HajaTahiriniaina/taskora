@@ -31,7 +31,6 @@ final class ExportAnalysis {
   private static final String FULL_NAME = "fullName";
   private static final String UNKNOWN_MEMBER = "Membre Trello";
   private static final int MAX_EXTERNAL_NAME = 120;
-  private static final int MAX_ELEMENTS = 200_000;
   private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
   private static final int MAX_TRELLO_ID = 24;
 
@@ -152,6 +151,8 @@ final class ExportAnalysis {
         .sorted(Comparator.comparingLong(KnownUser::id))
         .forEach(u -> byName.put(TrelloNameNormalizer.normalize(u.name()), u));
     for (Map<String, @Nullable Object> member : ExportNode.objects(data.get("members"))) {
+      // Rapproché ou non : compté avant d'être retenu.
+      count(1);
       String id = ExportNode.key(member.get("id"));
       Object fullName = member.get(FULL_NAME);
       Object username = member.get("username");
@@ -163,7 +164,6 @@ final class ExportAnalysis {
           memberIds.add(user.id());
         }
       } else {
-        count(1);
         unmatched.add(ExportNode.text(display, "?"));
       }
       memberNames.put(id, ExportNode.text(display, UNKNOWN_MEMBER));
@@ -215,7 +215,12 @@ final class ExportAnalysis {
     for (Map<String, @Nullable Object> list : ExportNode.objects(data.get("checklists"))) {
       String idCard = ExportNode.key(list.get("idCard"));
       // Non indexée sans élément : des cartes de même id la reparcourraient sans rien compter.
-      if (!withoutItems(list.get("checkItems"))) {
+      Object items = list.get("checkItems");
+      if (!withoutItems(items)) {
+        // Les éléments d'une checklist indexée sont bornés, même si sa carte est absente.
+        if (items instanceof List<?>) {
+          ExportNode.array(items);
+        }
         checklists.computeIfAbsent(idCard, k -> new ArrayList<>()).add(list);
       }
     }
@@ -519,7 +524,7 @@ final class ExportAnalysis {
 
   /** Compte les éléments produits, avant de les ajouter. */
   private void count(int added) {
-    if (added > MAX_ELEMENTS - elements) {
+    if (added > ExportNode.MAX_ELEMENTS - elements) {
       throw ImportValidationException.notAnExport();
     }
     elements += added;
