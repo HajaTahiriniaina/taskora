@@ -296,3 +296,7 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **B3** : toute valeur imbriquée des données d'historique (clé ou élément) compte dans la borne des 200 000 éléments ; dépassement → 400 par import-service, sans appel à board. board applique la même borne pendant la lecture, avant l'allocation (400, rien d'écrit). Test rouge des deux côtés d'abord.
 - **M2** : la clé de tri est calculée une fois par carte.
 - **Exposants extrêmes dans `idList`, `old.name` entier hors `long`** : 400 d'ID5, jamais 500.
+
+## Décision de Paul (23/12/2026, seuil de lecture de board)
+- `TrelloImportCommandReaderBoundsTest.stoppedInsideOneActivity[4]` se contredit : 199 990 clés doivent être acceptées, ce qui impose de lire 2 288 770 octets, au-delà du seuil de 2 Mio. Seuil porté à 2,5 Mio par BackTesteur ; l'exigence (arrêt avant la fin du flux) ne change pas.
+- **Mémoire de board en conteneur complet** : non prouvée par l'essai du codeur ; la mesure SC-IMPORT-050 (M3, M4 et le pire cas relevé, un nom de 9 M de « é » repris 3 fois) est exigée avant la fusion.
