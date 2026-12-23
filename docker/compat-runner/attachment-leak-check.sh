@@ -58,6 +58,14 @@ for fixed in 'Rapport final' 'Retour été' 'Aller été' 'retour.pdf' 'renomme-
   'vignette.png' 'droits.png' 'a-supprimer.png' 'rapport.pdf' 'paysage.jpg' 'gros.bin' 'lettre.docx' 'Échéancier'; do
   if grep -qF -- "$fixed" "${att[@]}"; then found "« $fixed »(attachment)"; fi
 done
+# Noms de fichiers des passes de T3 (docs/ci/requests/attachment-t3.md §2.4).
+for fixed in 'budget.xlsx' 'Rapport.DOCX' 'note.rtf' 'archive.zip' 'page.pdf' 'photo.png' 'a.docx' \
+  'panne.docx' 'retour.docx'; do
+  if grep -qF -- "$fixed" "${att[@]}"; then found "« $fixed »(attachment)"; fi
+done
+# Aucune URL de Gotenberg dans les lignes INFO. Sans « grep -q » en fin de tube (voir plus haut).
+bad="$(grep -hE ' INFO ' "${att[@]}" | grep -E 'converter:3000|/forms/libreoffice' || true)"
+if [ -n "$bad" ]; then found "URL-Gotenberg(attachment,INFO)"; fi
 if grep -qE '[0-9]{4}/[0-9]{2}/[a-f0-9]{32}' "${att[@]}"; then found "clé-de-stockage(attachment)"; fi
 if grep -qE '^[[:space:]]+at [a-z]' "${att[@]}"; then found "trace-de-pile(attachment)"; fi
 
