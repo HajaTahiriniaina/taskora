@@ -136,11 +136,13 @@ class ImportRoutingT1CompatTest {
   @Test
   @DisplayName("SC-IMPORT-052 Symfony écrit à la suite sur le tableau importé par l'amont de T1")
   void symfonyWritesOnTheImportedBoard() {
+    // Un tableau à part : « lu à l'identique » ne doit pas dépendre de l'ordre des tests.
+    Imported own = importReference(WEB, twins.service());
     long list =
         ImportCompatStack.count(
             "SELECT id FROM board_list WHERE board_id = ? AND archived_at IS NULL"
                 + " ORDER BY position LIMIT 1",
-            viaWeb.boardId());
+            own.boardId());
     Response r =
         as(WEB, twins.service())
             .contentType("application/json")
@@ -148,7 +150,7 @@ class ImportRoutingT1CompatTest {
             .post("/api/lists/" + list + "/cards");
     assertThat(r.statusCode()).as(r.asString()).isEqualTo(201);
     assertThat(JSON.readTree(r.asString()).get("number").asLong())
-        .isEqualTo(viaWeb.report().get("nextCardNumber").asLong());
+        .isEqualTo(own.report().get("nextCardNumber").asLong());
   }
 
   static List<String> internalPaths() {
