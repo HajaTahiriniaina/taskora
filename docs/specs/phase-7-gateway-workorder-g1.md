@@ -270,3 +270,11 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 - **P-G1-1 = oui** : les modifications du §6, en commit séparé, sans retrait d'exigence.
 - **P-G1-2 = non** (JWKS reporté avec la rotation de clé) ; **P-G1-3 = oui** (GD-1 à GD-4) ; **P-G1-4 = non** ; **P-G1-5 = oui** ; **P-G1-6 = reporter**.
 - **U-G1-1 à U-G1-3** : à l'utilisateur, avant la mise en service. Aucune ne bloque le développement ; le compteur par IP est livré coupé.
+
+## Décisions du 23/12/2026, après la revue de GC1 et GC2
+- **U-G1-1 (utilisateur)** : 1 h d'éveil et un essai. **U-G1-3 (utilisateur)** : 10 échecs par e-mail, 15 min ; compteur par IP coupé.
+- **`f7d9e54` (Paul)** : corrections des supports et des ports de test autorisées, sans retrait d'exigence.
+- **B1, E9 contourné par des caractères ignorés ou équivalents en base (Paul)** : la gateway ne reproduit pas la collation. Tout e-mail contenant un caractère hors ASCII imprimable compte dans **un seul compteur commun** ; un e-mail ASCII garde sa clé (casse et espaces normalisés). Condition à vérifier d'abord : l'inscription refuse les e-mails non ASCII ; sinon, revenir vers Paul.
+- **Amont hors format à la première lecture** : même traitement qu'un fichier illisible (503), jamais `api:80` par défaut.
+- **Éviction par 50 000 e-mails** : un compteur au seuil n'est jamais évincé avant la fin de sa fenêtre ; la clé est calculée hors verrou.
+- **Pipelining, en-têtes ajoutés, pile journalisée à chaque abandon** : acceptés pour la fusion, à reprendre avant la mise en service.
