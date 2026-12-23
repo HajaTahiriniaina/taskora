@@ -78,14 +78,28 @@ public final class PhpString {
       return bool ? "1" : "";
     }
     if (value instanceof BigDecimal decimal) {
-      BigDecimal plain = decimal.stripTrailingZeros();
-      // Un exposant démesuré développé en toutes lettres saturerait la mémoire.
-      return Math.abs(plain.scale()) < 100 ? plain.toPlainString() : plain.toString();
+      return decimal(decimal);
     }
     if (value instanceof Number number) {
       return number.toString();
     }
     throw ImportValidationException.notAnExport();
+  }
+
+  private static String decimal(BigDecimal value) {
+    try {
+      BigDecimal plain = value.stripTrailingZeros();
+      // Un exposant démesuré développé en toutes lettres saturerait la mémoire.
+      long exponent = Math.abs((long) plain.scale());
+      // Aux limites de BigDecimal, la clé n'a plus de sens (ID5).
+      if (exponent >= Integer.MAX_VALUE) {
+        throw ImportValidationException.notAnExport();
+      }
+      return exponent < 100 ? plain.toPlainString() : plain.toString();
+    } catch (ArithmeticException | NumberFormatException e) {
+      // Exposant hors des bornes de BigDecimal (ID5).
+      throw ImportValidationException.notAnExport();
+    }
   }
 
   /**
