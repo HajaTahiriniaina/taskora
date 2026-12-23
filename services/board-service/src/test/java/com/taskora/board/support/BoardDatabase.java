@@ -205,6 +205,16 @@ public final class BoardDatabase {
     } catch (IllegalStateException ignored) {
       // board.outbox_message est créée par la migration Flyway V1 (BackCodeur)
     }
+    // board.import_receipt (Flyway V3) : absente tant qu'aucun contexte n'a migré (tests JDBC
+    // purs).
+    // Dès qu'elle existe, un échec du vidage fait échouer le test ; sa présence est exigée par
+    // TaskoraSchemaUntouchedIT.
+    if (count(
+            "SELECT COUNT(*) FROM information_schema.TABLES"
+                + " WHERE TABLE_SCHEMA = 'board' AND TABLE_NAME = 'import_receipt'")
+        > 0) {
+      rootExecute(List.of("DELETE FROM board.import_receipt"));
+    }
   }
 
   public static void rootExecute(List<String> statements) {

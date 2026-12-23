@@ -354,7 +354,7 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "U14-T2 — écoute 8088 : deux locations relayées, exactement le claim et « location = /internal/notifications » (T3)")
+      "U14-T2 — écoute 8088 : trois locations relayées, exactement le claim, « location = /internal/notifications » (T3) et « location = /internal/imports/trello » (SC-IMPORT-049)")
   void onlyClaimIsRelayed() {
     List<Block> relayed =
         internalServer().blocks("location").stream()
@@ -362,7 +362,10 @@ class NginxClaimListenerStaticTest {
             .toList();
     assertThat(relayed)
         .extracting(Block::headerText)
-        .containsExactlyInAnyOrder(CLAIM_LOCATION, "location = /internal/notifications");
+        .containsExactlyInAnyOrder(
+            CLAIM_LOCATION,
+            "location = /internal/notifications",
+            "location = /internal/imports/trello");
   }
 
   @Test
