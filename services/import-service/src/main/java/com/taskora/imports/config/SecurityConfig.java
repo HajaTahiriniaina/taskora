@@ -30,6 +30,8 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 @ConditionalOnWebApplication
 public class SecurityConfig {
 
+  // java:S4502 écartée pour cette seule méthode, motif d'I-ADR-9 point 5 (ci-dessous).
+  @SuppressWarnings("java:S4502")
   @Bean
   SecurityFilterChain securityFilterChain(
       HttpSecurity http, ResolveAuthenticatedUserUseCase resolver) throws Exception {

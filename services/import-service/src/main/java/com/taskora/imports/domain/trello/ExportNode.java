@@ -17,6 +17,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 final class ExportNode {
   private static final Pattern LEADING_INTEGER = Pattern.compile("^\\s*([+-]?[0-9]{1,18})");
 
+  private static final BigInteger MIN_LONG = BigInteger.valueOf(Long.MIN_VALUE);
+  private static final BigInteger MAX_LONG = BigInteger.valueOf(Long.MAX_VALUE);
+
   private ExportNode() {}
 
   /** Objet ; absent ou vide : objet vide. */
@@ -97,6 +100,9 @@ final class ExportNode {
   static long integer(@Nullable Object value) {
     if (value == null) {
       return 0;
+    }
+    if (value instanceof BigInteger big) {
+      return big.max(MIN_LONG).min(MAX_LONG).longValue();
     }
     if (value instanceof Number number) {
       return number.longValue();

@@ -44,6 +44,10 @@ public class ImportConfig {
    * Chaîne placée avant celle de {@code /internal/**} : autre appelant, autre secret, autre rôle.
    * Sans état, sans cookie : même justification de CSRF désactivé que {@link SecurityConfig}.
    */
+  // java:S4502 écartée pour cette seule méthode (motif d'I-ADR-9 point 5) : appel entre services,
+  // identifié par l'en-tête X-Internal-Secret qu'aucun navigateur n'ajoute seul ; ni session ni
+  // cookie.
+  @SuppressWarnings("java:S4502")
   @Bean
   @Order(0)
   @ConditionalOnWebApplication

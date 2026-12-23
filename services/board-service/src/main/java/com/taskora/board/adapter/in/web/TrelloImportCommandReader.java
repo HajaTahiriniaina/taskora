@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiFunction;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -75,7 +76,7 @@ final class TrelloImportCommandReader {
     while (parser.nextToken() != JsonToken.END_OBJECT) {
       String name = parser.currentName();
       if (name == null || !ROOT.contains(name)) {
-        throw invalid(String.valueOf(name));
+        throw invalid(Objects.toString(name));
       }
       parser.nextToken();
       read.put(

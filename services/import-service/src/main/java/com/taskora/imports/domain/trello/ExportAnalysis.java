@@ -33,6 +33,10 @@ final class ExportAnalysis {
   private static final int MAX_ELEMENTS = 200_000;
   private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
   private static final int MAX_TRELLO_ID = 24;
+
+  /** {@code json_valid} de MariaDB refuse le 32e niveau (ID5). */
+  private static final int MAX_JSON_DEPTH = 31;
+
   private static final Pattern SHORT_LINK = Pattern.compile("[A-Za-z0-9]{8}");
 
   private final Map<String, @Nullable Object> data;
@@ -78,6 +82,7 @@ final class ExportAnalysis {
     final CardNumbering numbering = readCards();
     readComments();
     readHistory();
+    final int commentsInTrello = intRange(expectedComments);
     int nextFree = numbering.highest();
     // nextCardNumber déborderait l'INT (ID5).
     if (nextFree == Integer.MAX_VALUE) {
@@ -103,7 +108,7 @@ final class ExportAnalysis {
             labelIndex.size(),
             comments.size(),
             activities.size(),
-            Math.toIntExact(expectedComments),
+            commentsInTrello,
             linkAttachments,
             files.size(),
             filesBytes,
@@ -201,9 +206,11 @@ final class ExportAnalysis {
       highest = Math.max(highest, ExportNode.cardNumber(card.get("idShort")));
     }
     for (Map<String, @Nullable Object> list : ExportNode.objects(data.get("checklists"))) {
-      checklists
-          .computeIfAbsent(ExportNode.key(list.get("idCard")), k -> new ArrayList<>())
-          .add(list);
+      String idCard = ExportNode.key(list.get("idCard"));
+      // Non indexée sans élément : des cartes de même id la reparcourraient sans rien compter.
+      if (!withoutItems(list.get("checkItems"))) {
+        checklists.computeIfAbsent(idCard, k -> new ArrayList<>()).add(list);
+      }
     }
     Comparator<Map<String, @Nullable Object>> order =
         Comparator.<Map<String, @Nullable Object>, String>comparing(
@@ -281,7 +288,44 @@ final class ExportAnalysis {
             cardAssignees(source),
             checklist(id),
             SHORT_LINK.matcher(link).matches() ? link : null));
-    expectedComments += ExportNode.integer(ExportNode.object(source.get("badges")).get("comments"));
+    expectedComments +=
+        intRange(ExportNode.integer(ExportNode.object(source.get("badges")).get("comments")));
+  }
+
+  /** Vide ou absent ; un type inattendu reste indexé, pour être refusé à la lecture. */
+  private static boolean withoutItems(@Nullable Object items) {
+    return items == null
+        || items instanceof List<?> list && list.isEmpty()
+        || items instanceof Map<?, ?> map && map.isEmpty();
+  }
+
+  /** Un compteur du rapport tient dans un {@code INT} (ID5). */
+  private static int intRange(long value) {
+    if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) {
+      throw ImportValidationException.notAnExport();
+    }
+    return (int) value;
+  }
+
+  /** Au plus {@code levels} objets ou tableaux imbriqués, {@code value} compris. */
+  private static boolean fits(@Nullable Object value, int levels) {
+    Iterable<?> children;
+    if (value instanceof Map<?, ?> map) {
+      children = map.values();
+    } else if (value instanceof List<?> list) {
+      children = list;
+    } else {
+      return true;
+    }
+    if (levels == 0) {
+      return false;
+    }
+    for (Object child : children) {
+      if (!fits(child, levels - 1)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Index de la liste d'une carte retenue. */
@@ -423,6 +467,9 @@ final class ExportAnalysis {
       KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
       for (TrelloHistoryMapper.Entry entry :
           TrelloHistoryMapper.historyEntries(action, memberNames)) {
+        if (!fits(entry.data(), MAX_JSON_DEPTH)) {
+          throw ImportValidationException.notAnExport();
+        }
         count(1);
         activities.add(
             new TrelloImportCommand.Activity(

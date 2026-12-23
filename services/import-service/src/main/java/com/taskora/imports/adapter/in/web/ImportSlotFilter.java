@@ -24,13 +24,15 @@ public final class ImportSlotFilter extends OncePerRequestFilter {
       "{\"error\":\"Un autre import est en cours. Réessayez dans une minute.\"}"
           .getBytes(StandardCharsets.UTF_8);
 
-  private final RequestMatcher imports =
+  /** Seul envoi multipart admis : aussi la règle de {@link ImportMultipartResolver}. */
+  static final RequestMatcher UPLOAD =
       PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/import/trello");
+
   private final Semaphore slot = new Semaphore(1, true);
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return !imports.matches(request);
+    return !UPLOAD.matches(request);
   }
 
   @Override

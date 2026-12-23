@@ -2,6 +2,7 @@ package com.taskora.imports.adapter.in.cli;
 
 import com.taskora.imports.adapter.json.ExportJson;
 import com.taskora.imports.application.port.in.ImportTrelloExportUseCase;
+import com.taskora.imports.application.port.out.BoardImportException;
 import com.taskora.imports.domain.model.ImportReport;
 import com.taskora.imports.domain.model.ImportValidationException;
 import java.io.IOException;
@@ -26,6 +27,9 @@ import java.util.function.Supplier;
 public final class ImportCommandRunner {
   private static final int MAX_BYTES = 20 * 1024 * 1024;
   private static final String TOO_BIG = "Fichier trop volumineux (20 Mo max).";
+  private static final String MAYBE_APPLIED =
+      "Réponse de board-service perdue : le tableau a peut-être été créé."
+          + " Vérifiez dans Taskora avant de relancer la commande.";
 
   private final ImportTrelloExportUseCase useCase;
   private final Function<String, OptionalLong> owners;
@@ -81,6 +85,11 @@ public final class ImportCommandRunner {
       return 0;
     } catch (ImportValidationException e) {
       return failure(String.valueOf(e.getMessage()));
+    } catch (BoardImportException e) {
+      if (!e.maybeApplied()) {
+        throw e;
+      }
+      return failure(MAYBE_APPLIED);
     }
   }
 

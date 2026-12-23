@@ -56,6 +56,8 @@ public class HttpBoardImportClient implements BoardImportPort {
   public Result apply(TrelloImportCommand command) {
     long length = length(command);
     String key = UUID.randomUUID().toString();
+    // Un 503 dit « rien d'écrit » ; les autres motifs de rejeu laissent le doute.
+    boolean maybeApplied = true;
     try {
       return send(command, length, key);
     } catch (ResourceAccessException lost) {
@@ -64,12 +66,15 @@ public class HttpBoardImportClient implements BoardImportPort {
       if (e.status() < 502 || e.status() > 504) {
         throw e;
       }
+      maybeApplied = e.maybeApplied();
       pause();
     }
     try {
       return send(command, length, key);
     } catch (ResourceAccessException lost) {
       throw new BoardImportException(0);
+    } catch (BoardImportException e) {
+      throw new BoardImportException(e.status(), maybeApplied || e.maybeApplied());
     }
   }
 

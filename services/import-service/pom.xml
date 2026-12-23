@@ -129,6 +129,21 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!--
+        OpenRewrite ajouterait @Configuration à ces deux classes (I-ADR-13) : le balayage des composants
+        les prendrait, avec une seconde DataSource et la validation seule à la place des migrations du
+        service. Seuls ces deux fichiers sont écartés, à relire à la main à chaque modification.
+      -->
+      <plugin>
+        <groupId>org.openrewrite.maven</groupId>
+        <artifactId>rewrite-maven-plugin</artifactId>
+        <configuration>
+          <exclusions>
+            <exclusion>**/com/taskora/imports/config/CommandConfig.java</exclusion>
+            <exclusion>**/com/taskora/imports/config/CommandFlywayStrategyConfig.java</exclusion>
+          </exclusions>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 </project>
