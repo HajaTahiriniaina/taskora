@@ -10,8 +10,11 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -29,6 +32,8 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>Tant qu'aucune lecture n'a donné au moins un amont valide, {@link #loaded()} est faux.
  *   <li>Fichier devenu illisible ou sans amont reconnu : les dernières valeurs sont gardées.
+ *   <li>Ligne hors commentaire qui cite une clé connue sans être lisible : tout le fichier est
+ *       écarté, comme un fichier illisible.
  *   <li>Clé absente d'un fichier lu : {@code api:80}. Valeur hors format : la précédente est gardée
  *       ; à la première lecture, où il n'y en a pas, le fichier vaut un fichier illisible.
  * </ul>
@@ -42,6 +47,9 @@ public final class UpstreamsFileSource
       Pattern.compile(
           "^\\s*map\\s+\"\"\\s+\\$([a-z0-9_]+)\\s*\\{\\s*default\\s+\"([^\"]*)\"\\s*;\\s*\\}\\s*$");
   private static final String LOGIN_LIMIT_VARIABLE = "gateway_login_limit";
+  // Quantificateur possessif : coût linéaire, même sur une très longue ligne.
+  private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_]++");
+  private static final Set<String> KNOWN_NAMES = knownNames();
 
   private final Path file;
   private final ScheduledExecutorService scheduler;
@@ -154,6 +162,9 @@ public final class UpstreamsFileSource
 
   private void apply(String content) {
     Map<String, String> variables = parse(content);
+    if (variables == null) {
+      return;
+    }
     UpstreamSettings previous = current;
     UpstreamSettings next = UpstreamSettings.defaults();
     List<Family> missing = new ArrayList<>();
@@ -232,19 +243,55 @@ public final class UpstreamsFileSource
     }
   }
 
-  private static Map<String, String> parse(String content) {
+  /** Lignes lisibles du fichier, ou {@code null} si la ligne d'une clé connue ne l'est pas. */
+  private @Nullable Map<String, String> parse(String content) {
     Map<String, String> variables = new HashMap<>();
+    int number = 0;
     for (String line : content.split("\\R")) {
+      number++;
       Matcher matcher = LINE.matcher(line);
-      if (!matcher.matches()) {
+      if (matcher.matches()) {
+        String variable = matcher.group(1);
+        String value = matcher.group(2);
+        if (variable != null && value != null) {
+          variables.put(variable, value);
+        }
         continue;
       }
-      String variable = matcher.group(1);
-      String value = matcher.group(2);
-      if (variable != null && value != null) {
-        variables.put(variable, value);
+      String cited = citedName(line);
+      if (cited != null) {
+        LOG.warn("Fichier d'amonts : ligne {} illisible ({}), {}", number, cited, kept());
+        return null;
       }
     }
     return variables;
+  }
+
+  /** Première clé connue citée par une ligne qui n'est pas un commentaire. */
+  private static @Nullable String citedName(String line) {
+    if (line.stripLeading().startsWith("#")) {
+      return null;
+    }
+    Matcher words = WORD.matcher(line);
+    while (words.find()) {
+      String word = words.group().toLowerCase(Locale.ROOT);
+      if (KNOWN_NAMES.contains(word)) {
+        return word;
+      }
+    }
+    return null;
+  }
+
+  /** Variables nginx et clés d'environnement lues par la gateway, en minuscules. */
+  private static Set<String> knownNames() {
+    Set<String> names = new HashSet<>();
+    names.add(LOGIN_LIMIT_VARIABLE);
+    for (Family family : Family.values()) {
+      if (family != Family.DEFAULT) {
+        names.add(family.nginxVariable());
+        names.add(family.key().toLowerCase(Locale.ROOT));
+      }
+    }
+    return Set.copyOf(names);
   }
 }
