@@ -11,6 +11,12 @@ import com.taskora.board.domain.exception.ResourceNotFoundException;
  * (A4). Corps {@code {"error": <message>}}, sauf les 401 Lexik ({@code {"code":401,"message"}}).
  */
 public final class ErrorMessages {
+  /** 413 : commande d'import de plus de 64 Mio. */
+  public static final String IMPORT_TOO_LARGE = "Commande trop volumineuse.";
+
+  /** 503 : un autre import occupe la place. */
+  public static final String IMPORT_BUSY = "Un autre import est en cours.";
+
   /** 400 : corps non JSON ou JSON non objet (U13). */
   public static final String INVALID_JSON = DomainMessages.INVALID_JSON;
 
