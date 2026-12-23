@@ -5,17 +5,20 @@ import com.taskora.imports.domain.model.ImportValidationException;
 import com.taskora.imports.domain.model.KnownUser;
 import com.taskora.imports.domain.model.TrelloImportCommand;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Une analyse, dans l'ordre de {@code TrelloImporter::import} ; à usage unique. */
@@ -27,6 +30,10 @@ final class ExportAnalysis {
   private static final String FULL_NAME = "fullName";
   private static final String UNKNOWN_MEMBER = "Membre Trello";
   private static final int MAX_EXTERNAL_NAME = 120;
+  private static final int MAX_ELEMENTS = 200_000;
+  private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
+  private static final int MAX_TRELLO_ID = 24;
+  private static final Pattern SHORT_LINK = Pattern.compile("[A-Za-z0-9]{8}");
 
   private final Map<String, @Nullable Object> data;
   private final long ownerId;
@@ -53,6 +60,8 @@ final class ExportAnalysis {
   private long filesBytes;
   private int archivedCards;
   private long expectedComments;
+  private int elements;
+  private final Set<String> fileIds = new HashSet<>();
 
   ExportAnalysis(Map<String, @Nullable Object> data, long ownerId, ZoneId zone, Instant now) {
     this.data = data;
@@ -70,6 +79,10 @@ final class ExportAnalysis {
     readComments();
     readHistory();
     int nextFree = numbering.highest();
+    // nextCardNumber déborderait l'INT (ID5).
+    if (nextFree == Integer.MAX_VALUE) {
+      throw ImportValidationException.notAnExport();
+    }
     TrelloImportCommand command =
         new TrelloImportCommand(
             1,
@@ -113,7 +126,7 @@ final class ExportAnalysis {
     Object background = ExportNode.object(data.get("prefs")).get("background");
     return new TrelloImportCommand.Board(
         PhpString.prefix(PhpString.truthy(title) ? title : "Import Trello", 160),
-        PhpString.truthy(description) ? description : null,
+        PhpString.truthy(description) ? bounded(description) : null,
         TrelloColors.backgrounds().getOrDefault(PhpString.of(background), "midnight"));
   }
 
@@ -147,6 +160,7 @@ final class ExportAnalysis {
 
   private void readLabels() {
     for (Map<String, @Nullable Object> label : ExportNode.objects(data.get("labels"))) {
+      count(1);
       labelIndex.put(ExportNode.key(label.get("id")), labels.size());
       labels.add(
           new TrelloImportCommand.Label(
@@ -159,6 +173,8 @@ final class ExportAnalysis {
   private int readLists() {
     List<Map<String, @Nullable Object>> sorted =
         new ArrayList<>(ExportNode.objects(data.get("lists")));
+    // Vérifié même sans comparaison : un tri d'un seul élément ne lit pas « pos » (ID6).
+    sorted.forEach(l -> ExportNode.position(l.get(POS)));
     sorted.sort(Comparator.comparing(l -> ExportNode.position(l.get(POS))));
     int archived = 0;
     for (Map<String, @Nullable Object> list : sorted) {
@@ -167,6 +183,7 @@ final class ExportAnalysis {
         archived++;
       }
       String title = PhpString.prefix(PhpString.of(list.get(NAME)), 160);
+      count(1);
       listIndex.put(ExportNode.key(list.get("id")), lists.size());
       lists.add(
           new TrelloImportCommand.ListItem(
@@ -195,6 +212,7 @@ final class ExportAnalysis {
     List<Map<String, @Nullable Object>> kept =
         all.stream()
             .filter(c -> listIndex.containsKey(ExportNode.key(c.get("idList"))))
+            .peek(c -> ExportNode.position(c.get(POS)))
             .sorted(order)
             .toList();
     CardNumbering numbering = new CardNumbering(highest);
@@ -217,7 +235,12 @@ final class ExportAnalysis {
       position = positions.getOrDefault(list, 0);
       positions.put(list, position + 1);
     }
-    final int number = numbering.assign(ExportNode.cardNumber(source.get("idShort")));
+    count(1);
+    int idShort = ExportNode.cardNumber(source.get("idShort"));
+    if (idShort < 0) {
+      throw ImportValidationException.notAnExport();
+    }
+    final int number = numbering.assign(idShort);
     final String title = PhpString.prefix(PhpString.of(source.get(NAME)), 255);
     String archivedAt = null;
     if (closed) {
@@ -241,6 +264,7 @@ final class ExportAnalysis {
     for (Map<String, @Nullable Object> upload : uploads) {
       readFile(upload, cards.size(), cover.get("idAttachment"));
     }
+    String link = PhpString.of(shortLink);
     cards.add(
         new TrelloImportCommand.Card(
             list,
@@ -256,7 +280,7 @@ final class ExportAnalysis {
             cardLabels(source),
             cardAssignees(source),
             checklist(id),
-            PhpString.empty(shortLink) ? null : PhpString.of(shortLink)));
+            SHORT_LINK.matcher(link).matches() ? link : null));
     expectedComments += ExportNode.integer(ExportNode.object(source.get("badges")).get("comments"));
   }
 
@@ -297,7 +321,7 @@ final class ExportAnalysis {
               + "Liens (Trello) :\n"
               + String.join("\n", links);
     }
-    return PhpString.truthy(description) ? description : null;
+    return PhpString.truthy(description) ? bounded(description) : null;
   }
 
   private void readFile(
@@ -305,11 +329,20 @@ final class ExportAnalysis {
     Object name = upload.get(NAME) != null ? upload.get(NAME) : upload.get("fileName");
     String shortened = PhpString.prefix(ExportNode.text(name, "fichier"), 255);
     long bytes = ExportNode.integer(upload.get("bytes"));
+    String trelloId = PhpString.of(upload.get("id"));
+    if (bytes < Integer.MIN_VALUE
+        || bytes > Integer.MAX_VALUE
+        || trelloId.isEmpty()
+        || trelloId.codePointCount(0, trelloId.length()) > MAX_TRELLO_ID
+        || !fileIds.add(trelloId)) {
+      throw ImportValidationException.notAnExport();
+    }
+    count(1);
     KnownUser uploader = members.get(ExportNode.key(upload.get("idMember")));
     files.add(
         new TrelloImportCommand.File(
             card,
-            PhpString.of(upload.get("id")),
+            trelloId,
             PhpString.prefix(PhpString.of(upload.get("url")), 1000),
             PhpString.truthy(shortened) ? shortened : "fichier",
             bytes,
@@ -323,7 +356,8 @@ final class ExportAnalysis {
     Set<Integer> out = new LinkedHashSet<>();
     for (Object id : ExportNode.array(card.get("idLabels"))) {
       Integer index = labelIndex.get(ExportNode.key(id));
-      if (index != null) {
+      if (index != null && !out.contains(index)) {
+        count(1);
         out.add(index);
       }
     }
@@ -334,7 +368,8 @@ final class ExportAnalysis {
     Set<Long> out = new LinkedHashSet<>();
     for (Object id : ExportNode.array(card.get("idMembers"))) {
       KnownUser user = members.get(ExportNode.key(id));
-      if (user != null) {
+      if (user != null && !out.contains(user.id())) {
+        count(1);
         out.add(user.id());
       }
     }
@@ -345,8 +380,11 @@ final class ExportAnalysis {
   private List<TrelloImportCommand.ChecklistItem> checklist(String cardId) {
     List<TrelloImportCommand.ChecklistItem> out = new ArrayList<>();
     for (Map<String, @Nullable Object> list : checklists.getOrDefault(cardId, List.of())) {
+      // Compté avant toute copie : des cartes de même id multiplient les éléments (I-ADR-11).
+      count(ExportNode.array(list.get("checkItems")).size());
       List<Map<String, @Nullable Object>> items =
           new ArrayList<>(ExportNode.objects(list.get("checkItems")));
+      items.forEach(i -> ExportNode.position(i.get(POS)));
       items.sort(Comparator.comparing(i -> ExportNode.position(i.get(POS))));
       for (Map<String, @Nullable Object> item : items) {
         out.add(
@@ -365,12 +403,13 @@ final class ExportAnalysis {
         continue;
       }
       KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
+      count(1);
       comments.add(
           new TrelloImportCommand.Comment(
               card,
               user == null ? ownerId : user.id(),
               user == null ? externalName(action) : null,
-              PhpString.of(ExportNode.object(action.get("data")).get("text")),
+              bounded(PhpString.of(ExportNode.object(action.get("data")).get("text"))),
               dateOrNow(action.get(DATE))));
     }
   }
@@ -384,6 +423,7 @@ final class ExportAnalysis {
       KnownUser user = members.get(ExportNode.key(action.get("idMemberCreator")));
       for (TrelloHistoryMapper.Entry entry :
           TrelloHistoryMapper.historyEntries(action, memberNames)) {
+        count(1);
         activities.add(
             new TrelloImportCommand.Activity(
                 card,
@@ -394,6 +434,25 @@ final class ExportAnalysis {
                 user == null ? externalName(action) : null));
       }
     }
+  }
+
+  /** Compte les éléments produits, avant de les ajouter. */
+  private void count(int added) {
+    if (added > MAX_ELEMENTS - elements) {
+      throw ImportValidationException.notAnExport();
+    }
+    elements += added;
+  }
+
+  /** Au plus 4 Mio d'UTF-8 par description ou commentaire (ID5). */
+  private static String bounded(String text) {
+    // Trois octets au plus par unité UTF-16 : les textes courts ne sont pas encodés.
+    if (text.length() > MAX_TEXT_BYTES / 3
+        && (text.length() > MAX_TEXT_BYTES
+            || text.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES)) {
+      throw ImportValidationException.notAnExport();
+    }
+    return text;
   }
 
   private @Nullable Integer cardOf(Map<String, @Nullable Object> action) {

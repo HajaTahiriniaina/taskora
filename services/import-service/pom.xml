@@ -63,6 +63,12 @@
       <artifactId>httpclient5</artifactId>
     </dependency>
 
+    <!-- JWT Lexik (I-ADR-9) : vérification RS256, version du pom parent -->
+    <dependency>
+      <groupId>com.nimbusds</groupId>
+      <artifactId>nimbus-jose-jwt</artifactId>
+    </dependency>
+
     <!-- runtime -->
     <dependency>
       <groupId>org.mariadb.jdbc</groupId>

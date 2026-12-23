@@ -1,5 +1,6 @@
 package com.taskora.imports.domain.trello;
 
+import com.taskora.imports.domain.model.ImportValidationException;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -21,6 +22,9 @@ final class CardNumbering {
   int assign(int idShort) {
     if (idShort != 0 && used.add(idShort)) {
       return idShort;
+    }
+    if (last == Integer.MAX_VALUE) {
+      throw ImportValidationException.notAnExport();
     }
     used.add(++last);
     return last;

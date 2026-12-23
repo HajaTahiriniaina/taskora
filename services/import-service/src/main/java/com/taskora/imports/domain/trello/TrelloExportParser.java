@@ -45,10 +45,15 @@ public final class TrelloExportParser {
   public Parsed parse(@Nullable Object json, long ownerId, List<KnownUser> known, Instant now) {
     if (!(json instanceof Map<?, ?> map)
         || map.get("name") == null
-        || !(map.get("lists") instanceof List<?>)
-        || !(map.get("cards") instanceof List<?>)) {
+        || !isArray(map.get("lists"))
+        || !isArray(map.get("cards"))) {
       throw ImportValidationException.notAnExport();
     }
     return new ExportAnalysis(ExportNode.object(json), ownerId, zone, now).run(known);
+  }
+
+  /** {@code is_array} : un objet vide vaut un tableau vide (I-ADR-11). */
+  private static boolean isArray(@Nullable Object value) {
+    return value instanceof List<?> || value instanceof Map<?, ?> map && map.isEmpty();
   }
 }

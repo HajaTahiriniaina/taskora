@@ -1,16 +1,36 @@
 package com.taskora.imports.adapter.out.internal;
 
+import com.taskora.imports.application.port.out.BoardImportException;
 import com.taskora.imports.application.port.out.BoardImportPort;
+import com.taskora.imports.domain.model.ImportValidationException;
 import com.taskora.imports.domain.model.TrelloImportCommand;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.Serial;
 import java.time.Duration;
+import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.util.StreamUtils;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
-/** {@code POST /internal/imports/trello} de board-service (I-ADR-3, D-IMP-3). */
+/**
+ * {@code POST /internal/imports/trello} de board-service (I-ADR-3, D-IMP-3, I-ADR-11 points 2 et
+ * 5).
+ *
+ * <p>La commande est comptée avant toute connexion, puis envoyée en flux avec un {@code
+ * Content-Length} exact : le mode à longueur fixe de la JDK n'effectue aucun rejeu de lui-même. Une
+ * réponse perdue donne un seul rejeu, avec la même clé d'idempotence.
+ */
 public class HttpBoardImportClient implements BoardImportPort {
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-  private static final Duration READ_TIMEOUT = Duration.ofSeconds(120);
+  private static final Duration READ_TIMEOUT = Duration.ofSeconds(110);
+  private static final Duration RETRY_DELAY = Duration.ofSeconds(1);
+  private static final long MAX_BYTES = 64L * 1024 * 1024;
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final RestClient client;
 
@@ -34,17 +54,99 @@ public class HttpBoardImportClient implements BoardImportPort {
 
   @Override
   public Result apply(TrelloImportCommand command) {
+    long length = length(command);
+    String key = UUID.randomUUID().toString();
+    try {
+      return send(command, length, key);
+    } catch (ResourceAccessException lost) {
+      pause();
+    } catch (BoardImportException e) {
+      if (e.status() < 502 || e.status() > 504) {
+        throw e;
+      }
+      pause();
+    }
+    try {
+      return send(command, length, key);
+    } catch (ResourceAccessException lost) {
+      throw new BoardImportException(0);
+    }
+  }
+
+  private Result send(TrelloImportCommand command, long length, String key) {
     Result result =
         client
             .post()
             .uri("/internal/imports/trello")
+            .header("Idempotency-Key", key)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(command)
-            .retrieve()
-            .body(Result.class);
+            .contentLength(length)
+            .body(out -> JSON.writeValue(StreamUtils.nonClosing(out), command))
+            .exchange((request, response) -> {
+              int status = response.getStatusCode().value();
+              if (status != 200 && status != 201) {
+                throw new BoardImportException(status);
+              }
+              byte[] body = response.getBody().readAllBytes();
+              try {
+                return JSON.readValue(body, Result.class);
+              } catch (JacksonException e) {
+                // Corps tronqué : la réponse est perdue, le rejeu est sans effet de bord.
+                throw new IOException("Réponse illisible de board-service.");
+              }
+            });
     if (result == null) {
-      throw new IllegalStateException("Réponse vide de board-service.");
+      throw new BoardImportException(0);
     }
     return result;
+  }
+
+  /** Taille de la commande sérialisée, refusée au-delà de 64 Mio. */
+  private static long length(TrelloImportCommand command) {
+    BoundedCounter counter = new BoundedCounter();
+    try {
+      JSON.writeValue(counter, command);
+    } catch (JacksonException e) {
+      if (counter.count > MAX_BYTES) {
+        throw ImportValidationException.notAnExport();
+      }
+      throw e;
+    }
+    return counter.count;
+  }
+
+  private static void pause() {
+    try {
+      Thread.sleep(RETRY_DELAY);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new BoardImportException(0);
+    }
+  }
+
+  /** Compte les octets sans les garder et s'arrête à la borne. */
+  private static final class BoundedCounter extends OutputStream {
+    private long count;
+
+    @Override
+    public void write(int b) throws IOException {
+      add(1);
+    }
+
+    @Override
+    public void write(byte[] b, int off, int len) throws IOException {
+      add(len);
+    }
+
+    private void add(int len) throws IOException {
+      count += len;
+      if (count > MAX_BYTES) {
+        throw new TooLarge();
+      }
+    }
+  }
+
+  private static final class TooLarge extends IOException {
+    @Serial private static final long serialVersionUID = 1L;
   }
 }
