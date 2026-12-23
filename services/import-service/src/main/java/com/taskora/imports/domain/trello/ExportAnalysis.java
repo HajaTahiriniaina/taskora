@@ -58,6 +58,8 @@ final class ExportAnalysis {
   private final List<TrelloImportCommand.Activity> activities = new ArrayList<>();
   private final List<TrelloImportCommand.File> files = new ArrayList<>();
   private final Map<String, List<Map<String, @Nullable Object>>> checklists = new HashMap<>();
+  private final Map<String, List<TrelloImportCommand.ChecklistItem>> preparedChecklists =
+      new HashMap<>();
   private int assignments;
   private int linkAttachments;
   private int malicious;
@@ -421,10 +423,17 @@ final class ExportAnalysis {
     return List.copyOf(out);
   }
 
+  /** Préparée une fois par identifiant : des cartes de même id la partagent. */
   private List<TrelloImportCommand.ChecklistItem> checklist(String cardId) {
+    List<TrelloImportCommand.ChecklistItem> prepared = preparedChecklists.get(cardId);
+    if (prepared != null) {
+      // Chaque carte compte ses éléments.
+      count(prepared.size());
+      return prepared;
+    }
     List<TrelloImportCommand.ChecklistItem> out = new ArrayList<>();
     for (Map<String, @Nullable Object> list : checklists.getOrDefault(cardId, List.of())) {
-      // Compté avant toute copie : des cartes de même id multiplient les éléments (I-ADR-11).
+      // Compté avant toute copie (I-ADR-11).
       count(ExportNode.array(list.get("checkItems")).size());
       List<Map<String, @Nullable Object>> items =
           new ArrayList<>(ExportNode.objects(list.get("checkItems")));
@@ -437,6 +446,7 @@ final class ExportAnalysis {
                 "complete".equals(item.get("state"))));
       }
     }
+    preparedChecklists.put(cardId, out);
     return out;
   }
 

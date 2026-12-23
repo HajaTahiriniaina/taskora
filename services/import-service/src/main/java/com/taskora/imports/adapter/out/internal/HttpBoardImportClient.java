@@ -10,6 +10,7 @@ import java.io.Serial;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.StreamUtils;
@@ -57,36 +58,46 @@ public class HttpBoardImportClient implements BoardImportPort {
   public Result apply(TrelloImportCommand command) {
     long length = length(command);
     String key = UUID.randomUUID().toString();
+    AtomicBoolean sent = new AtomicBoolean();
     // Un 503 dit « rien d'écrit » ; les autres motifs de rejeu laissent le doute.
-    boolean maybeApplied = true;
+    boolean maybeApplied;
+    int status = 0;
     try {
-      return send(command, length, key);
+      return send(command, length, key, sent);
     } catch (ResourceAccessException lost) {
-      pause();
+      maybeApplied = sent.get();
     } catch (BoardImportException e) {
       if (e.status() < 502 || e.status() > 504) {
         throw e;
       }
       maybeApplied = e.maybeApplied();
-      pause();
+      status = e.status();
     }
+    pause(maybeApplied ? 0 : status, maybeApplied);
+    sent.set(false);
     try {
-      return send(command, length, key);
+      return send(command, length, key, sent);
     } catch (ResourceAccessException lost) {
-      throw new BoardImportException(0);
+      maybeApplied |= sent.get();
+      // Rejeu jamais parti : le refus du premier envoi reste la réponse.
+      throw new BoardImportException(sent.get() || maybeApplied ? 0 : status, maybeApplied);
     } catch (BoardImportException e) {
       throw new BoardImportException(e.status(), maybeApplied || e.maybeApplied());
     }
   }
 
-  private Result send(TrelloImportCommand command, long length, String key) {
+  /** {@code sent} passe à vrai quand la connexion est établie et que le corps part. */
+  private Result send(TrelloImportCommand command, long length, String key, AtomicBoolean sent) {
     return client
         .post()
         .uri("/internal/imports/trello")
         .header("Idempotency-Key", key)
         .contentType(MediaType.APPLICATION_JSON)
         .contentLength(length)
-        .body(out -> JSON.writeValue(StreamUtils.nonClosing(out), command))
+        .body(out -> {
+          sent.set(true);
+          JSON.writeValue(StreamUtils.nonClosing(out), command);
+        })
         .exchange((request, response) -> {
           int status = response.getStatusCode().value();
           if (status != 200 && status != 201) {
@@ -118,12 +129,12 @@ public class HttpBoardImportClient implements BoardImportPort {
     return counter.count;
   }
 
-  private static void pause() {
+  private static void pause(int status, boolean maybeApplied) {
     try {
       Thread.sleep(RETRY_DELAY);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new BoardImportException(0);
+      throw new BoardImportException(status, maybeApplied);
     }
   }
 

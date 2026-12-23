@@ -21,7 +21,7 @@ public class BoardImportException extends RuntimeException {
   /**
    * Crée l'exception quand un envoi précédent a pu être appliqué.
    *
-   * @param status statut reçu, ou 0 si la réponse a été perdue
+   * @param status statut reçu, ou 0 sans statut (réponse perdue ou commande jamais partie)
    * @param maybeApplied vrai si la commande a peut-être été appliquée
    */
   public BoardImportException(int status, boolean maybeApplied) {
@@ -33,10 +33,19 @@ public class BoardImportException extends RuntimeException {
   /**
    * Statut reçu.
    *
-   * @return statut, ou 0 si la réponse a été perdue
+   * @return statut, ou 0 sans statut
    */
   public int status() {
     return status;
+  }
+
+  /**
+   * Aucun envoi n'est parti : board-service n'a pas pu être joint.
+   *
+   * @return vrai si rien n'a été envoyé
+   */
+  public boolean notSent() {
+    return status == 0 && !maybeApplied;
   }
 
   /**
