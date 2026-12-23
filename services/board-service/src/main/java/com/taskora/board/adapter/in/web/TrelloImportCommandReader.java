@@ -20,6 +20,8 @@ import tools.jackson.core.StreamReadFeature;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Lecture <b>en flux</b> d'une commande d'import : un seul élément de tableau à la fois est tenu en
@@ -53,6 +55,21 @@ final class TrelloImportCommandReader {
           "files",
           "cardSeq");
 
+  /**
+   * Borne d'import-service (SC-IMPORT-045), pour toute la commande : éléments de tableau (hors
+   * {@code memberIds}, borné à part) et valeurs imbriquées des données d'historique.
+   */
+  private static final int MAX_ELEMENTS = 200_000;
+
+  /** Élément, puis {@code data} et ses 30 niveaux au plus ({@code json_valid}). */
+  private static final int MAX_DEPTH = 32;
+
+  /** Aucun objet du contrat n'a autant de champs. */
+  private static final int MAX_FIELDS = 32;
+
+  /** Au plus deux clés au premier niveau de {@code data} : elles ne comptent pas. */
+  private static final int FREE_DATA_KEYS = 2;
+
   private TrelloImportCommandReader() {}
 
   /**
@@ -73,6 +90,7 @@ final class TrelloImportCommandReader {
       throw new ValidationException(DomainMessages.INVALID_JSON);
     }
     Map<String, Object> read = new LinkedHashMap<>();
+    Budget budget = new Budget();
     while (parser.nextToken() != JsonToken.END_OBJECT) {
       String name = parser.currentName();
       if (name == null || !ROOT.contains(name)) {
@@ -82,15 +100,16 @@ final class TrelloImportCommandReader {
       read.put(
           name,
           switch (name) {
-            case "version", "ownerId", "cardSeq" -> integer(parser.readValueAsTree(), name);
-            case "board" -> board(parser.readValueAsTree());
-            case "memberIds" -> array(parser, name, TrelloImportCommandReader::integer);
-            case "labels" -> array(parser, name, TrelloImportCommandReader::label);
-            case "lists" -> array(parser, name, TrelloImportCommandReader::list);
-            case "cards" -> array(parser, name, TrelloImportCommandReader::card);
-            case "comments" -> array(parser, name, TrelloImportCommandReader::comment);
-            case "activities" -> array(parser, name, TrelloImportCommandReader::activity);
-            default -> array(parser, name, TrelloImportCommandReader::file);
+            case "version", "ownerId", "cardSeq" -> integer(tree(parser, name, budget), name);
+            case "board" -> board(tree(parser, name, budget));
+            case "memberIds" ->
+                array(parser, name, new Budget(), TrelloImportCommandReader::integer);
+            case "labels" -> array(parser, name, budget, TrelloImportCommandReader::label);
+            case "lists" -> array(parser, name, budget, TrelloImportCommandReader::list);
+            case "cards" -> array(parser, name, budget, TrelloImportCommandReader::card);
+            case "comments" -> array(parser, name, budget, TrelloImportCommandReader::comment);
+            case "activities" -> array(parser, name, budget, TrelloImportCommandReader::activity);
+            default -> array(parser, name, budget, TrelloImportCommandReader::file);
           });
     }
     if (parser.nextToken() != null) {
@@ -120,15 +139,64 @@ final class TrelloImportCommandReader {
   }
 
   private static <T> List<T> array(
-      JsonParser parser, String path, BiFunction<JsonNode, String, T> element) {
+      JsonParser parser, String path, Budget budget, BiFunction<JsonNode, String, T> element) {
     if (parser.currentToken() != JsonToken.START_ARRAY) {
       throw invalid(path);
     }
     List<T> out = new ArrayList<>();
     while (parser.nextToken() != JsonToken.END_ARRAY) {
-      out.add(element.apply(parser.readValueAsTree(), path + "[" + out.size() + "]"));
+      String at = path + "[" + out.size() + "]";
+      budget.take(at);
+      out.add(element.apply(tree(parser, at, budget), at));
     }
     return out;
+  }
+
+  /** Arbre d'un champ de la racine ou d'un élément, borné jeton par jeton. */
+  private static JsonNode tree(JsonParser parser, String path, Budget budget) {
+    return tree(parser, path, budget, Shape.RECORD, 1);
+  }
+
+  private static JsonNode tree(
+      JsonParser parser, String path, Budget budget, Shape shape, int depth) {
+    JsonToken token = parser.currentToken();
+    if (token == JsonToken.VALUE_NULL) {
+      return JSON.getNodeFactory().nullNode();
+    }
+    if (token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
+      return parser.readValueAsTree();
+    }
+    if (depth > MAX_DEPTH) {
+      throw invalid(path);
+    }
+    if (token == JsonToken.START_ARRAY) {
+      ArrayNode array = JSON.createArrayNode();
+      while (parser.nextToken() != JsonToken.END_ARRAY) {
+        budget.take(path);
+        array.add(tree(parser, path, budget, shape, depth + 1));
+      }
+      return array;
+    }
+    ObjectNode object = JSON.createObjectNode();
+    while (parser.nextToken() != JsonToken.END_OBJECT) {
+      String name = Objects.toString(parser.currentName());
+      Shape child = Shape.VALUE;
+      if (shape == Shape.RECORD) {
+        if (object.size() == MAX_FIELDS) {
+          throw invalid(path + "." + name);
+        }
+        if ("data".equals(name)) {
+          child = Shape.DATA;
+        } else if ("checklist".equals(name)) {
+          child = Shape.RECORD;
+        }
+      } else if (shape == Shape.VALUE || object.size() >= FREE_DATA_KEYS) {
+        budget.take(path);
+      }
+      parser.nextToken();
+      object.set(name, tree(parser, path, budget, child, depth + 1));
+    }
+    return object;
   }
 
   private static <T> List<T> items(
@@ -303,6 +371,25 @@ final class TrelloImportCommandReader {
 
   private static ValidationException invalid(String path) {
     return new ValidationException(DomainMessages.invalidField(path));
+  }
+
+  /** Nature d'un objet lu : du contrat, donnée d'historique, ou valeur imbriquée. */
+  private enum Shape {
+    RECORD,
+    DATA,
+    VALUE
+  }
+
+  /** Décompte des éléments encore admis. */
+  private static final class Budget {
+    private int left = MAX_ELEMENTS;
+
+    void take(String path) {
+      if (left == 0) {
+        throw invalid(path);
+      }
+      left--;
+    }
   }
 
   /** Objet aux champs tous requis et connus. */
