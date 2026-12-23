@@ -82,7 +82,7 @@ Lecture seule du code de `main` (`b0c1c20`) : `backend/src` (entités, dépôts,
 - **NF22** : erreurs de transport en `WARN` avec l'URL complète ; une exception dans `prepare()` perd tout le lot ; rapport rattaché par l'URI normalisée.
 - **NF17 / Q-T0-2** : heure ambiguë d'octobre → `+01:00` en PHP 8.4 (contredit B-ADR-11 point 1 et `LegacyClockTest#ambiguousOctoberHour` de board : défaut probable de board, hors T0, signalé).
 
-**Écarts nouveaux** (HYPOTHÈSE: corrigés dans notification-service par extension de D-NOTIF-7 = a, divergences listées dans les tests ; à confirmer par l'utilisateur, sans effet sur T0 hors EN9) : EN9 `eventId` suivi de `\n` → 500 (erreur 1406) ; EN10 un abonnement corrompu fait perdre tout le lot ; EN11 rapport non rattaché quand l'URI normalisée diffère ; N-DV-6 `device` non chaîne → `null` ; N-DV-9 test push sans VAPID → 400 au lieu de 500 ; N-DV-10 id hors forme → 404 avec le message de l'opération.
+**Écarts nouveaux** (HYPOTHÈSE: corrigés dans notification-service par extension de D-NOTIF-7 = a, divergences listées dans les tests ; à confirmer par l'utilisateur, sans effet sur T0 hors EN9) : EN9 `eventId` suivi de `\n` → 200, saut de ligne coupé à l'écriture (mesuré le 22/12/2026 ; le 500 annoncé d'abord était faux) ; EN10 un abonnement corrompu fait perdre tout le lot ; EN11 rapport non rattaché quand l'URI normalisée diffère ; N-DV-6 `device` non chaîne → `null` ; N-DV-9 test push sans VAPID → 400 au lieu de 500 ; N-DV-10 id hors forme → 404 avec le message de l'opération.
 
 ## 2. Périmètre du service
 

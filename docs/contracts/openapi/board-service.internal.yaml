@@ -236,8 +236,9 @@ components:
       title: NotificationRequested
       description: |
         Écrit dans l'outbox dans la transaction de la modification (destination `symfony-notifications`) et envoyé tel
-        quel à `POST /internal/notifications` (Symfony). Le message est **déjà composé** (texte exact des specs) ;
-        Symfony applique les règles de `Notifier` (jamais l'acteur, sans doublon, Web Push après la réponse).
+        quel à `POST /internal/notifications` : Symfony, ou l'adresse fixe `NOTIFICATION_INTERNAL_URL` (phase 5, T3 :
+        Symfony ou notification-service selon nginx ; la destination garde son nom). Le message est **déjà composé** (texte exact des specs) ;
+        le destinataire applique les règles de `Notifier` (jamais l'acteur, sans doublon, Web Push après la réponse).
       type: object
       additionalProperties: false
       required: [eventId, type, actorId, recipientIds, message]

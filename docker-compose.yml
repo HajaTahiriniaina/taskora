@@ -94,6 +94,9 @@ services:
       INTERNAL_SECRET_BOARD_TO_SYMFONY: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:-}
       # U14 : secret d'identity pour le claim, accepté en plus d'INTERNAL_API_SECRET (transition).
       INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}
+      # T3 de notification : second secret de board, accepté sur POST /internal/notifications seulement
+      # (en plus d'INTERNAL_SECRET_BOARD_TO_SYMFONY). Vide = ancien secret seul (comportement inchangé).
+      INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}
       SERVER_NAME: ":80"
       # Purge planifiée de la corbeille (T5, D-T5-1 = b ; board-migration.md §5.2 « Interrupteur de la
       # purge planifiée »). TRASH_PURGE_ENABLED est une AUTORISATION locale lue au démarrage (off = jamais
@@ -162,7 +165,7 @@ services:
       ATTACHMENT_T3_UPSTREAM: ${ATTACHMENT_T3_UPSTREAM:-api:80}
       ATTACHMENT_T4_UPSTREAM: ${ATTACHMENT_T4_UPSTREAM:-api:80}
       # Amonts des tranches de notification-service (phase 5) : api:80 ou notification:8080. T1 et T2 sur
-      # l'écoute 80 ; T3 (/internal/notifications, écoute 8088) sans emplacement avant T3. Fichier persistant
+      # l'écoute 80 ; T3 (/internal/notifications) sur l'écoute interne 8088. Fichier persistant
       # antérieur complété à api:80 au démarrage (taskora-upstream).
       NOTIFICATION_T1_UPSTREAM: ${NOTIFICATION_T1_UPSTREAM:-api:80}
       NOTIFICATION_T2_UPSTREAM: ${NOTIFICATION_T2_UPSTREAM:-api:80}
@@ -308,6 +311,12 @@ services:
       # U12 : jamais INTERNAL_API_SECRET ici. Vides ou égaux = refus de démarrer.
       INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}
       INTERNAL_SECRET_BOARD_TO_SYMFONY: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:-}
+      # T3 de notification (N-ADR-13) : adresse fixe http://web:8088, jamais commutée, et son secret. Le
+      # secret n'est transmis à board QUE si l'adresse est posée : il peut déjà figurer dans .env pour le
+      # service notification (depuis T0) sans que board change de comportement ni refuse de démarrer.
+      # Adresse vide = notifications envoyées à Symfony avec l'ancien secret (inchangé).
+      NOTIFICATION_INTERNAL_URL: ${NOTIFICATION_INTERNAL_URL:-}
+      INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${NOTIFICATION_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}}
       LEGACY_ZONE: Europe/Paris
       # on = en-tête X-Taskora-Backend: board (tests de routage, CI et recette ; off en exploitation).
       BOARD_ROUTING_MARKER: ${BOARD_ROUTING_MARKER:-off}
@@ -490,6 +499,8 @@ services:
       # Secret dédié de board → notification (T3, D-NOTIF-4) : au moins 32 caractères, distinct des autres.
       INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}
       JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
+      # T3 : relais de la file des bannières. false seulement pour « push-drain=abandon » (N-ADR-13).
+      NOTIFICATION_PUSH_RELAY_ENABLED: ${NOTIFICATION_PUSH_RELAY_ENABLED:-true}
       # on = en-tête X-Taskora-Backend: notification (tests de routage, CI et recette ; off en exploitation).
       NOTIFICATION_ROUTING_MARKER: ${NOTIFICATION_ROUTING_MARKER:-off}
     volumes:

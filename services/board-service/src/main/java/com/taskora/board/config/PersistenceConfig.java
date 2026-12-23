@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,6 +31,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 /** Assemblage des adapters sortants (JDBC, Symfony, analyse JSON). */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(NotificationEndpointProperties.class)
 public class PersistenceConfig {
   /** Lot de la livraison asynchrone lancée après validation (B-ADR-5 point 2). */
   static final int AFTER_COMMIT_BATCH = 50;
@@ -127,9 +129,10 @@ public class PersistenceConfig {
   }
 
   @Bean
-  public SymfonyNotificationClient symfonyNotificationClient(BoardProperties properties) {
-    return new SymfonyNotificationClient(
-        properties.symfony().internalUrl(), properties.internal().boardToSymfonySecret());
+  public SymfonyNotificationClient symfonyNotificationClient(
+      BoardProperties properties, NotificationEndpointProperties notification) {
+    NotificationEndpointProperties.Target target = notification.target(properties);
+    return new SymfonyNotificationClient(target.url(), target.secret());
   }
 
   @Bean
