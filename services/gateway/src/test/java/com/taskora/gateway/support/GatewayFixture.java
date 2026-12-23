@@ -41,7 +41,9 @@ public final class GatewayFixture {
           "ATTACHMENT_T4_UPSTREAM",
           "NOTIFICATION_T1_UPSTREAM",
           "NOTIFICATION_T2_UPSTREAM",
-          "NOTIFICATION_T3_UPSTREAM");
+          "NOTIFICATION_T3_UPSTREAM",
+          "IMPORT_T1_UPSTREAM",
+          "IMPORT_T2_UPSTREAM");
 
   /** Délai de réponse des tests (la valeur de production est 300 s) : propriété de test courte. */
   public static final String TEST_RESPONSE_TIMEOUT = "1s";
@@ -53,7 +55,13 @@ public final class GatewayFixture {
   public final Path dir;
   public final Path publicKeyFile;
   public final Path upstreamsFile;
-  private final Map<String, WireMockServer> servers = new LinkedHashMap<>();
+
+  /**
+   * Un WireMock par clé d'amont pour TOUTE la JVM, démarré à la première utilisation : un jeu par
+   * fixture épuisait les fils natifs. Les tests s'exécutent l'un après l'autre.
+   */
+  private static final Map<String, WireMockServer> SERVERS = new LinkedHashMap<>();
+
   private final Map<String, String> initialOverrides;
   private final String responseTimeout;
 
@@ -84,13 +92,8 @@ public final class GatewayFixture {
     }
     this.publicKeyFile = TestKeys.write(dir, "jwt-public.pem", keys.publicPemText());
     this.upstreamsFile = dir.resolve("upstreams.conf");
-    for (String key : KEYS) {
-      WireMockServer server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-      server.start();
-      servers.put(key, server);
-      stubDefault(key, server);
-    }
-    Runtime.getRuntime().addShutdownHook(new Thread(this::stopAll));
+    // Une fixture neuve part de journaux vides et des réponses par défaut.
+    resetAll();
     writeUpstreams(initialOverrides);
   }
 
@@ -107,16 +110,42 @@ public final class GatewayFixture {
   }
 
   public WireMockServer server(String key) {
-    return servers.get(key);
+    return sharedServer(key);
   }
 
   public String hostPort(String key) {
-    return "127.0.0.1:" + servers.get(key).port();
+    return "127.0.0.1:" + sharedServer(key).port();
+  }
+
+  private static synchronized WireMockServer sharedServer(String key) {
+    if (!KEYS.contains(key)) {
+      throw new IllegalArgumentException("clé d'amont inconnue : " + key);
+    }
+    if (SERVERS.isEmpty()) {
+      Runtime.getRuntime().addShutdownHook(new Thread(GatewayFixture::stopAll));
+    }
+    return SERVERS.computeIfAbsent(
+        key,
+        k -> {
+          WireMockServer server =
+              new WireMockServer(
+                  WireMockConfiguration.options()
+                      // Boucle locale explicitement : sur macOS, un port attribué à une écoute
+                      // générique peut déjà être pris sur 127.0.0.1 par un autre processus, qui
+                      // recevrait alors les requêtes à sa place.
+                      .bindAddress("127.0.0.1")
+                      .dynamicPort()
+                      .jettyAcceptors(1)
+                      .containerThreads(14));
+          server.start();
+          stubDefault(k, server);
+          return server;
+        });
   }
 
   /** Remet les journaux à zéro et réinstalle la réponse par défaut de chaque amont. */
   public void resetAll() {
-    servers.forEach((key, server) -> {
+    SERVERS.forEach((key, server) -> {
       server.resetAll();
       stubDefault(key, server);
     });
@@ -124,7 +153,7 @@ public final class GatewayFixture {
 
   public List<LoggedRequest> allRequests() {
     List<LoggedRequest> all = new ArrayList<>();
-    servers
+    SERVERS
         .values()
         .forEach(s ->
             all.addAll(
@@ -142,19 +171,14 @@ public final class GatewayFixture {
     StringBuilder sb = new StringBuilder();
     sb.append("# Géré par taskora-upstream (fixture de test)\n");
     for (String key : KEYS) {
-      String value = overrides.getOrDefault(key, hostPort(key));
+      // Pas de getOrDefault : un amont remplacé ne doit pas démarrer de WireMock.
+      String value = overrides.containsKey(key) ? overrides.get(key) : hostPort(key);
       sb.append("map \"\" $").append(nginxVariable(key)).append(" { default \"").append(value);
       sb.append("\"; }\n");
     }
     // Clés interprétées par nginx seulement (G-ADR-4) : la gateway doit les ignorer.
     sb.append("map \"\" $identity_write_freeze { default \"off\"; }\n");
     sb.append("map \"\" $trash_purge_owner { default \"api\"; }\n");
-    // Clés d'import (D-TESTS-2212) : ignorées en G0. Elles visent un amont observé pour qu'un usage
-    // par la gateway apparaisse comme un écart de routage.
-    for (String tranche : List.of("t1", "t2")) {
-      sb.append("map \"\" $upstream_import_").append(tranche);
-      sb.append(" { default \"").append(hostPort("IDENTITY_UPSTREAM")).append("\"; }\n");
-    }
     return sb.toString();
   }
 
@@ -204,14 +228,16 @@ public final class GatewayFixture {
 
   /** Propriétés sous les noms de variables de G-ADR-9 (+ interrupteur E9 de G-ADR-8 si fourni). */
   public void register(DynamicPropertyRegistry registry) {
+    // La gateway de test écoute sur la boucle locale seulement, pour la même raison que WireMock.
+    registry.add("server.address", () -> "127.0.0.1");
     registry.add("GATEWAY_UPSTREAMS_FILE", upstreamsFile::toString);
     registry.add("GATEWAY_UPSTREAMS_POLL", () -> "100ms");
     registry.add("GATEWAY_RESPONSE_TIMEOUT", () -> responseTimeout);
     registry.add("JWT_PUBLIC_KEY_PATH", publicKeyFile::toString);
   }
 
-  private void stopAll() {
-    servers
+  private static synchronized void stopAll() {
+    SERVERS
         .values()
         .forEach(s -> {
           if (s.isRunning()) {

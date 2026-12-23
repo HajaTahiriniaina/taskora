@@ -4,12 +4,14 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Interrupteur E9 (limitation des connexions), inerte en G0 (G-ADR-8) : propriétés liées, aucun
- * filtre.
+ * Réglages E9 (G-ADR-14).
  *
- * @param enabled interrupteur (faux par défaut)
- * @param maxFailures échecs tolérés dans la fenêtre
- * @param window durée de la fenêtre
+ * @param enabled autorisation de la configuration (faux par défaut) ; la clé {@code
+ *     GATEWAY_LOGIN_LIMIT=on} du fichier d'amonts est aussi exigée
+ * @param maxFailures échecs tolérés par e-mail dans la fenêtre
+ * @param maxFailuresPerIp échecs tolérés par IP, {@code 0} = compteur coupé
+ * @param window durée de la fenêtre glissante
  */
 @ConfigurationProperties("gateway.login-limit")
-public record LoginLimitProperties(boolean enabled, int maxFailures, Duration window) {}
+public record LoginLimitProperties(
+    boolean enabled, int maxFailures, int maxFailuresPerIp, Duration window) {}

@@ -80,6 +80,9 @@ minimum() {
     T2MirrorCompatibilityTest) echo 63 ;;   # 24 envois + 22 refus + 12 renommages + 5 cas simples
     T2RollbackInteropCompatTest) echo 4 ;;
     AttachmentRoutingT2CompatTest) echo 3 ;; # dont bodyLimits (tag volume : 104 et 106 Mio)
+    T3MirrorCompatibilityTest) echo 18 ;;   # 4 conversions, 4 types refusés, refus, 5 méthodes, 3 DV-12, panne
+    T3RollbackInteropCompatTest) echo 2 ;;
+    AttachmentRoutingT3CompatTest) echo 3 ;;
     T4MirrorCompatibilityTest) echo 72 ;;     # 28 inspect et refus, 24 release, 20 miniature
     ReleaseCrossReplayCompatTest) echo 7 ;;
     AttachmentRoutingT4CompatTest) echo 6 ;;  # 3 parcours de board + 3 contrôles de routage

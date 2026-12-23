@@ -56,6 +56,7 @@ public final class RawHttp {
 
   public static Response send(
       int port, String method, String target, byte[] body, String... headerLines) {
+    TestPorts.requireTestPort(port);
     try (Socket socket = new Socket("127.0.0.1", port)) {
       socket.setSoTimeout(30_000);
       OutputStream out = socket.getOutputStream();
@@ -73,6 +74,7 @@ public final class RawHttp {
   /** Tête de requête ; Host par défaut « taskora.test:port » sauf si l'appelant en fournit un. */
   public static byte[] head(
       String method, String target, int port, long contentLength, String... headerLines) {
+    TestPorts.requireTestPort(port);
     StringBuilder sb = new StringBuilder();
     sb.append(method).append(' ').append(target).append(" HTTP/1.1\r\n");
     boolean hasHost = false;

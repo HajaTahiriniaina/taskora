@@ -11,4 +11,12 @@ public interface UpstreamSettingsSource {
    * @return les dernières valeurs valides
    */
   UpstreamSettings current();
+
+  /**
+   * Indique si des réglages ont été lus au moins une fois (G-ADR-12).
+   *
+   * @return faux tant qu'aucune source lisible n'a été vue ; {@link #current()} ne doit alors pas
+   *     servir
+   */
+  boolean loaded();
 }

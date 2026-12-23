@@ -38,6 +38,8 @@ public final class RouteTable {
           rule(
               "^/api/(?:cards/[^/]+/attachments|attachments/[^/]+|uploads)$", Family.ATTACHMENT_T2),
           rule("^/api/attachments/[^/]+/preview$", Family.ATTACHMENT_T3),
+          rule("^/api/import/trello(/check)?$", Family.IMPORT_T1),
+          rule("^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$", Family.IMPORT_T2),
           rule("^/api/notifications(/.*)?$", Family.NOTIFICATION_T1),
           rule("^/api/push(/.*)?$", Family.NOTIFICATION_T2));
 

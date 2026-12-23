@@ -6,6 +6,7 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import com.taskora.gateway.support.GatewayFixture;
 import com.taskora.gateway.support.NginxRoutingOracle;
+import com.taskora.gateway.support.TestPorts;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,14 @@ class RoutingTableNginxParityTest {
   private static final GatewayFixture FIX = GatewayFixture.shared();
   private static final List<String> METHODS = List.of("GET", "POST", "HEAD");
 
+  /** Un seul client pour la classe : chaque HttpClient a son fil de sélection. */
+  private static final HttpClient CLIENT = HttpClient.newHttpClient();
+
+  @AfterAll
+  static void closeClient() {
+    CLIENT.close();
+  }
+
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
     FIX.register(registry);
@@ -47,14 +57,13 @@ class RoutingTableNginxParityTest {
   }
 
   private int get(String method, String path) throws Exception {
+    TestPorts.requireTestPort(port);
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .method(method, HttpRequest.BodyPublishers.noBody())
             .header("Authorization", "Bearer " + FIX.tokens.valid("camille@exemple.fr"))
             .build();
-    return HttpClient.newHttpClient()
-        .send(request, HttpResponse.BodyHandlers.discarding())
-        .statusCode();
+    return CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
   }
 
   @Test
@@ -105,9 +114,19 @@ class RoutingTableNginxParityTest {
     get("GET", "/api/boards/1/trello-files/x");
     get("POST", "/api/attachments/1/content");
     get("GET", "/api/pushX");
-    get("GET", "/api/import/trello");
 
     assertThat(FIX.totalHits()).as("aucun service n'a reçu ces requêtes").isZero();
+  }
+
+  @Test
+  @DisplayName("SC-GW-018 — /api/import/trello suit IMPORT_T1_UPSTREAM, lui seul")
+  void importTrelloFollowsImportT1() throws Exception {
+    get("GET", "/api/import/trello");
+
+    assertThat(
+            FIX.server("IMPORT_T1_UPSTREAM").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+        .hasSize(1);
+    assertThat(FIX.totalHits()).isEqualTo(1);
   }
 
   @Test

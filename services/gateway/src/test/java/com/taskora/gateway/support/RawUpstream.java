@@ -173,6 +173,9 @@ public final class RawUpstream implements Closeable {
       }
       if (left == 0) {
         String size = RawHttp.readLine(in);
+        if (size == null) {
+          throw new IOException("corps chunked coupé avant le bloc final");
+        }
         left = Long.parseLong(size.split(";")[0].strip(), 16);
         if (left == 0) {
           while (true) {

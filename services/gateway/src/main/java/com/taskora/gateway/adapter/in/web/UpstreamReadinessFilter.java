@@ -1,0 +1,40 @@
+package com.taskora.gateway.adapter.in.web;
+
+import com.taskora.gateway.application.port.in.ResolveUpstreamUseCase;
+import org.springframework.core.Ordered;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
+
+/**
+ * Tant que les amonts n'ont jamais été lus, tout {@code /api/} répond 503 sans appel, avant même le
+ * contrôle du jeton (G-ADR-12) : envoyer vers Symfony annulerait en silence les tranches basculées.
+ */
+@Component
+public final class UpstreamReadinessFilter implements WebFilter, Ordered {
+  private final ResolveUpstreamUseCase resolver;
+
+  /**
+   * Crée le filtre.
+   *
+   * @param resolver cas d'utilisation de résolution d'amont
+   */
+  public UpstreamReadinessFilter(ResolveUpstreamUseCase resolver) {
+    this.resolver = resolver;
+  }
+
+  @Override
+  public int getOrder() {
+    return Ordered.HIGHEST_PRECEDENCE + 3;
+  }
+
+  @Override
+  public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    if (GatewayAttributes.isApi(GatewayAttributes.rawPath(exchange)) && !resolver.ready()) {
+      return Mono.error(new UpstreamUnavailableException());
+    }
+    return chain.filter(exchange);
+  }
+}
