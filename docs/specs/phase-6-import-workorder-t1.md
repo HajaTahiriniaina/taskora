@@ -312,3 +312,8 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - Un test paramétré couvre **chaque** collection de l'export, avec un élément piégé après la borne ; une collection ajoutée plus tard doit y entrer.
 - SC-IMPORT-050 mesure en plus : membres rapprochés à noms longs (419 Mio hors Spring) et index de checklists.
 - **Confirmé** : la borne vaut aussi pour les éléments jamais produits (cartes orphelines, actions ignorées, pièces écartées), chaque collection prise seule ; les membres rapprochés comptent dans la borne commune. `ExportBoundsTest.assigneeCounts` est à adapter par BackTesteur : 200 000 éléments, membre rapproché compris, acceptés ; un de plus, refusé.
+
+## Décisions de Paul (23/12/2026, première mesure SC-IMPORT-050, `aff573a`)
+- **Export refusé par MariaDB (500)** : les données sérialisées d'une activité sont limitées à **4 Mio d'UTF-8**, comme une description ou un commentaire (ID5) ; au-delà, 400 `NOT_AN_EXPORT` par import-service, board jamais appelé. `max_allowed_packet` n'est pas modifié. Tests rouges d'abord ; vérifier aussi que les lots d'insertion restent sous 16 Mio pour toute valeur admise.
+- **M4 (board à 731 Mio pour un seuil de 690)** : la règle du §7 s'applique, `mem_limit` de board à **1024 Mio**, borne de 64 Mio inchangée, puis nouvelle mesure des cas isolés et cumulés. Sans effet en production avant un `docker compose up`.
+- Pas de fusion de la PR #81 avant une mesure entièrement verte ; M1, M2, M5 et M6 du §7 sont mesurés en même temps.
