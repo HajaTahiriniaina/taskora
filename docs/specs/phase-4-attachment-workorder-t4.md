@@ -245,3 +245,8 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 - **Mineurs 1, 2 et 4** : acceptés pour la fusion (parité ou dégradation sans perte), à reprendre avant la bascule de T4.
 - **Mineur 3, compartiment ou racine absents rendus « absent »** : à corriger avant la fusion, test rouge d'abord ; `inspect` doit répondre 500 (SC-ATTACH-061 : une erreur du stockage n'est jamais « absent »).
 - **Mineur 5** : couvert par la sonde de l'étape 4 du §8.
+
+## Décisions de Paul (23/12/2026, stockage absent)
+- **S3** : après un `HEAD` 404, un `GET` d'un octet distingue le compartiment absent (`NoSuchBucket` → erreur) de la clé absente. Un compartiment reconnu sain est mémorisé 30 s ; la fenêtre est acceptée.
+- **`HEAD /content`** garde son 404. **`release` avec une racine locale absente** reste un succès, comme aujourd'hui.
+- **Volume local démonté avec point de montage vide** : non détectable, limite acceptée (la production utilise S3).
