@@ -34,6 +34,7 @@ public final class CommandJvm {
       command.add("-Dstdout.encoding=UTF-8");
       command.add("-Dstderr.encoding=UTF-8");
       command.add("-Dsun.jnu.encoding=UTF-8");
+      command.addAll(ChildJvm.coverageAgent());
       command.add("-cp");
       command.add(System.getProperty("java.class.path"));
       command.add(ChildJvm.MAIN);
