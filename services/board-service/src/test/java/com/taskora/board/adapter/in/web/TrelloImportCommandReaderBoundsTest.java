@@ -25,6 +25,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 class TrelloImportCommandReaderBoundsTest {
   private static final int MAX = 200_000;
+  private static final int MIB = 1024 * 1024;
 
   private static String array(int n, String element) {
     return "[" + String.join(",", Collections.nCopies(n, element)) + "]";
@@ -78,20 +79,22 @@ class TrelloImportCommandReaderBoundsTest {
   }
 
   static Stream<Arguments> overTheBound() {
-    // Borne atteinte avant 1,5 Mio dans chaque forme ; le flux en compte au moins le triple.
+    // Le flux compte au moins le triple du seuil de chaque forme : l'arrêt avant la fin est prouvé.
+    // « clés d'un objet » : 2,5 Mio et non 2, car les 199 990 clés acceptées plus haut imposent à
+    // elles seules de lire 2 288 770 octets avant la borne.
     return Stream.of(
-        Arguments.of("entiers", array(2_400_000, "0")),
-        Arguments.of("objets {\"a\":0}", array(600_000, "{\"a\":0}")),
-        Arguments.of("tableaux [[0]]", array(800_000, "[[0]]")),
-        Arguments.of("clés d'un objet", keys(600_000)));
+        Arguments.of("entiers", array(2_400_000, "0"), 2 * MIB),
+        Arguments.of("objets {\"a\":0}", array(600_000, "{\"a\":0}"), 2 * MIB),
+        Arguments.of("tableaux [[0]]", array(800_000, "[[0]]"), 2 * MIB),
+        Arguments.of("clés d'un objet", keys(600_000), 5 * MIB / 2));
   }
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("overTheBound")
   @DisplayName(
       "SC-IMPORT-045 — une activité au-delà de la borne : refus pendant la lecture, flux non lu jusqu'au bout")
-  void stoppedInsideOneActivity(String what, String from) {
-    assertStoppedEarly(command(List.of(activity(from))), 2 * 1024 * 1024);
+  void stoppedInsideOneActivity(String what, String from, int readAtMost) {
+    assertStoppedEarly(command(List.of(activity(from))), readAtMost);
   }
 
   @Test

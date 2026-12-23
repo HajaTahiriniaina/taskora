@@ -53,6 +53,15 @@ class ImportHistoryBoundsIT extends ImportWebTestBase {
     assertRefused(renamed(new java.math.BigInteger(number)));
   }
 
+  @Test
+  @DisplayName("SC-IMPORT-039 — ID5 : old.name flottant hors bornes (1e400) : 400, jamais 500")
+  void floatOutOfRange() {
+    // Écrit dans le texte JSON : aucune valeur Java finie ne se sérialise en 1e400.
+    String export = new String(renamed("__OLD__"), StandardCharsets.UTF_8);
+    assertThat(export).containsOnlyOnce("\"__OLD__\"");
+    assertRefused(export.replace("\"__OLD__\"", "1e400").getBytes(StandardCharsets.UTF_8));
+  }
+
   @ParameterizedTest(name = "idList = {0}")
   @ValueSource(strings = {"10e2147483647", "1.0e-2147483647"})
   @DisplayName("SC-IMPORT-039 — ID5 : idList à exposant extrême : 400, jamais 500")
