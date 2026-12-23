@@ -45,7 +45,7 @@ final class CompatTarget {
     String project = null;
     for (int i = 0; i < words.size() && project == null; i++) {
       String word = words.get(i);
-      if (word.equals("-p") || word.equals("--project-name")) {
+      if ("-p".equals(word) || "--project-name".equals(word)) {
         project = i + 1 < words.size() ? words.get(i + 1) : null;
       } else if (word.startsWith("--project-name=")) {
         project = word.substring("--project-name=".length());
