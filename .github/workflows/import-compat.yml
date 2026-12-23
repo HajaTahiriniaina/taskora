@@ -3,7 +3,9 @@
 #   import-compose-check  SC-IMPORT-036 sur « docker compose config », sans construction ;
 #   import-compat         pile compose jetable : compte MariaDB (SC-IMPORT-033), routage (SC-IMPORT-017,
 #                         aucune route basculée en T0), garde de dérive de l'oracle PHP, démarrage
-#                         d'import-service, fuite des journaux (SC-IMPORT-031).
+#                         d'import-service, fuite des journaux (SC-IMPORT-031) ;
+#   import-compat-t1      passes T1 (miroir, routage, commandes) ;
+#   import-memory         SC-IMPORT-050 : mémoire d'import et de board en conteneur complet.
 # Aucun appel à Trello : réseau import-egress jamais attaché, aucun secret Trello.
 name: import-compat
 
@@ -497,3 +499,81 @@ jobs:
         run: |
           $COMPOSE down -v --remove-orphans
           docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
+
+  # ------------------------------------------------------------------ SC-IMPORT-050 (ordre de travail T1 §7)
+  # Pile jetable, images construites sur le runner, limites de docker-compose.yml INCHANGÉES, envoi par
+  # l'écoute 80 avec T1 commutée. Cas, critères et seuils : .github/scripts/import-memory.py.
+  import-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-import-mem
+      # --env-file /dev/null : aucun .env lu. La surcouche import-egress n'est JAMAIS ajoutée ici.
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-import-mem
+        -f docker-compose.yml --profile board --profile import
+      API_BIND: 127.0.0.1
+      WEB_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      IMPORT_ROUTING_MARKER: "on"
+      BOARD_GRANT_TRELLO_IMPORT: "on"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12).
+      - name: Secrets éphémères
+        run: |
+          names="JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET"
+          seen=""
+          for name in $names; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Exports synthétiques (générés, jamais commités)
+        run: python3 -I .github/scripts/import-memory.py generate "$RUNNER_TEMP/exports"
+
+      - name: Démarrer database, api, web, board et import
+        run: |
+          set -euo pipefail
+          $COMPOSE up -d --build database api web
+          deadline=$((SECONDS + 600))
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)")" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::api ou web pas prêt après 10 min"; exit 1; }
+            sleep 5
+          done
+          $COMPOSE up -d --build board import
+          deadline=$((SECONDS + 300))
+          for svc in board import; do
+            until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$svc")")" = healthy ]; do
+              [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::$svc pas « healthy »"; exit 1; }
+              sleep 3
+            done
+          done
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=import:8080
+
+      # Sans swap, un dépassement de mem_limit se voit (OOM) au lieu d'être absorbé par le disque : board
+      # n'a pas de memswap_limit dans compose.
+      - name: Couper le swap du runner
+        run: |
+          sudo swapoff -a
+          echo "Processeurs du runner : $(nproc)"
+          free -m
+
+      - name: SC-IMPORT-050 — mesure
+        run: python3 -I .github/scripts/import-memory.py measure "$RUNNER_TEMP/exports"
+
+      # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
+      - name: Arrêt de la pile
+        if: always()
+        run: $COMPOSE down -v --remove-orphans
