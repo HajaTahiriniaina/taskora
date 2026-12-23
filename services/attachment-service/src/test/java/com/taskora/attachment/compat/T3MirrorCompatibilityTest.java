@@ -1,6 +1,7 @@
 package com.taskora.attachment.compat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.taskora.attachment.compat.T2Compat.Pair;
 import com.taskora.attachment.compat.T2Compat.Side;
@@ -33,7 +34,8 @@ import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
  *
  * <p>Le volet « Gotenberg arrêté » exige {@code -Dcompat.converter.control=<préfixe compose>} (par
  * exemple {@code "docker compose -p <pile jetable>"}) : le test y ajoute {@code stop converter}
- * puis {@code start converter}.
+ * puis {@code start converter}, et attend sa route de santé ({@code exec} dans son conteneur) avant
+ * de rendre la main aux cas suivants.
  */
 @Tag("compat")
 class T3MirrorCompatibilityTest {
@@ -192,6 +194,43 @@ class T3MirrorCompatibilityTest {
     assertThat(p.exitValue()).as("%s converter", action).isZero();
   }
 
+  /**
+   * {@code start} rend la main avant que Gotenberg écoute : sans cette attente, les cas suivants
+   * reçoivent 502. La route de santé est interrogée dans le conteneur, seul joignable depuis le
+   * réseau « converter ».
+   */
+  private static void restartConverter() throws Exception {
+    compose("start");
+    await("converter prêt après redémarrage (GET /health de Gotenberg)")
+        .atMost(Duration.ofMinutes(2))
+        .pollInterval(Duration.ofMillis(500))
+        .untilAsserted(T3MirrorCompatibilityTest::assertConverterHealthy);
+  }
+
+  private static void assertConverterHealthy() throws Exception {
+    List<String> command = new ArrayList<>(CompatTarget.composeCommand("compat.converter.control"));
+    command.addAll(
+        List.of(
+            "exec",
+            "-T",
+            "converter",
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--max-time",
+            "5",
+            "http://localhost:3000/health"));
+    Process p = new ProcessBuilder(command).redirectErrorStream(true).start();
+    try {
+      assertThat(p.waitFor(Duration.ofSeconds(30))).as("sonde de santé terminée").isTrue();
+      String output = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      assertThat(p.exitValue()).as("sonde de santé : %s", output).isZero();
+    } finally {
+      p.destroyForcibly();
+    }
+  }
+
   @Test
   @DisplayName(
       "SC-ATTACH-058 Gotenberg arrêté : 502 des deux côtés, mêmes en-têtes, corps de DV-23 côté attachment-service, aucun aperçu posé")
@@ -200,8 +239,9 @@ class T3MirrorCompatibilityTest {
     byte[] docx = T3Compat.corpus("document.docx");
     long idS = upload(PAIR.symfony(), "panne.docx", docx);
     long idA = upload(PAIR.attachment(), "panne.docx", docx);
-    compose("stop");
-    try {
+    // Redémarrage à la fermeture, même si le cas échoue ; son échec éventuel ne masque pas le sien.
+    try (AutoCloseable _ = T3MirrorCompatibilityTest::restartConverter) {
+      compose("stop");
       Response sf = get(PAIR.symfony(), idS);
       Response at = get(PAIR.attachment(), idA);
       assertThat(sf.statusCode()).isEqualTo(502);
