@@ -63,7 +63,7 @@ class BoardFailureIT extends ImportWebTestBase {
     assertThat(BOARD.requests()).hasSize(2);
     assertThat(BOARD.requests().get(1).header("Idempotency-Key"))
         .isNotNull()
-        .isEqualTo(BOARD.requests().get(0).header("Idempotency-Key"));
+        .isEqualTo(BOARD.requests().getFirst().header("Idempotency-Key"));
   }
 
   @ParameterizedTest

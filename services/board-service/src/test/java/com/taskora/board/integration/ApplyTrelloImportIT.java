@@ -53,7 +53,7 @@ class ApplyTrelloImportIT extends ImportApiTestBase {
   private static Object value(Object v) {
     if (v instanceof LocalDateTime date) {
       String wall = date.format(WALL);
-      return wall.equals(CLOCK_WALL) || wall.equals(ImportCommands.PARSER_NOW) ? "<now>" : wall;
+      return CLOCK_WALL.equals(wall) || ImportCommands.PARSER_NOW.equals(wall) ? "<now>" : wall;
     }
     if (v instanceof Boolean b) {
       return b ? 1 : 0;

@@ -9,7 +9,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Comme {@link ChildJvm}, avec des arguments de ligne de commande. Le processus est arrêté dès
@@ -48,10 +47,10 @@ public final class CommandJvm {
       Process p = pb.start();
       long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
       boolean served = false;
-      while (!p.waitFor(200, TimeUnit.MILLISECONDS)) {
+      while (!p.waitFor(Duration.ofMillis(200))) {
         served = read(log).contains(SERVER_STARTED);
         if (served || System.nanoTime() > deadline) {
-          p.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
+          p.destroyForcibly().waitFor(Duration.ofSeconds(10));
           return new Result(-1, read(log), served);
         }
       }

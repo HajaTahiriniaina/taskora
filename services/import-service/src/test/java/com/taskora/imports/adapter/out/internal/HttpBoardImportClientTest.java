@@ -100,7 +100,7 @@ class HttpBoardImportClientTest {
 
   private void assertSameRequestTwice() {
     assertThat(board.requests()).hasSize(2);
-    FakeBoard.Received first = board.requests().get(0);
+    FakeBoard.Received first = board.requests().getFirst();
     FakeBoard.Received second = board.requests().get(1);
     String key = first.header("Idempotency-Key");
     assertThat(key).isNotNull();
