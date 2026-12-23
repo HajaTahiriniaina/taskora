@@ -306,3 +306,8 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Mineur 1** : les éléments de `report.unmatched` comptent dans la même borne de 200 000.
 - **Mineur 2** : import applique aux clés de `data` la longueur que board accepte ; au-delà, 400 `NOT_AN_EXPORT`, board jamais appelé.
 - La mesure SC-IMPORT-050 reste exigée avant la fusion.
+
+## Décision de Paul (23/12/2026, quatrième contre-revue)
+- **M4, règle générale** : aucun élément d'export n'est retenu avant d'avoir été compté. Toute collection tirée de l'export (cartes, listes, actions, membres rapprochés ou non, étiquettes, checklists et leurs éléments, liens, valeurs d'historique) est refusée (400) dès l'élément qui dépasse la borne des 200 000, sans lire la suite.
+- Un test paramétré couvre **chaque** collection de l'export, avec un élément piégé après la borne ; une collection ajoutée plus tard doit y entrer.
+- SC-IMPORT-050 mesure en plus : membres rapprochés à noms longs (419 Mio hors Spring) et index de checklists.
