@@ -272,3 +272,11 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Droit `INSERT` sur `trello_import_file` absent** : 500 `Erreur interne du serveur.`, rien d'écrit, `ERROR` sans donnée. Pas de 503 : import-service rejouerait pour rien. Test à ajouter avant le lot CB.
 - **Secret d'import refusé au démarrage** : la ligne de journal nomme la variable, jamais sa valeur (`ERROR`, `INFO` si elle est absente).
 - **ID5, 4 Mio par description ou commentaire** : contrôlé par import-service seul (lot TI). board ne le revérifie pas ; un dépassement y tombe sous la règle générale du 500, rien d'écrit.
+
+## Décisions de Paul (23/12/2026, ambiguïtés relevées par le lot TI)
+- **ID5, 4 Mio** : octets UTF-8 de la valeur envoyée à board, section des liens ajoutée comprise.
+- **`--import.verify.baseline-file`** : nom d'option retenu.
+- **V-I3, V-I4, V-I7** : `check` donne le code 2 en cas de hausse seulement ; le runbook de bascule exige 0 dans la référence.
+- **Fichier de plus de 20 Mio en ligne de commande** : code 1, même message que la route HTTP.
+- **`idShort` = 2147483647** : `nextCardNumber` déborderait l'`INT` → 400 d'ID5. Test à ajouter avant le lot CI1.
+- **`Sentinels#baseEnv` non modifié** : accepté ; `ConfigurationGuardTest#valid` exige le chemin par défaut de la clé.
