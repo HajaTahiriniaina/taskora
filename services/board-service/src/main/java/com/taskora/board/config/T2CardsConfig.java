@@ -19,6 +19,7 @@ import com.taskora.board.application.port.out.UserDirectoryPort;
 import com.taskora.board.application.service.CardActivityService;
 import com.taskora.board.application.service.ToggleAssigneeService;
 import com.taskora.board.application.service.UpdateCardService;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,6 +30,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * T2CoreConfig} sans la modifier.
  */
 @Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(StorageEndpointProperties.class)
 public class T2CardsConfig {
 
   @Bean
@@ -47,9 +49,12 @@ public class T2CardsConfig {
   }
 
   @Bean
-  public SymfonyThumbnailClient thumbnailClient(BoardProperties properties) {
-    return new SymfonyThumbnailClient(
-        properties.symfony().internalUrl(), properties.internal().boardToSymfonySecret());
+  public SymfonyThumbnailClient thumbnailClient(
+      BoardProperties properties,
+      StorageEndpointProperties storage,
+      NotificationEndpointProperties notification) {
+    StorageEndpointProperties.Target target = storage.target(properties, notification);
+    return new SymfonyThumbnailClient(target.url(), target.secret());
   }
 
   @Bean
