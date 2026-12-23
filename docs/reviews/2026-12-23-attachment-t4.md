@@ -66,3 +66,48 @@ Attendu : intégrer les classes. Le commit `eee8e58` (« classes compat »), arr
 - Coûts en temps et en mémoire : aucune analyse quadratique trouvée (corps JSON, déduplication, sonde d'en-tête, EXIF, marqueurs JPEG, motif de clé).
 - nginx et compose : emplacements et limites conformes ; variables vides, board garde l'ancienne adresse et l'ancien secret (test) ; la substitution compose est lue, non exécutée.
 - Non vérifié : suites complètes T0 à T3, couverture, Sonar, CVE, PHPUnit, compose, passes compat, miroir, répétition du §8, mémoire sous charge.
+
+## Contre-revue (23/12/2026, à `04c0af6`)
+
+BackReviewer. Périmètre : `git diff 3b3788d..HEAD`, hors apports de `main` (fusion `f90dadc`, sans résolution de conflit).
+
+### Verdict : ACCEPTÉ (lots A à E). Aucun bloquant, aucun majeur.
+
+- **B1 levé** : `InternalStorageController.java:80-81` utilise la référence de méthode ; `rewrite:dryRun` ne propose aucun changement.
+- **B2 levé** : classes intégrées ; CI de la PR #82 verte à `04c0af6`, `attachment-compat` compris (S3 et local : miroir 72 cas, rejeux 7, routage 6 en B4 et 6 en C4, aucun ignoré ; appels de board servis en 200 ; outbox `PENDING = 0`, `FAILED = 0`).
+- **Mineur 3 levé** : compartiment ou racine absents et sonde en échec (403, 500, 503, coupure, délai) → erreur, jamais « absent » ; rien n'est mémorisé après un échec. Mémoire de 30 s conforme à la décision de Paul. `HEAD /content` garde son 404 si le contenant est absent. Appelants d'`info` : `inspect`, `HEAD /content`, `StorageCheckService` (objet présent, donc sans sonde).
+
+### Exécuté
+
+| Contrôle | Résultat |
+|---|---|
+| `spotless:check`, `checkstyle:check` (attachment et dépendances) | OK |
+| `clean compile -Pquality` | OK |
+| `clean test-compile rewrite:dryRun` | aucun changement |
+| `clean verify -Djacoco.skip=true`, sélection | 28 unitaires et architecture, 211 IT, 0 échec, 0 ignoré |
+| CI (`gh`) | build (`verify`), qualité, Sonar, Trivy, compose-check, compat, PHPUnit : verts |
+
+### Classes compat (`eee8e58`, `8a48a2c`, `07fc72a`)
+- Comparaisons réelles : statut et corps JSON décodé entre les deux amonts ; miniature : présence, dimensions et `thumb_key` en base.
+- Divergences : seul le type des fichiers non affichables est masqué (DV-7, local) ; DV-6 et DV-12 ont leur test ; DV-28 à DV-31 hors corpus. Aucun écart masqué trouvé. En local, le type rendu par attachment-service pour txt, csv et svg n'est pas affirmé (couvert par DV-7).
+- Purge : cinq objets présents avant, attendus absents après ; l'appel de board est constaté dans le journal de l'écoute 8088.
+- Hors compat : charge continue et nouvelle bascule de SC-ATTACH-069 (répétition du §8).
+
+### Délai d'`inspect`
+Conforme à la lettre du §2.2 (échéance vérifiée avant chaque clé). La formule « 500 à 2,5 s » de DV-31 n'est vraie qu'entre deux clés : un appel lent peut durer jusqu'aux délais S3 (connexion 5 s, lecture 60 s, tentative 300 s, avec rejeux sur `HEAD`), et l'échéance n'est pas revérifiée après la dernière clé. Côté board : abandon à 3 s, 503, aucun commentaire écrit (inspection hors transaction) ; même effet que DV-31 pour l'utilisateur. attachment-service continue seul, en lecture, et sa réponse est perdue ; nginx coupe à 5 s.
+
+### Mineurs
+1. `InspectStorageService.java:42-47` : ci-dessus. Attendu : préciser DV-31 (« vérifiée entre les clés ») ou borner l'appel.
+2. `S3ObjectStorage.java:254-259` avec `ReadAttachmentContentService.java:50` : `HEAD /content` d'un objet absent, sonde en échec → 500 au lieu du 404 de T1. Cohérent avec « jamais absent », mais non écrit dans la décision et sans test sur `HEAD`. Attendu : le consigner.
+3. Mineurs 1, 2 et 4 de la première revue : toujours ouverts, à reprendre avant la bascule (décision de Paul).
+
+### Intégrité des tests
+- `7ddcfcf` et `04c0af6` ne modifient aucun test.
+- `82bd78a` et `c1b3436` : ajouts seuls ; ils vérifient l'erreur, l'absence de clé dans les journaux et la durée de 30 s.
+- `07fc72a` : réécritures équivalentes, aucune assertion perdue. Depuis `c1b3436`, seuls `T2Tmp*` changent, apportés par `main`.
+- Aucun `@Disabled` ni exclusion ajouté.
+
+### Non vérifié
+Tests `compat` en local, PHPUnit en local, couverture mesurée ici, OWASP Dependency-Check (`attachment-security` sauté ; aucun `pom.xml` modifié par la tranche), images et compose en local, répétition du §8.
+
+Note : la copie `wt-attach-t4-cd` était sur la branche `feat/attachment-t4-cd` à `3b3788d` ; détachée sur `04c0af6` pour cette contre-revue (branche inchangée).
