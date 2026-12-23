@@ -8,6 +8,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Clés des compteurs E9 (G-ADR-14 points 4 à 6). L'e-mail n'est gardé que haché ; les journaux ne
@@ -28,15 +29,16 @@ public final class LoginKeys {
 
   /**
    * Clé d'un e-mail. La collation {@code utf8mb4_unicode_ci} n'est pas reproduite : tout e-mail
-   * contenant un caractère hors ASCII imprimable (U+0020 à U+007E) partage une seule clé. Sinon la
-   * clé est l'empreinte SHA-256 de l'e-mail sans casse ni espaces finaux, les seules égalités que
-   * la base fait entre chaînes d'ASCII imprimable.
+   * contenant un caractère hors ASCII imprimable (U+0020 à U+007E) partage une seule clé, comme un
+   * e-mail illisible. Sinon la clé est l'empreinte SHA-256 de l'e-mail sans casse ni espaces
+   * finaux, les seules égalités que la base fait entre chaînes d'ASCII imprimable.
    *
-   * @param email e-mail tel que reçu
+   * @param email e-mail tel que reçu, ou null s'il est illisible
    * @return l'empreinte complète en hexadécimal, ou la clé commune
    */
-  public static String emailKey(String email) {
-    if (!email.chars().allMatch(c -> c >= FIRST_PRINTABLE && c <= LAST_PRINTABLE)) {
+  public static String emailKey(@Nullable String email) {
+    if (email == null
+        || !email.chars().allMatch(c -> c >= FIRST_PRINTABLE && c <= LAST_PRINTABLE)) {
       return COMMON_KEY;
     }
     int end = email.length();
@@ -47,7 +49,7 @@ public final class LoginKeys {
   }
 
   /**
-   * Indique si une clé est celle que partagent les e-mails hors ASCII imprimable.
+   * Indique si une clé est celle que partagent les e-mails illisibles ou hors ASCII imprimable.
    *
    * @param emailKey clé rendue par {@link #emailKey(String)}
    * @return vrai pour la clé commune

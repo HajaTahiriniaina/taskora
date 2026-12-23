@@ -16,7 +16,7 @@ public interface LoginLimitUseCase {
   /**
    * Demande une place pour une tentative.
    *
-   * @param email e-mail tel que reçu, ou null s'il est illisible
+   * @param email e-mail tel que reçu, ou null s'il est illisible (compteur commun)
    * @param ip adresse du client vue par nginx
    * @return la décision
    */

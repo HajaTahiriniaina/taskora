@@ -28,7 +28,6 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Limite E9 sur {@code POST /api/auth/login} (G-ADR-14). Limite inactive : aucun corps n'est lu.
  * Active : au plus 64 Kio sont lus pour y trouver l'e-mail, puis le corps est relayé octet pour
- * octet ; au-delà, il est relayé sans compteur d'e-mail.
+ * octet. Si l'e-mail ne peut pas être lu, pour quelque raison que ce soit (corps trop grand
+ * compris), la tentative compte dans le compteur commun.
  */
 public final class LoginLimitFilter implements WebFilter, Ordered {
   private static final Logger LOG = LoggerFactory.getLogger(LoginLimitFilter.class);
@@ -191,8 +191,9 @@ public final class LoginLimitFilter implements WebFilter, Ordered {
     try {
       JsonNode email = MAPPER.readTree(body.toByteArray()).get("email");
       return email != null && email.isString() ? email.stringValue() : null;
-    } catch (JacksonException e) {
-      // Corps illisible : le message de Jackson, qui en cite des extraits, n'est pas journalisé.
+    } catch (RuntimeException | StackOverflowError e) {
+      // Aucun échec de lecture ne doit sortir la tentative du comptage. Rien n'est journalisé : le
+      // message de Jackson cite des extraits du corps.
       return null;
     }
   }

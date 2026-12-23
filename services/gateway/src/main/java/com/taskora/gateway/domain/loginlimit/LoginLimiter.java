@@ -60,7 +60,7 @@ public final class LoginLimiter {
 
     /**
      * Connexion réussie : la place est rendue et le compteur de l'e-mail est vidé, sauf le compteur
-     * commun des e-mails hors ASCII imprimable.
+     * commun des e-mails illisibles ou hors ASCII imprimable.
      */
     void succeeded();
 
@@ -99,17 +99,15 @@ public final class LoginLimiter {
   /**
    * Demande une place.
    *
-   * @param email e-mail tel que reçu, ou null si le corps est illisible
+   * @param email e-mail tel que reçu, ou null s'il est illisible (compteur commun)
    * @param ip adresse du client vue par nginx
    * @return la décision
    */
   public Decision tryAcquire(@Nullable String email, String ip) {
     // Les clés sont calculées hors verrou : leur coût croît avec la taille de l'entrée.
     List<Slot> slots = new ArrayList<>(2);
-    if (email != null) {
-      String key = LoginKeys.emailKey(email);
-      slots.add(new Slot("e:" + key, settings.maxFailuresPerEmail(), !LoginKeys.isCommonKey(key)));
-    }
+    String key = LoginKeys.emailKey(email);
+    slots.add(new Slot("e:" + key, settings.maxFailuresPerEmail(), !LoginKeys.isCommonKey(key)));
     if (settings.maxFailuresPerIp() > 0) {
       slots.add(new Slot("i:" + LoginKeys.ipKey(ip), settings.maxFailuresPerIp(), false));
     }
