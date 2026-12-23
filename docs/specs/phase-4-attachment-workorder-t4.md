@@ -237,5 +237,5 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 
 ## Décisions de Paul (23/12/2026, ambiguïtés relevées par les lots A et B)
 - **SC-ATTACH-028, « tous niveaux »** : `com.taskora` en DEBUG, racine en INFO. La racine en DEBUG ou TRACE est interdite en production.
-- **Clé `.png` dont le contenu est un autre type d'image** : `null`, comme Symfony. Test à ajouter avant le lot A.
+- **Miniature d'une ligne `image/png` dont l'objet est en réalité un JPEG** (SC-ATTACH-064, lot B) : `thumbKey: null`, ligne inchangée, comme `Uploads::thumbnail`. Test à ajouter dans `EnsureThumbnailIT` avant le lot B. L'inspection, elle, rend le type réel (pilote local) ou enregistré (S3), comme Symfony.
 - **SC-ATTACH-064** : « image » se juge sur l'extension de la clé, comme Symfony.
