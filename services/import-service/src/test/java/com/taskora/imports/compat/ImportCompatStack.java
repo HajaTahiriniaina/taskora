@@ -20,27 +20,24 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Pile jetable de compatibilité d'import-service (job {@code import-compat-t1}) : URLs par
- * propriétés {@code compat.*}, comptes synthétiques inscrits par Symfony, relecture JDBC avec le
- * compte root de la pile (mot de passe dans {@code COMPAT_DB_ROOT_PASSWORD}, jamais écrit).
+ * Pile jetable de compatibilité d'import-service (job {@code import-compat-t1}) : adresses, base et
+ * utilisateur par propriétés {@code compat.*} exigées ({@link CompatTarget}, aucune valeur par
+ * défaut), comptes synthétiques inscrits par Symfony, relecture JDBC avec le compte root de la pile
+ * (mot de passe dans {@code COMPAT_DB_ROOT_PASSWORD}, jamais écrit).
  */
 final class ImportCompatStack {
-  static final String SYMFONY = url("compat.symfony.url", "http://localhost:8081");
-  static final String WEB = url("compat.web.url", "http://localhost:8080");
-  static final String IMPORT = url("compat.import.url", "http://localhost:8086");
+  static final String SYMFONY = CompatTarget.require("compat.symfony.url");
+  static final String WEB = CompatTarget.require("compat.web.url");
+  static final String IMPORT = CompatTarget.require("compat.import.url");
 
-  /** Adresse de board-service sur le réseau « backend » : la passe ne la transmet pas. */
-  static final String BOARD = url("compat.board.direct.url", "http://board:8080");
+  /** Adresse de board-service sur le réseau « backend ». */
+  static final String BOARD = CompatTarget.require("compat.board.direct.url");
 
   static final String MARKER = "X-Taskora-Backend";
   static final JsonMapper JSON = JsonMapper.builder().build();
   private static final String PASSWORD = "motdepasse-compat-" + UUID.randomUUID();
 
   private ImportCompatStack() {}
-
-  private static String url(String property, String fallback) {
-    return System.getProperty(property, fallback);
-  }
 
   /** Compte inscrit par Symfony : son jeton est accepté par tous les services. */
   record Account(long id, String email, String name, String token) {}
@@ -103,8 +100,8 @@ final class ImportCompatStack {
     assertThat(password).as("variable COMPAT_DB_ROOT_PASSWORD absente").isNotBlank();
     try (Connection c =
             DriverManager.getConnection(
-                url("compat.db.url", "jdbc:mariadb://localhost:3306/taskora"),
-                url("compat.db.user", "root"),
+                CompatTarget.require("compat.db.url"),
+                CompatTarget.require("compat.db.user"),
                 password);
         PreparedStatement st = c.prepareStatement(sql)) {
       for (int i = 0; i < parameters.length; i++) {
