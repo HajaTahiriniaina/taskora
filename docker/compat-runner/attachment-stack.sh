@@ -5,6 +5,7 @@
 #   attachment-stack.sh unchanged <passe>      identity, board et web ni recréés ni redémarrés
 #   attachment-stack.sh set-t1 <amont>         commute ATTACHMENT_T1_UPSTREAM par rechargement de nginx
 #   attachment-stack.sh set-t1-t2 <T1> <T2>    commute T1 et T2 ensemble (une seule commande, un rechargement)
+#   attachment-stack.sh set-t1-t2-t3 <T1> <T2> <T3>  commute T1, T2 et T3 ensemble (un rechargement)
 #   attachment-stack.sh set-t4 <amont>         commute ATTACHMENT_T4_UPSTREAM (port de stockage de board)
 #   attachment-stack.sh snapshot-t4            relève api, attachment, board, identity, web avant la passe A4
 #   attachment-stack.sh unchanged-t4 <passe>   aucun de ces conteneurs recréé ni redémarré
@@ -72,6 +73,20 @@ case "${1:-}" in
     [ "$shown" = "$expected" ] || fail "amonts inattendus après set T1=$t1 T2=$t2 : $(tr '\n' ' ' <<< "$shown")"
     echo "ATTACHMENT_T1_UPSTREAM=$t1, ATTACHMENT_T2_UPSTREAM=$t2 ; autres amonts inchangés."
     unchanged "set T1=$t1 T2=$t2"
+    ;;
+  set-t1-t2-t3)
+    t1="$2"
+    t2="$3"
+    t3="$4"
+    $COMPOSE exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$t1" "ATTACHMENT_T2_UPSTREAM=$t2" \
+      "ATTACHMENT_T3_UPSTREAM=$t3" > /dev/null || fail "taskora-upstream set T1=$t1 T2=$t2 T3=$t3 refusé"
+    expected="$(sed -e "s/^ATTACHMENT_T1_UPSTREAM=.*/ATTACHMENT_T1_UPSTREAM=$t1/" \
+      -e "s/^ATTACHMENT_T2_UPSTREAM=.*/ATTACHMENT_T2_UPSTREAM=$t2/" \
+      -e "s/^ATTACHMENT_T3_UPSTREAM=.*/ATTACHMENT_T3_UPSTREAM=$t3/" "$RUNNER_TEMP/upstreams.ref")"
+    shown="$(upstreams)"
+    [ "$shown" = "$expected" ] || fail "amonts inattendus après set T1=$t1 T2=$t2 T3=$t3 : $(tr '\n' ' ' <<< "$shown")"
+    echo "ATTACHMENT_T1_UPSTREAM=$t1, ATTACHMENT_T2_UPSTREAM=$t2, ATTACHMENT_T3_UPSTREAM=$t3 ; autres amonts inchangés."
+    unchanged "set T1=$t1 T2=$t2 T3=$t3"
     ;;
   set-t4)
     value="$2"
@@ -157,6 +172,6 @@ case "${1:-}" in
     echo "Journaux de la phase $phase capturés."
     ;;
   *)
-    fail "usage : attachment-stack.sh snapshot|unchanged|set-t1|set-t1-t2|set-t4|snapshot-t4|unchanged-t4|board-t4-calls|outbox-t4|wait-healthy|wait-web|capture"
+    fail "usage : attachment-stack.sh snapshot|unchanged|set-t1|set-t1-t2|set-t1-t2-t3|set-t4|snapshot-t4|unchanged-t4|board-t4-calls|outbox-t4|wait-healthy|wait-web|capture"
     ;;
 esac
