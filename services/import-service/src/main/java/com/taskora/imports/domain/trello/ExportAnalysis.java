@@ -6,7 +6,6 @@ import com.taskora.imports.domain.model.KnownUser;
 import com.taskora.imports.domain.model.TrelloImportCommand;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -35,6 +34,9 @@ final class ExportAnalysis {
   private static final int MAX_ELEMENTS = 200_000;
   private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
   private static final int MAX_TRELLO_ID = 24;
+
+  /** Longueur d'un nom de champ que board-service relit, en octets UTF-8. */
+  private static final int MAX_KEY_BYTES = 50_000;
 
   /** {@code json_valid} de MariaDB refuse le 32e niveau (ID5). */
   private static final int MAX_JSON_DEPTH = 31;
@@ -161,6 +163,7 @@ final class ExportAnalysis {
           memberIds.add(user.id());
         }
       } else {
+        count(1);
         unmatched.add(ExportNode.text(display, "?"));
       }
       memberNames.put(id, ExportNode.text(display, UNKNOWN_MEMBER));
@@ -318,7 +321,8 @@ final class ExportAnalysis {
   /**
    * Contrôle une valeur de donnée d'historique avant sa recopie dans la commande : au plus {@code
    * levels} objets ou tableaux imbriqués, chaque clé et chaque élément comptés (board-service
-   * applique la même borne), nombres que board sait relire ({@code long}, {@code double} fini).
+   * applique la même borne), clés d'au plus {@code MAX_KEY_BYTES} octets, nombres que board sait
+   * relire ({@code long}, {@code double} fini).
    */
   private void historyValue(@Nullable Object value, int levels) {
     Collection<?> children;
@@ -336,6 +340,13 @@ final class ExportAnalysis {
       throw ImportValidationException.notAnExport();
     }
     count(children.size());
+    if (value instanceof Map<?, ?> map) {
+      for (Object key : map.keySet()) {
+        if (exceeds(String.valueOf(key), MAX_KEY_BYTES)) {
+          throw ImportValidationException.notAnExport();
+        }
+      }
+    }
     for (Object child : children) {
       historyValue(child, levels - 1);
     }
@@ -345,7 +356,10 @@ final class ExportAnalysis {
   private @Nullable String description(
       Map<String, @Nullable Object> card, List<Map<String, @Nullable Object>> uploads) {
     String description = PhpString.trim(PhpString.of(card.get("desc")));
-    List<String> links = new ArrayList<>();
+    String heading = (PhpString.truthy(description) ? "\n\n---\n" : "") + "Liens (Trello) :\n";
+    // Jamais plus de 4 Mio : chaque ligne est mesurée avant d'être ajoutée.
+    StringBuilder links = new StringBuilder();
+    long bytes = 0;
     for (Map<String, @Nullable Object> attachment : ExportNode.objects(card.get("attachments"))) {
       Object url = attachment.get("url");
       if (PhpString.empty(url)) {
@@ -360,14 +374,21 @@ final class ExportAnalysis {
         }
         continue;
       }
-      links.add("- [" + ExportNode.text(attachment.get(NAME), "Lien") + "](" + address + ")");
+      count(1);
+      String name = ExportNode.text(attachment.get(NAME), "Lien");
+      String before = links.isEmpty() ? heading : "\n";
+      if (links.isEmpty()) {
+        bytes = utf8Length(description);
+      }
+      bytes += utf8Length(before) + utf8Length(name) + utf8Length(address) + "- []()".length();
+      if (bytes > MAX_TEXT_BYTES) {
+        throw ImportValidationException.notAnExport();
+      }
+      links.append(before).append("- [").append(name).append("](").append(address).append(')');
       linkAttachments++;
     }
     if (!links.isEmpty()) {
-      description +=
-          (PhpString.truthy(description) ? "\n\n---\n" : "")
-              + "Liens (Trello) :\n"
-              + String.join("\n", links);
+      description = description.concat(links.toString());
     }
     return PhpString.truthy(description) ? bounded(description) : null;
   }
@@ -506,13 +527,32 @@ final class ExportAnalysis {
 
   /** Au plus 4 Mio d'UTF-8 par description ou commentaire (ID5). */
   private static String bounded(String text) {
-    // Trois octets au plus par unité UTF-16 : les textes courts ne sont pas encodés.
-    if (text.length() > MAX_TEXT_BYTES / 3
-        && (text.length() > MAX_TEXT_BYTES
-            || text.getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES)) {
+    if (exceeds(text, MAX_TEXT_BYTES)) {
       throw ImportValidationException.notAnExport();
     }
     return text;
+  }
+
+  private static boolean exceeds(String text, int maxBytes) {
+    // Trois octets au plus par unité UTF-16 : les textes courts ne sont pas parcourus.
+    return text.length() > maxBytes / 3
+        && (text.length() > maxBytes || utf8Length(text) > maxBytes);
+  }
+
+  /** Octets UTF-8, sans encoder ; les demi-codets vont par paires (refusés isolés au décodage). */
+  private static long utf8Length(String text) {
+    long bytes = 0;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c < 0x80) {
+        bytes += 1;
+      } else if (c < 0x800 || Character.isSurrogate(c)) {
+        bytes += 2;
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
   }
 
   private @Nullable Integer cardOf(Map<String, @Nullable Object> action) {
