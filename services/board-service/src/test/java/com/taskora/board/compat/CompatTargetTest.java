@@ -22,6 +22,11 @@ class CompatTargetTest {
   private static final String PROJECT = "compat.compose.project";
   private static final String CONTROL = "compat.converter.control";
 
+  // Tout appel dont le premier argument nomme une cible et qui en reçoit un second : getProperty
+  // comme une méthode utilitaire (url, prop…).
+  private static final Pattern FALLBACK =
+      Pattern.compile("\\w\\(\\s*\"compat\\.[a-z0-9.]*(url|endpoint|project)\"\\s*,");
+
   private final Map<String, String> saved = new HashMap<>();
 
   @BeforeEach
@@ -116,13 +121,33 @@ class CompatTargetTest {
   }
 
   @Test
+  @DisplayName("le motif détecte un défaut passé à getProperty ou à une méthode utilitaire")
+  void fallbackPattern() {
+    for (String source :
+        new String[] {
+          "System.getProperty(\"compat.web.url\", \"x\")",
+          "url(\"compat.board.direct.url\", \"x\")",
+          "url(\n    \"compat.db.url\",\n    \"x\")",
+          "prop(\"compat.s3.endpoint\", FALLBACK)",
+          "map.getOrDefault(\"compat.compose.project\", \"x\")"
+        }) {
+      assertThat(FALLBACK.matcher(source).find()).as(source).isTrue();
+    }
+    for (String source :
+        new String[] {
+          "CompatTarget.require(\"compat.web.url\")",
+          "System.getProperty(\"compat.s3.region\", \"eu-west-3\")"
+        }) {
+      assertThat(FALLBACK.matcher(source).find()).as(source).isFalse();
+    }
+  }
+
+  @Test
   @DisplayName("aucune classe compat ne redonne de valeur par défaut à une adresse ou un projet")
   void noDefaultTarget() throws IOException {
-    Pattern fallback =
-        Pattern.compile("getProperty\\(\\s*\"compat\\.[a-z0-9.]*(url|endpoint|project)\"\\s*,");
     try (Stream<Path> files = Files.list(Path.of("src/test/java/com/taskora/board/compat"))) {
       for (Path file : files.toList()) {
-        assertThat(fallback.matcher(Files.readString(file)).find()).as(file.toString()).isFalse();
+        assertThat(FALLBACK.matcher(Files.readString(file)).find()).as(file.toString()).isFalse();
       }
     }
   }
