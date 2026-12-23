@@ -278,3 +278,9 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 - **Amont hors format à la première lecture** : même traitement qu'un fichier illisible (503), jamais `api:80` par défaut.
 - **Éviction par 50 000 e-mails** : un compteur au seuil n'est jamais évincé avant la fin de sa fenêtre ; la clé est calculée hors verrou.
 - **Pipelining, en-têtes ajoutés, pile journalisée à chaque abandon** : acceptés pour la fusion, à reprendre avant la mise en service.
+
+## Décisions de Paul (23/12/2026, après les tests rouges E9)
+- **SC-GW-026 réécrit** : un e-mail ASCII a sa clé (casse et espaces normalisés) ; tous les e-mails non ASCII partagent un compteur, dont celui d'`Élodie@`. `LoginLimiterTest.equivalentEmailsShareACounter` et `memoryIsBounded` sont à adapter par BackTesteur, à exigence égale.
+- **Conséquence acceptée** : au pire 20 essais par 15 min sur un même compte (10 sur sa clé, 10 sur le compteur commun).
+- **Un succès ne vide jamais le compteur commun.**
+- **Compteurs tous au seuil** : nouvelle tentative refusée en 429, `Retry-After` jusqu'à la première expiration.
