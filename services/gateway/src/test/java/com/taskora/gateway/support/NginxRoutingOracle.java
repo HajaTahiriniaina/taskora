@@ -85,28 +85,54 @@ public final class NginxRoutingOracle {
         continue;
       }
       Pattern regex = "~".equals(modifier) ? Pattern.compile(pattern) : null;
-      found.add(new Location(modifier, pattern, regex, target(body)));
+      found.add(new Location(modifier, pattern, regex, target(body, text)));
     }
     return new NginxRoutingOracle(found);
   }
 
-  private static String target(String body) {
+  /**
+   * G1 (G-ADR-10) : un emplacement peut lire {@code $route_…}, une {@code map} de {@code
+   * $upstream_api_gateway}. L'oracle la résout par sa branche {@code legacy} (le routage des
+   * tranches, que la gateway doit reproduire). Une {@code map} absente ou sans branche {@code
+   * legacy} échoue.
+   */
+  private static String legacyBranch(String variable, String conf) {
+    Matcher map =
+        Pattern.compile(
+                "map\\s+\\$upstream_api_gateway\\s+\\$"
+                    + Pattern.quote(variable)
+                    + "\\s*\\{([^}]*)\\}")
+            .matcher(conf);
+    if (!map.find()) {
+      throw new IllegalStateException("map introuvable : " + variable);
+    }
+    Matcher legacy =
+        Pattern.compile("(?m)(?:^|;)\\s*legacy\\s+(?:\\$([a-z0-9_]+)|([a-z0-9.-]+:[0-9]+))\\s*;")
+            .matcher(map.group(1));
+    if (!legacy.find()) {
+      throw new IllegalStateException("branche legacy absente : " + variable);
+    }
+    return legacy.group(1) != null ? legacy.group(1) : legacy.group(2);
+  }
+
+  private static String target(String body, String conf) {
     Matcher set = Pattern.compile("set\\s+\\$\\w+\\s+\"http://\\$([a-z0-9_]+)\"").matcher(body);
     if (set.find()) {
       String var = set.group(1);
+      if (var.startsWith("route_")) {
+        var = legacyBranch(var, conf);
+        if ("api:80".equals(var)) {
+          return DEFAULT;
+        }
+      }
       if ("attachment_t1_content_upstream".equals(var)) {
         return CONTENT_MAP;
       }
       if ("upstream_identity".equals(var)) {
         return "IDENTITY_UPSTREAM";
       }
-      // D-TESTS-2212 : import-service n'a pas d'amont dans la gateway en G0, ses routes restent
-      // dans le corpus et doivent aller sur l'amont par défaut (api:80).
-      if (var.matches("upstream_import_t[12]")) {
-        return DEFAULT;
-      }
       Matcher family =
-          Pattern.compile("upstream_(board|attachment|notification)_t(\\d)").matcher(var);
+          Pattern.compile("upstream_(board|attachment|notification|import)_t(\\d)").matcher(var);
       if (family.matches()) {
         return family.group(1).toUpperCase(Locale.ROOT) + "_T" + family.group(2) + "_UPSTREAM";
       }

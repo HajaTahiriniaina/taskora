@@ -105,9 +105,19 @@ class RoutingTableNginxParityTest {
     get("GET", "/api/boards/1/trello-files/x");
     get("POST", "/api/attachments/1/content");
     get("GET", "/api/pushX");
-    get("GET", "/api/import/trello");
 
     assertThat(FIX.totalHits()).as("aucun service n'a reçu ces requêtes").isZero();
+  }
+
+  @Test
+  @DisplayName("SC-GW-018 — /api/import/trello suit IMPORT_T1_UPSTREAM, lui seul")
+  void importTrelloFollowsImportT1() throws Exception {
+    get("GET", "/api/import/trello");
+
+    assertThat(
+            FIX.server("IMPORT_T1_UPSTREAM").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+        .hasSize(1);
+    assertThat(FIX.totalHits()).isEqualTo(1);
   }
 
   @Test

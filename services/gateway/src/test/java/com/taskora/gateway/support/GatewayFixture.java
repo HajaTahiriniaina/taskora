@@ -41,7 +41,9 @@ public final class GatewayFixture {
           "ATTACHMENT_T4_UPSTREAM",
           "NOTIFICATION_T1_UPSTREAM",
           "NOTIFICATION_T2_UPSTREAM",
-          "NOTIFICATION_T3_UPSTREAM");
+          "NOTIFICATION_T3_UPSTREAM",
+          "IMPORT_T1_UPSTREAM",
+          "IMPORT_T2_UPSTREAM");
 
   /** Délai de réponse des tests (la valeur de production est 300 s) : propriété de test courte. */
   public static final String TEST_RESPONSE_TIMEOUT = "1s";
@@ -149,12 +151,6 @@ public final class GatewayFixture {
     // Clés interprétées par nginx seulement (G-ADR-4) : la gateway doit les ignorer.
     sb.append("map \"\" $identity_write_freeze { default \"off\"; }\n");
     sb.append("map \"\" $trash_purge_owner { default \"api\"; }\n");
-    // Clés d'import (D-TESTS-2212) : ignorées en G0. Elles visent un amont observé pour qu'un usage
-    // par la gateway apparaisse comme un écart de routage.
-    for (String tranche : List.of("t1", "t2")) {
-      sb.append("map \"\" $upstream_import_").append(tranche);
-      sb.append(" { default \"").append(hostPort("IDENTITY_UPSTREAM")).append("\"; }\n");
-    }
     return sb.toString();
   }
 

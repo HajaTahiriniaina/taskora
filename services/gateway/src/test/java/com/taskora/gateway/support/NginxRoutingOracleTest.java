@@ -40,7 +40,7 @@ class NginxRoutingOracleTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 — le corpus généré couvre les 13 clés d'amont et l'amont par défaut")
+  @DisplayName("SC-GW-001 — le corpus généré couvre les 15 clés d'amont et l'amont par défaut")
   void corpusCoversEveryFamily() {
     Set<String> paths = oracle.corpus();
     Set<String> families = new java.util.TreeSet<>();
@@ -62,24 +62,28 @@ class NginxRoutingOracleTest {
             "ATTACHMENT_T3_UPSTREAM",
             "NOTIFICATION_T1_UPSTREAM",
             "NOTIFICATION_T2_UPSTREAM",
+            "IMPORT_T1_UPSTREAM",
+            "IMPORT_T2_UPSTREAM",
             NginxRoutingOracle.DEFAULT);
   }
 
   @Test
   @DisplayName(
-      "SC-GW-001 — les routes d'import restent dans le corpus, sur l'amont par défaut (D-TESTS-2212)")
-  void importRoutesStayOnDefaultUpstreamAndInCorpus() {
-    String[] paths = {
-      "/api/import/trello",
-      "/api/import/trello/check",
+      "SC-GW-018 — les routes d'import suivent leur tranche (T1 ou T2) et restent dans le corpus")
+  void importRoutesFollowTheirTrancheAndStayInCorpus() {
+    String[] t1 = {"/api/import/trello", "/api/import/trello/check"};
+    String[] t2 = {
       "/api/boards/1/trello-files",
       "/api/boards/1/trello-files/transfer",
       "/api/boards/1/trello-files/retry"
     };
-    for (String path : paths) {
-      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo(NginxRoutingOracle.DEFAULT);
+    for (String path : t1) {
+      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo("IMPORT_T1_UPSTREAM");
     }
-    assertThat(oracle.corpus()).contains(paths);
+    for (String path : t2) {
+      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo("IMPORT_T2_UPSTREAM");
+    }
+    assertThat(oracle.corpus()).contains(t1).contains(t2);
   }
 
   @Test
