@@ -14,9 +14,9 @@ name: taskora
 #                NOTIFICATION_Tn_UPSTREAM valent api:80). Aucune sortie Internet sans la surcouche
 #                -f docker-compose.notification-egress.yml (réseau push_egress, préparée, inutilisée avant T2)
 #   import       + db-init (schéma et compte import) + jwt-public + import (import-service, phase 6).
-#                JAMAIS activé par défaut ; en T0 aucune route n'y est envoyée (IMPORT_T1_UPSTREAM et
-#                IMPORT_T2_UPSTREAM valent api:80). Aucune sortie Internet sans la surcouche
-#                -f docker-compose.import-egress.yml (réseau import-egress, préparée, inutilisée avant T2)
+#                JAMAIS activé par défaut ; aucune route n'y est envoyée tant qu'IMPORT_T1_UPSTREAM et
+#                IMPORT_T2_UPSTREAM valent api:80. Aucune sortie Internet sans la surcouche
+#                -f docker-compose.import-egress.yml (réseau import-egress, utilisée à partir de T1)
 #   quality    + sonarqube (http://localhost:9000, pour BackReviewer)
 # Ports de développement d'identity (8082) : -f docker-compose.identity-dev.yml
 # Port de développement de board-service (8083) : -f docker-compose.board-dev.yml
@@ -49,6 +49,8 @@ services:
       # Schéma et compte board (board-migration.md §3) ; vide = non créés.
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
+      # INSERT de board sur taskora.trello_import_file (import T1, I-ADR-10) : on | off, défaut off.
+      BOARD_GRANT_TRELLO_IMPORT: ${BOARD_GRANT_TRELLO_IMPORT:-off}
       # Schéma et compte attachment (attachment-migration.md §4.4) ; vide = non créés.
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
       # Schéma et compte notification (notification-migration.md §3) ; vide = non créés.
@@ -208,6 +210,8 @@ services:
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-identity_change_me}
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       BOARD_GRANT_COMMENT_FILES: ${BOARD_GRANT_COMMENT_FILES:-off}
+      # INSERT de board sur taskora.trello_import_file (import T1, I-ADR-10) : on | off, défaut off.
+      BOARD_GRANT_TRELLO_IMPORT: ${BOARD_GRANT_TRELLO_IMPORT:-off}
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
       IMPORT_DB_PASSWORD: ${IMPORT_DB_PASSWORD:-}
@@ -318,6 +322,9 @@ services:
       NOTIFICATION_INTERNAL_URL: ${NOTIFICATION_INTERNAL_URL:-}
       INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${NOTIFICATION_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}}
       LEGACY_ZONE: Europe/Paris
+      # Import T1 (SC-IMPORT-048) : secret d'import-service pour POST /internal/imports/trello. Vide, court ou
+      # égal à un autre secret = endpoint fermé (401), board démarre quand même.
+      INTERNAL_SECRET_IMPORT_TO_BOARD: ${INTERNAL_SECRET_IMPORT_TO_BOARD:-}
       # on = en-tête X-Taskora-Backend: board (tests de routage, CI et recette ; off en exploitation).
       BOARD_ROUTING_MARKER: ${BOARD_ROUTING_MARKER:-off}
       # Purge planifiée de la corbeille (T5, D-T5-1 = b) : BOARD_PURGE_ENABLED est une AUTORISATION locale
@@ -516,7 +523,7 @@ services:
   # ---------------------------------------------------------------- profil import (phase 6)
   # import-service (I-ADR-6, SC-IMPORT-036) : non root (10005), lecture seule, tmpfs borné sur /tmp
   # (2 × 105 Mio ; ses pages comptent dans mem_limit), aucun port publié, réseau interne « backend »
-  # SEUL : la sortie vers Trello n'existe qu'avec docker-compose.import-egress.yml (à partir de T2).
+  # SEUL : la sortie vers Trello n'existe qu'avec docker-compose.import-egress.yml (à partir de T1, Q-T1-1).
   # Jamais env_file: backend/.env : le service refuse de démarrer si un secret d'un autre service,
   # JWT_PASSPHRASE, AWS_SECRET_ACCESS_KEY, TRELLO_KEY ou TRELLO_TOKEN lui sont fournis.
   import:
