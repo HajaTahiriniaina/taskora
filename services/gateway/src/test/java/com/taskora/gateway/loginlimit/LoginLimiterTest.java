@@ -172,13 +172,15 @@ class LoginLimiterTest {
     for (int i = 0; i < 100; i++) {
       assertThat(allowed(limiter, "u" + i + "@example.test", IP)).isTrue();
     }
-    for (int i = 0; i < 100; i++) {
-      assertThat(allowed(limiter, null, IP)).isTrue();
-    }
+    // Sans e-mail lisible : le compteur commun limite, quelle que soit l'adresse.
+    fail(limiter, null, IP, 10);
+    assertThat(allowed(limiter, null, "198.51.100.4")).as("compteur commun plein").isFalse();
+    assertThat(allowed(limiter, "é@example.test", IP)).as("le même que non ASCII").isFalse();
+    assertThat(allowed(limiter, "autre@example.test", IP)).as("ASCII non bloqué").isTrue();
   }
 
   @Test
-  @DisplayName("SC-GW-026 — compteur par IP ; sans e-mail lisible, seule l'IP compte")
+  @DisplayName("SC-GW-026 — compteur par IP ; une tentative sans e-mail lisible y compte aussi")
   void ipCounterCountsAcrossEmails() {
     LoginLimiter limiter = limiter(10, 10);
     for (int i = 0; i < 5; i++) {
@@ -196,11 +198,13 @@ class LoginLimiterTest {
   void ipv6IsCountedBySlash64() {
     LoginLimiter limiter = limiter(10, 10);
     for (int i = 0; i < 10; i++) {
-      assertThat(allowed(limiter, null, "2001:db8:1:2::" + Integer.toHexString(i + 1))).isTrue();
+      String address = "2001:db8:1:2::" + Integer.toHexString(i + 1);
+      assertThat(allowed(limiter, "u" + i + "@example.test", address)).isTrue();
     }
 
-    assertThat(allowed(limiter, null, "2001:0db8:0001:0002:ffff:ffff:ffff:ffff")).isFalse();
-    assertThat(allowed(limiter, null, "2001:db8:1:3::1")).isTrue();
+    String same = "2001:0db8:0001:0002:ffff:ffff:ffff:ffff";
+    assertThat(allowed(limiter, "v@example.test", same)).isFalse();
+    assertThat(allowed(limiter, "v@example.test", "2001:db8:1:3::1")).isTrue();
   }
 
   @Test

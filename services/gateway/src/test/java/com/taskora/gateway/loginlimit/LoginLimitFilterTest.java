@@ -180,16 +180,25 @@ class LoginLimitFilterTest {
   @ParameterizedTest(name = "{0}")
   @ValueSource(ints = {64, 70 * 1024})
   @DisplayName(
-      "SC-GW-026 — corps non JSON ou de plus de 64 Kio : relayé à l'identique, pas de compteur d'e-mail")
+      "SC-GW-026 — corps non JSON ou de plus de 64 Kio : relayé à l'identique, compteur commun")
   void unreadableBodyIsRelayedUntouched(int size) {
+    // Le compteur commun vaut pour toute la classe : on repart de zéro.
+    writeSwitch(FIX, "off");
+    awaitLimit(false);
+    writeSwitch(FIX, "on");
+    awaitLimit(true);
+    FIX.resetAll();
+    identityAnswers(FIX, 401);
     byte[] body = "x".repeat(size).getBytes(StandardCharsets.UTF_8);
 
-    for (int i = 0; i < 12; i++) {
-      assertThat(login(port, body).status()).isEqualTo(401);
+    for (int i = 0; i < 10; i++) {
+      assertThat(login(port, body).status()).as("tentative " + (i + 1)).isEqualTo(401);
     }
+    assertThat(login(port, body).status()).isEqualTo(429);
+    assertThat(login(port, body).status()).isEqualTo(429);
 
     assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents())
-        .hasSize(12)
+        .hasSize(10)
         .allSatisfy(e -> assertThat(e.getRequest().getBody()).isEqualTo(body));
   }
 

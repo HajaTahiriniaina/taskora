@@ -64,5 +64,9 @@ class LoginLimitByIpTest {
     }
 
     assertThat(attempt(11, body, "203.0.113.20")).isEqualTo(429);
+    // Le compteur commun est plein lui aussi : seul un e-mail ASCII montre que l'IP a compté.
+    byte[] ascii = credentials("y@example.test");
+    assertThat(attempt(12, ascii, "203.0.113.20")).isEqualTo(429);
+    assertThat(attempt(13, ascii, "203.0.113.21")).isEqualTo(401);
   }
 }
