@@ -5,20 +5,20 @@ import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.text.Normalizer;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 /**
  * Clés des compteurs E9 (G-ADR-14 points 4 à 6). L'e-mail n'est gardé que haché ; les journaux ne
  * reçoivent qu'une empreinte courte et une adresse tronquée.
  */
 public final class LoginKeys {
-  /** Diacritiques et caractères que la collation ignore (contrôle, format). */
-  private static final Pattern IGNORED = Pattern.compile("[\\p{M}\\p{Cc}\\p{Cf}]");
+  /** Clé commune : ne peut être confondue avec une empreinte, toujours hexadécimale. */
+  private static final String COMMON_KEY = "commun";
 
+  private static final char FIRST_PRINTABLE = ' ';
+  private static final char LAST_PRINTABLE = '~';
   private static final int FINGERPRINT_LENGTH = 12;
   private static final int IPV4_PREFIX = 3;
   private static final int IPV6_COUNTED_PREFIX = 8;
@@ -27,37 +27,44 @@ public final class LoginKeys {
   private LoginKeys() {}
 
   /**
-   * Clé d'un e-mail : approximation de la collation {@code utf8mb4_unicode_ci} (NFKD, sans
-   * diacritiques, sans casse, sans espaces finaux), puis SHA-256.
+   * Clé d'un e-mail. La collation {@code utf8mb4_unicode_ci} n'est pas reproduite : tout e-mail
+   * contenant un caractère hors ASCII imprimable (U+0020 à U+007E) partage une seule clé. Sinon la
+   * clé est l'empreinte SHA-256 de l'e-mail sans casse ni espaces finaux, les seules égalités que
+   * la base fait entre chaînes d'ASCII imprimable.
    *
    * @param email e-mail tel que reçu
-   * @return l'empreinte complète en hexadécimal
+   * @return l'empreinte complète en hexadécimal, ou la clé commune
    */
   public static String emailKey(String email) {
-    String decomposed = Normalizer.normalize(email, Normalizer.Form.NFKD);
-    // Majuscules puis minuscules : « ß » et « ss » se rejoignent, comme en base.
-    String folded =
-        IGNORED
-            .matcher(decomposed)
-            .replaceAll("")
-            .toUpperCase(Locale.ROOT)
-            .toLowerCase(Locale.ROOT);
-    String normalized = IGNORED.matcher(folded).replaceAll("");
-    int end = normalized.length();
-    while (end > 0 && normalized.charAt(end - 1) == ' ') {
+    if (!email.chars().allMatch(c -> c >= FIRST_PRINTABLE && c <= LAST_PRINTABLE)) {
+      return COMMON_KEY;
+    }
+    int end = email.length();
+    while (end > 0 && email.charAt(end - 1) == ' ') {
       end--;
     }
-    return sha256(normalized.substring(0, end));
+    return sha256(email.substring(0, end).toLowerCase(Locale.ROOT));
+  }
+
+  /**
+   * Indique si une clé est celle que partagent les e-mails hors ASCII imprimable.
+   *
+   * @param emailKey clé rendue par {@link #emailKey(String)}
+   * @return vrai pour la clé commune
+   */
+  public static boolean isCommonKey(String emailKey) {
+    return COMMON_KEY.equals(emailKey);
   }
 
   /**
    * Empreinte d'un e-mail pour les journaux.
    *
    * @param email e-mail tel que reçu
-   * @return les premiers caractères de sa clé
+   * @return les premiers caractères de sa clé, ou le nom de la clé commune
    */
   public static String emailFingerprint(String email) {
-    return emailKey(email).substring(0, FINGERPRINT_LENGTH);
+    String key = emailKey(email);
+    return isCommonKey(key) ? key : key.substring(0, FINGERPRINT_LENGTH);
   }
 
   /**

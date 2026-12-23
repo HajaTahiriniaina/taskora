@@ -29,8 +29,8 @@ import org.slf4j.LoggerFactory;
  * <ul>
  *   <li>Tant qu'aucune lecture n'a donné au moins un amont valide, {@link #loaded()} est faux.
  *   <li>Fichier devenu illisible ou sans amont reconnu : les dernières valeurs sont gardées.
- *   <li>Clé absente d'un fichier lu : {@code api:80}. Valeur hors format : la précédente est
- *       gardée.
+ *   <li>Clé absente d'un fichier lu : {@code api:80}. Valeur hors format : la précédente est gardée
+ *       ; à la première lecture, où il n'y en a pas, le fichier vaut un fichier illisible.
  * </ul>
  *
  * <p>Les journaux ne reproduisent que des valeurs au format valide.
@@ -158,6 +158,7 @@ public final class UpstreamsFileSource
     UpstreamSettings next = UpstreamSettings.defaults();
     List<Family> missing = new ArrayList<>();
     int recognized = 0;
+    boolean invalid = false;
     for (Family family : Family.values()) {
       if (family == Family.DEFAULT) {
         continue;
@@ -169,11 +170,17 @@ public final class UpstreamsFileSource
         next = next.with(family, value);
         recognized++;
       } else {
+        invalid = true;
         LOG.warn(
-            "Fichier d'amonts : valeur hors format pour {}, valeur précédente conservée",
-            family.key());
+            "Fichier d'amonts : valeur hors format pour {}, {}",
+            family.key(),
+            loaded ? "valeur précédente conservée" : kept());
         next = next.with(family, previous.hostPort(family));
       }
+    }
+    // Première lecture : retomber sur api:80 annulerait en silence une tranche basculée.
+    if (invalid && !loaded) {
+      return;
     }
     if (recognized == 0) {
       LOG.warn("Fichier d'amonts sans amont reconnu : {}", kept());
