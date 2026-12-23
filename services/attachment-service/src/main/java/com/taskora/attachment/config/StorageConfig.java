@@ -12,6 +12,7 @@ import com.taskora.attachment.application.port.out.RandomHexPort;
 import com.taskora.attachment.domain.model.Slugger;
 import java.net.URI;
 import java.security.SecureRandom;
+import java.time.Clock;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,7 +42,8 @@ public class StorageConfig {
               text(properties.s3Endpoint()),
               properties.s3Prefix(),
               text(properties.s3PublicUrl())),
-          slugger);
+          slugger,
+          Clock.systemUTC());
     }
     return new LocalObjectStorage(properties.localDir(), detector, slugger);
   }

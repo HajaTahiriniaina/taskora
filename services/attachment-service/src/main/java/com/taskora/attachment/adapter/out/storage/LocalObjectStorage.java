@@ -6,6 +6,7 @@ import com.taskora.attachment.application.port.out.ObjectInfo;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.ObjectStream;
+import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
@@ -111,6 +112,10 @@ public final class LocalObjectStorage implements ObjectStoragePort {
   public Optional<ObjectInfo> info(StorageKey key) {
     Optional<Path> real = realFile(key);
     if (real.isEmpty()) {
+      // Racine disparue ou qui n'est pas un dossier : ce n'est pas « objet absent ».
+      if (!Files.isDirectory(root)) {
+        throw new StorageContainerMissingException("info", "MissingRoot", null);
+      }
       return Optional.empty();
     }
     Path path = real.get();

@@ -77,7 +77,8 @@ public class InternalStorageController {
     Map<String, @Nullable Object> objects = new LinkedHashMap<>();
     inspectUseCase
         .inspect(keys)
-        .forEach((key, found) -> objects.put(key, found.map(o -> json(o)).orElse(null)));
+        .forEach((key, found) ->
+            objects.put(key, found.map(InternalStorageController::json).orElse(null)));
     JsonResponses.write(response, 200, JsonResponses.encode(Map.of("objects", objects)));
   }
 

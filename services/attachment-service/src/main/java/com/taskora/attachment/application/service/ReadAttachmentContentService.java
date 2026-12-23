@@ -5,6 +5,7 @@ import com.taskora.attachment.application.port.in.ReadAttachmentContentUseCase;
 import com.taskora.attachment.application.port.out.AttachmentAccessQueryPort;
 import com.taskora.attachment.application.port.out.ObjectNotFoundException;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.domain.exception.ResourceNotFoundException;
 import com.taskora.attachment.domain.model.AttachmentAccess;
 import com.taskora.attachment.domain.model.AttachmentAccessPolicy;
@@ -46,8 +47,9 @@ public final class ReadAttachmentContentService implements ReadAttachmentContent
         return new AttachmentContent(row.attachmentId(), row.size(), null);
       }
       return new AttachmentContent(row.attachmentId(), row.size(), storage.read(key));
-    } catch (ObjectNotFoundException e) {
-      // DV-11 : objet absent du stockage → 404, et non 500 comme Symfony (D-ATT-7 = a).
+    } catch (ObjectNotFoundException | StorageContainerMissingException e) {
+      // DV-11 : objet absent du stockage → 404, et non 500 comme Symfony (D-ATT-7 = a). Contenant
+      // absent : HEAD garde aussi son 404.
       throw new ResourceNotFoundException();
     }
   }
