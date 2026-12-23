@@ -224,6 +224,15 @@ class ExportBoundsTest {
     assertThat(parse(highest).cardSeq()).isEqualTo(Integer.MAX_VALUE - 1);
   }
 
+  @Test
+  @DisplayName(
+      "SC-IMPORT-039 — ID5 : idShort 2147483647 seul, nextCardNumber déborderait l'INT → 400")
+  void highestNumberLeavesNoNextNumber() {
+    Map<String, Object> export = Exports.export("x");
+    array(export, "cards").add(card(CARD_ID, Integer.MAX_VALUE));
+    refused(export);
+  }
+
   @ParameterizedTest(name = "{0} = \"7\"")
   @org.junit.jupiter.params.provider.ValueSource(strings = {"idShort", "pos"})
   @DisplayName("SC-IMPORT-039 — ID6 : idShort ou pos en chaîne numérique → 400")
