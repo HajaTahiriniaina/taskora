@@ -31,17 +31,23 @@ public final class PhpString {
   }
 
   /**
-   * {@code mb_substr($s, 0, $length)} : points de code.
+   * {@code mb_substr($s, 0, $length)} : points de code. Le coût ne dépend que de la longueur
+   * gardée, jamais de celle de {@code value}, qui peut être un texte partagé entre des milliers
+   * d'éléments.
    *
    * @param value chaîne
    * @param length nombre maximal de points de code
    * @return préfixe
    */
   public static String prefix(String value, int length) {
-    if (value.codePointCount(0, value.length()) <= length) {
+    if (value.length() <= length) {
       return value;
     }
-    return value.substring(0, value.offsetByCodePoints(0, length));
+    int end = 0;
+    for (int kept = 0; kept < length && end < value.length(); kept++) {
+      end += Character.charCount(value.codePointAt(end));
+    }
+    return value.substring(0, end);
   }
 
   /**

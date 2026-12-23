@@ -30,6 +30,9 @@ public final class ImportCommandRunner {
   private static final String MAYBE_APPLIED =
       "Réponse de board-service perdue : le tableau a peut-être été créé."
           + " Vérifiez dans Taskora avant de relancer la commande.";
+  private static final String NOT_SENT =
+      "board-service injoignable : rien n'a été envoyé, aucun tableau n'a été créé."
+          + " Vous pouvez relancer la commande.";
 
   private final ImportTrelloExportUseCase useCase;
   private final Function<String, OptionalLong> owners;
@@ -86,6 +89,9 @@ public final class ImportCommandRunner {
     } catch (ImportValidationException e) {
       return failure(String.valueOf(e.getMessage()));
     } catch (BoardImportException e) {
+      if (e.notSent()) {
+        return failure(NOT_SENT);
+      }
       if (!e.maybeApplied()) {
         throw e;
       }
