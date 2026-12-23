@@ -287,3 +287,7 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Commande en ligne, réponse de board perdue** : code 1 et message disant que le tableau a peut-être été créé, à vérifier avant toute relance.
 - **OpenRewrite** : ne pas ajouter `@Configuration` à `CommandConfig` ni à `CommandFlywayStrategyConfig` ; neutralisation ciblée et justifiée.
 - **Passes compat T1** : écrites avant la fusion.
+
+## Décisions de Paul (23/12/2026, après la contre-revue)
+- **B1, seconde partie** : le coût d'un texte tronqué ne dépend que de la longueur gardée, jamais de celle du texte source (`PhpString`, `checklist()`, `externalName()`). Test borné en temps sur les deux chemins, avant la correction.
+- **Commande en ligne, board injoignable à la connexion** : « peut-être créé » réservé aux cas où la requête est partie ; sinon, dire que rien n'a été envoyé.
