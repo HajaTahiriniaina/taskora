@@ -25,6 +25,9 @@ spring:
           httpclient:
             connect-timeout: 5000
             response-timeout: ${GATEWAY_RESPONSE_TIMEOUT:300s}
+            # Une connexion par requête, comme nginx : aucune connexion périmée (G-ADR-13).
+            pool:
+              type: disabled
             wiretap: false
           httpserver:
             wiretap: false
@@ -53,10 +56,12 @@ gateway:
   upstreams:
     file: ${GATEWAY_UPSTREAMS_FILE:/run/taskora-switches/upstreams.conf}
     poll: ${GATEWAY_UPSTREAMS_POLL:2s}
-  # Interrupteur E9, inerte en G0 : aucun filtre (G-ADR-8).
+  # Limite E9 (G-ADR-14) : active seulement si « enabled » ET la clé GATEWAY_LOGIN_LIMIT=on du fichier
+  # d'amonts. Compteur par IP coupé tant qu'il vaut 0.
   login-limit:
     enabled: ${GATEWAY_LOGIN_LIMIT_ENABLED:false}
     max-failures: 10
+    max-failures-per-ip: ${GATEWAY_LOGIN_LIMIT_MAX_FAILURES_PER_IP:0}
     window: 15m
 
 logging:

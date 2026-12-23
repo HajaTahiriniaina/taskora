@@ -173,6 +173,8 @@ jobs:
           echo "USER $user."
       # Clé publique de test générée ici (jamais un secret du dépôt) ; la clé privée est détruite
       # aussitôt. « healthy » attendu en moins de 10 s (NF-GW-5), sans réseau.
+      # Fichier d'amonts écrit par « taskora-upstream init » lui-même (format réel, valeurs par
+      # défaut api:80) : sans lui, la gateway reste volontairement en 503 (G-ADR-12).
       - name: Démarrage en lecture seule, santé UP en moins de 10 s
         working-directory: .
         run: |
@@ -184,12 +186,18 @@ jobs:
           rm -f "$RUNNER_TEMP/gateway-private.pem"
           chmod 0755 "$keys"
           chmod 0444 "$keys/public.pem"
+          switches="$RUNNER_TEMP/gateway-switches"
+          UPSTREAMS_DIR="$switches" sh frontend/docker/taskora-upstream init
+          chmod 0755 "$switches"
+          chmod 0444 "$switches/upstreams.conf"
           trap 'docker logs gateway-ci 2>&1 | tail -n 100; docker rm -f gateway-ci > /dev/null 2>&1 || true' EXIT
           start="$(date +%s%3N)"
           docker run -d --name gateway-ci --network none --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges -e JWT_PUBLIC_KEY_PATH=/keys/public.pem -v "$keys":/keys:ro \
+            -e GATEWAY_UPSTREAMS_FILE=/run/taskora-switches/upstreams.conf \
+            -v "$switches":/run/taskora-switches:ro \
             taskora/gateway:ci > /dev/null
-          until docker exec gateway-ci bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "\"UP\"" <&3' 2> /dev/null; do
+          until docker exec gateway-ci bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && r="$(cat <&3)" && [[ "$r" == "HTTP/1."?" 200"* && "$r" == *"\"UP\""* ]]' 2> /dev/null; do
             if [ $(($(date +%s%3N) - start)) -ge 10000 ]; then
               echo "::error::gateway pas UP en 10 s (NF-GW-5)."
               exit 1
@@ -199,3 +207,28 @@ jobs:
           elapsed=$(($(date +%s%3N) - start))
           [ "$elapsed" -lt 10000 ] || { echo "::error::gateway UP en $elapsed ms (NF-GW-5 : < 10 s)."; exit 1; }
           echo "gateway UP en $elapsed ms."
+      # Preuve inverse : même conteneur durci sans fichier d'amonts, santé 503 (jamais 200).
+      - name: Sans fichier d'amonts, santé 503
+        working-directory: .
+        run: |
+          set -euo pipefail
+          keys="$RUNNER_TEMP/gateway-keys"
+          trap 'docker logs gateway-ci-sans-amonts 2>&1 | tail -n 40; docker rm -f gateway-ci-sans-amonts > /dev/null 2>&1 || true' EXIT
+          docker run -d --name gateway-ci-sans-amonts --network none --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -e JWT_PUBLIC_KEY_PATH=/keys/public.pem -v "$keys":/keys:ro \
+            taskora/gateway:ci > /dev/null
+          start="$(date +%s%3N)"
+          status=""
+          while [ -z "$status" ]; do
+            status="$(docker exec gateway-ci-sans-amonts bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && head -n 1 <&3' 2> /dev/null || true)"
+            [ -n "$status" ] && break
+            if [ $(($(date +%s%3N) - start)) -ge 10000 ]; then
+              echo "::error::aucune réponse de santé en 10 s."
+              exit 1
+            fi
+            sleep 0.25
+          done
+          case "$status" in
+            "HTTP/1."?" 503"*) echo "Sans fichier d'amonts : 503 attendu obtenu." ;;
+            *) echo "::error::santé sans fichier d'amonts : « $status » au lieu de 503."; exit 1 ;;
+          esac

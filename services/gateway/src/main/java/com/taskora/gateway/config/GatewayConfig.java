@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.cloud.gateway.config.HttpClientCustomizer;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
@@ -44,6 +45,16 @@ public class GatewayConfig {
       @Value("${gateway.upstreams.file}") String file,
       @Value("${gateway.upstreams.poll}") Duration poll) {
     return UpstreamsFileSource.watch(Path.of(file), poll);
+  }
+
+  /**
+   * Une requête, une exécution (G-ADR-13) : Reactor Netty rejoue par défaut une requête après une
+   * coupure, sans distinguer les écritures. La résolution DNS est bornée à 10 s, comme nginx.
+   */
+  @Bean
+  HttpClientCustomizer singleExecutionHttpClient() {
+    return client ->
+        client.disableRetry(true).resolver(spec -> spec.cacheMaxTimeToLive(Duration.ofSeconds(10)));
   }
 
   @Bean

@@ -18,7 +18,18 @@ public enum Family {
   NOTIFICATION_T1,
   NOTIFICATION_T2,
   NOTIFICATION_T3,
+  IMPORT_T1,
+  IMPORT_T2,
   DEFAULT;
+
+  /**
+   * Nom de la clé de {@code taskora-upstream}, utilisé dans les journaux.
+   *
+   * @return par exemple {@code BOARD_T1_UPSTREAM}
+   */
+  public String key() {
+    return name() + "_UPSTREAM";
+  }
 
   /**
    * Nom de la variable nginx du fichier d'amonts.

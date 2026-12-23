@@ -15,6 +15,13 @@ public interface ResolveUpstreamUseCase {
   ResolvedUpstream resolve(Family family);
 
   /**
+   * Indique si la gateway connaît ses amonts (G-ADR-12).
+   *
+   * @return faux tant que les réglages n'ont jamais été lus : aucun amont ne doit être appelé
+   */
+  boolean ready();
+
+  /**
    * Amont résolu.
    *
    * @param family famille
