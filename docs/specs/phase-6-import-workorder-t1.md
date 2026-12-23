@@ -300,3 +300,9 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 ## Décision de Paul (23/12/2026, seuil de lecture de board)
 - `TrelloImportCommandReaderBoundsTest.stoppedInsideOneActivity[4]` se contredit : 199 990 clés doivent être acceptées, ce qui impose de lire 2 288 770 octets, au-delà du seuil de 2 Mio. Seuil porté à 2,5 Mio par BackTesteur ; l'exigence (arrêt avant la fin du flux) ne change pas.
 - **Mémoire de board en conteneur complet** : non prouvée par l'essai du codeur ; la mesure SC-IMPORT-050 (M3, M4 et le pire cas relevé, un nom de 9 M de « é » repris 3 fois) est exigée avant la fusion.
+
+## Décisions de Paul (23/12/2026, troisième contre-revue)
+- **M3** : les liens de pièces jointes d'une carte comptent dans la borne des 200 000 éléments de l'export, et l'export est refusé (400) dès que la longueur cumulée d'une description, liens compris, dépasse 4 Mio, avant toute jointure.
+- **Mineur 1** : les éléments de `report.unmatched` comptent dans la même borne de 200 000.
+- **Mineur 2** : import applique aux clés de `data` la longueur que board accepte ; au-delà, 400 `NOT_AN_EXPORT`, board jamais appelé.
+- La mesure SC-IMPORT-050 reste exigée avant la fusion.
