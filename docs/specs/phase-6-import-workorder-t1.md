@@ -265,3 +265,10 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Q-T1-2, Q-T1-3, Q-T1-5 = oui** (`nextCardNumber` = 250 dans SC-IMPORT-002).
 - **Q-T1-4** : parité PHP conservée ; l'exemple de SC-IMPORT-005 est à corriger.
 - **Q-T1-6 = oui** : modifications de tests du §6, en commit séparé, sans retrait d'assertion d'exigence.
+
+## Décisions de Paul (23/12/2026, ambiguïtés relevées par le lot TB)
+- **`Idempotency-Key` absent ou invalide** : 400 `Le champ "Idempotency-Key" est invalide.`, même forme que les autres refus.
+- **Champ refusé** : pour un doublon, le chemin de l'une ou l'autre occurrence est admis ; pour un champ inconnu, son propre chemin (`cards[0].inconnu`).
+- **Droit `INSERT` sur `trello_import_file` absent** : 500 `Erreur interne du serveur.`, rien d'écrit, `ERROR` sans donnée. Pas de 503 : import-service rejouerait pour rien. Test à ajouter avant le lot CB.
+- **Secret d'import refusé au démarrage** : la ligne de journal nomme la variable, jamais sa valeur (`ERROR`, `INFO` si elle est absente).
+- **ID5, 4 Mio par description ou commentaire** : contrôlé par import-service seul (lot TI). board ne le revérifie pas ; un dépassement y tombe sous la règle générale du 500, rien d'écrit.
