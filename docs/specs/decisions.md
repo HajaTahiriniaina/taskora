@@ -420,3 +420,11 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **Surveillance, extension (utilisateur : « Oui, je valide »)** : 1 h d'éveil et un essai valent aussi pour les bascules de notification et la mise en service de la gateway (U-G1-1).
 - **Gateway, E9 (U-G1-3, utilisateur)** : blocage de 15 min après 10 échecs par e-mail ; compteur par adresse IP coupé pour l'instant. Révise Q-GW-1.
 - **T5** : bascule faite par l'utilisateur le 23/12 ; essai de la corbeille (mise, restauration, suppression définitive) fait dans le navigateur avec son accord, conforme.
+
+## 2026-12-23 : fin de l'attente après bascule (D-SURV-ESSAI)
+- **Utilisateur** : « Oublie les 1h de surveillance si il n'y a pas de tests durant les 1h ».
+- **Lecture du coordinateur, appliquée** : plus d'attente à durée fixe. Une tranche est conforme quand les contrôles à chaud **et** un essai réel dans l'application, fait après la bascule, sont verts, suivis d'un `check` complet (0 × 5xx, 0 `ERROR`, `FAILED=0`, `verify` code 0) lancé après l'essai. La tranche suivante peut alors partir.
+- **Sans essai, la tranche n'est pas conforme**, quelle que soit la durée écoulée.
+- Inchangés : une seule bascule à la fois, sauvegarde et retour arrière prêts, arrêt et retour au premier contrôle rouge. Un effet périodique (purge toutes les 6 h, envoi push) reste à constater, sans bloquer la suite.
+- **Remplace** les échéances T+1 h, T+4 h, T+24 h et 48 h de tous les runbooks, plans et ordres de travail à venir (notification T1 à T3, attachment T1 à T4, gateway, import).
+- **Board** T5 conforme (contrôle à T0+1 h et essai de la corbeille).

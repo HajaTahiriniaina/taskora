@@ -1,5 +1,7 @@
 # Plan notification-service : mesures N1–N7, VAPID, bascule de T1 (lecture et marquage) et retour arrière
 
+> **Surveillance (D-SURV-ESSAI, 23/12/2026)** : les échéances T+1 h, T+4 h et 48 h ci-dessous ne s'appliquent plus. Tranche conforme = contrôles à chaud verts, essai réel après la bascule, puis `check` complet vert. Sans essai, pas de tranche suivante.
+
 Auteur : Manuel-ops, 16/12/2026. Statut : **plan, rien n'est lancé**. Références : [cadrage de la phase 5](../specs/phase-5-notification-cadrage.md) §7, §8, §10, [décisions D-NOTIF-8 à 10](../specs/decisions.md), [déploiement de T0 du 15/12](../reviews/2026-12-15-notification-t0-deploiement.md), [runbook board T2–T5](runbook-bascule-board-T2-T5.md) (pré-contrôle Q7, seuil, conventions). **Liste des go : [go-list.md](go-list.md).**
 
 ## 0. État constaté (16/12/2026)

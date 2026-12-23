@@ -1,5 +1,7 @@
 # Plan de déploiement d'attachment-service : P3-T0 (non routé), mesures M1–M12, puis bascule de T1
 
+> **Surveillance (D-SURV-ESSAI, 23/12/2026)** : les échéances T+1 h, T+4 h et 48 h ci-dessous ne s'appliquent plus. Tranche conforme = contrôles à chaud verts, essai réel après la bascule, puis `check` complet vert. Sans essai, pas de tranche suivante.
+
 Auteur : Manuel-ops, 16/12/2026. Statut : **plan, rien n'est lancé**. Modèle : [déploiement de notification T0](../reviews/2026-12-15-notification-t0-deploiement.md). Références : [ordre de travail T1](../specs/phase-4-attachment-workorder-t1.md) §1.3, §5, §8, SC-ATTACH-042/043 ; [attachment-migration.md](../architecture/attachment-migration.md) §4.4, §7, §8, §9 ; [runbook board T2–T5](runbook-bascule-board-T2-T5.md) (pré-contrôle Q7, conventions, seuil 0 × 5xx et ≤ 5 sondes sans réponse). **Liste des go : [go-list.md](go-list.md).**
 
 Répétitions faites pour ce plan (piles jetables, sous verrou, supprimées) : [RB0–RB9 de T1 et signature MinIO](../reviews/2026-12-15-attachment-t1-rehearsal.md), [latence SC-ATTACH-043](../reviews/2026-12-15-attachment-t1-latency.md).

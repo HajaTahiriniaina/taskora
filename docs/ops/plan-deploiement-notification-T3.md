@@ -1,5 +1,7 @@
 # Plan : bascule de notification T3 (création interne et envoi push) et retour arrière
 
+> **Surveillance (D-SURV-ESSAI, 23/12/2026)** : les échéances T+1 h, T+4 h et 48 h ci-dessous ne s'appliquent plus. Tranche conforme = contrôles à chaud verts, essai réel après la bascule, puis `check` complet vert. Sans essai, pas de tranche suivante.
+
 Auteur : Manuel, 23/12/2026. Statut : **plan, rien n'est lancé**, ni la bascule ni la répétition. Références : [ordre de travail T3](../specs/phase-5-notification-workorder-t3.md) (§2.3, §8, SC-NOTIF-039), [décisions](../specs/decisions.md) (T3-1 à T3-7), [demande CI](../ci/requests/notification-t3.md), [revue](../reviews/2026-12-22-notification-t3.md). Un go de l'utilisateur est requis au moment de chaque étape ; en mode automatique refusé, l'utilisateur lance lui-même les commutations.
 
 ## 0. Ce que la bascule change
