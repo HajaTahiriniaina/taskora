@@ -1360,6 +1360,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 2. Après une première lecture : dernières valeurs gardées, santé `UP`, `WARN`.
 3. Clé connue absente d'un fichier lu : `api:80` et `WARN` nommant la clé, comme la migration de `taskora-upstream`. Le port `UpstreamSettingsSource` expose l'état « jamais lu ».
 4. Une ligne `INFO` par clé dont la valeur valide change. `Family` et `RouteTable` gagnent `IMPORT_T1` et `IMPORT_T2`, à la place de leurs expressions dans `nginx.conf`.
+5. **Ligne d'amont illisible** (décision de Paul, 23/12/2026) : une ligne hors commentaire qui cite une clé connue sans respecter le format `map` rend **tout le fichier invalide**, avec un `WARN` (numéro de ligne et clé, sans le contenu) : 503 à la première lecture, dernières valeurs gardées ensuite. Seule une clé réellement absente suit le point 3.
+6. Ligne lisible mais valeur d'amont hors format : à la première lecture, fichier invalide (503, jamais `api:80`) ; ensuite, la valeur précédente de cette clé est gardée et les autres clés sont appliquées.
 
 ### G-ADR-13 — Connexions vers les amonts (G1)
 1. `spring.cloud.gateway.server.webflux.httpclient.pool.type=DISABLED` : une connexion par requête, ce que fait nginx aujourd'hui. Pas de connexion périmée après une recréation ou une fermeture pour inactivité.
@@ -1371,8 +1373,11 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 ### G-ADR-14 — E9 : limite des tentatives de connexion (G1, SC-GW-007, 025, 026)
 1. **Deux conditions** : autorisation `GATEWAY_LOGIN_LIMIT_ENABLED` (défaut `false`, `true` dans compose) **et** clé `GATEWAY_LOGIN_LIMIT=on` du fichier d'amonts (variable `$gateway_login_limit`, défaut `off`), lue à chaud. Même schéma que la purge de T5.
 2. Limite inactive : aucun corps lu, aucun compteur. Limite active : seul `POST /api/auth/login` est lu, 64 Kio au plus, puis relayé octet pour octet. C'est la seule exception à G-ADR-5.
-3. Compteurs en mémoire (`domain.loginlimit`, horloge injectée), fenêtre glissante de 15 min : par e-mail (`max-failures`, 10) et par IP (`max-failures-per-ip`, `0` = coupé, valeur de compose selon U-G1-3). Une tentative en cours occupe une place, pour qu'une rafale ne dépasse pas la limite. Échec = 401 de l'amont ; tout autre statut rend la place ; un succès vide le compteur de l'e-mail.
-4. Clé d'e-mail : approximation de la collation `utf8mb4_unicode_ci` (NFKD, sans diacritiques, minuscules, sans espaces finaux), gardée hachée. 50 000 compteurs au plus, les plus anciens évincés.
+3. Compteurs en mémoire (`domain.loginlimit`, horloge injectée), fenêtre glissante de 15 min : par e-mail (`max-failures`, 10) et par IP (`max-failures-per-ip`, `0` = coupé, valeur de compose selon U-G1-3). Une tentative en cours occupe une place, pour qu'une rafale ne dépasse pas la limite. Échec = 401 de l'amont ; tout autre statut rend la place ; un succès vide le compteur de l'e-mail, sauf le compteur commun (point 4).
+4. Clé et éviction (révisé le 23/12/2026, décisions de Paul, [ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md)) :
+   - La collation `utf8mb4_unicode_ci` n'est pas reproduite. E-mail en ASCII imprimable (U+0020 à U+007E) : clé propre, SHA-256 de l'e-mail en minuscules et sans espaces finaux. Tout autre e-mail : **un seul compteur commun**, qu'un succès ne vide jamais. Conséquence acceptée : au pire 20 essais par 15 min sur un même compte (10 sur sa clé, 10 sur le compteur commun).
+   - 50 000 compteurs au plus, e-mails et IP confondus. Au-delà, le compteur **sous le seuil** le moins récemment sollicité est évincé ; un compteur au seuil ne l'est jamais avant la fin de sa fenêtre. Si tous sont au seuil, une tentative qui demanderait un nouveau compteur est refusée en 429, `Retry-After` jusqu'à la première expiration.
+   - Les clés sont calculées hors verrou.
 5. IP : `X-Real-IP`, toujours réécrit par nginx ; `X-Forwarded-For` n'est jamais lu. IPv6 compté par /64. Un conteneur du réseau `backend` pourrait forger cet en-tête, mais il peut déjà joindre identity directement.
 6. Refus : 429, corps du contrat, `Retry-After` en secondes (≥ 1). Journal : IP tronquée et empreinte de l'e-mail. Un redémarrage remet les compteurs à zéro : accepté.
 
