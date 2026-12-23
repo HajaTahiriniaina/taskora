@@ -1,0 +1,14 @@
+# Répétition SEULEMENT (pile jetable taskora-notif-t3-rehearsal, rehearsal-notification-t3.sh) : état
+# d'avant T3 pour api et aucune sortie vers un service push réel. Hors des docker-compose*.yml de la
+# racine. Jamais dans la pile d'exploitation.
+services:
+  api:
+    # Aucun backend/.env lu, même s'il existe dans le checkout.
+    env_file: !reset []
+    # Symfony envoie lui-même les bannières (réseau « default », avec sortie) : le service push des
+    # abonnements synthétiques est renvoyé sur la boucle locale du conteneur.
+    extra_hosts:
+      - "fcm.googleapis.com:127.0.0.1"
+    environment:
+      # Vide au départ (api d'avant T3), posé par le script à l'étape 2 du §8.
+      INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${REH_API_T3_SECRET:-}
