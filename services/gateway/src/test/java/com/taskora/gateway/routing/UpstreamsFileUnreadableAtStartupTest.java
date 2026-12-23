@@ -63,12 +63,15 @@ class UpstreamsFileUnreadableAtStartupTest {
     try (ConfigurableApplicationContext context =
         new SpringApplicationBuilder(com.taskora.gateway.GatewayApplication.class)
             .web(WebApplicationType.REACTIVE)
-            .properties(
-                "server.port=0",
-                "GATEWAY_UPSTREAMS_FILE=" + file,
-                "GATEWAY_UPSTREAMS_POLL=100ms",
-                "JWT_PUBLIC_KEY_PATH=" + FIX.publicKeyFile)
-            .run()) {
+            // En ARGUMENTS : « properties(…) » ne pose que des valeurs par défaut,
+            // qu'application.yml
+            // écrase (server.port: 8080, le port de la pile de production).
+            .run(
+                "--server.port=0",
+                "--server.address=127.0.0.1",
+                "--GATEWAY_UPSTREAMS_FILE=" + file,
+                "--GATEWAY_UPSTREAMS_POLL=100ms",
+                "--JWT_PUBLIC_KEY_PATH=" + FIX.publicKeyFile)) {
       int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
       String bearer = FIX.bearer("camille@exemple.fr");
 

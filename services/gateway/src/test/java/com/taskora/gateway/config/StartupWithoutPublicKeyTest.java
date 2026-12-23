@@ -31,17 +31,19 @@ class StartupWithoutPublicKeyTest {
 
   private ConfigurableApplicationContext start(String keyPath) throws Exception {
     Class<?> app = applicationClass();
-    List<String> properties = new ArrayList<>();
-    properties.add("server.port=0");
-    properties.add("GATEWAY_UPSTREAMS_FILE=" + FIXTURE.upstreamsFile);
-    properties.add("GATEWAY_UPSTREAMS_POLL=100ms");
+    // En ARGUMENTS : « properties(…) » ne pose que des valeurs par défaut, qu'application.yml
+    // écrase (server.port: 8080, le port de la pile de production).
+    List<String> args = new ArrayList<>();
+    args.add("--server.port=0");
+    args.add("--server.address=127.0.0.1");
+    args.add("--GATEWAY_UPSTREAMS_FILE=" + FIXTURE.upstreamsFile);
+    args.add("--GATEWAY_UPSTREAMS_POLL=100ms");
     if (keyPath != null) {
-      properties.add("JWT_PUBLIC_KEY_PATH=" + keyPath);
+      args.add("--JWT_PUBLIC_KEY_PATH=" + keyPath);
     }
     return new SpringApplicationBuilder(app)
         .web(WebApplicationType.REACTIVE)
-        .properties(properties.toArray(String[]::new))
-        .run();
+        .run(args.toArray(String[]::new));
   }
 
   @Test
