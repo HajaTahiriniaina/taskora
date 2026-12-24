@@ -31,3 +31,4 @@ Secrets synthétiques générés dans le job, masqués, détruits avec la pile. 
 ## Suites (Manuel, 23/12/2026)
 - Passe **A3-VAPID** ajoutée à `notification-compat` : `T3MirrorCompatibilityTest` rejouée avec la paire synthétique ; le job exige `configured=true` des deux côtés et au moins 500 lignes ajoutées à la file.
 - NT2-T3 : [script de répétition](../../ops/scripts/rehearsal-notification-t3.sh) et [plan de bascule](../../ops/plan-deploiement-notification-T3.md). Répétition **non lancée**.
+- 24/12/2026 : répétition SC-NOTIF-039 en CI (workflow `rehearsal-notification-t3`, trois passages) et scripts `go-notification-t3.sh`, `check-notification-t3.sh` ; `push-drain=abandon` n'y est plus rejoué (couvert par `PushDrainCommandIT`).
