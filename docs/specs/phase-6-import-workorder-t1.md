@@ -317,3 +317,7 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 - **Export refusé par MariaDB (500)** : les données sérialisées d'une activité sont limitées à **4 Mio d'UTF-8**, comme une description ou un commentaire (ID5) ; au-delà, 400 `NOT_AN_EXPORT` par import-service, board jamais appelé. `max_allowed_packet` n'est pas modifié. Tests rouges d'abord ; vérifier aussi que les lots d'insertion restent sous 16 Mio pour toute valeur admise.
 - **M4 (board à 731 Mio pour un seuil de 690)** : la règle du §7 s'applique, `mem_limit` de board à **1024 Mio**, borne de 64 Mio inchangée, puis nouvelle mesure des cas isolés et cumulés. Sans effet en production avant un `docker compose up`.
 - Pas de fusion de la PR #81 avant une mesure entièrement verte ; M1, M2, M5 et M6 du §7 sont mesurés en même temps.
+
+## Décision de Paul (24/12/2026, deuxième mesure SC-IMPORT-050, `7875b8e`)
+- Cas isolés tous verts. En cumulé, board atteint 929 puis 960 Mio pour un seuil de 921 : le tas suit la limite (75 % de 1024 = 768 Mio), donc relever `mem_limit` n'a pas ajouté de marge hors tas.
+- **Tas de board ramené à 60 % (environ 614 Mio)**, `mem_limit` à 1024 Mio et seuil de 90 % inchangés. Le tas de 576 Mio suffisait à tous les cas de la première mesure. Mesure refaite, isolée et cumulée ; elle doit être verte sans tolérance nouvelle.
