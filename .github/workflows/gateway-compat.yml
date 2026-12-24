@@ -1,0 +1,246 @@
+# Validations de la gateway à travers la pile (docs/ci/requests/gateway-g1.md GG1-5 ; ordre de travail
+# phase 7 G1, R3) : pile compose jetable, toutes les tranches sur leur service, tests JUnit
+# @Tag("compat") dans le conteneur docker/compat-runner (gateway-run.sh) :
+#   passe A  API_GATEWAY_UPSTREAM=legacy : miroir enregistré, routage ;
+#   passe B  gateway:8080 : miroir comparé, périmètre des écarts, routage (passe C comprise) ;
+#   passe D  retour à legacy : routage, état initial retrouvé.
+# Aucun effet sur l'exploitation : la clé reste à « legacy » et le profil « gateway » inactif par défaut.
+name: gateway-compat
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « gateway » ; PR et lancement manuel.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  gateway-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-gateway
+      # Projet dédié (jamais « taskora »). --env-file /dev/null : aucun .env lu. Aucune surcouche de
+      # sortie réseau (import-egress, notification-egress, S3).
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-gateway
+        -f docker-compose.yml -f docker-compose.attachment-local.yml
+        --profile identity --profile board --profile attachment --profile notification --profile import
+        --profile gateway
+      RUNNER_IMAGE: taskora-ci-gateway-runner:local
+      WEB_BIND: 127.0.0.1
+      API_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      # Toutes les tranches sur leur service ; seule la clé de la gateway change entre les passes.
+      IDENTITY_UPSTREAM: identity:8080
+      BOARD_T1_UPSTREAM: board:8080
+      BOARD_T2_UPSTREAM: board:8080
+      BOARD_T3_UPSTREAM: board:8080
+      BOARD_T4_UPSTREAM: board:8080
+      BOARD_T5_UPSTREAM: board:8080
+      TRASH_PURGE_OWNER: board
+      ATTACHMENT_T1_UPSTREAM: attachment:8080
+      ATTACHMENT_T2_UPSTREAM: attachment:8080
+      ATTACHMENT_T3_UPSTREAM: attachment:8080
+      ATTACHMENT_T4_UPSTREAM: attachment:8080
+      NOTIFICATION_T1_UPSTREAM: notification:8080
+      NOTIFICATION_T2_UPSTREAM: notification:8080
+      NOTIFICATION_T3_UPSTREAM: notification:8080
+      IMPORT_T1_UPSTREAM: import:8080
+      IMPORT_T2_UPSTREAM: import:8080
+      API_GATEWAY_UPSTREAM: legacy
+      GATEWAY_LOGIN_LIMIT: "off"
+      NOTIFICATION_INTERNAL_URL: http://web:8088
+      STORAGE_INTERNAL_URL: http://web:8088
+      # En-tête X-Taskora-Backend : preuve de l'amont.
+      BOARD_ROUTING_MARKER: "on"
+      ATTACHMENT_ROUTING_MARKER: "on"
+      NOTIFICATION_ROUTING_MARKER: "on"
+      IMPORT_ROUTING_MARKER: "on"
+      BOARD_GRANT_COMMENT_FILES: "on"
+      BOARD_GRANT_TRELLO_IMPORT: "on"
+      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+
+      # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12).
+      - name: Secrets éphémères
+        run: |
+          seen=""
+          for name in $SECRET_NAMES; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # Dépôt Maven préchauffé sur le runner (réseau) : les tests compat tournent ensuite HORS LIGNE
+      # dans le conteneur attaché au réseau interne « backend ».
+      - name: Préchauffage Maven (hors ligne ensuite)
+        working-directory: services
+        run: ./mvnw -B -ntp -pl gateway -am verify -Pcompat -DskipITs -Dtest=GatewayArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Conteneur des tests compat (JDK + client Docker)
+        run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
+
+      - name: Démarrer la pile
+        run: $COMPOSE up -d --build
+
+      - name: Attendre tous les services et web
+        id: stack
+        run: |
+          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
+          deadline=$((SECONDS + 600))
+          for svc in database api identity board attachment notification import gateway; do
+            until [ "$(health "$svc")" = healthy ]; do
+              if [ "$SECONDS" -ge "$deadline" ]; then
+                $COMPOSE ps
+                echo "::error::$svc n'est pas « healthy » après 10 min"
+                exit 1
+              fi
+              sleep 5
+            done
+          done
+          until curl -fsS -o /dev/null http://127.0.0.1:8080/ && curl -fsS -o /dev/null http://127.0.0.1:8080/api/health; do
+            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::web n'est pas prêt après 10 min"; exit 1; }
+            sleep 5
+          done
+          $COMPOSE ps
+
+      # Preuve de l'amont d'identity (GatewayRoutingCompatTest) : ses comptes ont un id >= 1 000 000.
+      - name: Aligner l'allocation des ids d'identity
+        id: ids
+        run: |
+          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
+          $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+
+      - name: Relever l'état des conteneurs
+        id: state
+        run: |
+          set -euo pipefail
+          for svc in database api converter web identity board attachment notification import gateway; do
+            id="$($COMPOSE ps -q "$svc")"
+            [ -n "$id" ] || { echo "::error::$svc sans conteneur"; exit 1; }
+            docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$id" > "$RUNNER_TEMP/$svc-state.ref"
+          done
+
+      - name: "Passe A : legacy, miroir enregistré et routage"
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          docker/compat-runner/gateway-run.sh a GatewayMirrorCompatTest -Dcompat.mirror.phase=record
+          docker/compat-runner/gateway-run.sh a-routage GatewayRoutingCompatTest
+
+      # Retour à legacy dans le « trap » : fait même si la passe échoue.
+      - name: "Passe B : gateway:8080, miroir comparé, périmètre et routage (passe C), puis retour"
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          back() { $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy > /dev/null; }
+          trap back EXIT
+          $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=gateway:8080 > /dev/null
+          docker/compat-runner/gateway-run.sh b GatewayMirrorCompatTest -Dcompat.mirror.phase=compare
+          docker/compat-runner/gateway-run.sh b-perimetre GatewayMirrorScopeTest
+          docker/compat-runner/gateway-run.sh b-routage GatewayRoutingCompatTest
+
+      - name: "Passe D : retour à legacy"
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy > /dev/null
+          $COMPOSE exec -T web taskora-upstream show | grep -x 'API_GATEWAY_UPSTREAM=legacy'
+          docker/compat-runner/gateway-run.sh d GatewayRoutingCompatTest
+
+      # Les tests arrêtent ou redémarrent web, gateway et notification ; aucun conteneur n'est recréé.
+      - name: Aucun conteneur recréé, aucun redémarrage hors web, gateway et notification
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          status=0
+          for svc in database api converter web identity board attachment notification import gateway; do
+            id="$($COMPOSE ps -aq "$svc")"
+            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$id")"
+            ref="$(cat "$RUNNER_TEMP/$svc-state.ref")"
+            case "$svc" in
+              web | gateway | notification) now="${now%% *}"; ref="${ref%% *}" ;;
+            esac
+            if [ "$now" != "$ref" ]; then
+              echo "::error::$svc recréé ou redémarré pendant les passes"
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # Toujours exécuté et bloquant : secrets éphémères, jeton JWT et e-mail semé dans les journaux de
+      # gateway et de web ; chaîne de requête dans ceux de gateway (web journalise la requête entière).
+      # Les rapports ne sont publiés que sans secret ni jeton.
+      - name: Contrôle de fuite des journaux et des rapports
+        id: leak
+        if: always()
+        env:
+          STACK: ${{ steps.stack.outcome }}
+        run: |
+          set -euo pipefail
+          jwt='eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+'
+          gateway="$RUNNER_TEMP/gateway.log"
+          web="$RUNNER_TEMP/web.log"
+          $COMPOSE logs --no-color gateway > "$gateway" 2>&1 || true
+          $COMPOSE logs --no-color web > "$web" 2>&1 || true
+
+          reports=()
+          for dir in services/gateway/target/surefire-reports services/gateway/target/gateway-mirror; do
+            if [ -d "$dir" ]; then reports+=("$dir"); fi
+          done
+          dirty=""
+          if [ "${#reports[@]}" -gt 0 ]; then
+            for name in $SECRET_NAMES; do
+              if [ -n "${!name:-}" ] && grep -rqaF -- "${!name}" "${reports[@]}"; then dirty="$dirty $name"; fi
+            done
+            if grep -rqaE "$jwt" "${reports[@]}"; then dirty="$dirty jeton-JWT"; fi
+          fi
+          if [ -z "$dirty" ]; then echo "clean=true" >> "$GITHUB_OUTPUT"; else echo "clean=false" >> "$GITHUB_OUTPUT"; fi
+
+          leak=""
+          if [ "$STACK" = success ] && { [ ! -s "$gateway" ] || [ ! -s "$web" ]; }; then leak=" journaux-vides"; fi
+          for name in $SECRET_NAMES; do
+            if [ -n "${!name:-}" ] && grep -qaF -- "${!name}" "$gateway" "$web"; then leak="$leak $name"; fi
+          done
+          if grep -qaE "$jwt" "$gateway" "$web"; then leak="$leak jeton-JWT"; fi
+          if grep -qaF '@exemple.test' "$gateway" "$web"; then leak="$leak e-mail"; fi
+          if grep -qaE '/(api|uploads)/[^ "]*\?|q=Car|limit=10|labels(\[\]|%5B%5D)=' "$gateway"; then
+            leak="$leak chaîne-de-requête(gateway)"
+          fi
+          rm -f "$gateway" "$web"
+          if [ -n "$dirty" ]; then echo "::error::Secret ou jeton dans les rapports :$dirty (non publiés)."; fi
+          if [ -n "$leak" ]; then echo "::error::Fuite dans les journaux de gateway ou de web :$leak"; fi
+          [ -z "$dirty$leak" ]
+
+      - name: Rapports de tests
+        if: always() && steps.leak.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-compat-reports
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            services/gateway/target/surefire-reports/
+            services/gateway/target/gateway-mirror/
+
+      # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
+      - name: Arrêt de la pile
+        if: always()
+        run: |
+          $COMPOSE down -v --remove-orphans
+          docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
