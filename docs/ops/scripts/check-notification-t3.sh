@@ -56,7 +56,9 @@ echo "requêtes web : $q ; 5xx : $x ; appels de board servis par notification : 
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
-  printf '%s\n' "$l" | grep -cE "$2"
+  # Une sonde {} refusée en 400 par Symfony (déploiement commun, portes) n'est pas une erreur.
+  l=$(grep -vF 'BadRequestHttpException: \"Le champ \"eventId\" est obligatoire.' <<< "$l")
+  grep -cE "$2" <<< "$l"
 }
 en=$(compte notification ' ERROR ')
 eb=$(compte board ' ERROR ')

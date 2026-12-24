@@ -16,11 +16,11 @@ export D="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
 stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
 # shellcheck source=session.sh
 . "$OPS/session.sh" || stop "session.sh"
-# Fonctions de T2 reprises telles quelles (confirme, heure_t1, empreinte, vapid_identique, sortie réseau).
+# Fonctions de T2 reprises telles quelles (confirme, empreinte, vapid_identique, sortie réseau).
 # shellcheck source=commun-notification-t2.sh
 . "$OPS/commun-notification-t2.sh" || stop "commun-notification-t2.sh"
-# shellcheck disable=SC2034 # suffixe des arrêts de heure_t1
-T1_STOP="transmettre cette sortie"
+# Seule ligne d'erreur admise : une sonde {} refusée en 400 par Symfony écrit « Uncaught PHP Exception ».
+SONDE_API='BadRequestHttpException: \"Le champ \"eventId\" est obligatoire.'
 RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=api:80"
 ADRESSE=http://web:8088
 
@@ -35,13 +35,34 @@ apres_dc() {
   done
   perl -MPOSIX=strftime -MTime::Local=timegm -e '@t = $ARGV[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/ or die; print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(timegm($t[5], $t[4], $t[3], $t[2], $t[1] - 1, $t[0]) + 90)), "\n"' "$l"
 }
-# Remplace la fenêtre de la porte T2 : au plus une heure, jamais avant la fin du déploiement commun.
+# Fenêtre jugée : au plus une heure, jamais avant la fin du déploiement commun.
 depuis_porte() {
   local h x
   h=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
   x=$(apres_dc) || x=""
   if [[ "$x" > "$h" ]]; then h=$x; fi
   echo "$h"
+}
+# 0 × 5xx dans le journal de web et 0 ERROR (notification, board, identity ; Uncaught ou CRITICAL pour api,
+# hors sondes) sur la fenêtre de depuis_porte.
+heure_propre() {
+  local d w q x s l e=""
+  d=$(depuis_porte)
+  # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
+  curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
+  sleep 2
+  w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
+  q=$(grep -cE '" [0-9]{3} ' <<< "$w")
+  [ "$q" -ge 1 ] || stop "aucune requête dans le journal de web depuis $d : rien n'est contrôlé"
+  x=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+  for s in notification board identity api; do
+    l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs)"
+    if [ "$s" = api ]; then l=$(grep -vF "$SONDE_API" <<< "$l"); e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"
+    else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
+  done
+  echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
+  [ "$x" = 0 ] || stop "$x réponses 5xx depuis $d : transmettre cette sortie"
+  [ "$e" = " notification 0 board 0 identity 0 api 0" ] || stop "lignes d'erreur depuis $d ($e ) : transmettre cette sortie"
 }
 # sonde URL_DE_BASE : POST {} depuis api avec le secret du conteneur. Refusé avant toute écriture (400 attendu).
 sonde_interne() {
@@ -129,7 +150,7 @@ echo "appels de board servis par Symfony via web:8088 : $n"
 [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || stop "aucun appel de board par $ADRESSE depuis $DEPUIS : faire une action de recette (commenter une carte assignée à un autre compte), vérifier qu'il est notifié, puis relancer"
 p=$(dbq 'select concat((select count(*) from board.outbox_message where status="PENDING" and timestampdiff(second,available_at,utc_timestamp())>60),"/",(select count(*) from board.outbox_message where status="FAILED"))')
 [ "$p" = "0/0" ] || stop "outbox de board (en retard/en échec) : $p, attendu 0/0"
-heure_t1
+heure_propre
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS")
 echo "$R"
 porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus) : transmettre cette sortie"; }
