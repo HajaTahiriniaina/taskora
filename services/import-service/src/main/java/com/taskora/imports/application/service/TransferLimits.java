@@ -25,6 +25,11 @@ public record TransferLimits(
    * @return 40 s, 45 s, 5 s, 60 s et 500
    */
   public static TransferLimits defaults() {
-    throw new UnsupportedOperationException("import T2 : à écrire");
+    return new TransferLimits(
+        Duration.ofSeconds(40),
+        Duration.ofSeconds(45),
+        Duration.ofSeconds(5),
+        Duration.ofSeconds(60),
+        500);
   }
 }

@@ -2,6 +2,7 @@ package com.taskora.imports.adapter.in.web;
 
 import com.taskora.imports.application.port.out.BoardImportException;
 import com.taskora.imports.domain.client.TrelloCheckException;
+import com.taskora.imports.domain.file.TrelloFilesRefusedException;
 import com.taskora.imports.domain.model.ImportValidationException;
 import java.util.Arrays;
 import java.util.Map;
@@ -38,6 +39,17 @@ public class ApiErrorHandler {
    */
   @ExceptionHandler(TrelloCheckException.class)
   public ResponseEntity<Map<String, String>> trello(TrelloCheckException e) {
+    return error(e.status(), String.valueOf(e.getMessage()));
+  }
+
+  /**
+   * 404 ou 403 sur les fichiers Trello d'un tableau.
+   *
+   * @param e exception
+   * @return réponse
+   */
+  @ExceptionHandler(TrelloFilesRefusedException.class)
+  public ResponseEntity<Map<String, String>> refused(TrelloFilesRefusedException e) {
     return error(e.status(), String.valueOf(e.getMessage()));
   }
 
