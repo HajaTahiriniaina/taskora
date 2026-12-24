@@ -44,7 +44,9 @@ EXPOSE 8080 8091
 # Clé PUBLIQUE seule, montée en lecture seule (volume jwt_keys) ; ni clé privée ni passphrase (B-ADR-2).
 # Pas d'appel natif (FFM) dans board-service : --enable-native-access n'est pas nécessaire (contrairement
 # à identity, qui charge libcrypt pour bcrypt).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError" \
+# Tas à 60 % de mem_limit (1024m dans compose, soit environ 614 Mio ; I-ADR-11) : à 75 % le tas suivait la
+# limite et le pic cumulé de SC-IMPORT-050 dépassait 921 Mio faute de marge hors tas.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash).
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \

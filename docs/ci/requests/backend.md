@@ -181,7 +181,7 @@ Principe : **même orchestration que pour identity** (`ci.yml`, zones calculées
 ## B3. Stack pour `board-compat` (et développement local)
 À ajouter **sans casser** la stack actuelle ni le profil `identity` :
 1. Service `board` (profil `board`) :
-   - build `services/board-service/Dockerfile`, contexte `services/` ; multi-étapes `maven:3.10.2-eclipse-temurin-25` → `eclipse-temurin:25-jre` (digests épinglés comme identity) ; utilisateur non root (uid 10001) ; `-XX:MaxRAMPercentage=75` ; `mem_limit: 768m`, `pids_limit: 256` ;
+   - build `services/board-service/Dockerfile`, contexte `services/` ; multi-étapes `maven:3.10.2-eclipse-temurin-25` → `eclipse-temurin:25-jre` (digests épinglés comme identity) ; utilisateur non root (uid 10001) ; `-XX:MaxRAMPercentage=60` ; `mem_limit: 1024m` (I-ADR-11 : mesure SC-IMPORT-050), `pids_limit: 256` ;
    - `healthcheck` `http://localhost:8091/actuator/health` ; réseau `backend` seulement ; port publié **uniquement** par `docker-compose.board-dev.yml` (`127.0.0.1:8083:8080`) ; 8091 jamais publié ;
    - volume `jwt_keys:/run/taskora/jwt:ro` mais **seul `public.pem` est lu** (`JWT_PUBLIC_KEY_PATH`) ; **aucune** variable `JWT_PASSPHRASE` ni `JWT_PRIVATE_KEY_PATH` dans son environnement (vérifié par un test de configuration et par BackReviewer) ;
    - `depends_on` : `api` sain (clés et migrations), `database` sain, `db-init` terminé avec succès ;
@@ -293,7 +293,7 @@ Statut : **accepté** ; tests rouges jusqu'à l'étape 2 (BackCodeur), comme pr�
 
 ### Stack board-service (§B3, réalisé le 27/11/2026, étape 0 de l'ordre de travail)
 - `docker-compose.yml` :
-  - service `board` (profil `board`) conforme à B3.1 : build `services/` + `board-service/Dockerfile` (à écrire par BackCodeur), uid 10001, `read_only`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 768m`, `pids_limit: 256`, healthcheck 8091, réseau `backend` seul ;
+  - service `board` (profil `board`) conforme à B3.1 : build `services/` + `board-service/Dockerfile` (à écrire par BackCodeur), uid 10001, `read_only`, `cap_drop: ALL`, `no-new-privileges`, `mem_limit: 1024m` et tas à 60 % (768m et 75 % à la livraison du 27/11 ; I-ADR-11), `pids_limit: 256`, healthcheck 8091, réseau `backend` seul ;
   - variables de `board` : `jwt_keys` en lecture seule avec `JWT_PUBLIC_KEY_PATH` seul ; les deux secrets internes de board (jamais `INTERNAL_API_SECRET`) ; `BOARD_ROUTING_MARKER` (défaut `off`) ; `BOARD_PURGE_ENABLED=off` ;
   - `depends_on` de `board` : `database` sain, `api` sain, `db-init` terminé ;
   - `db-init` : profils `identity` **et** `board` ;
