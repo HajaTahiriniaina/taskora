@@ -19,25 +19,25 @@ for k in 1 2 3; do printf '%s\n' "$A" | grep -qx "NOTIFICATION_T${k}_UPSTREAM=ap
 git -C "$SRC" fetch -q origin main || stop "git fetch"
 git -C "$SRC" diff --quiet origin/main -- services || stop "$SRC/services diffère d'origin/main"
 [ -z "$(git -C "$SRC" status --porcelain -- services)" ] || stop "$SRC/services a des fichiers non suivis ou modifiés"
-AV=$(docker inspect taskora-notification-1 --format '{{.Image}}'); [ -n "$AV" ] || stop "image en service illisible"
-OLD=$(docker image inspect taskora-notification:avant-t1 --format '{{.Id}}' 2> /dev/null)
-[ -z "$OLD" ] || [ "$OLD" = "$AV" ] || stop "l'étiquette taskora-notification:avant-t1 désigne une autre image que celle en service"
+AV=$(docker inspect "$PROJET-notification-1" --format '{{.Image}}'); [ -n "$AV" ] || stop "image en service illisible"
+OLD=$(docker image inspect $PROJET-notification:avant-t1 --format '{{.Id}}' 2> /dev/null)
+[ -z "$OLD" ] || [ "$OLD" = "$AV" ] || stop "l'étiquette $PROJET-notification:avant-t1 désigne une autre image que celle en service"
 echo "code $(git -C "$SRC" rev-parse --short HEAD), image en service ${AV:7:12}"
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant construction"; exit 0; }
 
 echo "== 3. Etiquette de retour, construction (5 à 15 min, réseau requis)"
-docker tag "$AV" taskora-notification:avant-t1 && [ "$(docker image inspect taskora-notification:avant-t1 --format '{{.Id}}')" = "$AV" ] || stop "étiquette de retour absente"
+docker tag "$AV" $PROJET-notification:avant-t1 && [ "$(docker image inspect $PROJET-notification:avant-t1 --format '{{.Id}}')" = "$AV" ] || stop "étiquette de retour absente"
 ids > "$D/n2-ids-avant.txt"; amonts > "$D/n2-amonts-avant.txt"
-remet_tag() { docker tag taskora-notification:avant-t1 taskora-notification:latest; }
-docker build -f "$SRC/services/notification-service/Dockerfile" -t taskora-notification:latest "$SRC/services" > "$D/n2-build.log" 2>&1 ||
+remet_tag() { docker tag $PROJET-notification:avant-t1 $PROJET-notification:latest; }
+docker build -f "$SRC/services/notification-service/Dockerfile" -t $PROJET-notification:latest "$SRC/services" > "$D/n2-build.log" 2>&1 ||
   { tail -15 "$D/n2-build.log"; remet_tag; stop "construction en échec, journal : $D/n2-build.log"; }
 DR=$(docker compose --profile notification --dry-run up -d --no-deps --no-build notification 2>&1)
-N=$(echo "$DR" | grep -oE 'taskora-[a-z-]+-[0-9]+' | sort -u | tr '\n' ' ')
-[ "$N" = "taskora-notification-1 " ] || { remet_tag; stop "la simulation touche : ${N:-rien}"; }
+N=$(echo "$DR" | grep -oE "$PROJET-[a-z-]+-[0-9]+" | sort -u | tr '\n' ' ')
+[ "$N" = "$PROJET-notification-1 " ] || { remet_tag; stop "la simulation touche : ${N:-rien}"; }
 
 echo "== 4. Recréation de notification seul"
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-sain() { n=0; until [ "$(docker inspect -f '{{.State.Health.Status}}' taskora-notification-1 2> /dev/null)" = healthy ]; do n=$((n + 2)); [ $n -gt 240 ] && return 1; sleep 2; done; echo "notification saine après ~${n}s"; }
+sain() { n=0; until [ "$(docker inspect -f '{{.State.Health.Status}}' "$PROJET-notification-1" 2> /dev/null)" = healthy ]; do n=$((n + 2)); [ $n -gt 240 ] && return 1; sleep 2; done; echo "notification saine après ~${n}s"; }
 ko=0; bad() { echo "ROUGE : $*"; ko=1; }
 docker compose --profile notification up -d --no-deps --no-build notification || bad "recréation"
 sain || bad "notification non saine en 240 s"
@@ -47,9 +47,9 @@ E=$(ids | diff "$D/n2-ids-avant.txt" - | grep '^[<>]' | awk '{print $2}' | sort 
 amonts | diff "$D/n2-amonts-avant.txt" - || bad "amonts changés"
 c=$(docker compose exec -T web curl -s -m 5 -o /dev/null -w '%{http_code}' http://notification:8080/api/notifications)
 [ "$c" = 401 ] || bad "401 attendu sans jeton, reçu $c"
-e=$(docker logs --since "$T0" taskora-notification-1 2>&1 | grep -c ' ERROR '); echo "ERROR notification : $e"; [ "$e" = 0 ] || bad "erreurs au démarrage"
+e=$(docker logs --since "$T0" "$PROJET-notification-1" 2>&1 | grep -c ' ERROR '); echo "ERROR notification : $e"; [ "$e" = 0 ] || bad "erreurs au démarrage"
 if [ "$ko" = 1 ]; then
   echo "== RETOUR A L'IMAGE D'AVANT"; remet_tag; docker compose --profile notification up -d --no-deps --no-build notification; sain; exit 1
 fi
 echo "IMAGE T1 DEPLOYEE, non routée (aucun effet visible). Suite : DRY=1 bash $OPS/go-notification-t1.sh"
-echo "Retour arrière : cd /Users/macos/Sites/TrelloScoplan && docker tag taskora-notification:avant-t1 taskora-notification:latest && docker compose --profile notification up -d --no-deps --no-build notification"
+echo "Retour arrière : cd $CHECKOUT && docker tag $PROJET-notification:avant-t1 $PROJET-notification:latest && docker compose --profile notification up -d --no-deps --no-build notification"

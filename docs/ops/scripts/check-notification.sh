@@ -22,7 +22,7 @@ bad() { echo "ROUGE : $*"; ko=1; }
 
 echo "contrôle notification ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
 for s in web api board identity database converter notification; do
-  l=$(docker inspect "taskora-$s-1" --format 'running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2> /dev/null) || l=absent
+  l=$(docker inspect "$PROJET-$s-1" --format 'running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2> /dev/null) || l=absent
   echo "$s: $l"
   case "$l" in "running=true restarts=0 health=healthy" | "running=true restarts=0 health=-") ;; *) bad "$s : $l" ;; esac
 done
@@ -34,15 +34,15 @@ echo "$A" | grep -qx 'NOTIFICATION_T1_UPSTREAM=notification:8080' || bad "T1 n'e
 # Symfony « No route found ».
 if curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -q 'Ressource introuvable\.'; then echo "répondant : notification"; else bad "la réponse ne vient pas de notification-service"; fi
 
-W=$(docker logs --since "$T0" taskora-web-1 2>&1)
+W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1)
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
 x=$(n '" 5[0-9]{2} ')
 echo "requêtes web : $(n '" [0-9]{3} ') ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifications[^"]*" [0-9]{3} ') requêtes, 404 : $(n ' /api/notifications[^"]*" 404 ')"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -E 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/' | sed -E 's#/[0-9]+#/N#g' | sort | uniq -c | head; }
 
-erreurs() { docker logs --since "$T0" "taskora-$1-1" 2>&1 | grep -c ' ERROR '; }
+erreurs() { docker logs --since "$T0" "$PROJET-$1-1" 2>&1 | grep -c ' ERROR '; }
 en=$(erreurs notification); eb=$(erreurs board); ei=$(erreurs identity)
-ea=$(docker logs --since "$T0" taskora-api-1 2>&1 | grep -cE 'Uncaught|CRITICAL')
+ea=$(docker logs --since "$T0" "$PROJET-api-1" 2>&1 | grep -cE 'Uncaught|CRITICAL')
 echo "ERROR : notification $en board $eb identity $ei ; api (Uncaught, CRITICAL) $ea"
 [ "$en $eb $ei $ea" = "0 0 0 0" ] || bad "erreurs dans les journaux"
 

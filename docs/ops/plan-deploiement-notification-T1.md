@@ -15,7 +15,7 @@ Auteur : Manuel-ops, 16/12/2026. Statut : **plan, rien n'est lancé**. Référen
 **Ce qui bloque la bascule**
 1. **L'image de `notification` en service est celle de T0** (`147b0718e9b0`, depuis `e800cc2`, d'après le compte rendu du 15/12) : sans routes. **GO-N2 à faire** (§3).
 2. **Mesures N1 à N7 jamais faites** (GO-N1, §2).
-3. **Répétition RB0 à RB9 de T1 jamais faite** : ni script ni compte rendu (critère de bascule du cadrage §7.1). `go-notification-t1.sh` refuse sans compte rendu `docs/reviews/*notification-t1-rehearsal*.md`, sauf dispense explicite de l'utilisateur (`SANS_REPETITION=1`).
+3. **Répétition RB0 à RB9 de T1 jamais faite** : ni script ni compte rendu (critère de bascule du cadrage §7.1). Script : `scripts/rehearsal-notification-t1.sh`, joué en CI (`rehearsal-notification-t1.yml`). `go-notification-t1.sh` refuse sans compte rendu `docs/reviews/*repetition-notification-t1*.md` portant la ligne `REPETITION_T1=REUSSIE`, sauf dispense explicite de l'utilisateur (`SANS_REPETITION=1`).
 4. **Latence SC-NOTIF-023 non mesurée** (`docker/compat-runner/notification-t1-measure.sh`, pile jetable, environ 25 min) : aucun relevé. Non contrôlée par le script.
 
 **À savoir**

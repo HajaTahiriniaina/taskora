@@ -12,7 +12,7 @@ export D="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
 stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
 # shellcheck source=session.sh
 . "$OPS/session.sh" || stop "session.sh"
-RETOUR_CMD="cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80"
+RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80"
 
 echo "== 1. Pré-contrôle (services, redémarrages, disque)"
 SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
@@ -29,9 +29,10 @@ echo "amonts conformes"
 echo "== 3. Mesures N1-N7 et répétition"
 grep -qx 'VERDICT_T1=OK' "$D/mesures-n1-n7.txt" 2> /dev/null || stop "mesures N1-N7 absentes ou rouges : lancer mesures-notification-n1-n7.sh (GO-N1)"
 echo "mesures N1-N7 : OK"
-if ls "$OPS"/../../reviews/*notification-t1-rehearsal*.md > /dev/null 2>&1; then echo "répétition T1 : compte rendu présent"
+# Le compte rendu doit porter la ligne « REPETITION_T1=REUSSIE » : sa seule présence ne suffit pas.
+if grep -qx 'REPETITION_T1=REUSSIE' "$OPS"/../../reviews/*repetition-notification-t1*.md 2> /dev/null; then echo "répétition T1 : réussie (compte rendu)"
 elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition T1 : DISPENSEE (SANS_REPETITION=1)"
-else stop "aucun compte rendu de répétition RB0-RB9 de T1 (dispense explicite : SANS_REPETITION=1)"; fi
+else stop "aucun compte rendu de répétition RB0-RB9 de T1 réussie (dispense explicite : SANS_REPETITION=1)"; fi
 
 echo "== 4. L'image déployée contient T1, droits du compte"
 interne() { docker compose exec -T web curl -s -m 5 "$@"; }
@@ -45,7 +46,7 @@ echo "image T1 en service, droit UPDATE(is_read) présent"
 echo "== 5. Etat de la tranche précédente (board, dernière heure) et verify"
 DEPUIS=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS"); echo "$R"
-for m in '; 5xx: 0$' '^ERROR: board 0 identity 0 notification 0 api ' '^FAILED total=0$' '^verify=check exit=0$' 'verify.regressed=0'; do
+for m in '^5xx hors EN1 des notifications: 0$' '^ERROR: board 0 identity 0 notification 0 api ' '^FAILED total=0$' '^verify=check exit=0$' 'verify.regressed=0'; do
   printf '%s\n' "$R" | grep -qE -- "$m" || stop "état non conforme, critère absent : $m"
 done
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant sauvegarde"; exit 0; }
