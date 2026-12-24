@@ -25,7 +25,15 @@ amonts() { docker compose exec -T web taskora-upstream show; }
 # hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
 # du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
 hors() { perl -e 'setpgrp(0,0); exec @ARGV or die "exec: $!\n"' "$@" < /dev/null; }
-ids() { for s in web board identity api database converter notification; do echo "$s $(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}')"; done; }
+# Code 1 si un conteneur est illisible : deux relevés vides ne doivent pas passer pour identiques.
+ids() {
+  local s l r=0
+  for s in web board identity api database converter notification; do
+    l=$(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}') || { l=illisible; r=1; }
+    echo "$s $l"
+  done
+  return "$r"
+}
 
 outbox() {
   dbq 'select concat("outbox board ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from board.outbox_message where status<>"DELIVERED" group by destination,status'

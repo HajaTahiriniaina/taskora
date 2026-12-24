@@ -48,22 +48,29 @@ printf '%s\n' "$cinq" | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 
 # Symfony sert T1 (amont api:80 lu à l'instant) : jamais après la bascule, ni si l'amont est illisible.
 EN1='\] "(POST /api/notifications/[0-9]+/read|DELETE /api/notifications/[0-9]+) HTTP/[0-9.]+" 500 '
 exclus=0; t1="pas api:80, aucune exclusion"
-if docker exec "$PROJET-web-1" taskora-upstream show 2> /dev/null | grep -qx 'NOTIFICATION_T1_UPSTREAM=api:80'; then
-  t1="Symfony sert T1"; exclus=$(printf '%s\n' "$cinq" | grep -cE "$EN1")
+# Pas de tube vers « grep -q » : il ferme le tube au premier résultat, l'émetteur meurt de SIGPIPE et pipefail
+# rend la condition fausse alors que la ligne est là (check-tubes.sh).
+amont_t1=""
+if A=$(docker exec "$PROJET-web-1" taskora-upstream show 2> /dev/null); then
+  amont_t1=$(printf '%s\n' "$A" | sed -n 's/^NOTIFICATION_T1_UPSTREAM=//p')
 fi
+case "$amont_t1" in
+  api:80) t1="Symfony sert T1"; exclus=$(printf '%s\n' "$cinq" | grep -cE "$EN1") ;;
+  '') t1="amont T1 illisible, aucune exclusion" ;;
+esac
 total=$(printf '%s\n' "$WEBLOG" | grep -cE '" 5[0-9]{2} ')
 if [ "$WEBLU" = 1 ] && [ -n "$WEBLOG" ]; then hors=$((total - exclus)); else hors="illisible (journal de web en échec ou vide)"; fi
 echo "5xx EN1 exclus: $exclus ($t1)"
 echo "5xx hors EN1 des notifications: $hors"
 echo "404: $(printf '%s\n' "$WEBLOG" | grep -cE '" 404 ') ; 403: $(printf '%s\n' "$WEBLOG" | grep -cE '" 403 ')"
 echo "ERROR: board $(compte board -c ' ERROR ') identity $(compte identity -c ' ERROR ') notification $(compte notification -c ' ERROR ') api $(compte api -ciE 'error|critical|exception')"
-echo "transactions abandonnees (WARN board): $(docker logs --since "$SINCE" "$PROJET-board-1" 2>&1 | grep -c 'Transaction abandonnée')"
+echo "transactions abandonnees (WARN board): $(compte board -c 'Transaction abandonnée')"
 db 'select concat("outbox board ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from board.outbox_message where status in ("PENDING","FAILED") group by destination,status'
 db 'select concat("outbox board HELD (normal)=",count(*)) from board.outbox_message where status="HELD"'
 db 'select concat("outbox identity ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from identity.outbox_message where status in ("PENDING","FAILED") group by destination,status'
 db 'select concat("FAILED total=",(select count(*) from board.outbox_message where status="FAILED")+(select count(*) from identity.outbox_message where status="FAILED"))'
 if [ "$LABEL" = t5 ]; then
-  echo "purge (journaux, nombres): board executed=$(docker logs --since "$SINCE" "$PROJET-board-1" 2>&1 | grep -c 'trash-purge pass side=board outcome=executed') api executed=$(docker logs --since "$SINCE" "$PROJET-api-1" 2>&1 | grep -c 'trash-purge pass side=api outcome=executed')"
+  echo "purge (journaux, nombres): board executed=$(compte board -c 'trash-purge pass side=board outcome=executed') api executed=$(compte api -c 'trash-purge pass side=api outcome=executed')"
 fi
 mkdir -p "$D"
 OUT="$D/verify-check-$LABEL-$(date -u +%m%d-%H%M).log"

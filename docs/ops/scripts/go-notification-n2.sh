@@ -16,12 +16,13 @@ RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTI
 
 echo "== 1. Pré-contrôle"; SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
 echo "== 2. Non routé, place, code à construire"
-A=$(amonts) || stop "amonts illisibles"
-for k in 1 2 3; do printf '%s\n' "$A" | grep -qx "NOTIFICATION_T${k}_UPSTREAM=api:80" || stop "NOTIFICATION_T${k}_UPSTREAM n'est pas api:80"; done
+A=$(amonts) && [ -n "$A" ] || stop "amonts illisibles"
+for k in 1 2 3; do grep -qx "NOTIFICATION_T${k}_UPSTREAM=api:80" <<< "$A" || stop "NOTIFICATION_T${k}_UPSTREAM n'est pas api:80"; done
 [ "$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')" -ge 10 ] || stop "moins de 10 Gio libres"
 git -C "$SRC" fetch -q origin main || stop "git fetch"
 git -C "$SRC" diff --quiet origin/main -- services || stop "$SRC/services diffère d'origin/main ; mettre à jour le worktree puis relancer : git -C $SRC fetch origin main && git -C $SRC checkout --detach origin/main"
-[ -z "$(git -C "$SRC" status --porcelain -- services)" ] || stop "$SRC/services a des fichiers non suivis ou modifiés"
+S=$(git -C "$SRC" status --porcelain -- services) || stop "git status illisible"
+[ -z "$S" ] || stop "$SRC/services a des fichiers non suivis ou modifiés"
 AV=$(docker inspect "$PROJET-notification-1" --format '{{.Image}}'); [ -n "$AV" ] || stop "image en service illisible"
 OLD=$(docker image inspect $PROJET-notification:avant-t1 --format '{{.Id}}' 2> /dev/null)
 [ -z "$OLD" ] || [ "$OLD" = "$AV" ] || stop "l'étiquette $PROJET-notification:avant-t1 désigne une autre image que celle en service"
@@ -30,7 +31,8 @@ echo "code $(git -C "$SRC" rev-parse --short HEAD), image en service ${AV:7:12}"
 
 echo "== 3. Etiquette de retour, construction (5 à 15 min, réseau requis)"
 docker tag "$AV" $PROJET-notification:avant-t1 && [ "$(docker image inspect $PROJET-notification:avant-t1 --format '{{.Id}}')" = "$AV" ] || stop "étiquette de retour absente"
-ids > "$D/n2-ids-avant.txt"; amonts > "$D/n2-amonts-avant.txt"
+ids > "$D/n2-ids-avant.txt" || stop "identifiants des conteneurs illisibles"
+amonts > "$D/n2-amonts-avant.txt" || stop "amonts illisibles"
 VERT=0
 sain() {
   n=0
@@ -70,8 +72,10 @@ docker compose --profile notification up -d --no-deps --no-build notification ||
 sain || bad "notification non saine en 240 s"
 
 echo "== 5. Contrôles"
-E=$(ids | diff "$D/n2-ids-avant.txt" - | grep '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' '); [ "$E" = "notification " ] || bad "conteneurs changés : ${E:-aucun}"
-amonts | diff "$D/n2-amonts-avant.txt" - || bad "amonts changés"
+ids > "$D/n2-ids-apres.txt" || bad "identifiants des conteneurs illisibles"
+E=$(diff "$D/n2-ids-avant.txt" "$D/n2-ids-apres.txt" | grep '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' '); [ "$E" = "notification " ] || bad "conteneurs changés : ${E:-aucun}"
+if amonts > "$D/n2-amonts-apres.txt"; then diff "$D/n2-amonts-avant.txt" "$D/n2-amonts-apres.txt" || bad "amonts changés"
+else bad "amonts illisibles"; fi
 c=$(docker compose exec -T web curl -s -m 5 -o /dev/null -w '%{http_code}' http://notification:8080/api/notifications)
 [ "$c" = 401 ] || bad "401 attendu sans jeton, reçu $c"
 if L=$(docker logs --since "$T0" "$PROJET-notification-1" 2>&1) && [ -n "$L" ]; then

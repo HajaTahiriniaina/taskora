@@ -25,14 +25,16 @@ fail() { say "ECHEC: $*"; ko=1; }
 timeout 20 docker version > /dev/null 2>&1 && say "docker-ok" || { fail "docker muet"; exit 1; }
 
 now=$(date +%s)
-boot=$(sysctl -n kern.boottime | sed -E 's/^\{ sec = ([0-9]+),.*/\1/')
-say "machine: démarrée il y a $(( (now - boot) / 3600 )) h ($(date -r "$boot" '+%Y-%m-%d %H:%M %Z'))"
+# Une date illisible vaudrait 0, soit « démarrée depuis des années » : faux vert. Elle est donc un échec.
+boot=$(sysctl -n kern.boottime | sed -nE 's/^\{ sec = ([0-9]+),.*/\1/p') || boot=""
+if [ -z "$boot" ]; then fail "date de démarrage de la machine illisible"; boot=$now
+else say "machine: démarrée il y a $(( (now - boot) / 3600 )) h ($(date -r "$boot" '+%Y-%m-%d %H:%M %Z'))"; fi
 
 # Témoin du démon : converter n'est jamais recréé par les go ; son StartedAt = dernier démarrage du démon.
 witness=$(docker inspect "$PROJET-converter-1" --format '{{.State.StartedAt}}' 2> /dev/null)
 if [ -z "$witness" ]; then fail "$PROJET-converter-1 introuvable"; else
   # StartedAt est en UTC (RFC 3339 avec fractions) ; on garde les 19 premiers caractères.
-  w=$(date -j -u -f '%Y-%m-%dT%H:%M:%S' "${witness:0:19}" +%s 2> /dev/null || echo 0)
+  w=$(date -j -u -f '%Y-%m-%dT%H:%M:%S' "${witness:0:19}" +%s 2> /dev/null) || { fail "StartedAt de converter illisible"; w=$now; }
   age_h=$(( (now - w) / 3600 ))
   say "démon (converter StartedAt)=$witness ; il y a ${age_h} h"
   [ "$age_h" -ge "$MIN_H" ] || fail "moins de ${MIN_H} h sans redémarrage du démon (Q7)"
@@ -54,7 +56,7 @@ done
 say "santé publique: $(curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/api/health")"
 
 if [ "${SHOW:-0}" = 1 ]; then
-  say "--- amonts"; docker compose exec -T web taskora-upstream show
+  say "--- amonts"; docker compose exec -T web taskora-upstream show || fail "amonts illisibles"
 fi
 [ "$ko" = 0 ] && say "PRE-CONTROLE VERT" || say "PRE-CONTROLE ROUGE : ne pas lancer le go"
 exit "$ko"

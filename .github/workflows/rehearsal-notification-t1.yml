@@ -15,6 +15,7 @@ on:
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
       - docs/ops/scripts/check-t2.sh
+      - docs/ops/scripts/check-tubes.sh
       - .github/workflows/rehearsal-notification-t1.yml
 
 permissions: {}
@@ -43,8 +44,13 @@ jobs:
       - name: Lint (shellcheck, actionlint)
         run: |
           shellcheck -x -S warning docs/ops/scripts/rehearsal-notification-t1.sh
-          shellcheck -x -S error docs/ops/scripts/{go-notification-n2,go-notification-t1,check-notification,mesures-notification-n1-n7,session,precontrole,check-t2}.sh
+          shellcheck -x -S error docs/ops/scripts/{go-notification-n2,go-notification-t1,check-notification,mesures-notification-n1-n7,session,precontrole,check-t2,check-tubes}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-notification-t1.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: |
+          docs/ops/scripts/check-tubes.sh
+          # Pour mémoire : codes (émetteur, grep) quand l'émetteur écrit encore après la ligne trouvée.
+          { echo x; sleep 0.3; echo y; } | grep x > /dev/null; echo "grep vers /dev/null : ${PIPESTATUS[*]}"
       - name: Répétition RB0 à RB9
         env:
           OUT: ${{ runner.temp }}/rehearsal-t1

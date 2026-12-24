@@ -82,7 +82,15 @@ wait_healthy() {
   done
 }
 show() { dc exec -T web taskora-upstream show; }
-amont() { show | grep -x "$1=.*" | cut -d= -f2; }
+amont() { local a; a="$(show)" || { echo illisible; return; }; printf '%s\n' "$a" | sed -n "s/^$1=//p"; }
+# nombre MOTIF COMMANDE... : lignes de la sortie de COMMANDE qui répondent au motif ; « illisible » si elle
+# échoue (un 0 obtenu d'une commande en échec serait un faux vert).
+nombre() {
+  local motif=$1 l
+  shift
+  l="$("$@" 2>&1)" || { echo illisible; return; }
+  grep -c -- "$motif" <<< "$l"
+}
 
 cleanup() {
   status=$?
@@ -97,9 +105,9 @@ cleanup() {
       log "=== nettoyage : down -v de $P"
       dc down -v --remove-orphans --rmi local > "$OUT/logs/down.log" 2>&1 || ko "down -v en échec"
       docker image rm "$P-notification:avant-t1" > /dev/null 2>&1
-      expect "conteneurs restants" "$(docker ps -aq --filter "label=com.docker.compose.project=$P" | wc -l | tr -d ' ')" 0
-      expect "volumes restants" "$(docker volume ls -q --filter "label=com.docker.compose.project=$P" | wc -l | tr -d ' ')" 0
-      expect "réseaux restants" "$(docker network ls -q --filter "label=com.docker.compose.project=$P" | wc -l | tr -d ' ')" 0
+      expect "conteneurs restants" "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" 0
+      expect "volumes restants" "$(nombre . docker volume ls -q --filter "label=com.docker.compose.project=$P")" 0
+      expect "réseaux restants" "$(nombre . docker network ls -q --filter "label=com.docker.compose.project=$P")" 0
       fin_etape
     fi
   fi
@@ -115,7 +123,7 @@ trap 'exit 130' INT TERM
 
 # ------------------------------------------------------------------ RB0 : pile dans l'état de la production
 log "=== pile neuve $P (ports $W_PORT, $A_PORT, $D_PORT)"
-[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$P")" ] || die "des conteneurs du projet $P existent déjà"
+[ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
 git -C "$REPO" archive "$PROD_SHA" | tar -x -C "$OUT/prod" || die "archive de $PROD_SHA"
 git -C "$REPO" archive "$T0_SHA" services | tar -x -C "$OUT/t0" || die "archive de $T0_SHA"
 log "frontend/ entre $T0_SHA et $PROD_SHA : $(git -C "$REPO" diff --name-only "$T0_SHA" "$PROD_SHA" -- frontend | wc -l | tr -d ' ') fichier(s) modifié(s)"
@@ -467,7 +475,7 @@ ARGS=(essai)
 gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
 expect "contrôle avec docker logs de notification en échec, code" "$RC" 1
 dit "journal de service illisible jugé rouge" "notification illisible"
-expect "répondant" "$(curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -c 'Ressource introuvable\.')" 1
+expect "répondant" "$(nombre 'Ressource introuvable\.' curl -s -m 5 "$BASE/api/notifications/sonde/amont")" 1
 latence "après (notification-service)"
 
 # ------------------------------------------------------------------ RB4 : retour arrière
@@ -475,7 +483,7 @@ etape RB4 "retour arrière par la commande affichée"
 t0="$(now)"
 "${GOENV[@]}" bash -c "$RETOUR" > "$OUT/logs/retour-arriere.log" 2>&1 && ok "commande de retour jouée en $(elapsed "$t0") s" || ko "commande de retour en échec"
 expect "amont T1" "$(amont NOTIFICATION_T1_UPSTREAM)" api:80
-expect "Symfony répond (chemin inconnu)" "$(curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -c 'Ressource introuvable\.')" 0
+expect "Symfony répond (chemin inconnu)" "$(nombre 'Ressource introuvable\.' curl -s -m 5 "$BASE/api/notifications/sonde/amont")" 0
 expect "compteur servi" "$(code_b GET /api/notifications/unread-count)" 200
 
 # ------------------------------------------------------------------ RB5 : Symfony reprend
@@ -523,12 +531,15 @@ essai "Essai 2"
 
 # ------------------------------------------------------------------ RB8 : journaux, puis pannes
 etape RB8 "journaux"
-dc logs --no-color web api board identity notification > "$PRIVE/services.log" 2>&1
+dc logs --no-color web api board identity notification > "$PRIVE/services.log" 2>&1 || ko "journaux des services illisibles"
 expect "secrets dans les journaux" "$(grep -cFf "$PRIVE/secrets" "$PRIVE/services.log")" 0
 expect "jetons dans les journaux" "$(grep -cE 'eyJ[A-Za-z0-9_-]{10,}\.eyJ' "$PRIVE/services.log")" 0
 expect "adresses e-mail dans les journaux de notification et web" "$(grep -E "^(notification|web)-1 " "$PRIVE/services.log" | grep -c '@exemple\.test')" 0
-expect "ERROR de notification" "$(docker logs "$(cid notification)" 2>&1 | grep -c ' ERROR ')" 0
-expect "5xx de web hors EN1" "$(docker logs "$(cid web)" 2>&1 | grep -E '" 5[0-9]{2} ' | grep -cvE '"(POST /api/notifications/[0-9]+/read|DELETE /api/notifications/[0-9]+) HTTP/[^"]*" 500 ')" 0
+expect "ERROR de notification" "$(nombre ' ERROR ' docker logs "$(cid notification)")" 0
+if W="$(docker logs "$(cid web)" 2>&1)"; then
+  hors_en1="$(printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | grep -cvE '"(POST /api/notifications/[0-9]+/read|DELETE /api/notifications/[0-9]+) HTTP/[^"]*" 500 ')"
+else hors_en1=illisible; fi
+expect "5xx de web hors EN1" "$hors_en1" 0
 
 etape PANNES "notification arrêtée et bascule interrompue : rien ne reste sur notification-service"
 "${GOENV[@]}" bash -c "$RETOUR" > "$OUT/logs/retour-avant-pannes.log" 2>&1 || die "retour avant les pannes"

@@ -29,11 +29,16 @@ for s in web api board identity database converter notification; do
 done
 h=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/api/health"); echo "santé publique : $h"
 [ "$h" = 200 ] || bad "santé publique $h"
-A=$(amonts); echo "$A" | grep NOTIFICATION
-echo "$A" | grep -qx 'NOTIFICATION_T1_UPSTREAM=notification:8080' || bad "T1 n'est pas servie par notification"
+# Jamais de tube vers « grep -q » (SIGPIPE et pipefail, check-tubes.sh) : la sortie passe par une variable.
+if A=$(amonts) && [ -n "$A" ]; then
+  grep NOTIFICATION <<< "$A"
+  grep -qx 'NOTIFICATION_T1_UPSTREAM=notification:8080' <<< "$A" || bad "T1 n'est pas servie par notification"
+else bad "amonts illisibles"; fi
 # Qui répond : sur un chemin inconnu et sans jeton, notification-service dit « Ressource introuvable. »,
 # Symfony « No route found ».
-if curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -q 'Ressource introuvable\.'; then echo "répondant : notification"; else bad "la réponse ne vient pas de notification-service"; fi
+if ! r=$(curl -s -m 5 "$BASE/api/notifications/sonde/amont"); then bad "répondant illisible (curl en échec)"
+elif grep -q 'Ressource introuvable\.' <<< "$r"; then echo "répondant : notification"
+else bad "la réponse ne vient pas de notification-service"; fi
 
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
