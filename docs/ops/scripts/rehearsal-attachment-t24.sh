@@ -421,6 +421,7 @@ expect "contrôle avec le convertisseur arrêté" "$RC" 1
 dit "le contrôle voit les 5xx" "réponses 5xx"
 poser ATTACHMENT_T3_UPSTREAM=api:80
 expect "après retour de T3, aperçu PDF déjà converti" "$(code "$BASE/api/attachments/$panne_doc/preview")" 502
+sleep 3 # les 5xx de la panne doivent précéder la seconde de la relance (début de la fenêtre jugée)
 dc start converter > /dev/null 2>&1 || ko "relance du convertisseur"
 wait_healthy converter
 sleep 3
@@ -461,6 +462,7 @@ gs go-attachment-t4.sh DRY=1
 expect "porte refusée, attachment arrêté" "$RC" 1
 poser ATTACHMENT_T4_UPSTREAM=api:80
 outbox_vide "après retour de T4 (Symfony supprime)"
+sleep 3
 dc start attachment > /dev/null 2>&1 || ko "relance d'attachment"
 wait_healthy attachment
 sleep 12 # le résolveur de web garde l'ancienne adresse jusqu'à 10 s
