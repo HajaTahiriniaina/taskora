@@ -48,6 +48,8 @@ class ConverterDnsRecoveryTest {
     command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
     command.addAll(imageSystemProperties());
     command.add("-Djdk.net.hosts.file=" + hosts);
+    // Environnement vide : sous Linux la sonde écrirait en ASCII et perdrait les accents.
+    command.add("-Dstdout.encoding=UTF-8");
     command.add("-cp");
     command.add(System.getProperty("java.class.path"));
     command.add(Probe.class.getName());
