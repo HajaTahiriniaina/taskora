@@ -120,7 +120,7 @@ class ConverterDnsRecoveryTest {
         Files.writeString(hosts, "127.0.0.1 " + HOST + "\n", StandardOpenOption.APPEND);
         report("relancé", converter, source, dir.resolve("second.pdf"));
       } catch (IOException e) {
-        System.out.println("sonde: " + e);
+        IO.println("sonde: " + e);
       } finally {
         if (server != null) {
           server.stop(0);
@@ -133,9 +133,9 @@ class ConverterDnsRecoveryTest {
         String step, GotenbergDocumentConverter converter, Path source, Path target) {
       try {
         converter.convert(source, "docx", target);
-        System.out.println(step + ": converti");
+        IO.println(step + ": converti");
       } catch (ConversionFailedException e) {
-        System.out.println(step + ": " + e.getMessage());
+        IO.println(step + ": " + e.getMessage());
       }
     }
   }
