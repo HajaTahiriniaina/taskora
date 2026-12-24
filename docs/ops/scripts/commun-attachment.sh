@@ -36,6 +36,7 @@
 #   att_commuter                          CLE=attachment:8080 ; à partir de là, toute sortie revient à api:80
 #   att_revenir                           retour à api:80, non interruptible
 #   att_valider                           la bascule est acceptée : plus de retour automatique
+# shellcheck disable=SC2034 # pour les appelants
 ATT_D_DEFAUT="$HOME/taskora-backups/bascule-attachment"
 ATT_SERVICES="web board identity api database converter notification attachment"
 ATT_PILOTE=""

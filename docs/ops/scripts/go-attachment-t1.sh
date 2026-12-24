@@ -9,6 +9,7 @@
 # Dérogations explicites : SANS_REPETITION=1 (répétition de T1), CLE_PARTAGEE=1 (clé d'accès d'api).
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
+# shellcheck disable=SC2034 # lu par commun-attachment.sh (att_tranches_precedentes)
 BOARD_D=$HOME/taskora-backups/bascule-board-2026-12
 export D="${D_ATTACH:-$HOME/taskora-backups/bascule-attachment}"
 stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
