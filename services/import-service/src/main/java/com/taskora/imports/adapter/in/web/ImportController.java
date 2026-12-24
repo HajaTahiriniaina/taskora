@@ -1,6 +1,7 @@
 package com.taskora.imports.adapter.in.web;
 
 import com.taskora.imports.adapter.in.web.security.AuthenticatedUser;
+import com.taskora.imports.adapter.json.ExportJson;
 import com.taskora.imports.application.port.in.ImportTrelloExportUseCase;
 import com.taskora.imports.domain.model.ImportReport;
 import com.taskora.imports.domain.model.ImportValidationException;
@@ -54,7 +55,7 @@ public class ImportController {
     }
     Object export;
     try {
-      export = JsonBody.decode(file.getBytes());
+      export = ExportJson.decode(file.getBytes());
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

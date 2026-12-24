@@ -2,6 +2,7 @@ package com.taskora.imports.support;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -21,6 +22,17 @@ public final class ChildJvm {
 
   public record Result(int exitCode, String output, boolean timedOut) {}
 
+  /**
+   * L'agent JaCoCo de la JVM de test, tel quel : la JVM fille ajoute ses mesures au même fichier
+   * ({@code jacoco.exec} ou {@code jacoco-it.exec}, verrouillé par l'agent), que le build fusionne.
+   * Liste vide sans JaCoCo.
+   */
+  static List<String> coverageAgent() {
+    return ManagementFactory.getRuntimeMXBean().getInputArguments().stream()
+        .filter(a -> a.startsWith("-javaagent:") && a.contains("org.jacoco.agent"))
+        .toList();
+  }
+
   public static Result run(Map<String, String> env, long timeoutSeconds) {
     try {
       Path tmp = Files.createTempDirectory("import-child-");
@@ -31,6 +43,7 @@ public final class ChildJvm {
       command.add("-Djava.io.tmpdir=" + tmp);
       command.add("-Dfile.encoding=UTF-8");
       command.add("-Dstdout.encoding=UTF-8");
+      command.addAll(coverageAgent());
       command.add("-cp");
       command.add(System.getProperty("java.class.path"));
       command.add(MAIN);

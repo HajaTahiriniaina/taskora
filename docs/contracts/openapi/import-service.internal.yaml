@@ -1,14 +1,15 @@
 openapi: 3.1.0
 info:
   title: Taskora import-service — contrats internes (phase 6)
-  version: 0.1.0
+  version: 0.2.0
   summary: import-service ne sert aucune route interne ; il appelle board-service et attachment-service
   description: |
     **Aucune route servie** (`/internal/**` → 404 JSON, refus par défaut). Appels sortants, en adresse fixe
     `http://web:8088` (U14), secret par appelant (U12, D-IMP-3) :
     - `POST /internal/imports/trello` et `POST /internal/imports/trello/{boardId}/abandon` de board-service
       ([board-service.internal.yaml](board-service.internal.yaml), schéma `TrelloImportCommand/v1`), secret
-      `INTERNAL_SECRET_IMPORT_TO_BOARD` ;
+      `INTERNAL_SECRET_IMPORT_TO_BOARD`. Le premier est appelé dès T1, avec `Idempotency-Key: <UUID>`, `Content-Length`
+      exact et un seul rejeu avec la même clé (I-ADR-11) ; `abandon` en T2 ;
     - `POST /internal/imports/files` d'attachment-service ([attachment-service.imports.internal.yaml](attachment-service.imports.internal.yaml), fusionné dans attachment-service.internal.yaml en T2),
       secret `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT`, en-tête `Idempotency-Key: trello-file-<id>`.
     Aucun appel dans une transaction (R-I4). Sortie Internet : `trello.com`, `api.trello.com` en HTTPS seulement (R-I8, I-ADR-4).

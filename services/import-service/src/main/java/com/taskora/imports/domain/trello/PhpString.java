@@ -31,17 +31,23 @@ public final class PhpString {
   }
 
   /**
-   * {@code mb_substr($s, 0, $length)} : points de code.
+   * {@code mb_substr($s, 0, $length)} : points de code. Le coût ne dépend que de la longueur
+   * gardée, jamais de celle de {@code value}, qui peut être un texte partagé entre des milliers
+   * d'éléments.
    *
    * @param value chaîne
    * @param length nombre maximal de points de code
    * @return préfixe
    */
   public static String prefix(String value, int length) {
-    if (value.codePointCount(0, value.length()) <= length) {
+    if (value.length() <= length) {
       return value;
     }
-    return value.substring(0, value.offsetByCodePoints(0, length));
+    int end = 0;
+    for (int kept = 0; kept < length && end < value.length(); kept++) {
+      end += Character.charCount(value.codePointAt(end));
+    }
+    return value.substring(0, end);
   }
 
   /**
@@ -72,14 +78,28 @@ public final class PhpString {
       return bool ? "1" : "";
     }
     if (value instanceof BigDecimal decimal) {
-      BigDecimal plain = decimal.stripTrailingZeros();
-      // Un exposant démesuré développé en toutes lettres saturerait la mémoire.
-      return Math.abs(plain.scale()) < 100 ? plain.toPlainString() : plain.toString();
+      return decimal(decimal);
     }
     if (value instanceof Number number) {
       return number.toString();
     }
     throw ImportValidationException.notAnExport();
+  }
+
+  private static String decimal(BigDecimal value) {
+    try {
+      BigDecimal plain = value.stripTrailingZeros();
+      // Un exposant démesuré développé en toutes lettres saturerait la mémoire.
+      long exponent = Math.abs((long) plain.scale());
+      // Aux limites de BigDecimal, la clé n'a plus de sens (ID5).
+      if (exponent >= Integer.MAX_VALUE) {
+        throw ImportValidationException.notAnExport();
+      }
+      return exponent < 100 ? plain.toPlainString() : plain.toString();
+    } catch (ArithmeticException | NumberFormatException e) {
+      // Exposant hors des bornes de BigDecimal (ID5).
+      throw ImportValidationException.notAnExport();
+    }
   }
 
   /**

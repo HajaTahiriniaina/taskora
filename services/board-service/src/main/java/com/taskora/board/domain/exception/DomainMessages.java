@@ -5,6 +5,10 @@ package com.taskora.board.domain.exception;
  * expose tels quels ({@code ErrorMessages}).
  */
 public final class DomainMessages {
+  /** 409 : import Trello, même clé d'idempotence pour une autre commande. */
+  public static final String IMPORT_KEY_REUSED =
+      "Clé d'idempotence déjà utilisée pour une autre commande.";
+
   /** 400 : corps non JSON ou JSON non objet (U13). */
   public static final String INVALID_JSON = "JSON invalide.";
 

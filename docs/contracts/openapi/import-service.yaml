@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: Taskora import-service — API publique (phase 6)
-  version: 0.1.0
+  version: 0.2.0
   summary: Reprise, au même contrat, des routes d'import Trello de Symfony
   description: |
     Routes **identiques** à docs/specs/trello-import.md §2 (statuts, corps, messages), sauf divergences D-IMP-6
-    (`x-divergences`). Architecture : docs/architecture/backend-hexagonal.md §13 (I-ADR-1 à I-ADR-8).
-    T0 : aucune route servie (`IMPORT_T1_UPSTREAM` et `IMPORT_T2_UPSTREAM` valent `api:80`) ; les contrôleurs de T1
-    existent et sont testés en MockMvc seulement.
-    Sécurité : JWT (B-ADR-2) ; erreurs `{"error": "<message>"}` comme Symfony. Identifiants Trello : en mémoire de
+    (`x-divergences`). Architecture : docs/architecture/backend-hexagonal.md §13 (I-ADR-1 à I-ADR-13).
+    T1 : `importTrello` et `checkTrello` sont servies par import-service quand `IMPORT_T1_UPSTREAM=import:8080` ; les
+    quatre routes `trello-files` restent sur Symfony jusqu'à T2 (import-service y répond 404).
+    Sécurité : JWT en en-tête `Authorization` (B-ADR-2, I-ADR-9), ni session, ni cookie, ni jeton CSRF ; erreurs `{"error": "<message>"}` comme Symfony. Identifiants Trello : en mémoire de
     requête seulement, jamais journalisés, jamais renvoyés (R-I3).
 servers:
   - url: /
@@ -18,7 +18,7 @@ security:
 x-route-count: 6
 x-tranches:
   T0: { status: "socle, aucune route servie", routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
-  T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello] }
+  T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello], scenarios: [SC-IMPORT-001, SC-IMPORT-002, SC-IMPORT-003, SC-IMPORT-004, SC-IMPORT-005, SC-IMPORT-006, SC-IMPORT-007, SC-IMPORT-008, SC-IMPORT-016, SC-IMPORT-019, SC-IMPORT-020, SC-IMPORT-025, SC-IMPORT-037, SC-IMPORT-038, SC-IMPORT-039, SC-IMPORT-040, SC-IMPORT-041, SC-IMPORT-044, SC-IMPORT-051, SC-IMPORT-052] }
   T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles] }
 x-divergences:
   EI1: { statut: décidée (D-IMP-6), objet: deux transfer simultanés copient le même fichier, valeur: prise atomique import.file_claim }
@@ -31,6 +31,11 @@ x-divergences:
   ID1: { statut: décidée (I-ADR-7), objet: ordre des utilisateurs connus non spécifié, valeur: u.id croissant }
   ID2: { statut: décidée (I-ADR-7), objet: redirection HTTPS hors liste blanche suivie par Guzzle, valeur: refus sans connexion }
   ID3: { statut: décidée (I-ADR-7), objet: "idShort non entier → (int) 0 → numéro libre", valeur: 400 (EI2) }
+  ID4: { statut: décidée (I-ADR-11), objet: export dont l'analyse exploserait, valeur: "400 au-delà de 5 000 000 jetons JSON, 200 000 éléments produits ou 64 Mio de commande" }
+  ID5: { statut: décidée (I-ADR-11), objet: valeur refusée par la base → 500, valeur: 400 }
+  ID6: { statut: décidée (I-ADR-11), objet: idShort ou pos en chaîne numérique accepté par PHP, valeur: 400 }
+  ID7: { statut: décidée (I-ADR-11), objet: "pos comparé en flottant ; dates hors ISO 8601 acceptées", valeur: "comparaison décimale exacte ; 400" }
+  ID8: { statut: décidée (I-ADR-11), objet: commande en ligne sans limite de taille, valeur: "20 Mio, `JSON invalide.` pour un JSON illisible" }
 paths:
   /api/import/trello/check:
     post:
@@ -60,7 +65,7 @@ paths:
     post:
       operationId: importTrello
       summary: Créer un tableau depuis un export JSON Trello (IF4–IF15)
-      description: Analyse dans import-service, écriture en une transaction par board-service (`POST /internal/imports/trello`). Échec de board → 5xx, rien d'écrit (SC-IMPORT-004, 020).
+      description: Analyse dans import-service, écriture en une transaction par board-service (`POST /internal/imports/trello`). Un échec de board donne 500 et rien n'est écrit (SC-IMPORT-004, 020). Un seul import à la fois (I-ADR-11). Deux envois du même fichier créent deux tableaux, comme aujourd'hui.
       requestBody:
         required: true
         content:
@@ -84,6 +89,12 @@ paths:
           description: "`Fichier manquant ou trop volumineux (20 Mo max).` | `Fichier trop volumineux (20 Mo max).` | `JSON invalide.` | `Ce fichier n'est pas un export JSON de tableau Trello.`"
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500':
+          description: "`Erreur interne du serveur.`"
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503':
+          description: "`Un autre import est en cours. Réessayez dans une minute.` (attente de 20 s dépassée ; texte à confirmer, Q-T1-2)"
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /api/boards/{id}/trello-files:
     parameters: [ { $ref: '#/components/parameters/BoardId' } ]
     get:
@@ -141,7 +152,11 @@ components:
   parameters:
     BoardId: { name: id, in: path, required: true, schema: { type: string, pattern: '^\d+$' } }
   responses:
-    Unauthenticated: { description: JWT absent ou invalide (comme board-service) }
+    Unauthenticated:
+      description: "JWT absent ou invalide, même réponse que board-service (B-ADR-2) ; corps de la requête non lu"
+      headers:
+        WWW-Authenticate: { schema: { type: string, const: Bearer } }
+      content: { application/json: { schema: { $ref: '#/components/schemas/JwtError' } } }
     MalformedCredentials:
       description: "`Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.`"
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -155,6 +170,7 @@ components:
       description: "`Tableau introuvable.` (absent, à la corbeille ou non-membre, U8 = a, D-IMP-8)"
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
+    JwtError: { type: object, required: [code, message], properties: { code: { type: integer, const: 401 }, message: { type: string } } }
     Error: { type: object, required: [error], properties: { error: { type: string } } }
     TrelloCredentials:
       type: object

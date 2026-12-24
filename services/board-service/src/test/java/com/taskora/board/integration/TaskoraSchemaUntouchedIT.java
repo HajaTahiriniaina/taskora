@@ -14,7 +14,7 @@ import org.springframework.test.annotation.DirtiesContext;
  * R1, R10, B-ADR-1 point 4 — le démarrage de board-service (Flyway compris) ne modifie pas la
  * structure de {@code taskora} (empreinte information_schema prise à la création du conteneur,
  * avant tout démarrage) ; Flyway ne crée que des objets du schéma {@code board} (V1 outbox, V2
- * verrou), sans DDL sur taskora.
+ * verrou, V3 reçus d'import), sans DDL sur taskora.
  */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class TaskoraSchemaUntouchedIT extends ApiTestBase {
@@ -40,7 +40,7 @@ class TaskoraSchemaUntouchedIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "B-ADR-1 — Flyway ne crée que board.* : historique, outbox_message (V1) et scheduler_lock (V2)")
+      "B-ADR-1 — Flyway ne crée que board.* : historique, outbox_message (V1), scheduler_lock (V2) et import_receipt (V3)")
   void flywayOnlyInBoardSchema() {
     List<Object> tables =
         BoardDatabase.query(
@@ -49,11 +49,15 @@ class TaskoraSchemaUntouchedIT extends ApiTestBase {
             .stream()
             .map(r -> r.get("TABLE_NAME"))
             .toList();
-    assertThat(tables).containsExactly("flyway_schema_history", "outbox_message", "scheduler_lock");
+    assertThat(tables)
+        .containsExactly(
+            "flyway_schema_history", "import_receipt", "outbox_message", "scheduler_lock");
     List<Map<String, Object>> history =
         BoardDatabase.query(
             "SELECT version, success FROM board.flyway_schema_history ORDER BY installed_rank");
-    assertThat(history).extracting(r -> String.valueOf(r.get("version"))).containsExactly("1", "2");
+    assertThat(history)
+        .extracting(r -> String.valueOf(r.get("version")))
+        .containsExactly("1", "2", "3");
   }
 
   @Test

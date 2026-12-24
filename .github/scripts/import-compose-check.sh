@@ -79,7 +79,8 @@ check "profil import inactif par défaut" "$(a '[.services | keys[] | select(IN(
 unset cfg
 
 # 4. La définition des autres services ne change pas quand les variables IMPORT_* varient
-#    (IMPORT_DB_PASSWORD excepté : database et db-init le reçoivent). Empreintes seulement.
+#    (IMPORT_DB_PASSWORD excepté : database et db-init le reçoivent). Empreintes seulement. Seule autre
+#    exception, nommée (T1) : board reçoit INTERNAL_SECRET_IMPORT_TO_BOARD, et rien d'autre.
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment --profile notification --profile import)
 for svc in identity board attachment notification api database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
@@ -88,10 +89,30 @@ for svc in identity board attachment notification api database web db-init conve
     case "$svc:$variant" in
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
       web:IMPORT_T*) continue ;;
+      # Contrôlé exactement au §5 (T1).
+      board:INTERNAL_SECRET_IMPORT_TO_BOARD=*) continue ;;
     esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done
 done
+
+# 5. T1 : board reçoit le secret d'import, seule différence de sa définition ; aucun autre IMPORT_* ;
+#    droit INSERT sur trello_import_file fermé par défaut. Booléens et noms seulement.
+board_json() { "${DC[@]}" "${all[@]}" config --format json | jq -cS '.services.board'; }
+ref="$(INTERNAL_SECRET_IMPORT_TO_BOARD='' board_json)"
+with="$(INTERNAL_SECRET_IMPORT_TO_BOARD=variante board_json)"
+check "board : secret d'import vide par défaut" "$(jq -r '.environment.INTERNAL_SECRET_IMPORT_TO_BOARD == ""' <<< "$ref")" "true"
+check "board : reçoit INTERNAL_SECRET_IMPORT_TO_BOARD" "$(jq -r '.environment.INTERNAL_SECRET_IMPORT_TO_BOARD == "variante"' <<< "$with")" "true"
+check "board : rien d'autre ne change avec ce secret" \
+  "$(jq -cS 'del(.environment.INTERNAL_SECRET_IMPORT_TO_BOARD)' <<< "$with" | sha256sum)" \
+  "$(jq -cS 'del(.environment.INTERNAL_SECRET_IMPORT_TO_BOARD)' <<< "$ref" | sha256sum)"
+check "board : aucune autre variable IMPORT_*" \
+  "$(jq -r '[.environment | keys[] | select(test("IMPORT")) ] | join(",")' <<< "$with")" "INTERNAL_SECRET_IMPORT_TO_BOARD"
+cfg="$(BOARD_GRANT_TRELLO_IMPORT='' "${DC[@]}" "${all[@]}" config --format json)"
+for svc in database db-init; do
+  check "$svc : BOARD_GRANT_TRELLO_IMPORT off par défaut" "$(a ".services[\"$svc\"].environment.BOARD_GRANT_TRELLO_IMPORT")" "off"
+done
+unset cfg ref with
 
 echo "import-compose-check : $checks contrôles, $errors en échec."
 [ "$errors" -eq 0 ]
