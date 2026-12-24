@@ -6,6 +6,7 @@ import static com.taskora.gateway.support.LoginProbe.login;
 import static com.taskora.gateway.support.LoginProbe.writeSwitch;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.taskora.gateway.support.GatewayFixture;
 import com.taskora.gateway.support.LogCapture;
 import java.nio.charset.StandardCharsets;
@@ -73,7 +74,7 @@ class CommonCounterLogLabelTest {
       assertThat(logs.events())
           .filteredOn(e -> e.getFormattedMessage().contains("429"))
           .filteredOn(e -> !e.getLoggerName().endsWith(".access"))
-          .extracting(e -> e.getFormattedMessage())
+          .extracting(ILoggingEvent::getFormattedMessage)
           .hasSize(1)
           .allMatch(m -> List.of(m.split(" ")).contains("email=#commun"), "email=#commun");
       assertThat(logs.all()).doesNotContain("secret.person").doesNotContain("Élodie");

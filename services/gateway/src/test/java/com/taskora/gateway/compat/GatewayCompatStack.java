@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -13,7 +12,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Pile jetable de la gateway : adresses vues du réseau « backend », et pilotage des conteneurs par
@@ -54,11 +52,11 @@ final class GatewayCompatStack {
               .redirectErrorStream(true)
               .redirectOutput(out.toFile())
               .start();
-      if (!p.waitFor(120, TimeUnit.SECONDS)) {
+      if (!p.waitFor(Duration.ofMinutes(2))) {
         p.destroyForcibly();
         throw new IllegalStateException("commande docker sans fin : " + args[0]);
       }
-      return new Result(p.exitValue(), Files.readString(out, StandardCharsets.UTF_8).strip());
+      return new Result(p.exitValue(), Files.readString(out).strip());
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     } catch (InterruptedException e) {
@@ -113,7 +111,7 @@ final class GatewayCompatStack {
     String id = container(service);
     await(
         service + " sain",
-        Duration.ofSeconds(180),
+        Duration.ofMinutes(3),
         () -> "healthy".equals(run("inspect", "-f", "{{.State.Health.Status}}", id).output()));
   }
 

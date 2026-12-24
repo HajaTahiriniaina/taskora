@@ -15,6 +15,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -60,7 +61,7 @@ class GatewayMirrorScopeTest {
       try (InputStream in = Files.newInputStream(file)) {
         Map<String, Object> doc = new Yaml().load(in);
         List<?> servers = (List<?>) doc.get("servers");
-        String base = String.valueOf(((Map<?, ?>) servers.get(0)).get("url"));
+        String base = String.valueOf(((Map<?, ?>) servers.getFirst()).get("url"));
         String prefix = "/".equals(base) ? "" : base;
         ((Map<?, ?>) doc.get("paths"))
             .forEach((path, item) ->
@@ -81,8 +82,8 @@ class GatewayMirrorScopeTest {
       return false;
     }
     // Les fichiers servis par /uploads sont désignés par le repère {file}.
-    if (parts[1].equals("/uploads/{key}")) {
-      return c.path().equals("{file}");
+    if ("/uploads/{key}".equals(parts[1])) {
+      return "{file}".equals(c.path());
     }
     String regex = parts[1].replaceAll("\\{[^}]+}", "[^/]+");
     return c.path().split("\\?")[0].matches(regex);
@@ -102,7 +103,7 @@ class GatewayMirrorScopeTest {
   @DisplayName("SC-GW-029 les écarts du corpus sont GD-1, GD-3 et GD-4 (GD-2 : test de routage)")
   void corpusGapsAreTheClosedList() {
     Set<String> used =
-        CORPUS.stream().map(Case::gap).filter(g -> g != null).collect(Collectors.toSet());
+        CORPUS.stream().map(Case::gap).filter(Objects::nonNull).collect(Collectors.toSet());
     assertThat(used).containsExactlyInAnyOrder("GD-1", "GD-3", "GD-4");
     assertThat(NAMED_GAPS).containsAll(used);
     // GD-1 ne vaut que sans jeton valide ; GD-3 et GD-4 que sur les chemins visés.
@@ -132,7 +133,7 @@ class GatewayMirrorScopeTest {
     assertThat(CORPUS.stream().flatMap(c -> c.expect().stream()))
         .contains(200, 201, 204, 400, 401, 403, 404, 405, 413);
     assertThat(CORPUS).anyMatch(c -> c.path().contains("%2F"));
-    assertThat(CORPUS).anyMatch(c -> c.path().equals("{file}"));
+    assertThat(CORPUS).anyMatch(c -> "{file}".equals(c.path()));
     assertThat(CORPUS.stream().map(Case::label).distinct().count()).isEqualTo(CORPUS.size());
   }
 

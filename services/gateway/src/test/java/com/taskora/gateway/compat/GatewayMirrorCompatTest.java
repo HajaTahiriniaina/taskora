@@ -107,8 +107,8 @@ class GatewayMirrorCompatTest {
             c.label() + "\n  sans : " + describe(legacy) + "\n  avec : " + describe(gateway));
       }
     }
-    Files.write(dir.resolve("observed-gaps.txt"), observed, StandardCharsets.UTF_8);
-    Files.write(dir.resolve("unnamed-gaps.txt"), unnamed, StandardCharsets.UTF_8);
+    Files.write(dir.resolve("observed-gaps.txt"), observed);
+    Files.write(dir.resolve("unnamed-gaps.txt"), unnamed);
     assertThat(unnamed).as("écarts non nommés entre les deux passes").isEmpty();
   }
 

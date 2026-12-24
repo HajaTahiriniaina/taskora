@@ -356,7 +356,7 @@ class GatewayRoutingCompatTest {
                 }
               });
       // La première route voit la commutation demandée ; les suivantes, un aller et retour.
-      GatewayCompatStack.set(GATEWAY_KEY + "=" + (value.equals(LEGACY) ? COUPURE : LEGACY));
+      GatewayCompatStack.set(GATEWAY_KEY + "=" + (LEGACY.equals(value) ? COUPURE : LEGACY));
       GatewayCompatStack.set(GATEWAY_KEY + "=" + value);
       GatewayCompatStack.pause(1_000);
       done.set(true);
