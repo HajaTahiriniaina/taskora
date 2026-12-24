@@ -5,7 +5,10 @@
 #              URI brute et en-têtes ; POST chunked invalide jamais relayé ; /index.php jamais relayé ;
 #   SC-GW-015  clés API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LIMIT : liste fermée, contrôle de santé avant un
 #              passage à gateway:8080 (la migration est dans taskora-upstream-migration.sh) ;
-#   SC-GW-020  gateway arrêtée ou bloquée : 502 sans repli, le reste servi, web redémarre, retour en < 5 s.
+#   SC-GW-020  gateway arrêtée ou bloquée : 502 sans repli, le reste servi, web redémarre, retour en < 5 s ;
+#   SC-GW-014/020  au retour de « set », aucune nouvelle connexion servie par l'ancienne configuration ;
+#              requête longue en cours : « set » réussit en 10 s au plus, elle aboutit entière ;
+#   SC-GW-014  « nginx -t » sans aucun « [warn] ».
 # Usage : nginx-routing-gateway.sh [préfixe des ressources jetables]
 # Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
 # répondent leur nom ; réseau, conteneurs et volume jetables, supprimés à la fin. Aucune pile compose.
@@ -50,6 +53,12 @@ server {
   default_type text/plain;
   access_log /dev/stdout seen;
   location = /actuator/health { return $CODE '\''$HEALTH'\''; }
+  location = /api/lent {
+    alias /tmp/lent;
+    default_type application/octet-stream;
+    limit_rate 200k;
+    add_header X-Amont $NAME always;
+  }
   location / {
     add_header X-Uri \$request_uri always;
     add_header X-Seen-Host \$http_host always;
@@ -60,6 +69,7 @@ server {
   }
 }
 EOF
+    head -c 4194304 /dev/zero > /tmp/lent
     exec nginx -g "daemon off;"' > /dev/null
 }
 for name in $SERVICES gateway; do fake "$name"; done
@@ -395,4 +405,92 @@ unchanged_outside_api "SC-GW-020 gateway bloquée"
 back_to_legacy "gateway bloquée"
 docker unpause "$PREFIX-gateway" > /dev/null
 echo "SC-GW-020 OK : gateway bloquée, le reste servi, retour en moins de 5 s."
+# ---------------------------------------------------------------- SC-GW-014/020 : « set » rend la main
+# Les trois cas ci-dessous notent leurs échecs et vont tous au bout : la CI les montre ensemble.
+RED=0
+red() {
+  echo "ÉCHEC : $*" >&2
+  RED=$((RED + 1))
+}
+
+# « set » puis, dans le même shell du conteneur (sans le délai de retour de « docker exec »), une rafale de
+# requêtes simultanées, chacune sur une nouvelle connexion. Sort une réponse par ligne.
+set_then_burst() { # valeur de API_GATEWAY_UPSTREAM
+  # shellcheck disable=SC2016 # script exécuté dans le conteneur
+  docker exec "$PREFIX-web" sh -c '
+    d="$(mktemp -d)"
+    taskora-upstream set "API_GATEWAY_UPSTREAM=$1" > /dev/null 2> "$d/err" || { cat "$d/err" >&2; exit 1; }
+    for i in $(seq 1 16); do
+      p=/api/health
+      [ $((i % 2)) = 0 ] || p=/api/boards
+      curl -s --noproxy "*" --max-time 10 "http://127.0.0.1$p" > "$d/$i" &
+    done
+    wait
+    for i in $(seq 1 16); do
+      p=/api/health
+      [ $((i % 2)) = 0 ] || p=/api/boards
+      echo "$p $(cat "$d/$i")"
+    done
+    rm -rf "$d"' sh "$1"
+}
+
+stale=0
+total=0
+for n in $(seq 1 20); do
+  if [ $((n % 2)) = 1 ]; then target=gateway:8080; else target=legacy; fi
+  answers="$(set_then_burst "$target")" || fail "SC-GW-014/020 commutation $n : set API_GATEWAY_UPSTREAM=$target refusé"
+  wrong=
+  while read -r path got; do
+    total=$((total + 1))
+    if [ "$target" = gateway:8080 ]; then want=gateway; elif [ "$path" = /api/boards ]; then want=board; else want=api; fi
+    if [ "$got" != "$want" ]; then
+      stale=$((stale + 1))
+      wrong="$wrong $path=« $got »"
+    fi
+  done <<< "$answers"
+  [ -z "$wrong" ] || echo "SC-GW-014/020 commutation $n vers $target, réponses inattendues :$wrong" >&2
+done
+if [ "$stale" = 0 ] && [ "$total" = 320 ]; then
+  echo "SC-GW-014/020 OK : 20 commutations, $total requêtes immédiates, aucune servie par l'ancien amont."
+else
+  red "SC-GW-014/020 : $stale réponse(s) sur $total (320 attendues) hors du nouvel amont après le retour de set"
+fi
+
+# Requête longue (4 Mio à 200 Kio/s, environ 20 s : plus que les 10 s laissées à « set ») commencée en
+# legacy, gateway en service pendant toute la commutation.
+set_keys API_GATEWAY_UPSTREAM=legacy
+await_health api
+LONG="$SCRIPTS/longue"
+curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 "$BASE/api/lent" > "$LONG.code" &
+long_pid=$!
+for _ in $(seq 1 100); do
+  [ -s "$LONG.corps" ] && break
+  sleep 0.1
+done
+[ -s "$LONG.corps" ] || fail "SC-GW-014/020 : la requête longue ne commence pas"
+start="$(date +%s)"
+answers="$(set_then_burst gateway:8080)" || fail "SC-GW-014/020 : set refusé pendant une requête longue"
+elapsed=$(($(date +%s) - start))
+kill -0 "$long_pid" 2> /dev/null || red "SC-GW-014/020 : requête longue déjà finie au retour de set (set l'a attendue ?)"
+[ "$elapsed" -le 10 ] || red "SC-GW-014/020 : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
+others="$(grep -cv ' gateway$' <<< "$answers" || true)"
+[ "$others" = 0 ] || red "SC-GW-014/020 requête longue en cours : $others nouvelle(s) requête(s) sur 16 hors de la gateway"
+long_status=0
+wait "$long_pid" || long_status=$?
+[ "$long_status" = 0 ] || red "SC-GW-014/020 : requête longue interrompue (curl $long_status)"
+[ "$(cat "$LONG.code")" = 200 ] || red "SC-GW-014/020 : requête longue → $(cat "$LONG.code"), attendu 200"
+[ "$(tr -d '\r' < "$LONG.entetes" | sed -n 's/^X-Amont: //p')" = api ] || red "SC-GW-014/020 : requête longue non servie par api"
+head -c 4194304 /dev/zero | cmp -s - "$LONG.corps" || red "SC-GW-014/020 : corps de la requête longue incomplet ou changé"
+set_keys API_GATEWAY_UPSTREAM=legacy
+echo "SC-GW-014/020 : cas de la requête longue joué (set et rafale en $elapsed s)."
+
+# nginx.conf du dépôt : aucun avertissement.
+test_output="$(docker exec "$PREFIX-web" nginx -t 2>&1)" || fail "SC-GW-014 : nginx -t en échec : $test_output"
+if grep -F '[warn]' <<< "$test_output" >&2; then
+  red "SC-GW-014 : « nginx -t » écrit un avertissement"
+else
+  echo "SC-GW-014 OK : « nginx -t » sans avertissement."
+fi
+
+[ "$RED" = 0 ] || fail "$RED contrôle(s) en échec (voir ci-dessus)"
 echo "TOUS LES CAS OK (SC-GW-014, 015, 016 à travers nginx, 020)."
