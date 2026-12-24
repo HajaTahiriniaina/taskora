@@ -2,7 +2,7 @@
 
 REPETITION_T1=REUSSIE
 
-- Run GitHub Actions [`51525543877`](https://github.com/HajaTahiriniaina/taskora/actions/runs/51525543877), workflow `rehearsal-notification-t1`, commit `3f2e5e4` (PR #92), 06:19 à 06:32 UTC. 11 étapes réussies, 0 échec. Journaux : artefact `rehearsal-notification-t1` (14 jours). Il remplace le run `51520004446` (`ab651e7`), joué avant les corrections de la revue.
+- Run GitHub Actions [`51534723477`](https://github.com/HajaTahiriniaina/taskora/actions/runs/51534723477), workflow `rehearsal-notification-t1`, commit `57f57de` (PR #92), 07:19 à 07:33 UTC. 11 étapes réussies, 0 échec. Journaux : artefact `rehearsal-notification-t1` (14 jours). Il remplace le run `51525543877` (`3f2e5e4`), joué avant les retouches de la contre-revue.
 - Script : [rehearsal-notification-t1.sh](../ops/scripts/rehearsal-notification-t1.sh). Pile jetable `taskora-notif-t1-rehearsal` sur le runner, secrets générés, détruite à la fin (0 conteneur, volume ou réseau restant).
 - État de départ : `web`, `api`, `identity`, `board` et compose de `a2b018a` ; image de notification construite depuis `e800cc2` (T0) ; identity et board T1–T5 basculées ; notification T1–T3 sur `api:80`. `frontend/` est identique entre `e800cc2` et `a2b018a`.
 - Scripts joués tels quels, depuis une copie du dépôt : `mesures-notification-n1-n7`, `go-notification-n2`, `go-notification-t1`, `check-notification` (et `session`, `precontrole`, `check-t2`).
@@ -12,10 +12,10 @@ REPETITION_T1=REUSSIE
 | Étape | Contenu | Résultat |
 |---|---|---|
 | RB0 | Pile dans l'état de la production, jeu de référence, référence `verify` de board | Réussie |
-| RB1 | N1–N7 (dont verdict rouge sur type inconnu) ; portes : sans mesures, sans compte rendu, compte rendu sans verdict, image T0 ; GO-N2 (DRY, réel, retour d'image manuel, rejoué) ; retour automatique de GO-N2 sur contrôle rouge, `docker logs` en échec ou vide, et double Ctrl-C avec HUP après le changement d'image ; porte fermée si `docker logs` de web ou de board échoue | Réussie |
-| RB2 | `go-notification-t1.sh` (DRY puis réel, 74 s) ; contrôle « essai » refusé avant tout essai | Réussie |
+| RB1 | N1–N7 (dont verdict rouge sur type inconnu) ; portes : sans mesures, sans compte rendu, compte rendu sans verdict, image T0 ; GO-N2 (DRY, réel, retour d'image manuel, rejoué) ; retour automatique de GO-N2 sur contrôle rouge, `docker logs` en échec ou vide, et double Ctrl-C avec HUP après le changement d'image ; porte fermée, manque nommé en clair, si `docker logs` de web ou de board échoue ; GO-N2 refusé avec la commande de mise à jour du worktree quand `services/` diffère de `main` | Réussie |
+| RB2 | `go-notification-t1.sh` (DRY puis réel, 77 s) ; avant tout essai : `ESSAI INCOMPLET` (code 2, sans commande de retour) ; essai incomplet avec une vraie erreur : NON CONFORME et commande de retour ; rappel du `.env` avec la commande de retour | Réussie |
 | RB3 | Essai par l'API : ajout au tableau, assignation, commentaire, lecture, suppression, tout lire, 404 sur la notification d'autrui ; `check-notification.sh essai` conforme ; NON CONFORME (avec la commande de retour) si `docker logs` de web ou de notification échoue | Réussie |
-| RB4 | Commande de retour affichée par le script : 0,28 s | Réussie |
+| RB4 | Commande de retour affichée par le script : 0,32 s | Réussie |
 | RB5 | Symfony relit les écritures de notification-service et écrit (lire, supprimer) ; marquer lue sans carte : 500 (EN1, attendu) | Réussie |
 | RB6 | `verify=check` de notification et de board : code 0, V-N à 0 | Réussie |
 | RB7 | Seconde bascule dans l'heure qui suit le 500 EN1 (1 exclu, affiché), aucune exclusion une fois T1 basculée, relecture des écritures de Symfony, EN1 corrigé, essai conforme | Réussie |
@@ -23,7 +23,7 @@ REPETITION_T1=REUSSIE
 | Pannes | P1 notification arrêtée avant : refus au pré-contrôle. P2 Ctrl-C pendant la fenêtre : retour automatique. P4 second Ctrl-C et HUP pendant la commande de retour : retour mené à terme. P3 notification arrêtée pendant la fenêtre : contrôles rouges, retour automatique. Retour d'image affiché par GO-N2 joué avec T1 routée : amont remis sur `api:80` | Réussie |
 | RB9 | `down -v` du projet jetable | Réussie |
 
-Latence de `unread-count`, 200 requêtes en série, à titre indicatif (ce n'est pas SC-NOTIF-023) : Symfony p50 5,9 ms, p95 7,0 ms ; notification-service p50 3,1 ms, p95 4,5 ms.
+Latence de `unread-count`, 200 requêtes en série, à titre indicatif (ce n'est pas SC-NOTIF-023) : Symfony p50 6,7 ms, p95 7,6 ms ; notification-service p50 3,1 ms, p95 4,2 ms.
 
 ## Défauts des scripts, corrigés
 
@@ -44,4 +44,4 @@ Aucun défaut du code Java observé.
 - Volume de données minime ; `.env` de production non reproduits ; VAPID absent (aucun envoi).
 - Les pannes de `docker logs`, le contrôle rouge de GO-N2 et la lenteur de la commande de retour sont provoqués par une doublure de `docker` placée devant les scripts de go. La fermeture du terminal est simulée par SIGHUP, sans coupure de la sortie.
 - Exclusion EN1 : elle se décide sur l'amont lu au moment du contrôle (le journal de web ne dit pas qui a répondu). Après un retour arrière, un 500 de notification-service sur ces deux routes, émis dans l'heure pendant que T1 était routée, serait exclu aussi.
-- P3 : `go-notification-t1.sh` ne juge qu'à la fin de sa fenêtre de 60 s. Si notification tombe dans la fenêtre, ses routes répondent 502 jusqu'au retour (53 s dans ce run).
+- P3 : `go-notification-t1.sh` ne juge qu'à la fin de sa fenêtre de 60 s. Si notification tombe dans la fenêtre, ses routes répondent 502 jusqu'au retour (54 s dans ce run).
