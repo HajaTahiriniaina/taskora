@@ -1,0 +1,82 @@
+# Répétition des bascules T1, T2, T3 puis T4 d'attachment-service (docs/ops/scripts/rehearsal-attachment-t24.sh)
+# sur une pile compose jetable du runner, en S3 (émulateur) et en pilote local. A la demande, et sur les PR qui
+# touchent les scripts joués. Volontairement hors de ci.yml / ci-gate : ce n'est pas un check requis. Aucun
+# secret : valeurs jetables générées par le script.
+name: rehearsal-attachment-t24
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-attachment-t24.sh
+      - docs/ops/scripts/go-attachment-t*.sh
+      - docs/ops/scripts/mesures-attachment-t1.sh
+      - docs/ops/scripts/check-attachment-t*.sh
+      - docs/ops/scripts/commun-attachment.sh
+      - docs/ops/scripts/commun-attachment-t24.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - .github/workflows/rehearsal-attachment-t24.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-attachment-t24-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: rehearsal (${{ matrix.pilote }}, passage ${{ matrix.passage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        pilote: [s3, local]
+        # Trois passages sur le même commit.
+        passage: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          cd docs/ops/scripts
+          shellcheck -x -S warning rehearsal-attachment-t24.sh go-attachment-t[234].sh check-attachment-t[234].sh \
+            commun-attachment.sh commun-attachment-t24.sh go-attachment-t1.sh check-attachment-t1.sh mesures-attachment-t1.sh
+          cd "$GITHUB_WORKSPACE"
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-attachment-t24.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: |
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-attachment-t24,go-attachment-t2,go-attachment-t3,go-attachment-t4,check-attachment-t2,check-attachment-t3,check-attachment-t4,commun-attachment,commun-attachment-t24}.sh
+      - name: Répétition T1, T2, T3, T4 et retours
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-attachment
+          PILOTE: ${{ matrix.pilote }}
+        run: docs/ops/scripts/rehearsal-attachment-t24.sh "$PILOTE"
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-attachment
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|^RB|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-attachment-t24-${{ matrix.pilote }}-${{ matrix.passage }}
+          path: |
+            ${{ runner.temp }}/rehearsal-attachment/journal.txt
+            ${{ runner.temp }}/rehearsal-attachment/resultats.txt
+            ${{ runner.temp }}/rehearsal-attachment/logs
+          retention-days: 14
