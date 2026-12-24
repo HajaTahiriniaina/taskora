@@ -106,4 +106,4 @@ cd /Users/macos/Sites/TrelloScoplan && COMPOSE_FILE=docker-compose.yml docker co
 
 ## 8. Passes `compat` de T2 (D-NOTIF-T2-5)
 
-Condition de bascule tenue : les passes NT1-T2 sont dans `notification-compat.yml` (PR #72) et vertes sur la dernière PR qui a changé le service (#77, run `51053832205`). Aucun fichier de `services/` n'est modifié par ce plan.
+Condition de bascule tenue : les passes NT1-T2 sont dans `notification-compat.yml` (PR #72) et vertes sur la dernière PR qui a changé les tests du service (#86, commit `14504e0`, run `51349236197`). Aucun fichier de `services/` n'est modifié par ce plan.
