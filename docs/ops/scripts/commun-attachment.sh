@@ -26,7 +26,7 @@
 #   att_cles_images N                     N clés d'images (à ne jamais afficher ni écrire)
 #   att_suivre HOTE:PORT|web CLE          code HTTP final d'un octet de /uploads/<clé>, redirection suivie
 #   att_latence N                         « n=… p50=… p95=… » (ms) de GET /uploads/<clé d'image> par web
-#   att_connexions                        connexions TCP vues par attachment sur 8080 (preuve d'amont)
+#   att_connexions                        connexions de web vers attachment:8080, 60 s (preuve d'amont)
 #   att_depuis [T0]                       début de la fenêtre jugée (au plus 1 h, après le dernier démarrage)
 #   att_tranches_precedentes DEPUIS       porte : board (check-t2.sh t5) et notification sans erreur
 #   att_compte SERVICE DEPUIS MOTIF       lignes du journal qui répondent au motif, ou « illisible »
@@ -121,6 +121,8 @@ att_normalise() { # att_normalise NOM VALEUR : comme StorageFactory et Configura
 
 att_stockage_identique() {
   local n a b noms="STORAGE_DRIVER"
+  a=$(att_etat attachment)
+  case "$a" in "running=true "*) ;; *) stop "attachment n'est pas sain : $a (déploiement commun fait ?)" ;; esac
   a=$(att_valeur api STORAGE_DRIVER) || stop "environnement d'api illisible"
   ATT_PILOTE=$(att_normalise STORAGE_DRIVER "$a")
   [ "$ATT_PILOTE" != s3 ] || noms="$noms AWS_S3_BUCKET AWS_S3_REGION AWS_S3_ENDPOINT AWS_S3_PREFIX AWS_S3_PUBLIC_URL"
@@ -207,12 +209,19 @@ att_latence() { # att_latence N : N requêtes après 100 d'échauffement, sur le
   printf '%s' "$m" | LC_ALL=C sort -n | LC_ALL=C awk '{a[NR]=$1*1000} END{i=int(NR*0.5); j=int(NR*0.95); if(i<1)i=1; if(j<1)j=1; printf "n=%d p50=%.1f p95=%.1f\n", NR, a[i], a[j]}'
 }
 
-# Entrées de /proc/net/tcp du conteneur attachment sur le port 8080, hors écoute : ce port n'est appelé que
-# par web (santé sur 8091, commandes dans des conteneurs à part). Les connexions fermées restent 60 s.
+# Connexions de web vers attachment:8080, lues dans /proc/net/tcp de web (nginx ferme le premier : la trace
+# reste 60 s de son côté). Filtrées sur les adresses d'attachment : d'autres services écoutent sur 8080.
 att_connexions() {
-  local t
-  t=$(docker compose --profile attachment exec -T attachment sh -c 'cat /proc/net/tcp /proc/net/tcp6' < /dev/null) || return 1
-  awk '$2 ~ /:1F90$/ && $4 != "0A" {n++} END{print n+0}' <<< "$t"
+  local t ips ip hex="" a b c d
+  ips=$(docker inspect "$PROJET-attachment-1" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}') || return 1
+  for ip in $ips; do
+    IFS=. read -r a b c d <<< "$ip"
+    hex="$hex|$(printf '%02X%02X%02X%02X' "$d" "$c" "$b" "$a")"
+  done
+  hex=${hex#|}
+  [ -n "$hex" ] || return 1
+  t=$(docker compose exec -T web sh -c 'cat /proc/net/tcp /proc/net/tcp6' < /dev/null) || return 1
+  awk -v m="($hex):1F90$" '$3 ~ m {n++} END{print n+0}' <<< "$t"
 }
 
 # Au plus une heure, et pas avant le dernier démarrage d'un service (plus ATT_MARGE secondes, 180 par

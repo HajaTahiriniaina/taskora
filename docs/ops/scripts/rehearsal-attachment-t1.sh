@@ -186,7 +186,8 @@ for n in "${SECRETS[@]}"; do
 done
 MU="u$(openssl rand -hex 8)" MP="$(openssl rand -hex 20)" # administrateur MinIO, clé d'api
 AU="a$(openssl rand -hex 8)" AP="$(openssl rand -hex 20)" # clé propre à attachment
-[ -z "${GITHUB_ACTIONS:-}" ] || for n in "$MU" "$MP" "$AU" "$AP"; do echo "::add-mask::$n"; done
+KMS="$(openssl rand -base64 32)"
+[ -z "${GITHUB_ACTIONS:-}" ] || for n in "$MU" "$MP" "$AU" "$AP" "$KMS"; do echo "::add-mask::$n"; done
 
 # « backend/.env » (api) et « .env » racine (attachment) de la pile jetable : écrits ici, comme l'utilisateur
 # le fait en production.
@@ -217,6 +218,8 @@ services:
       MINIO_ROOT_PASSWORD: $MP
       MINIO_DEFAULT_BUCKETS: taskora-reh
       MINIO_REGION_NAME: eu-west-3
+      # Symfony et attachment écrivent avec ServerSideEncryption AES256 : MinIO exige une clé KMS.
+      MINIO_KMS_SECRET_KEY: reh-cle:$KMS
     networks: [backend]
 EOF
   )
@@ -340,7 +343,7 @@ with open(f"{d}/nom-sentinelle-gros.bin", "wb") as f:
     for _ in range(100):
         f.write(os.urandom(1048576))
 EOF
-for i in 0 1 2 3 4; do r="$(televerser "$PRIVE/nom-sentinelle-image$i.png")" || die "téléversement d'image"; done
+for i in 0 1 2 3 4; do r="$(televerser "$PRIVE/nom-sentinelle-image$i.png")" || { dc logs --no-color --no-log-prefix api 2>&1 | grep -E "Uncaught|CRITICAL" | sed -E "s#[0-9a-f]{32}#X#g" | tail -3 | cut -c1-600; die "téléversement d'image"; }; done
 IMG_URL="$(jq -er .url <<< "$r")"
 CSV_ID="$(televerser "$PRIVE/nom-sentinelle-tableur.csv" | jq -er .id)" || die "téléversement CSV"
 r="$(televerser "$PRIVE/nom-sentinelle-gros.bin")" || die "téléversement de 100 Mio"
@@ -550,7 +553,13 @@ dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
 gs mesures-attachment-t1.sh
 expect "mesures avec T1 routée, code" "$RC" 1
 dit "M12 refusée" "T1 ne doit pas être routée"
+connexions() { "${GOENV[@]}" bash -c '. "$1/session.sh" > /dev/null && . "$1/commun-attachment.sh" && att_connexions' sh "$OPS" < /dev/null; }
+c="$(connexions)"
+[ "$c" != 0 ] && [ -n "$c" ] && ok "preuve d'amont : $c connexions de web vers attachment" || ko "preuve d'amont : « $c » avec T1 routée"
 commuter api:80 "retour final"
+sleep 65
+curl -s -m 10 -o /dev/null "$BASE$IMG_URL"
+expect "preuve d'amont : connexions 65 s après le retour" "$(connexions)" 0
 ARGS=(chaud)
 gs check-attachment-t1.sh
 expect "contrôle après retour, code" "$RC" 1
