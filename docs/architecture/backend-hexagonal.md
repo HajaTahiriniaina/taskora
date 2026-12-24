@@ -1301,33 +1301,6 @@ Revue : [2026-12-14-notification-t0.md](../reviews/2026-12-14-notification-t0.md
 7. **Points signalés par les codeurs et acceptés par la revue** : branches défensives d'`EndpointAllowlist` conservées (protègent si `STRICT_URI` est un jour assoupli) ; filtre IPv6 plus strict (point 6).
 8. **Reste à consigner avant la recette** (revue §9, Manuel, backend.md NT8) : trace de `NotificationRoutingCompatTest` sur pile jetable (SC-NOTIF-008, critique), cas (j) et (k) de `taskora-upstream-migration.sh`, inspection du conteneur (SC-NOTIF-019), job `notification-security` vert. Mesures de N-ADR-7 : reçues (N-ADR-7, NT7).
 
-### Tranche T2 (BackAli, 24/12/2026 ; ordre de travail : [phase-6-import-workorder-t2.md](../specs/phase-6-import-workorder-t2.md))
-
-### I-ADR-14 — T2 : passe de transfert, prise et place
-- **Décision** :
-  1. Cas d'utilisation `TransferFilesUseCase`, `RetryFilesUseCase`, `AbandonFilesUseCase`, `FileStatusQuery` ; ports `TrelloImportFilePort`, `FileClaimPort`, `BoardAccessPort`, `AttachmentImportPort`, `TemporaryFilePort`. Durées et horloge monotone injectées par le constructeur (réglage des tests), jamais par une propriété d'exploitation.
-  2. **Prise** dans `import.file_claim` : `INSERT … ON DUPLICATE KEY UPDATE` conditionné à l'expiration, puis relecture du propriétaire et du statut. 120 s, soit plus que 45 s de téléchargement et 60 s d'envoi. Rejeté : `SELECT … FOR UPDATE SKIP LOCKED` tenu pendant la copie (transaction ouverte pendant un appel réseau, R-I4).
-  3. **Écriture finale conditionnelle** : `UPDATE` de la ligne si elle est `pending` et si la prise appartient à la passe, puis suppression de la prise, dans une transaction.
-  4. **Une place de téléchargement** par processus : `/tmp` (210 Mio) compte dans `mem_limit`. Un transfert plus rapide demanderait plus de mémoire, pas plus de code.
-  5. Échéances répétées comptées dans `error` d'une ligne `pending` : aucune migration, compteur effacé par `retry`, invisible pour Symfony.
-- **Limite connue** : un fichier interrompu repart de zéro à la passe suivante (pas de `Range`).
-
-### I-ADR-15 — T2 : `POST /internal/imports/files` dans attachment-service
-- **Décision** :
-  1. Chaîne `@Order(0)` sur `/internal/imports/**`, secret facultatif `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT`, sur le modèle d'I-ADR-10 point 1. Propriétés dans une classe nouvelle ; la chaîne de board ne change pas.
-  2. Reçu `attachment.import_file_receipt` (V4 : `file_id INT` clé primaire, `board_id`, `card_id`, `trello_id CHAR(24)`, `attachment_id INT`, `storage_key VARCHAR(255)`, `image TINYINT`, `created_at DATETIME(6)` UTC). Il est inséré **en premier** dans la transaction : un envoi simultané attend, puis lit le résultat du gagnant. `internal_event_receipt` ne convient pas : il ne garde aucun résultat.
-  3. Champs avant le fichier, lecteur multipart propre à l'endpoint : rien n'est stocké pour une requête invalide.
-  4. Stockage avant la transaction (R-ATT7). Contrairement à D-ATT-12, les objets d'une transaction annulée sont supprimés : le rejeu est la règle ici, pas l'exception.
-  5. Liens réécrits un texte à la fois, ligne verrouillée, `id` croissants ; cartes puis commentaires (ordre de B-ADR-4).
-  6. Une place propre à l'import, en plus de celles de T2 et T4 : 100 Mio de plus au pire dans `attachment_tmp`.
-
-### I-ADR-16 — T2 : « laisser sur Trello »
-- **Décision** : import-service lit et prend des pages de 500 fichiers triées par carte, board-service écrit les descriptions, import-service supprime la page. L'ordre garantit qu'une coupure laisse un lien en trop dans la file, jamais un lien perdu ; l'idempotence par contenu absorbe le rejeu.
-- **Alternative écartée** : une seule requête pour toute la file (jusqu'à 200 000 fichiers, soit plus de 200 Mio).
-
-### I-ADR-17 — T2 : adresses internes
-- `location = /internal/imports/files` vers `attachment:8080` et `/internal/imports/trello/<id>/abandon` vers `board:8080` sur l'écoute 8088, amonts constants comme en I-ADR-12 point 2. L'interrupteur reste `IMPORT_T2_UPSTREAM`. Détail : [import-t2.md](../ci/requests/import-t2.md).
-
 ## 14. Décisions d'architecture de la gateway (phase 7, tranche G0)
 
 BackAli, 17/12/2026. Cadrage : [phase-7-gateway-cadrage.md](../specs/phase-7-gateway-cadrage.md) ; ordre de travail : [phase-7-gateway-workorder-g0.md](../specs/phase-7-gateway-workorder-g0.md). Décisions DP-GW-1 à 7 et Q-GW-1 retenues (decisions.md, PR #73). Numérotée §14 parce que §13 est réservé à import-service (branche `feat/import-t0`). G0 ne route rien et ne touche à aucun fichier d'identity, board, attachment, notification, nginx ou compose.
@@ -1626,3 +1599,30 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
   4. `CommandLineMode` sur le modèle de board : option apparentée inconnue, incomplète ou combinée → code 1 ; aucun serveur HTTP, aucune migration.
   5. Le décodage JSON partagé par le web et la commande vit dans `adapter.json`, car un adaptateur n'en appelle pas un autre (I-ADR-1 point 4).
   6. Sortie standard, comme Symfony : `Tableau #<id> « <titre> » importé.` puis le rapport ; ni titre ni e-mail dans les journaux.
+
+### Tranche T2 (BackAli, 24/12/2026 ; ordre de travail : [phase-6-import-workorder-t2.md](../specs/phase-6-import-workorder-t2.md))
+
+### I-ADR-14 — T2 : passe de transfert, prise et place
+- **Décision** :
+  1. Cas d'utilisation `TransferFilesUseCase`, `RetryFilesUseCase`, `AbandonFilesUseCase`, `FileStatusQuery` ; ports `TrelloImportFilePort`, `FileClaimPort`, `BoardAccessPort`, `AttachmentImportPort`, `TemporaryFilePort`. Durées et horloge monotone injectées par le constructeur (réglage des tests), jamais par une propriété d'exploitation.
+  2. **Prise** dans `import.file_claim` : `INSERT … ON DUPLICATE KEY UPDATE` conditionné à l'expiration, puis relecture du propriétaire et du statut. 120 s, soit plus que 45 s de téléchargement et 60 s d'envoi. Rejeté : `SELECT … FOR UPDATE SKIP LOCKED` tenu pendant la copie (transaction ouverte pendant un appel réseau, R-I4).
+  3. **Écriture finale conditionnelle** : `UPDATE` de la ligne si elle est `pending` et si la prise appartient à la passe, puis suppression de la prise, dans une transaction.
+  4. **Une place de téléchargement** par processus : `/tmp` (210 Mio) compte dans `mem_limit`. Un transfert plus rapide demanderait plus de mémoire, pas plus de code.
+  5. Échéances répétées comptées dans `error` d'une ligne `pending` : aucune migration, compteur effacé par `retry`, invisible pour Symfony.
+- **Limite connue** : un fichier interrompu repart de zéro à la passe suivante (pas de `Range`).
+
+### I-ADR-15 — T2 : `POST /internal/imports/files` dans attachment-service
+- **Décision** :
+  1. Chaîne `@Order(0)` sur `/internal/imports/**`, secret facultatif `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT`, sur le modèle d'I-ADR-10 point 1. Propriétés dans une classe nouvelle ; la chaîne de board ne change pas.
+  2. Reçu `attachment.import_file_receipt` (V4 : `file_id INT` clé primaire, `board_id`, `card_id`, `trello_id CHAR(24)`, `attachment_id INT`, `storage_key VARCHAR(255)`, `image TINYINT`, `created_at DATETIME(6)` UTC). Il est inséré **en premier** dans la transaction : un envoi simultané attend, puis lit le résultat du gagnant. `internal_event_receipt` ne convient pas : il ne garde aucun résultat.
+  3. Champs avant le fichier, lecteur multipart propre à l'endpoint : rien n'est stocké pour une requête invalide.
+  4. Stockage avant la transaction (R-ATT7). Contrairement à D-ATT-12, les objets d'une transaction annulée sont supprimés : le rejeu est la règle ici, pas l'exception.
+  5. Liens réécrits un texte à la fois, ligne verrouillée, `id` croissants ; cartes puis commentaires (ordre de B-ADR-4).
+  6. Une place propre à l'import, en plus de celles de T2 et T4 : 100 Mio de plus au pire dans `attachment_tmp`.
+
+### I-ADR-16 — T2 : « laisser sur Trello »
+- **Décision** : import-service lit et prend des pages de 500 fichiers triées par carte, board-service écrit les descriptions, import-service supprime la page. L'ordre garantit qu'une coupure laisse un lien en trop dans la file, jamais un lien perdu ; l'idempotence par contenu absorbe le rejeu.
+- **Alternative écartée** : une seule requête pour toute la file (jusqu'à 200 000 fichiers, soit plus de 200 Mio).
+
+### I-ADR-17 — T2 : adresses internes
+- `location = /internal/imports/files` vers `attachment:8080` et `/internal/imports/trello/<id>/abandon` vers `board:8080` sur l'écoute 8088, amonts constants comme en I-ADR-12 point 2. L'interrupteur reste `IMPORT_T2_UPSTREAM`. Détail : [import-t2.md](../ci/requests/import-t2.md).
