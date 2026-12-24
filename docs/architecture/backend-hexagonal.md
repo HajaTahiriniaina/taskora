@@ -1533,3 +1533,69 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
 
 ### I-ADR-8 — Oracle PHP de T0
 `services/import-service/src/test/resources/php-oracle/` (BackTesteur) : `generate.sh` sur le modèle de notification (garde des sha256 de `TrelloImporter.php`, `TrelloFileTransfer.php`, `ImportController.php`, `TrelloImportFile.php`, `ActivityLogger.php`, `composer.lock`), conteneur jetable `--network none --read-only --cap-drop ALL`, sans variable ni base de pile. Image : construite depuis `backend/` sous `docker-build.lock` (`taskora-import-t0-oracle-api:local`), supprimée après génération. Liste fermée : `norm`, `dateFromId`, `COLORS`/`BACKGROUNDS`, `historyEntries`, réécriture des liens internes, `isTrelloFileUrl`, `assertCredentials` (appelées par réflexion), et **projection de l'import complet** de la fixture de SC-IMPORT-001 (+ cas sans doublon de SC-IMPORT-029) : `TrelloImporter::import` sur SQLite jetable dans `/tmp` du conteneur (schéma créé par `doctrine:schema:create`, utilisateurs de la fixture insérés), tableau relu en JSON canonique (colonnes telles qu'écrites, heure murale). Si `pdo_sqlite` manque à l'image, repli : MariaDB jetable sur un réseau Docker interne jetable (`-p taskora-import-t0-oracle`), `down -v`. La CI ne relance jamais PHP ; `import-compat` contrôle les sha256.
+
+### Tranche T1 (BackAli, 22/12/2026, étape 0 ; ordre de travail : [phase-6-import-workorder-t1.md](../specs/phase-6-import-workorder-t1.md))
+
+### I-ADR-9 — T1 : authentification, 401 et CSRF
+- **Contexte** : T0 refuse tout en 404 et garde une protection CSRF par cookie (8499769). Un `POST` porteur d'un jeton Taskora serait donc refusé.
+- **Décision** :
+  1. Filtre `LexikCompatibleJwtFilter`, extracteur, point d'entrée et vérificateur Nimbus **copiés de notification-service** (B-ADR-2, N-ADR-11), avec la même table de cas. Le module `security-jwt` (G-ADR-1) n'est pas sur `main` : son adoption reste un lot séparé, par service. Le filtre cité pour T0 par I-ADR-1 n'y a pas été livré : report à T1 consigné ici (décision du 22/12).
+  2. Clé publique chargée au démarrage depuis `JWT_PUBLIC_KEY_PATH` ; absente ou illisible → refus de démarrer avec `JWT_PUBLIC_KEY_PATH est illisible ou invalide.` Contrôle fait **après** celui d'I-ADR-6 et du compte MariaDB, pour ne pas masquer leurs messages.
+  3. Compte relu dans `taskora.user` à chaque requête (`id`, `name`, `email`, déjà accordées) : **aucun droit nouveau**.
+  4. `/api/import/trello` et `/api/import/trello/check` authentifiés ; santé et `/error` permises ; tout le reste `denyAll` → 404 JSON. Le 401 est rendu avant toute lecture du corps.
+  5. **CSRF désactivé, comme les quatre autres services** : l'identité ne vient que de l'en-tête `Authorization`, qu'un navigateur n'ajoute jamais seul ; aucune session, aucun cookie émis ni lu. `CookieCsrfTokenRepository` est retiré. SC-IMPORT-038 prouve l'hypothèse (aucun `Set-Cookie`, cookie seul → 401) ; l'alerte d'analyse statique est écartée individuellement avec ce motif.
+- **Conséquences** : `ImportAuthCoverageIT` part des routes enregistrées par Spring MVC ; ajouter une route de T2 sans la protéger fait échouer la CI.
+
+### I-ADR-10 — T1 : `POST /internal/imports/trello` dans board-service
+- **Décision** :
+  1. **Sécurité** : chaîne `@Order(0)` sur `/internal/imports/**`, secret `INTERNAL_SECRET_IMPORT_TO_BOARD` seul accepté, autorité propre (B-ADR-5 points 5 et 6). Le secret est **facultatif** : absent, de moins de 32 caractères ou égal à un autre secret de board, l'endpoint répond 401 à tout et board démarre. Motif : une erreur de configuration de l'import ne doit pas arrêter le service qui sert les tableaux.
+  2. **Contrôles avant écriture** : version, champs inconnus, bornes, index, unicité de `number` et de `trelloId`, `number` ≤ `cardSeq`. En base : `ownerId` existe ; chaque `memberIds` partage un tableau avec lui (corbeille comprise, EI9) ; assignés, auteurs, acteurs et déposants ∈ {`ownerId`} ∪ `memberIds`. Sinon 400 avec le chemin du champ, jamais sa valeur. board fait confiance à `ownerId` pour l'identité de l'appelant : c'est le rôle du secret.
+  3. **Une transaction**, par `UnitOfWorkPort` (rejeu 1213, 1205, 1020), dans l'ordre : reçu d'idempotence ; `board` avec son `card_seq` final ; `board_member` ; `label` ; `board_list` ; `card` ; `card_label` ; `card_assignee` ; `checklist_item` ; `comment` ; `activity` ; `trello_import_file` ; descriptions à liens internes ; outbox ; résultat dans le reçu. C'est l'ordre des verrous de B-ADR-4. Les commentaires sont réécrits **avant** insertion, car les ids des cartes sont déjà connus.
+  4. **Numérotation** : numéros fournis par la commande, `card_seq` = `cardSeq` dans l'`INSERT` du tableau. Le tableau est invisible avant la validation : aucune création concurrente n'est possible.
+  5. **Idempotence** : en-tête `Idempotency-Key` (UUID) obligatoire. Table `board.import_receipt` (migration V3 : `idempotency_key CHAR(36)` clé primaire, `command_sha256 CHAR(64)`, `board_id INT NULL`, `card_links INT NULL`, `created_at DATETIME(6)` UTC). Le reçu est inséré en premier : un rejeu simultané attend sa validation. Même clé et même empreinte (octets reçus) → 200 avec le résultat enregistré ; empreinte différente → 409. Aucune purge en T1 (une ligne par import).
+  6. **Événements** : un seul `BoardCreated` en `HELD`, comme toute création de tableau par board. Ni `MemberAdded` ni `CommentPosted` : un futur consommateur les transformerait en notifications, que l'import n'envoie pas (IF15).
+  7. **Écriture brute** : dates de la commande écrites sans `LegacyClock`, sauf « maintenant » (`board.created_at`, `joined_at`) ; `activity.data` par `PhpJsonEncoder` ; commentaires non nettoyés à l'écriture, comme Symfony (texte brut assaini à l'affichage).
+  8. **Charge** : corps lu en flux, 64 Mio au plus (413), un import à la fois (attente 90 s, puis 503).
+- **Alternatives écartées** : reçu dans l'outbox (détourne `event_id` et dépend de sa purge) ; idempotence par titre et importateur (deux imports voulus du même fichier doivent donner deux tableaux, comme aujourd'hui).
+- **Droit** : `INSERT` sur `taskora.trello_import_file` pour `board`, accordé par `BOARD_GRANT_TRELLO_IMPORT=on` (défaut `off`), sur le modèle de `BOARD_GRANT_COMMENT_FILES`.
+- **Limite connue** : les clés étrangères posent un verrou partagé sur la ligne `user` de l'importateur et des membres pendant la transaction. Une modification de leur profil attend la fin de l'import, comme avec Symfony ; d'où l'objectif de 30 s pour 5 000 cartes.
+
+### I-ADR-11 — T1 : bornes de l'import et échanges avec board
+- **Décision** :
+  | Borne | Valeur | Où | Refus |
+  |---|---|---|---|
+  | Fichier | 20 Mio | contrôleur | 400 d'IF4 |
+  | Jetons JSON | 5 000 000 (`StreamReadConstraints.maxTokenCount`) | décodage, avant l'arbre complet | 400 `JSON invalide.` |
+  | Éléments produits (étiquettes, listes, cartes, éléments de checklist, commentaires, activités, fichiers, étiquettes et assignés de carte) | 200 000 | analyseur, **avant** chaque ajout | 400 `Ce fichier n'est pas un export JSON de tableau Trello.` |
+  | Commande sérialisée | 64 Mio | client de board, avant toute connexion | même 400 |
+  | Corps de `/check` | 64 Kio | contrôleur | 400 `JSON invalide.` |
+  1. Un export réel de 20 Mio reste loin des bornes : 5 000 000 jetons supposent 4 octets par jeton et 200 000 éléments 105 octets par élément, alors que chaque objet Trello porte au moins un identifiant de 24 caractères et ses noms de champs. À confirmer par M1 (ordre de travail §7).
+  2. La commande est sérialisée une première fois vers un compteur qui s'arrête à 64 Mio + 1 octet, puis envoyée en flux avec un `Content-Length` exact. Ni tableau d'octets de 64 Mio, ni connexion ouverte pour rien. Cette borne couvre aussi les textes répétés (nom de membre repris par chaque action).
+  3. Cartes de même `id` : multiplication des checklists **conservée** (parité PHP), mais comptée. Les refuser aurait ajouté une divergence sans rien gagner.
+  4. **Un import à la fois** : place prise par un filtre après l'authentification et **avant** la lecture du multipart, donc `/tmp` ne reçoit qu'un fichier ; attente 20 s, puis 503. nginx met l'envoi en tampon : un client lent n'occupe pas la place.
+  5. **Appel à board** : clé d'idempotence tirée par `HttpBoardImportClient` à chaque import ; connexion 5 s, lecture 110 s ; coupure, délai, 502, 503 ou 504 → **un** rejeu après 1 s avec la même clé. Toute autre réponse, 400 compris, est un défaut interne → 500 `Erreur interne du serveur.` et `ERROR` avec le statut seul. Total ≤ 261 s, sous les 300 s de nginx.
+  6. Résidu accepté : si board valide après le second délai, le tableau existe alors que l'utilisateur a vu une erreur.
+  7. **Mémoire de board** (SC-IMPORT-050) : `mem_limit` à 1024 Mio et `MaxRAMPercentage=60` (tas d'environ 614 Mio). À 768 Mio, une commande de 64 Mio donnait un pic de 731 Mio ; à 1024 Mio avec 75 %, le tas suivait la limite (768 Mio) et le pic cumulé atteignait 929 puis 960 Mio pour un seuil de 921. L'image (tas) et compose (limite) se déploient ensemble : la nouvelle image sous l'ancienne limite de 768 Mio n'aurait que 460 Mio de tas.
+- **Divergences ajoutées à la liste fermée d'I-ADR-7** :
+  - **ID4** bornes ci-dessus (PHP : 500 par manque de mémoire, ou import) ;
+  - **ID5** valeurs que la base refuserait ou que board rejette → 400 au lieu de 500 : `idShort` négatif ou débordant l'`INT` après numérotation, `bytes` hors `INT`, `trelloId` vide, de plus de 24 caractères ou en double, description ou commentaire de plus de 4 Mio ;
+  - **ID6** `idShort` ou `pos` en chaîne numérique (`"7"`) → 400, alors que PHP l'accepte ; Trello n'en produit pas ;
+  - **ID7** tri de `pos` en `BigDecimal` : ne diffère de PHP qu'au-delà de la précision d'un `double` ; « date illisible » (ID3) signifie « hors ISO 8601 » ;
+  - **ID8** commande en ligne : JSON invalide → `JSON invalide.` (PHP : « n'est pas un export »), fichier limité à 20 Mio.
+  Corrigés pour rester à la parité : `"cards": {}` et `"lists": {}` valent des tableaux vides ; un `shortLink` hors `^[A-Za-z0-9]{8}$` est ignoré (il ne pouvait correspondre à aucun lien) ; un demi-codet UTF-16 isolé (`"\ud800"`) → `JSON invalide.`, comme `json_decode`.
+
+### I-ADR-12 — T1 : adresse fixe `web:8088` et sortie Internet
+- **Décision** :
+  1. `location = /internal/imports/trello` sur l'écoute 8088, même forme que le claim (POST seul, URI fixe, aucun rejeu par nginx), avec `client_max_body_size 64m`, `client_body_timeout 60s`, `proxy_request_buffering off`, `proxy_connect_timeout 2s`, `proxy_send_timeout` et `proxy_read_timeout` 120s.
+  2. Amont **constant** `board:8080`, par variable pour que nginx démarre sans board. Aucune clé de `taskora-upstream` : Symfony n'a pas d'équivalent, il n'y a rien à commuter. L'interrupteur de T1 reste `IMPORT_T1_UPSTREAM`.
+  3. `abandon` et `/internal/imports/files` ne sont pas déclarés avant T2.
+  4. `/check` appelle `api.trello.com` : la surcouche `import-egress` est nécessaire **dès la bascule de T1**, et non de T2 (Q-T1-1). La CI ne l'attache jamais.
+
+### I-ADR-13 — T1 : commandes en ligne (D-IMP-7) et `verify`
+- **Décision** :
+  1. `--import.trello=<fichier> --import.owner=<e-mail>` : même cas d'utilisation, mêmes bornes, même appel à board par `web:8088`. Exécution dans un conteneur jetable : `docker compose run --rm --no-deps -T -v <export.json>:/import/export.json:ro import --import.trello=/import/export.json --import.owner=<e-mail>` (fichier lisible par l'uid 10005).
+  2. `--import.verify=baseline|check` : V-I1, V-I3, V-I4 et V-I7, en session de lecture seule, nombres seulement ; codes 0, 1 (erreur), 2 (hausse), sur le modèle d'A-ATT-15.
+  3. **V-I6** est déjà `V3.card_seq_behind` de `--board.verify`. V-I2 et V-I5 exigent des lectures refusées au compte `import` ; ils ne portent que sur les écritures de T2 et y seront tranchés. En T1, V-I2 est garanti par construction et testé (SC-IMPORT-042).
+  4. `CommandLineMode` sur le modèle de board : option apparentée inconnue, incomplète ou combinée → code 1 ; aucun serveur HTTP, aucune migration.
+  5. Le décodage JSON partagé par le web et la commande vit dans `adapter.json`, car un adaptateur n'en appelle pas un autre (I-ADR-1 point 4).
+  6. Sortie standard, comme Symfony : `Tableau #<id> « <titre> » importé.` puis le rapport ; ni titre ni e-mail dans les journaux.

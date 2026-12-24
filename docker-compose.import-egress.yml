@@ -1,6 +1,7 @@
 # Sortie réseau d'import-service vers Trello (I-ADR-4, SC-IMPORT-026, R-I8).
-# PRÉPARÉE, NON UTILISÉE EN T0 : ni en CI (sauf « docker compose config »), ni dans la pile taskora avant
-# T2 (accord de l'utilisateur).
+# Utilisée à partir de T1 (Q-T1-1 : POST /api/import/trello/check appelle api.trello.com) : dans la pile
+# taskora avec la bascule de T1 seulement, sur accord de l'utilisateur. Jamais en CI (sauf « docker compose
+# config »).
 #   docker compose -f docker-compose.yml -f docker-compose.import-egress.yml --profile import up -d
 # Limite : un réseau bridge non interne ouvre tout Internet (compose ne filtre pas par domaine) ; la
 # restriction à trello.com et api.trello.com est faite par le service (liste blanche, filtre d'adresses).

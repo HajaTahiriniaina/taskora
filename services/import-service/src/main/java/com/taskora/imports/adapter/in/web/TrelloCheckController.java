@@ -1,19 +1,24 @@
 package com.taskora.imports.adapter.in.web;
 
+import com.taskora.imports.adapter.json.ExportJson;
 import com.taskora.imports.application.port.in.CheckTrelloCredentialsUseCase;
 import com.taskora.imports.domain.client.TrelloAccount;
+import com.taskora.imports.domain.model.ImportValidationException;
 import com.taskora.imports.domain.trello.PhpString;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /** {@code POST /api/import/trello/check}. */
 @RestController
 public class TrelloCheckController {
+  private static final int MAX_BODY = 64 * 1024;
+
   private final CheckTrelloCredentialsUseCase useCase;
 
   /**
@@ -28,19 +33,32 @@ public class TrelloCheckController {
   /**
    * Vérifie une clé et un jeton.
    *
-   * @param body corps JSON (ApiController::body : objet ou vide)
+   * @param request corps JSON (ApiController::body : objet ou vide)
    * @return 200 {@code {fullName, username}}
    */
   @PostMapping("/api/import/trello/check")
-  public ResponseEntity<Map<String, String>> check(
-      @RequestBody(required = false) byte @Nullable [] body) {
-    Object decoded = body == null || body.length == 0 ? Map.of() : JsonBody.decode(body);
+  public ResponseEntity<Map<String, String>> check(InputStream request) {
+    byte[] body = read(request);
+    Object decoded = body.length == 0 ? Map.of() : ExportJson.decode(body);
     Map<?, ?> fields = decoded instanceof Map<?, ?> map ? map : Map.of();
     TrelloAccount account = useCase.check(field(fields, "key"), field(fields, "token"));
     Map<String, String> out = new LinkedHashMap<>();
     out.put("fullName", account.fullName());
     out.put("username", account.username());
     return ResponseEntity.ok(out);
+  }
+
+  /** Au plus 64 Kio sont lus (I-ADR-11). */
+  private static byte[] read(InputStream request) {
+    try {
+      byte[] body = request.readNBytes(MAX_BODY + 1);
+      if (body.length > MAX_BODY) {
+        throw new ImportValidationException("JSON invalide.");
+      }
+      return body;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /** {@code trim((string) ($data[$name] ?? ''))} ; une valeur non textuelle est mal formée. */

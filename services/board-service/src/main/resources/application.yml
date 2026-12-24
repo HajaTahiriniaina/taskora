@@ -55,6 +55,10 @@ board:
   internal:
     identity-to-board-secret: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:}
     board-to-symfony-secret: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:}
+  import:
+    # T1 d'import (I-ADR-10) : facultatif. Absent, court (< 32) ou égal à un autre secret :
+    # /internal/imports/** répond 401 à tout, le service démarre.
+    secret: ${INTERNAL_SECRET_IMPORT_TO_BOARD:}
   symfony:
     internal-url: ${SYMFONY_INTERNAL_URL:http://api:80}
   notification:

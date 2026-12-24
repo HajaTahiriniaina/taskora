@@ -3,7 +3,9 @@
 #   import-compose-check  SC-IMPORT-036 sur « docker compose config », sans construction ;
 #   import-compat         pile compose jetable : compte MariaDB (SC-IMPORT-033), routage (SC-IMPORT-017,
 #                         aucune route basculée en T0), garde de dérive de l'oracle PHP, démarrage
-#                         d'import-service, fuite des journaux (SC-IMPORT-031).
+#                         d'import-service, fuite des journaux (SC-IMPORT-031) ;
+#   import-compat-t1      passes T1 (miroir, routage, commandes) ;
+#   import-memory         SC-IMPORT-050 : mémoire d'import et de board en conteneur complet.
 # Aucun appel à Trello : réseau import-egress jamais attaché, aucun secret Trello.
 name: import-compat
 
@@ -262,3 +264,319 @@ jobs:
         run: |
           $COMPOSE down -v --remove-orphans
           docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
+
+  # ------------------------------------------------------------------ T1 (import-t1.md IT1-5)
+  # Passes : A tout à api:80, miroir (amonts appelés directement) ; B T1 commutée ; C retour à api:80 ;
+  # D commandes en ligne. Les passes T0 restent dans le job « import-compat », inchangé.
+  # Les classes T1MirrorCompatibilityTest, T1MirrorScopeTest et ImportRoutingT1CompatTest sont écrites par
+  # BackTesteur : tant qu'elles manquent, les passes A et B échouent (rapport absent), sans contournement.
+  import-compat-t1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-import-t1
+      # --env-file /dev/null : aucun .env lu. La surcouche import-egress n'est JAMAIS ajoutée ici.
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-import-t1
+        -f docker-compose.yml --profile board --profile import
+      API_BIND: 127.0.0.1
+      WEB_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      IMPORT_ROUTING_MARKER: "on"
+      BOARD_ROUTING_MARKER: "on"
+      BOARD_GRANT_TRELLO_IMPORT: "on"
+      RUNNER_IMAGE: taskora-ci-import-t1-runner:local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+
+      # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12).
+      - name: Secrets éphémères
+        run: |
+          names="JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET"
+          seen=""
+          for name in $names; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Préchauffage Maven (hors ligne ensuite)
+        working-directory: services
+        run: ./mvnw -B -ntp -pl import-service -am verify -Pcompat -DskipITs -Dtest=ArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Conteneur des tests compat (JDK + client Docker)
+        run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
+
+      - name: Démarrer database, api, web, board et import
+        id: stack
+        run: |
+          set -euo pipefail
+          $COMPOSE up -d --build database api web
+          deadline=$((SECONDS + 600))
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)")" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::api ou web pas prêt après 10 min"; exit 1; }
+            sleep 5
+          done
+          $COMPOSE up -d --build board import
+          deadline=$((SECONDS + 300))
+          for svc in board import; do
+            until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$svc")")" = healthy ]; do
+              [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::$svc pas « healthy »"; exit 1; }
+              sleep 3
+            done
+          done
+          networks="$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' "$($COMPOSE ps -q import)")"
+          [ "$networks" = "${PROJECT}_backend " ] || { echo "::error::réseaux d'import « $networks »"; exit 1; }
+
+      # Droits de board : ceux d'avant T1 (BOARD_GRANT_TRELLO_IMPORT=off), plus INSERT sur
+      # trello_import_file, et rien d'autre. Le dernier passage laisse le droit accordé.
+      - name: Droits de board (INSERT sur trello_import_file seul en plus)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          grants() {
+            # shellcheck disable=SC2016 # la variable est développée dans le conteneur, jamais sur le runner
+            echo "SHOW GRANTS FOR 'board'@'%';" \
+              | $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot --batch --skip-column-names' \
+              | sed -E "s/ IDENTIFIED BY PASSWORD '[^']*'//" | sort
+          }
+          $COMPOSE run --rm --no-deps -e BOARD_GRANT_TRELLO_IMPORT=off db-init
+          off="$(grants)"
+          $COMPOSE run --rm --no-deps db-init
+          on="$(grants)"
+          # shellcheck disable=SC2001,SC2016 # accents graves littéraux de SQL
+          expected="$(sed 's/^GRANT SELECT ON `taskora`\.`trello_import_file`/GRANT SELECT, INSERT ON `taskora`.`trello_import_file`/' <<< "$off" | sort)"
+          [ "$expected" != "$off" ] || fail "droit SELECT sur trello_import_file absent sans BOARD_GRANT_TRELLO_IMPORT"
+          if [ "$on" != "$expected" ]; then
+            diff <(echo "$expected") <(echo "$on") || true
+            fail "droits de board différents de « droits actuels + INSERT trello_import_file »"
+          fi
+          echo "board : seul INSERT sur trello_import_file ajouté."
+
+      - name: État initial de verify (board)
+        id: baseline
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/state" "$RUNNER_TEMP/cli"
+          chmod 0777 "$RUNNER_TEMP/state"
+          $COMPOSE run --rm --no-deps -T -v "$RUNNER_TEMP/state:/state" board \
+            --board.verify=baseline --board.verify.baseline-file=/state/board.json
+
+      - name: "Passe A : tout à api:80, miroir"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          shown="$($COMPOSE exec -T web taskora-upstream show | grep '^IMPORT_' | tr '\n' ' ')"
+          [ "$shown" = "IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80 " ] \
+            || { echo "::error::amonts import « $shown », attendu api:80"; exit 1; }
+          docker/compat-runner/import-run.sh t1-a T1MirrorCompatibilityTest,T1MirrorScopeTest
+
+      - name: "Passe B : IMPORT_T1_UPSTREAM=import:8080"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=import:8080
+          docker/compat-runner/import-run.sh t1-b ImportRoutingT1CompatTest -Dcompat.import.t1=import
+
+      - name: "Passe C : retour à api:80"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=api:80
+          docker/compat-runner/import-run.sh t1-c ImportRoutingCompatTest
+
+      - name: "Passe D : commandes en ligne"
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          email="import-t1-cli-$(openssl rand -hex 8)@exemple.test"
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "CLI_EMAIL=$email" >> "$GITHUB_ENV"
+          jq -nc --arg e "$email" --arg p "$password" '{name:"Commande import", email:$e, password:$p}' \
+            | curl -fsS -o /dev/null -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8080/api/auth/register
+          export_file="$RUNNER_TEMP/cli/export.json"
+          install -m 0644 services/import-service/src/test/resources/php-oracle/exports/reference.json "$export_file"
+          run_import() { # fichier de sortie, arguments
+            local out="$1"
+            shift
+            $COMPOSE run --rm --no-deps -T -v "$export_file:/import/export.json:ro" -v "$RUNNER_TEMP/state:/state" \
+              import "$@" > "$out" 2>&1
+          }
+          code=0
+          run_import "$RUNNER_TEMP/cli/import.log" --import.trello=/import/export.json --import.owner="$email" || code=$?
+          [ "$code" = 0 ] || { cat "$RUNNER_TEMP/cli/import.log"; fail "--import.trello : code $code, attendu 0"; }
+          grep -qE '^Tableau #[0-9]+ « .* » importé\.' "$RUNNER_TEMP/cli/import.log" || fail "--import.trello : confirmation absente"
+          code=0
+          run_import "$RUNNER_TEMP/cli/unknown.log" --import.trello=/import/export.json --import.owner=inconnu@exemple.test || code=$?
+          [ "$code" = 1 ] || fail "e-mail inconnu : code $code, attendu 1"
+          grep -q '^Aucun compte pour ' "$RUNNER_TEMP/cli/unknown.log" || fail "e-mail inconnu : message absent"
+          for mode in baseline check; do
+            code=0
+            run_import "$RUNNER_TEMP/cli/verify-$mode.log" "--import.verify=$mode" \
+              --import.verify.baseline-file=/state/import.json || code=$?
+            [ "$code" = 0 ] || { cat "$RUNNER_TEMP/cli/verify-$mode.log"; fail "--import.verify=$mode : code $code, attendu 0"; }
+          done
+          echo "Commandes : import 0, e-mail inconnu 1, verify baseline puis check 0."
+
+      - name: "--board.verify conforme après les imports"
+        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
+        run: |
+          $COMPOSE run --rm --no-deps -T -v "$RUNNER_TEMP/state:/state" board \
+            --board.verify=check --board.verify.baseline-file=/state/board.json
+
+      # Toujours exécuté et bloquant : journaux de la pile (dont board et web), sorties des commandes
+      # et rapports. Publiés seulement s'ils sont propres.
+      - name: Contrôle de fuite des journaux et des rapports
+        id: leak
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compose-logs" "$RUNNER_TEMP/cli"
+          log="$RUNNER_TEMP/compose-logs/compose.log"
+          $COMPOSE logs --no-color > "$log" 2>&1 || true
+          leak=""
+          for svc in board web import; do
+            grep -qE "^${svc}-[0-9]+ +\|" "$log" || leak="$leak journaux-$svc-absents"
+          done
+          for name in JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+            if [ -n "${!name:-}" ] && grep -rqF -- "${!name}" "$log" "$RUNNER_TEMP/cli"; then leak="$leak $name"; fi
+          done
+          if grep -rqE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log" "$RUNNER_TEMP/cli"/*.log 2>/dev/null; then leak="$leak jeton-JWT"; fi
+          # Ni e-mail ni titre de l'export importé par la commande dans les journaux (I-ADR-13 point 6).
+          title="$(jq -r .name services/import-service/src/test/resources/php-oracle/exports/reference.json)"
+          if grep -qF -- "$title" "$log" || { [ -n "${CLI_EMAIL:-}" ] && grep -qF -- "$CLI_EMAIL" "$log"; }; then
+            leak="$leak donnée-d'export"
+          fi
+          if ! .github/scripts/import-trello-leak-check.sh "$log" "$RUNNER_TEMP/cli" \
+            services/import-service/target/surefire-reports; then
+            leak="$leak identifiant-Trello"
+          fi
+          if [ -n "$leak" ]; then
+            rm -f "$log"
+            echo "clean=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Fuite ou journaux manquants :$leak (non publiés)."
+            exit 1
+          fi
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Rapports de tests
+        if: always() && steps.leak.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-compat-t1-reports
+          retention-days: 14
+          if-no-files-found: ignore
+          path: services/import-service/target/surefire-reports/
+      - name: Publier les journaux compose
+        if: failure() && steps.leak.outputs.clean == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-compat-t1-compose-logs
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/compose-logs/
+
+      - name: Arrêt de la pile
+        if: always()
+        run: |
+          $COMPOSE down -v --remove-orphans
+          docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
+
+  # ------------------------------------------------------------------ SC-IMPORT-050 (ordre de travail T1 §7)
+  # Pile jetable, images construites sur le runner, limites de docker-compose.yml telles quelles, envoi par
+  # l'écoute 80 avec T1 commutée. Cas, critères et seuils : .github/scripts/import-memory.py.
+  import-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-import-mem
+      # --env-file /dev/null : aucun .env lu. La surcouche import-egress n'est JAMAIS ajoutée ici.
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-import-mem
+        -f docker-compose.yml --profile board --profile import
+      API_BIND: 127.0.0.1
+      WEB_BIND: 127.0.0.1
+      DB_BIND: 127.0.0.1
+      IMPORT_ROUTING_MARKER: "on"
+      BOARD_ROUTING_MARKER: "on"
+      BOARD_GRANT_TRELLO_IMPORT: "on"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12).
+      - name: Secrets éphémères
+        run: |
+          names="JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET"
+          seen=""
+          for name in $names; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            case " $seen " in
+              *" $value "*) echo "::error::Deux secrets éphémères identiques : relancer le job."; exit 1 ;;
+            esac
+            seen="$seen $value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Exports synthétiques (générés, jamais commités)
+        run: python3 -I .github/scripts/import-memory.py generate "$RUNNER_TEMP/exports"
+
+      - name: Démarrer database, api, web, board et import
+        run: |
+          set -euo pipefail
+          $COMPOSE up -d --build database api web
+          deadline=$((SECONDS + 600))
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q api)")" = healthy ] \
+            && curl -fsS -o /dev/null http://127.0.0.1:8080/; do
+            [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::api ou web pas prêt après 10 min"; exit 1; }
+            sleep 5
+          done
+          $COMPOSE up -d --build board import
+          deadline=$((SECONDS + 300))
+          for svc in board import; do
+            until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$svc")")" = healthy ]; do
+              [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::$svc pas « healthy »"; exit 1; }
+              sleep 3
+            done
+          done
+          # Tableaux et cartes lus sur board-service (lectures de M5).
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=import:8080 \
+            BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080
+
+      # Sans swap, un dépassement de mem_limit se voit (OOM) au lieu d'être absorbé par le disque : board
+      # n'a pas de memswap_limit dans compose.
+      - name: Couper le swap du runner
+        run: |
+          sudo swapoff -a
+          echo "Processeurs du runner : $(nproc)"
+          free -m
+
+      - name: SC-IMPORT-050 — mesure
+        run: python3 -I .github/scripts/import-memory.py measure "$RUNNER_TEMP/exports"
+
+      # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
+      - name: Arrêt de la pile
+        if: always()
+        run: $COMPOSE down -v --remove-orphans

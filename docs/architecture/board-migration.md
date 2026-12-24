@@ -135,7 +135,8 @@ GRANT SELECT ON taskora.trello_import_file TO 'board'@'%';
 -- GRANT INSERT ON taskora.attachment TO 'board'@'%';
 FLUSH PRIVILEGES;
 ```
-- Aucun droit sur `notification`, `push_subscription`, `trello_import_file` en écriture, ni `DELETE` sur `user` ou `attachment` : les cascades InnoDB s'appliquent sans droit (FA10).
+- **Import Trello (T1 d'import, I-ADR-10)** : `INSERT` sur `taskora.trello_import_file` accordé seulement avec `BOARD_GRANT_TRELLO_IMPORT=on` (défaut `off`) ; nouvelle table technique `board.import_receipt` (V3).
+- Sinon, aucun droit sur `notification`, `push_subscription`, `trello_import_file` en écriture, ni `DELETE` sur `user` ou `attachment` : les cascades InnoDB s'appliquent sans droit (FA10).
 - Mot de passe : variable `BOARD_DB_PASSWORD` (jamais affichée) ; valeur factice dans `.env.example`.
 - Contrôle (sans hash) : `information_schema.TABLE_PRIVILEGES`, `COLUMN_PRIVILEGES`, `SCHEMA_PRIVILEGES` ; un test d'intégration (`BoardDbPrivilegesIT`) rejoue FA10 et vérifie qu'un `ALTER TABLE taskora.card …` sous le compte `board` est refusé.
 

@@ -30,6 +30,7 @@ public abstract class ImportContextTestBase {
     values.put("BOARD_INTERNAL_URL", () -> "http://localhost:9");
     values.put("ATTACHMENT_INTERNAL_URL", () -> "http://localhost:9");
     values.put("IMPORT_ROUTING_MARKER", () -> "off");
+    values.put("JWT_PUBLIC_KEY_PATH", Jwt::publicKeyPath);
     values.putAll(overrides);
     values.forEach(r::add);
   }

@@ -41,7 +41,9 @@
 #   BOARD_GRANT_COMMENT_FILES (on | off, défaut off : INSERT sur taskora.attachment, T4 seulement),
 #   ATTACHMENT_DB_PASSWORD (facultatif : vide = schéma et compte attachment ni créés ni modifiés),
 #   NOTIFICATION_DB_PASSWORD (facultatif : vide = schéma et compte notification ni créés ni modifiés),
-#   IMPORT_DB_PASSWORD (facultatif : vide = schéma et compte import ni créés ni modifiés).
+#   IMPORT_DB_PASSWORD (facultatif : vide = schéma et compte import ni créés ni modifiés),
+#   BOARD_GRANT_TRELLO_IMPORT (on | off, défaut off : INSERT sur taskora.trello_import_file pour board,
+#   import T1 ; tout rejeu sans « on » retire ce droit, comme BOARD_GRANT_COMMENT_FILES).
 set -eu
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}"
@@ -94,6 +96,11 @@ BOARD_GRANT_COMMENT_FILES="${BOARD_GRANT_COMMENT_FILES:-off}"
 case "$BOARD_GRANT_COMMENT_FILES" in
   on|off) ;;
   *) echo "taskora-init: BOARD_GRANT_COMMENT_FILES doit valoir on ou off" >&2; exit 1 ;;
+esac
+BOARD_GRANT_TRELLO_IMPORT="${BOARD_GRANT_TRELLO_IMPORT:-off}"
+case "$BOARD_GRANT_TRELLO_IMPORT" in
+  on|off) ;;
+  *) echo "taskora-init: BOARD_GRANT_TRELLO_IMPORT doit valoir on ou off" >&2; exit 1 ;;
 esac
 board_tables_expected=0
 board_tables_in=""
@@ -231,6 +238,10 @@ SQL
         # T4 seulement (B-ADR-6) : fichiers de commentaire.
         echo "GRANT INSERT ON \`${APP_DB}\`.\`attachment\` TO 'board'@'%';"
       fi
+      if [ "$BOARD_GRANT_TRELLO_IMPORT" = "on" ]; then
+        # Import T1 seulement (I-ADR-10) : fichiers « pending » d'un tableau importé.
+        echo "GRANT INSERT ON \`${APP_DB}\`.\`trello_import_file\` TO 'board'@'%';"
+      fi
     fi
   fi
   if [ -n "${ATTACHMENT_DB_PASSWORD:-}" ]; then
@@ -315,7 +326,7 @@ fi
 if [ -z "${BOARD_DB_PASSWORD:-}" ]; then
   echo "taskora-init: BOARD_DB_PASSWORD absent : schéma et compte board ni créés ni modifiés."
 elif [ "$has_board_tables" = "$board_tables_expected" ]; then
-  echo "taskora-init: OK (schéma board, compte board, droits sur ${APP_DB} selon board-migration.md §3, fichiers de commentaire : ${BOARD_GRANT_COMMENT_FILES})"
+  echo "taskora-init: OK (schéma board, compte board, droits sur ${APP_DB} selon board-migration.md §3, fichiers de commentaire : ${BOARD_GRANT_COMMENT_FILES}, import Trello : ${BOARD_GRANT_TRELLO_IMPORT})"
 else
   echo "taskora-init: OK partiel — tables de ${APP_DB} absentes (migrations Symfony) :"
   echo "taskora-init: droits du compte board sur ${APP_DB} à accorder en relançant ce script (service db-init)."
