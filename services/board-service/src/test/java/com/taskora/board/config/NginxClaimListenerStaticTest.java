@@ -604,7 +604,7 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "N2 — comptes hors commentaires : $upstream_board_t1 ×2 (route T1, claim), t2…t5 ×1, $upstream_identity ×2, $identity_write_freeze ×1")
+      "SC-GW-014 / N2 — comptes hors commentaires : $upstream_board_t1 ×2 (map de la route T1, claim), t2…t5 ×1, $upstream_identity ×1 (map), $identity_write_freeze ×1")
   void upstreamVariableCounts() {
     String effective = withoutComments(source);
     assertThat(countVariable(effective, "upstream_board_t1")).as("$upstream_board_t1").isEqualTo(2);
@@ -613,7 +613,7 @@ class NginxClaimListenerStaticTest {
           .as("$upstream_board_t%d", n)
           .isEqualTo(1);
     }
-    assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(2);
+    assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(1);
     assertThat(countVariable(effective, "identity_write_freeze"))
         .as("$identity_write_freeze")
         .isEqualTo(1);
@@ -636,11 +636,11 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "N2 — écoute 80 : chaque tranche T1…T5 fait set $board_upstream \"http://$upstream_board_tN\" puis proxy_pass $board_upstream")
+      "SC-GW-014 / N2 — écoute 80 : chaque tranche T1…T5 fait set $board_upstream \"http://$route_board_tN\" puis proxy_pass $board_upstream ; map : legacy $upstream_board_tN, sinon la gateway")
   void slicesRelayThroughIncludedVariables() {
     List<Block> locations = publicServer().blocks("location");
     for (int n = 1; n <= 5; n++) {
-      String upstream = "$upstream_board_t" + n;
+      String upstream = "$route_board_t" + n;
       List<Block> slice =
           locations.stream()
               .filter(l ->
@@ -654,12 +654,13 @@ class NginxClaimListenerStaticTest {
           .as("tranche T%d : location par expression régulière", n)
           .startsWith("location ~ ");
       assertRelaysThrough(location, "$board_upstream", upstream);
+      assertRouteMap(upstream, "$upstream_board_t" + n);
     }
   }
 
   @Test
   @DisplayName(
-      "N2 — /api/auth/ et = /api/me : set $identity_upstream \"http://$upstream_identity\" puis proxy_pass $identity_upstream")
+      "SC-GW-014 / N2 — /api/auth/ et = /api/me : set $identity_upstream \"http://$route_identity\" puis proxy_pass $identity_upstream ; map : legacy $upstream_identity, sinon la gateway")
   void identityRelaysThroughIncludedVariable() {
     for (String header : List.of("location /api/auth/", "location = /api/me")) {
       List<Block> found =
@@ -667,7 +668,156 @@ class NginxClaimListenerStaticTest {
               .filter(l -> header.equals(l.headerText()))
               .toList();
       assertThat(found).as("« %s » dans l'écoute 80", header).hasSize(1);
-      assertRelaysThrough(found.getFirst(), "$identity_upstream", "$upstream_identity");
+      assertRelaysThrough(found.getFirst(), "$identity_upstream", "$route_identity");
     }
+    assertRouteMap("$route_identity", "$upstream_identity");
+  }
+
+  // ------------------------------------------------------------------ G1 : commutation vers la
+  // gateway (G-ADR-10)
+
+  /** Cible d'un emplacement relayé : un chemin qu'il sert, sa variable et son amont « legacy ». */
+  private record Route(String sample, String variable, String legacy) {}
+
+  private static final List<Route> ROUTES =
+      List.of(
+          new Route("/api/auth/login", "$route_identity", "$upstream_identity"),
+          new Route("/api/me", "$route_identity", "$upstream_identity"),
+          new Route("/api/boards", "$route_board_t1", "$upstream_board_t1"),
+          new Route("/api/boards/1/lists", "$route_board_t2", "$upstream_board_t2"),
+          new Route("/api/boards/1/labels", "$route_board_t3", "$upstream_board_t3"),
+          new Route("/api/cards/1/comments", "$route_board_t4", "$upstream_board_t4"),
+          new Route("/api/trash/cards/1", "$route_board_t5", "$upstream_board_t5"),
+          new Route(
+              "/api/attachments/1/content",
+              "$route_attachment_t1",
+              "$attachment_t1_content_upstream"),
+          new Route("/api/uploads", "$route_attachment_t2", "$upstream_attachment_t2"),
+          new Route(
+              "/api/attachments/1/preview", "$route_attachment_t3", "$upstream_attachment_t3"),
+          new Route("/api/notifications", "$route_notification_t1", "$upstream_notification_t1"),
+          new Route("/api/push", "$route_notification_t2", "$upstream_notification_t2"),
+          new Route("/api/import/trello", "$route_import_t1", "$upstream_import_t1"),
+          new Route("/api/boards/1/trello-files", "$route_import_t2", "$upstream_import_t2"),
+          new Route("/api/health", "$route_default", "api:80"));
+
+  private static List<Block> routeMaps() {
+    return allBlocks(root).stream()
+        .filter(b -> b.header().size() == 3 && "map".equals(b.header().getFirst()))
+        .filter(b -> "$upstream_api_gateway".equals(b.header().get(1)))
+        .toList();
+  }
+
+  /** Une seule map, exactement « default $upstream_api_gateway; legacy &lt;amont&gt;; ». */
+  private static void assertRouteMap(String variable, String legacy) {
+    List<Block> maps =
+        routeMaps().stream().filter(b -> variable.equals(b.header().get(2))).toList();
+    assertThat(maps).as("une seule map $upstream_api_gateway %s", variable).hasSize(1);
+    assertThat(maps.getFirst().children())
+        .as("contenu exact de la map %s", variable)
+        .containsExactly(
+            new Directive(List.of("default", "$upstream_api_gateway")),
+            new Directive(List.of("legacy", legacy)));
+  }
+
+  /**
+   * Emplacement de l'écoute 80 que nginx choisit : « = », puis « ~ » dans l'ordre, puis préfixe.
+   */
+  private static Block locationFor(String path) {
+    List<Block> locations = publicServer().blocks("location");
+    Optional<Block> exact =
+        locations.stream().filter(l -> ("location = " + path).equals(l.headerText())).findFirst();
+    Optional<Block> regex =
+        locations.stream()
+            .filter(l -> l.header().size() == 3 && "~".equals(l.header().get(1)))
+            .filter(l -> Pattern.compile(l.header().get(2)).matcher(path).find())
+            .findFirst();
+    Optional<Block> prefix =
+        locations.stream()
+            .filter(l -> l.header().size() == 2 && path.startsWith(l.header().get(1)))
+            .max(java.util.Comparator.comparingInt(l -> l.header().get(1).length()));
+    return exact.or(() -> regex).or(() -> prefix).orElseThrow();
+  }
+
+  private static List<Block> relayedApiLocations() {
+    return publicServer().blocks("location").stream()
+        .filter(l ->
+            l.header().getLast().startsWith("/api") || l.header().getLast().startsWith("^/api"))
+        .filter(l -> !l.allDirectives("proxy_pass").isEmpty())
+        .toList();
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-014 — écoute 80 : 15 emplacements de /api/ relayés, tous par une variable $route_… (aucun proxy_pass fixe)")
+  void fifteenApiLocationsRelayThroughRouteVariables() {
+    List<Block> relayed = relayedApiLocations();
+    assertThat(relayed).hasSize(15);
+    for (Block location : relayed) {
+      List<Directive> pass = location.allDirectives("proxy_pass");
+      assertThat(pass).as("un seul proxy_pass dans « %s »", location.headerText()).hasSize(1);
+      String var = pass.getFirst().args().getFirst();
+      assertThat(location.directives("set"))
+          .as("set %s \"http://$route_…\" dans « %s »", var, location.headerText())
+          .anyMatch(d ->
+              d.args().size() == 2
+                  && d.args().getFirst().equals(var)
+                  && d.args().get(1).startsWith("http://$route_"));
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-014 — chaque cible a son emplacement, sa variable et sa map exacte ; aucune autre map de $upstream_api_gateway")
+  void everyTargetHasItsExactMap() {
+    for (Route route : ROUTES) {
+      Block location = locationFor(route.sample());
+      assertThat(location.directives("set"))
+          .as("%s : « %s » relaie par %s", route.sample(), location.headerText(), route.variable())
+          .anyMatch(
+              d -> d.args().size() == 2 && d.args().get(1).equals("http://" + route.variable()));
+      assertRouteMap(route.variable(), route.legacy());
+    }
+    assertThat(ROUTES.stream().map(r -> locationFor(r.sample())).distinct().toList())
+        .as("les 15 emplacements relayés, chacun une fois")
+        .containsExactlyInAnyOrderElementsOf(relayedApiLocations());
+    assertThat(routeMaps())
+        .extracting(b -> b.header().get(2))
+        .containsExactlyInAnyOrderElementsOf(
+            ROUTES.stream().map(Route::variable).distinct().toList());
+    assertThat(countVariable(withoutComments(source), "upstream_api_gateway"))
+        .as("$upstream_api_gateway : seulement la clé et le défaut des maps")
+        .isEqualTo(2 * routeMaps().size());
+  }
+
+  @Test
+  @DisplayName("SC-GW-014 — aucun emplacement /index.php, sur aucune écoute")
+  void noIndexPhpLocation() {
+    for (Block s : servers()) {
+      assertThat(allBlocks(s))
+          .extracting(Block::headerText)
+          .noneMatch(h -> h.contains("index.php") || h.contains("index\\.php"));
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-014 — écoute 8088 et /uploads/ : amonts directs, jamais $route_… ni la gateway")
+  void internalListenerAndUploadsKeepDirectUpstreams() {
+    assertThat(internalServer().allDirectives("set"))
+        .extracting(d -> d.args().get(1))
+        .containsExactlyInAnyOrder(
+            "http://$upstream_board_t1",
+            "http://$upstream_notification_t3",
+            "http://board:8080",
+            "http://$upstream_attachment_t4",
+            "http://$upstream_attachment_t4",
+            "http://$upstream_attachment_t4");
+    List<Block> uploads =
+        publicServer().blocks("location").stream()
+            .filter(l -> "location ^~ /uploads/".equals(l.headerText()))
+            .toList();
+    assertThat(uploads).hasSize(1);
+    assertRelaysThrough(uploads.getFirst(), "$attachment_upstream", "$upstream_attachment_t1");
   }
 }

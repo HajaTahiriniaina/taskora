@@ -1,0 +1,168 @@
+package com.taskora.gateway.compat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.taskora.gateway.compat.MirrorCorpus.Case;
+import com.taskora.gateway.compat.MirrorCorpus.Who;
+import com.taskora.gateway.domain.routing.Family;
+import com.taskora.gateway.domain.routing.RouteTable;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+/**
+ * SC-GW-029 — périmètre du miroir. Sans pile (verify ordinaire) : chaque opération des contrats
+ * OpenAPI (hors internes) est comparée, les écarts du corpus sont dans la liste fermée, la
+ * normalisation ne masque rien d'autre. La seule méthode {@code compat} contrôle les écarts
+ * observés par la passe B.
+ */
+class GatewayMirrorScopeTest {
+  private static final Set<String> NAMED_GAPS = Set.of("GD-1", "GD-2", "GD-3", "GD-4");
+  private static final Set<String> METHODS =
+      Set.of("get", "head", "post", "put", "patch", "delete");
+  private static final List<Case> CORPUS = MirrorCorpus.cases();
+
+  private static Path contracts() {
+    Path dir = Path.of("").toAbsolutePath();
+    while (dir != null) {
+      Path candidate = dir.resolve("docs/contracts/openapi");
+      if (Files.isDirectory(candidate)) {
+        return candidate;
+      }
+      dir = dir.getParent();
+    }
+    throw new IllegalStateException("docs/contracts/openapi introuvable : monter tout le dépôt");
+  }
+
+  /** « MÉTHODE /chemin » de tous les contrats publics. */
+  private static List<String> operations() throws IOException {
+    List<String> operations = new ArrayList<>();
+    List<Path> files;
+    try (Stream<Path> found = Files.list(contracts())) {
+      files =
+          found.filter(p -> p.getFileName().toString().endsWith("-service.yaml")).sorted().toList();
+    }
+    assertThat(files).hasSizeGreaterThanOrEqualTo(5);
+    for (Path file : files) {
+      try (InputStream in = Files.newInputStream(file)) {
+        Map<String, Object> doc = new Yaml().load(in);
+        List<?> servers = (List<?>) doc.get("servers");
+        String base = String.valueOf(((Map<?, ?>) servers.getFirst()).get("url"));
+        String prefix = "/".equals(base) ? "" : base;
+        ((Map<?, ?>) doc.get("paths"))
+            .forEach((path, item) ->
+                ((Map<?, ?>) item)
+                    .keySet().stream()
+                        .map(String::valueOf)
+                        .filter(METHODS::contains)
+                        .forEach(
+                            m -> operations.add(m.toUpperCase(Locale.ROOT) + " " + prefix + path)));
+      }
+    }
+    return operations;
+  }
+
+  private static boolean covers(Case c, String operation) {
+    String[] parts = operation.split(" ", 2);
+    if (c.gap() != null || !c.method().equals(parts[0])) {
+      return false;
+    }
+    // Les fichiers servis par /uploads sont désignés par le repère {file}.
+    if ("/uploads/{key}".equals(parts[1])) {
+      return "{file}".equals(c.path());
+    }
+    String regex = parts[1].replaceAll("\\{[^}]+}", "[^/]+");
+    return c.path().split("\\?")[0].matches(regex);
+  }
+
+  @Test
+  @DisplayName("SC-GW-029 chaque route des contrats OpenAPI est comparée par le miroir")
+  void everyContractRouteIsCompared() throws IOException {
+    List<String> operations = operations();
+    assertThat(operations).hasSizeGreaterThan(70);
+    assertThat(operations.stream().filter(o -> CORPUS.stream().noneMatch(c -> covers(c, o))))
+        .as("routes des contrats ni comparées ni rattachées à un écart nommé")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("SC-GW-029 les écarts du corpus sont GD-1, GD-3 et GD-4 (GD-2 : test de routage)")
+  void corpusGapsAreTheClosedList() {
+    Set<String> used =
+        CORPUS.stream().map(Case::gap).filter(Objects::nonNull).collect(Collectors.toSet());
+    assertThat(used).containsExactlyInAnyOrder("GD-1", "GD-3", "GD-4");
+    assertThat(NAMED_GAPS).containsAll(used);
+    // GD-1 ne vaut que sans jeton valide ; GD-3 et GD-4 que sur les chemins visés.
+    assertThat(CORPUS.stream().filter(c -> "GD-1".equals(c.gap())).map(Case::who))
+        .containsOnly(Who.NONE, Who.INVALID);
+    assertThat(CORPUS.stream().filter(c -> "GD-3".equals(c.gap())))
+        .allMatch(c -> c.path().matches(".*[\\\\^\"<>`].*"));
+    assertThat(CORPUS.stream().filter(c -> "GD-4".equals(c.gap())))
+        .noneMatch(c -> c.path().startsWith("/api/"));
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-002 le corpus couvre chaque famille, les erreurs 400 à 413, les fichiers et les chemins encodés")
+  void corpusCoversFamiliesErrorsAndFiles() {
+    Set<Family> families =
+        CORPUS.stream()
+            .filter(c -> c.gap() == null && c.path().startsWith("/api/"))
+            .map(c ->
+                RouteTable.resolve(
+                    c.method(), c.path().replaceAll("\\{[a-z]+}", "1").split("\\?")[0]))
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(Family.class)));
+    // ATTACHMENT_T4 et NOTIFICATION_T3 n'ont que des routes internes (écoute 8088).
+    assertThat(families)
+        .containsExactlyInAnyOrderElementsOf(
+            EnumSet.complementOf(EnumSet.of(Family.ATTACHMENT_T4, Family.NOTIFICATION_T3)));
+    assertThat(CORPUS.stream().flatMap(c -> c.expect().stream()))
+        .contains(200, 201, 204, 400, 401, 403, 404, 405, 413);
+    assertThat(CORPUS).anyMatch(c -> c.path().contains("%2F"));
+    assertThat(CORPUS).anyMatch(c -> "{file}".equals(c.path()));
+    assertThat(CORPUS.stream().map(Case::label).distinct().count()).isEqualTo(CORPUS.size());
+  }
+
+  @Test
+  @DisplayName("SC-GW-029 la normalisation ne masque que la liste fermée")
+  void normalisationIsClosed() {
+    String body =
+        "{\"id\":12,\"title\":\"12 2026-01-02T03:04:05+00:00\",\"position\":3,"
+            + "\"dueDate\":\"2031-05-06T10:00:00+00:00\",\"createdAt\":\"2026-12-24T08:09:10+01:00\","
+            + "\"url\":\"\\/uploads\\/2026\\/12\\/0123456789abcdef0123456789abcdef\\/a.png\"}";
+    assertThat(MirrorNormalizer.normalize(body, "abcd1234"))
+        .isEqualTo(
+            "{\"id\":<id>,\"title\":\"12 2026-01-02T03:04:05+00:00\",\"position\":3,"
+                + "\"dueDate\":\"2031-05-06T10:00:00+00:00\",\"createdAt\":\"0000-00-00T00:00:00+00:00\","
+                + "\"url\":\"\\/uploads\\/<date>\\/<hex>\\/a.png\"}");
+    assertThat(MirrorNormalizer.ID_FIELDS).hasSize(9);
+    assertThat(MirrorNormalizer.DATE_FIELDS).hasSize(7);
+  }
+
+  @Test
+  @Tag("compat")
+  @DisplayName("SC-GW-029 tout écart observé par la passe B est GD-1 à GD-4")
+  void observedGapsAreNamed() throws IOException {
+    Path dir = Path.of(CompatTarget.require("compat.mirror.dir"));
+    assertThat(Files.readAllLines(dir.resolve("unnamed-gaps.txt"))).isEmpty();
+    List<String> observed = Files.readAllLines(dir.resolve("observed-gaps.txt"));
+    assertThat(observed)
+        .as("écarts attendus à travers la gateway : une liste vide signale une passe sans elle")
+        .isNotEmpty()
+        .allMatch(line -> NAMED_GAPS.contains(line.split(" ")[0]));
+  }
+}

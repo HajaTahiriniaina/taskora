@@ -43,7 +43,9 @@ USER 10001:10001
 EXPOSE 8080
 # Clé publique montée en lecture seule (volume jwt_keys), fichier d'amonts en lecture seule
 # (volume web_upstreams) ; seul /tmp est inscriptible (système de fichiers en lecture seule).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp" \
+# Mémoire (G-ADR-15) : tas et tampons directs bornés ensemble sous la limite du conteneur. Transport NIO :
+# aucune bibliothèque native de Netty n'est extraite dans /tmp.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=40 -XX:MaxDirectMemorySize=128m -Dio.netty.transport.noNative=true -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem \
     GATEWAY_UPSTREAMS_FILE=/run/taskora-switches/upstreams.conf \
     GATEWAY_UPSTREAMS_POLL=2s \

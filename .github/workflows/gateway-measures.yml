@@ -1,0 +1,76 @@
+# Mesures de la gateway (docs/ci/requests/gateway-g1.md GG1-7) : latence ajoutée (SC-GW-023), gros
+# transferts et mémoire (SC-GW-022). Chaque script crée et détruit sa propre pile jetable, avec des secrets
+# éphémères ; aucun fichier .env. Sortie 2 = seuil non tenu : le job échoue, les résultats sont publiés.
+# Les valeurs d'un exécuteur GitHub servent de référence pour l'écart avec et sans gateway.
+# Hors ci.yml / ci-gate : condition de mise en service, pas de fusion.
+name: gateway-measures
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - services/gateway/Dockerfile
+      - services/gateway/src/main/**
+      - docker/compat-runner/gateway-*
+      - .github/workflows/gateway-measures.yml
+
+permissions: {}
+
+concurrency:
+  group: gateway-measures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gateway-latency:
+    name: gateway-latency (SC-GW-023)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Latence ajoutée
+        run: docker/compat-runner/gateway-latency.sh "$RUNNER_TEMP/latence"
+      - name: Résultats
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-latency
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/latence/
+
+  gateway-memory:
+    name: gateway-memory (SC-GW-022)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      RUNNER_IMAGE: taskora-ci-gateway-runner:local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      # Image du faux convertisseur lent.
+      - name: Conteneur des tests compat
+        run: docker build -q -t "$RUNNER_IMAGE" docker/compat-runner
+      - name: Transferts et mémoire
+        run: docker/compat-runner/gateway-memory.sh "$RUNNER_TEMP/memoire"
+      - name: Résultats
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-memory
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/memoire/

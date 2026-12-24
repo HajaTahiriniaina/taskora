@@ -1,0 +1,12 @@
+# Surcouche de mesure SC-GW-022 (gateway-memory.sh) : le convertisseur est remplacé par un faux, lent.
+# Image du conteneur de tests (JDK), aucune image nouvelle. Jamais utilisée en exploitation.
+services:
+  converter:
+    image: ${RUNNER_IMAGE:?}
+    entrypoint: ["java"]
+    command: ["/srv/gateway-slow-converter.java"]
+    environment:
+      # Juste sous la borne de 240 s d'attachment-service (réponse complète du convertisseur).
+      DELAY_SECONDS: "${SLOW_PREVIEW_SECONDS:-235}"
+    volumes:
+      - ./docker/compat-runner/gateway-slow-converter.java:/srv/gateway-slow-converter.java:ro

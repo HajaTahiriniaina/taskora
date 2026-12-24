@@ -1,5 +1,6 @@
 # gateway et security-jwt : build/tests, qualité, Sonar, image (docs/ci/requests/gateway-g0.md §2 ;
-# ordre de travail phase 7 G0). Rien n'est routé vers la gateway : aucune publication d'image.
+# ordre de travail phase 7 G0) ; G1 (docs/ci/requests/gateway-g1.md GG1-3) : services compose et commutation
+# de nginx. Rien n'est routé vers la gateway par défaut : aucune publication d'image.
 name: gateway-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « gateway » du job « changes » ; PR et push
@@ -232,3 +233,44 @@ jobs:
             "HTTP/1."?" 503"*) echo "Sans fichier d'amonts : 503 attendu obtenu." ;;
             *) echo "::error::santé sans fichier d'amonts : « $status » au lieu de 503."; exit 1 ;;
           esac
+
+  # SC-GW-014, 015, 020, 022, 025, 027 sur « docker compose config », sans construction ni démarrage.
+  gateway-compose-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Services compose gateway et web (docker compose config)
+        working-directory: .
+        run: .github/scripts/gateway-compose-check.sh
+
+  # SC-GW-014, 015, 016 et 020 à travers nginx : conteneurs, réseau et volumes jetables, amonts factices,
+  # aucune pile compose. La migration du fichier d'amonts et le journal public utilisent l'image de web.
+  gateway-nginx-routing:
+    name: gateway-nginx-routing (commutation, taskora-upstream)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PROJECT: taskora-ci-gateway-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image web
+        working-directory: .
+        run: docker compose --env-file /dev/null -p "$PROJECT" -f docker-compose.yml build web
+      - name: Commutation de nginx vers la gateway (SC-GW-014, 015, 016, 020)
+        working-directory: .
+        run: frontend/docker/tests/nginx-routing-gateway.sh taskora-ci-gateway-routing
+      - name: Migration du fichier d'amonts (taskora-upstream, SC-GW-015)
+        working-directory: .
+        run: frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-gateway-upstream
+      - name: Journal de l'écoute publique
+        working-directory: .
+        run: frontend/docker/tests/nginx-public-log.sh "$PROJECT-web" taskora-ci-gateway-log
