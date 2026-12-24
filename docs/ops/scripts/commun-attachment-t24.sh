@@ -228,7 +228,12 @@ att24_evenements() { # att24_evenements TYPE [condition SQL sur la pièce jointe
   fi
 }
 # Aperçus affichés par le navigateur (réponse 200, 301, 302 ou 304 sous /uploads/) : nombres seulement.
-att24_images() { g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}\.(png|jpg|gif|webp) HTTP/[^"]*" (200|301|302|304) '; }
+att24_images() { # originaux (les deux formes de clé) ; les miniatures « thumb.webp » ne comptent pas
+  local t m
+  t=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}(/[^" ]*)?\.(png|jpg|gif|webp) HTTP/[^"]*" (200|301|302|304) ')
+  m=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/thumb\.webp HTTP/[^"]*" (200|301|302|304) ')
+  echo $((t - m))
+}
 att24_pdf() {
   local t a
   t=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/[^" ]*\.pdf HTTP/[^"]*" (200|301|302|304) ')
