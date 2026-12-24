@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -23,8 +24,9 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Sécurité de T1 (I-ADR-9), sans état : les deux routes d'import exigent un jeton porteur au format
- * Lexik ; la santé et la page d'erreur sont permises ; tout le reste répond 404 en JSON.
+ * Sécurité de T1 et T2 (I-ADR-9), sans état : les deux routes d'import et les trois routes {@code
+ * trello-files} servies exigent un jeton porteur au format Lexik ; la santé et la page d'erreur
+ * sont permises ; tout le reste répond 404 en JSON.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
@@ -38,7 +40,11 @@ public class SecurityConfig {
     PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
     RequestMatcher imports =
         new OrRequestMatcher(
-            paths.matcher("/api/import/trello"), paths.matcher("/api/import/trello/check"));
+            paths.matcher("/api/import/trello"),
+            paths.matcher("/api/import/trello/check"),
+            paths.matcher(HttpMethod.GET, "/api/boards/{id:\\d+}/trello-files"),
+            paths.matcher(HttpMethod.POST, "/api/boards/{id:\\d+}/trello-files/transfer"),
+            paths.matcher(HttpMethod.POST, "/api/boards/{id:\\d+}/trello-files/retry"));
     LexikAuthenticationEntryPoint lexik = new LexikAuthenticationEntryPoint();
     // Filtres instanciés ici (pas des beans) : Boot ne doit pas les enregistrer une seconde fois.
     LexikCompatibleJwtFilter jwtFilter =

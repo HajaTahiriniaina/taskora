@@ -24,6 +24,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
@@ -57,6 +60,9 @@ public final class TrelloSimulator {
   private static final HttpsServer STREAMS = streams();
   private static final ServerSocket TRIPWIRE = tripwire();
   private static final AtomicInteger TRIPWIRE_HITS = new AtomicInteger();
+  private static final AtomicLong STREAMED = new AtomicLong();
+  private static final Pattern VARIANT =
+      Pattern.compile("/(status|announced|header)(?:-(\\d+))?(?=/)");
   private static final Map<String, Integer> ROUTES = new ConcurrentHashMap<>();
 
   static {
@@ -73,6 +79,12 @@ public final class TrelloSimulator {
     RESOLVED.clear();
     ROUTES.clear();
     TRIPWIRE_HITS.set(0);
+    STREAMED.set(0);
+  }
+
+  /** Octets de corps que le serveur de flux longs a pu envoyer depuis le reset. */
+  public static long streamedBytes() {
+    return STREAMED.get();
   }
 
   /** Envoie un nom vers le serveur de flux longs au lieu de WireMock. */
@@ -164,13 +176,30 @@ public final class TrelloSimulator {
           exchange -> {
             String path = exchange.getRequestURI().getPath();
             long total = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
-            exchange.sendResponseHeaders(200, 0); // 0 : codage par blocs, aucune longueur annoncée
+            // Variantes d'un segment : « status-404 », « announced » (longueur annoncée) et
+            // « header-<octets> » (un en-tête de cette taille).
+            Matcher variant = VARIANT.matcher(path);
+            int status = 200;
+            boolean announced = false;
+            while (variant.find()) {
+              switch (variant.group(1)) {
+                case "status" -> status = Integer.parseInt(variant.group(2));
+                case "header" ->
+                    exchange
+                        .getResponseHeaders()
+                        .add("X-Long", "a".repeat(Integer.parseInt(variant.group(2))));
+                default -> announced = true;
+              }
+            }
+            // 0 : codage par blocs, aucune longueur annoncée
+            exchange.sendResponseHeaders(status, announced ? total : 0);
             byte[] block = new byte[64 * 1024];
             try (OutputStream out = exchange.getResponseBody()) {
               for (long sent = 0; sent < total; ) {
                 int n = (int) Math.min(block.length, total - sent);
                 out.write(block, 0, n);
                 sent += n;
+                STREAMED.addAndGet(n);
               }
             } catch (IOException clientClosed) {
               // le client a coupé : attendu

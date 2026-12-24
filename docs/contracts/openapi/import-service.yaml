@@ -19,7 +19,7 @@ x-route-count: 6
 x-tranches:
   T0: { status: "socle, aucune route servie", routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
   T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello], scenarios: [SC-IMPORT-001, SC-IMPORT-002, SC-IMPORT-003, SC-IMPORT-004, SC-IMPORT-005, SC-IMPORT-006, SC-IMPORT-007, SC-IMPORT-008, SC-IMPORT-016, SC-IMPORT-019, SC-IMPORT-020, SC-IMPORT-025, SC-IMPORT-037, SC-IMPORT-038, SC-IMPORT-039, SC-IMPORT-040, SC-IMPORT-041, SC-IMPORT-044, SC-IMPORT-051, SC-IMPORT-052] }
-  T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles] }
+  T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles], scenarios: [SC-IMPORT-008, SC-IMPORT-009, SC-IMPORT-010, SC-IMPORT-011, SC-IMPORT-012, SC-IMPORT-013, SC-IMPORT-014, SC-IMPORT-015, SC-IMPORT-021, SC-IMPORT-022, SC-IMPORT-023, SC-IMPORT-024, SC-IMPORT-026, SC-IMPORT-027, SC-IMPORT-053, SC-IMPORT-054, SC-IMPORT-055, SC-IMPORT-062, SC-IMPORT-063, SC-IMPORT-064, SC-IMPORT-066] }
 x-divergences:
   EI1: { statut: décidée (D-IMP-6), objet: deux transfer simultanés copient le même fichier, valeur: prise atomique import.file_claim }
   EI2: { statut: décidée (D-IMP-6), objet: type JSON inattendu ou date illisible → 500, valeur: "400 `Ce fichier n'est pas un export JSON de tableau Trello.`" }
@@ -36,6 +36,10 @@ x-divergences:
   ID6: { statut: décidée (I-ADR-11), objet: idShort ou pos en chaîne numérique accepté par PHP, valeur: 400 }
   ID7: { statut: décidée (I-ADR-11), objet: "pos comparé en flottant ; dates hors ISO 8601 acceptées", valeur: "comparaison décimale exacte ; 400" }
   ID8: { statut: décidée (I-ADR-11), objet: commande en ligne sans limite de taille, valeur: "20 Mio, `JSON invalide.` pour un JSON illisible" }
+  ID9: { statut: 'proposée (I-ADR-14)', objet: 'second onglet, place occupée ou attachment indisponible : le front reboucle sans pause', valeur: '`retryAfter` 5 ou 10, fichier laissé en attente' }
+  ID10: { statut: 'proposée (I-ADR-14, Q-T2-1)', objet: 'fichier qui ne tient jamais dans la passe', valeur: 'échec `Téléchargement impossible (réseau)` à la troisième échéance' }
+  ID11: { statut: 'proposée (I-ADR-14)', objet: 'nombre de fichiers par passe non borné', valeur: 500 }
+  ID12: { statut: 'proposée (I-ADR-16, Q-T2-4)', objet: 'abandon pendant une copie : lien et pièce jointe pour le même fichier', valeur: 'le fichier en cours finit d''être copié' }
 paths:
   /api/import/trello/check:
     post:
@@ -115,7 +119,7 @@ paths:
     parameters: [ { $ref: '#/components/parameters/BoardId' } ]
     post:
       operationId: transferTrelloFiles
-      summary: Copier les fichiers en attente pendant une passe ≤ 45 s (IF18, EI6) — T2
+      summary: Copier les fichiers en attente pendant une passe (40 s pour démarrer un fichier, 45 s de téléchargement, IF18, EI6) — T2
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TrelloCredentials' } } }
@@ -132,7 +136,7 @@ paths:
                     properties:
                       transferred: { type: array, items: { type: object, required: [name, cardId], properties: { name: { type: string }, cardId: { type: integer } } } }
                       errors: { type: array, items: { type: object, required: [name, error], properties: { name: { type: string }, error: { type: string } } } }
-                      retryAfter: { type: [integer, 'null'], minimum: 1, maximum: 60 }
+                      retryAfter: { type: [integer, 'null'], minimum: 1, maximum: 60, description: 'secondes avant la passe suivante : 429 de Trello, attachment indisponible (10), fichiers déjà pris ou place occupée (5)' }
         '400': { $ref: '#/components/responses/MalformedCredentials' }
         '403': { $ref: '#/components/responses/NotManager' }
         '404': { $ref: '#/components/responses/BoardNotFound' }
