@@ -61,10 +61,10 @@ public final class LoginKeys {
   /**
    * Empreinte d'un e-mail pour les journaux.
    *
-   * @param email e-mail tel que reçu
+   * @param email e-mail tel que reçu, ou null s'il est illisible
    * @return les premiers caractères de sa clé, ou le nom de la clé commune
    */
-  public static String emailFingerprint(String email) {
+  public static String emailFingerprint(@Nullable String email) {
     String key = emailKey(email);
     return isCommonKey(key) ? key : key.substring(0, FINGERPRINT_LENGTH);
   }
