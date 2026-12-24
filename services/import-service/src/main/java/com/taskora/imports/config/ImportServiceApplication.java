@@ -4,6 +4,7 @@ import com.taskora.imports.adapter.in.cli.VerifyCommandRunner;
 import com.taskora.imports.application.port.in.VerifyImportInvariantsUseCase;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.security.Security;
 import java.util.Map;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -25,6 +26,11 @@ public class ImportServiceApplication {
    * @param args arguments
    */
   public static void main(String[] args) {
+    // D-DNS : un service appelé arrêté ou recréé doit être rejoint vite ; la JVM garderait sinon
+    // l'échec de
+    // résolution 10 s et l'ancienne adresse 30 s. Lu à la première résolution seulement.
+    Security.setProperty("networkaddress.cache.negative.ttl", "0");
+    Security.setProperty("networkaddress.cache.ttl", "5");
     PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
     switch (CommandLineMode.of(args)) {
       case CommandLineMode.Serve() -> serve(args);
