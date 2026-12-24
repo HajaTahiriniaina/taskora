@@ -86,12 +86,15 @@ bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/go-notification-t2.sh
 
 Utilisez Chrome sur ce Mac, sur `http://localhost:8080` ou `http://127.0.0.1:8080` (ailleurs en `http`, le navigateur interdit les notifications). Pour le second « appareil » : un autre navigateur (Firefox) ou un second profil Chrome, connecté au même compte. Pas de fenêtre privée. macOS doit autoriser les notifications du navigateur (Réglages Système, Notifications).
 
-1. Dans le premier navigateur, ouvrez **Profil**, partie « Notifications du navigateur ». Cliquez **Activer les notifications** et acceptez. Si elles sont déjà actives, cliquez d'abord **Désactiver**, puis **Activer les notifications**.
-2. Cliquez **Envoyer un test**. Une bannière « Les notifications sont activées sur cet appareil » apparaît.
-3. Dans le second navigateur, ouvrez **Profil** et activez aussi les notifications. La liste « Appareils qui reçoivent vos notifications » montre deux appareils.
-4. **Fermez d'abord le second navigateur** (quittez-le, pas seulement l'onglet). Puis revenez au premier, rechargez la page, et sur la ligne de **l'autre** appareil cliquez l'icône « Ne plus notifier cet appareil ». La ligne disparaît. (La même icône sur « cet appareil » revient à désactiver.) Un navigateur qui a activé les notifications **se réabonne de lui-même** quand on le recharge ou le rouvre : s'il reste ouvert, son appareil peut réapparaître. Ce n'est pas une panne. Pour l'arrêter sur ce navigateur, on y clique **Désactiver**.
-5. Cliquez **Désactiver**. L'appareil disparaît de la liste.
-6. Cliquez **Activer les notifications** pour rester abonné.
+**Avant la bascule**, si votre compte n'a qu'un appareil : dans le second navigateur, ouvrez **Profil**, activez les notifications, puis quittez ce navigateur (pas seulement l'onglet).
+
+Après la bascule, dans le premier navigateur, rechargez la page **Profil** :
+1. Cliquez **Activer les notifications**. (Si elles sont déjà actives, le rechargement suffit.)
+2. Cliquez **Envoyer un test** : une bannière « Les notifications sont activées sur cet appareil » apparaît.
+3. Sur la ligne de **l'autre** appareil (celui du navigateur fermé), cliquez « Ne plus notifier cet appareil ». La ligne disparaît.
+4. Cliquez **Désactiver**. Lancez ensuite le contrôle ci-dessous, puis réactivez si vous voulez garder les bannières.
+
+Un navigateur rouvert **se réabonne de lui-même** : son appareil peut alors réapparaître, ce n'est pas une panne.
 
 **Notez au compte rendu de la bascule** que vous avez vu la bannière de test (heure, navigateur) : aucun journal ne le montre, c'est votre observation qui fait foi.
 
