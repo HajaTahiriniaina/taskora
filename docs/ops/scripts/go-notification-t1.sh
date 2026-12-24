@@ -1,0 +1,103 @@
+#!/bin/bash
+# GO-N3 : bascule de T1 de notification (lecture et marquage), une seule clé : NOTIFICATION_T1_UPSTREAM.
+# Plan : docs/ops/plan-deploiement-notification-T1.md §4. A lancer par l'utilisateur : bash go-notification-t1.sh
+# DRY=1 : portes seulement (lecture), sans sauvegarde, référence ni commutation.
+# S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
+# interruption du script) remet T1 sur api:80.
+# SANS_REPETITION=1 : dispense explicite de la répétition RB0-RB9 de T1 (critère de bascule, cadrage §7.1).
+set -u -o pipefail
+OPS=$(cd "$(dirname "$0")" && pwd)
+BOARD_D=$HOME/taskora-backups/bascule-board-2026-12
+export D="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
+stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
+# shellcheck source=session.sh
+. "$OPS/session.sh" || stop "session.sh"
+RETOUR_CMD="cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80"
+
+echo "== 1. Pré-contrôle (services, redémarrages, disque)"
+SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
+
+echo "== 2. Amonts attendus"
+A=$(amonts) || stop "amonts illisibles"
+for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
+  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+  NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80; do
+  printf '%s\n' "$A" | grep -qx "$k" || stop "amont attendu absent : $k"
+done
+echo "amonts conformes"
+
+echo "== 3. Mesures N1-N7 et répétition"
+grep -qx 'VERDICT_T1=OK' "$D/mesures-n1-n7.txt" 2> /dev/null || stop "mesures N1-N7 absentes ou rouges : lancer mesures-notification-n1-n7.sh (GO-N1)"
+echo "mesures N1-N7 : OK"
+if ls "$OPS"/../../reviews/*notification-t1-rehearsal*.md > /dev/null 2>&1; then echo "répétition T1 : compte rendu présent"
+elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition T1 : DISPENSEE (SANS_REPETITION=1)"
+else stop "aucun compte rendu de répétition RB0-RB9 de T1 (dispense explicite : SANS_REPETITION=1)"; fi
+
+echo "== 4. L'image déployée contient T1, droits du compte"
+interne() { docker compose exec -T web curl -s -m 5 "$@"; }
+c=$(interne -o /dev/null -w '%{http_code}' http://notification:8080/api/notifications)
+[ "$c" = 401 ] || stop "notification-service répond $c au lieu de 401 : image sans T1 (GO-N2 : go-notification-n2.sh)"
+interne http://notification:8080/api/notifications/sonde/amont | grep -q 'Ressource introuvable\.' || stop "image sans T1 (GO-N2)"
+g=$(dbq "select count(*) from information_schema.COLUMN_PRIVILEGES where GRANTEE=\"'notification'@'%'\" and TABLE_NAME='notification' and COLUMN_NAME='is_read' and PRIVILEGE_TYPE='UPDATE'")
+[ "$g" = 1 ] || stop "droit UPDATE(is_read) du compte notification absent"
+echo "image T1 en service, droit UPDATE(is_read) présent"
+
+echo "== 5. Etat de la tranche précédente (board, dernière heure) et verify"
+DEPUIS=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
+R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS"); echo "$R"
+for m in '; 5xx: 0$' '^ERROR: board 0 identity 0 notification 0 api ' '^FAILED total=0$' '^verify=check exit=0$' 'verify.regressed=0'; do
+  printf '%s\n' "$R" | grep -qE -- "$m" || stop "état non conforme, critère absent : $m"
+done
+[ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant sauvegarde"; exit 0; }
+
+echo "== 6. Sauvegarde, relevés, référence"
+S=$(dump avant-n1); echo "$S"; case "$S" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète" ;; esac
+ids > "$D/n1-ids-avant.txt"; amonts > "$D/n1-amonts-avant.txt"; outbox
+mkdir -p -m 700 "$D/verify-n1"; chmod 777 "$D/verify-n1" # conteneur en uid 10004 ; parent en 0700
+rm -f "$D/verify-n1/baseline.json"
+B=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" notification \
+  --notification.verify=baseline --notification.verify.baseline-file=/verify/baseline.json 2>&1); rc=$?
+echo "$B" | grep -E '^(V-N|notification\.verify)'
+[ "$rc" = 0 ] && [ -s "$D/verify-n1/baseline.json" ] || stop "référence notification en échec (code $rc)"
+for v in V-N1.type_inconnu V-N2.carte_sans_tableau V-N2.carte_autre_tableau V-N3.hachage_faux V-N6.en_attente_en_retard V-N6.echecs; do
+  echo "$B" | grep -qx "$v=0" || stop "invariant non nul : $v"
+done
+
+echo "== 7. Bascule T1"
+sonde_start n1 /api/notifications /api/notifications/unread-count /api/boards /api/me /api/health
+COMMUTE=0
+revenir() {
+  echo "== RETOUR ARRIERE"; sonde_stop
+  docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80
+  if amonts | grep -x 'NOTIFICATION_T1_UPSTREAM=api:80'; then echo "T1 de nouveau servie par Symfony."
+  else echo "RETOUR NON CONFIRME. Lancer à la main : $RETOUR_CMD"; fi
+}
+sortie() { sonde_stop; [ "$COMMUTE" = 0 ] || revenir; }
+trap sortie EXIT
+trap 'exit 130' INT TERM HUP
+sleep 5
+T0=$(date -u +%Y-%m-%dT%H:%M:%SZ); echo "$T0" > "$D/n1-T0.txt"; echo "T0=$T0"
+COMMUTE=1
+docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=notification:8080; rc=$?
+sleep 60; sonde_stop
+
+echo "== 8. Contrôles à chaud"
+ko=0; bad() { echo "ROUGE : $*"; ko=1; }
+[ "$rc" = 0 ] || bad "commande de bascule, code $rc"
+amonts | sed 's#^NOTIFICATION_T1_UPSTREAM=notification:8080$#NOTIFICATION_T1_UPSTREAM=api:80#' | diff "$D/n1-amonts-avant.txt" - || bad "un autre amont a changé"
+ids | diff "$D/n1-ids-avant.txt" - || bad "un conteneur a changé"
+c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/api/notifications"); echo "sans jeton : $c"
+[ "$c" = 401 ] || bad "401 attendu sans jeton"
+P=$(sonde_bilan n1); echo "$P"
+echo "$P" | awk '{split($3,a,"=");split($4,b,"="); if (a[2]>5||b[2]>0) x=1} END{if (NR==0) x=1; exit x}' || bad "sondes"
+bash "$OPS/check-notification.sh" chaud "$T0" || bad "contrôle à chaud"
+[ "$ko" = 0 ] || exit 1   # le retour arrière est fait par le trap
+COMMUTE=0
+
+echo
+echo "T1 BASCULEE, contrôles à chaud verts. T0=$T0."
+echo "1. Aligner .env (vous seul) : NOTIFICATION_T1_UPSTREAM=notification:8080"
+echo "2. Faire l'essai réel dans l'application (plan §4, « Essai réel ») : marquer lue, tout lire, supprimer."
+echo "3. Puis le contrôle complet : bash $OPS/check-notification.sh essai"
+echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
+echo "Retour arrière : $RETOUR_CMD"

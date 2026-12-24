@@ -1,0 +1,71 @@
+#!/bin/bash
+# Contrôle de notification-service après une bascule (plan-deploiement-notification-T1.md §4).
+# LECTURE SEULE sur la base ; lit la pile de production (docker, journaux) : fait partie d'un go.
+# Nombres et états seulement : aucune adresse, aucun message, aucun secret.
+# Usage : check-notification.sh chaud|essai [T0_UTC]
+#   chaud : contrôles techniques seuls (appelé par go-notification-t1.sh)
+#   essai : à lancer APRES l'essai réel ; exige en plus la trace de l'essai (marquer lu, tout lire,
+#           supprimer). T0 par défaut : celui de la dernière bascule ($D/n1-T0.txt).
+# Code de sortie : 0 = conforme, 1 = au moins un critère rouge.
+set -u -o pipefail
+OPS=$(cd "$(dirname "$0")" && pwd)
+export D="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
+MODE="${1:-}"
+case "$MODE" in chaud | essai) ;; *) echo "usage : check-notification.sh chaud|essai [T0_UTC]"; exit 1 ;; esac
+T0="${2:-$(cat "$D/n1-T0.txt" 2> /dev/null)}"
+[ -n "$T0" ] || { echo "T0 absent : pas de bascule enregistrée dans $D"; exit 1; }
+[ -f "$D/verify-n1/baseline.json" ] || { echo "référence absente : $D/verify-n1/baseline.json"; exit 1; }
+# shellcheck source=session.sh
+. "$OPS/session.sh" || exit 1
+ko=0
+bad() { echo "ROUGE : $*"; ko=1; }
+
+echo "contrôle notification ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
+for s in web api board identity database converter notification; do
+  l=$(docker inspect "taskora-$s-1" --format 'running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2> /dev/null) || l=absent
+  echo "$s: $l"
+  case "$l" in "running=true restarts=0 health=healthy" | "running=true restarts=0 health=-") ;; *) bad "$s : $l" ;; esac
+done
+h=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/api/health"); echo "santé publique : $h"
+[ "$h" = 200 ] || bad "santé publique $h"
+A=$(amonts); echo "$A" | grep NOTIFICATION
+echo "$A" | grep -qx 'NOTIFICATION_T1_UPSTREAM=notification:8080' || bad "T1 n'est pas servie par notification"
+# Qui répond : sur un chemin inconnu et sans jeton, notification-service dit « Ressource introuvable. »,
+# Symfony « No route found ».
+if curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -q 'Ressource introuvable\.'; then echo "répondant : notification"; else bad "la réponse ne vient pas de notification-service"; fi
+
+W=$(docker logs --since "$T0" taskora-web-1 2>&1)
+n() { printf '%s\n' "$W" | grep -cE "$1"; }
+x=$(n '" 5[0-9]{2} ')
+echo "requêtes web : $(n '" [0-9]{3} ') ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifications[^"]*" [0-9]{3} ') requêtes, 404 : $(n ' /api/notifications[^"]*" 404 ')"
+[ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -E 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/' | sed -E 's#/[0-9]+#/N#g' | sort | uniq -c | head; }
+
+erreurs() { docker logs --since "$T0" "taskora-$1-1" 2>&1 | grep -c ' ERROR '; }
+en=$(erreurs notification); eb=$(erreurs board); ei=$(erreurs identity)
+ea=$(docker logs --since "$T0" taskora-api-1 2>&1 | grep -cE 'Uncaught|CRITICAL')
+echo "ERROR : notification $en board $eb identity $ei ; api (Uncaught, CRITICAL) $ea"
+[ "$en $eb $ei $ea" = "0 0 0 0" ] || bad "erreurs dans les journaux"
+
+f=$(dbq 'select (select count(*) from board.outbox_message where status="FAILED")+(select count(*) from identity.outbox_message where status="FAILED")')
+p=$(dbq 'select count(*) from notification.push_delivery where status="FAILED"')
+echo "FAILED : outbox $f ; file push $p"
+[ "$f" = 0 ] && [ "$p" = 0 ] || bad "envois en échec (ou base illisible)"
+
+chmod 777 "$D/verify-n1" 2> /dev/null
+OUT="$D/verify-check-n1-$(date -u +%m%d-%H%M%S).log"
+docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" notification \
+  --notification.verify=check --notification.verify.baseline-file=/verify/baseline.json > "$OUT" 2>&1
+rc=$?
+grep -E '^V-N' "$OUT" | tr '\n' ' '; echo
+echo "verify=check exit=$rc"
+[ "$rc" = 0 ] || bad "verify (détail : $OUT)"
+
+if [ "$MODE" = essai ]; then
+  r=$(n '"POST /api/notifications/[0-9]+/read HTTP/[^"]*" 200 ')
+  a=$(n '"POST /api/notifications/read-all HTTP/[^"]*" 200 ')
+  s=$(n '"DELETE /api/notifications/[0-9]+ HTTP/[^"]*" 204 ')
+  echo "essai (réussites depuis T0) : marquer lu $r ; tout lire $a ; supprimer $s"
+  [ "$r" -ge 1 ] && [ "$a" -ge 1 ] && [ "$s" -ge 1 ] || bad "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
+fi
+if [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"; else echo "CONTROLE $MODE : NON CONFORME"; fi
+exit "$ko"
