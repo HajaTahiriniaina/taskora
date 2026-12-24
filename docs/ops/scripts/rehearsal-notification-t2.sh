@@ -356,7 +356,8 @@ scenario() { # titre : trois notifications pour B (ajout au tableau, assignation
 # Appareil synthétique : abonner NOM pose E_<NOM> (corps JSON du point d'accès) sans rien afficher.
 appareil() { # nom [préfixe de chemin] : écrit $PRIVE/sub-nom.json (abonnement) et ep-nom.json (point d'accès seul)
   paire
-  local e="https://fcm.googleapis.com/fcm/send/${2:-reh}-$1-$(openssl rand -hex 12)" a
+  local e a
+  e="https://fcm.googleapis.com/fcm/send/${2:-reh}-$1-$(openssl rand -hex 12)"
   a="$(openssl rand 16 | b64u)"
   printf '%s\n' "${e##*/}" "$a" >> "$PRIVE/secrets"
   (umask 077

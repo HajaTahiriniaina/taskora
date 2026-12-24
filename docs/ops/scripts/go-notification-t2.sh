@@ -80,7 +80,7 @@ case "$S" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète" ;; esac
 ids > "$D/nt2-ids-avant.txt" || stop "identifiants des conteneurs illisibles"
 amonts > "$D/nt2-amonts-avant.txt" || stop "amonts illisibles"
 outbox
-mkdir -p -m 700 "$D/verify-nt2"
+mkdir -p "$D/verify-nt2" && chmod 700 "$D" || stop "dossier de la référence"
 chmod 777 "$D/verify-nt2" # conteneur en uid 10004 ; parent en 0700
 rm -f "$D/verify-nt2/baseline.json"
 B=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-nt2:/verify" notification \
