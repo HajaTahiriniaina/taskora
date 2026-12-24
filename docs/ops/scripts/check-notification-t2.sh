@@ -43,7 +43,7 @@ elif grep -q 'Ressource introuvable\.' <<< "$r"; then echo "répondant : notific
 else bad "la réponse ne vient pas de notification-service"; fi
 if reseaux=$(docker inspect "$PROJET-notification-1" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' 2> /dev/null) &&
   [[ " $reseaux" == *" ${PROJET}_push_egress "* ]]; then echo "sortie réseau : attachée"
-else bad "réseau de sortie non attaché à notification"; fi
+else bad "réseau de sortie non attaché à notification (la rendre : plan T2 §6)"; fi
 
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }

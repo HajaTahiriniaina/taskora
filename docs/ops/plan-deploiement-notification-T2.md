@@ -15,6 +15,7 @@ T1 basculée, essayée et conforme → variables VAPID (§2) → préparation (�
 - **Image** : `go-notification-n2.sh` construit `services/` de `origin/main`, qui contient T1, T2 et T3. Aucune construction pour T2. La porte vérifie `401` sur `/api/push` (une image sans T2 ne sert pas ce chemin).
 - **VAPID** : T2 en a besoin (clé publique servie par `GET /api/push`, envoi du test), pour `notification` seulement ; Symfony les a déjà par `backend/.env`. T3 les réutilise.
 - **Sortie réseau** : nécessaire **dès T2** (`POST /api/push/test` appelle le service push du navigateur). Sans la surcouche `docker-compose.notification-egress.yml`, le service est sur un réseau interne et le test est refusé (400).
+- **Ce que la surcouche ouvre (votre accord est demandé)** : elle donne au conteneur `notification` un réseau non interne, donc **tout Internet, et sans doute ce Mac et votre réseau local**. Docker ne filtre pas les destinations par nom. La liste blanche des services push (et le filtre d'adresses) est faite par **l'application** elle-même (N-ADR-5) : c'est la seule restriction. La préparation affiche ce point avant d'agir et attend que vous tapiez `OUI`.
 - **Board** (T1 à T5 sur `board:8080`) et les autres services : aucun changement.
 
 ## 2. Variables à poser (vous seul ; aucun agent ne lit de `.env`)
@@ -37,21 +38,38 @@ Après la préparation, pour que la sortie survive à toute recréation de `noti
 COMPOSE_FILE=docker-compose.yml:docker-compose.notification-egress.yml
 ```
 
+**Effet de cette ligne : il porte sur toutes les commandes `docker compose` lancées dans ce dossier**, pas seulement sur `notification`.
+
+- Chaque commande (`up`, `run`, `build`, `ps`, `logs`, les scripts de go) lit ces fichiers : toute recréation de `notification` garde la sortie.
+- Les autres services ne sont pas modifiés par la surcouche.
+- La liste **remplace** le chargement automatique : un `docker-compose.override.yml` ne serait plus lu. S'il y en a un, ajoutez-le à la liste.
+- Si un fichier listé manque (autre commit extrait dans ce dossier, fichier renommé), **toutes** les commandes compose du dossier échouent : retirez-le alors de la ligne.
+- Une variable `COMPOSE_FILE` du terminal, ou l'option `-f`, prend le pas sur le `.env`.
+
 ## 3. Préparation (VAPID et sortie réseau)
 
 ```
 DRY=1 bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/prep-notification-t2.sh
 bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/prep-notification-t2.sh
 ```
-- **Portes** : pré-contrôle ; T1 sur `notification:8080`, T2 et T3 sur `api:80` ; contrôle « essai » de T1 conforme ; VAPID valide et identique à Symfony ; image inchangée ; la simulation ne touche que `notification`.
+- **Portes** : pré-contrôle ; T1 sur `notification:8080`, T2 et T3 sur `api:80` ; porte « T1 conforme » (ci-dessous) ; VAPID valide et identique à Symfony ; image inchangée ; la simulation ne touche que `notification` ; votre `OUI` à l'ouverture réseau.
+- **Terminal** : lancez la commande dans un terminal. En `DRY=1` aucune question n'est posée (le script dit ce qui sera demandé) ; sans terminal, il s'arrête à la première question.
+- **Déjà préparée** : si la sortie est attachée et que le conteneur porte les clés et le sujet du `.env`, le script écrit `PREPARATION T2 DEJA FAITE` et ne recrée rien.
 - **Effet** : seul `notification` est recréé, même image. Pendant environ 1 min, les routes de notifications (T1) répondent 502 : le compteur de la cloche ne se met pas à jour. Aucune clé d'amont n'est changée.
 - **Contrôles** : santé, seul conteneur changé, réseau de sortie attaché, ouverture TCP vers `fcm.googleapis.com:443` (aucune donnée envoyée), clé du conteneur, T1 toujours servie par `notification`, 0 `ERROR`.
 - **Après la préparation**, ne relancez pas `check-notification.sh` (T1) : il compte depuis la bascule de T1 et verrait ces 502 comme des erreurs. Le contrôle de T2 (§5) prend le relais.
-- **Retour automatique** au premier rouge ou à toute interruption : configuration d'avant (sans sortie ni clés). Si la santé ne revient pas, T1 est renvoyée sur `api:80`.
+- **Retour automatique** au premier rouge ou à toute interruption : configuration d'avant, **relevée sur le conteneur en service** (fichiers compose qui l'ont créé, réseau de sortie attaché ou non, clés absentes ou celles du `.env`). Le script refuse de partir d'un conteneur qui porte d'autres valeurs VAPID, qu'il ne saurait pas rétablir. Si la santé ne revient pas, T1 est renvoyée sur `api:80`.
 
 ### La porte « T1 conforme »
 
-`check-notification.sh` n'écrit aucune trace de son verdict. La préparation (ou la bascule) le lance donc elle-même et note le succès avec l'instant de la bascule T1 dans `~/taskora-backups/bascule-notification/t1-essai-conforme.txt`. La trace ne vaut que pour cette bascule. Si le contrôle n'est pas conforme : terminer l'essai de T1 ou traiter l'erreur. Une hausse de V-N4 ou V-N5 due à l'usage se lit comme au plan T1 §4.
+Elle juge l'état présent, **pas toute la période depuis la bascule de T1**. La préparation et la bascule l'exigent :
+
+1. T1 routée vers `notification:8080` et servie par `notification-service`.
+2. Les traces de l'essai de T1 depuis son T0 dans le journal de `web` (marquer lue, tout lire, supprimer). Si le journal ne remonte plus jusqu'à la bascule (conteneur `web` recréé, rotation), le script demande de taper `OUI` pour confirmer que **vous** avez vu `CONTROLE essai : CONFORME`.
+3. Sur la dernière heure (sans remonter avant la bascule de T1 ni avant la recréation faite par la préparation) : 0 réponse 5xx et 0 `ERROR`.
+4. `verify=check` de `notification` sans erreur, contre la référence de T1. Si seuls `V-N4` ou `V-N5` montent, la hausse est affichée et demande `OUI`. Toute autre hausse arrête.
+
+Un arrêt de cette porte ne demande **pas** de revenir sur T1 : transmettez la sortie du script. La bascule exige en plus `V-N4` à 0 dans sa propre référence (§4) : une hausse de `V-N4` acceptée ici arrêtera la bascule, avant toute commutation.
 
 ## 4. Bascule T2
 
@@ -59,7 +77,7 @@ bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/prep-notification-t2.sh
 DRY=1 bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/go-notification-t2.sh
 bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/go-notification-t2.sh
 ```
-- **Portes** : pré-contrôle, amonts exacts, T1 conforme, répétition de T2 (`REPETITION_T2=REUSSIE`), image avec T2, droits, sortie ouverte, clés identiques à Symfony, board conforme (`check-t2.sh t5`) sur la dernière heure, à partir de la dernière recréation de `notification`.
+- **Portes** : pré-contrôle, amonts exacts, porte « T1 conforme » (§3, avec les mêmes questions `OUI` le cas échéant), répétition de T2 (`REPETITION_T2=REUSSIE`), image avec T2, droits, sortie ouverte, clés identiques à Symfony (comparées par empreintes), board conforme (`check-t2.sh t5`) sur la dernière heure.
 - **Bascule** : dump horodaté, référence `verify` (V-N1, N2, N3, N4, N6 à 0), sondes, une seule clé.
 - **Contrôles à chaud** (environ 1 min) : amonts et conteneurs inchangés par ailleurs, `401` sans jeton, « Ressource introuvable. » sur un chemin inconnu, sondes, 0 × 5xx, 0 `ERROR`, `FAILED=0`, aucun refus 401/403 d'un service push, `verify` code 0. Rouge ou interruption : retour sur `api:80`, qu'un second Ctrl-C ou la fermeture du terminal n'interrompent pas.
 - **`.env` racine** (vous seul) : `NOTIFICATION_T2_UPSTREAM=notification:8080` après la bascule.
@@ -71,9 +89,11 @@ Utilisez Chrome sur ce Mac, sur `http://localhost:8080` ou `http://127.0.0.1:808
 1. Dans le premier navigateur, ouvrez **Profil**, partie « Notifications du navigateur ». Cliquez **Activer les notifications** et acceptez. Si elles sont déjà actives, cliquez d'abord **Désactiver**, puis **Activer les notifications**.
 2. Cliquez **Envoyer un test**. Une bannière « Les notifications sont activées sur cet appareil » apparaît.
 3. Dans le second navigateur, ouvrez **Profil** et activez aussi les notifications. La liste « Appareils qui reçoivent vos notifications » montre deux appareils.
-4. Revenez au premier navigateur, rechargez la page, et sur la ligne de **l'autre** appareil cliquez l'icône « Ne plus notifier cet appareil ». La ligne disparaît. (La même icône sur « cet appareil » revient à désactiver.)
+4. **Fermez d'abord le second navigateur** (quittez-le, pas seulement l'onglet). Puis revenez au premier, rechargez la page, et sur la ligne de **l'autre** appareil cliquez l'icône « Ne plus notifier cet appareil ». La ligne disparaît. (La même icône sur « cet appareil » revient à désactiver.) Un navigateur qui a activé les notifications **se réabonne de lui-même** quand on le recharge ou le rouvre : s'il reste ouvert, son appareil peut réapparaître. Ce n'est pas une panne. Pour l'arrêter sur ce navigateur, on y clique **Désactiver**.
 5. Cliquez **Désactiver**. L'appareil disparaît de la liste.
 6. Cliquez **Activer les notifications** pour rester abonné.
+
+**Notez au compte rendu de la bascule** que vous avez vu la bannière de test (heure, navigateur) : aucun journal ne le montre, c'est votre observation qui fait foi.
 
 Puis :
 ```
@@ -81,7 +101,7 @@ bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/check-notification-t2.sh es
 ```
 Il exige depuis la bascule : une activation, un test réussi, une désactivation et le retrait d'un autre appareil. S'il manque un geste : `ESSAI INCOMPLET` (code 2, sans commande de retour).
 
-**Arrêt et retour arrière** : message « Le service de notification du navigateur a refusé le message », bannière absente alors que le test a réussi avec les notifications macOS autorisées, appareil qui réapparaît, ou `NON CONFORME`.
+**Arrêt et retour arrière** : message « Le service de notification du navigateur a refusé le message », bannière absente alors que le test a réussi avec les notifications macOS autorisées, appareil retiré qui réapparaît alors que son navigateur est resté fermé, ou `NON CONFORME`.
 
 **Ce que T2 permet de voir avant T3** : la liste des appareils, l'activation, la désactivation, le retrait et **la bannière de test**, seule bannière envoyée par `notification-service`. Les bannières d'événements réels (assignation, commentaire, ajout à un tableau) restent envoyées par Symfony jusqu'à T3 : en recevoir une après la bascule (il faut un second compte) montre que Symfony relit les abonnements écrits par le nouveau service, rien de plus sur celui-ci.
 
@@ -96,6 +116,12 @@ cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstre
 ```
 Puis, dans le `.env` racine (vous seul) : `NOTIFICATION_T2_UPSTREAM=api:80`.
 
+**Sortie réseau perdue après la bascule** (test d'envoi refusé, `réseau de sortie non attaché à notification` au contrôle) : `notification` a été recréé sans la surcouche. La préparation ne se relance pas avec T2 basculée. Rendre la sortie (même image, clés du `.env`, 502 d'environ 1 min sur les notifications) :
+```
+cd /Users/macos/Sites/TrelloScoplan && COMPOSE_FILE=docker-compose.yml:docker-compose.notification-egress.yml docker compose --profile notification up -d --no-deps --no-build notification
+```
+Puis vérifiez la ligne `COMPOSE_FILE` du `.env` (§2), sinon la prochaine recréation la retire de nouveau.
+
 Retirer aussi la préparation (facultatif, seulement avec T2 sur `api:80` ; 502 d'environ 1 min sur les notifications) : retirer d'abord `NOTIFICATION_VAPID_*` et la surcouche de `COMPOSE_FILE` du `.env`, puis
 ```
 cd /Users/macos/Sites/TrelloScoplan && COMPOSE_FILE=docker-compose.yml docker compose --profile notification up -d --no-deps --no-build notification
@@ -103,7 +129,7 @@ cd /Users/macos/Sites/TrelloScoplan && COMPOSE_FILE=docker-compose.yml docker co
 
 ## 7. Répétition
 
-[rehearsal-notification-t2.sh](scripts/rehearsal-notification-t2.sh), en CI (`rehearsal-notification-t2.yml`), service push simulé. Compte rendu : [24/12/2026](../reviews/2026-12-24-repetition-notification-t2.md), trois passages verts sur `88b0320`.
+[rehearsal-notification-t2.sh](scripts/rehearsal-notification-t2.sh), en CI (`rehearsal-notification-t2.yml`), service push simulé. Compte rendu : [24/12/2026](../reviews/2026-12-24-repetition-notification-t2.md).
 
 ## 8. Passes `compat` de T2 (D-NOTIF-T2-5)
 

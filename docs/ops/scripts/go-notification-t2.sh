@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bascule de T2 de notification (appareils Web Push), une seule clé : NOTIFICATION_T2_UPSTREAM.
 # Plan : docs/ops/plan-deploiement-notification-T2.md §4. Après prep-notification-t2.sh.
-# A lancer par l'utilisateur : bash go-notification-t2.sh
+# A lancer par l'utilisateur, dans un terminal (la porte T1 peut demander « OUI ») : bash go-notification-t2.sh
 # DRY=1 : portes seulement (lecture), sans sauvegarde, référence ni commutation.
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
 # interruption du script) remet T2 sur api:80.
@@ -31,7 +31,7 @@ done
 echo "amonts conformes"
 
 echo "== 3. T1 basculée et conforme ; répétition de T2"
-porte_essai_t1
+porte_t1
 if grep -qx 'REPETITION_T2=REUSSIE' "$OPS"/../../reviews/*repetition-notification-t2*.md 2> /dev/null; then echo "répétition T2 : réussie (compte rendu)"
 elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition T2 : DISPENSEE (SANS_REPETITION=1)"
 else stop "aucun compte rendu de répétition de T2 réussie (dispense explicite : SANS_REPETITION=1)"; fi
@@ -59,13 +59,9 @@ echo "sortie ouverte"
 echo "== 6. Etat des tranches précédentes (board, T1) et verify"
 DEPUIS=$(depuis_porte)
 echo "depuis $DEPUIS"
-# Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre, ce qui est un rouge : une requête
-# de santé l'alimente.
-curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
-sleep 2
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS")
 echo "$R"
-porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus)"; }
+porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus) : transmettre cette sortie"; }
 porte '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
 porte '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
 porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
@@ -149,6 +145,7 @@ echo
 echo "T2 BASCULEE, contrôles à chaud verts. T0=$T0."
 echo "1. Aligner .env (vous seul) : NOTIFICATION_T2_UPSTREAM=notification:8080"
 echo "2. Faire l'essai réel dans l'application (plan §5) : activer, envoyer un test, désactiver, retirer un appareil."
+echo "   Notez au compte rendu que vous avez vu la bannière de test : aucun journal ne le montre."
 echo "3. Puis le contrôle complet : bash $OPS/check-notification-t2.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Tant que T2 est basculée, ne pas revenir en arrière sur T1 sans revenir d'abord sur T2."

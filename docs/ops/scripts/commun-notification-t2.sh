@@ -5,30 +5,118 @@
 # empreintes SHA-256 sont comparées, et elles ne sont pas affichées non plus.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 VIDE=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 # SHA-256 de la chaîne vide
-TRACE_T1="$D/t1-essai-conforme.txt"
+RECREATION="$D/n2t2-recreation.txt" # instant de fin de la dernière recréation de notification par la préparation
 
-# Porte « T1 basculée et son contrôle essai CONFORME ». check-notification.sh n'écrit aucune trace : le
-# contrôle est donc lancé ici, et son succès est noté avec l'instant de la bascule T1 (n1-T0.txt). La trace
-# ne vaut que pour cette bascule : un retour puis une nouvelle bascule changent n1-T0.txt.
-porte_essai_t1() {
-  local t
-  t=$(cat "$D/n1-T0.txt" 2> /dev/null) && [ -n "$t" ] || stop "aucune bascule de T1 enregistrée dans $D (n1-T0.txt) : basculer T1 d'abord"
-  if grep -qx "T0_T1=$t" "$TRACE_T1" 2> /dev/null; then
-    echo "T1 (bascule du $t) : essai déjà constaté CONFORME"
+# confirme EXPLICATION SI_REFUS : attend « OUI » au terminal. En DRY=1, aucune question : annonce seulement.
+# Sans terminal, aucune question non plus : annonce, puis arrêt (rien ne se fait sans le « OUI »).
+confirme() {
+  local r=""
+  echo "$1"
+  if [ "${DRY:-0}" = 1 ]; then
+    echo "DRY : aucune question posée ; le vrai lancement demandera de taper OUI sur ce point"
     return 0
   fi
-  echo "T1 (bascule du $t) : lancement de check-notification.sh essai"
-  bash "$OPS/check-notification.sh" essai || stop "le contrôle « essai » de T1 n'est pas CONFORME : finir l'essai de T1 ou traiter l'erreur"
-  printf 'T0_T1=%s\nDEPUIS=%s\n' "$t" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$TRACE_T1" || stop "trace de T1 non écrite"
+  [ -t 0 ] || stop "le point ci-dessus demande de taper OUI et il n'y a pas de terminal : lancer le script dans un terminal"
+  printf 'Tapez OUI pour continuer : '
+  read -r r || r=""
+  [ "$r" = OUI ] || stop "$2"
 }
 
-# Début de la fenêtre jugée par les portes : au plus une heure, et jamais avant la dernière recréation de
-# notification (ses quelques 502 ne sont pas un défaut de la tranche précédente).
+T1_STOP="transmettre cette sortie"
+
+# Porte « T1 conforme » : elle juge l'état présent, pas toute la période depuis la bascule de T1.
+# T1 servie par notification (l'amont est vérifié par l'appelant), essai de T1 constaté depuis son T0,
+# 0 × 5xx et 0 ERROR sur la dernière heure, verify de notification sans erreur.
+porte_t1() {
+  local t r
+  t=$(cat "$D/n1-T0.txt" 2> /dev/null) && [ -n "$t" ] || stop "aucune bascule de T1 enregistrée dans $D (n1-T0.txt) : $T1_STOP"
+  r=$(curl -s -m 5 "$BASE/api/notifications/sonde/amont") || stop "T1 : répondant illisible : $T1_STOP"
+  grep -q 'Ressource introuvable\.' <<< "$r" || stop "T1 n'est pas servie par notification : $T1_STOP"
+  echo "T1 (bascule du $t) : servie par notification"
+  essai_t1 "$t"
+  heure_t1
+  verify_t1
+}
+
+# Traces de l'essai réel de T1 dans le journal de web depuis le T0 (mêmes motifs que check-notification.sh).
+# Si le journal ne remonte plus jusqu'au T0 (conteneur web recréé, rotation), confirmation de l'utilisateur.
+essai_t1() {
+  local w a b c avant
+  w=$(docker logs --since "$1" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs) : $T1_STOP"
+  a=$(grep -cE '"POST /api/notifications/[0-9]+/read HTTP/[^"]*" 200 ' <<< "$w")
+  b=$(grep -cE '"POST /api/notifications/read-all HTTP/[^"]*" 200 ' <<< "$w")
+  c=$(grep -cE '"DELETE /api/notifications/[0-9]+ HTTP/[^"]*" 204 ' <<< "$w")
+  echo "essai de T1 (réussites depuis T0) : marquer lu $a ; tout lire $b ; supprimer $c"
+  [ "$a" -ge 1 ] && [ "$b" -ge 1 ] && [ "$c" -ge 1 ] && return 0
+  avant=$(docker logs --until "$1" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs) : $T1_STOP"
+  [ -z "$avant" ] || stop "essai de T1 non constaté depuis sa bascule (marquer lue, tout lire, supprimer : plan T1 §4) : $T1_STOP"
+  confirme "Le journal de web ne remonte plus jusqu'à la bascule de T1 : les traces de l'essai sont perdues. Avez-vous vu vous-même « CONTROLE essai : CONFORME » pour T1 ?" \
+    "essai de T1 non confirmé : $T1_STOP"
+}
+
+# 0 × 5xx dans le journal de web et 0 ERROR (notification, board, identity ; Uncaught ou CRITICAL pour api)
+# sur la fenêtre de depuis_porte.
+heure_t1() {
+  local d w q x s l e=""
+  d=$(depuis_porte)
+  # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
+  curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable : $T1_STOP"
+  sleep 2
+  w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs) : $T1_STOP"
+  q=$(grep -cE '" [0-9]{3} ' <<< "$w")
+  [ "$q" -ge 1 ] || stop "aucune requête dans le journal de web depuis $d : rien n'est contrôlé : $T1_STOP"
+  x=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+  for s in notification board identity api; do
+    l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs) : $T1_STOP"
+    if [ "$s" = api ]; then e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"; else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
+  done
+  echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
+  [ "$x" = 0 ] || stop "$x réponses 5xx depuis $d : $T1_STOP"
+  [ "$e" = " notification 0 board 0 identity 0 api 0" ] || stop "lignes d'erreur depuis $d ($e ) : $T1_STOP"
+}
+
+# verify=check de notification contre la référence prise à la bascule de T1. Code 0 : aucune hausse.
+# Code 2 : seules V-N4 et V-N5 montent avec l'usage normal et se confirment ; toute autre hausse arrête.
+verify_t1() {
+  local out rc ref k v b hausse="" autre=""
+  [ -f "$D/verify-n1/baseline.json" ] || stop "référence de T1 absente ($D/verify-n1/baseline.json) : $T1_STOP"
+  chmod 777 "$D/verify-n1" 2> /dev/null # conteneur en uid 10004 ; parent en 0700
+  out=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" notification \
+    --notification.verify=check --notification.verify.baseline-file=/verify/baseline.json 2>&1)
+  rc=$?
+  grep -E '^V-N' <<< "$out" | tr '\n' ' '
+  echo
+  echo "verify=check de T1 : code $rc"
+  case "$rc" in
+    0) return 0 ;;
+    2) ;;
+    *) stop "verify de T1 en erreur (code $rc) : $T1_STOP" ;;
+  esac
+  # La référence appartient à l'uid du conteneur : lue par le même conteneur.
+  ref=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" --entrypoint cat notification \
+    /verify/baseline.json 2> /dev/null) && [ -n "$ref" ] || stop "référence de T1 illisible : $T1_STOP"
+  while IFS='=' read -r k v; do
+    b=$(grep -oE "\"$k\":[0-9]+" <<< "$ref" | cut -d: -f2)
+    [ "$v" -le "${b:-0}" ] && continue
+    hausse="$hausse $k ${b:-0} -> $v ;"
+    case "$k" in V-N4.* | V-N5.*) ;; *) autre=1 ;; esac
+  done <<< "$(grep -E '^V-N[0-9]\.[a-z0-9_]+=[0-9]+$' <<< "$out")"
+  [ -n "$hausse" ] || stop "verify de T1 signale une hausse introuvable : $T1_STOP"
+  echo "en hausse depuis la bascule de T1 :$hausse"
+  [ -z "$autre" ] || stop "hausse d'un compteur autre que V-N4 et V-N5 : $T1_STOP"
+  confirme "Seuls V-N4 ou V-N5 montent : l'usage normal peut les faire monter (plan T1 §4). Acceptez-vous cette hausse ?" \
+    "hausse de V-N4 ou V-N5 non acceptée : $T1_STOP"
+}
+
+# Début de la fenêtre jugée : au plus une heure, jamais avant la bascule de T1, ni avant la dernière
+# recréation de notification par la préparation (ses quelques 502 sont attendus).
 depuis_porte() {
-  local h r
+  local h x
   h=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
-  r=$(sed -n 's/^DEPUIS=//p' "$TRACE_T1" 2> /dev/null)
-  if [[ "$r" > "$h" ]]; then echo "$r"; else echo "$h"; fi
+  for x in "$(cat "$D/n1-T0.txt" 2> /dev/null)" "$(cat "$RECREATION" 2> /dev/null)"; do
+    if [[ "$x" > "$h" ]]; then h=$x; fi
+  done
+  echo "$h"
 }
 
 # empreinte SERVICE NOM : SHA-256 de la variable NOM dans le conteneur en service.

@@ -2,10 +2,12 @@
 # Préparation de T2 de notification (plan-deploiement-notification-T2.md §3) : recrée le SEUL service
 # « notification » avec les clés VAPID du .env racine et la surcouche de sortie réseau. Aucune clé d'amont
 # n'est changée, aucune image construite, aucun droit en base modifié.
-# A lancer par l'utilisateur : bash prep-notification-t2.sh   ;  DRY=1 : portes seulement.
-# Contrôle rouge ou interruption du script après la recréation = retour à la configuration d'avant (sans
-# sortie, et sans clés si le conteneur n'en avait pas). Pendant la recréation (environ 1 min), les routes de
-# notification servies par notification-service (T1) répondent 502.
+# A lancer par l'utilisateur, dans un terminal : bash prep-notification-t2.sh   ;  DRY=1 : portes seulement.
+# Avant d'ouvrir la sortie réseau, le script l'explique et attend « OUI ».
+# Pile déjà préparée (sortie attachée, clés et sujet du .env dans le conteneur) : rien n'est recréé.
+# Contrôle rouge ou interruption du script après la recréation = retour à la configuration d'avant, relevée
+# sur le conteneur (fichiers compose, réseau de sortie, présence des clés). Pendant la recréation (environ
+# 1 min), les routes de notification servies par notification-service (T1) répondent 502.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -15,12 +17,6 @@ stop() { echo "ARRET : $* (aucun conteneur touché)"; exit 1; }
 . "$OPS/session.sh" || stop "session.sh"
 # shellcheck source=commun-notification-t2.sh
 . "$OPS/commun-notification-t2.sh" || stop "commun-notification-t2.sh"
-
-# Fichiers compose : ceux de l'appel (ou le fichier de base), la surcouche juste après le premier.
-BASE_FILES="${COMPOSE_FILE:-docker-compose.yml}"
-premier=${BASE_FILES%%:*}
-EGRESS_FILES="$premier:docker-compose.notification-egress.yml${BASE_FILES#"$premier"}"
-RETOUR_CMD="cd $CHECKOUT && COMPOSE_FILE=$BASE_FILES docker compose --profile notification up -d --no-deps --no-build notification"
 
 echo "== 1. Pré-contrôle"
 SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
@@ -33,7 +29,7 @@ done
 echo "amonts conformes"
 
 echo "== 3. T1 basculée et conforme"
-porte_essai_t1
+porte_t1
 
 echo "== 4. Clés VAPID du .env racine (conteneur jetable, sans base ni port)"
 [ -f docker-compose.notification-egress.yml ] || stop "surcouche docker-compose.notification-egress.yml absente de $CHECKOUT"
@@ -47,13 +43,53 @@ pub=$(sed -n 's/^vapid\.publicKey\.sha256=//p' <<< "$F")
 suj=$(docker compose --profile notification run --rm --no-deps -T --entrypoint sh notification -c 'printf %s "$VAPID_SUBJECT" | sha256sum' 2> /dev/null) || stop "sujet VAPID illisible"
 vapid_identique "$pub" "${suj%% *}"
 
+echo "== 5. Etat relevé sur le conteneur en service"
+R=$(reseaux_notification) && [ -n "$R" ] || stop "réseaux de notification illisibles"
+sortie0=non
+[[ " $R" == *" ${PROJET}_push_egress "* ]] && sortie0=oui
+pub0=$(empreinte notification VAPID_PUBLIC_KEY) || stop "environnement de notification illisible"
+suj0=$(empreinte notification VAPID_SUBJECT) || stop "environnement de notification illisible"
+if [ "$sortie0" = oui ] && [ "$pub0" = "$pub" ] && [ "$suj0" = "${suj%% *}" ]; then
+  sortie_ouverte || stop "sortie attachée et clés en place, mais aucune connexion vers fcm.googleapis.com:443 : transmettre cette sortie"
+  echo
+  echo "PREPARATION T2 DEJA FAITE : sortie réseau attachée et clés du .env dans le conteneur. Rien n'est recréé."
+  echo "Suite : DRY=1 bash $OPS/go-notification-t2.sh"
+  exit 0
+fi
+echo "avant : sortie réseau $sortie0, clés VAPID $([ "$pub0" = "$VIDE" ] && echo absentes || echo présentes)"
+# Le retour ne sait rétablir que des clés absentes ou celles du .env : les autres ne sont jamais recopiées.
+if [ "$pub0" = "$VIDE" ]; then [ "$suj0" = "$VIDE" ] || stop "conteneur avec un sujet VAPID sans clé : transmettre cette sortie"
+else [ "$pub0" = "$pub" ] && [ "$suj0" = "${suj%% *}" ] || stop "le conteneur en service porte d'autres valeurs VAPID que le .env : état impossible à rétablir, transmettre cette sortie"; fi
+
+# Fichiers compose qui ont créé le conteneur en service (et non supposés d'après le shell ou le .env).
+F0=$(docker inspect "$PROJET-notification-1" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}') && [ -n "$F0" ] ||
+  stop "fichiers compose du conteneur en service illisibles"
+AVANT_FILES="" SORTIE_FILES=""
+IFS=',' read -r -a fichiers <<< "$F0"
+for f in "${fichiers[@]}"; do
+  [ -f "$f" ] || stop "fichier compose du conteneur en service absent : $f"
+  case "$f" in
+    */docker-compose.notification-egress.yml) ;;
+    *) AVANT_FILES="${AVANT_FILES:+$AVANT_FILES:}$f" ;;
+  esac
+done
+[ -n "$AVANT_FILES" ] || stop "aucun fichier compose de base relevé"
+premier=${AVANT_FILES%%:*}
+SORTIE_FILES="$premier:$CHECKOUT/docker-compose.notification-egress.yml${AVANT_FILES#"$premier"}"
+EGRESS_FILES="$SORTIE_FILES"
+[ "$sortie0" = oui ] && AVANT_FILES="$SORTIE_FILES"
+RETOUR_CMD="cd $CHECKOUT && COMPOSE_FILE=$AVANT_FILES docker compose --profile notification up -d --no-deps --no-build notification"
+
 AV=$(docker inspect "$PROJET-notification-1" --format '{{.Image}}') && [ -n "$AV" ] || stop "image en service illisible"
 LAT=$(docker image inspect "$PROJET-notification:latest" --format '{{.Id}}') || stop "image $PROJET-notification:latest illisible"
 [ "$AV" = "$LAT" ] || stop "$PROJET-notification:latest n'est pas l'image en service : la recréation changerait l'image"
-avant=$(empreinte notification VAPID_PUBLIC_KEY) || stop "environnement de notification illisible"
 DR=$(COMPOSE_FILE="$EGRESS_FILES" docker compose --profile notification --dry-run up -d --no-deps --no-build notification 2>&1) || stop "simulation en échec"
 N=$(grep -oE "$PROJET-[a-z-]+-[0-9]+" <<< "$DR" | sort -u | tr '\n' ' ')
 [ "$N" = "$PROJET-notification-1 " ] || stop "la simulation touche : ${N:-rien}"
+
+echo "== 6. Sortie réseau : votre accord"
+confirme "La surcouche ouvre au conteneur notification tout Internet, et sans doute ce Mac et votre réseau local : Docker ne filtre pas les destinations. La liste blanche des services push est faite par l'application elle-même." \
+  "sortie réseau non acceptée"
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant recréation"; exit 0; }
 
 ids > "$D/n2t2-ids-avant.txt" || stop "identifiants des conteneurs illisibles"
@@ -72,21 +108,25 @@ sain() {
 # Instant à partir duquel les portes rejugent les journaux (nginx relit l'adresse en 10 s).
 noter_depuis() {
   sleep 15
-  printf 'T0_T1=%s\nDEPUIS=%s\n' "$(cat "$D/n1-T0.txt")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$TRACE_T1"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$RECREATION"
 }
 # Retour à la configuration d'avant : signaux ignorés, commandes hors du groupe du terminal. Si la
 # notification n'est pas saine ensuite, T1 revient sur Symfony.
 revenir() {
   trap '' INT TERM HUP PIPE
   echo "== RETOUR A LA CONFIGURATION D'AVANT"
-  if [ "$avant" = "$VIDE" ]; then
+  if [ "$pub0" = "$VIDE" ]; then
     export NOTIFICATION_VAPID_PUBLIC_KEY="" NOTIFICATION_VAPID_PRIVATE_KEY="" NOTIFICATION_VAPID_SUBJECT=""
   fi
-  export COMPOSE_FILE="$BASE_FILES"
+  export COMPOSE_FILE="$AVANT_FILES"
   r=$(hors docker compose --profile notification up -d --no-deps --no-build --force-recreate notification 2>&1)
   echo "$r"
-  if sain && ! sortie_attachee && [ "$(hors docker inspect "$PROJET-notification-1" --format '{{.Image}}')" = "$AV" ]; then
-    echo "RETOUR CONFIRME : notification saine, sans sortie réseau. T1 reste servie par notification."
+  s1=non
+  sortie_attachee && s1=oui
+  if sain && [ "$s1" = "$sortie0" ] && [ "$(empreinte notification VAPID_PUBLIC_KEY)" = "$pub0" ] &&
+    [ "$(empreinte notification VAPID_SUBJECT)" = "$suj0" ] &&
+    [ "$(hors docker inspect "$PROJET-notification-1" --format '{{.Image}}')" = "$AV" ]; then
+    echo "RETOUR CONFIRME : notification saine, comme avant (sortie réseau : $sortie0). T1 reste servie par notification."
   else
     r=$(hors docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80 2>&1)
     echo "$r"
@@ -101,7 +141,7 @@ sortie() {
 trap sortie EXIT
 trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
 
-echo "== 5. Recréation de notification seul (VAPID et sortie réseau)"
+echo "== 7. Recréation de notification seul (VAPID et sortie réseau)"
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ko=0
 bad() { echo "ROUGE : $*"; ko=1; }
@@ -109,7 +149,7 @@ COMPOSE_FILE="$EGRESS_FILES" docker compose --profile notification up -d --no-de
 sain || bad "notification non saine en 240 s"
 sleep 15
 
-echo "== 6. Contrôles"
+echo "== 8. Contrôles"
 if ids > "$D/n2t2-ids-apres.txt"; then
   E=$(diff "$D/n2t2-ids-avant.txt" "$D/n2t2-ids-apres.txt" | grep '^[<>]' | awk '{print $2}' | sort -u | tr '\n' ' ')
   [ "$E" = "notification " ] || bad "conteneurs changés : ${E:-aucun}"

@@ -39,7 +39,7 @@ for port in "$W_PORT" "$A_PORT" "$D_PORT"; do
     8080 | 8081 | 8088 | 3307) refuse "port $port réservé à la pile d'exploitation" ;;
   esac
 done
-for tool in docker git jq curl openssl perl awk; do
+for tool in docker git jq curl openssl perl awk python3; do
   command -v "$tool" > /dev/null || refuse "outil absent : $tool"
 done
 
@@ -170,6 +170,16 @@ if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
       ;;
   esac
 fi
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ] && [[ "$*" != *--until* ]]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
 if [ -n "${REH_SORTIE:-}" ] && [[ "$*" == *"/dev/tcp/fcm.googleapis.com/443"* ]]; then
   exit 1
 fi
@@ -180,7 +190,56 @@ if [ -n "${REH_LENT:-}" ] && [[ "$*" == *"$REH_LENT"* ]]; then
 fi
 exec "$REEL" "$@"
 EOF
-chmod +x "$OUT/shims/"*
+# Pseudo-terminal : les « OUI » demandés par les scripts sont tapés à l'apparition de l'invite (REH_REPONSES,
+# séparées par des virgules ; au-delà, « non »). INT, TERM et HUP reçus sont transmis au groupe du script,
+# comme le ferait un terminal.
+cat > "$OUT/shims/tty.py" << 'EOF'
+import os, pty, select, signal, sys
+
+reponses = [r for r in os.environ.get("REH_REPONSES", "").split(",") if r]
+SIGNAUX = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+pid, fd = pty.fork()
+if pid == 0:
+    for s in SIGNAUX + (signal.SIGPIPE,):
+        signal.signal(s, signal.SIG_DFL)
+    os.execvp(sys.argv[1], sys.argv[1:])
+
+
+def transmettre(sig, _):
+    try:
+        os.killpg(pid, sig)
+    except ProcessLookupError:
+        pass
+
+
+for s in SIGNAUX:
+    signal.signal(s, transmettre)
+vu, repondu, etat = b"", 0, None
+while True:
+    if select.select([fd], [], [], 1)[0]:
+        try:
+            data = os.read(fd, 4096)
+        except OSError:
+            break
+        if not data:
+            break
+        sys.stdout.buffer.write(data.replace(b"\r", b""))
+        sys.stdout.flush()
+        vu += data
+        while vu.count(b"Tapez OUI") > repondu:
+            repondu += 1
+            os.write(fd, (reponses.pop(0) if reponses else "non").encode() + b"\n")
+    elif etat is None:
+        fini, st = os.waitpid(pid, os.WNOHANG)
+        if fini:
+            etat = st
+    else:
+        break
+if etat is None:
+    etat = os.waitpid(pid, 0)[1]
+sys.exit(128 + os.WTERMSIG(etat) if os.WIFSIGNALED(etat) else os.WEXITSTATUS(etat))
+EOF
+chmod +x "$OUT/shims/docker" "$OUT/shims/"[ds]*
 
 SECRETS=(APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD)
 for n in "${SECRETS[@]}"; do
@@ -280,13 +339,26 @@ gs() { # script [VAR=val...] : joue un script ; sortie dans $G et $OUT/logs ; co
   shift
   N=$((${N:-0} + 1))
   G="$OUT/logs/$(printf '%02d' "$N")-${script%.sh}.log"
-  "${GOENV[@]}" "$@" bash "$OPS/$script" ${ARGS[@]+"${ARGS[@]}"} > "$G" 2>&1
+  if [ -n "$REP" ]; then # avec un terminal ; REP : réponses aux « Tapez OUI »
+    "${GOENV[@]}" "$@" REH_REPONSES="$REP" python3 -I "$OUT/shims/tty.py" bash "$OPS/$script" ${ARGS[@]+"${ARGS[@]}"} > "$G" 2>&1 < /dev/null
+  else # sans terminal
+    "${GOENV[@]}" "$@" bash "$OPS/$script" ${ARGS[@]+"${ARGS[@]}"} > "$G" 2>&1 < /dev/null
+  fi
   RC=$?
   ARGS=()
+  REP=""
   echo "----- $script (code $RC) : $(basename "$G")" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
 }
 ARGS=()
+REP=""
+absent() { grep -qF -- "$2" "$G" && ko "$1 : « $2 » présent dans $(basename "$G")" || ok "$1"; }
+# Un arrêt de la porte « T1 conforme » dit de transmettre la sortie et ne propose jamais de revenir sur T1.
+arret_t1() {
+  refus "$1" "$2"
+  dit "$1 : sortie à transmettre" "transmettre cette sortie"
+  absent "$1 : aucun retour de T1 proposé" "NOTIFICATION_T1_UPSTREAM=api:80"
+}
 dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
 refus() { # libellé texte : le dernier script a refusé (code 1) pour cette raison
   expect "$1, code" "$RC" 1
@@ -396,7 +468,8 @@ lancer() { # nom script [VAR=val...] : joue un script de go dans son propre grou
   shift 2
   rm -f "$OUT/marque"
   # INT est ignoré dans un travail d'arrière-plan : rétabli avant exec pour simuler Ctrl-C.
-  "${GOENV[@]}" REH_MARQUE="$OUT/marque" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' bash "$OPS/$script" > "$G" 2>&1 &
+  "${GOENV[@]}" REH_MARQUE="$OUT/marque" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' \
+    python3 -I "$OUT/shims/tty.py" bash "$OPS/$script" > "$G" 2>&1 < /dev/null &
   GO_PID=$!
 }
 attendre() { # description commande... : jusqu'à ce que la commande réussisse, script toujours en cours
@@ -431,19 +504,21 @@ expect "bascule T1, code" "$RC" 0
 dit "T1 basculée" "T1 BASCULEE, contrôles à chaud verts"
 env_vapid "$VPUB" "$VPRIV" "$VSUB"
 gs prep-notification-t2.sh DRY=1
-refus "préparation sans essai de T1" "le contrôle « essai » de T1 n'est pas CONFORME"
-# Essai de T1 par l'API.
-scenario "Essai T1"
-liste="$(get_b /api/notifications)"
-expect "T1 : marquer lue" "$(code_b POST "/api/notifications/$(jq -r '.items[0].id' <<< "$liste")/read")" 200
-expect "T1 : supprimer" "$(code_b DELETE "/api/notifications/$(jq -r '.items[1].id' <<< "$liste")")" 204
-expect "T1 : tout lire" "$(code_b POST /api/notifications/read-all)" 200
+arret_t1 "préparation sans essai de T1" "essai de T1 non constaté depuis sa bascule"
+essai_t1() { # titre : essai réel de T1 par l'API
+  scenario "$1"
+  liste="$(get_b /api/notifications)"
+  expect "T1 : marquer lue" "$(code_b POST "/api/notifications/$(jq -r '.items[0].id' <<< "$liste")/read")" 200
+  expect "T1 : supprimer" "$(code_b DELETE "/api/notifications/$(jq -r '.items[1].id' <<< "$liste")")" 204
+  expect "T1 : tout lire" "$(code_b POST /api/notifications/read-all)" 200
+}
+essai_t1 "Essai T1"
 
 rm -f "$OUT/prod/.env"
 C0="$(cree)"
 gs prep-notification-t2.sh DRY=1
 refus "préparation sans VAPID" "VAPID non configuré"
-dit "essai de T1 constaté par le script" "CONTROLE essai : CONFORME"
+dit "essai de T1 constaté par le script" "essai de T1 (réussites depuis T0) : marquer lu 1 ; tout lire 1 ; supprimer 1"
 env_vapid "$VPUB" "$APRIV" "$VSUB"
 gs prep-notification-t2.sh
 refus "préparation avec une paire incohérente" "refuse la configuration VAPID"
@@ -457,7 +532,15 @@ env_vapid "$VPUB" "$VPRIV" "$VSUB"
 gs prep-notification-t2.sh DRY=1
 expect "préparation DRY, code" "$RC" 0
 dit "portes de préparation vertes" "DRY : portes vertes"
-dit "essai de T1 repris de la trace" "essai déjà constaté CONFORME"
+dit "DRY : le point réseau est dit, sans question" "tout Internet"
+dit "DRY : ce qui sera demandé" "DRY : aucune question posée"
+absent "DRY : aucune invite" "Tapez OUI"
+gs prep-notification-t2.sh
+refus "préparation sans terminal" "il n'y a pas de terminal"
+dit "sans terminal : le point réseau est dit" "tout Internet"
+REP=non
+gs prep-notification-t2.sh
+refus "sortie réseau non acceptée" "sortie réseau non acceptée"
 expect "aucune recréation par les refus et DRY" "$(cree)" "$C0"
 
 # Préparation rouge : retour confirmé à l'état d'avant (ni sortie ni clés), T1 toujours servie.
@@ -471,10 +554,12 @@ retour_prep() { # libellé
   expect "$1 : amont T1" "$(amont NOTIFICATION_T1_UPSTREAM)" notification:8080
   expect "$1 : compteur servi par notification" "$(code_b GET /api/notifications/unread-count)" 200
 }
+REP=OUI
 gs prep-notification-t2.sh REH_SORTIE=1
+dit "état d'avant relevé" "avant : sortie réseau non, clés VAPID absentes"
 refus "préparation sans sortie réseau" "aucune sortie vers fcm.googleapis.com:443"
 retour_prep "préparation rouge"
-lancer prep-interrompue prep-notification-t2.sh REH_LENT="--force-recreate"
+lancer prep-interrompue prep-notification-t2.sh REH_LENT="--force-recreate" REH_REPONSES=OUI
 attendre "le réseau de sortie" sur_egress
 kill -INT -- "-$GO_PID"
 retour_en_cours
@@ -482,6 +567,7 @@ fin_lancement
 expect "préparation interrompue (double Ctrl-C et HUP), code" "$RC" 130
 retour_prep "préparation interrompue"
 
+REP=OUI
 gs prep-notification-t2.sh
 expect "préparation, code" "$RC" 0
 dit "préparation faite" "PREPARATION T2 FAITE"
@@ -491,6 +577,13 @@ wait_healthy notification
 sur_egress && ok "sortie attachée" || ko "sortie non attachée"
 expect "amont T2 après préparation" "$(amont NOTIFICATION_T2_UPSTREAM)" api:80
 expect "clés absentes de la sortie de préparation" "$(grep -cFf "$PRIVE/secrets" "$OUT"/logs/*-prep-notification-t2.log "$OUT"/logs/prep-interrompue.log | awk -F: '{s += $NF} END{print s + 0}')" 0
+
+# Préparation relancée sur une pile préparée : rien n'est recréé.
+C1="$(cree)"
+gs prep-notification-t2.sh
+expect "préparation relancée, code" "$RC" 0
+dit "préparation déjà faite" "PREPARATION T2 DEJA FAITE"
+expect "préparation relancée : aucune recréation" "$(cree)" "$C1"
 
 # Portes de la bascule.
 gs go-notification-t2.sh DRY=1
@@ -506,14 +599,82 @@ refus "porte avec un droit manquant" "droits UPDATE sur push_subscription"
 sql "GRANT UPDATE (device) ON taskora.push_subscription TO 'notification'@'%'"
 "${GOENV[@]}" bash -c "$PREP_RETOUR" > "$OUT/logs/retour-prep.log" 2>&1 && ok "commande de retour de préparation jouée" || ko "commande de retour de préparation en échec"
 wait_healthy notification
+sleep 12
 sur_egress && ko "retour manuel : sortie encore attachée" || ok "retour manuel : sortie détachée"
 gs go-notification-t2.sh DRY=1
 refus "porte sans sortie réseau" "réseau de sortie non attaché"
+# Pile à moitié préparée (clés sans sortie) : le retour rétablit cet état-là, relevé sur le conteneur.
+REP=OUI
+gs prep-notification-t2.sh REH_SORTIE=1
+dit "état partiel relevé" "avant : sortie réseau non, clés VAPID présentes"
+dit "retour vers l'état partiel confirmé" "RETOUR CONFIRME"
+wait_healthy notification
+sleep 12
+sur_egress && ko "état partiel : sortie encore attachée" || ok "état partiel : sortie détachée"
+cle_dans_conteneur && ok "état partiel : clés toujours dans le conteneur" || ko "état partiel : clés perdues"
+REP=OUI
 gs prep-notification-t2.sh
 expect "préparation rejouée, code" "$RC" 0
 wait_healthy notification
+sleep 12
+
+# Porte « T1 conforme » : état présent seulement.
 gs go-notification-t2.sh REH_LOGS=echec REH_LOGS_DE=web DRY=1
-refus "porte avec docker logs de web en échec" "état non conforme"
+arret_t1 "porte avec docker logs de web en échec" "journal de web illisible"
+gs go-notification-t2.sh REH_AJOUT='"GET /api/reh HTTP/1.1" 502 0' REH_AJOUT_DE=web DRY=1
+arret_t1 "porte avec un 5xx dans la dernière heure" "1 réponses 5xx depuis"
+gs go-notification-t2.sh REH_AJOUT='2026-01-01 ERROR reh' REH_AJOUT_DE=board DRY=1
+arret_t1 "porte avec un ERROR de board dans la dernière heure" "lignes d'erreur depuis"
+sql "UPDATE taskora.push_subscription SET endpoint_hash = REPEAT('0', 64) ORDER BY id LIMIT 1"
+gs go-notification-t2.sh DRY=1
+arret_t1 "porte avec une hausse de V-N3" "hausse d'un compteur autre que V-N4 et V-N5"
+sql "UPDATE taskora.push_subscription SET endpoint_hash = SHA2(endpoint, 256)"
+
+dc logs --no-color --timestamps web > "$PRIVE/web-avant.log" 2>&1
+# Journal de web perdu (conteneur recréé) : les traces de l'essai de T1 ne sont plus là, confirmation demandée.
+dc up -d --no-deps --no-build --force-recreate web > "$OUT/logs/web-recree.log" 2>&1 || die "recréation de web"
+amonts_reh() {
+  dc exec -T web taskora-upstream set IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
+    BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+    NOTIFICATION_T1_UPSTREAM=notification:8080 > /dev/null
+}
+end=$((SECONDS + 120))
+until amonts_reh && [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ]; do
+  [ "$SECONDS" -lt "$end" ] || die "web recréé ne répond pas"
+  sleep 2
+done
+gs go-notification-t2.sh DRY=1
+expect "journal perdu, DRY, code" "$RC" 0
+dit "journal perdu : confirmation annoncée" "Le journal de web ne remonte plus jusqu'à la bascule de T1"
+dit "journal perdu : aucune question en DRY" "DRY : aucune question posée"
+gs prep-notification-t2.sh
+refus "journal perdu, sans terminal" "il n'y a pas de terminal"
+REP=non
+gs prep-notification-t2.sh
+arret_t1 "journal perdu, essai non confirmé" "essai de T1 non confirmé"
+REP=OUI
+gs prep-notification-t2.sh
+expect "journal perdu, essai confirmé, code" "$RC" 0
+dit "journal perdu, essai confirmé" "PREPARATION T2 DEJA FAITE"
+essai_t1 "Essai T1 après recréation de web"
+
+# COMPOSE_FILE dans le « .env racine » (jetable), sans variable dans le shell : ce que l'utilisateur vivra.
+env_cf() { echo "COMPOSE_FILE=docker-compose.yml:docker-compose.reh.yml:docker-compose.notification-egress.yml" >> "$OUT/prod/.env"; }
+GOENV_SHELL=("${GOENV[@]}")
+GOENV_ENV=(env -u COMPOSE_FILE "${GOENV[@]:1}")
+env_cf
+GOENV=("${GOENV_ENV[@]}")
+"${GOENV[@]}" bash -c 'cd "$TASKORA_CHECKOUT" && docker compose --profile notification up -d --no-deps --no-build --force-recreate notification' \
+  > "$OUT/logs/compose-file-env.log" 2>&1 || ko "up avec COMPOSE_FILE du .env en échec"
+wait_healthy notification
+sleep 12
+sur_egress && ok "COMPOSE_FILE du .env : une recréation simple garde la sortie" || ko "COMPOSE_FILE du .env : sortie perdue"
+gs go-notification-t2.sh DRY=1
+expect "porte avec COMPOSE_FILE dans le .env, code" "$RC" 0
+gs prep-notification-t2.sh
+dit "préparation avec COMPOSE_FILE dans le .env" "PREPARATION T2 DEJA FAITE"
+GOENV=("${GOENV_SHELL[@]}")
+env_vapid "$VPUB" "$VPRIV" "$VSUB"
 
 # ------------------------------------------------------------------ RB2 : bascule
 bascule() {
@@ -522,6 +683,7 @@ bascule() {
   dit "portes vertes" "DRY : portes vertes"
   expect "amont T2 après DRY" "$(amont NOTIFICATION_T2_UPSTREAM)" api:80
   t0="$(now)"
+  REP=${REP_BASCULE:-}
   gs go-notification-t2.sh
   expect "bascule, code" "$RC" 0
   dit "bascule confirmée" "T2 BASCULEE, contrôles à chaud verts"
@@ -533,8 +695,20 @@ bascule() {
   [ -n "$RETOUR" ] || die "commande de retour arrière absente"
 }
 CLE_AVANT="$(get_b /api/push | jq -r .publicKey | tr -d '\n' | openssl dgst -sha256 | awk '{print $NF}')"
-etape RB2 "bascule T2 par go-notification-t2.sh"
+etape RB2 "bascule T2 par go-notification-t2.sh, avec une hausse d'usage de V-N5 acceptée"
+sql "CREATE TEMPORARY TABLE taskora.reh_dup SELECT * FROM taskora.notification ORDER BY id DESC LIMIT 1;
+  UPDATE taskora.reh_dup SET id = 0; INSERT INTO taskora.notification SELECT * FROM taskora.reh_dup"
+gs go-notification-t2.sh
+refus "hausse de V-N5, sans terminal" "il n'y a pas de terminal"
+dit "hausse de V-N5 affichée" "V-N5.doublons_5s 0 -> 1"
+REP=non
+gs go-notification-t2.sh
+arret_t1 "hausse de V-N5 non acceptée" "hausse de V-N4 ou V-N5 non acceptée"
+expect "amont T2 après refus" "$(amont NOTIFICATION_T2_UPSTREAM)" api:80
+REP_BASCULE=OUI
 bascule
+REP_BASCULE=""
+sql "DELETE FROM taskora.notification ORDER BY id DESC LIMIT 1"
 ARGS=(essai)
 gs check-notification-t2.sh
 expect "contrôle avant tout essai, code" "$RC" 2
@@ -587,6 +761,25 @@ ARGS=(chaud)
 gs check-notification-t2.sh
 refus "403 du service push jugé rouge" "clé VAPID suspecte"
 expect "retrait du point refusé" "$(par_point DELETE /api/push/subscriptions refuse)" 204
+# Sortie perdue après la bascule : la commande du plan §6 la rend (surcouche de répétition ajoutée).
+dc logs --no-color --timestamps notification > "$PRIVE/notification-avant.log" 2>&1
+dc up -d --no-deps --no-build --force-recreate notification > "$OUT/logs/sortie-perdue.log" 2>&1 || die "recréation sans surcouche"
+wait_healthy notification
+sleep 12
+ARGS=(chaud)
+gs check-notification-t2.sh
+refus "sortie perdue vue par le contrôle" "la rendre : plan T2 §6"
+CMD="$(grep -E '^cd /Users/.* && COMPOSE_FILE=docker-compose.yml:docker-compose.notification-egress.yml docker compose ' "$OUT/outils/docs/ops/plan-deploiement-notification-T2.md")"
+[ -n "$CMD" ] || die "commande de retour de la sortie absente du plan"
+CMD="${CMD/\/Users\/macos\/Sites\/TrelloScoplan/$OUT/prod}"
+CMD="${CMD/notification-egress.yml /notification-egress.yml:docker-compose.reh.yml }"
+env -u COMPOSE_FILE bash -c "$CMD" > "$OUT/logs/sortie-rendue.log" 2>&1 && ok "commande du plan jouée" || ko "commande du plan en échec"
+wait_healthy notification
+sleep 12
+sur_egress && ok "sortie rendue par la commande du plan" || ko "sortie toujours absente"
+ARGS=(chaud)
+gs check-notification-t2.sh
+expect "contrôle après sortie rendue, code" "$RC" 0
 
 # ------------------------------------------------------------------ RB4 : retour arrière
 # Ce que Symfony doit relire : un appareil créé par notification-service, avec son dernier succès.
@@ -620,16 +813,20 @@ expect "V-N3 et V-N4 après retour" "$(grep -cE '^V-N(3\.hachage_faux|4\.endpoin
 log "verify=check de notification, code $rc (V-N5 peut monter avec les scénarios répétés)"
 
 # ------------------------------------------------------------------ RB7 : seconde bascule
-etape RB7 "seconde bascule, relecture des écritures de Symfony, essai"
+etape RB7 "seconde bascule (COMPOSE_FILE posé dans le .env), relecture des écritures de Symfony, essai"
+env_cf
+GOENV=("${GOENV_ENV[@]}")
 bascule
 expect "appareil abonné sous Symfony, présent sur notification" "$(nb_appareils symfony)" 1
 expect "test sur cet appareil" "$(par_point POST /api/push/test symfony)" 200
 essai 2
+GOENV=("${GOENV_SHELL[@]}")
+env_vapid "$VPUB" "$VPRIV" "$VSUB"
 
 # ------------------------------------------------------------------ RB8 : journaux, puis pannes
 etape RB8 "journaux"
 dc logs --no-color web api board identity notification > "$PRIVE/services.log" 2>&1 || ko "journaux des services illisibles"
-grep -E "^(notification|web)-1 " "$PRIVE/services.log" > "$PRIVE/nw.log"
+grep -hE "^(notification|web)-1 " "$PRIVE/web-avant.log" "$PRIVE/notification-avant.log" "$PRIVE/services.log" > "$PRIVE/nw.log"
 expect "secrets, clés et points d'accès dans les journaux de notification et web" "$(grep -cFf "$PRIVE/secrets" "$PRIVE/nw.log")" 0
 expect "jetons et en-têtes VAPID" "$(grep -cE 'eyJ[A-Za-z0-9_-]{10,}\.eyJ|vapid t=' "$PRIVE/nw.log")" 0
 expect "adresses e-mail dans les journaux de notification et web" "$(grep -c '@exemple\.test' "$PRIVE/nw.log")" 0
