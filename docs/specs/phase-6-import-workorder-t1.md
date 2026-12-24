@@ -321,3 +321,8 @@ Conditions de **bascule**, pas de fusion : passes compat T1 en CI, répétition,
 ## Décision de Paul (24/12/2026, deuxième mesure SC-IMPORT-050, `7875b8e`)
 - Cas isolés tous verts. En cumulé, board atteint 929 puis 960 Mio pour un seuil de 921 : le tas suit la limite (75 % de 1024 = 768 Mio), donc relever `mem_limit` n'a pas ajouté de marge hors tas.
 - **Tas de board ramené à 60 % (environ 614 Mio)**, `mem_limit` à 1024 Mio et seuil de 90 % inchangés. Le tas de 576 Mio suffisait à tous les cas de la première mesure. Mesure refaite, isolée et cumulée ; elle doit être verte sans tolérance nouvelle.
+
+## Clôture d'import T1 (Paul, 24/12/2026)
+- Revue finale acceptée, SC-IMPORT-050 verte sur `e85b477` (pics isolés : board 777, import 974 Mio ; cumulés : 826 et 1 008 ; seuils 921 et 1 229), PR #81 fusionnée (`880c3f9`). La bascule n'est pas faite.
+- **Avant la bascule** : statut « hérité » de la mesure accordé seulement après un échec de seuil du même service ; `OutOfMemoryError` cherché aussi dans stderr ; cas d'une activité de 4 Mio en « é » (12 Mio stockés).
+- **Déploiement de board** : compose (1024 Mio) et image (tas à 60 %) ensemble. Jamais la nouvelle image avec l'ancienne limite.
