@@ -151,8 +151,31 @@ EOF
 echo "Filesystem 1G-blocks Used Available"
 /bin/df -BG --output=source,size,used,avail / | awk 'NR==2{gsub("G",""); print}'
 EOF
-  chmod +x "$OUT/shims/"*
 fi
+# Doublure de panne devant docker, pour les scripts de go seulement : sans variable REH_*, appel tel quel.
+printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
+cat >> "$OUT/shims/docker" << 'EOF'
+if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
+  case "${!#}" in
+    *-"$REH_LOGS_DE"-1)
+      [ "$REH_LOGS" = vide ] && exit 0
+      echo "panne simulée de docker logs" >&2
+      exit 1
+      ;;
+  esac
+fi
+if [ -n "${REH_ROUGE:-}" ] && [[ "$*" == "compose exec -T web curl "*"http://notification:8080/api/notifications" ]]; then
+  printf 500
+  exit 0
+fi
+if [ -n "${REH_LENT:-}" ] && [[ "$*" == *"$REH_LENT"* ]]; then
+  # Comme le vrai docker compose (Go), SIGINT, SIGTERM et SIGHUP sont réarmés même hérités ignorés : la
+  # commande ne survit à un second Ctrl-C que si elle est hors du groupe du terminal.
+  perl -e '$SIG{INT} = $SIG{TERM} = $SIG{HUP} = "DEFAULT"; open(F, ">", $ENV{REH_MARQUE}) or die; close F; sleep 8' || exit 130
+fi
+exec "$REEL" "$@"
+EOF
+chmod +x "$OUT/shims/"*
 
 SECRETS=(APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD)
 for n in "${SECRETS[@]}"; do
@@ -255,6 +278,43 @@ latence() { # libellé : 200 lectures de unread-count l'une après l'autre
     while read -r l; do log "$l"; done
 }
 
+lancer() { # nom script [VAR=val...] : joue un script de go dans son propre groupe de processus, en arrière-plan
+  G="$OUT/logs/$1.log"
+  local script=$2
+  shift 2
+  rm -f "$OUT/marque"
+  # INT est ignoré dans un travail d'arrière-plan : rétabli avant exec pour simuler Ctrl-C.
+  "${GOENV[@]}" REH_MARQUE="$OUT/marque" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' bash "$OPS/$script" > "$G" 2>&1 &
+  GO_PID=$!
+}
+attendre() { # description commande... : jusqu'à ce que la commande réussisse, script toujours en cours
+  local quoi=$1 end=$((SECONDS + 600))
+  shift
+  until "$@"; do
+    [ "$SECONDS" -lt "$end" ] && kill -0 "$GO_PID" 2> /dev/null || { cat "$G"; die "$(basename "$G") : $quoi n'a pas eu lieu"; }
+    sleep 0.5
+  done
+}
+retour_en_cours() { # second Ctrl-C puis fermeture du terminal, pendant la commande de retour (ralentie)
+  attendre "la commande de retour" test -f "$OUT/marque"
+  kill -INT -- "-$GO_PID"
+  sleep 1
+  kill -HUP -- "-$GO_PID" 2> /dev/null
+}
+fin_lancement() {
+  wait "$GO_PID"
+  RC=$?
+  GO_PID=""
+  echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
+  sed 's/^/    | /' "$G"
+}
+image_changee() { local i; i="$(image_de notification 2> /dev/null)" && [ -n "$i" ] && [ "$i" != "$T0_IMAGE" ]; }
+retour_image() { # libellé : le retour automatique de GO-N2 a remis l'image de T0
+  dit "$1 : retour à l'image déclenché" "== RETOUR A L'IMAGE D'AVANT"
+  dit "$1 : retour confirmé" "RETOUR CONFIRME"
+  expect "$1 : image après retour" "$(image_de notification)" "$T0_IMAGE"
+}
+
 # ------------------------------------------------------------------ RB1 : mesures, portes, image T1
 etape RB1 "mesures N1-N7, portes de la bascule, GO-N2 avec retour d'image"
 latence "avant (Symfony)"
@@ -302,9 +362,35 @@ wait_healthy notification
 expect "image après retour" "$(image_de notification)" "$T0_IMAGE"
 gs go-notification-t1.sh DRY=1
 grep -q "image sans T1\|au lieu de 401" "$G" && ok "après retour d'image, la bascule est refusée" || ko "bascule non refusée après retour d'image"
+
+# GO-N2 : contrôle rouge, journal en échec ou vide, puis Ctrl-C après le changement d'image.
+gs go-notification-n2.sh REH_ROUGE=1
+expect "GO-N2 contrôle rouge, code" "$RC" 1
+dit "rouge provoqué vu" "401 attendu sans jeton, reçu 500"
+retour_image "GO-N2 contrôle rouge"
+for cas in echec vide; do
+  gs go-notification-n2.sh REH_LOGS="$cas" REH_LOGS_DE=notification
+  expect "GO-N2 docker logs en $cas, code" "$RC" 1
+  dit "journal $cas jugé rouge" "journal de notification illisible ou vide"
+  retour_image "GO-N2 docker logs en $cas"
+done
+lancer N2-interruption go-notification-n2.sh REH_LENT="tag $P-notification:avant-t1 $P-notification:latest"
+attendre "le changement d'image" image_changee
+kill -INT -- "-$GO_PID"
+retour_en_cours
+fin_lancement
+expect "GO-N2 interrompu après le changement d'image, code" "$RC" 130
+retour_image "GO-N2 interrompu (double Ctrl-C et HUP)"
 gs go-notification-n2.sh
 expect "GO-N2 rejoué, code" "$RC" 0
 wait_healthy notification
+
+# Portes (T1 encore sur api:80) : un journal illisible les ferme.
+for svc in web board; do
+  gs go-notification-t1.sh REH_LOGS=echec REH_LOGS_DE="$svc" DRY=1
+  expect "porte avec docker logs de $svc en échec, code" "$RC" 1
+  dit "porte fermée sur journal de $svc illisible" "état non conforme"
+done
 
 # ------------------------------------------------------------------ RB2 : bascule
 bascule() { # portes puis bascule réelle
@@ -356,6 +442,15 @@ essai() { # titre du tableau : les neuf gestes de l'essai réel du plan §4, par
 }
 etape RB3 "essai réel simulé par l'API, puis contrôle"
 essai "Essai 1"
+ARGS=(essai)
+gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=web
+expect "contrôle avec docker logs de web en échec, code" "$RC" 1
+dit "journal illisible jugé rouge" "journal de web illisible"
+dit "NON CONFORME donne le retour arrière" "Retour arrière : "
+ARGS=(essai)
+gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
+expect "contrôle avec docker logs de notification en échec, code" "$RC" 1
+dit "journal de service illisible jugé rouge" "notification illisible"
 expect "répondant" "$(curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -c 'Ressource introuvable\.')" 1
 latence "après (notification-service)"
 
@@ -399,6 +494,11 @@ dit "verify=check de board" "verify=check exit=0"
 etape RB7 "seconde bascule (après un 500 EN1 de Symfony dans l'heure), essai et contrôle"
 bascule
 grep -qE '; 5xx: [1-9]' "$G" && grep -qF '5xx hors EN1 des notifications: 0' "$G" && ok "le 500 EN1 est vu et ne bloque pas la porte" || ko "cas du 500 EN1 non observé"
+dit "nombre exclu affiché, Symfony servant T1" "5xx EN1 exclus: 1 (Symfony sert T1)"
+ARGS=(t5 "$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)")
+gs check-t2.sh D="$D_BOARD_DIR"
+dit "après la bascule, aucune exclusion" "5xx EN1 exclus: 0 (pas api:80, aucune exclusion)"
+dit "après la bascule, le même 500 compte" "5xx hors EN1 des notifications: 1"
 liste="$(get_b /api/notifications)"
 expect "lue sous Symfony, présente sur notification" "$(jq -r --argjson i "$SYM_LUE" '[.items[] | select(.id == $i)] | length' <<< "$liste")" 1
 expect "supprimée sous Symfony, absente" "$(jq -r --argjson i "$SYM_SUPPRIMEE" '[.items[] | select(.id == $i)] | length' <<< "$liste")" 0
@@ -426,24 +526,17 @@ expect "P1 amont T1" "$(amont NOTIFICATION_T1_UPSTREAM)" api:80
 docker start "$(cid notification)" > /dev/null
 wait_healthy notification
 
-fenetre() { # lance la bascule dans son propre groupe de processus et attend la commutation
-  G="$OUT/logs/$1.log"
-  # INT est ignoré dans un travail d'arrière-plan : rétabli avant exec pour simuler Ctrl-C.
-  "${GOENV[@]}" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' bash "$OPS/go-notification-t1.sh" > "$G" 2>&1 &
-  GO_PID=$!
-  end=$((SECONDS + 300))
-  until grep -q '^T0=' "$G" && [ "$(amont NOTIFICATION_T1_UPSTREAM)" = notification:8080 ]; do
-    [ "$SECONDS" -lt "$end" ] && kill -0 "$GO_PID" 2> /dev/null || { cat "$G"; die "$1 : la commutation n'a pas eu lieu"; }
-    sleep 1
-  done
+fenetre() { # nom [VAR=val...] : lance la bascule et attend la commutation
+  local nom=$1
+  shift
+  lancer "$nom" go-notification-t1.sh "$@"
+  attendre "la ligne T0" grep -q '^T0=' "$G"
+  attendre "la commutation" commutee
   sleep 10
 }
+commutee() { [ "$(amont NOTIFICATION_T1_UPSTREAM)" = notification:8080 ]; }
 fin_fenetre() {
-  wait "$GO_PID"
-  RC=$?
-  GO_PID=""
-  echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
-  sed 's/^/    | /' "$G"
+  fin_lancement
   dit "retour arrière déclenché" "== RETOUR ARRIERE"
   dit "retour confirmé" "T1 de nouveau servie par Symfony."
   expect "amont T1" "$(amont NOTIFICATION_T1_UPSTREAM)" api:80
@@ -454,6 +547,12 @@ kill -INT -- "-$GO_PID"
 fin_fenetre
 expect "P2 bascule interrompue (Ctrl-C), code" "$RC" 130
 
+fenetre P4-double-interruption REH_LENT="set NOTIFICATION_T1_UPSTREAM=api:80"
+kill -INT -- "-$GO_PID"
+retour_en_cours
+fin_fenetre
+expect "P4 second Ctrl-C et fermeture du terminal pendant le retour, code" "$RC" 130
+
 fenetre P3-arret-pendant-la-fenetre
 t0="$(now)"
 docker stop "$(cid notification)" > /dev/null
@@ -463,4 +562,12 @@ log "P3 : de l'arrêt du service au retour sur Symfony : $(elapsed "$t0") s (att
 dit "P3 rouge vu par les contrôles" "ROUGE : "
 docker start "$(cid notification)" > /dev/null
 wait_healthy notification
+
+# Retour manuel affiché par GO-N2, joué alors que T1 est routée : l'amont revient d'abord.
+dc exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=notification:8080 > /dev/null || die "routage de T1"
+"${GOENV[@]}" bash -c "$retour" > "$OUT/logs/retour-image-route.log" 2>&1 && ok "retour d'image joué avec T1 routée" || ko "retour d'image en échec"
+wait_healthy notification
+expect "amont T1 après le retour d'image" "$(amont NOTIFICATION_T1_UPSTREAM)" api:80
+expect "image après le retour d'image" "$(image_de notification)" "$T0_IMAGE"
+expect "compteur servi après le retour d'image" "$(code_b GET /api/notifications/unread-count)" 200
 exit 0
