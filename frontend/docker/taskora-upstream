@@ -15,7 +15,9 @@
 #   taskora-upstream show                    valeurs effectives du fichier, une par ligne (CLE=valeur).
 #   taskora-upstream set CLE=valeur [...]    commutation : écriture atomique, « nginx -t » (ancien
 #                                            fichier restauré en cas d'échec), « nginx -s reload »,
-#                                            puis attente d'un nouveau processus worker (≤ 10 s).
+#                                            puis attente de la relève des workers (≤ 10 s) : un
+#                                            nouveau est là ET plus aucun ancien n'accepte. Un ancien
+#                                            qui termine une requête longue n'est pas attendu.
 #
 # Clés : IDENTITY_UPSTREAM, IDENTITY_WRITE_FREEZE (on|off), BOARD_T1_UPSTREAM … BOARD_T5_UPSTREAM,
 # ATTACHMENT_T1_UPSTREAM … ATTACHMENT_T4_UPSTREAM, TRASH_PURGE_OWNER (api|board|none ; interrupteur de
@@ -213,11 +215,16 @@ show() {
   done
 }
 
-# PID des workers nginx en service (titre exact « nginx: worker process »).
+# Workers nginx qui acceptent des connexions (titre exact « nginx: worker process » ; un worker en
+# arrêt, « … is shutting down », a fini d'accepter et en sort), une ligne « pid:démarrage » chacun.
+# La date de démarrage (champ 22 de /proc/<pid>/stat, le 20e après le nom entre parenthèses) distingue
+# un pid réutilisé ; un processus disparu pendant la lecture est omis.
 workers() {
   for p in /proc/[0-9]*; do
     if [ "$(tr '\0' ' ' < "$p/cmdline" 2> /dev/null)" = "nginx: worker process " ]; then
-      echo "${p#/proc/}"
+      stat=""
+      { read -r stat < "$p/stat"; } 2> /dev/null || continue
+      echo "${p#/proc/}:$(echo "${stat##*\) }" | cut -d ' ' -f 20)"
     fi
   done | sort
 }
@@ -297,15 +304,20 @@ cmd_set() {
     mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
     die "nginx -t en échec : ancien fichier restauré, aucun rechargement."
   fi
-  # Rechargement non confirmé (signal refusé ou aucun nouveau worker en 10 s) : l'ancien fichier est
+  # nginx démarre les nouveaux workers puis, environ 100 ms plus tard, demande aux anciens de
+  # s'arrêter : entre les deux, tous acceptent. Confirmer au premier nouveau worker laisserait donc des
+  # requêtes à l'ancien amont après le retour de « set ».
+  # Rechargement non confirmé (signal refusé, ou relève incomplète en 10 s) : l'ancien fichier est
   # restauré, pour que le fichier ne prétende pas servir un amont que nginx ne sert pas (revue N2, m2).
   before="$(workers)"
   confirmed=no
   if nginx -s reload; then
     i=0
     while [ "$i" -lt 100 ]; do
-      fresh="$(workers | grep -vxF -e "$before" -e '' || true)"
-      if [ -n "$fresh" ]; then
+      now="$(workers)"
+      fresh="$(echo "$now" | grep -vxF -e "$before" -e '' || true)"
+      remaining="$(echo "$now" | grep -xF -e "$before" || true)"
+      if [ -n "$fresh" ] && [ -z "$remaining" ]; then
         confirmed=yes
         break
       fi
