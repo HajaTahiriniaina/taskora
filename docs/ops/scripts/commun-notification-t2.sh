@@ -81,10 +81,13 @@ verify_t1() {
   local out rc ref k v b hausse="" autre=""
   [ -f "$D/verify-n1/baseline.json" ] || stop "référence de T1 absente ($D/verify-n1/baseline.json) : $T1_STOP"
   chmod 777 "$D/verify-n1" 2> /dev/null # conteneur en uid 10004 ; parent en 0700
-  out=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" notification \
+  # VAPID vidé pour ce conteneur jetable : verify n'en a pas besoin, et des clés du .env pas encore contrôlées
+  # feraient échouer la commande avant le message qui les désigne.
+  out=$(docker compose --profile notification run --rm --no-deps -T -v "$D/verify-n1:/verify" \
+    -e VAPID_PUBLIC_KEY= -e VAPID_PRIVATE_KEY= -e VAPID_SUBJECT= notification \
     --notification.verify=check --notification.verify.baseline-file=/verify/baseline.json 2>&1)
   rc=$?
-  grep -E '^V-N' <<< "$out" | tr '\n' ' '
+  grep -E '^(V-N|notification\.verify)' <<< "$out" | tr '\n' ' '
   echo
   echo "verify=check de T1 : code $rc"
   case "$rc" in
