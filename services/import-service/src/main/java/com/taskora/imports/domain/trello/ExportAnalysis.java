@@ -13,6 +13,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +34,7 @@ final class ExportAnalysis {
   private static final int MAX_EXTERNAL_NAME = 120;
   private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
   private static final int MAX_TRELLO_ID = 24;
+  private static final int MEMOIZED_LENGTH = 1024;
 
   /** Longueur d'un nom de champ que board-service relit, en octets UTF-8. */
   private static final int MAX_KEY_BYTES = 50_000;
@@ -71,6 +73,10 @@ final class ExportAnalysis {
   private long expectedComments;
   private int elements;
   private final Set<String> fileIds = new HashSet<>();
+  private long activityBytes;
+
+  /** Longs textes déjà mesurés : un nom de membre est repris par toutes ses activités. */
+  private final Map<String, Long> textSizes = new IdentityHashMap<>();
 
   ExportAnalysis(Map<String, @Nullable Object> data, long ownerId, ZoneId zone, Instant now) {
     this.data = data;
@@ -324,10 +330,24 @@ final class ExportAnalysis {
   }
 
   /**
-   * Contrôle une valeur de donnée d'historique avant sa recopie dans la commande : au plus {@code
-   * levels} objets ou tableaux imbriqués, chaque clé et chaque élément comptés (board-service
-   * applique la même borne), clés d'au plus {@code MAX_KEY_BYTES} octets, nombres que board sait
-   * relire ({@code long}, {@code double} fini).
+   * Mesure la donnée d'une activité telle qu'envoyée à board (JSON compact en UTF-8) : au plus 4
+   * Mio (ID5). Les clés de premier niveau, fixées par {@link TrelloHistoryMapper}, ne sont pas
+   * comptées parmi les éléments.
+   */
+  private void activityData(Map<String, @Nullable Object> data) {
+    activityBytes = 0;
+    punctuation(data.size());
+    data.forEach((key, value) -> {
+      key(key);
+      historyValue(value, MAX_JSON_DEPTH - 1);
+    });
+  }
+
+  /**
+   * Contrôle et mesure une valeur de donnée d'historique avant sa recopie dans la commande : au
+   * plus {@code levels} objets ou tableaux imbriqués, chaque clé et chaque élément comptés
+   * (board-service applique la même borne), clés d'au plus {@code MAX_KEY_BYTES} octets, nombres
+   * que board sait relire ({@code long}, {@code double} fini).
    */
   private void historyValue(@Nullable Object value, int levels) {
     Collection<?> children;
@@ -338,22 +358,57 @@ final class ExportAnalysis {
     } else if (value instanceof BigInteger integer && integer.bitLength() >= Long.SIZE
         || value instanceof BigDecimal decimal && !Double.isFinite(decimal.doubleValue())) {
       throw ImportValidationException.notAnExport();
+    } else if (value instanceof String text) {
+      string(text);
+      return;
     } else {
+      // null, booléen ou nombre : écrit tel quel.
+      weigh(String.valueOf(value).length());
       return;
     }
     if (levels == 0) {
       throw ImportValidationException.notAnExport();
     }
     count(children.size());
+    punctuation(children.size());
     if (value instanceof Map<?, ?> map) {
-      for (Object key : map.keySet()) {
-        if (exceeds(String.valueOf(key), MAX_KEY_BYTES)) {
+      for (Object name : map.keySet()) {
+        String key = String.valueOf(name);
+        if (exceeds(key, MAX_KEY_BYTES)) {
           throw ImportValidationException.notAnExport();
         }
+        key(key);
       }
     }
     for (Object child : children) {
       historyValue(child, levels - 1);
+    }
+  }
+
+  /** Accolades ou crochets, et les virgules entre {@code size} éléments. */
+  private void punctuation(int size) {
+    weigh(2L + Math.max(0, size - 1));
+  }
+
+  /** Une clé et ses deux-points. */
+  private void key(String key) {
+    string(key);
+    weigh(1);
+  }
+
+  /** Un texte entre guillemets, échappements compris. */
+  private void string(String text) {
+    weigh(
+        2
+            + (text.length() > MEMOIZED_LENGTH
+                ? textSizes.computeIfAbsent(text, t -> utf8Length(t, true))
+                : utf8Length(text, true)));
+  }
+
+  private void weigh(long bytes) {
+    activityBytes += bytes;
+    if (activityBytes > MAX_TEXT_BYTES) {
+      throw ImportValidationException.notAnExport();
     }
   }
 
@@ -506,10 +561,7 @@ final class ExportAnalysis {
       for (TrelloHistoryMapper.Entry entry :
           TrelloHistoryMapper.historyEntries(action, memberNames)) {
         count(1);
-        // Les clés de premier niveau, fixées par TrelloHistoryMapper, ne sont pas comptées.
-        for (Object value : entry.data().values()) {
-          historyValue(value, MAX_JSON_DEPTH - 1);
-        }
+        activityData(entry.data());
         activities.add(
             new TrelloImportCommand.Activity(
                 card,
@@ -544,12 +596,22 @@ final class ExportAnalysis {
         && (text.length() > maxBytes || utf8Length(text) > maxBytes);
   }
 
-  /** Octets UTF-8, sans encoder ; les demi-codets vont par paires (refusés isolés au décodage). */
   private static long utf8Length(String text) {
+    return utf8Length(text, false);
+  }
+
+  /**
+   * Octets UTF-8, sans encoder, bruts ou échappés comme dans une chaîne JSON envoyée à board ; les
+   * demi-codets vont par paires (refusés isolés au décodage). S'arrête une fois les 4 Mio franchis.
+   */
+  private static long utf8Length(String text, boolean json) {
     long bytes = 0;
-    for (int i = 0; i < text.length(); i++) {
+    for (int i = 0; i < text.length() && bytes <= MAX_TEXT_BYTES; i++) {
       char c = text.charAt(i);
-      if (c < 0x80) {
+      if (json && (c < 0x20 || c == '"' || c == '\\')) {
+        // \b \t \n \f \r \" \\ sur deux octets, les autres contrôles sur six.
+        bytes += c >= 0x20 || "\b\t\n\f\r".indexOf(c) >= 0 ? 2 : 6;
+      } else if (c < 0x80) {
         bytes += 1;
       } else if (c < 0x800 || Character.isSurrogate(c)) {
         bytes += 2;
