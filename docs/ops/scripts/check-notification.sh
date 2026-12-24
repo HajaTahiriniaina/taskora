@@ -34,15 +34,29 @@ echo "$A" | grep -qx 'NOTIFICATION_T1_UPSTREAM=notification:8080' || bad "T1 n'e
 # Symfony « No route found ».
 if curl -s -m 5 "$BASE/api/notifications/sonde/amont" | grep -q 'Ressource introuvable\.'; then echo "répondant : notification"; else bad "la réponse ne vient pas de notification-service"; fi
 
-W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1)
+W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
+# Chemins affichés : un segment numérique devient N, tout segment qui n'est pas un mot de route connu devient X
+# (jeton d'invitation, clé de fichier). Même liste que check-t2.sh.
+masque() {
+  awk 'BEGIN { split("api auth register login me boards lists cards labels comments checklist custom-fields members invitations attachments content preview uploads notifications unread-count read read-all push subscriptions devices test sonde amont health trash import trello check trello-files transfer retry archive archived archived-lists restore favorite move assignees activity reorder", w, " "); for (i in w) ok[w[i]] = 1 }
+    { m = split($2, s, "/"); p = ""
+      for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
+      print $1, p, $3 }'
+}
 x=$(n '" 5[0-9]{2} ')
-echo "requêtes web : $(n '" [0-9]{3} ') ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifications[^"]*" [0-9]{3} ') requêtes, 404 : $(n ' /api/notifications[^"]*" 404 ')"
-[ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -E 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/' | sed -E 's#/[0-9]+#/N#g' | sort | uniq -c | head; }
+q=$(n '" [0-9]{3} ')
+[ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
+echo "requêtes web : $q ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifications[^"]*" [0-9]{3} ') requêtes, 404 : $(n ' /api/notifications[^"]*" 404 ')"
+[ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
-erreurs() { docker logs --since "$T0" "$PROJET-$1-1" 2>&1 | grep -c ' ERROR '; }
-en=$(erreurs notification); eb=$(erreurs board); ei=$(erreurs identity)
-ea=$(docker logs --since "$T0" "$PROJET-api-1" 2>&1 | grep -cE 'Uncaught|CRITICAL')
+# compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
+compte() {
+  l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  printf '%s\n' "$l" | grep -cE "$2"
+}
+en=$(compte notification ' ERROR '); eb=$(compte board ' ERROR '); ei=$(compte identity ' ERROR ')
+ea=$(compte api 'Uncaught|CRITICAL')
 echo "ERROR : notification $en board $eb identity $ei ; api (Uncaught, CRITICAL) $ea"
 [ "$en $eb $ei $ea" = "0 0 0 0" ] || bad "erreurs dans les journaux"
 
@@ -59,6 +73,15 @@ rc=$?
 grep -E '^V-N' "$OUT" | tr '\n' ' '; echo
 echo "verify=check exit=$rc"
 [ "$rc" = 0 ] || bad "verify (détail : $OUT)"
+# Quels compteurs montent par rapport à la référence (nombres seulement).
+hausse=$(grep -E '^V-N[0-9]\.[a-z0-9_]+=[0-9]+$' "$OUT" | while IFS='=' read -r k v; do
+  b=$(grep -oE "\"$k\":[0-9]+" "$D/verify-n1/baseline.json" | cut -d: -f2)
+  [ "$v" -le "${b:-0}" ] || echo "en hausse : $k ${b:-0} -> $v"
+done)
+if [ -n "$hausse" ]; then
+  echo "$hausse"
+  case "$hausse" in *V-N4.* | *V-N5.*) echo "V-N4, V-N5 : l'usage normal peut les faire monter ; lecture : plan §4, « Lire une hausse de V-N4 ou V-N5 »." ;; esac
+fi
 
 if [ "$MODE" = essai ]; then
   r=$(n '"POST /api/notifications/[0-9]+/read HTTP/[^"]*" 200 ')
@@ -67,5 +90,9 @@ if [ "$MODE" = essai ]; then
   echo "essai (réussites depuis T0) : marquer lu $r ; tout lire $a ; supprimer $s"
   [ "$r" -ge 1 ] && [ "$a" -ge 1 ] && [ "$s" -ge 1 ] || bad "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
 fi
-if [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"; else echo "CONTROLE $MODE : NON CONFORME"; fi
+if [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"
+else
+  echo "CONTROLE $MODE : NON CONFORME"
+  echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80"
+fi
 exit "$ko"

@@ -22,6 +22,9 @@ mkdir -p -m 700 "$D"
 
 dbq() { docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"; }
 amonts() { docker compose exec -T web taskora-upstream show; }
+# hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
+# du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
+hors() { perl -e 'setpgrp(0,0); exec @ARGV or die "exec: $!\n"' "$@" < /dev/null; }
 ids() { for s in web board identity api database converter notification; do echo "$s $(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}')"; done; }
 
 outbox() {

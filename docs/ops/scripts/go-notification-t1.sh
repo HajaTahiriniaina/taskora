@@ -52,7 +52,7 @@ done
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant sauvegarde"; exit 0; }
 
 echo "== 6. Sauvegarde, relevés, référence"
-S=$(dump avant-n1); echo "$S"; case "$S" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète" ;; esac
+S=$(dump "avant-n1-$(date -u +%Y%m%d-%H%M%S)"); echo "$S"; case "$S" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète" ;; esac
 ids > "$D/n1-ids-avant.txt"; amonts > "$D/n1-amonts-avant.txt"; outbox
 mkdir -p -m 700 "$D/verify-n1"; chmod 777 "$D/verify-n1" # conteneur en uid 10004 ; parent en 0700
 rm -f "$D/verify-n1/baseline.json"
@@ -67,15 +67,18 @@ done
 echo "== 7. Bascule T1"
 sonde_start n1 /api/notifications /api/notifications/unread-count /api/boards /api/me /api/health
 COMMUTE=0
+# Le retour ne doit pas être interrompu : signaux ignorés, commandes hors du groupe du terminal, sortie
+# relue dans une variable (le terminal peut être fermé).
 revenir() {
+  trap '' INT TERM HUP PIPE
   echo "== RETOUR ARRIERE"; sonde_stop
-  docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80
-  if amonts | grep -x 'NOTIFICATION_T1_UPSTREAM=api:80'; then echo "T1 de nouveau servie par Symfony."
+  r=$(hors docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80 2>&1); echo "$r"
+  if hors docker compose exec -T web taskora-upstream show 2> /dev/null | grep -x 'NOTIFICATION_T1_UPSTREAM=api:80'; then echo "T1 de nouveau servie par Symfony."
   else echo "RETOUR NON CONFIRME. Lancer à la main : $RETOUR_CMD"; fi
 }
-sortie() { sonde_stop; [ "$COMMUTE" = 0 ] || revenir; }
+sortie() { trap '' INT TERM HUP PIPE; sonde_stop; [ "$COMMUTE" = 0 ] || revenir; }
 trap sortie EXIT
-trap 'exit 130' INT TERM HUP
+trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
 sleep 5
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ); echo "$T0" > "$D/n1-T0.txt"; echo "T0=$T0"
 COMMUTE=1
@@ -90,7 +93,7 @@ ids | diff "$D/n1-ids-avant.txt" - || bad "un conteneur a changé"
 c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/api/notifications"); echo "sans jeton : $c"
 [ "$c" = 401 ] || bad "401 attendu sans jeton"
 P=$(sonde_bilan n1); echo "$P"
-echo "$P" | awk '{split($3,a,"=");split($4,b,"="); if (a[2]>5||b[2]>0) x=1} END{if (NR==0) x=1; exit x}' || bad "sondes"
+echo "$P" | awk '{split($2,t,"=");split($3,a,"=");split($4,b,"="); if (t[2]+0==0||a[2]>5||b[2]>0) x=1} END{if (NR==0) x=1; exit x}' || bad "sondes"
 bash "$OPS/check-notification.sh" chaud "$T0" || bad "contrôle à chaud"
 [ "$ko" = 0 ] || exit 1   # le retour arrière est fait par le trap
 COMMUTE=0
