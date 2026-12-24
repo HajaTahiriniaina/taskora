@@ -347,6 +347,12 @@ expect "porte avec image T0, code" "$RC" 1
 dit "compte rendu réussi reconnu" "répétition T1 : réussie"
 grep -q "image sans T1\|au lieu de 401" "$G" && ok "image de T0 refusée par la porte" || ko "image de T0 non refusée"
 
+echo "<!-- ecart de repetition -->" >> "$OUT/outils/services/pom.xml"
+gs go-notification-n2.sh DRY=1
+expect "GO-N2 avec services/ différent de main, code" "$RC" 1
+dit "commande de mise à jour du worktree affichée" "fetch origin main && git -C "
+dit "détachement sur origin/main proposé" "checkout --detach origin/main"
+git -C "$OUT/outils" checkout -q -- services/pom.xml || die "remise de services/pom.xml"
 gs go-notification-n2.sh DRY=1
 expect "GO-N2 DRY, code" "$RC" 0
 expect "image de notification après DRY" "$(image_de notification)" "$T0_IMAGE"
@@ -390,6 +396,8 @@ for svc in web board; do
   gs go-notification-t1.sh REH_LOGS=echec REH_LOGS_DE="$svc" DRY=1
   expect "porte avec docker logs de $svc en échec, code" "$RC" 1
   dit "porte fermée sur journal de $svc illisible" "état non conforme"
+  case "$svc" in web) manque="ou journal de web illisible" ;; *) manque="lignes ERROR dans board" ;; esac
+  dit "porte de $svc : manque nommé en clair" "$manque"
 done
 
 # ------------------------------------------------------------------ RB2 : bascule
@@ -401,6 +409,7 @@ bascule() { # portes puis bascule réelle
   gs go-notification-t1.sh
   expect "bascule, code" "$RC" 0
   dit "bascule confirmée" "T1 BASCULEE, contrôles à chaud verts"
+  dit "rappel du .env avec le retour" "remettre NOTIFICATION_T1_UPSTREAM=api:80 dans le .env"
   log "bascule complète (portes, sauvegarde, référence, contrôles) : $(elapsed "$t0") s"
   expect "amont T1" "$(amont NOTIFICATION_T1_UPSTREAM)" notification:8080
   RETOUR="$(sed -n 's/^Retour arrière : //p' "$G" | tail -1)"
@@ -410,8 +419,15 @@ etape RB2 "bascule T1 par go-notification-t1.sh"
 bascule
 ARGS=(essai)
 gs check-notification.sh
-expect "contrôle avant tout essai, code" "$RC" 1
-dit "essai exigé" "essai incomplet"
+expect "contrôle avant tout essai, code" "$RC" 2
+dit "essai exigé" "ESSAI INCOMPLET : finis l'essai et relance"
+grep -qE "NON CONFORME|Retour arrière : " "$G" && ko "essai seul incomplet : retour arrière proposé" || ok "essai seul incomplet : ni NON CONFORME ni retour arrière"
+ARGS=(essai)
+gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
+expect "essai incomplet et vraie erreur, code" "$RC" 1
+dit "l'essai incomplet reste signalé" "essai incomplet"
+dit "vraie erreur : NON CONFORME" "CONTROLE essai : NON CONFORME"
+dit "vraie erreur : commande de retour" "Retour arrière : "
 
 # ------------------------------------------------------------------ RB3 : essai simulé
 essai() { # titre du tableau : les neuf gestes de l'essai réel du plan §4, par l'API

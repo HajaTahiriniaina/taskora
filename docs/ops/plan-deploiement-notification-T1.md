@@ -53,6 +53,12 @@ Relevé et verdict : `~/taskora-backups/bascule-notification/mesures-n1-n7.txt` 
 ## 3. GO-N2 : déployer l'image de T1, non routée
 
 L'image est construite depuis `services/` du worktree du script (égal à `origin/main`) : **le checkout de production reste sur `a2b018a`**. Seul `notification` est recréé, avec le compose de production.
+
+Avant GO-N2, mettre à jour ce worktree (la porte du script refuse si `services/` diffère d'`origin/main`) :
+```
+git -C /Users/macos/Sites/wt-notif-t1 fetch origin main && git -C /Users/macos/Sites/wt-notif-t1 checkout --detach origin/main
+```
+Puis :
 ```
 DRY=1 bash /Users/macos/Sites/wt-notif-t1/docs/ops/scripts/go-notification-n2.sh
 bash /Users/macos/Sites/wt-notif-t1/docs/ops/scripts/go-notification-n2.sh
@@ -78,7 +84,7 @@ bash /Users/macos/Sites/wt-notif-t1/docs/ops/scripts/check-notification.sh essai
 - **500 connus (EN1)** : seuls `POST /api/notifications/{id}/read` et `DELETE /api/notifications/{id}` en statut 500 sont exclus de la porte « 0 × 5xx », et seulement tant que Symfony sert T1 (amont `api:80` au moment du contrôle) ; le nombre exclu est affiché. Aucune exclusion après la bascule.
 - **Bascule** : dump, référence `verify` de notification (V-N1, V-N2, V-N3, V-N6 à 0), sondes, une seule clé `NOTIFICATION_T1_UPSTREAM`.
 - **Contrôles à chaud** (environ 1 min) : amonts et conteneurs inchangés par ailleurs, `401` sans jeton, « Ressource introuvable. » sur un chemin inconnu (preuve que notification répond), 0 × 5xx, au moins une requête au journal, 0 `ERROR` (un journal illisible est un rouge), sondes avec des réponses, `FAILED=0`, `verify` code 0. Rouge ou interruption du script : retour sur `api:80`, que ni un second Ctrl-C ni la fermeture du terminal n'interrompent.
-- **Conforme** (D-SURV-ESSAI) : essai réel puis `check-notification.sh essai` vert (il exige au moins un marquage, un « Tout lire » et une suppression réussis depuis la bascule).
+- **Conforme** (D-SURV-ESSAI) : essai réel puis `check-notification.sh essai` vert (il exige au moins un marquage, un « Tout lire » et une suppression réussis depuis la bascule). Si seul l'essai est incomplet, il affiche `ESSAI INCOMPLET : finis l'essai et relance` (code 2, sans commande de retour) ; une vraie erreur reste `NON CONFORME` (code 1, avec la commande de retour).
 - **Retour arrière** (aucun effet de données, EN1 revient) : `cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80`
 - **Lire une hausse de V-N4 ou V-N5** (le contrôle affiche `en hausse : compteur avant -> après` et reste NON CONFORME). Ces deux compteurs montent aussi avec l'usage normal, par des écritures que T1 ne fait pas : les notifications et les abonnements push sont encore créés par Symfony.
   - `V-N5.doublons_5s` : deux notifications identiques (même destinataire, type, texte, tableau, carte) à moins de 5 s, par exemple le même commentaire envoyé deux fois ou une carte déplacée en aller-retour. T1 ne crée aucune notification : la hausse ne vient pas de la bascule tant que `NOTIFICATION_T2_UPSTREAM` et `NOTIFICATION_T3_UPSTREAM` sont à `api:80`.

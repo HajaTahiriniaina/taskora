@@ -6,7 +6,7 @@
 #   chaud : contrôles techniques seuls (appelé par go-notification-t1.sh)
 #   essai : à lancer APRES l'essai réel ; exige en plus la trace de l'essai (marquer lu, tout lire,
 #           supprimer). T0 par défaut : celui de la dernière bascule ($D/n1-T0.txt).
-# Code de sortie : 0 = conforme, 1 = au moins un critère rouge.
+# Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 export D="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
@@ -18,6 +18,7 @@ T0="${2:-$(cat "$D/n1-T0.txt" 2> /dev/null)}"
 # shellcheck source=session.sh
 . "$OPS/session.sh" || exit 1
 ko=0
+incomplet=0
 bad() { echo "ROUGE : $*"; ko=1; }
 
 echo "contrôle notification ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
@@ -88,9 +89,10 @@ if [ "$MODE" = essai ]; then
   a=$(n '"POST /api/notifications/read-all HTTP/[^"]*" 200 ')
   s=$(n '"DELETE /api/notifications/[0-9]+ HTTP/[^"]*" 204 ')
   echo "essai (réussites depuis T0) : marquer lu $r ; tout lire $a ; supprimer $s"
-  [ "$r" -ge 1 ] && [ "$a" -ge 1 ] && [ "$s" -ge 1 ] || bad "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
+  [ "$r" -ge 1 ] && [ "$a" -ge 1 ] && [ "$s" -ge 1 ] || { echo "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"; incomplet=1; }
 fi
-if [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"
+if [ "$ko" = 0 ] && [ "$incomplet" = 1 ]; then echo "ESSAI INCOMPLET : finis l'essai et relance"; exit 2
+elif [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"
 else
   echo "CONTROLE $MODE : NON CONFORME"
   echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T1_UPSTREAM=api:80"

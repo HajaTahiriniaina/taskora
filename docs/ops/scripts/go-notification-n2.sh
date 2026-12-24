@@ -20,7 +20,7 @@ A=$(amonts) || stop "amonts illisibles"
 for k in 1 2 3; do printf '%s\n' "$A" | grep -qx "NOTIFICATION_T${k}_UPSTREAM=api:80" || stop "NOTIFICATION_T${k}_UPSTREAM n'est pas api:80"; done
 [ "$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')" -ge 10 ] || stop "moins de 10 Gio libres"
 git -C "$SRC" fetch -q origin main || stop "git fetch"
-git -C "$SRC" diff --quiet origin/main -- services || stop "$SRC/services diffère d'origin/main"
+git -C "$SRC" diff --quiet origin/main -- services || stop "$SRC/services diffère d'origin/main ; mettre à jour le worktree puis relancer : git -C $SRC fetch origin main && git -C $SRC checkout --detach origin/main"
 [ -z "$(git -C "$SRC" status --porcelain -- services)" ] || stop "$SRC/services a des fichiers non suivis ou modifiés"
 AV=$(docker inspect "$PROJET-notification-1" --format '{{.Image}}'); [ -n "$AV" ] || stop "image en service illisible"
 OLD=$(docker image inspect $PROJET-notification:avant-t1 --format '{{.Id}}' 2> /dev/null)

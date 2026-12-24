@@ -46,9 +46,13 @@ echo "image T1 en service, droit UPDATE(is_read) présent"
 echo "== 5. Etat de la tranche précédente (board, dernière heure) et verify"
 DEPUIS=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS"); echo "$R"
-for m in '^5xx hors EN1 des notifications: 0$' '^ERROR: board 0 identity 0 notification 0 api ' '^FAILED total=0$' '^verify=check exit=0$' 'verify.regressed=0'; do
-  printf '%s\n' "$R" | grep -qE -- "$m" || stop "état non conforme, critère absent : $m"
-done
+# porte MOTIF MANQUE : arrêt, en nommant ce qui manque, si le relevé de board ne contient pas MOTIF.
+porte() { printf '%s\n' "$R" | grep -qE -- "$1" || stop "état non conforme de board sur la dernière heure : $2 (relevé ci-dessus)"; }
+porte '^5xx hors EN1 des notifications: 0$' "réponses 5xx (hors 500 connus EN1), ou journal de web illisible"
+porte '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
+porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
+porte '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
+porte 'verify.regressed=0' "compteurs de vérification de board en hausse, ou résultat absent"
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant sauvegarde"; exit 0; }
 
 echo "== 6. Sauvegarde, relevés, référence"
@@ -105,3 +109,4 @@ echo "2. Faire l'essai réel dans l'application (plan §4, « Essai réel ») : 
 echo "3. Puis le contrôle complet : bash $OPS/check-notification.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Retour arrière : $RETOUR_CMD"
+echo "Après un retour arrière, remettre NOTIFICATION_T1_UPSTREAM=api:80 dans le .env (vous seul)."
