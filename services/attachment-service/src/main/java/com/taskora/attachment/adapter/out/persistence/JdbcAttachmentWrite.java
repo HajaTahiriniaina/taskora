@@ -22,7 +22,7 @@ public class JdbcAttachmentWrite implements AttachmentWritePort {
   @Override
   public int insert(
       int cardId,
-      long uploaderId,
+      @Nullable Long uploaderId,
       String name,
       String storageKey,
       String mimeType,

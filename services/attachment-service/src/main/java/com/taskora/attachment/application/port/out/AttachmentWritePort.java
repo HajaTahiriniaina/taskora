@@ -9,7 +9,7 @@ public interface AttachmentWritePort {
    * Insère une ligne.
    *
    * @param cardId carte
-   * @param uploaderId auteur
+   * @param uploaderId auteur, nul pour un membre Trello non rapproché
    * @param name nom (255 points de code au plus)
    * @param storageKey clé de l'original
    * @param mimeType type (120 caractères au plus)
@@ -20,7 +20,7 @@ public interface AttachmentWritePort {
    */
   int insert(
       int cardId,
-      long uploaderId,
+      @Nullable Long uploaderId,
       String name,
       String storageKey,
       String mimeType,
