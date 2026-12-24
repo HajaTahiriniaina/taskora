@@ -58,7 +58,7 @@ bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/prep-notification-t2.sh
 - **Effet** : seul `notification` est recréé, même image. Pendant environ 1 min, les routes de notifications (T1) répondent 502 : le compteur de la cloche ne se met pas à jour. Aucune clé d'amont n'est changée.
 - **Contrôles** : santé, seul conteneur changé, réseau de sortie attaché, ouverture TCP vers `fcm.googleapis.com:443` (aucune donnée envoyée), clé du conteneur, T1 toujours servie par `notification`, 0 `ERROR`.
 - **Après la préparation**, ne relancez pas `check-notification.sh` (T1) : il compte depuis la bascule de T1 et verrait ces 502 comme des erreurs. Le contrôle de T2 (§5) prend le relais.
-- **Retour automatique** au premier rouge ou à toute interruption : configuration d'avant, **relevée sur le conteneur en service** (fichiers compose qui l'ont créé, réseau de sortie attaché ou non, clés absentes ou celles du `.env`). Le script refuse de partir d'un conteneur qui porte d'autres valeurs VAPID, qu'il ne saurait pas rétablir. Si la santé ne revient pas, T1 est renvoyée sur `api:80`.
+- **Retour automatique** au premier rouge ou à toute interruption : configuration d'avant, **relevée sur le conteneur en service** (fichiers compose qui l'ont créé, réseau de sortie attaché ou non, clés absentes ou celles du `.env`). Le script refuse de partir d'un conteneur qui porte d'autres valeurs VAPID, qu'il ne saurait pas rétablir. Un Ctrl-C pendant la recréation elle-même prend effet quand elle est finie (quelques secondes). Si la santé ne revient pas, T1 est renvoyée sur `api:80`.
 
 ### La porte « T1 conforme »
 

@@ -145,7 +145,10 @@ echo "== 7. Recréation de notification seul (VAPID et sortie réseau)"
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ko=0
 bad() { echo "ROUGE : $*"; ko=1; }
-COMPOSE_FILE="$EGRESS_FILES" docker compose --profile notification up -d --no-deps --no-build notification || bad "recréation"
+# Hors du groupe du terminal : un Ctrl-C n'interrompt pas docker compose au milieu de la recréation (il peut
+# alors rester bloqué) ; le retour part dès que la recréation est finie.
+r=$(export COMPOSE_FILE="$EGRESS_FILES"; hors docker compose --profile notification up -d --no-deps --no-build notification 2>&1) || bad "recréation"
+echo "$r"
 sain || bad "notification non saine en 240 s"
 sleep 15
 
