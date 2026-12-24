@@ -182,6 +182,12 @@ services:
       # volume neuf seulement ; commutée avec BOARD_T5_UPSTREAM, dans la MÊME commande taskora-upstream
       # (une valeur incohérente avec BOARD_T5_UPSTREAM empêche web de démarrer).
       TRASH_PURGE_OWNER: ${TRASH_PURGE_OWNER:-api}
+      # Commutation de tout /api/ vers la gateway (G1) : legacy (nginx relaie comme avant) ou gateway:8080
+      # (refusé par « taskora-upstream set » tant que la gateway n'est pas UP). Retour : legacy, à chaud.
+      API_GATEWAY_UPSTREAM: ${API_GATEWAY_UPSTREAM:-legacy}
+      # Limite des tentatives de connexion (E9), lue par la gateway dans le même fichier : off ou on.
+      GATEWAY_LOGIN_LIMIT: ${GATEWAY_LOGIN_LIMIT:-off}
+    # Pas de depends_on vers « gateway » : nginx démarre et sert legacy sans elle (G-ADR-15).
     volumes:
       - web_upstreams:/etc/nginx/taskora-upstreams
     # Seule l'écoute publique (80) est publiée. L'écoute interne 8088 (claim des invitations, U14)
@@ -631,12 +637,18 @@ services:
     mem_limit: 512m
     memswap_limit: 512m
     pids_limit: 256
+    # Au-delà des 30 s d'arrêt progressif de Spring (G-ADR-15).
+    stop_grace_period: 35s
     depends_on:
       jwt-public:
         condition: service_completed_successfully
     environment:
       JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
       GATEWAY_UPSTREAMS_FILE: /etc/taskora-upstreams/upstreams.conf
+      # E9 : autorisation seulement ; la limite reste coupée tant que GATEWAY_LOGIN_LIMIT vaut off dans le
+      # fichier d'amonts. Compteur par adresse IP coupé (0).
+      GATEWAY_LOGIN_LIMIT_ENABLED: "true"
+      GATEWAY_LOGIN_LIMIT_MAX_FAILURES_PER_IP: "0"
     volumes:
       - jwt_public:/run/taskora/jwt:ro
       - web_upstreams:/etc/taskora-upstreams:ro
