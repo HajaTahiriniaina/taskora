@@ -379,7 +379,12 @@ dc exec -T web sh -c 'i=0; while [ $i -lt 500 ]; do curl -s -o /dev/null -m 5 "h
 GS_ENV=(SANS_REPETITION=1)
 gs go-attachment-t1.sh
 expect "T1 : bascule par son script, code" "$RC" 0
-[ "$RC" = 0 ] || die "T1 non basculée"
+if [ "$RC" != 0 ]; then
+  # L'échec reste compté : T1 est commutée à la main pour que T2 à T4 soient tout de même éprouvées.
+  log "T1 commutée directement après l'échec de son script"
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$D_ATT/at1-T0.txt"
+  poser ATTACHMENT_T1_UPSTREAM=attachment:8080
+fi
 expect "ATTACHMENT_T1_UPSTREAM" "$(amont ATTACHMENT_T1_UPSTREAM)" attachment:8080
 gs go-attachment-t2.sh
 refus "porte T2 sans essai de T1" "essai de T1 non constaté depuis sa bascule"

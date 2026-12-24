@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   rehearsal:
-    name: rehearsal (${{ matrix.pilote }})
+    name: rehearsal (${{ matrix.pilote }}, passage ${{ matrix.passage }})
     runs-on: ubuntu-latest
     timeout-minutes: 75
     permissions:
@@ -36,6 +36,8 @@ jobs:
       fail-fast: false
       matrix:
         pilote: [s3, local]
+        # Trois passages sur le même commit.
+        passage: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,7 +74,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rehearsal-attachment-t24-${{ matrix.pilote }}
+          name: rehearsal-attachment-t24-${{ matrix.pilote }}-${{ matrix.passage }}
           path: |
             ${{ runner.temp }}/rehearsal-attachment/journal.txt
             ${{ runner.temp }}/rehearsal-attachment/resultats.txt
