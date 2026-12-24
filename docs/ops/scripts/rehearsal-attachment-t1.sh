@@ -1,141 +1,588 @@
 #!/bin/bash
-# Répétition de la bascule de T1 d'attachment sur PILE JETABLE (jamais `taskora`) : RB0-RB9 (version pile), latence
-# SC-ATTACH-043 et contrôle des URL présignées. Compte rendu : docs/reviews/2026-12-15-attachment-t1-{rehearsal,latency}.md
+# Répétition RB0-RB9 de la bascule T1 d'attachment sur PILE JETABLE, jamais « taskora ». Joue les VRAIS scripts
+# (mesures-attachment-t1, go-attachment-t1, check-attachment-t1, et par eux session, commun-attachment,
+# precontrole, check-t2) depuis une copie du dépôt, contre la pile jetable.
+# Plan : docs/ops/plan-deploiement-attachment-P3-T0-T1.md. CI : .github/workflows/rehearsal-attachment-t1.yml
 #
-#   rehearsal-attachment-t1.sh s3mock   émulateur de la CI (adobe/s3mock) : RB0-RB9 + latence
-#   rehearsal-attachment-t1.sh minio    MinIO réel (signature v4 contrôlée) : URL présignées 302 d'attachment ET de Symfony
+#   rehearsal-attachment-t1.sh s3      MinIO (contrôle la signature v4), clé propre à attachment
+#   rehearsal-attachment-t1.sh local   volume uploads partagé avec api, ACL de l'uid 10003
 #
-# Verrou Docker partagé obligatoire (pris ici). Projet compose dédié `taskora-att-rehearsal-<mode>`, ports 18xxx, secrets
-# éphémères jamais affichés, `down -v` à la fin (trap). Aucune valeur de secret n'est écrite.
+# Etat de départ : celui qui suit le déploiement commun. Images du commit joué, IDENTITY, BOARD_T1..T5 et
+# NOTIFICATION_T1 basculées, attachment démarré NON routé, COMPOSE_FILE avec la sortie de notification et la
+# surcouche d'attachment du pilote.
+#
+# Variables facultatives : OUT, REH_PROJECT (préfixe taskora-attachment-t1-rehearsal obligatoire),
+# REH_WEB_PORT, REH_API_PORT, REH_DB_PORT, KEEP=1. Secrets générés ici, jamais affichés ; aucun .env existant
+# lu. Sous Linux, sysctl, date et df (syntaxe macOS des scripts de go) sont remplacés par des doublures.
+# Code de sortie : 0 tous les critères tenus, 1 sinon.
+# shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
+# shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
-MODE="${1:?s3mock|minio}"
+
+MODE="${1:-}"
+P="${REH_PROJECT:-taskora-attachment-t1-rehearsal}"
+W_PORT="${REH_WEB_PORT:-19780}"
+A_PORT="${REH_API_PORT:-19781}"
+D_PORT="${REH_DB_PORT:-19618}"
+MINIO=bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+
+refuse() { echo "REFUS : $*" >&2; exit 1; }
+# ------------------------------------------------------------------ gardes, avant toute commande Docker
+case "$MODE" in s3 | local) ;; *) refuse "usage : rehearsal-attachment-t1.sh s3|local" ;; esac
+case "$P" in
+  taskora-attachment-t1-rehearsal | taskora-attachment-t1-rehearsal-*) ;;
+  *) refuse "projet « $P » : seul un projet taskora-attachment-t1-rehearsal est admis (jamais « taskora »)" ;;
+esac
+for port in "$W_PORT" "$A_PORT" "$D_PORT"; do
+  case "$port" in
+    '' | *[!0-9]*) refuse "port non numérique" ;;
+    8080 | 8081 | 8088 | 3307) refuse "port $port réservé à la pile d'exploitation" ;;
+  esac
+done
+for tool in docker git jq curl openssl perl awk python3; do
+  command -v "$tool" > /dev/null || refuse "outil absent : $tool"
+done
+
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
-OUT="${OUT:-/private/tmp/claude-501/s/063802662890/scratchpad/rehearsal-$MODE}"
-LOCK=/private/tmp/claude-501/s/063802662890/scratchpad/docker-build.lock
-P="taskora-att-rehearsal-$MODE"
-mkdir -p "$OUT"; : > "$OUT/journal.txt"
-log() { echo "$*" | tee -a "$OUT/journal.txt"; }
+OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/rehearsal-attachment-t1.XXXXXX")}"
+mkdir -p "$OUT/logs" "$OUT/home" "$OUT/shims"
+chmod 700 "$OUT/home"
+PRIVE="$(mktemp -d "${TMPDIR:-/tmp}/reh-at1-prive.XXXXXX")" # jetons, secrets, fichiers : jamais publié
+: > "$OUT/journal.txt"
+: > "$OUT/resultats.txt"
+FAILS=0
+STARTED=0
+RB=RB0
+RB_FAILS=0
+GO_PID=""
+DL_PID=""
+SONDE_PIDS=""
 
-timeout 30 docker version > /dev/null || { echo "docker muet"; exit 1; }
-cd "$REPO" || exit 1
-avail=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}'); log "disque libre: ${avail} Gio"; [ "$avail" -ge 15 ] || { log "disque insuffisant"; exit 1; }
-
-# --- verrou (libéré dès la fin du build ; repris pour la pile : la pile jetable est elle-même sous verrou)
-until mkdir "$LOCK" 2> /dev/null; do sleep 15; done
-COMPOSE=true
-cleanup() {
-  log "--- nettoyage ($P)"
-  $COMPOSE down -v --remove-orphans > /dev/null 2>&1
-  docker volume ls -q --filter "name=$P" | xargs -r docker volume rm > /dev/null 2>&1
-  [ "${KEEP_IMAGES:-0}" = 1 ] || docker images --format '{{.Repository}}:{{.Tag}}' | grep "^taskora-att-rehearsal" | xargs -r docker rmi > /dev/null 2>&1
-  rmdir "$LOCK" 2> /dev/null
+log() { echo "$(date -u +%H:%M:%S) [$RB] $*" | tee -a "$OUT/journal.txt"; }
+ok() { log "OK    $*"; }
+ko() { log "ECHEC $*"; FAILS=$((FAILS + 1)); RB_FAILS=$((RB_FAILS + 1)); }
+die() { ko "$* (arrêt)"; exit 1; }
+expect() { if [ "$2" = "$3" ]; then ok "$1 = $2"; else ko "$1 = $2, attendu $3"; fi; }
+fin_etape() { echo "$RB $([ "$RB_FAILS" = 0 ] && echo REUSSIE || echo "ECHEC ($RB_FAILS)")" >> "$OUT/resultats.txt"; }
+etape() { fin_etape; RB=$1; RB_FAILS=0; shift; log "=== $*"; }
+now() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
+elapsed() { awk -v a="$1" -v b="$(now)" 'BEGIN{printf "%.2f", b - a}'; }
+# nombre MOTIF COMMANDE... : « illisible » si la commande échoue (un 0 serait un faux vert).
+nombre() {
+  local motif=$1 l
+  shift
+  l="$("$@" 2>&1)" || { echo illisible; return; }
+  grep -c -- "$motif" <<< "$l"
 }
 
-trap cleanup EXIT
-for n in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
-  export "$n=$(openssl rand -hex 32)"
-done
-export API_BIND=127.0.0.1 BOARD_BIND=127.0.0.1 ATTACHMENT_BIND=127.0.0.1 WEB_BIND=127.0.0.1 WEB_INTERNAL_BIND=127.0.0.1 DB_BIND=127.0.0.1
-export WEB_PORT=18080 WEB_INTERNAL_PORT=18088 API_PORT=18081 DB_PORT=13307 BOARD_PORT=18083 ATTACHMENT_PORT=18084
-export ATTACHMENT_ROUTING_MARKER=on BOARD_ROUTING_MARKER=on BOARD_GRANT_COMMENT_FILES=on
-export ATTACHMENT_CI_S3_BUCKET=taskora-ci ATTACHMENT_CI_S3_REGION=eu-west-3 ATTACHMENT_CI_S3_PREFIX=/ci-pref/
-FILES="-f docker-compose.yml -f docker-compose.board-dev.yml -f docker-compose.attachment-dev.yml -f docker-compose.attachment-ci.yml"
-[ "$MODE" = minio ] && FILES="$FILES -f docs/ops/scripts/rehearsal-minio.override.yml" && export REH_MINIO_USER="u$(openssl rand -hex 6)" REH_MINIO_PASS="$(openssl rand -hex 16)"
-COMPOSE="docker compose --env-file /dev/null -p $P $FILES --profile identity --profile board --profile attachment"
-
-BASE=http://127.0.0.1:18080
-RUNNER_TEMP="$OUT"; export RUNNER_TEMP COMPOSE
-
-log "=== RB0 : pile neuve ($MODE) $(date -u +%H:%M:%S)"
-$COMPOSE up -d --build > "$OUT/up.log" 2>&1 || { log "ECHEC up -d --build"; tail -30 "$OUT/up.log"; exit 1; }
-log "construction + démarrage : terminé $(date -u +%H:%M:%S)"
-if [ "$MODE" = minio ]; then
-  $COMPOSE exec -T s3 true 2> /dev/null
-  docker run --rm --network "${P}_backend" --entrypoint sh bitnamilegacy/minio-client:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc mb -p l/$ATTACHMENT_CI_S3_BUCKET" > "$OUT/mc-mb.log" 2>&1
-  $COMPOSE up -d --no-deps --force-recreate api attachment > /dev/null 2>&1
-fi
-docker/compat-runner/attachment-stack.sh wait-healthy database api identity board attachment 2>&1 | tee -a "$OUT/journal.txt"
-docker/compat-runner/attachment-stack.sh wait-web 2>&1 | tee -a "$OUT/journal.txt"
-docker/compat-runner/attachment-stack.sh snapshot 2>&1 | sed 's/ [0-9a-f]\{64\}//' | tee -a "$OUT/journal.txt"
-$COMPOSE exec -T web taskora-upstream show | grep '^ATTACHMENT_' | tr '\n' ' ' | tee -a "$OUT/journal.txt"; echo | tee -a "$OUT/journal.txt"
-
-# Clés valides sans objet (302 sans contrôle d'existence, S3) : AAAA/MM/<hex32>/nom
-mkkey() { printf '2026/12/%s/probe-%s.txt' "$(openssl rand -hex 16)" "$1"; }
-NET="${P}_backend"
-curlnet() { docker run --rm --network "$NET" curlimages/curl:8.11.1 "$@"; }
-HOSTH="Host: taskora.exemple.test"
-code() { curl -s -m 5 -o /dev/null -w '%{http_code}' -H "$HOSTH" "$BASE$1"; }
-
-if [ "$MODE" = minio ]; then
-  log "=== MinIO : URL présignées (302) contre un stockage qui contrôle la signature v4"
-  K=$(mkkey m1)
-  echo "contenu de repetition" > "$OUT/probe.txt"
-  docker run --rm --network "$NET" -v "$OUT:/o:ro" --entrypoint sh bitnamilegacy/minio-client:latest -c "mc alias set l http://s3:9000 '$REH_MINIO_USER' '$REH_MINIO_PASS' > /dev/null && mc cp /o/probe.txt l/$ATTACHMENT_CI_S3_BUCKET/ci-pref/$K" > "$OUT/mc-cp.log" 2>&1
-  for amont in api:80 attachment:8080; do
-    $COMPOSE exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$amont" > /dev/null
-    sleep 2
-    h=$(curl -s -m 5 -D - -o /dev/null -H "$HOSTH" "$BASE/uploads/$K")
-    st=$(printf '%s' "$h" | head -1 | awk '{print $2}'); loc=$(printf '%s' "$h" | grep -i '^location:' | tr -d '\r' | cut -d' ' -f2-)
-    mk=$(printf '%s' "$h" | grep -ci '^x-taskora-backend: attachment')
-    # Suivi du Location depuis le réseau de la pile (hôte s3:9000) : signature valide -> 200 ; signature altérée -> 403
-    ok=$(curlnet -s -o /dev/null -w '%{http_code}' "$loc")
-    bad=$(curlnet -s -o /dev/null -w '%{http_code}' "${loc%?}$( [ "${loc: -1}" = a ] && echo b || echo a )")
-    algo=$(printf '%s' "$loc" | grep -o 'X-Amz-Algorithm=[A-Z0-9-]*' | head -1)
-    log "amont=$amont statut=$st marqueur_attachment=$mk $algo : Location valide -> $ok ; signature altérée -> $bad"
+# ------------------------------------------------------------------ pile
+export COMPOSE_PROJECT_NAME="$P"
+F="$OUT/prod"
+if [ "$MODE" = s3 ]; then SURCOUCHE=docker-compose.attachment-s3.yml; else SURCOUCHE=docker-compose.attachment-local.yml; fi
+export COMPOSE_FILE="$F/docker-compose.yml:$F/docker-compose.notification-egress.yml:$F/$SURCOUCHE:$F/docker-compose.reh.yml"
+unset COMPOSE_PROFILES
+PROFILS=(--profile identity --profile board --profile notification --profile attachment)
+dc() { (cd "$F" && docker compose "${PROFILS[@]}" "$@"); }
+cid() { echo "$P-$1-1"; }
+health() { docker inspect -f '{{.State.Health.Status}}' "$(cid "$1")" 2> /dev/null; }
+wait_healthy() {
+  end=$((SECONDS + 600))
+  for svc in "$@"; do
+    until [ "$(health "$svc")" = healthy ]; do
+      [ "$SECONDS" -lt "$end" ] || die "$svc pas « healthy » après 10 min"
+      sleep 1
+    done
   done
-  log "(aucune valeur de signature ni d'URL n'est consignée)"
-  exit 0
+}
+show() { dc exec -T web taskora-upstream show < /dev/null; }
+amont() { local a; a="$(show)" || { echo illisible; return; }; printf '%s\n' "$a" | sed -n "s/^$1=//p"; }
+T1() { amont ATTACHMENT_T1_UPSTREAM; }
+
+cleanup() {
+  status=$?
+  trap - EXIT INT TERM
+  [ -z "$GO_PID" ] || kill -TERM -- "-$GO_PID" 2> /dev/null
+  [ -z "$DL_PID" ] || kill "$DL_PID" 2> /dev/null
+  # shellcheck disable=SC2086
+  [ -z "$SONDE_PIDS" ] || kill $SONDE_PIDS 2> /dev/null
+  fin_etape
+  if [ "$STARTED" = 1 ]; then
+    dc logs --no-color --timestamps > "$PRIVE/compose.log" 2>&1
+    grep -E ' (ERROR|WARN) ' "$PRIVE/compose.log" | grep -E "^(attachment|board|identity|notification)" | cut -c1-200 | sed -E 's#[0-9a-f]{32}#X#g' > "$OUT/logs/erreurs-services.log"
+    if [ "${KEEP:-0}" != 1 ]; then
+      RB=RB9
+      RB_FAILS=0
+      log "=== nettoyage : down -v de $P"
+      dc down -v --remove-orphans --rmi local > "$OUT/logs/down.log" 2>&1 || ko "down -v en échec"
+      expect "conteneurs restants" "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" 0
+      expect "volumes restants" "$(nombre . docker volume ls -q --filter "label=com.docker.compose.project=$P")" 0
+      expect "réseaux restants" "$(nombre . docker network ls -q --filter "label=com.docker.compose.project=$P")" 0
+      fin_etape
+    fi
+  fi
+  rm -rf "$PRIVE"
+  echo "===== RESULTATS ($MODE)" | tee -a "$OUT/journal.txt"
+  tee -a "$OUT/journal.txt" < "$OUT/resultats.txt"
+  echo "échecs : $FAILS ; journaux : $OUT" | tee -a "$OUT/journal.txt"
+  [ "$status" -ne 0 ] || [ "$FAILS" = 0 ] || status=1
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# ------------------------------------------------------------------ RB0 : état qui suit le déploiement commun
+log "=== pile neuve $P, pilote $MODE (ports $W_PORT, $A_PORT, $D_PORT)"
+[ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
+git clone -q "$REPO" "$F" || die "copie du dépôt"
+git -C "$F" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || die "copie du dépôt : commit"
+rm -f "$F"/docs/reviews/*repetition-attachment-t1*.md
+OPS="$F/docs/ops/scripts"
+log "code et scripts joués : commit $(git -C "$F" rev-parse --short HEAD)"
+
+if [ "$(uname)" = Linux ]; then
+  cat > "$OUT/shims/date" << 'EOF'
+#!/bin/bash
+# Doublure de la syntaxe BSD utilisée par les scripts de go (-v-1H, -j -f, -r SECONDES).
+case "${1:-} ${2:-}" in
+  "-u -v-1H") exec /bin/date -u -d '1 hour ago' "$3" ;;
+  "-j -u") exec /bin/date -u -d "${5}Z" "$6" ;;
+  "-r "[0-9]*) exec /bin/date -d "@$2" "$3" ;;
+esac
+exec /bin/date "$@"
+EOF
+  cat > "$OUT/shims/sysctl" << 'EOF'
+#!/bin/bash
+[ "$*" = "-n kern.boottime" ] || exec /usr/sbin/sysctl "$@"
+echo "{ sec = $(($(/bin/date +%s) - $(cut -d. -f1 /proc/uptime))), usec = 0 }"
+EOF
+  cat > "$OUT/shims/df" << 'EOF'
+#!/bin/bash
+[ "$*" = "-g /System/Volumes/Data" ] || exec /bin/df "$@"
+echo "Filesystem 1G-blocks Used Available"
+/bin/df -BG --output=source,size,used,avail / | awk 'NR==2{gsub("G",""); print}'
+EOF
+fi
+# Doublure de panne devant docker, pour les scripts de go seulement : sans variable REH_*, appel tel quel.
+printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
+cat >> "$OUT/shims/docker" << 'EOF'
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
+exec "$REEL" "$@"
+EOF
+chmod +x "$OUT/shims/"*
+
+SECRETS=(APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD)
+for n in "${SECRETS[@]}"; do
+  export "$n=$(openssl rand -hex 32)"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::${!n}"
+done
+MU="u$(openssl rand -hex 8)" MP="$(openssl rand -hex 20)" # administrateur MinIO, clé d'api
+AU="a$(openssl rand -hex 8)" AP="$(openssl rand -hex 20)" # clé propre à attachment
+KMS="$(openssl rand -base64 32)"
+[ -z "${GITHUB_ACTIONS:-}" ] || for n in "$MU" "$MP" "$AU" "$AP" "$KMS"; do echo "::add-mask::$n"; done
+
+# « backend/.env » (api) et « .env » racine (attachment) de la pile jetable : écrits ici, comme l'utilisateur
+# le fait en production.
+(umask 077
+  if [ "$MODE" = s3 ]; then
+    printf 'STORAGE_DRIVER=s3\nAWS_S3_BUCKET=taskora-reh\nAWS_S3_REGION=eu-west-3\nAWS_S3_ENDPOINT=http://s3:9000\nAWS_S3_PREFIX=pref\nAWS_ACCESS_KEY_ID=%s\nAWS_SECRET_ACCESS_KEY=%s\n' "$MU" "$MP" > "$F/backend/.env"
+  else
+    printf 'STORAGE_DRIVER=local\n' > "$F/backend/.env"
+  fi)
+env_racine() { # env_racine PILOTE PREFIXE CLE SECRET : les variables de stockage d'attachment
+  (umask 077
+    if [ "$1" = s3 ]; then
+      printf 'STORAGE_DRIVER=s3\nAWS_S3_BUCKET=taskora-reh\nAWS_S3_REGION=eu-west-3\nAWS_S3_ENDPOINT=http://s3:9000\nAWS_S3_PREFIX=%s\nATTACHMENT_AWS_ACCESS_KEY_ID=%s\nATTACHMENT_AWS_SECRET_ACCESS_KEY=%s\n' "$2" "$3" "$4" > "$F/.env"
+    else
+      printf 'STORAGE_DRIVER=local\n' > "$F/.env"
+    fi)
+}
+env_bon() { env_racine "$MODE" pref "$AU" "$AP"; }
+env_bon
+
+if [ "$MODE" = s3 ]; then
+  (umask 077; cat > "$F/docker-compose.reh.yml" << EOF
+services:
+  s3:
+    image: $MINIO
+    environment:
+      MINIO_ROOT_USER: $MU
+      MINIO_ROOT_PASSWORD: $MP
+      MINIO_DEFAULT_BUCKETS: taskora-reh
+      MINIO_REGION_NAME: eu-west-3
+      # Symfony et attachment écrivent avec ServerSideEncryption AES256 : MinIO exige une clé KMS.
+      MINIO_KMS_SECRET_KEY: reh-cle:$KMS
+    networks: [backend]
+EOF
+  )
+else
+  echo "services: {}" > "$F/docker-compose.reh.yml"
 fi
 
-# ------------------------------------------------------------------ s3mock : RB1 à RB9
-log "=== RB1 : storage-check et verify=baseline"
-$COMPOSE run --rm --no-deps -T attachment --attachment.storage-check > "$OUT/storage-check.log" 2>&1; log "storage-check exit=$?"
-mkdir -p "$OUT/verify"; chmod 777 "$OUT/verify"
-$COMPOSE run --rm --no-deps -T -v "$OUT/verify:/verify" attachment --attachment.verify=baseline --attachment.verify.baseline-file=/verify/baseline.json > "$OUT/verify-baseline.log" 2>&1; log "verify baseline exit=$?"
+export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.1 API_BIND=127.0.0.1 DB_BIND=127.0.0.1
+export BOARD_GRANT_COMMENT_FILES=on
+export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$F" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0 ATT_MARGE=0
+BASE="$TASKORA_URL"
+DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
+# Les scripts de go écrivent sous $HOME/taskora-backups : HOME isolé.
+GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH")
+DA="$OUT/home/taskora-backups/bascule-attachment"
+DB="$OUT/home/taskora-backups/bascule-board-2026-12"
+mkdir -p "$DA" "$DB"
+chmod 700 "$DA" "$DB"
 
-SONDES=""
-sonde_start() { e=$1; shift; k=0; for u in "$@"; do k=$((k+1)); ( while :; do echo "$(date -u +%H:%M:%S) $(curl -s -m 2 -o /dev/null -w '%{http_code}' -H "$HOSTH" "$BASE$u")"; sleep 0.1; done > "$OUT/sonde-$e-$k.log" ) & SONDES="$SONDES $!"; done; }
-sonde_stop() { kill $SONDES 2> /dev/null; wait $SONDES 2> /dev/null; SONDES=""; }
-sonde_bilan() { for f in "$OUT"/sonde-"$1"-*.log; do awk -v f="$(basename "$f")" '$2=="000"{z++} $2 ~ /^5/{e++} END{print f, "total="NR, "sans_reponse="z+0, "5xx="e+0}' "$f"; done | tee -a "$OUT/journal.txt"; }
-KP=$(mkkey s1); KQ=$(mkkey s2)
-ROUTES=("/uploads/$KP" "/uploads/$KQ" "/api/attachments/0/content" "/api/health")
-setT1() { local t0 t1; t0=$(date +%s.%N); $COMPOSE exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$1" > /dev/null; t1=$(date +%s.%N); printf 'set %s : %.2f s\n' "$1" "$(echo "$t1 - $t0" | bc)" | tee -a "$OUT/journal.txt"; }
-marker() { curl -s -m 5 -D - -o /dev/null -H "$HOSTH" "$BASE/uploads/$KP" | grep -i '^x-taskora-backend' | tr -d '\r'; }
+N=0
+ARGS=()
+gs() { # script [VAR=val...] : joue un script (ARGS en arguments) ; sortie dans $G ; code dans $RC
+  local script=$1
+  shift
+  N=$((N + 1))
+  G="$OUT/logs/$(printf '%02d' "$N")-${script%.sh}.log"
+  "${GOENV[@]}" "$@" bash "$OPS/$script" ${ARGS[@]+"${ARGS[@]}"} > "$G" 2>&1 < /dev/null
+  RC=$?
+  ARGS=()
+  echo "----- $script (code $RC) : $(basename "$G")" >> "$OUT/journal.txt"
+  sed 's/^/    | /' "$G"
+}
+dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
+refus() { # libellé texte : le dernier script a refusé (code 1) pour cette raison, sans rien commuter
+  expect "$1, code" "$RC" 1
+  dit "$1" "$2"
+  expect "$1 : T1 reste sur Symfony" "$(T1)" api:80
+}
+lancer() { # nom [VAR=val...] : go-attachment-t1.sh dans son propre groupe de processus, en arrière-plan
+  N=$((N + 1))
+  G="$OUT/logs/$(printf '%02d' "$N")-$1.log"
+  shift
+  : > "$G"
+  # INT est ignoré dans un travail d'arrière-plan : rétabli avant exec pour simuler Ctrl-C.
+  "${GOENV[@]}" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' \
+    bash "$OPS/go-attachment-t1.sh" >> "$G" 2>&1 < /dev/null &
+  GO_PID=$!
+}
+attendre() { # description commande... : jusqu'à ce que la commande réussisse, script toujours en cours
+  local quoi=$1 end=$((SECONDS + 900))
+  shift
+  until "$@"; do
+    [ "$SECONDS" -lt "$end" ] && kill -0 "$GO_PID" 2> /dev/null || { cat "$G"; die "$(basename "$G") : $quoi n'a pas eu lieu"; }
+    sleep 0.3
+  done
+}
+contient() { grep -qF -- "$1" "$G"; }
+fin_lancement() {
+  wait "$GO_PID"
+  RC=$?
+  GO_PID=""
+  echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
+  sed 's/^/    | /' "$G"
+}
 
-log "=== RB2/RB4/RB7 : commutations sous sondes 10/s (seuil : 0 x 5xx, <= 5 sans réponse par route)"
-sonde_start sw "${ROUTES[@]}"; sleep 3
-setT1 attachment:8080; sleep 3; log "marqueur après RB2 : $(marker)"
-setT1 api:80;          sleep 3; log "marqueur après RB4 : [$(marker)] (vide = Symfony)"
-setT1 attachment:8080; sleep 3; log "marqueur après RB7 : $(marker)"
-setT1 api:80;          sleep 15
-sonde_stop; sonde_bilan sw
-docker/compat-runner/attachment-stack.sh unchanged "RB2-RB7" 2>&1 | tee -a "$OUT/journal.txt"
+t0="$(now)"
+SERVICES=(api web identity board notification attachment jwt-public)
+[ "$MODE" = s3 ] || SERVICES+=(uploads-acl)
+dc build "${SERVICES[@]}" > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction des images"; }
+ok "images construites en $(elapsed "$t0") s"
+STARTED=1
+mc() { dc exec -T s3 mc "$@" < /dev/null; }
+attendre_minio() {
+  end=$((SECONDS + 120))
+  until mc alias set l http://127.0.0.1:9000 "$MU" "$MP" > /dev/null 2>&1 && mc ls l/taskora-reh > /dev/null 2>&1; do
+    [ "$SECONDS" -lt "$end" ] || die "MinIO ou son compartiment indisponible après 2 min"
+    sleep 1
+  done
+}
+if [ "$MODE" = s3 ]; then
+  dc up -d s3 > "$OUT/logs/up-s3.log" 2>&1 || { tail -20 "$OUT/logs/up-s3.log"; die "MinIO"; }
+  attendre_minio
+  mc admin user add l "$AU" "$AP" > /dev/null 2>&1 && mc admin policy attach l readwrite --user "$AU" > /dev/null 2>&1 || die "clé propre à attachment"
+  ok "MinIO prêt, clé distincte créée"
+fi
+dc up -d --no-build database api converter web identity board notification attachment > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
+wait_healthy database api identity board notification attachment
+dc exec -T web taskora-upstream set IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
+  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+  NOTIFICATION_T1_UPSTREAM=notification:8080 > /dev/null < /dev/null || die "amonts de départ"
+attendre_sante() {
+  end=$((SECONDS + 300))
+  until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ]; do
+    [ "$SECONDS" -lt "$end" ] || die "web ne répond pas"
+    sleep 1
+  done
+}
+attendre_sante
 
-log "=== RB3 : corpus de chemins (statuts comparés Symfony / attachment, mêmes requêtes)"
-cmp_codes() { for u in "/uploads/$KP" "/uploads/absent.pdf" "/uploads/../etc/passwd" "/uploads/2026/12/" "/uploads/2026/12/zz/x.txt"; do printf '%s ' "$(code "$u")"; done; echo; }
-a=$(cmp_codes); setT1 attachment:8080; sleep 2; b=$(cmp_codes); setT1 api:80
-log "statuts Symfony    : $a"; log "statuts attachment : $b"; [ "$a" = "$b" ] && log "corpus identique" || log "ECART de statuts"
+# ------------------------------------------------------------------ jeu de référence (API publique, Symfony)
+password="reh-$(openssl rand -hex 16)"
+reg="$(curl -fsS -m 30 -H 'Content-Type: application/json' \
+  --data "$(jq -nc --arg p "$password" '{name:"Alice",email:"alice-at1@exemple.test",password:$p}')" "$BASE/api/auth/register")" || die "inscription"
+(umask 077; echo "Authorization: Bearer $(jq -r .token <<< "$reg")" > "$PRIVE/h")
+poster() { curl -fsS -m 60 -H @"$PRIVE/h" -H 'Content-Type: application/json' --data "$2" "$BASE$1"; }
+BOARD="$(poster /api/boards '{"title":"Repetition"}' | jq -er .id)" || die "tableau"
+LISTE="$(poster "/api/boards/$BOARD/lists" '{"title":"Liste"}' | jq -er .id)" || die "liste"
+CARTE="$(poster "/api/lists/$LISTE/cards" '{"title":"Carte"}' | jq -er .id)" || die "carte"
+televerser() { curl -fsS -m 300 -H @"$PRIVE/h" -F "file=@$1" "$BASE/api/cards/$CARTE/attachments"; }
+python3 -I - "$PRIVE" << 'EOF' || die "fichiers d'essai"
+import os, struct, sys, zlib
+d = sys.argv[1]
+def png(n):
+    raw = b"".join(b"\x00" + os.urandom(3 * 64) for _ in range(64))
+    c = lambda t, b: struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b))
+    open(f"{d}/nom-sentinelle-image{n}.png", "wb").write(b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 2, 0, 0, 0)) + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b""))
+for n in range(5):
+    png(n)
+open(f"{d}/nom-sentinelle-tableur.csv", "w").write("a;b\n1;2\n")
+with open(f"{d}/nom-sentinelle-gros.bin", "wb") as f:
+    for _ in range(100):
+        f.write(os.urandom(1048576))
+EOF
+for i in 0 1 2 3 4; do r="$(televerser "$PRIVE/nom-sentinelle-image$i.png")" || { dc logs --no-color --no-log-prefix api 2>&1 | grep -E "Uncaught|CRITICAL" | sed -E "s#[0-9a-f]{32}#X#g" | tail -3 | cut -c1-600; die "téléversement d'image"; }; done
+IMG_URL="$(jq -er .url <<< "$r")"
+CSV_ID="$(televerser "$PRIVE/nom-sentinelle-tableur.csv" | jq -er .id)" || die "téléversement CSV"
+r="$(televerser "$PRIVE/nom-sentinelle-gros.bin")" || die "téléversement de 100 Mio"
+GROS_ID="$(jq -er .id <<< "$r")"
+GROS_URL="$(jq -er .url <<< "$r")"
+GROS_SHA="$(openssl dgst -sha256 -r "$PRIVE/nom-sentinelle-gros.bin" | cut -d' ' -f1)"
+ok "jeu de référence : 5 images, 1 CSV, 1 fichier de 100 Mio, téléversés par Symfony"
+"${GOENV[@]}" D="$DB" bash -c '. "$1/session.sh" && verify_baseline t5' sh "$OPS" > "$OUT/logs/board-baseline.log" 2>&1
+grep -qx 'exit=0' "$OUT/logs/board-baseline.log" && [ -s "$DB/verify-t5/baseline.json" ] && ok "référence verify de board" || { tail -20 "$OUT/logs/board-baseline.log"; die "référence verify de board"; }
+# La fenêtre jugée par le go commence au dernier démarrage : les 502 du démarrage de la pile en sortent.
+dc restart web > "$OUT/logs/restart-web.log" 2>&1 || die "redémarrage de web"
+attendre_sante
+sleep 2
 
-log "=== RB6 : verify=check"
-$COMPOSE run --rm --no-deps -T -v "$OUT/verify:/verify" attachment --attachment.verify=check --attachment.verify.baseline-file=/verify/baseline.json > "$OUT/verify-check.log" 2>&1; log "verify check exit=$?"
+# telecharger FICHIER CHEMIN DEBIT : en arrière-plan ; FICHIER.fin apparaît à la fin
+telecharger() {
+  rm -f "$PRIVE/$1" "$PRIVE/$1.fin"
+  (curl -s -m 600 -L --limit-rate "$3" -H @"$PRIVE/h" -o "$PRIVE/$1" -w '%{http_code}' "$BASE$2" > "$PRIVE/$1.code"; : > "$PRIVE/$1.fin") &
+  DL_PID=$!
+}
+en_cours() { [ ! -f "$PRIVE/$1.fin" ]; }
+controle_telechargement() { # libellé fichier
+  wait "$DL_PID"
+  DL_PID=""
+  expect "$1 : code" "$(cat "$PRIVE/$2.code")" 200
+  expect "$1 : 100 Mio identiques" "$(openssl dgst -sha256 -r "$PRIVE/$2" | cut -d' ' -f1)" "$GROS_SHA"
+  rm -f "$PRIVE/$2"
+}
+recreer_attachment() {
+  dc up -d --no-deps --no-build attachment > /dev/null 2>&1
+  wait_healthy attachment
+  sleep 2
+}
 
-log "=== RB8 : journaux"
-for s in attachment api web; do
-  n5=$($COMPOSE logs --no-color --no-log-prefix "$s" 2>&1 | grep -cE '" 5[0-9]{2} '); ne=$($COMPOSE logs --no-color --no-log-prefix "$s" 2>&1 | grep -c ' ERROR ')
-  log "$s : 5xx=$n5 ERROR=$ne"
+# ------------------------------------------------------------------ RB1 : portes, sans rien commuter
+etape RB1 "mesures, portes et pannes avant bascule : aucun refus ne commute"
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
+refus "sans mesures" "mesures absentes ou rouges"
+gs mesures-attachment-t1.sh
+expect "mesures, code" "$RC" 0
+dit "verdict des mesures" "VERDICT_T1=OK"
+dit "pilote relevé" "Q1 pilote=$MODE"
+dit "M12 mesurée" "M12 n=200"
+gs go-attachment-t1.sh DRY=1
+refus "sans compte rendu de répétition" "aucun compte rendu de répétition"
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
+expect "DRY, code" "$RC" 0
+dit "DRY : portes vertes" "DRY : portes vertes"
+dit "stockage comparé" "stockage identique pour api et attachment ; pilote : $MODE"
+[ ! -d "$DA/verify-at1" ] && [ -z "$(ls "$DA"/dump-* 2> /dev/null)" ] && ok "DRY : ni sauvegarde ni référence" || ko "DRY a écrit une sauvegarde ou une référence"
+dc stop attachment > /dev/null 2>&1
+gs go-attachment-t1.sh SANS_REPETITION=1
+refus "attachment arrêté" "attachment n'est pas sain"
+recreer_attachment
+if [ "$MODE" = s3 ]; then env_racine s3 autre "$AU" "$AP"; else env_racine s3 pref "$AU" "$AP"; fi
+recreer_attachment
+gs go-attachment-t1.sh SANS_REPETITION=1
+refus "stockage différent d'api" "stockage différent"
+if [ "$MODE" = s3 ]; then
+  env_racine s3 pref "$MU" "$MP"
+  recreer_attachment
+  gs go-attachment-t1.sh SANS_REPETITION=1
+  refus "clé d'accès partagée avec api" "utilise la clé d'accès d'api"
+fi
+env_bon
+recreer_attachment
+if [ "$MODE" = s3 ]; then
+  dc stop s3 > /dev/null 2>&1
+  gs go-attachment-t1.sh SANS_REPETITION=1
+  refus "stockage arrêté" "ne donne pas accès à un objet réel"
+  dc start s3 > /dev/null 2>&1
+  attendre_minio
+  # Clé en lecture seule : l'objet reste accessible, l'écriture de contrôle échoue.
+  mc admin policy detach l readwrite --user "$AU" > /dev/null 2>&1 && mc admin policy attach l readonly --user "$AU" > /dev/null 2>&1 || die "politique en lecture seule"
+  gs go-attachment-t1.sh SANS_REPETITION=1
+  refus "clé sans droit d'écriture" "storage-check en échec"
+  mc admin policy detach l readonly --user "$AU" > /dev/null 2>&1 && mc admin policy attach l readwrite --user "$AU" > /dev/null 2>&1 || die "politique rétablie"
+else
+  dc exec -T api chmod 555 public/uploads < /dev/null || die "chmod"
+  gs go-attachment-t1.sh SANS_REPETITION=1
+  refus "volume sans droit d'écriture" "storage-check en échec"
+  dc exec -T api chmod 775 public/uploads < /dev/null || die "chmod"
+  ANNEE="$(date -u +%Y)"
+  dc exec -T api chmod 700 "public/uploads/$ANNEE" < /dev/null || die "chmod"
+  gs go-attachment-t1.sh SANS_REPETITION=1
+  refus "volume illisible (droits)" "illisibles par attachment"
+  dc exec -T api chmod 775 "public/uploads/$ANNEE" < /dev/null || die "chmod"
+fi
+
+# ------------------------------------------------------------------ RB2, RB3 : pannes après bascule
+etape RB2 "contrôle à chaud rouge (erreur au journal), pendant un téléchargement de 100 Mio"
+lancer go-erreur SANS_REPETITION=1 REH_AJOUT="2026-01-01 ERROR panne simulée" REH_AJOUT_DE=attachment
+attendre "la bascule" contient "T0="
+sleep 15
+expect "T1 basculée pendant l'observation" "$(T1)" attachment:8080
+telecharger dl-rouge "/api/attachments/$GROS_ID/content" 800k
+fin_lancement
+expect "contrôle rouge, code" "$RC" 1
+dit "motif du rouge" "erreurs dans les journaux"
+dit "retour annoncé" "ATTACHMENT_T1_UPSTREAM de nouveau sur Symfony."
+expect "T1 après retour automatique" "$(T1)" api:80
+controle_telechargement "téléchargement pendant le retour automatique" dl-rouge
+
+etape RB3 "interruption (Ctrl-C) puis service tué après la bascule : retour automatique"
+lancer go-ctrlc SANS_REPETITION=1
+attendre "la bascule" contient "T0="
+sleep 10
+kill -INT -- "-$GO_PID"
+fin_lancement
+expect "Ctrl-C, code" "$RC" 130
+dit "Ctrl-C : retour" "ATTACHMENT_T1_UPSTREAM de nouveau sur Symfony."
+expect "T1 après Ctrl-C" "$(T1)" api:80
+lancer go-tue SANS_REPETITION=1
+attendre "la bascule" contient "T0="
+sleep 10
+dc kill attachment > /dev/null 2>&1
+fin_lancement
+expect "service tué, code" "$RC" 1
+dit "service tué : retour" "ATTACHMENT_T1_UPSTREAM de nouveau sur Symfony."
+expect "T1 après service tué" "$(T1)" api:80
+expect "contenu servi après retour" "$(curl -s -m 30 -L -o /dev/null -w '%{http_code}' -H @"$PRIVE/h" "$BASE/api/attachments/$CSV_ID/content")" 200
+recreer_attachment
+
+# ------------------------------------------------------------------ RB4 : bascule nominale sous téléchargement
+etape RB4 "bascule par le script pendant un téléchargement de 100 Mio servi par Symfony"
+# La porte « répétition » est franchie par un compte rendu, comme en production.
+printf 'REPETITION_ATTACHMENT_T1=REUSSIE\n' > "$F/docs/reviews/0000-00-00-repetition-attachment-t1.md"
+lancer go-nominal
+attendre "les portes" contient "== 6."
+telecharger dl-bascule "/api/attachments/$GROS_ID/content" 700k
+attendre "la bascule" contient "T0="
+sleep 1
+en_cours dl-bascule && ok "téléchargement en cours à la bascule" || ko "téléchargement fini avant la bascule"
+fin_lancement
+expect "bascule, code" "$RC" 0
+dit "T1 basculée" "T1 BASCULEE, contrôles à chaud verts"
+dit "répétition lue" "répétition T1 : réussie"
+expect "T1" "$(T1)" attachment:8080
+controle_telechargement "téléchargement pendant la bascule" dl-bascule
+
+# ------------------------------------------------------------------ RB5 : retour et reprise (SC-ATTACH-042)
+etape RB5 "retour puis nouvelle bascule sous sondes à 10/s et téléchargements de 100 Mio"
+ids_web() { docker inspect "$(cid web)" --format '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}'; }
+W0="$(ids_web)"
+sonde() { # fichier chemin [options curl] : 10 requêtes/s
+  local f=$1 c=$2
+  shift 2
+  (while :; do echo "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$@" "$BASE$c")" >> "$OUT/logs/$f"; sleep 0.1; done) &
+  SONDE_PIDS="$SONDE_PIDS $!"
+}
+sonde sonde-uploads.txt "$IMG_URL"
+sonde sonde-content.txt "/api/attachments/$CSV_ID/content" -H @"$PRIVE/h"
+if [ "$MODE" = s3 ]; then CHEMIN_GROS="/api/attachments/$GROS_ID/content"; else CHEMIN_GROS="$GROS_URL"; fi
+commuter() { # amont libellé
+  local t
+  t="$(now)"
+  dc exec -T web taskora-upstream set "ATTACHMENT_T1_UPSTREAM=$1" > /dev/null 2>&1 < /dev/null || ko "commutation vers $1"
+  t="$(elapsed "$t")"
+  log "latence de commutation vers $1 : $t s"
+  awk -v t="$t" 'BEGIN{exit !(t <= 5)}' && ok "$2 : commutation en 5 s au plus" || ko "$2 : commutation de $t s"
+}
+passe() { # libellé source amont
+  telecharger "dl-$1" "$CHEMIN_GROS" 4m
+  sleep 3
+  en_cours "dl-$1" && ok "$1 : téléchargement servi par $2 en cours" || ko "$1 : téléchargement fini trop tôt"
+  commuter "$3" "$1"
+  en_cours "dl-$1" && ok "$1 : téléchargement toujours en cours après la commutation" || ko "$1 : téléchargement interrompu ou fini"
+  controle_telechargement "$1" "dl-$1"
+  sleep 3
+}
+passe retour attachment api:80
+passe reprise symfony attachment:8080
+# shellcheck disable=SC2086
+kill $SONDE_PIDS 2> /dev/null
+wait $SONDE_PIDS 2> /dev/null
+SONDE_PIDS=""
+for f in sonde-uploads.txt sonde-content.txt; do
+  b="$(awk -v f="$f" '$1=="000"{z++} $1 ~ /^5/{e++} END{print f, "total="NR, "sans_reponse="z+0, "5xx="e+0}' "$OUT/logs/$f")"
+  log "$b"
+  awk '{split($2,t,"=");split($3,a,"=");split($4,b,"="); exit !(t[2]>0 && a[2]<=5 && b[2]==0)}' <<< "$b" && ok "$f : 0 x 5xx, 5 sans réponse au plus" || ko "$f hors seuil"
 done
-log "signatures dans le journal d'attachment : $($COMPOSE logs --no-color --no-log-prefix attachment 2>&1 | grep -ci 'X-Amz-Signature')"
+expect "web ni recréé ni redémarré" "$(ids_web)" "$W0"
 
-log "=== Latence SC-ATTACH-043 : 1 000 requêtes /uploads/<clé> sur 200 clés, via web"
-: > "$OUT/keys.txt"; for i in $(seq 1 200); do mkkey "k$i" >> "$OUT/keys.txt"; echo >> "$OUT/keys.txt"; done; sed -i '' '/^$/d' "$OUT/keys.txt"
-mesure() { # mesure ETIQ : 100 requêtes d'échauffement puis 1 000 mesurées (curl time_total, ms)
-  for i in $(seq 1 100); do curl -s -o /dev/null -H "$HOSTH" "$BASE/uploads/$(sed -n "$(( (i % 200) + 1 ))p" "$OUT/keys.txt")"; done
-  : > "$OUT/lat-$1.txt"
-  for i in $(seq 1 1000); do curl -s -o /dev/null -w '%{time_total}\n' -H "$HOSTH" "$BASE/uploads/$(sed -n "$(( (i % 200) + 1 ))p" "$OUT/keys.txt")" >> "$OUT/lat-$1.txt"; done
-  sort -n "$OUT/lat-$1.txt" | awk -v e="$1" '{a[NR]=$1*1000} END{printf "%s : n=%d p50=%.1f ms p95=%.1f ms max=%.1f ms\n", e, NR, a[int(NR*0.5)], a[int(NR*0.95)], a[NR]}' | tee -a "$OUT/journal.txt"; }
-for tour in 1 2; do
-  setT1 api:80;          mesure "symfony-tour$tour"
-  setT1 attachment:8080; mesure "attachment-tour$tour"
+# ------------------------------------------------------------------ RB6 : essai et contrôle complet
+etape RB6 "essai : les trois gestes, et eux seuls, rendent le contrôle conforme"
+ARGS=(essai)
+gs check-attachment-t1.sh
+expect "sans essai (les requêtes des scripts ne comptent pas), code" "$RC" 2
+dit "essai incomplet annoncé" "ESSAI INCOMPLET"
+nav() { curl -s -m 30 -o /dev/null -w '%{http_code}' -A "Mozilla/5.0 (repetition)" "$@"; }
+c="$(nav "$BASE$IMG_URL")"
+case "$c" in 200 | 302) ok "geste : image affichée ($c)" ;; *) ko "image : $c" ;; esac
+expect "geste : aperçu d'un fichier" "$(nav -H @"$PRIVE/h" "$BASE/api/attachments/$CSV_ID/content")" 200
+c="$(nav "$BASE$IMG_URL?download=1")"
+case "$c" in 200 | 302) ok "geste : téléchargement ($c)" ;; *) ko "téléchargement : $c" ;; esac
+ARGS=(essai)
+gs check-attachment-t1.sh
+expect "après l'essai, code" "$RC" 0
+dit "contrôle conforme" "CONTROLE essai : CONFORME"
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT='10.0.0.1 - - [x] "GET /uploads/y HTTP/1.1" 500 0 "-" "Mozilla"' REH_AJOUT_DE=web
+expect "un 5xx au journal, code" "$RC" 1
+dit "5xx signalé" "1 réponses 5xx"
+gs go-attachment-t1.sh
+expect "go rejoué avec T1 routée, code" "$RC" 1
+dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
+gs mesures-attachment-t1.sh
+expect "mesures avec T1 routée, code" "$RC" 1
+dit "M12 refusée" "T1 ne doit pas être routée"
+connexions() { "${GOENV[@]}" bash -c '. "$1/session.sh" > /dev/null && . "$1/commun-attachment.sh" && att_connexions' sh "$OPS" < /dev/null; }
+c="$(connexions)"
+[ "$c" != 0 ] && [ -n "$c" ] && ok "preuve d'amont : $c connexions de web vers attachment" || ko "preuve d'amont : « $c » avec T1 routée"
+commuter api:80 "retour final"
+sleep 65
+curl -s -m 10 -o /dev/null "$BASE$IMG_URL"
+expect "preuve d'amont : connexions 65 s après le retour" "$(connexions)" 0
+ARGS=(chaud)
+gs check-attachment-t1.sh
+expect "contrôle après retour, code" "$RC" 1
+dit "contrôle après retour" "T1 n'est pas servie par attachment"
+
+# ------------------------------------------------------------------ RB7 : rien de sensible dans les sorties
+etape RB7 "aucun nom de fichier, clé de stockage, signature ni secret dans les sorties des scripts"
+cles="$(dc exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "SELECT storage_key FROM taskora.attachment UNION SELECT thumb_key FROM taskora.attachment WHERE thumb_key IS NOT NULL"' < /dev/null)"
+[ -n "$cles" ] && ok "clés à chercher : $(grep -c . <<< "$cles")" || ko "aucune clé à chercher"
+{
+  grep -oE '[a-f0-9]{32}' <<< "$cles"
+  echo 'nom-sentinelle'
+  echo 'X-Amz-Signature=[0-9a-f]'
+  for n in "${SECRETS[@]}"; do echo "${!n}"; done
+  echo "$MP"
+  echo "$AP"
+} > "$PRIVE/motifs"
+x=0
+for f in "$OUT"/logs/[0-9]*.log "$DA"/mesures-attachment-t1.txt "$DA"/verify-*.log "$DA"/storage-check-t1.log; do
+  [ -f "$f" ] || continue
+  c=$(grep -cEf "$PRIVE/motifs" "$f")
+  x=$((x + c))
 done
-setT1 api:80
-log "=== fin $(date -u +%H:%M:%S)"
+expect "occurrences dans les sorties des scripts" "$x" 0
+dc logs --no-color --no-log-prefix attachment > "$PRIVE/att.log" 2>&1
+expect "occurrences dans le journal d'attachment" "$(grep -cEf "$PRIVE/motifs" "$PRIVE/att.log")" 0
