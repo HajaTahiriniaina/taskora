@@ -296,3 +296,25 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 ## Clôture de GT1, GC1 et GC2 (Paul, 23/12/2026)
 - Contre-revue B2 acceptée (`eecddab`), CI de la PR #89 verte avec le job d'image corrigé (`2dc6a9b`). Fusion autorisée ; elle ne vaut pas mise en service.
 - **Avant la mise en service** (lots GT2 et INF) : pipelining, en-têtes ajoutés et pile journalisée par coupure ; libellé unique au journal pour le compteur commun ; `-Dio.netty.transport.noNative=true` dans `JAVA_TOOL_OPTIONS` ; ne jamais relayer `/index.php/…`.
+
+## Ordre de reprise du 24/12/2026 (BackAli, branche `feat/gateway-inf`)
+PR #81, #82 et #89 fusionnées : les lots GT2, INF et CI sont ouverts. Tout reste dormant (`legacy`, profil non activé). Tests commités avant le code, par étape.
+
+### R1. Points à reprendre avant la mise en service
+| Point | Exigence | Scénario |
+|---|---|---|
+| Requêtes en pipeline | Une requête mal formée qui suit des requêtes valides sur la même connexion ne coupe jamais leurs réponses : chacune est reçue entière et dans l'ordre, puis la requête fautive reçoit 400 (corps vide) et la connexion est fermée. La requête fautive n'atteint jamais l'amont complète (SC-GW-016) ; chaque requête valide y est vue une seule fois. Si une réponse en attente ne vient jamais, les délais existants s'appliquent, sans attente infinie | SC-GW-016, 017, 021 |
+| En-têtes ajoutés | `User-Agent` et `Accept` absents de la requête du client restent absents vers l'amont ; présents, ils passent à l'identique. `X-Forwarded-For` **reste** allongé de l'adresse du pair : `ResponseTransparencyTest#forwardedChainFromNginxIsPreserved` l'exige, aucun service ne lit cet en-tête, et ce test n'est pas au §6 | SC-GW-002 |
+| Pile journalisée | Un abandon du client ou une coupure de l'amont n'écrit aucune pile d'exception ; une ligne courte au plus par échange, sans chaîne de requête. Une erreur inattendue reste visible, sans secret | SC-GW-011, 024 |
+| Libellé du compteur commun | 429 d'un e-mail illisible et d'un e-mail non ASCII : `email=#commun` dans les deux cas | SC-GW-011, 026 |
+| Transport | `-Dio.netty.transport.noNative=true` dans `JAVA_TOOL_OPTIONS` de l'image, avec `MaxRAMPercentage=40` et `-XX:MaxDirectMemorySize=128m` (G-ADR-15) ; aucune bibliothèque native extraite dans `/tmp` | SC-GW-022 |
+
+### R2. Précisions du lot INF
+- `nginx.conf` : une `map $route_…` par cible, exactement deux lignes (`default $upstream_api_gateway; legacy <amont actuel>;`). Aucun emplacement `/index.php`, aucun relais de `/internal/**` vers la gateway, écoute 8088 et `/uploads/` inchangées.
+- `legacy` : mêmes amonts, en-têtes, limites et délais qu'avant. Preuve : les scripts `nginx-routing-*.sh` et `nginx-public-log.sh` existants passent **sans modification**.
+- `taskora-upstream` : le contrôle de santé ne vaut que pour un passage à `gateway:8080`, avant toute écriture.
+- La clé `GATEWAY_LOGIN_LIMIT` est livrée à `off` ; compose n'accorde que l'autorisation.
+
+### R3. Validations à travers la pile (CI GitHub seulement)
+`gateway-compat` (passes A à D), `gateway-e2e`, mesures SC-GW-022 et 023. SC-GW-010 est joué en CI par la passe de retour (A puis B puis D, données écrites avant et relues après) ; la répétition RB0 à RB9 reste à faire et le ferme.
+Les mesures sur un exécuteur GitHub servent de référence pour l'écart avec et sans gateway ; les valeurs absolues seront relevées à nouveau en répétition.
