@@ -1,0 +1,71 @@
+# Répétition RB0-RB9 de la bascule T1 de notification (docs/ops/scripts/rehearsal-notification-t1.sh) sur une
+# pile compose jetable du runner. A la demande, et sur les PR qui touchent les scripts joués. Volontairement
+# hors de ci.yml / ci-gate : ce n'est pas un check requis. Aucun secret : valeurs jetables générées par le script.
+name: rehearsal-notification-t1
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-notification-t1.sh
+      - docs/ops/scripts/go-notification-n2.sh
+      - docs/ops/scripts/go-notification-t1.sh
+      - docs/ops/scripts/check-notification.sh
+      - docs/ops/scripts/mesures-notification-n1-n7.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - docs/ops/scripts/check-tubes.sh
+      - .github/workflows/rehearsal-notification-t1.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-notification-t1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Le script construit les images des commits en production (git archive).
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/rehearsal-notification-t1.sh
+          shellcheck -x -S error docs/ops/scripts/{go-notification-n2,go-notification-t1,check-notification,mesures-notification-n1-n7,session,precontrole,check-t2,check-tubes}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-notification-t1.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: docs/ops/scripts/check-tubes.sh
+      - name: Répétition RB0 à RB9
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-t1
+        run: docs/ops/scripts/rehearsal-notification-t1.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-t1
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|latence|^RB|^PANNES|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-notification-t1
+          path: |
+            ${{ runner.temp }}/rehearsal-t1/journal.txt
+            ${{ runner.temp }}/rehearsal-t1/resultats.txt
+            ${{ runner.temp }}/rehearsal-t1/logs
+          retention-days: 14

@@ -4,14 +4,36 @@
 # Aucun secret : les mots de passe et secrets restent dans les conteneurs ; aucune valeur n'est affichée.
 # Chaque fonction agit sur la pile de production `taskora` : elles ne servent QU'APRES le go de l'utilisateur.
 
-cd /Users/macos/Sites/TrelloScoplan || return 1
+# Production par défaut. TASKORA_PROJECT différent de « taskora » (répétition sur pile jetable) exige
+# TASKORA_CHECKOUT et TASKORA_URL ; sans lui, ces deux variables sont ignorées.
+PROJET="${TASKORA_PROJECT:-taskora}"
+if [ "$PROJET" = taskora ]; then
+  CHECKOUT=/Users/macos/Sites/TrelloScoplan
+  BASE=http://127.0.0.1:8080
+else
+  CHECKOUT="${TASKORA_CHECKOUT:-}"
+  BASE="${TASKORA_URL:-}"
+  [ -n "$CHECKOUT" ] && [ -n "$BASE" ] || { echo "TASKORA_CHECKOUT et TASKORA_URL requis pour le projet $PROJET"; return 1; }
+  export COMPOSE_PROJECT_NAME="$PROJET"
+fi
+cd "$CHECKOUT" || return 1
 export D="${D:-$HOME/taskora-backups/bascule-board-2026-12}"
 mkdir -p -m 700 "$D"
-BASE=http://127.0.0.1:8080
 
 dbq() { docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"; }
 amonts() { docker compose exec -T web taskora-upstream show; }
-ids() { for s in web board identity api database converter notification; do echo "$s $(docker inspect taskora-$s-1 --format '{{.Image}} {{.Created}} {{.State.StartedAt}}')"; done; }
+# hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
+# du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
+hors() { perl -e 'setpgrp(0,0); exec @ARGV or die "exec: $!\n"' "$@" < /dev/null; }
+# Code 1 si un conteneur est illisible : deux relevés vides ne doivent pas passer pour identiques.
+ids() {
+  local s l r=0
+  for s in web board identity api database converter notification; do
+    l=$(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}') || { l=illisible; r=1; }
+    echo "$s $l"
+  done
+  return "$r"
+}
 
 outbox() {
   dbq 'select concat("outbox board ",destination," ",status,"=",count(*)," plus_ancien_s=",coalesce(max(timestampdiff(second,available_at,utc_timestamp())),0)) from board.outbox_message where status<>"DELIVERED" group by destination,status'
