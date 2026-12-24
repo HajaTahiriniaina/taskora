@@ -9,11 +9,18 @@ phase 6 T1 §7 et décisions de Paul du 23/12/2026).
 et import, IMPORT_T1_UPSTREAM=import:8080, et cgroup v2 : il est fait pour un runner GitHub. Aucune limite
 mémoire n'est modifiée ici ; elles sont lues sur les conteneurs et comparées à docker-compose.yml.
 
-Critère, par cas : code HTTP attendu, aucun redémarrage ni OOM, pics sous les seuils du §7, services sains
-et export témoin réussi (201) ensuite. Deux passes : « isolée » (import et board redémarrés avant chaque
-cas : pic propre au cas) puis « enchaînée » (tous les cas sans redémarrage : pic cumulé).
+Critère, par cas : codes HTTP attendus, aucun redémarrage ni OOM, pics sous les seuils du §7, services sains
+et export témoin réussi (201) ensuite. M1 : chaque envoi en moins de 60 s. M5 : lectures de board sans 5xx.
+
+Deux passes : « isolée » (import et board redémarrés avant chaque cas) puis « enchaînée » (tous les cas sans
+redémarrage). memory.peak ne redescend jamais et une JVM rend peu de mémoire : en passe enchaînée, un pic au
+départ d'un cas est celui d'un cas précédent. Le seuil y échoue donc le cas qui le franchit ou qui relève
+encore le pic ; un cas qui laisse inchangé un pic déjà au-delà du seuil est noté « hérité » (le cas fautif a,
+lui, échoué). Cela ne prouve rien sur le cas « hérité » : c'est la passe isolée, sans aucune tolérance, qui
+juge chaque cas seul.
 """
 
+import collections
 import json
 import os
 import re
@@ -31,9 +38,10 @@ MAX_UPLOAD = 20 * MIB
 # Taille visée par les exports « pleins » : sous la limite de 20 Mio.
 FULL = 19 * MIB + 800 * 1024
 MAX_ELEMENTS = 200_000
-# mem_limit de docker-compose.yml (production) et seuils de pic du §7.
-LIMITS = {"import": 1536 * MIB, "board": 768 * MIB}
-THRESHOLDS = {"import": 1229 * MIB, "board": 690 * MIB}
+MAX_TOKENS = 5_000_000
+# mem_limit de docker-compose.yml (production) et seuils de pic du §7 (board : 90 % de sa limite).
+LIMITS = {"import": 1536 * MIB, "board": 1024 * MIB}
+THRESHOLDS = {"import": 1229 * MIB, "board": LIMITS["board"] * 9 // 10}
 IMPORTER = "Mesure Importeur"
 WITNESS = "temoin"
 REFERENCE = "services/import-service/src/test/resources/php-oracle/exports/reference.json"
@@ -49,6 +57,78 @@ def hex_id(prefix, i):
 
 
 # ------------------------------------------------------------------ générateur
+
+
+def m1():
+    """Export réaliste d'environ 20 Mio : 5 000 cartes avec descriptions, commentaires et historique."""
+    cards_n, comments_per_card = 5_000, 4
+    me = hex_id("a", 0)
+    members = [{"id": me, "fullName": IMPORTER}]
+    members += [{"id": hex_id("a", i), "fullName": f"Membre Externe {i}"} for i in range(1, 9)]
+    labels = [{"id": hex_id("b", i), "name": f"Étiquette {i}", "color": "blue"} for i in range(12)]
+    lists = [{"id": hex_id("c", i), "name": f"Liste {i}", "pos": i} for i in range(10)]
+
+    def export(width):
+        text = ("Point à vérifier avec l'équipe avant la livraison. " * (width // 40 + 1))[:width]
+        cards, checklists, actions = [], [], []
+        for i in range(cards_n):
+            card = hex_id("d", i)
+            cards.append(
+                {
+                    "id": card,
+                    "idShort": i + 1,
+                    "idList": lists[i % 10]["id"],
+                    "name": f"Préparer la livraison du lot {i}",
+                    "desc": text,
+                    "pos": i,
+                    "due": "2026-12-31T12:00:00.000Z",
+                    "idLabels": [labels[i % 12]["id"], labels[(i + 5) % 12]["id"]],
+                    "idMembers": [me],
+                    "badges": {"comments": comments_per_card},
+                    "attachments": [{"name": "Dossier", "url": f"https://exemple.test/dossiers/{i}"}],
+                }
+            )
+            checklists.append(
+                {
+                    "idCard": card,
+                    "checkItems": [{"name": f"Étape {j}", "pos": j, "state": "incomplete"} for j in range(5)],
+                }
+            )
+            common = {"date": "2026-11-02T09:30:00.000Z", "idMemberCreator": members[i % 9]["id"]}
+            actions.append({"type": "createCard", "data": {"card": {"id": card}, "list": {"name": "Liste"}}, **common})
+            moved = {"card": {"id": card}, "listBefore": {"name": "À faire"}, "listAfter": {"name": "En cours"}}
+            actions.append({"type": "updateCard", "data": moved, **common})
+            actions += [
+                {"type": "commentCard", "data": {"card": {"id": card}, "text": text[: width // 3]}, **common}
+                for _ in range(comments_per_card)
+            ]
+        return dumps(
+            {
+                "name": "Mesure M1",
+                "members": members,
+                "labels": labels,
+                "lists": lists,
+                "cards": cards,
+                "checklists": checklists,
+                "actions": actions,
+            }
+        )
+
+    # La taille croît presque linéairement avec la largeur : deux essais, puis ajustement sous FULL.
+    low, high = len(export(100).encode()), len(export(1_000).encode())
+    width = 100 + int((FULL - low) * 900 / (high - low))
+    content = export(width)
+    while len(content.encode()) > FULL:
+        width -= 5
+        content = export(width)
+    return content
+
+
+def m2():
+    """Très petits objets, juste sous 5 000 000 jetons (4 par objet), fichier proche de 20 Mio."""
+    count = (MAX_TOKENS - 100) // 4
+    pad = "x" * (FULL // count - len('{"a":""},'))
+    return dumps(one_card({"x": [{"a": pad}] * count}))
 
 
 def m3():
@@ -140,6 +220,13 @@ def noms_9m():
     return dumps(one_card({"members": members, "actions": actions}))
 
 
+def activites_4m():
+    """15 activités juste sous 4 Mio chacune (ID5), commande sous 64 Mio ; nom en ASCII : même taille
+    quel que soit l'encodage des données d'activité."""
+    members, actions = added_to_card("x" * (4 * MIB - 1024), 15)
+    return dumps(one_card({"members": members, "actions": actions}))
+
+
 def membres_longs():
     """199 990 membres rapprochés de l'importateur (espaces réduits), noms aussi longs que le fichier le permet."""
     count = MAX_ELEMENTS - 10
@@ -177,22 +264,87 @@ def revue_m4():
     return '{"name":"b","lists":[{"id":1e99}],"cards":[' + cards + "]}"
 
 
-# nom, fabrique, codes HTTP admis
+def revue_m3_nombres():
+    """Autre reproduction du constat M3 : 1 250 000 liens dont l'adresse est un nombre à exposant."""
+    links = ",".join(['{"url":1e99}'] * 1_250_000)
+    card = '{"id":"c","idShort":1,"idList":"l","name":"Carte","attachments":[' + links + "]}"
+    return '{"name":"b","lists":[{"id":"l"}],"cards":[' + card + "]}"
+
+
+def jetons_de_trop():
+    """SC-IMPORT-039 : plus de 5 000 000 jetons."""
+    return dumps(one_card({"x": [1] * MAX_TOKENS}))
+
+
+def cartes_meme_id():
+    """SC-IMPORT-039 : 2 000 cartes de même id qui partagent 2 000 éléments de checklist."""
+    export = one_card({"checklists": [{"idCard": hex_id("d", 0), "checkItems": [{"name": "e"}] * 2_000}]})
+    export["cards"] = export["cards"] * 2_000
+    return dumps(export)
+
+
+def elements_de_trop():
+    """SC-IMPORT-039 : 200 001 éléments produits (liste, carte et 199 999 éléments de checklist)."""
+    items = [{"name": "e"}] * (MAX_ELEMENTS - 1)
+    return dumps(one_card({"checklists": [{"idCard": hex_id("d", 0), "checkItems": items}]}))
+
+
+def commande_de_trop():
+    """SC-IMPORT-040 : nom de 1 Mio repris par 100 actions, commande de plus de 64 Mio."""
+    members, actions = added_to_card("x" * MIB, 100)
+    return dumps(one_card({"members": members, "actions": actions}))
+
+
+# Exports refusés de M6 (§7 et revue M3), envoyés M6_ROUNDS fois de suite.
+M6 = {
+    "M6-jetons": jetons_de_trop,
+    "M6-cartes-meme-id": cartes_meme_id,
+    "M6-elements": elements_de_trop,
+    "M6-commande": commande_de_trop,
+    "revue-M3-liens": revue_m3,
+    "revue-M3-liens-nombres": revue_m3_nombres,
+}
+M6_ROUNDS = 20
+
+EXPORTS = {
+    "M1": m1,
+    "M2": m2,
+    "M3": m3,
+    "M4": m4,
+    "noms-9M-x3": noms_9m,
+    "activites-4M": activites_4m,
+    "membres-longs": membres_longs,
+    "index-checklists": index_checklists,
+    "revue-M4-cartes": revue_m4,
+    **M6,
+}
+
+
+def serie(name, codes, files, **extra):
+    return {"name": name, "codes": codes, "files": files, **extra}
+
+
 CASES = [
-    ("M3", m3, (201,)),
-    ("M4", m4, (201,)),
-    ("noms-9M-x3", noms_9m, (201, 400)),
-    ("membres-longs", membres_longs, (201,)),
-    ("index-checklists", index_checklists, (201,)),
-    ("revue-M3-liens", revue_m3, (400,)),
-    ("revue-M4-cartes", revue_m4, (400,)),
+    serie("M1", (201,), ["M1"] * 10, max_seconds=60),
+    serie("M2", (201,), ["M2"]),
+    serie("M3", (201,), ["M3"]),
+    serie("M4", (201,), ["M4"]),
+    # 503 : un envoi qui attend la place plus de 20 s (SC-IMPORT-041).
+    serie("M5", (201, 503), ["M1"] * 10, parallel=True),
+    serie("M6", (400,), list(M6) * M6_ROUNDS),
+    serie("noms-9M-x3", (400,), ["noms-9M-x3"]),
+    serie("activites-4M", (201,), ["activites-4M"]),
+    serie("membres-longs", (201,), ["membres-longs"]),
+    serie("index-checklists", (201,), ["index-checklists"]),
+    serie("revue-M3-liens", (400,), ["revue-M3-liens"]),
+    serie("revue-M4-cartes", (400,), ["revue-M4-cartes"]),
 ]
 
 
 def generate(folder):
     os.makedirs(folder, exist_ok=True)
     shutil.copyfile(REFERENCE, os.path.join(folder, WITNESS + ".json"))
-    for name, build, _ in CASES:
+    for name, build in EXPORTS.items():
         content = build().encode()
         if len(content) > MAX_UPLOAD:
             sys.exit(f"::error::{name} : export de {len(content)} octets, au-delà de 20 Mio")
@@ -340,12 +492,86 @@ def upload(token, path):
     start = time.monotonic()
     status, response_headers, response = request("POST", "/api/import/trello", body, headers, 600)
     elapsed = time.monotonic() - start
-    message = ""
+    message, board = "", None
     if status == 201 and response_headers.get("X-Taskora-Backend") != "import":
         message = "201 non servi par import-service"
-    elif status != 201:
+    elif status == 201:
+        board = json.loads(response)["boardId"]
+    else:
         message = response[:200].decode("utf-8", "replace")
-    return status, elapsed, message
+    return status, elapsed, message, board
+
+
+class Reader(threading.Thread):
+    """M5 : lit un grand tableau sur board-service (T1 et T2 commutées) tant que les envois durent."""
+
+    def __init__(self, token, board):
+        super().__init__(daemon=True)
+        self.headers = {"Authorization": "Bearer " + token}
+        self.paths = ["/api/boards", f"/api/boards/{board}", f"/api/boards/{board}/cards"]
+        self.statuses = collections.Counter()
+        self.elsewhere = 0
+        self.done = threading.Event()
+
+    def run(self):
+        while not self.done.is_set():
+            for path in self.paths:
+                status, headers, _ = request("GET", path, None, self.headers, 60)
+                self.statuses[status] += 1
+                if status == 200 and headers.get("X-Taskora-Backend") != "board":
+                    self.elsewhere += 1
+            self.done.wait(0.2)
+
+
+def send(token, folder, case):
+    """Envois d'un cas : un à la fois, ou tous ensemble avec des lectures de board (M5)."""
+    path = lambda name: os.path.join(folder, name + ".json")  # noqa: E731
+    problems = []
+    if not case.get("parallel"):
+        replies = [upload(token, path(name)) for name in case["files"]]
+    else:
+        status, _, message, board = upload(token, path(case["files"][0]))
+        if status != 201 or message:
+            return [(status, 0.0, message, None)], [f"tableau à lire non importé : {status} {message}".strip()]
+        readers = [Reader(token, board) for _ in range(2)]
+        replies = [None] * len(case["files"])
+
+        def post(i, name):
+            replies[i] = upload(token, path(name))
+
+        threads = [threading.Thread(target=post, args=(i, name)) for i, name in enumerate(case["files"])]
+        for thread in readers + threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        for reader in readers:
+            reader.done.set()
+        for reader in readers:
+            reader.join()
+        reads = sum((r.statuses for r in readers), collections.Counter())
+        print(f"  lectures de board (code : nombre) : {dict(reads)}")
+        if set(reads) != {200}:
+            problems.append(f"lectures de board en échec : {dict(reads)}")
+        if any(r.elsewhere for r in readers):
+            problems.append("lectures non servies par board-service")
+        replies = [r or (0, 0.0, "envoi interrompu", None) for r in replies]
+        if 201 not in [r[0] for r in replies]:
+            problems.append("aucun envoi simultané réussi")
+    shown = set()
+    for name, (status, elapsed, message, _) in zip(case["files"], replies):
+        if status not in case["codes"]:
+            expected = " ou ".join(map(str, case["codes"]))
+            problems.append(f"{name} : code {status}, attendu {expected}")
+            if (name, status) not in shown:
+                shown.add((name, status))
+                print(f"  réponse à {name} : {status} {message}")
+        elif status == 201 and message:
+            problems.append(message)
+        elif status == 503 and "Un autre import" not in message:
+            problems.append(f"503 inattendu : {message}")
+        if elapsed >= case.get("max_seconds", float("inf")):
+            problems.append(f"{name} : {elapsed:.1f} s, limite {case['max_seconds']} s")
+    return replies, list(dict.fromkeys(problems))
 
 
 def log_excerpt(stack, since):
@@ -371,25 +597,23 @@ def log_excerpt(stack, since):
             print(f"  [{service}] {line}")
 
 
-def measure_case(stack, token, folder, name, expected, isolated):
+def measure_case(stack, token, folder, case, isolated):
     if isolated:
         stack.restart_services()
+    name = case["name"]
     since = str(int(time.time()))
     before = {s: stack.restarts(s) for s in ("import", "board")}
     sampler = Sampler({s: stack.cgroup(s) for s in ("import", "board")})
     sampler.read()
+    # Pic déjà atteint au départ (démarrage, ou cas précédents en passe enchaînée).
+    start_peak = dict(sampler.peak)
     sampler.start()
-    problems = []
-    status, elapsed, message = upload(token, os.path.join(folder, name + ".json"))
-    if status not in expected:
-        problems.append(f"code {status}, attendu {' ou '.join(map(str, expected))}")
-    elif status == 201 and message:
-        problems.append(message)
+    replies, problems = send(token, folder, case)
     # Laisse à un arrêt de la JVM le temps de se voir (réponse rendue avant la fin du traitement).
     time.sleep(5)
     if not stack.wait_healthy(90):
         problems.append("service non sain après le cas")
-    witness, _, witness_message = upload(token, os.path.join(folder, WITNESS + ".json"))
+    witness, _, witness_message, _ = upload(token, os.path.join(folder, WITNESS + ".json"))
     if witness != 201 or witness_message:
         problems.append(f"témoin {witness} {witness_message}".strip())
     sampler.stop()
@@ -403,6 +627,7 @@ def measure_case(stack, token, folder, name, expected, isolated):
     )
     if "OutOfMemoryError" in logs:
         problems.append("OutOfMemoryError dans les journaux")
+    inherited = []
     for service in ("import", "board"):
         if restarts[service]:
             problems.append(f"{service} redémarré {restarts[service]} fois")
@@ -411,11 +636,23 @@ def measure_case(stack, token, folder, name, expected, isolated):
         if sampler.peak[service] == 0:
             problems.append(f"{service} : pic non relevé")
         if sampler.peak[service] > THRESHOLDS[service]:
-            problems.append(f"{service} : pic au-delà de {THRESHOLDS[service] // MIB} Mio")
+            excess = f"{service} : pic au-delà de {THRESHOLDS[service] // MIB} Mio"
+            # Isolée : toujours un échec. Enchaînée : hérité seulement si le seuil était déjà franchi au
+            # départ et que le cas n'a pas relevé le pic.
+            if isolated or sampler.peak[service] > start_peak[service] or start_peak[service] <= THRESHOLDS[service]:
+                problems.append(excess)
+            else:
+                inherited.append(excess)
+    statuses = collections.Counter(r[0] for r in replies)
+    status = ", ".join(f"{code}×{n}" if len(replies) > 1 else str(code) for code, n in sorted(statuses.items()))
+    elapsed = max(r[1] for r in replies)
     result = {
         "case": name,
         "status": status,
         "seconds": elapsed,
+        "import_start": start_peak["import"] // MIB,
+        "board_start": start_peak["board"] // MIB,
+        "inherited": inherited,
         "witness": witness,
         "import": sampler.peak["import"] // MIB,
         "board": sampler.peak["board"] // MIB,
@@ -423,30 +660,35 @@ def measure_case(stack, token, folder, name, expected, isolated):
         "restarts": f"{restarts['import']}/{restarts['board']}",
         "problems": problems,
     }
-    verdict = " ; ".join(problems) or "ok"
+    verdict = describe(result)
     print(
-        f"{name} : HTTP {status} en {elapsed:.1f} s, pic import {result['import']} Mio, "
-        f"pic board {result['board']} Mio, redémarrages {result['restarts']}, témoin {witness} : {verdict}"
+        f"{name} : HTTP {status}, au plus {elapsed:.1f} s, pic import {result['import']} Mio "
+        f"(au départ {result['import_start']}), pic board {result['board']} Mio "
+        f"(au départ {result['board_start']}), redémarrages {result['restarts']}, témoin {witness} : {verdict}"
     )
-    if status != 201 and message:
-        print(f"  réponse : {message}")
     if problems:
         print(f"::error::{name} : {verdict}")
         log_excerpt(stack, since)
     return result
 
 
+def describe(result):
+    notes = result["problems"] + [f"hérité, non imputé à ce cas : {x}" for x in result["inherited"]]
+    return " ; ".join(notes) or "ok"
+
+
 def table(title, results):
     lines = [
         f"### {title}",
         "",
-        "| Cas | HTTP | Durée (s) | Pic import (Mio) | Pic board (Mio) | Redémarrages i/b | Témoin | Verdict |",
+        "| Cas | HTTP | Durée max (s) | Pic import : départ → fin (Mio) | Pic board : départ → fin (Mio) "
+        "| Redémarrages i/b | Témoin | Verdict |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for r in results:
         lines.append(
-            f"| {r['case']} | {r['status']} | {r['seconds']:.1f} | {r['import']} | {r['board']} | "
-            f"{r['restarts']} | {r['witness']} | {' ; '.join(r['problems']) or 'ok'} |"
+            f"| {r['case']} | {r['status']} | {r['seconds']:.1f} | {r['import_start']} → {r['import']} | "
+            f"{r['board_start']} → {r['board']} | {r['restarts']} | {r['witness']} | {describe(r)} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -458,21 +700,25 @@ def measure(folder):
         if actual != limit:
             sys.exit(f"::error::{service} : mem_limit {actual}, attendu {limit} (docker-compose.yml)")
     shown = run(*stack.compose, "exec", "-T", "web", "taskora-upstream", "show")
-    if "IMPORT_T1_UPSTREAM=import:8080" not in shown.split():
-        sys.exit("::error::IMPORT_T1_UPSTREAM n'est pas commuté sur import:8080")
+    for wanted in ("IMPORT_T1_UPSTREAM=import:8080", "BOARD_T1_UPSTREAM=board:8080", "BOARD_T2_UPSTREAM=board:8080"):
+        if wanted not in shown.split():
+            sys.exit(f"::error::amont non commuté : {wanted} attendu")
     token = authenticate()
     reports = []
     for title, isolated in (("Passe isolée", True), ("Passe enchaînée (pics cumulés)", False)):
         print(f"--- {title}")
         if not isolated:
             stack.restart_services()
-        cases = ([(WITNESS, (201,))] if isolated else []) + [(name, codes) for name, _, codes in CASES]
-        results = [measure_case(stack, token, folder, name, codes, isolated) for name, codes in cases]
+        cases = ([serie(WITNESS, (201,), [WITNESS])] if isolated else []) + CASES
+        results = [measure_case(stack, token, folder, case, isolated) for case in cases]
         reports.append((title, results))
-    summary = "## SC-IMPORT-050 — mémoire (import 1536 Mio, board 768 Mio)\n\n"
+    summary = f"## SC-IMPORT-050 — mémoire (import {LIMITS['import'] // MIB} Mio, board {LIMITS['board'] // MIB} Mio)\n\n"
     summary += "\n".join(table(title, results) for title, results in reports)
     swap = max(r["swap"] for _, results in reports for r in results)
-    summary += f"\nSeuils : import 1229 Mio, board 690 Mio. Swap utilisé au plus : {swap} Mio.\n"
+    summary += (
+        f"\nSeuils : import {THRESHOLDS['import'] // MIB} Mio, board {THRESHOLDS['board'] // MIB} Mio. "
+        f"Swap utilisé au plus : {swap} Mio.\n"
+    )
     print(summary)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:

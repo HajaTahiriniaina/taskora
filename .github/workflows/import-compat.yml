@@ -501,7 +501,7 @@ jobs:
           docker image rm -f "$RUNNER_IMAGE" > /dev/null 2>&1 || true
 
   # ------------------------------------------------------------------ SC-IMPORT-050 (ordre de travail T1 §7)
-  # Pile jetable, images construites sur le runner, limites de docker-compose.yml INCHANGÉES, envoi par
+  # Pile jetable, images construites sur le runner, limites de docker-compose.yml telles quelles, envoi par
   # l'écoute 80 avec T1 commutée. Cas, critères et seuils : .github/scripts/import-memory.py.
   import-memory:
     runs-on: ubuntu-latest
@@ -518,6 +518,7 @@ jobs:
       WEB_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
       IMPORT_ROUTING_MARKER: "on"
+      BOARD_ROUTING_MARKER: "on"
       BOARD_GRANT_TRELLO_IMPORT: "on"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -560,7 +561,9 @@ jobs:
               sleep 3
             done
           done
-          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=import:8080
+          # Tableaux et cartes lus sur board-service (lectures de M5).
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T1_UPSTREAM=import:8080 \
+            BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080
 
       # Sans swap, un dépassement de mem_limit se voit (OOM) au lieu d'être absorbé par le disque : board
       # n'a pas de memswap_limit dans compose.
