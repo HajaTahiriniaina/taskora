@@ -268,3 +268,8 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 | **Q-T2-3** | Trello redirige-t-il ses téléchargements vers un hôte de stockage ? Si oui, faut-il ajouter cet hôte exact à la liste blanche, sans `Authorization` ? Vérifiable seulement avec un vrai compte (Q-I1) | refus (ID2) ; **bloque la bascule, pas la fusion** |
 | **Q-T2-4** | « Laisser sur Trello » pendant une copie : laisser finir le fichier en cours ? | oui |
 | **Q-T2-5** | Accord sur les tests du §7 | commit séparé, réversible |
+
+## Précisions de BackAli (24/12/2026, après les tests rouges)
+- **Trello muet 10 s avant l'échéance de la passe** : ce n'est pas l'échéance d'EI6. Échec `Téléchargement impossible (réseau)`, comme Symfony sur un délai ; non compté dans `délai n`.
+- **`HttpTrelloClient#copy`** (code de T0) vide le reste d'un flux trop gros avant de se fermer : défaut réel, trouvé par `HttpTrelloClientDrainTest`, corrigé dans le lot CI.
+- **Droits SQL absents** : 500, rien d'écrit, comme board en T1.
