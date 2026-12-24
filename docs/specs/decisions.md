@@ -428,3 +428,9 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - Inchangés : une seule bascule à la fois, sauvegarde et retour arrière prêts, arrêt et retour au premier contrôle rouge. Un effet périodique (purge toutes les 6 h, envoi push) reste à constater, sans bloquer la suite.
 - **Remplace** les échéances T+1 h, T+4 h, T+24 h et 48 h de tous les runbooks, plans et ordres de travail à venir (notification T1 à T3, attachment T1 à T4, gateway, import).
 - **Board** T5 conforme (contrôle à T0+1 h et essai de la corbeille).
+
+## 2026-12-24 : reprise après le redémarrage d'un service voisin (D-DNS, Paul)
+- identity, board, import et attachment ne gardent jamais un échec de résolution DNS (0 s) et gardent une réussite 5 s. Les deux réglages (`networkaddress.cache.negative.ttl`, `networkaddress.cache.ttl`) sont posés en première ligne de `main`.
+- Raison : Symfony résout les noms à chaque appel ; la JVM gardait l'échec 10 s et l'ancienne adresse 30 s (PR #93).
+- notification et gateway ne sont pas concernés.
+- Un test par service ; pas de module partagé.
