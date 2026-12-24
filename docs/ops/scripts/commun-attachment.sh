@@ -1,0 +1,306 @@
+#!/bin/bash
+# Fonctions communes aux scripts de bascule d'attachment-service (tranches T1 à T4).
+#
+# À SOURCER après session.sh, avec, définis par l'appelant :
+#   OPS      dossier des scripts (docs/ops/scripts)
+#   D        dossier de travail de la bascule (ATT_D_DEFAUT, surchargé par D_ATTACH)
+#   stop     fonction « message ; exit 1 » pour les portes (avant toute commutation)
+# Nécessaires seulement à certaines fonctions : BOARD_D (att_tranches_precedentes).
+# bash 3.2 ; « set -u -o pipefail » admis ; aucun tube vers « grep -q ». Aucun secret, aucune clé de
+# stockage, aucun nom de fichier n'est affiché ni écrit par ces fonctions : les valeurs comparées restent
+# dans des variables.
+#
+# NOMS STABLES (ne pas renommer ni changer leurs arguments ; en ajouter est permis) :
+#   att_etat SERVICE                      « running=… restarts=… health=… » ou « absent »
+#   att_sains SERVICE...                  affiche les états ; code 1 si un service n'est pas sain
+#   att_ids                               image, création, démarrage des 8 conteneurs ; code 1 si illisible
+#   att_amont CLE                         valeur effective d'un amont ; code 1 si illisible
+#   att_exige_amonts CLE=valeur...        porte : arrêt si une ligne manque
+#   att_amont_seul_change AVANT APRES CLE NOUVEAU   code 0 si seule CLE diffère (et vaut NOUVEAU dans APRES)
+#   att_valeur api|attachment NOM         valeur EFFECTIVE d'une variable (à comparer, jamais à afficher)
+#   att_stockage_identique                porte : api et attachment sur le même stockage ; pose ATT_PILOTE
+#   att_service_pret                      porte : conteneur attachment sain, sortie ou volume selon le pilote
+#   att_illisibles                        pilote local : nombre d'entrées du volume illisibles par attachment
+#   att_storage_check JOURNAL             écrit, relit, supprime 1 objet de contrôle (écriture réelle)
+#   att_verify baseline|check DOSSIER JOURNAL    code de la commande --attachment.verify
+#   att_cles_images N                     N clés d'images (à ne jamais afficher ni écrire)
+#   att_suivre HOTE:PORT|web CLE          code HTTP final d'un octet de /uploads/<clé>, redirection suivie
+#   att_latence N                         « n=… p50=… p95=… » (ms) de GET /uploads/<clé d'image> par web
+#   att_connexions                        connexions TCP vues par attachment sur 8080 (preuve d'amont)
+#   att_depuis [T0]                       début de la fenêtre jugée (au plus 1 h, après le dernier démarrage)
+#   att_tranches_precedentes DEPUIS       porte : board (check-t2.sh t5) et notification sans erreur
+#   att_compte SERVICE DEPUIS MOTIF       lignes du journal qui répondent au motif, ou « illisible »
+#   att_masque                            filtre « MÉTHODE chemin statut » sans identifiant ni clé
+#   att_sondes_ok ETIQUETTE               bilan des sondes : 0 × 5xx, ≤ 5 sans réponse par route
+#   att_proteger CLE                      pose le retour automatique (trap) pour la clé d'amont CLE
+#   att_commuter                          CLE=attachment:8080 ; à partir de là, toute sortie revient à api:80
+#   att_revenir                           retour à api:80, non interruptible
+#   att_valider                           la bascule est acceptée : plus de retour automatique
+ATT_D_DEFAUT="$HOME/taskora-backups/bascule-attachment"
+ATT_SERVICES="web board identity api database converter notification attachment"
+ATT_PILOTE=""
+ATT_CLE=""
+ATT_COMMUTE=0
+
+att_etat() {
+  docker inspect "$PROJET-$1-1" --format 'running={{.State.Running}} restarts={{.RestartCount}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' 2> /dev/null || echo absent
+}
+
+att_sains() {
+  local s l r=0
+  for s in "$@"; do
+    l=$(att_etat "$s")
+    echo "$s: $l"
+    case "$l" in "running=true restarts=0 health=healthy" | "running=true restarts=0 health=-") ;; *) r=1 ;; esac
+  done
+  return "$r"
+}
+
+att_ids() {
+  local s l r=0
+  for s in $ATT_SERVICES; do
+    l=$(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}') || { l=illisible; r=1; }
+    echo "$s $l"
+  done
+  return "$r"
+}
+
+att_amont() {
+  local a
+  a=$(amonts) && [ -n "$a" ] || return 1
+  sed -n "s/^$1=//p" <<< "$a"
+}
+
+att_exige_amonts() {
+  local a k
+  a=$(amonts) && [ -n "$a" ] || stop "amonts illisibles"
+  for k in "$@"; do
+    grep -qx "$k" <<< "$a" || stop "amont attendu absent : $k"
+  done
+  echo "amonts conformes"
+}
+
+att_amont_seul_change() {
+  local ligne
+  ligne=$(sed -n "s/^$3=//p" "$2") || return 1
+  [ "$ligne" = "$4" ] || return 1
+  [ "$(grep -v "^$3=" "$1")" = "$(grep -v "^$3=" "$2")" ]
+}
+
+# api : valeur vue par Symfony (environnement, sinon fichier .env de l'image), pas la seule variable du
+# conteneur. attachment : variable du conteneur. Code 1 si le conteneur est illisible.
+att_valeur() {
+  case "$1" in
+    api)
+      docker compose exec -T api php -r 'require "/app/vendor/autoload.php"; (new Symfony\Component\Dotenv\Dotenv())->bootEnv("/app/.env"); echo $_SERVER[$argv[1]] ?? $_ENV[$argv[1]] ?? "";' "$2" < /dev/null
+      ;;
+    *)
+      docker compose --profile attachment exec -T "$1" sh -c 'printenv "$0" || :' "$2" < /dev/null
+      ;;
+  esac
+}
+
+att_normalise() { # att_normalise NOM VALEUR : comme StorageFactory et ConfigurationGuard
+  local v=$2
+  v="${v#"${v%%[![:space:]]*}"}"
+  v="${v%"${v##*[![:space:]]}"}"
+  case "$1" in
+    STORAGE_DRIVER)
+      v=$(printf '%s' "$v" | tr 'A-Z' 'a-z')
+      [ "$v" = s3 ] || v=local
+      ;;
+    AWS_S3_PREFIX)
+      while [[ "$v" == /* ]]; do v=${v#/}; done
+      while [[ "$v" == */ ]]; do v=${v%/}; done
+      ;;
+    AWS_S3_PUBLIC_URL) while [[ "$v" == */ ]]; do v=${v%/}; done ;;
+  esac
+  printf '%s' "$v"
+}
+
+att_stockage_identique() {
+  local n a b noms="STORAGE_DRIVER"
+  a=$(att_valeur api STORAGE_DRIVER) || stop "environnement d'api illisible"
+  ATT_PILOTE=$(att_normalise STORAGE_DRIVER "$a")
+  [ "$ATT_PILOTE" != s3 ] || noms="$noms AWS_S3_BUCKET AWS_S3_REGION AWS_S3_ENDPOINT AWS_S3_PREFIX AWS_S3_PUBLIC_URL"
+  for n in $noms; do
+    a=$(att_valeur api "$n") || stop "environnement d'api illisible"
+    b=$(att_valeur attachment "$n") || stop "environnement d'attachment illisible"
+    [ "$(att_normalise "$n" "$a")" = "$(att_normalise "$n" "$b")" ] ||
+      stop "stockage différent : $n n'a pas la même valeur pour api et attachment (le poser dans le .env racine, même valeur que backend/.env, puis recréer attachment seul)"
+  done
+  echo "stockage identique pour api et attachment ; pilote : $ATT_PILOTE"
+  [ "$ATT_PILOTE" = s3 ] || return 0
+  a=$(att_valeur api AWS_S3_ENDPOINT) || stop "environnement d'api illisible"
+  b=$(att_valeur api AWS_S3_PUBLIC_URL) || stop "environnement d'api illisible"
+  echo "point d'accès renseigné : $([ -n "$a" ] && echo oui || echo non) ; URL publique renseignée : $([ -n "$b" ] && echo oui || echo non)"
+  a=$(att_valeur api AWS_ACCESS_KEY_ID) || stop "environnement d'api illisible"
+  b=$(att_valeur attachment AWS_ACCESS_KEY_ID) || stop "environnement d'attachment illisible"
+  if [ -n "$a" ] && [ "$a" = "$b" ]; then
+    [ "${CLE_PARTAGEE:-0}" = 1 ] || stop "attachment utilise la clé d'accès d'api (D-ATT-5 : clé distincte) ; dérogation explicite : CLE_PARTAGEE=1"
+    echo "clé d'accès : partagée avec api (CLE_PARTAGEE=1)"
+  else
+    echo "clé d'accès : distincte de celle d'api"
+  fi
+}
+
+att_service_pret() {
+  local l r m
+  [ -n "$ATT_PILOTE" ] || stop "att_stockage_identique doit précéder att_service_pret"
+  l=$(att_etat attachment)
+  [ "$l" = "running=true restarts=0 health=healthy" ] || stop "attachment n'est pas sain : $l (déploiement commun fait ?)"
+  if [ "$ATT_PILOTE" = s3 ]; then
+    r=$(docker inspect "$PROJET-attachment-1" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}') || stop "réseaux d'attachment illisibles"
+    [[ " $r" == *" ${PROJET}_storage_egress "* ]] || stop "attachment sans le réseau storage_egress : docker-compose.attachment-s3.yml absent de COMPOSE_FILE"
+  else
+    m=$(docker inspect "$PROJET-attachment-1" --format '{{range .Mounts}}{{.Destination}} {{end}}') || stop "montages d'attachment illisibles"
+    [[ " $m" == *" /srv/uploads "* ]] || stop "attachment sans le volume uploads : docker-compose.attachment-local.yml absent de COMPOSE_FILE"
+  fi
+  echo "attachment sain ; accès au stockage en place ($ATT_PILOTE)"
+}
+
+att_illisibles() {
+  docker compose --profile attachment exec -T attachment sh -c \
+    'test -d /srv/uploads || exit 1; find /srv/uploads \( -type d \( ! -readable -o ! -executable \) -o -type f ! -readable \) -printf x 2> /dev/null | wc -c' < /dev/null | tr -d ' \r\n'
+}
+
+att_storage_check() {
+  docker compose --profile attachment run --rm --no-deps -T attachment --attachment.storage-check < /dev/null > "$1" 2>&1
+}
+
+att_verify() { # att_verify baseline|check DOSSIER JOURNAL
+  mkdir -p "$2" || return 1
+  chmod 777 "$2" 2> /dev/null # conteneur en uid 10003 ; parent en 0700
+  docker compose --profile attachment run --rm --no-deps -T -v "$2:/verify" attachment \
+    "--attachment.verify=$1" --attachment.verify.baseline-file=/verify/baseline.json < /dev/null > "$3" 2>&1
+}
+
+att_cles_images() {
+  dbq "SET SESSION TRANSACTION READ ONLY; SELECT storage_key FROM taskora.attachment WHERE storage_key REGEXP '[.](png|jpg|gif|webp)\$' ORDER BY id DESC LIMIT $1" < /dev/null
+}
+
+# Depuis le conteneur web (réseaux et noms de la pile), premier octet seulement, redirection suivie : prouve
+# que le service répondant donne accès à l'objet (URL présignée comprise).
+att_suivre() {
+  local hote=$1
+  [ "$hote" != web ] || hote=127.0.0.1
+  docker compose exec -T web sh -c 'curl -s -m 20 -o /dev/null -w "%{http_code}" -L --max-redirs 3 -r 0-0 "http://$0/uploads/$1"' "$hote" "$2" < /dev/null
+}
+
+att_latence() { # att_latence N : N requêtes après 100 d'échauffement, sur les clés d'images ; rien n'est écrit
+  local n=$1 k cles i t m=""
+  cles=()
+  while IFS= read -r k; do
+    k=${k%$'\r'}
+    [ -z "$k" ] || cles[${#cles[@]}]=$k
+  done <<< "$(att_cles_images 200)"
+  [ "${#cles[@]}" -gt 0 ] || { echo "n=0 p50=- p95=-"; return 0; }
+  for ((i = 0; i < 100; i++)); do
+    curl -s -m 10 -o /dev/null "$BASE/uploads/${cles[$((i % ${#cles[@]}))]}" < /dev/null
+  done
+  for ((i = 0; i < n; i++)); do
+    t=$(curl -s -m 10 -o /dev/null -w '%{time_total}' "$BASE/uploads/${cles[$((i % ${#cles[@]}))]}" < /dev/null) || return 1
+    m="$m$t
+"
+  done
+  printf '%s' "$m" | LC_ALL=C sort -n | LC_ALL=C awk '{a[NR]=$1*1000} END{i=int(NR*0.5); j=int(NR*0.95); if(i<1)i=1; if(j<1)j=1; printf "n=%d p50=%.1f p95=%.1f\n", NR, a[i], a[j]}'
+}
+
+# Entrées de /proc/net/tcp du conteneur attachment sur le port 8080, hors écoute : ce port n'est appelé que
+# par web (santé sur 8091, commandes dans des conteneurs à part). Les connexions fermées restent 60 s.
+att_connexions() {
+  local t
+  t=$(docker compose --profile attachment exec -T attachment sh -c 'cat /proc/net/tcp /proc/net/tcp6' < /dev/null) || return 1
+  awk '$2 ~ /:1F90$/ && $4 != "0A" {n++} END{print n+0}' <<< "$t"
+}
+
+# Au plus une heure, et pas avant le dernier démarrage d'un service (plus ATT_MARGE secondes, 180 par
+# défaut : les 502 d'une recréation annoncée ne sont pas des défauts).
+att_depuis() {
+  local s l dates=""
+  for s in $ATT_SERVICES; do
+    l=$(docker inspect "$PROJET-$s-1" --format '{{.State.StartedAt}}' 2> /dev/null) && dates="$dates $l"
+  done
+  # shellcheck disable=SC2086 # une date par mot
+  perl -MPOSIX=strftime -MTime::Local=timegm -e '
+    my ($marge, $t0, @d) = @ARGV; my $min = time - 3600;
+    my $sec = sub { $_[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/ ? timegm($6,$5,$4,$3,$2-1,$1) : 0 };
+    for (@d) { my $x = $sec->($_); $min = $x + $marge if $x && $x + $marge > $min }
+    my $x = $sec->($t0); $min = $x if $x > $min;
+    print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime $min), "\n"' "${ATT_MARGE:-180}" "${1:-}" $dates
+}
+
+att_tranches_precedentes() {
+  local r d=$1
+  [[ "$d" < "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]] || stop "un service vient d'être recréé : relancer après $d"
+  # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
+  curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
+  sleep 2
+  r=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$d")
+  echo "$r"
+  porte_board() { grep -qE -- "$1" <<< "$r" || stop "tranches précédentes non conformes depuis $d : $2 (relevé ci-dessus) : transmettre cette sortie"; }
+  porte_board '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
+  porte_board '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
+  porte_board '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
+  porte_board '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
+  porte_board 'verify.regressed=0' "compteurs de vérification de board en hausse, ou résultat absent"
+}
+
+att_compte() {
+  local l
+  l=$(docker logs --since "$2" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  grep -cE "$3" <<< "$l"
+}
+
+att_masque() {
+  awk 'BEGIN { split("api auth register login me boards lists cards labels comments checklist custom-fields members invitations attachments content preview uploads notifications unread-count read read-all push subscriptions devices test sonde amont health trash import trello check trello-files transfer retry archive archived archived-lists restore favorite move assignees activity reorder internal storage inspect release thumbnail", w, " "); for (i in w) ok[w[i]] = 1 }
+    { m = split($2, s, "/"); p = ""
+      for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
+      print $1, p, $3 }'
+}
+
+att_sondes_ok() {
+  local p
+  p=$(sonde_bilan "$1")
+  echo "$p"
+  awk '{split($2,t,"=");split($3,a,"=");split($4,b,"="); if (t[2]+0==0||a[2]>5||b[2]>0) x=1} END{if (NR==0) x=1; exit x}' <<< "$p"
+}
+
+att_retour_cmd() { echo "cd $CHECKOUT && docker compose exec -T web taskora-upstream set $ATT_CLE=api:80"; }
+
+# Le retour ne doit pas être interrompu : signaux ignorés, commandes hors du groupe du terminal, sortie
+# relue dans une variable (le terminal peut être fermé).
+att_revenir() {
+  local r a
+  trap '' INT TERM HUP PIPE
+  echo "== RETOUR ARRIERE"
+  sonde_stop
+  r=$(hors docker compose exec -T web taskora-upstream set "$ATT_CLE=api:80" 2>&1)
+  echo "$r"
+  if ! a=$(hors docker compose exec -T web taskora-upstream show 2> /dev/null) || [ -z "$a" ]; then
+    echo "RETOUR NON CONFIRME (amont illisible). Lancer à la main : $(att_retour_cmd)"
+  elif grep -x "$ATT_CLE=api:80" <<< "$a"; then
+    ATT_COMMUTE=0
+    echo "$ATT_CLE de nouveau sur Symfony."
+  else echo "RETOUR NON CONFIRME. Lancer à la main : $(att_retour_cmd)"; fi
+}
+
+att_sortie() {
+  trap '' INT TERM HUP PIPE
+  sonde_stop
+  [ "$ATT_COMMUTE" = 0 ] || att_revenir
+}
+
+att_proteger() {
+  ATT_CLE=$1
+  ATT_COMMUTE=0
+  trap att_sortie EXIT
+  trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
+}
+
+att_commuter() {
+  ATT_COMMUTE=1
+  docker compose exec -T web taskora-upstream set "$ATT_CLE=attachment:8080" < /dev/null
+}
+
+att_valider() { ATT_COMMUTE=0; }
