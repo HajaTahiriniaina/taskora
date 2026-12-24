@@ -1,6 +1,6 @@
 #!/bin/bash
 # GO-A2 : bascule de T1 d'attachment (diffusion /uploads/ et contenu d'une pièce jointe, lecture seule), une
-# seule clé : ATTACHMENT_T1_UPSTREAM. Plan : docs/ops/plan-deploiement-attachment-P3-T0-T1.md §5.
+# seule clé : ATTACHMENT_T1_UPSTREAM. Plan : docs/ops/plan-deploiement-attachment-P3-T0-T1.md §3.
 # Après le déploiement commun (image, base, volumes, variables d'attachment) et mesures-attachment-t1.sh.
 # A lancer par l'utilisateur : bash go-attachment-t1.sh
 # DRY=1 : portes seulement (lecture), sans écriture sur le stockage, sauvegarde, référence ni commutation.
@@ -108,7 +108,7 @@ if [ -n "$CLE" ]; then
   case "$c" in 200 | 206) ;; *) bad "objet réel non servi par web (code $c)" ;; esac
 fi
 n=$(att_connexions) || n=illisible
-echo "connexions reçues par attachment (60 s) : $n"
+echo "connexions de web vers attachment (60 s) : $n"
 case "$n" in illisible | 0) bad "aucune requête de web n'arrive à attachment" ;; esac
 echo "latence /uploads/ avec attachment (ms) : $NOUV"
 if [ "$rl" != 0 ]; then bad "mesure de latence après bascule"

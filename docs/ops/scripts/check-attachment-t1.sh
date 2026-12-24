@@ -1,5 +1,5 @@
 #!/bin/bash
-# Contrôle d'attachment-service après la bascule de T1 (plan-deploiement-attachment-P3-T0-T1.md §5).
+# Contrôle d'attachment-service après la bascule de T1 (plan-deploiement-attachment-P3-T0-T1.md §3).
 # LECTURE SEULE sur la base ; lit la pile de production (docker, journaux) : fait partie d'un go.
 # Nombres et états seulement : aucune clé de stockage, aucun nom de fichier, aucun secret.
 # Usage : check-attachment-t1.sh chaud|essai [T0_UTC]
