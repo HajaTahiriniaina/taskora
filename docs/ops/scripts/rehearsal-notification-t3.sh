@@ -262,11 +262,6 @@ paire() { # pose PUB et PRIV (base64url sans remplissage, format d'app:push:keys
   printf '%s\n%s\n' "$PUB" "$PRIV" >> "$PRIVE/secrets"
 }
 paire
-VPUB=$PUB VPRIV=$PRIV VSUB="mailto:repetition@exemple.test"
-paire
-APUB=$PUB APRIV=$PRIV # autre paire cohérente, différente de celle de Symfony
-export REH_SYM_PUB="$VPUB" REH_SYM_PRIV="$VPRIV" REH_SYM_SUB="$VSUB"
-unset NOTIFICATION_VAPID_PUBLIC_KEY NOTIFICATION_VAPID_PRIVATE_KEY NOTIFICATION_VAPID_SUBJECT
 VSUB="mailto:repetition@exemple.test"
 paire
 export NOTIFICATION_VAPID_PUBLIC_KEY="$PUB" NOTIFICATION_VAPID_PRIVATE_KEY="$PRIV" NOTIFICATION_VAPID_SUBJECT="$VSUB"
