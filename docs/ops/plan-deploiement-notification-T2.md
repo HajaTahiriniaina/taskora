@@ -1,6 +1,6 @@
 # Plan notification-service : préparation, bascule de T2 (appareils push) et retour arrière
 
-Auteur : Manuel (DevOps), 24/12/2026. Statut : **plan, rien n'est lancé**. Références : [ordre de travail T2](../specs/phase-5-notification-workorder-t2.md) §6, [cadrage](../specs/phase-5-notification-cadrage.md) §5, §7, [architecture](../architecture/notification-migration.md) §3, [demande CI](../ci/requests/notification-t2.md), [plan T1](plan-deploiement-notification-T1.md), D-SURV-ESSAI dans [decisions.md](../specs/decisions.md).
+Auteur : Manuel (DevOps), 24/12/2026. Statut : **plan, rien n'est lancé** ; répétition réussie. Références : [ordre de travail T2](../specs/phase-5-notification-workorder-t2.md) §6, [cadrage](../specs/phase-5-notification-cadrage.md) §5, §7, [architecture](../architecture/notification-migration.md) §3, [demande CI](../ci/requests/notification-t2.md), [plan T1](plan-deploiement-notification-T1.md), D-SURV-ESSAI dans [decisions.md](../specs/decisions.md).
 
 ## 0. Ordre
 
@@ -46,6 +46,7 @@ bash /Users/macos/Sites/wt-notif-t2/docs/ops/scripts/prep-notification-t2.sh
 - **Portes** : pré-contrôle ; T1 sur `notification:8080`, T2 et T3 sur `api:80` ; contrôle « essai » de T1 conforme ; VAPID valide et identique à Symfony ; image inchangée ; la simulation ne touche que `notification`.
 - **Effet** : seul `notification` est recréé, même image. Pendant environ 1 min, les routes de notifications (T1) répondent 502 : le compteur de la cloche ne se met pas à jour. Aucune clé d'amont n'est changée.
 - **Contrôles** : santé, seul conteneur changé, réseau de sortie attaché, ouverture TCP vers `fcm.googleapis.com:443` (aucune donnée envoyée), clé du conteneur, T1 toujours servie par `notification`, 0 `ERROR`.
+- **Après la préparation**, ne relancez pas `check-notification.sh` (T1) : il compte depuis la bascule de T1 et verrait ces 502 comme des erreurs. Le contrôle de T2 (§5) prend le relais.
 - **Retour automatique** au premier rouge ou à toute interruption : configuration d'avant (sans sortie ni clés). Si la santé ne revient pas, T1 est renvoyée sur `api:80`.
 
 ### La porte « T1 conforme »
@@ -102,7 +103,7 @@ cd /Users/macos/Sites/TrelloScoplan && COMPOSE_FILE=docker-compose.yml docker co
 
 ## 7. Répétition
 
-[rehearsal-notification-t2.sh](scripts/rehearsal-notification-t2.sh), en CI (`rehearsal-notification-t2.yml`), service push simulé. Compte rendu : `docs/reviews/*repetition-notification-t2*.md`.
+[rehearsal-notification-t2.sh](scripts/rehearsal-notification-t2.sh), en CI (`rehearsal-notification-t2.yml`), service push simulé. Compte rendu : [24/12/2026](../reviews/2026-12-24-repetition-notification-t2.md), trois passages verts sur `88b0320`.
 
 ## 8. Passes `compat` de T2 (D-NOTIF-T2-5)
 
