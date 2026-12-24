@@ -76,8 +76,9 @@ en=$(compte notification ' ERROR ')
 ea=$(compte api 'Uncaught|CRITICAL')
 echo "ERROR : import $em board $eb identity $ei notification $en ; api (Uncaught, CRITICAL) $ea"
 [ "$em $eb $ei $en $ea" = "0 0 0 0 0" ] || bad "erreurs dans les journaux"
-oi=$(compte import 'OutOfMemoryError')
-ob=$(compte board 'OutOfMemoryError')
+# Nom complet : la ligne de démarrage « Picked up JAVA_TOOL_OPTIONS » contient « ExitOnOutOfMemoryError ».
+oi=$(compte import 'java\.lang\.OutOfMemoryError')
+ob=$(compte board 'java\.lang\.OutOfMemoryError')
 echo "OutOfMemoryError : import $oi board $ob"
 [ "$oi $ob" = "0 0" ] || bad "manque de mémoire, ou journal illisible"
 

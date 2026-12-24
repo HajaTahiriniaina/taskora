@@ -166,6 +166,16 @@ if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
       ;;
   esac
 fi
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
 if [ -n "${REH_LENT:-}" ] && [[ "$*" == *"$REH_LENT"* ]]; then
   # Comme le vrai docker compose (Go), SIGINT, SIGTERM et SIGHUP sont réarmés même hérités ignorés : la
   # commande ne survit à un second Ctrl-C que si elle est hors du groupe du terminal.
@@ -522,6 +532,10 @@ essai() { # les trois gestes de l'essai réel du plan §5, par l'API ; pose TABL
 }
 etape RB3 "essai réel simulé par l'API, puis contrôle"
 essai
+ARGS=(essai)
+gs check-import-t1.sh REH_AJOUT="Terminating due to java.lang.OutOfMemoryError: Java heap space" REH_AJOUT_DE=import
+expect "manque de mémoire dans le journal d'import, code" "$RC" 1
+dit "manque de mémoire vu" "ROUGE : manque de mémoire"
 appel POST /api/import/trello/check -H 'Content-Type: application/json' --data-binary @"$CREDS"
 expect "« Vérifier » par import-service, à travers la sortie réseau (Trello simulé)" "$CODE $SERVI $(jq -r .username "$CORPS")" "200 import simule"
 appel POST "/api/boards/$TABLEAU/trello-files/transfer" -H 'Content-Type: application/json' --data '{}'

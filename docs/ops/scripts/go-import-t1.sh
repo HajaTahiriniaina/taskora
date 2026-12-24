@@ -111,7 +111,8 @@ porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
 porte '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
 porte 'verify.regressed=0' "compteurs de vérification de board en hausse, ou résultat absent"
 l=$(docker logs --since "$DEPUIS" "$PROJET-import-1" 2>&1) || stop "journal d'import illisible"
-[ "$(grep -cE ' ERROR |OutOfMemoryError' <<< "$l")" = 0 ] || stop "erreurs dans le journal d'import depuis $DEPUIS"
+# Nom complet : la ligne de démarrage « Picked up JAVA_TOOL_OPTIONS » contient « ExitOnOutOfMemoryError ».
+[ "$(grep -cE ' ERROR |java\.lang\.OutOfMemoryError' <<< "$l")" = 0 ] || stop "erreurs dans le journal d'import depuis $DEPUIS"
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant sauvegarde"; exit 0; }
 
 echo "== 7. Sauvegarde, relevés, références"

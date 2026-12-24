@@ -652,7 +652,8 @@ def measure_case(stack, token, folder, case, isolated, failed):
         code, output = container_logs(stack.ids[service], since)
         if code != 0:
             problems.append(f"{service} : journaux illisibles")
-        if "OutOfMemoryError" in output:
+        # Nom complet : la JVM écrit aussi « Picked up JAVA_TOOL_OPTIONS: … +ExitOnOutOfMemoryError » au démarrage.
+        if "java.lang.OutOfMemoryError" in output:
             problems.append(f"{service} : OutOfMemoryError dans les journaux")
     inherited = []
     for service in ("import", "board"):
