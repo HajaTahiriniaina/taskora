@@ -35,7 +35,7 @@ if [ "$MODE" = essai ]; then
   i=$(servis /internal/storage/inspect)
   t=$(servis '/internal/attachments/[0-9]+/thumbnail')
   r=$(servis /internal/storage/release)
-  c=$(n '"PATCH /api/cards/[0-9]+ HTTP/[^"]*" 200 ')
+  c=$(g '"PATCH /api/cards/[0-9]+ HTTP/[^"]*" 200 ')
   q=$(dbq "select count(*) from attachment.internal_event_receipt where received_at>='$T0SQL'" < /dev/null)
   echo "essai (depuis T0) : envoi inspecté $i ; miniature $t ; couverture $c ; libération $r ; reçus $q"
   [ "$i" -ge 1 ] || manque "commentaire avec une image collée"

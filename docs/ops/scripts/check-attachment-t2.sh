@@ -24,7 +24,7 @@ if [ "$MODE" = essai ]; then
   s=$(att24_evenements AttachmentRemoved)
   i=$(att24_images)
   p=$(att24_pdf)
-  c=$(n '"PATCH /api/cards/[0-9]+ HTTP/[^"]*" 200 ')
+  c=$(g '"PATCH /api/cards/[0-9]+ HTTP/[^"]*" 200 ')
   echo "essai (depuis T0) : envois $a ; document bureautique $o ; aperçus image $i, PDF $p ; couverture $c ; suppressions $s"
   [ "$a" -ge 3 ] || manque "trois envois attendus (image, PDF, document)"
   [ "$o" -ge 1 ] || manque "aucun document bureautique envoyé et encore présent"

@@ -67,9 +67,9 @@ done
 
 echo "== 8. Clés hors motif (V-ATT1) et envois de board"
 chmod 700 "$D"
-att_verify baseline "$D/verify-att4-porte" "$D/att4-porte.log" || stop "verify d'attachment en échec"
+att_verify baseline "$D/verify-at4-porte" "$D/at4-porte.log" || stop "verify d'attachment en échec"
 for v in storage_key thumb_key preview_key; do
-  grep -qx "V-ATT1.${v}_hors_motif=0" "$D/att4-porte.log" ||
+  grep -qx "V-ATT1.${v}_hors_motif=0" "$D/at4-porte.log" ||
     stop "V-ATT1.${v}_hors_motif non nul : des fichiers ne seraient plus supprimés (D-ATT-T4-3)"
 done
 echo "V-ATT1 : 0 clé hors motif"

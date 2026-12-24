@@ -19,12 +19,12 @@ stop() { echo "ARRET : $*"; exit 1; }
 . "$OPS/commun-attachment-t24.sh" || exit 1
 att24_controle_debut "${1:-}" "${2:-}"
 if [ "$MODE" = essai ]; then
-  a=$(n '"POST /api/cards/[0-9]+/attachments HTTP/[^"]*" 201 ')
-  d=$(n '"GET /api/attachments/[0-9]+/preview HTTP/[^"]*" 200 ')
-  v=$(n '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/apercu\.pdf HTTP/[^"]*" (200|301|302|304) ')
+  a=$(g '"POST /api/cards/[0-9]+/attachments HTTP/[^"]*" 201 ')
+  d=$(g '"GET /api/attachments/[0-9]+/preview HTTP/[^"]*" 200 ')
+  v=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/apercu\.pdf HTTP/[^"]*" (200|301|302|304) ')
   i=$(att24_images)
   p=$(att24_pdf)
-  s=$(n '"DELETE /api/attachments/[0-9]+ HTTP/[^"]*" 204 ')
+  s=$(g '"DELETE /api/attachments/[0-9]+ HTTP/[^"]*" 204 ')
   echo "essai (depuis T0) : envois $a ; aperçus de document $d, PDF converti affiché $v ; aperçus image $i, PDF $p ; suppressions $s"
   [ "$a" -ge 1 ] || manque "envoi d'un document neuf"
   [ "$d" -ge 1 ] && [ "$v" -ge 1 ] || manque "aperçu d'un document Word ou PowerPoint"

@@ -33,15 +33,31 @@ att24_amonts_avant() {
   att_exige_amonts "$@"
 }
 
-# La tranche précédente a été essayée puis contrôlée CONFORME (son contrôle pose attN-conforme.txt).
+# La tranche précédente a été essayée et contrôlée.
+# T1 (son contrôle ne laisse pas de marque) : traces des trois gestes de son essai dans le journal de web
+# depuis son T0, mêmes motifs que check-attachment-t1.sh. Si le journal ne remonte plus jusque-là (web recréé,
+# rotation), confirmation de l'utilisateur. T2 et T3 : marque atN-conforme.txt posée par leur contrôle
+# d'essai, qui doit porter sur la bascule en cours.
 att24_precedente_conforme() {
-  local p=$((N - 1))
-  if [ -s "$D/att$p-conforme.txt" ]; then
-    echo "T$p : contrôle d'essai conforme (bascule du $(cat "$D/att$p-conforme.txt"))"
-  else
-    confirme "Aucune trace dans $D d'un contrôle d'essai CONFORME de T$p. Avez-vous vu vous-même « CONTROLE essai : CONFORME » pour T$p, sur sa bascule en cours ?" \
-      "T$p non conforme : sans essai puis contrôle, T$N ne part pas (D-SURV-ESSAI)"
+  local p=$((N - 1)) t w nav avant i a d
+  t=$(cat "$D/at$p-T0.txt" 2> /dev/null) && [ -n "$t" ] || stop "aucune bascule de T$p enregistrée dans $D (at$p-T0.txt)"
+  if [ "$p" != 1 ]; then
+    [ "$(cat "$D/at$p-conforme.txt" 2> /dev/null)" = "$t" ] ||
+      stop "T$p non conforme : faire son essai puis « check-attachment-t$p.sh essai » (D-SURV-ESSAI)"
+    echo "T$p : contrôle d'essai conforme (bascule du $t)"
+    return 0
   fi
+  w=$(docker logs --since "$t" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
+  nav=$(grep -v '"curl/' <<< "$w")
+  i=$(grep -cE '"GET /uploads/[^" ?]+ HTTP/[^"]*" (200|206|301|302|304) ' <<< "$nav")
+  a=$(grep -cE '"GET /api/attachments/[0-9]+/content HTTP/[^"]*" 200 ' <<< "$nav")
+  d=$(grep -cE '"GET /uploads/[^" ?]+\?download=1 HTTP/[^"]*" (200|206|301|302|304) ' <<< "$nav")
+  echo "essai de T1 (réussites depuis T0) : image affichée $i ; aperçu d'un fichier $a ; téléchargement $d"
+  [ "$i" -ge 1 ] && [ "$a" -ge 1 ] && [ "$d" -ge 1 ] && return 0
+  avant=$(docker logs --until "$t" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
+  [ -z "$avant" ] || stop "essai de T1 non constaté depuis sa bascule : faire les trois gestes puis « check-attachment-t1.sh essai »"
+  confirme "Le journal de web ne remonte plus jusqu'à la bascule de T1 : les traces de l'essai sont perdues. Avez-vous vu vous-même « CONTROLE essai : CONFORME » pour T1 ?" \
+    "essai de T1 non confirmé : T2 ne part pas (D-SURV-ESSAI)"
 }
 
 # Compte rendu de répétition : une ligne exacte, sinon dispense explicite.
@@ -69,7 +85,7 @@ att24_etat_present() {
   att_sains $ATT_SERVICES || stop "un service n'est pas sain"
   att_stockage_identique
   att_service_pret
-  DEPUIS=$(att_depuis "$(cat "$D/att$((N - 1))-T0.txt" 2> /dev/null)")
+  DEPUIS=$(att_depuis "$(cat "$D/at$((N - 1))-T0.txt" 2> /dev/null)")
   echo "depuis $DEPUIS"
   att_tranches_precedentes "$DEPUIS"
   e=$(att_compte attachment "$DEPUIS" ' ERROR ')
@@ -78,27 +94,27 @@ att24_etat_present() {
 
 # Sauvegarde, référence, sondes, une seule clé, contrôles à chaud. Arguments : routes sondées (sans jeton).
 att24_basculer() {
-  local s rc ko=0 T0 dos="$D/verify-att$N"
+  local s rc ko=0 T0 dos="$D/verify-at$N"
   echo "== Sauvegarde, relevés, référence"
-  s=$(dump "avant-att$N-$(date -u +%Y%m%d-%H%M%S)")
+  s=$(dump "avant-at$N-$(date -u +%Y%m%d-%H%M%S)")
   echo "$s"
   case "$s" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète" ;; esac
-  att_ids > "$D/att$N-ids-avant.txt" || stop "identifiants des conteneurs illisibles"
-  amonts > "$D/att$N-amonts-avant.txt" || stop "amonts illisibles"
+  att_ids > "$D/at$N-ids-avant.txt" || stop "identifiants des conteneurs illisibles"
+  amonts > "$D/at$N-amonts-avant.txt" || stop "amonts illisibles"
   chmod 700 "$D" || stop "dossier de travail"
-  rm -f "$dos/baseline.json" "$D/att$N-conforme.txt"
-  att_verify baseline "$dos" "$D/att$N-verify-baseline.log"
+  rm -f "$dos/baseline.json" "$D/at$N-conforme.txt"
+  att_verify baseline "$dos" "$D/at$N-verify-baseline.log"
   rc=$?
-  grep -E '^(V-ATT|attachment\.verify)' "$D/att$N-verify-baseline.log" | tr '\n' ' '
+  grep -E '^(V-ATT|attachment\.verify)' "$D/at$N-verify-baseline.log" | tr '\n' ' '
   echo
   [ "$rc" = 0 ] && [ -s "$dos/baseline.json" ] || stop "référence d'attachment en échec (code $rc)"
 
   echo "== Bascule T$N"
-  sonde_start "att$N" "$@"
+  sonde_start "at$N" "$@"
   att_proteger "$CLE"
   sleep 5
   T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  echo "$T0" > "$D/att$N-T0.txt"
+  echo "$T0" > "$D/at$N-T0.txt"
   echo "T0=$T0"
   att_commuter
   rc=$?
@@ -107,13 +123,13 @@ att24_basculer() {
 
   echo "== Contrôles à chaud"
   [ "$rc" = 0 ] || { echo "ROUGE : commande de bascule, code $rc"; ko=1; }
-  if amonts > "$D/att$N-amonts-apres.txt"; then
-    att_amont_seul_change "$D/att$N-amonts-avant.txt" "$D/att$N-amonts-apres.txt" "$CLE" attachment:8080 ||
+  if amonts > "$D/at$N-amonts-apres.txt"; then
+    att_amont_seul_change "$D/at$N-amonts-avant.txt" "$D/at$N-amonts-apres.txt" "$CLE" attachment:8080 ||
       { echo "ROUGE : amonts inattendus"; ko=1; }
   else echo "ROUGE : amonts illisibles"; ko=1; fi
-  if att_ids > "$D/att$N-ids-apres.txt"; then diff "$D/att$N-ids-avant.txt" "$D/att$N-ids-apres.txt" || { echo "ROUGE : un conteneur a changé"; ko=1; }
+  if att_ids > "$D/at$N-ids-apres.txt"; then diff "$D/at$N-ids-avant.txt" "$D/at$N-ids-apres.txt" || { echo "ROUGE : un conteneur a changé"; ko=1; }
   else echo "ROUGE : identifiants des conteneurs illisibles"; ko=1; fi
-  att_sondes_ok "att$N" || { echo "ROUGE : sondes"; ko=1; }
+  att_sondes_ok "at$N" || { echo "ROUGE : sondes"; ko=1; }
   bash "$OPS/check-attachment-t$N.sh" chaud "$T0" || { echo "ROUGE : contrôle à chaud"; ko=1; }
   [ "$ko" = 0 ] || exit 1 # le retour arrière est fait par le trap
   att_valider
@@ -133,17 +149,18 @@ KO=0
 INCOMPLET=0
 bad() { echo "ROUGE : $*"; KO=1; }
 manque() { INCOMPLET=1; echo "essai incomplet : $*"; }
-# n MOTIF : lignes du journal de web depuis T0 qui répondent au motif.
+# n MOTIF : lignes du journal de web depuis T0 ; g MOTIF : les mêmes sans les requêtes des scripts (curl).
 n() { grep -cE "$1" <<< "$W"; }
+g() { grep -cE "$1" <<< "$NAV"; }
 
 # att24_controle_debut MODE T0 : santé, amonts, journaux, envois en échec, verify. Pose T0, T0SQL et W.
 att24_controle_debut() {
   local h a t s x q en f rc
   MODE=$1
-  T0=${2:-$(cat "$D/att$N-T0.txt" 2> /dev/null)}
+  T0=${2:-$(cat "$D/at$N-T0.txt" 2> /dev/null)}
   case "$MODE" in chaud | essai) ;; *) echo "usage : check-attachment-t$N.sh chaud|essai [T0_UTC]"; exit 1 ;; esac
   [ -n "$T0" ] || { echo "T0 absent : pas de bascule enregistrée dans $D"; exit 1; }
-  [ -f "$D/verify-att$N/baseline.json" ] || { echo "référence absente : $D/verify-att$N/baseline.json"; exit 1; }
+  [ -f "$D/verify-at$N/baseline.json" ] || { echo "référence absente : $D/verify-at$N/baseline.json"; exit 1; }
   T0SQL=${T0/T/ }
   T0SQL=${T0SQL%Z}
   echo "contrôle attachment T$N ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
@@ -160,6 +177,7 @@ att24_controle_debut() {
     done
   else bad "amonts illisibles"; fi
   W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
+  NAV=$(grep -v '"curl/' <<< "$W")
   q=$(n '" [0-9]{3} ')
   x=$(n '" 5[0-9]{2} ')
   echo "requêtes web : $q ; 5xx : $x"
@@ -178,12 +196,12 @@ att24_controle_debut() {
   f=$(dbq 'select (select count(*) from board.outbox_message where status="FAILED")+(select count(*) from identity.outbox_message where status="FAILED")+(select count(*) from attachment.outbox_message where status="FAILED")' < /dev/null)
   echo "FAILED : $f"
   [ "$f" = 0 ] || bad "envois en échec (ou base illisible)"
-  att_verify check "$D/verify-att$N" "$D/att$N-verify-check.log"
+  att_verify check "$D/verify-at$N" "$D/at$N-verify-check.log"
   rc=$?
-  grep -E '^V-ATT' "$D/att$N-verify-check.log" | tr '\n' ' '
+  grep -E '^V-ATT' "$D/at$N-verify-check.log" | tr '\n' ' '
   echo
   echo "verify=check exit=$rc"
-  [ "$rc" = 0 ] || bad "verify (détail : $D/att$N-verify-check.log)"
+  [ "$rc" = 0 ] || bad "verify (détail : $D/at$N-verify-check.log)"
 }
 
 # Fin : 0 conforme, 1 rouge, 2 essai incomplet seul.
@@ -192,7 +210,7 @@ att24_controle_fin() {
     echo "ESSAI INCOMPLET : finis l'essai et relance"
     exit 2
   elif [ "$KO" = 0 ]; then
-    [ "$MODE" != essai ] || echo "$T0" > "$D/att$N-conforme.txt"
+    [ "$MODE" != essai ] || echo "$T0" > "$D/at$N-conforme.txt"
     echo "CONTROLE $MODE : CONFORME"
     exit 0
   fi
@@ -210,10 +228,10 @@ att24_evenements() { # att24_evenements TYPE [condition SQL sur la pièce jointe
   fi
 }
 # Aperçus affichés par le navigateur (réponse 200, 301, 302 ou 304 sous /uploads/) : nombres seulement.
-att24_images() { n '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}\.(png|jpg|gif|webp) HTTP/[^"]*" (200|301|302|304) '; }
+att24_images() { g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}\.(png|jpg|gif|webp) HTTP/[^"]*" (200|301|302|304) '; }
 att24_pdf() {
   local t a
-  t=$(n '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/[^" ]*\.pdf HTTP/[^"]*" (200|301|302|304) ')
-  a=$(n '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/apercu\.pdf HTTP/[^"]*" (200|301|302|304) ')
+  t=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/[^" ]*\.pdf HTTP/[^"]*" (200|301|302|304) ')
+  a=$(g '"GET /uploads/[0-9]{4}/[0-9]{2}/[a-f0-9]{32}/apercu\.pdf HTTP/[^"]*" (200|301|302|304) ')
   echo $((t - a))
 }

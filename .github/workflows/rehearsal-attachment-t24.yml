@@ -10,6 +10,7 @@ on:
     paths:
       - docs/ops/scripts/rehearsal-attachment-t24.sh
       - docs/ops/scripts/go-attachment-t*.sh
+      - docs/ops/scripts/mesures-attachment-t1.sh
       - docs/ops/scripts/check-attachment-t*.sh
       - docs/ops/scripts/commun-attachment.sh
       - docs/ops/scripts/commun-attachment-t24.sh
@@ -49,7 +50,7 @@ jobs:
         run: |
           cd docs/ops/scripts
           shellcheck -x -S warning rehearsal-attachment-t24.sh go-attachment-t[234].sh check-attachment-t[234].sh \
-            commun-attachment.sh commun-attachment-t24.sh
+            commun-attachment.sh commun-attachment-t24.sh go-attachment-t1.sh check-attachment-t1.sh mesures-attachment-t1.sh
           cd "$GITHUB_WORKSPACE"
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-attachment-t24.yml
       - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Répétition des bascules T1, T2, T3 puis T4 d'attachment-service sur PILE JETABLE, jamais « taskora ».
-# Joue les VRAIS scripts go-attachment-t2..t4 et check-attachment-t2..t4 (et go-attachment-t1 s'il existe),
+# Joue les VRAIS scripts mesures-, go- et check-attachment-t1, go- et check-attachment-t2 à t4,
 # depuis une copie du dépôt : portes, retour automatique, essais, pannes (convertisseur et attachment
 # arrêtés), outbox « symfony-storage » sans perte, puis retours dans l'ordre inverse.
 # CI : .github/workflows/rehearsal-attachment-t24.yml. Usage : rehearsal-attachment-t24.sh s3|local
@@ -236,7 +236,8 @@ STARTED=1
 dc up -d --no-build database api converter web identity board notification s3 attachment > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
 wait_healthy database api converter identity board notification attachment
 poser IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
-  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
+  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+  NOTIFICATION_T1_UPSTREAM=notification:8080
 end=$((SECONDS + 300))
 until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ]; do
   [ "$SECONDS" -lt "$end" ] || die "web ne répond pas"
@@ -258,15 +259,17 @@ EOF
 (umask 077; echo "Authorization: Bearer $(curl -fsS -m 30 -H 'Content-Type: application/json' \
   --data "$(jq -nc --arg p "reh-$(openssl rand -hex 16)" '{name:"Alice",email:"alice-att@exemple.test",password:$p}')" \
   "$BASE/api/auth/register" | jq -r .token)" > "$PRIVE/h")
-api() { curl -fsS -m 60 -H @"$PRIVE/h" "$@"; }
-code() { curl -s -m 60 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h" "$@"; }
+# Les gestes se présentent en navigateur : les contrôles d'essai écartent les requêtes « curl » des scripts.
+UA="Mozilla/5.0 (repetition)"
+api() { curl -fsS -m 60 -A "$UA" -H @"$PRIVE/h" "$@"; }
+code() { curl -s -m 60 -o /dev/null -w '%{http_code}' -A "$UA" -H @"$PRIVE/h" "$@"; }
 json() { api -H 'Content-Type: application/json' --data "$2" "$BASE$1"; }
 BOARD_ID="$(json /api/boards '{"title":"Recette"}' | jq -er .id)" || die "tableau"
 LIST_ID="$(json "/api/boards/$BOARD_ID/lists" '{"title":"Liste"}' | jq -er .id)" || die "liste"
 carte() { json "/api/lists/$LIST_ID/cards" "{\"title\":\"$1\"}" | jq -er .id; }
 CARD="$(carte Recette)" || die "carte"
 joindre() { api -F "file=@$OUT/files/$2" "$BASE/api/cards/$1/attachments"; } # joindre CARTE FICHIER : JSON
-ouvrir() { code "$BASE$1"; }                                               # ouvrir /uploads/...
+ouvrir() { code "$BASE$1"; } # ouvrir /uploads/...
 affiche() { case "$2" in 200 | 302) ok "$1 = $2" ;; *) ko "$1 = $2, attendu 200 ou 302" ;; esac; }
 couvrir() { code -X PATCH -H 'Content-Type: application/json' --data "{\"coverAttachmentId\":$2}" "$BASE/api/cards/$1"; }
 # objet /uploads/<clé> : code après redirection, depuis le réseau de la pile (200 ou 206 présent, 404 absent).
@@ -293,6 +296,7 @@ grep -qx 'exit=0' "$OUT/logs/board-baseline.log" && [ -s "$D_BOARD/verify-t5/bas
 # Données écrites par Symfony avant toute bascule.
 AVANT="$(joindre "$CARD" grande.png)" || die "pièce jointe par Symfony"
 AVANT_URL="$(jq -r .url <<< "$AVANT")"
+AVANT_ID="$(jq -r .id <<< "$AVANT")"
 
 # ------------------------------------------------------------------ essais (gestes du plan, par l'API)
 essai_t2() {
@@ -365,34 +369,33 @@ essayer() {
 }
 
 # ------------------------------------------------------------------ RB1 : T1
-etape RB1 "T1 basculée ; portes de T2"
+etape RB1 "T1 par ses scripts ; portes de T2 et T3"
 gs go-attachment-t2.sh
 refus "porte T2 sans T1 basculée" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=attachment:8080"
-if [ -f "$OPS/go-attachment-t1.sh" ]; then
-  GS_ENV=(SANS_REPETITION=1)
-  REP="OUI,OUI,OUI"
-  gs go-attachment-t1.sh
-  expect "T1 : bascule par son script, code" "$RC" 0
-else
-  log "go-attachment-t1.sh absent de ce commit : T1 commutée directement"
-  date -u +%Y-%m-%dT%H:%M:%SZ > "$D_ATT/att1-T0.txt"
-  poser ATTACHMENT_T1_UPSTREAM=attachment:8080
-fi
+gs mesures-attachment-t1.sh
+expect "mesures de T1, code" "$RC" 0
+# Échauffement de la JVM avant la mesure de latence de la bascule (runner partagé).
+dc exec -T web sh -c 'i=0; while [ $i -lt 500 ]; do curl -s -o /dev/null -m 5 "http://attachment:8080$0"; i=$((i+1)); done' "$AVANT_URL" < /dev/null
+GS_ENV=(SANS_REPETITION=1)
+gs go-attachment-t1.sh
+expect "T1 : bascule par son script, code" "$RC" 0
+[ "$RC" = 0 ] || die "T1 non basculée"
 expect "ATTACHMENT_T1_UPSTREAM" "$(amont ATTACHMENT_T1_UPSTREAM)" attachment:8080
-affiche "T1 : pièce jointe écrite par Symfony, servie par attachment" "$(ouvrir "$AVANT_URL")"
-rm -f "$D_ATT/att1-conforme.txt"
 gs go-attachment-t2.sh
-refus "porte T2 sans essai de T1 confirmé" "pas de terminal"
-REP="OUI"
+refus "porte T2 sans essai de T1" "essai de T1 non constaté depuis sa bascule"
+affiche "T1 : image écrite par Symfony, servie par attachment" "$(ouvrir "$AVANT_URL")"
+expect "T1 : aperçu d'un fichier" "$(code "$BASE/api/attachments/$AVANT_ID/content")" 200
+affiche "T1 : téléchargement" "$(ouvrir "$AVANT_URL?download=1")"
+gs check-attachment-t1.sh essai
+expect "T1 : contrôle après l'essai" "$RC" 0
 gs go-attachment-t2.sh
 refus "porte T2 sans répétition" "aucun compte rendu de répétition de T2"
-date -u +%Y-%m-%dT%H:%M:%SZ > "$D_ATT/att1-conforme.txt"
 gs go-attachment-t3.sh
 refus "porte T3 avant T2" "amont attendu absent : ATTACHMENT_T2_UPSTREAM=attachment:8080"
 
 # ------------------------------------------------------------------ RB2 : T2
 etape RB2 "T2 : retour automatique sur un 500, puis bascule et essai"
-GS_ENV=(SANS_REPETITION=1 REH_APRES="$D_ATT/att2-T0.txt" REH_AJOUT='10.0.0.1 - - [panne] "GET /api/me HTTP/1.1" 500 0 "-" "-" rt=0')
+GS_ENV=(SANS_REPETITION=1 REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT='10.0.0.1 - - [panne] "GET /api/me HTTP/1.1" 500 0 "-" "-" rt=0')
 gs go-attachment-t2.sh
 expect "T2 : bascule avec un 500 au journal, code" "$RC" 1
 dit "T2 : retour automatique" "ATTACHMENT_T2_UPSTREAM de nouveau sur Symfony."
