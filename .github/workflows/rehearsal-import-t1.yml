@@ -1,0 +1,75 @@
+# Répétition de la bascule T1 d'import-service (SC-IMPORT-052, docs/ops/scripts/rehearsal-import-t1.sh) sur une
+# pile compose jetable du runner, Trello simulé. A la demande, et sur les PR qui touchent les scripts joués.
+# Trois passages sur le même commit. Volontairement hors de ci.yml / ci-gate : ce n'est pas un check requis.
+# Aucun secret : valeurs jetables générées par le script.
+name: rehearsal-import-t1
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-import-t1.sh
+      - docs/ops/scripts/go-import-t1.sh
+      - docs/ops/scripts/check-import-t1.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - docker-compose.import-egress.yml
+      - .github/workflows/rehearsal-import-t1.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-import-t1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: rehearsal (passage ${{ matrix.passage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        passage: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Le script construit les images du commit en production (git archive).
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t1,go-import-t1,check-import-t1}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-import-t1.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: |
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t1,go-import-t1,check-import-t1}.sh
+      - name: Répétition RB0 à RB9
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-i1
+        run: docs/ops/scripts/rehearsal-import-t1.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-i1
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|boucle|envoi lent|^RB|^PANNES|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-import-t1-${{ matrix.passage }}
+          path: |
+            ${{ runner.temp }}/rehearsal-i1/journal.txt
+            ${{ runner.temp }}/rehearsal-i1/resultats.txt
+            ${{ runner.temp }}/rehearsal-i1/logs
+          retention-days: 14
