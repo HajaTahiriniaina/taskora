@@ -127,9 +127,10 @@ jobs:
           # modification d'attachment-service ou de notification-service.
           frontend_e2e_attachment_notif="$(match '^(frontend/|services/attachment-service/|services/notification-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|\.github/workflows/frontend-e2e-attachment-notif\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # gateway (phase 7, demande gateway-g0 §1) : la table de routage de SC-GW-001 est générée depuis
-          # frontend/nginx.conf et taskora-upstream. Une seule zone pour gateway-service et gateway-security
-          # (ce dernier jamais sur push).
-          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/docker/taskora-upstream$|\.github/workflows/gateway-(service|security)\.yml$)|^\.github/actions/maven-mirror/')"
+          # frontend/nginx.conf et taskora-upstream. G1 (gateway-g1 GG1-5) : compose, image web, scripts de
+          # nginx et outillage de la gateway. Une seule zone pour gateway-service et gateway-security (ce
+          # dernier jamais sur push).
+          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
           # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1),
