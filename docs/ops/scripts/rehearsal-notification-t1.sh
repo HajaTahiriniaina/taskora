@@ -169,7 +169,8 @@ DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH")
 D_NOTIF_DIR="$OUT/home/taskora-backups/bascule-notification"
 D_BOARD_DIR="$OUT/home/taskora-backups/bascule-board-2026-12"
-mkdir -p -m 700 "$D_NOTIF_DIR" "$D_BOARD_DIR"
+mkdir -p "$D_NOTIF_DIR" "$D_BOARD_DIR"
+chmod 700 "$D_NOTIF_DIR" "$D_BOARD_DIR"
 
 gs() { # script [VAR=val...] : joue un script de go ; sortie dans $G et $OUT/logs ; code dans $RC
   local script=$1
