@@ -7,6 +7,7 @@ import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.RandomHexPort;
 import com.taskora.attachment.application.service.StorageCheckService;
 import java.nio.file.Path;
+import java.security.Security;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
@@ -57,6 +58,11 @@ public class AttachmentServiceApplication {
    * @param args arguments
    */
   public static void main(String[] args) {
+    // Un convertisseur arrêté n'a plus de nom dans le DNS de Docker : la JVM garderait cet échec
+    // 10 s après son retour (SC-ATTACH-055). Lu une seule fois, à la première résolution ;
+    // java.security
+    // fixant déjà la valeur, -Dsun.net.inetaddr.negative.ttl serait sans effet.
+    Security.setProperty("networkaddress.cache.negative.ttl", "0");
     if (StorageCheckRunner.requested(args)) {
       System.exit(storageCheck(args));
     }
