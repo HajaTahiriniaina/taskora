@@ -43,8 +43,8 @@ Restent après un retour : les miniatures créées (utilisées par Symfony), les
 ## 4. Bascule
 
 ```
-DRY=1 bash <dépôt>/docs/ops/scripts/go-attachment-t4.sh
-bash <dépôt>/docs/ops/scripts/go-attachment-t4.sh
+DRY=1 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t4.sh
+bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t4.sh
 ```
 Portes propres à T4 : `verify=check` d'`attachment` avec les trois `V-ATT1` à 0 ; outbox de `board` sans `FAILED` ; les sondes du §6 vertes sur `api:80`, `attachment:8080` et `web:8088`.
 
@@ -56,7 +56,7 @@ Sur une **carte de recette créée pour l'essai** (elle sera détruite) :
 2. **Couverture** : choisissez cette image comme couverture (appel `thumbnail`).
 3. **Suppression** : archivez la carte dans la corbeille, puis supprimez-la **définitivement** (appel `release`, dans la minute).
 
-Puis `bash <dépôt>/docs/ops/scripts/check-attachment-t4.sh essai`. Il exige depuis la bascule les trois appels de `board` servis en 200 par `attachment` (journal de l'écoute 8088), un reçu de `release` écrit par `attachment-service`, et une outbox `symfony-storage` sans `PENDING` ni `FAILED`.
+Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t4.sh essai`. Il exige depuis la bascule les trois appels de `board` servis en 200 par `attachment` (journal de l'écoute 8088), un reçu de `release` écrit par `attachment-service`, et une outbox `symfony-storage` sans `PENDING` ni `FAILED`.
 
 ## 6. Besoins du déploiement commun (DC)
 
@@ -114,3 +114,7 @@ Ordre de correction (BackTesteur d'abord, puis BackCodeur ; aucun test existant 
 - Test : aucun (le comportement ne change pas ; le test à horloge fixe existant le couvre).
 
 Après C1 à C3 : revue, `attachment-compat` vert, puis la répétition CI de ces bascules rejouée sur le nouveau commit, et la ligne `MINEURS_T4=LEVES` au compte rendu.
+
+## 8. Répétition
+
+[rehearsal-attachment-t24.sh](scripts/rehearsal-attachment-t24.sh), en CI (`rehearsal-attachment-t24.yml`), pilotes S3 émulé et local : T1 à T4 enchaînées avec ces scripts, pannes, retours dans l'ordre inverse.

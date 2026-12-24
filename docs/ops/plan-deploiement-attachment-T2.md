@@ -40,8 +40,8 @@ Restent après un retour : les pièces jointes, miniatures et fichiers créés (
 ## 4. Bascule
 
 ```
-DRY=1 bash <dépôt>/docs/ops/scripts/go-attachment-t2.sh
-bash <dépôt>/docs/ops/scripts/go-attachment-t2.sh
+DRY=1 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t2.sh
+bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t2.sh
 ```
 Portes avant commutation, sauvegarde, référence `verify`, sondes, une seule clé, contrôles à chaud ; au premier rouge ou à toute interruption, retour sur `api:80`.
 
@@ -54,7 +54,7 @@ Préparez une image, un PDF et un document bureautique (`.docx`, `.xlsx` ou `.od
 3. **Couverture** : choisissez l'image comme couverture de la carte.
 4. **Suppression** : supprimez le PDF (gardez le document et l'image).
 
-Puis `bash <dépôt>/docs/ops/scripts/check-attachment-t2.sh essai`. Il exige depuis la bascule : trois ajouts écrits par `attachment-service`, dont un document bureautique encore présent ; l'affichage d'une image et d'un PDF ; une couverture posée ; une suppression écrite par `attachment-service`. S'il manque un geste : `ESSAI INCOMPLET` (code 2, sans retour arrière). Sans essai puis contrôle `CONFORME`, T3 ne part pas.
+Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t2.sh essai`. Il exige depuis la bascule : trois ajouts écrits par `attachment-service`, dont un document bureautique encore présent ; l'affichage d'une image et d'un PDF ; une couverture posée ; une suppression écrite par `attachment-service`. S'il manque un geste : `ESSAI INCOMPLET` (code 2, sans retour arrière). Sans essai puis contrôle `CONFORME`, T3 ne part pas.
 
 ## 6. Besoins du déploiement commun (DC)
 
@@ -78,3 +78,7 @@ DC pose tout ce qui suit **sans rien router** : les quatre clés `ATTACHMENT_Tn_
 | `GET /api/uploads` | 405 |
 
 Un autre résultat : arrêt, T2 ne part pas.
+
+## 7. Répétition
+
+[rehearsal-attachment-t24.sh](scripts/rehearsal-attachment-t24.sh), en CI (`rehearsal-attachment-t24.yml`), pilotes S3 émulé et local : T1 à T4 enchaînées avec ces scripts, pannes, retours dans l'ordre inverse.

@@ -31,20 +31,20 @@ Restent après un retour : les `preview_key` posées et leurs PDF, que Symfony r
 ## 4. Bascule
 
 ```
-DRY=1 bash <dépôt>/docs/ops/scripts/go-attachment-t3.sh
-bash <dépôt>/docs/ops/scripts/go-attachment-t3.sh
+DRY=1 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t3.sh
+bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t3.sh
 ```
 
 ## 5. Essai réel (environ 3 min)
 
-Un document bureautique **neuf** (jamais prévisualisé), une image et un PDF, sur une carte de recette :
+Un document Word ou PowerPoint **neuf** (jamais prévisualisé ; un tableur s'ouvre en tableau sans passer par la conversion), une image et un PDF, sur une carte de recette :
 
 1. **Envoi** : joignez le document.
 2. **Aperçu du document** : ouvrez-le ; le PDF converti s'affiche. Fermez et rouvrez.
 3. **Aperçus** : ouvrez une image, puis un PDF.
 4. **Suppression** : supprimez le document.
 
-Puis `bash <dépôt>/docs/ops/scripts/check-attachment-t3.sh essai`. Il exige depuis la bascule : un envoi, un aperçu de document réussi et l'affichage du PDF converti, l'affichage d'une image et d'un PDF, une suppression. S'il manque un geste : `ESSAI INCOMPLET` (code 2). La couverture n'est pas touchée par T3 et n'est pas rejouée.
+Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t3.sh essai`. Il exige depuis la bascule : un envoi, un aperçu de document réussi et l'affichage du PDF converti, l'affichage d'une image et d'un PDF, une suppression. S'il manque un geste : `ESSAI INCOMPLET` (code 2). La couverture n'est pas touchée par T3 et n'est pas rejouée.
 
 ## 6. Besoins du déploiement commun (DC)
 
@@ -64,3 +64,7 @@ Puis `bash <dépôt>/docs/ops/scripts/check-attachment-t3.sh essai`. Il exige de
 | `POST` sur le même chemin | 405 |
 
 La joignabilité de `converter` depuis `attachment` n'a pas de sonde sans effet propre : `go-attachment-t3.sh` l'ouvre en TCP depuis le conteneur, sans rien envoyer.
+
+## 7. Répétition
+
+[rehearsal-attachment-t24.sh](scripts/rehearsal-attachment-t24.sh), en CI (`rehearsal-attachment-t24.yml`), pilotes S3 émulé et local : T1 à T4 enchaînées avec ces scripts, pannes, retours dans l'ordre inverse.
