@@ -261,7 +261,6 @@ paire() { # pose PUB et PRIV (base64url sans remplissage, format d'app:push:keys
   [ -z "${GITHUB_ACTIONS:-}" ] || { echo "::add-mask::$PUB"; echo "::add-mask::$PRIV"; }
   printf '%s\n%s\n' "$PUB" "$PRIV" >> "$PRIVE/secrets"
 }
-paire
 VSUB="mailto:repetition@exemple.test"
 paire
 export NOTIFICATION_VAPID_PUBLIC_KEY="$PUB" NOTIFICATION_VAPID_PRIVATE_KEY="$PRIV" NOTIFICATION_VAPID_SUBJECT="$VSUB"
@@ -275,7 +274,6 @@ tls() {
     openssl x509 -req -in "$PRIVE/srv.csr" -CA "$d/ca.crt" -CAkey "$PRIVE/ca.key" -set_serial 1 -out "$d/srv.crt" -days 2 -extfile "$PRIVE/san" 2> /dev/null &&
     chmod 755 "$d" && chmod 644 "$d/ca.crt" "$d/srv.crt" "$d/srv.key"
 }
-tls || die "certificats du simulateur"
 tls || die "certificats du simulateur"
 cat > "$OUT/tls/sim.conf" << 'EOF'
 events {}
