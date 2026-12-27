@@ -68,8 +68,9 @@ stack_up() {
 
 upstream() { # valeur de API_GATEWAY_UPSTREAM : commute, relit, laisse 5 s à la gateway
   $COMPOSE exec -T web taskora-upstream set "API_GATEWAY_UPSTREAM=$1" > /dev/null
-  $COMPOSE exec -T web taskora-upstream show | grep -qx "API_GATEWAY_UPSTREAM=$1" \
-    || fail "API_GATEWAY_UPSTREAM=$1 non effectif"
+  local seen # lu en entier d'abord : un tube vers « grep -q » coupe « show » (SIGPIPE, pipefail)
+  seen="$($COMPOSE exec -T web taskora-upstream show)" || fail "lecture des amonts de web impossible"
+  grep -qx "API_GATEWAY_UPSTREAM=$1" <<< "$seen" || fail "API_GATEWAY_UPSTREAM=$1 non effectif"
   sleep 5
 }
 

@@ -26,8 +26,11 @@ container() {
   echo "$id"
 }
 
-effective() {
-  docker exec "$(container web)" taskora-upstream show | grep -qx 'API_GATEWAY_UPSTREAM=gateway:8080'
+effective() { # « show » lu en entier d'abord : un tube vers « grep -q » le coupe (SIGPIPE, pipefail)
+  local id seen
+  id="$(container web)" || exit 1
+  seen="$(docker exec "$id" taskora-upstream show)" || fail "lecture des amonts de web impossible"
+  grep -qx 'API_GATEWAY_UPSTREAM=gateway:8080' <<< "$seen"
 }
 
 case "${1:-}" in
