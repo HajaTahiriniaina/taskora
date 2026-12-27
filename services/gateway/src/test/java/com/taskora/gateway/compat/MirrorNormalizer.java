@@ -50,6 +50,10 @@ final class MirrorNormalizer {
   private static final Pattern ID_ARRAYS = Pattern.compile("(\"labelIds\":\\[)([0-9, ]+)(\\])");
   private static final Pattern CUSTOM_KEYS =
       Pattern.compile("(\"customValues\":\\{)((?:[^{}])*)(\\})");
+  // /api/boards/{id}/cards : un objet dont chaque clé est un identifiant de liste et chaque valeur
+  // {"items":[…]}. Seule cette forme est masquée ; les autres clés numériques restent comparées.
+  private static final Pattern LIST_KEYS =
+      Pattern.compile("(?<=[{,])\"[1-9][0-9]*\"(?=:\\{\"items\":\\[)");
   private static final Pattern COLOR = Pattern.compile("(\"avatarColor\":\")#[0-9a-fA-F]{6}");
   private static final Pattern TOKEN =
       Pattern.compile("(\"token\":\")[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
@@ -72,6 +76,7 @@ final class MirrorNormalizer {
     text = DATES.matcher(text).replaceAll(MirrorNormalizer::maskedDate);
     text = ID_ARRAYS.matcher(text).replaceAll(m -> arrays(m, "[0-9]+", "<id>"));
     text = CUSTOM_KEYS.matcher(text).replaceAll(m -> arrays(m, "\"[0-9]+\":", "\"<id>\":"));
+    text = LIST_KEYS.matcher(text).replaceAll("\"<id>\"");
     text = COLOR.matcher(text).replaceAll("$1<color>");
     text = TOKEN.matcher(text).replaceAll("$1<jwt>");
     text = ENDPOINT_HASH.matcher(text).replaceAll("$1<hash>");
