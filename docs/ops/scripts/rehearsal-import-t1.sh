@@ -592,9 +592,6 @@ expect "manque de mémoire dans le journal d'import, code" "$RC" 1
 dit "manque de mémoire vu" "ROUGE : manque de mémoire"
 appel POST /api/import/trello/check -H 'Content-Type: application/json' --data-binary @"$CREDS"
 expect "« Vérifier » par import-service, à travers la sortie réseau (Trello simulé)" "$CODE $SERVI $(jq -r .username "$CORPS")" "200 import simule"
-appel POST "/api/boards/$TABLEAU/trello-files/transfer" -H 'Content-Type: application/json' --data '{}'
-expect "transfert toujours sur Symfony (identifiants mal formés, aucun appel)" "$CODE $SERVI" "400 symfony"
-
 # Copie par Symfony des fichiers d'un tableau importé par import-service (plan §1).
 importer "$REF"
 expect "copie : import par import-service" "$CODE $SERVI" "201 import"
@@ -640,6 +637,10 @@ for cas in "POST /api/import/trello|503|69|0.004" "POST /api/import/trello|503|1
   expect "vrai 5xx ($requete $statut, $octets octets, $duree s) : code" "$RC" 1
   dit "vrai 5xx vu à côté du 503 d'import en cours" "ROUGE : 1 réponses 5xx"
 done
+
+# En dernier : Symfony journalise ce 400 en « Uncaught … BadRequestHttpException », que le contrôle compte.
+appel POST "/api/boards/$TABLEAU/trello-files/transfer" -H 'Content-Type: application/json' --data '{}'
+expect "transfert toujours sur Symfony (identifiants mal formés, aucun appel)" "$CODE $SERVI" "400 symfony"
 
 # ------------------------------------------------------------------ RB4 : retour arrière
 etape RB4 "retour arrière par la commande affichée"
