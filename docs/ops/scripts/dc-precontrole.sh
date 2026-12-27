@@ -56,6 +56,9 @@ g=$(droits notification internal_event_receipt) || g=illisible
 g=$(droits board attachment) || g=illisible
 [ "$g" = "INSERT,SELECT" ] || bad "droits de board sur attachment : $g (fichiers de commentaire, T4)"
 
+r=$(docker inspect "$(cont notification)" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}') || r=""
+[[ " $r" == *" ${PROJET}_push_egress "* ]] || bad "notification n'est pas sur push_egress : sa recréation ne rendrait pas la sortie push"
+
 echo "== Images du commit"
 manque=0
 for s in $DC_IMAGES; do
@@ -83,14 +86,19 @@ else
   secret api INTERNAL_SECRET_BOARD_TO_NOTIFICATION 32
   secret api INTERNAL_SECRET_BOARD_TO_ATTACHMENT 32
   secret attachment ATTACHMENT_DB_PASSWORD 16
-  liste="api:INTERNAL_API_SECRET api:INTERNAL_SECRET_IDENTITY_TO_BOARD api:INTERNAL_SECRET_BOARD_TO_SYMFONY api:INTERNAL_SECRET_BOARD_TO_NOTIFICATION api:INTERNAL_SECRET_BOARD_TO_ATTACHMENT"
+  secret board INTERNAL_SECRET_IMPORT_TO_BOARD 32
+  liste="api:INTERNAL_API_SECRET api:INTERNAL_SECRET_IDENTITY_TO_BOARD api:INTERNAL_SECRET_BOARD_TO_SYMFONY api:INTERNAL_SECRET_BOARD_TO_NOTIFICATION api:INTERNAL_SECRET_BOARD_TO_ATTACHMENT board:INTERNAL_SECRET_IMPORT_TO_BOARD"
   if [ "$IMPORT" = avec-import ]; then
     secret import IMPORT_DB_PASSWORD 16
-    secret board INTERNAL_SECRET_IMPORT_TO_BOARD 32
     secret import INTERNAL_SECRET_IMPORT_TO_ATTACHMENT 32
-    liste="$liste board:INTERNAL_SECRET_IMPORT_TO_BOARD import:INTERNAL_SECRET_IMPORT_TO_ATTACHMENT"
+    liste="$liste import:INTERNAL_SECRET_IMPORT_TO_ATTACHMENT"
     [ "$(conf_env board INTERNAL_SECRET_IMPORT_TO_BOARD)" = "$(conf_env import INTERNAL_SECRET_IMPORT_TO_BOARD)" ] || bad "secret import -> board différent"
   fi
+  if [ "$IMPORT" = sans-import ]; then
+    [ -z "$(conf_env db-init IMPORT_DB_PASSWORD)" ] || bad "IMPORT_DB_PASSWORD posée alors que le déploiement est sans import"
+  fi
+  [ -n "$(conf_env notification VAPID_PUBLIC_KEY)" ] && [ -n "$(conf_env notification VAPID_PRIVATE_KEY)" ] ||
+    bad "clés VAPID absentes de la configuration de notification (T2 basculée)"
   total=0
   for x in $liste; do
     v=$(conf_env "${x%%:*}" "${x#*:}")
@@ -129,10 +137,13 @@ fi
 
 echo "== Ressources"
 mem=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || mem=0
-# Limites des services Java après DC : board 1024, identity 768, notification 512, attachment 1024,
-# import 1536 Mio (4864 Mio) ; base, Symfony, convertisseur et nginx sans limite.
-echo "mémoire de Docker : $((mem / 1048576)) Mio"
-[ "$mem" -ge 7500000000 ] || bad "moins de 7,5 Go alloués à Docker (réglage de Docker Desktop)"
+# Limites après DC : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio ; base, Symfony,
+# convertisseur et nginx sans limite (environ 2 Gio) ; deux « verify » jetables. Seuil avec import : celui de la
+# porte de go-import-t1.sh (9472 Mio, soit 10 Gio alloués à Docker).
+mini=7168
+[ "$IMPORT" != avec-import ] || mini=9472
+echo "mémoire de Docker : $((mem / 1048576)) Mio (minimum $mini)"
+[ "$((mem / 1048576))" -ge "$mini" ] || bad "mémoire de Docker insuffisante : l'augmenter au moins 24 h avant (le changement redémarre Docker)"
 libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 echo "disque libre : ${libre} Gio"
 [ "${libre:-0}" -ge 5 ] || bad "moins de 5 Gio libres"

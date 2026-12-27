@@ -41,7 +41,8 @@ Le `docker-compose.yml` du nouveau commit diffère pour `database` (variables) :
 | `NOTIFICATION_INTERNAL_URL`, `STORAGE_INTERNAL_URL` | `http://web:8088` | toujours |
 | `BOARD_GRANT_COMMENT_FILES` | `on` | toujours |
 | `STORAGE_DRIVER` | `s3` ou `local`, comme `backend/.env` | toujours |
-| `IMPORT_DB_PASSWORD`, `INTERNAL_SECRET_IMPORT_TO_BOARD`, `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` | secrets générés | avec-import |
+| `INTERNAL_SECRET_IMPORT_TO_BOARD`, `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` | secrets générés | toujours (board les lit : pas de seconde recréation le jour de l'accord) |
+| `IMPORT_DB_PASSWORD` | secret généré | avec-import |
 | `BOARD_GRANT_TRELLO_IMPORT` | `on` | avec-import |
 | `AWS_S3_BUCKET`, `AWS_S3_REGION`, `AWS_S3_ENDPOINT`, `AWS_S3_PREFIX`, `AWS_S3_PUBLIC_URL` | **à la main**, mêmes valeurs que `backend/.env` (une valeur vide là-bas peut rester absente) | s3 |
 | `ATTACHMENT_AWS_ACCESS_KEY_ID`, `ATTACHMENT_AWS_SECRET_ACCESS_KEY` | **à la main**, clé distincte de celle d'`api` : `GetObject`, `PutObject`, `DeleteObject` sur `<bucket>/<préfixe>*`, `ListBucket` limité au préfixe | s3 |
@@ -77,7 +78,7 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 9. `board` : 1024 Mio et tas à 60 %, adresses fixes, secrets.
 10. Contrôles complets : santé, 0 redémarrage, base non recréée, droits, `verify` de board, outbox vide, 0 `ERROR` ; `dc-fin.txt` (lu par la porte de T3).
 
-Écart avec le plan d'import (§2, « board avant web ») : board passe en dernier, parce que les adresses `web:8088` de T3 et T4 doivent exister avant qu'il les appelle. Rien n'est routé vers import : l'ordre est sans effet pour lui.
+Écart avec le plan d'import (« board puis web ») : board passe en dernier, parce que les adresses `web:8088` de T3 et T4 doivent exister avant qu'il les appelle. Rien n'est routé vers import : l'ordre est sans effet pour lui.
 
 ## 6. Reprise et retour
 
@@ -97,17 +98,18 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 
 ## 8. Ressources et durée
 
-- **Mémoire de Docker** : au moins 7,5 Go (contrôlé). Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio, soit 4,9 Gio ; base, Symfony, convertisseur et nginx sans limite.
+- **Mémoire de Docker** (contrôlée) : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
 - **Mesuré en répétition** ([compte rendu](../reviews/2026-12-27-repetition-deploiement-commun.md)) : déploiement 72 à 81 s ; coupures : site et Symfony moins de 0,5 s, tableaux et écritures 4 à 5 s, notifications 4 s, connexion 7 s ; images ajoutées 0,93 Gio, cache 4,8 Go.
 - **Durée sur le Mac** (non mesurée) : la construction à froid est la partie longue (prévoir 15 à 30 min, sans coupure) ; le déploiement, quelques minutes.
 
 ## 9. Points à trancher
 
-1. **Sortie Internet d'import** (utilisateur) : sans accord, `sans-import` partout ; import fera alors l'objet d'un complément de DC (board recréé une seconde fois n'est pas nécessaire si son secret est déjà posé : à écrire).
+1. **Sortie Internet d'import** (utilisateur) : sans accord, `sans-import` partout (secrets d'import posés, ni compte, ni droit, ni service). Après l'accord il restera un complément à écrire et répéter : compte et schéma `import`, `GRANT INSERT`, `BOARD_GRANT_TRELLO_IMPORT=on`, surcouche, `jwt-public` et `import`, sans recréer aucun service en place.
 2. **Pilote `s3` ou `local`** (Q1 du plan d'attachment) et clé IAM distincte.
 3. **Gateway** : non construite par DC (lots en cours, aucun secret) ; elle aura son image à sa séance.
-4. **Mineurs 1, 2 et 4 d'attachment T4** (décision de Paul) : le commit gelé doit les contenir ; `go-attachment-t4.sh` exige `MINEURS_T4=LEVES` dans `docs/reviews`. Chaque image porte l'étiquette `taskora.commit`.
+4. **Mineurs 1, 2 et 4 d'attachment T4** (décision de Paul) : le commit gelé doit les contenir ; `go-attachment-t4.sh` exige `MINEURS_T4=LEVES` dans `docs/reviews`. Chaque image porte les étiquettes `taskora.commit` et `org.opencontainers.image.revision` (porte de `go-attachment-t4.sh`).
+5. **Un seul commit pour toutes les portes** : les go d'attachment T4 (`REPETITION_ATTACHMENT_T4_COMMIT`) et d'import T1 (`REPETITION_IMPORT_T1_COMMIT`, code identique) exigent leur répétition sur le code déployé : rejouer ces répétitions et celle du DC sur le même commit gelé.
 
 ## 10. Rejouer la version finale
 

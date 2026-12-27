@@ -42,7 +42,9 @@ for s in $DC_IMAGES; do
   esac
   echo "$s : construction..."
   debut=$SECONDS
-  docker build --build-arg MAVEN_MIRROR_URL="${MAVEN_MIRROR_URL:-}" --label "taskora.commit=$COMMIT" \
+  # SOURCE_REVISION et l'étiquette OCI : porte de go-attachment-t4.sh (A-ATT-27).
+  docker build --build-arg MAVEN_MIRROR_URL="${MAVEN_MIRROR_URL:-}" --build-arg SOURCE_REVISION="$COMMIT" \
+    --label "taskora.commit=$COMMIT" --label "org.opencontainers.image.revision=$COMMIT" \
     -f "$fichier" -t "$PROJET-$s:dc-$COURT" "$contexte" > "$D/build-$COURT-$s.log" 2>&1 || {
     tail -20 "$D/build-$COURT-$s.log"
     stop "construction de $s en échec (journal : $D/build-$COURT-$s.log) ; relancer reprend ici"
