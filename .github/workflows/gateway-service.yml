@@ -268,6 +268,10 @@ jobs:
       - name: Commutation de nginx vers la gateway (SC-GW-014, 015, 016, 020)
         working-directory: .
         run: frontend/docker/tests/nginx-routing-gateway.sh taskora-ci-gateway-routing
+      - name: Production sans gateway, en legacy (SC-GW-020, R5)
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: frontend/docker/tests/nginx-routing-legacy.sh taskora-ci-gateway-legacy
       - name: Migration du fichier d'amonts (taskora-upstream, SC-GW-015)
         working-directory: .
         run: frontend/docker/tests/taskora-upstream-migration.sh "$PROJECT-web" taskora-ci-gateway-upstream
