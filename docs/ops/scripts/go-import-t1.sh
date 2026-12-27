@@ -6,7 +6,8 @@
 # envoyer), sans sauvegarde, référence ni commutation.
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
 # interruption du script) remet T1 sur api:80.
-# SANS_REPETITION=1 : dispense explicite de la répétition de T1.
+# SANS_REPETITION=1 : dispense explicite de la répétition de T1. Sans elle, un compte rendu doit porter sur le
+# commit du checkout déployé (mêmes REP_CHEMINS, rien de non commité).
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -28,6 +29,26 @@ ids_import() {
 }
 # Valeur non secrète lue dans la configuration compose résolue ; la configuration entière n'est jamais affichée.
 config_jq() { docker compose --profile import config --format json 2> /dev/null | jq -r "$1"; }
+REP_CHEMINS="services/board-service services/import-service services/pom.xml frontend"
+# Code 0 si ces chemins du checkout déployé sont ceux du commit $1. Commit inconnu ou git en échec : code 1.
+meme_code() {
+  local s
+  # shellcheck disable=SC2086 # liste de chemins sans espace
+  git -C "$CHECKOUT" diff --quiet "$1" -- $REP_CHEMINS 2> /dev/null || return 1
+  # shellcheck disable=SC2086
+  s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- $REP_CHEMINS 2> /dev/null) || return 1
+  [ -z "$s" ]
+}
+# Limites de la pile entière (identity 768, board 1024, notification 512, attachment 1024, import 1536),
+# 2048 pour database, api, web et converter (sans limite, estimation), et les deux « verify » (1536 + 1024).
+BESOIN_MIO=9472
+
+echo "== 0. Mémoire allouée à Docker"
+m=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || m=""
+case "$m" in '' | *[!0-9]*) stop "mémoire allouée à Docker illisible" ;; esac
+echo "Docker : $((m / 1048576)) Mio ; requis : $BESOIN_MIO Mio"
+[ "$m" -ge $((BESOIN_MIO * 1048576)) ] ||
+  stop "mémoire allouée à Docker insuffisante : allouer 10 Gio au moins (le redémarrage de Docker qui suit impose 24 h avant un go)"
 
 echo "== 1. Pré-contrôle (services, redémarrages, disque)"
 SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
@@ -45,8 +66,18 @@ done
 echo "amonts conformes"
 
 echo "== 3. Répétition"
-if grep -qx 'REPETITION_IMPORT_T1=REUSSIE' "$OPS"/../../reviews/*repetition-import-t1*.md 2> /dev/null; then echo "répétition : réussie (compte rendu)"
+reussie=0
+couvre=""
+for f in "$OPS"/../../reviews/*repetition-import-t1*.md; do
+  [ -f "$f" ] && grep -qx 'REPETITION_IMPORT_T1=REUSSIE' "$f" || continue
+  reussie=1
+  for c in $(sed -n 's/^REPETITION_IMPORT_T1_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$f"); do
+    if meme_code "$c"; then couvre=$c; fi
+  done
+done
+if [ -n "$couvre" ]; then echo "répétition : réussie sur $couvre, même code que le checkout déployé"
 elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition : DISPENSEE (SANS_REPETITION=1)"
+elif [ "$reussie" = 1 ]; then stop "la répétition réussie ne porte pas sur le commit déployé ($REP_CHEMINS) : la rejouer sur ce commit (dispense explicite : SANS_REPETITION=1)"
 else stop "aucun compte rendu de répétition d'import T1 réussie (dispense explicite : SANS_REPETITION=1)"; fi
 
 echo "== 4. Ce que le déploiement commun doit avoir posé"
@@ -102,10 +133,21 @@ echo "depuis $DEPUIS"
 # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
 curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
 sleep 2
+# Les 503 « un autre import est en cours » sont comptés avant et après le relevé : le total des 5xx du relevé
+# doit leur être exactement égal (un 503 arrivé entre les deux lectures rend la porte rouge, jamais verte).
+occupes_web() {
+  local l
+  l=$(docker logs --since "$DEPUIS" "$PROJET-web-1" 2>&1) || { echo illisible; return; }
+  import_occupe <<< "$l"
+}
+o1=$(occupes_web)
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS")
 echo "$R"
+o2=$(occupes_web)
 porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus) : transmettre cette sortie"; }
-porte '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
+echo "503 d'import en cours (à part) : $o2"
+[ "$o1" = "$o2" ] && [ "$o1" != illisible ] || stop "journal de web illisible, ou en mouvement : relancer"
+porte "^5xx hors EN1 des notifications: $o1\$" "réponses 5xx, ou journal de web illisible"
 porte '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
 porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
 porte '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
@@ -191,8 +233,11 @@ COMMUTE=0
 echo
 echo "T1 D'IMPORT BASCULEE, contrôles à chaud verts. T0=$T0."
 echo "1. Aligner .env (vous seul) : IMPORT_T1_UPSTREAM=import:8080"
-echo "2. Faire l'essai réel dans l'application (plan §5) : importer un petit export Trello, ouvrir le tableau,"
-echo "   importer un fichier qui doit être refusé (un fichier .json contenant seulement {})."
+echo "2. Faire l'essai réel dans l'application (plan §5) : importer un petit export Trello, ouvrir le tableau"
+echo "   créé, importer un fichier qui doit être refusé (un fichier .json contenant seulement {}), puis"
+echo "   « Vérifier » avec de faux identifiants : dans « Importer de Trello », choisir un fichier, cocher la"
+echo "   copie des pièces jointes, clé = 32 fois 0, jeton = 64 fois 0, « Importer ». Attendu : « Trello a refusé"
+echo "   la clé ou le jeton », rien d'importé, pas d'erreur 502."
 echo "3. Puis le contrôle complet : bash $OPS/check-import-t1.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Retour arrière : $RETOUR_CMD"

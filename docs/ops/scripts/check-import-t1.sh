@@ -4,8 +4,10 @@
 # Nombres et états seulement : aucune adresse, aucun titre, aucun contenu d'export, aucun identifiant Trello.
 # Usage : check-import-t1.sh chaud|essai [T0_UTC]
 #   chaud : contrôles techniques seuls (appelé par go-import-t1.sh)
-#   essai : à lancer APRES l'essai réel ; exige en plus sa trace (un export importé, le tableau ouvert, un
-#           export refusé). T0 par défaut : celui de la dernière bascule ($D/i1-T0.txt).
+#   essai : à lancer APRES l'essai réel ; exige en plus sa trace (un export importé, CE tableau ouvert, un
+#           export refusé, « Vérifier » avec de faux identifiants refusé). T0 par défaut : celui de la
+#           dernière bascule ($D/i1-T0.txt).
+# Les 503 « un autre import est en cours » (import_occupe, session.sh) sont affichés à part, sans rougir.
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -58,9 +60,11 @@ masque() {
       for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
       print $1, p, $3 }'
 }
-x=$(n '" 5[0-9]{2} ')
+occ=$(import_occupe <<< "$W")
+x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
+echo "503 « import en cours » (à part) : $occ"
 echo "requêtes web : $q ; 5xx : $x ; sur /api/import : $(n ' /api/import/[^"]*" [0-9]{3} ') requêtes, 201 : $(n ' /api/import/trello[^"]*" 201 '), 400 : $(n ' /api/import/[^"]*" 400 ')"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
@@ -102,14 +106,19 @@ verifie board verify-board-i1 board board board.verify 'verify\.regressed'
 
 if [ "$MODE" = essai ]; then
   a=$(n '"POST /api/import/trello HTTP/[^"]*" 201 ')
-  o=$(printf '%s\n' "$W" | awk '/"POST \/api\/import\/trello HTTP\/[^"]*" 201 / { vu = 1; next }
-    vu && /"GET \/api\/boards\/[0-9]+ HTTP\/[^"]*" 200 / { k++ } END { print k + 0 }')
   r=$(n '"POST /api/import/trello HTTP/[^"]*" 400 ')
+  v=$(n '"POST /api/import/trello/check HTTP/[^"]*" 422 ')
   # Reçus d'idempotence : seule la route d'import-service en écrit (un import fait par Symfony n'en laisse pas).
   t=${T0%Z}
   g=$(dbq "select count(*) from board.import_receipt where created_at >= '${t/T/ }'")
-  echo "essai (depuis T0) : exports importés $a, dont par import-service $g ; tableaux ouverts ensuite $o ; exports refusés $r"
-  [ "$a" -ge 1 ] && [ "${g:-0}" -ge 1 ] && [ "$o" -ge 1 ] && [ "$r" -ge 1 ] || {
+  # Le journal de web ne donne pas l'identifiant du tableau créé : ce sont les reçus qui le donnent.
+  o=0
+  for b in $(dbq "select board_id from board.import_receipt where created_at >= '${t/T/ }' and board_id is not null"); do
+    case "$b" in *[!0-9]*) continue ;; esac
+    o=$((o + $(n "\"GET /api/boards/$b([?][^ \"]*)? HTTP/[^\"]*\" 200 ")))
+  done
+  echo "essai (depuis T0) : exports importés $a, dont par import-service $g ; tableaux importés ouverts $o ; exports refusés $r ; « Vérifier » refusé (422) $v"
+  [ "$a" -ge 1 ] && [ "${g:-0}" -ge 1 ] && [ "$o" -ge 1 ] && [ "$r" -ge 1 ] && [ "$v" -ge 1 ] || {
     echo "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
     incomplet=1
   }

@@ -22,6 +22,13 @@ mkdir -p -m 700 "$D"
 
 dbq() { docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"; }
 amonts() { docker compose exec -T web taskora-upstream show; }
+# Nombre de 503 « un autre import est en cours » dans un journal de web lu sur l'entrée. Signature
+# d'ImportSlotFilter seul : route exacte, 503, corps de 69 octets (ce message), rendu après 20 s d'attente.
+# Tout autre 503 (autre route, autre corps, réponse immédiate) n'est pas compté ici et reste un 5xx.
+import_occupe() {
+  awk '/^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" 503 69 "/ && match($0, / rt=[0-9]+\.[0-9]+$/) &&
+    substr($0, RSTART + 4) + 0 >= 20 { k++ } END { print k + 0 }'
+}
 # hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
 # du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
 hors() { perl -e 'setpgrp(0,0); exec @ARGV or die "exec: $!\n"' "$@" < /dev/null; }
