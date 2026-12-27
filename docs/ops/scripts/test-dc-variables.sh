@@ -74,6 +74,14 @@ expect "second lancement : fichier inchangé" "$(cksum < "$C/checkout/.env")" "$
 case "$G" in *"REFUS ATTACHMENT_DB_PASSWORD"*) ok "refus nommé" ;; *) bad "refus non nommé" ;; esac
 sans_secret_affiche "second lancement"
 
+# Production réelle : notification exige déjà ce secret depuis T0. Il est gardé, sans compter comme un refus.
+cas t0 'INTERNAL_SECRET_BOARD_TO_NOTIFICATION=0000000000000000000000000000000000000000000000000000000000000000
+' s3 avec-import
+expect "secret de notification déjà posé, code" "$R" 0
+expect "secret de notification non doublé" "$(nb "$C" INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" 1
+prefixe_intact && ok "ligne existante intacte" || bad "ligne existante modifiée"
+case "$G" in *"INTERNAL_SECRET_BOARD_TO_NOTIFICATION : déjà posé"*) ok "signalé" ;; *) bad "non signalé" ;; esac
+
 cas local 'export INTERNAL_SECRET_BOARD_TO_NOTIFICATION=deja
  ATTACHMENT_DB_PASSWORD=
 ' local sans-import

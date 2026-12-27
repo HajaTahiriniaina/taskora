@@ -219,7 +219,8 @@ printf '%s\n' "$VPRIV" >> "$PRIVE/secrets"
   umask 077
   {
     for n in APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY \
-      DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD NOTIFICATION_DB_PASSWORD; do
+      DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD NOTIFICATION_DB_PASSWORD \
+      INTERNAL_SECRET_BOARD_TO_NOTIFICATION; do # ce dernier : exigé par notification depuis T0
       echo "$n=$(secret $n)"
     done
     echo "BOARD_GRANT_COMMENT_FILES=on"
@@ -374,6 +375,7 @@ photo > "$M/depart.txt"
 ARGS=("$STOCKAGE" "$IMPORT")
 gs dc-variables.sh
 expect "dc-variables, code" "$RC" 0
+dit "secret de notification déjà en place" "INTERNAL_SECRET_BOARD_TO_NOTIFICATION : déjà posé"
 cp "$PROD/.env" "$PRIVE/env-apres-variables"
 sed -nE 's/^(ATTACHMENT|IMPORT)_DB_PASSWORD=//p; s/^INTERNAL_SECRET_[A-Z_]+=//p' "$PROD/.env" >> "$PRIVE/secrets"
 if [ "$STOCKAGE" = s3 ]; then # ce que l'utilisateur ajoute à la main
