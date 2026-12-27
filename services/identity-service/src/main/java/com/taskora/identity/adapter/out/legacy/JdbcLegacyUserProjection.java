@@ -2,7 +2,9 @@ package com.taskora.identity.adapter.out.legacy;
 
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
+import com.taskora.identity.domain.exception.LegacyUserIdTakenException;
 import com.taskora.identity.domain.model.User;
+import com.taskora.identity.domain.model.UserId;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -10,15 +12,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * Projection dans taskora.user (U1-B, A9), dans la transaction de l'écriture identity (même
  * DataSource). Id explicite, roles « [] », created_at jamais modifié, jamais de DELETE.
  *
- * <p>UPDATE par id puis, si la ligne n'existe pas, INSERT avec l'id explicite : un « INSERT … ON
- * DUPLICATE KEY UPDATE » écraserait une autre ligne qui aurait le même e-mail (index unique) au
- * lieu d'échouer. Une violation d'unicité sur l'e-mail → EmailAlreadyUsedException (409, rollback,
- * A7).
+ * <p>Inscription : INSERT seul, pour ne jamais écraser un compte créé par Symfony sous le même id
+ * pendant un retour arrière. Violation d'unicité (rollback) : id présent dans la table →
+ * LegacyUserIdTakenException (503), sinon EmailAlreadyUsedException (409, A7).
+ *
+ * <p>Modification du profil : UPDATE par id puis, si la ligne n'existe pas, INSERT avec l'id
+ * explicite. Un « INSERT … ON DUPLICATE KEY UPDATE » écraserait une autre ligne qui aurait le même
+ * e-mail (index unique) au lieu d'échouer.
  */
 public class JdbcLegacyUserProjection implements LegacyUserProjectionPort {
   private final JdbcClient jdbc;
   private final String updateSql;
   private final String insertSql;
+  private final String lockByIdSql;
 
   public JdbcLegacyUserProjection(JdbcClient jdbc, LegacySchema schema) {
     this.jdbc = jdbc;
@@ -32,6 +38,22 @@ public class JdbcLegacyUserProjection implements LegacyUserProjectionPort {
             + schema.userTable()
             + " (id, email, name, password, avatar_color, roles, created_at)"
             + " VALUES (:id, :email, :name, :password, :avatarColor, :roles, :createdAt)";
+    // Lecture verrouillante : voit la dernière version validée, même en REPEATABLE READ.
+    this.lockByIdSql =
+        "SELECT id FROM " + schema.userTable() + " WHERE id = :id LOCK IN SHARE MODE";
+  }
+
+  @Override
+  public void insert(User user) {
+    try {
+      insertRow(user);
+    } catch (DuplicateKeyException e) {
+      // La cause se lit en base : le texte de l'erreur SQL contient l'e-mail.
+      if (idExists(user.id())) {
+        throw new LegacyUserIdTakenException(user.id());
+      }
+      throw new EmailAlreadyUsedException();
+    }
   }
 
   @Override
@@ -40,11 +62,23 @@ public class JdbcLegacyUserProjection implements LegacyUserProjectionPort {
       // MariaDB Connector/J renvoie les lignes trouvées (useAffectedRows=false par défaut).
       int found = params(jdbc.sql(updateSql), user).update();
       if (found == 0) {
-        params(jdbc.sql(insertSql), user).param("createdAt", user.createdAt()).update();
+        insertRow(user);
       }
     } catch (DuplicateKeyException e) {
       throw new EmailAlreadyUsedException();
     }
+  }
+
+  private void insertRow(User user) {
+    params(jdbc.sql(insertSql), user).param("createdAt", user.createdAt()).update();
+  }
+
+  private boolean idExists(UserId id) {
+    return jdbc.sql(lockByIdSql)
+        .param("id", id.value())
+        .query(Integer.class)
+        .optional()
+        .isPresent();
   }
 
   private static JdbcClient.StatementSpec params(JdbcClient.StatementSpec spec, User user) {
