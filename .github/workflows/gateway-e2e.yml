@@ -4,9 +4,9 @@
 # (@identity ; @board C1 puis C5) et de frontend-e2e-attachment-notif.yml (attachment-t1, notification-t1),
 # puis preuve par le journal de la gateway (docker/compat-runner/gateway-e2e.sh).
 # Configuration « services » : @notif et @attachment avec attachment T1 à T4, notification T1 à T3,
-# import T1 et board sur leurs services (état attendu à la mise en service). Elle ne prouve que les
-# familles que ces suites appellent : ni ATTACHMENT_T3 (/preview), ni NOTIFICATION_T2 (/api/push), ni
-# IMPORT_T1 (aucune suite d'import) n'ont de parcours.
+# import T1 et T2 et board sur leurs services (état attendu à la mise en service). Elle ne prouve que
+# les familles que ces suites appellent : ni ATTACHMENT_T3 (/preview), ni NOTIFICATION_T2 (/api/push),
+# ni IMPORT_T1 et IMPORT_T2 (aucune suite d'import) n'ont de parcours.
 # Hors ci.yml / ci-gate : condition de mise en service, pas de fusion.
 name: gateway-e2e
 
@@ -585,7 +585,8 @@ jobs:
             upstreams: NOTIFICATION_T1_UPSTREAM=notification:8080
             services: notification
             proof: notification NOTIFICATION_T1
-          # IMPORT_T2 reste sur api:80 (non livrée). BOARD_T5 et TRASH_PURGE_OWNER vont ensemble.
+          # IMPORT_T2 commutée (livrée), sans parcours : aucune suite n'appelle trello-files, donc pas de
+          # preuve pour elle. BOARD_T5 et TRASH_PURGE_OWNER vont ensemble.
           - config: services
             grep: "@notif|@attachment"
             profiles: >-
@@ -598,6 +599,7 @@ jobs:
               ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080
               NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
               NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080
+              IMPORT_T2_UPSTREAM=import:8080
             services: board attachment notification import
             proof: services ATTACHMENT_T1 ATTACHMENT_T2 NOTIFICATION_T1
     defaults:
