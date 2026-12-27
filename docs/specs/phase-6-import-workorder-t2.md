@@ -295,7 +295,7 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 ## Verrous et tests ajoutés (27/12/2026, après la fusion de la PR #98)
 - **M1, M2** : corrigés selon I-ADR-14 point 6. Tests à travers l'application : `TrelloAbandonLocksIT`, `TrelloAbandonTailLocksIT` (SC-IMPORT-021 et 064).
 - **SC-IMPORT-066, côté service** : `TrelloRoutingStateIT`. **SC-IMPORT-023, sens inverse** : `TrelloCrossWritesIT` et, chez attachment, `TrelloImportAfterSymfonyIT`. **SC-IMPORT-024, commutation pendant une copie** : `TrelloSwitchDuringCopyIT`.
-- Le comportement de Symfony y est lu dans le PHP puis rejoué en SQL. Le miroir contre Symfony exécuté et la commutation réelle restent à faire : [import-t2.md](../ci/requests/import-t2.md) IT2-3 et IT2-4.
+- Le comportement de Symfony y est lu dans le PHP puis réécrit en SQL et en Java : une erreur de lecture passerait inaperçue. Le miroir contre Symfony exécuté et la commutation réelle restent à faire : [import-t2.md](../ci/requests/import-t2.md) IT2-3 et IT2-4.
 
 ## Q-T2-3 : redirection des téléchargements de Trello
 
@@ -318,6 +318,7 @@ Un transfert réussi par Symfony ne répondrait pas non plus : Guzzle suit la re
 
 ```zsh
 (
+set +x
 read -r "U?Adresse du fichier : "; read -rs "K?Clé Trello : "; echo; read -rs "T?Jeton Trello : "; echo
 if [[ ! $U =~ '^https://(api\.)?trello\.com/1/cards/[a-f0-9]{24}/attachments/[a-f0-9]{24}/download/[A-Za-z0-9._~%-]+$' ]]; then echo "Adresse inattendue : rien n'est envoyé."
 elif [[ ! $K =~ '^[a-f0-9]{32}$' || ! $T =~ '^[A-Za-z0-9]{32,}$' || ${#T} -gt 256 ]]; then echo "Clé ou jeton mal formé : rien n'est envoyé."
@@ -326,7 +327,7 @@ printf 'url = "%s"\nheader = "Authorization: OAuth oauth_consumer_key=\\"%s\\", 
 curl -q -sSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-time 120 -o /dev/null -D - -K - |
 awk '{ sub(/\r$/, "") }
 /^HTTP\// { print "statut " $2 }
-tolower($1) == "location:" { u = $2
+tolower($1) == "location:" { u = $2; if (u ~ /^\/\//) u = "https:" u
   if (u !~ /^[A-Za-z][A-Za-z0-9+.-]*:\/\//) { print "  redirige vers : adresse relative"; next }
   sub(/^[^:]*:\/\//, "", u); sub(/[\/?#].*/, "", u); sub(/^.*@/, "", u); print "  redirige vers : " u }'
 fi

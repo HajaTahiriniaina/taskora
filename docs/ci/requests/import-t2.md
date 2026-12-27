@@ -36,10 +36,10 @@ La gateway ne sert pas l'écoute 8088 : aucun changement demandé. À adapter av
 4 transferts simultanés de fichiers de 100 Mio pendant un import de 20 Mio : aucun arrêt 137, `import` ≤ 1 229 Mio, `attachment` ≤ 90 % de sa limite. Répétition RB0–RB9 avec RB4 (retour arrière pendant une copie, SC-IMPORT-024) et RB5 (écritures croisées, SC-IMPORT-023).
 
 ## IT2-5. Ce que les tests de service prouvent déjà, et ce qui reste (27/12/2026)
-| Scénario | Prouvé en intégration | Reste, avec nginx ou compose |
+| Scénario | Couvert en intégration, Symfony étant réécrit en SQL d'après le PHP | Reste, avec nginx ou compose |
 |---|---|---|
 | SC-IMPORT-066 | `TrelloRoutingStateIT` : même état lu que Symfony, chaque route dans sa seule tranche | commutation `import:8080` puis `api:80`, 6 routes dans chaque sens (passe E) |
 | SC-IMPORT-023 | `TrelloCrossWritesIT`, `TrelloImportAfterSymfonyIT` : file commencée d'un côté et finie de l'autre | RB5 : pièces jointes, couvertures et liens comparés à un transfert entièrement Symfony |
 | SC-IMPORT-024 | `TrelloSwitchDuringCopyIT` : Symfony finit ou abandonne le fichier en cours de copie | RB4 : commutation pendant que le front boucle, doublons ≤ 1 |
 
-À mesurer pendant la répétition : la durée de « Laisser sur Trello » sur 1 200 fichiers. Une page de 500 fait 500 validations en base (0,14 à 0,26 s sur un Mac, plus sur un disque lent), pour une limite de 45 s.
+À mesurer pendant la répétition : la durée de « Laisser sur Trello » sur 1 200 fichiers. Une page de 500 fait 500 validations en base (0,14 à 0,26 s sur un Mac, plus sur un disque lent), pour une limite de 45 s. Au-delà d'environ 90 ms par validation, aucune page ne partirait.
