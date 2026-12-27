@@ -273,3 +273,13 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 - **Trello muet 10 s avant l'échéance de la passe** : ce n'est pas l'échéance d'EI6. Échec `Téléchargement impossible (réseau)`, comme Symfony sur un délai ; non compté dans `délai n`.
 - **`HttpTrelloClient#copy`** (code de T0) vide le reste d'un flux trop gros avant de se fermer : défaut réel, trouvé par `HttpTrelloClientDrainTest`, corrigé dans le lot CI.
 - **Droits SQL absents** : 500, rien d'écrit, comme board en T1.
+
+## Décisions de BackAli après la revue (27/12/2026, `0b083f2`)
+- **B1** : après une transaction à l'issue inconnue, attachment-service relit le reçu avant de supprimer un objet. Reçu présent avec la clé écrite → succès, rien n'est supprimé. Reçu d'un autre envoi → objets supprimés, résultat du gagnant. Reçu absent → objets supprimés. Relecture impossible → rien n'est supprimé, 500 : un objet orphelin vaut mieux qu'un fichier perdu.
+- **B2** : le filtre de formulaires de Spring MVC est coupé dans import-service. SC-IMPORT-053 couvre `PUT`, `PATCH` et `DELETE` urlencodés, sans jeton, sur toute route.
+- **B3, B4** : corrigés par BackTesteur, sans changer d'exigence.
+- **B5** : le fichier temporaire de téléchargement est créé en `0600` ; à confirmer par SonarCloud.
+- **502 et 504 d'attachment** : comme 503 (`pending`, `retryAfter` 10). **404** : comme 401 (file intacte, 500, `ERROR`), car le contrat ne connaît pas de 404 ; il signale une écoute 8088 non déployée.
+- **Écritures de la file** : `board_id` ajouté à chaque `UPDATE` (§3.1).
+- **Fichier trop lent avec deux tableaux actifs en continu** : l'attente de la place peut empêcher le comptage. Accepté, joint à Q-T2-1.
+- **Hors lot, à traiter à part** : board-service et identity-service n'ont pas non plus coupé ce filtre (lu, non essayé).
