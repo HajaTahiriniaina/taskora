@@ -318,3 +318,9 @@ PR #81, #82 et #89 fusionnées : les lots GT2, INF et CI sont ouverts. Tout rest
 ### R3. Validations à travers la pile (CI GitHub seulement)
 `gateway-compat` (passes A à D), `gateway-e2e`, mesures SC-GW-022 et 023. SC-GW-010 est joué en CI par la passe de retour (A puis B puis D, données écrites avant et relues après) ; la répétition RB0 à RB9 reste à faire et le ferme.
 Les mesures sur un exécuteur GitHub servent de référence pour l'écart avec et sans gateway ; les valeurs absolues seront relevées à nouveau en répétition.
+
+### R4. Questions pour Paul (27/12/2026)
+| Réf. | Question | Recommandation |
+|---|---|---|
+| **P-G1-7** | SC-GW-020 : dans les 10 s qui suivent l'arrêt de la gateway, nginx vise encore l'adresse en cache et la requête attend plus de 10 s (run 52119741625) ; ensuite, 502 immédiat. Le même délai existe aujourd'hui pour tout service arrêté. `proxy_connect_timeout` n'accepte pas de variable : le borner change aussi `legacy`, et nginx répond alors 504 et non 502 | **Oui** : `proxy_connect_timeout 5s` sur les 15 emplacements, et SC-GW-020 accepte 502 ou 504 en 10 s au plus. Seul effet en `legacy` : un service injoignable échoue plus vite. En attendant, le test reste rouge |
+| **P-G1-8** | Les 401 de la gateway portent `X-Content-Type-Options: nosniff`, comme identity, board, notification et import. Le 401 d'attachment ne l'a pas (`SecurityConfig` sans en-têtes) | **Oui**, écart nommé GD-5 : un en-tête de protection en plus, sans effet pour l'application |

@@ -1362,7 +1362,7 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 4. Conséquence en `legacy` : `api` est résolu à la requête (10 s) et non plus au démarrage de nginx, comme les autres amonts. Une recréation d'`api` n'exige plus de rechargement.
 5. `/uploads/` et l'écoute 8088 (claim, notifications, import, stockage) lisent toujours leurs amonts directs : aucun appel interne ne passe par la gateway.
 6. `set API_GATEWAY_UPSTREAM=gateway:8080` exige `UP` sur `http://gateway:8080/actuator/health` (3 s), avant toute écriture. `legacy` n'exige rien.
-7. `set` ne rend la main que lorsque plus aucun ancien worker n'accepte de connexion. `resolver_timeout 5s` : un amont retiré donne 502 en quelques secondes au lieu de 30 s d'attente, en `legacy` aussi.
+7. `set` ne rend la main que lorsque plus aucun ancien worker n'accepte de connexion. Limite connue : dans les 10 s qui suivent l'arrêt d'un conteneur, nginx vise encore son adresse en cache et la requête peut attendre plus de 10 s, en `legacy` comme avec la gateway (P-G1-7).
 
 ### G-ADR-11 — Corps de requête mal formé (G1)
 1. Un corps que Netty ne sait pas décoder, ou qui s'arrête avant sa fin, est une **erreur** du flux, jamais une fin de corps. La connexion vers l'amont est fermée sans bloc final ; le client reçoit 400 au corps vide si la réponse n'a pas commencé, sinon la connexion est fermée.
