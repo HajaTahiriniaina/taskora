@@ -14,12 +14,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Lectures et écritures de l'import, toutes dans la transaction de l'appelant. Les listes
  * d'identifiants rendues suivent l'ordre de la commande.
  */
 public interface TrelloImportWritePort {
+
+  /**
+   * Description d'une carte verrouillée.
+   *
+   * @param boardId tableau de la carte
+   * @param bytes taille de la description en octets (0 si absente)
+   * @param description {@code null} si absente ou plus grande que la borne demandée
+   */
+  record CardText(int boardId, long bytes, @Nullable String description) {}
+
+  /**
+   * Verrouille la carte et lit sa description, sauf au-delà de {@code maxBytes} ; vide : disparue.
+   */
+  Optional<CardText> lockCardText(int cardId, int maxBytes);
 
   /**
    * Reçu déjà enregistré.

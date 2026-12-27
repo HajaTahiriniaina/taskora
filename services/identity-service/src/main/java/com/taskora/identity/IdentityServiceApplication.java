@@ -1,5 +1,6 @@
 package com.taskora.identity;
 
+import java.security.Security;
 import java.util.Arrays;
 import java.util.Map;
 import org.springframework.boot.SpringApplication;
@@ -22,6 +23,11 @@ public class IdentityServiceApplication {
    * @param args arguments de la ligne de commande Spring Boot
    */
   public static void main(String[] args) {
+    // D-DNS : un service appelé arrêté ou recréé doit être rejoint vite ; la JVM garderait sinon
+    // l'échec de
+    // résolution 10 s et l'ancienne adresse 30 s. Lu à la première résolution seulement.
+    Security.setProperty("networkaddress.cache.negative.ttl", "0");
+    Security.setProperty("networkaddress.cache.ttl", "5");
     SpringApplication app = new SpringApplication(IdentityServiceApplication.class);
     boolean command =
         Arrays.stream(args)
