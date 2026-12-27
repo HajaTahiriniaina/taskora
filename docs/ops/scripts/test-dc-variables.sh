@@ -90,7 +90,10 @@ expect "clé « export » non doublée" "$(nb "$C" INTERNAL_SECRET_BOARD_TO_NOTI
 expect "clé vide indentée non doublée" "$(nb "$C" ATTACHMENT_DB_PASSWORD)" 0
 expect "les autres clés ajoutées" "$(nb "$C" INTERNAL_SECRET_BOARD_TO_ATTACHMENT)" 1
 expect STORAGE_DRIVER "$(valeur "$C" STORAGE_DRIVER)" local
-for n in $SECRETS_IMPORT BOARD_GRANT_TRELLO_IMPORT; do expect "sans import : $n absent" "$(nb "$C" "$n")" 0; done
+# Plan d'import du 27/12 : sans import, les deux secrets sont posés quand même (board n'aura pas à être recréé),
+# mais ni le mot de passe de base ni le droit.
+for n in INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT; do expect "sans import : $n posé" "$(nb "$C" "$n")" 1; done
+for n in IMPORT_DB_PASSWORD BOARD_GRANT_TRELLO_IMPORT; do expect "sans import : $n absent" "$(nb "$C" "$n")" 0; done
 prefixe_intact && ok "lignes existantes intactes" || bad "lignes existantes modifiées"
 
 cas dry 'DB_PASSWORD=factice

@@ -530,6 +530,7 @@ expect "clés d'import" "$(show | grep -c '^IMPORT_T[12]_UPSTREAM=api:80$')" 2
 expect "base et convertisseur non recréés" "$(depart_ids | cksum)" "$(tail -2 "$M/depart.txt" | cksum)"
 expect "checkout sur le commit déployé" "$(git -C "$PROD" rev-parse HEAD)" "$COMMIT"
 expect "fichier non suivi préservé" "$(cksum < "$PROD/note-non-suivie.txt")" "$(printf 'fichier non suivi à préserver\n' | cksum)"
+expect "révision de l'image d'attachment (porte de T4)" "$(docker image inspect "$(image_de attachment)" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" "$COMMIT"
 expect "limite mémoire de board" "$(docker inspect "$(cid board)" --format '{{.HostConfig.Memory}}')" 1073741824
 [ -s "$D_DC/dc-fin.txt" ] && [ -s "$OUT/home/taskora-backups/bascule-notification/dc-fin.txt" ] && ok "dc-fin.txt écrit" || ko "dc-fin.txt absent"
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
