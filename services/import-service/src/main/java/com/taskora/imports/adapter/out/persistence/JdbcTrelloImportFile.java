@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** File {@code taskora.trello_import_file} : seuls status, error et attachment_id sont écrits. */
@@ -19,13 +20,16 @@ public class JdbcTrelloImportFile implements TrelloImportFilePort {
 
   private final JdbcClient jdbc;
 
+  private final JdbcOperations batches;
+
   /**
    * Crée l'adaptateur.
    *
-   * @param jdbc client JDBC
+   * @param operations accès JDBC
    */
-  public JdbcTrelloImportFile(JdbcClient jdbc) {
-    this.jdbc = jdbc;
+  public JdbcTrelloImportFile(JdbcOperations operations) {
+    this.jdbc = JdbcClient.create(operations);
+    this.batches = operations;
   }
 
   @Override
@@ -80,14 +84,18 @@ public class JdbcTrelloImportFile implements TrelloImportFilePort {
 
   @Override
   public void deleteAbandoned(long boardId, List<Long> fileIds, String owner) {
-    jdbc.sql(
-            "DELETE FROM taskora.trello_import_file WHERE board_id = :boardId AND status <> 'done'"
-                + " AND id IN (SELECT file_id FROM `import`.file_claim WHERE owner = :owner"
-                + " AND file_id IN (:ids))")
-        .param("boardId", boardId)
-        .param("owner", owner)
-        .param("ids", fileIds)
-        .update();
+    // Ligne par ligne, par clé primaire : la lecture de la prise dans un DELETE la verrouille. Sur
+    // une liste, elle peut parcourir toute la table et bloquer les prises des autres. Même ordre
+    // croissant que les prises.
+    batches.batchUpdate(
+        "DELETE FROM taskora.trello_import_file"
+            + " WHERE id = ? AND board_id = ? AND status <> 'done'"
+            + " AND EXISTS (SELECT 1 FROM `import`.file_claim WHERE file_id = ? AND owner = ?)",
+        fileIds.stream()
+            .sorted()
+            .distinct()
+            .map(id -> new Object[] {id, boardId, id, owner})
+            .toList());
   }
 
   @Override
