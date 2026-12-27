@@ -1091,7 +1091,7 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
 - **Contexte** : T4 reprend `inspect`, `release` et `thumbnail` au contrat de Symfony ([ordre de travail T4](../specs/phase-4-attachment-workorder-t4.md)). D-ATT-5 = b. Aucune migration Flyway, aucun droit nouveau.
 - **Décision** :
   1. **Sécurité** : chaîne `/internal/**` séparée, `@Order(1)`, `InternalSecretFilter` sur le modèle de board et de N-ADR-13 ; `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` seul, en temps constant ; 401 pour tout chemin avant lecture du corps ; jamais de JWT. La chaîne `/api/**` et `/uploads/**` ne change pas.
-  2. **Inspection** : lecture séquentielle par `ObjectStoragePort.info`, échéance globale de 2,5 s (DV-31). Rejeté : lecture parallèle (un groupe de fils de plus pour 50 `HEAD` au plus, sans besoin mesuré). `LocalObjectStorage.info` applique `MimeRefinement` ; en S3, le type enregistré est rendu tel quel.
+  2. **Inspection** : lecture séquentielle par `ObjectStoragePort.info`, échéance globale de 2,5 s, vérifiée entre deux clés (DV-31). Rejeté : lecture parallèle (un groupe de fils de plus pour 50 `HEAD` au plus, sans besoin mesuré). `LocalObjectStorage.info` applique `MimeRefinement` ; en S3, le type enregistré est rendu tel quel.
   3. **Libération** : reçu lu, suppression, reçu écrit après, par `application.tx`. Table de reçus propre au service : la suppression est idempotente par nature et les clés ne sont jamais réutilisées. Rejeté : lire ou écrire `taskora.internal_event_receipt` (droit nouveau, sans gain).
   4. **DV-6 confirmée** : une clé hors `KeyPattern` n'atteint jamais un adaptateur ; elle est comptée dans `skipped`. Contrepartie : un fichier à ancienne clé non conforme resterait orphelin, d'où `V-ATT1` = 0 comme condition de bascule.
   5. **Suppression locale** : toutes les clés sont essayées, les erreurs agrégées comme en S3 (mineur 8 d'A-ATT-12), puis 500 et rejeu (DV-30).
@@ -1099,6 +1099,15 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
   7. **board** : propriétés séparées `board.storage.*` ; les deux variables vides → Symfony direct ; une seule → refus de démarrer ; les trois clients changent ensemble. Destination d'outbox inchangée. **Symfony** : second secret accepté sur ces trois endpoints seulement. **nginx** : trois emplacements de plus sur 8088, délais juste au-dessus de ceux de board.
   8. **Ordre de déploiement** : `attachment`, `api`, `web`, sondes sans effet, `board` (une recréation, commune avec notification T3 si possible), bascule. Un 401 sur `release` est définitif pour l'outbox : `board` ne reçoit le nouveau secret qu'après la preuve que les deux amonts l'acceptent.
 - **Conséquences** : SC-ATTACH-060 à 069, volets T4 de 028 et 032 ; quatre lots de code et un lot d'infrastructure, sans effet tant que les variables de board sont vides ; un test et deux scripts existants à modifier avec l'accord de Paul ; demande CI [attachment-t4.md](../ci/requests/attachment-t4.md).
+
+### A-ATT-27 — Mineurs de T4 levés avant la bascule, révision de l'image (BackAli, 27/12/2026)
+- **Contexte** : mineurs 1, 2 et 4 de la [revue de T4](../reviews/2026-12-23-attachment-t4.md) ; l'image en service doit prouver qu'elle les contient. Contrat inchangé.
+- **Décision** :
+  1. **Pilote local** : `download` et `openStream` passent par `realFile`, comme `read` (DV-9) ; un lien qui sort de la racine vaut « objet absent ».
+  2. **En-tête d'abord** : l'original n'est téléchargé que si l'en-tête, lu en flux puis abandonné (`abort`, jamais vidangé), est du type de la ligne et donne un plan de miniature. Une image corrompue après l'en-tête reste retéléchargée (parité). Contrepartie : une lecture partielle de plus par miniature produite.
+  3. **Un seul budget d'attente de 3 s** pour l'appel interne : place, lectures et attente d'un décodeur le consomment ; épuisé → `null`. `ThumbnailGeneratorPort.generate(source, plan, attenteMax)`, méthode par défaut ; les envois gardent 30 s.
+  4. **Révision** : étiquette `org.opencontainers.image.revision`, argument de construction `SOURCE_REVISION`, `unknown` s'il manque ou est vide. Un script de bascule refuse `unknown`.
+- **Limite** : ni un transfert S3 lent, ni un décodage commencé ne sont interrompus ; le budget est contrôlé entre les étapes. Un dépassement des 5 s de nginx reste possible dans ces deux cas ; board a déjà servi l'original à 4 s.
 
 ## 12. Décisions d'architecture de notification-service (phase 5)
 
