@@ -1,6 +1,7 @@
 package com.taskora.board;
 
 import com.taskora.board.config.CommandLineMode;
+import java.security.Security;
 import java.util.Arrays;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
@@ -24,6 +25,11 @@ public class BoardServiceApplication {
    *     --board.outbox-drain})
    */
   public static void main(String[] args) {
+    // D-DNS : un service appelé arrêté ou recréé doit être rejoint vite ; la JVM garderait sinon
+    // l'échec de
+    // résolution 10 s et l'ancienne adresse 30 s. Lu à la première résolution seulement.
+    Security.setProperty("networkaddress.cache.negative.ttl", "0");
+    Security.setProperty("networkaddress.cache.ttl", "5");
     launch(args).ifPresent(System::exit);
   }
 

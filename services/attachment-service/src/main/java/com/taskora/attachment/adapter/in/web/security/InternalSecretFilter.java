@@ -16,8 +16,9 @@ import org.springframework.security.web.authentication.preauth.PreAuthenticatedA
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Secret de board sur {@code /internal/**} (A-ATT-26) : contrôlé en temps constant, avant toute
- * lecture du corps. Avec le bon secret, toute autre méthode que {@code POST} répond 404.
+ * Secret d'un service appelant : board sur {@code /internal/**} (A-ATT-26), import-service sur
+ * {@code /internal/imports/**} (I-ADR-15). Contrôlé en temps constant, avant toute lecture du
+ * corps. Avec le bon secret, toute autre méthode que {@code POST} répond 404.
  */
 public final class InternalSecretFilter extends OncePerRequestFilter {
   /** Rôle de l'appelant authentifié. */
@@ -31,7 +32,7 @@ public final class InternalSecretFilter extends OncePerRequestFilter {
   /**
    * Crée le filtre.
    *
-   * @param secret {@code INTERNAL_SECRET_BOARD_TO_ATTACHMENT}
+   * @param secret secret attendu ; vide, tout est refusé
    */
   public InternalSecretFilter(String secret) {
     this.expected = secret.getBytes(StandardCharsets.UTF_8);
