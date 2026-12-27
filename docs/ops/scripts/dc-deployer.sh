@@ -41,7 +41,7 @@ if [ "$REPRISE" = 1 ]; then
   echo "REPRISE du déploiement de $COURT, dernière étape faite : $(etat_lit etape)"
   AVANT=$(etat_lit compose_avant)
   export COMPOSE_FILE="$AVANT"
-  [ "$(git -C "$CHECKOUT" rev-parse HEAD)" != "$COMMIT" ] || export COMPOSE_FILE="$(etat_lit compose_apres)"
+  [ "$(git -C "$CHECKOUT" rev-parse HEAD)" != "$COMMIT" ] || COMPOSE_FILE=$(etat_lit compose_apres)
 else
   bash "$OPS/dc-precontrole.sh" "$COMMIT" "$STOCKAGE" "$IMPORT" || stop "pré-contrôle rouge ; rien n'a été recréé"
   AVANT=$(fichiers_de notification) || stop "fichiers compose illisibles"
@@ -123,7 +123,8 @@ echo "== Checkout de production sur $COURT"
 if [ "$(git -C "$CHECKOUT" rev-parse HEAD)" != "$COMMIT" ]; then
   git -C "$CHECKOUT" checkout -q --detach "$COMMIT" || rouge "changement de commit refusé par git"
 fi
-export COMPOSE_FILE="$(etat_lit compose_apres)"
+COMPOSE_FILE=$(etat_lit compose_apres)
+export COMPOSE_FILE
 etape checkout
 
 image_cible() { docker image inspect "$PROJET-$1:dc-$COURT" --format '{{.Id}}'; }
@@ -283,7 +284,7 @@ etape controles
 FIN=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 (umask 077; echo "$FIN" > "$D/dc-fin.txt") || rouge "dc-fin.txt"
 # La porte « 0 × 5xx » de T3 de notification part de cet instant.
-mkdir -p -m 700 "$HOME/taskora-backups/bascule-notification" && cp "$D/dc-fin.txt" "$HOME/taskora-backups/bascule-notification/dc-fin.txt" || rouge "dc-fin.txt de notification"
+mkdir -p "$HOME/taskora-backups/bascule-notification" && chmod 700 "$HOME/taskora-backups/bascule-notification" && cp "$D/dc-fin.txt" "$HOME/taskora-backups/bascule-notification/dc-fin.txt" || rouge "dc-fin.txt de notification"
 etat_pose fini oui
 VERT=1
 

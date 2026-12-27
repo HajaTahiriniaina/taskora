@@ -78,7 +78,7 @@ dc_configuration() {
   local rep="$D/conf-$COURT" f
   local fichiers="docker-compose.yml docker-compose.notification-egress.yml docker-compose.attachment-$STOCKAGE.yml"
   [ "$IMPORT" != avec-import ] || fichiers="$fichiers docker-compose.import-egress.yml"
-  mkdir -p -m 700 "$rep" || return 1
+  mkdir -p "$rep" && chmod 700 "$D" "$rep" || return 1
   local args=()
   for f in $fichiers; do
     git -C "$CHECKOUT" show "$COMMIT:$f" > "$rep/$f" || return 1

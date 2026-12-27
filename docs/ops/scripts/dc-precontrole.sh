@@ -125,7 +125,6 @@ else
     [ -z "$cle" ] || [ "$cle" != "$a" ] || bad "attachment utiliserait la clé d'accès d'api (D-ATT-5 : clé distincte)"
   fi
   a="" cle=""
-  CONF=""
 fi
 
 echo "== Ressources"

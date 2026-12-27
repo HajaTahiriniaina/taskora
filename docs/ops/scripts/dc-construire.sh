@@ -26,7 +26,7 @@ libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 
 source_dir="$D/src-$COURT"
 if [ ! -f "$source_dir/.complet" ]; then
-  mkdir -p -m 700 "$source_dir" || stop "dossier des sources"
+  mkdir -p "$source_dir" && chmod 700 "$D" "$source_dir" || stop "dossier des sources"
   git -C "$SRC" archive "$COMMIT" backend frontend services docker | tar -x -C "$source_dir" || stop "extraction du commit"
   : > "$source_dir/.complet"
 fi

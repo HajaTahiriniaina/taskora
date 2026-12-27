@@ -50,7 +50,7 @@ done
 
 if [ -n "$A_AJOUTER" ] && [ "${DRY:-0}" != 1 ]; then
   D="$HOME/taskora-backups/deploiement-commun"
-  mkdir -p -m 700 "$D" || { echo "ARRET : dossier de sauvegarde (rien n'a été écrit)"; exit 1; }
+  mkdir -p "$D" && chmod 700 "$D" || { echo "ARRET : dossier de sauvegarde (rien n'a été écrit)"; exit 1; }
   S="$D/env-avant-$(date -u +%Y%m%d-%H%M%S)-$$"
   cp "$F" "$S" && chmod 600 "$S" && cmp -s "$F" "$S" || { echo "ARRET : sauvegarde du .env impossible (rien n'a été écrit)"; exit 1; }
   echo "sauvegarde : $S (0600)"

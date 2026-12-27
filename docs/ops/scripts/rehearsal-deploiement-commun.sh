@@ -544,6 +544,7 @@ rm -f "${OUT:?}/gardien"
 sleep 2
 if [ -s "$M/interdit.txt" ]; then ko "ancienne image d'api ou de web avec board nouveau : $(head -3 "$M/interdit.txt" | tr '\n' ' ')"
 else ok "jamais d'ancienne image d'api ou de web avec board nouveau (relevé chaque seconde)"; fi
+# shellcheck disable=SC2046 # un identifiant de conteneur par argument
 log "MEMOIRE (docker stats) : $(docker stats --no-stream --format '{{.Name}}={{.MemUsage}}' $(docker ps -q --filter "label=com.docker.compose.project=$P") | sed "s/$P-//; s/ \/ /\//" | tr '\n' ' ')"
 log "DISQUE images : $(for s in api web identity board notification attachment import jwt-public; do docker image inspect "$P-$s:latest" --format "$s={{.Size}}" 2> /dev/null; done | awk -F= '{printf "%s=%.0f Mio ", $1, $2 / 1048576}')"
 log "DISQUE $(docker system df --format '{{.Type}}={{.Size}}' | tr '\n' ' ')"
