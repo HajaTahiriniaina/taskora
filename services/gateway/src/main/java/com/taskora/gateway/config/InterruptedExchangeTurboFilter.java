@@ -12,13 +12,24 @@ import reactor.netty.channel.AbortedException;
 import reactor.netty.http.client.PrematureCloseException;
 
 /**
- * Le client Reactor Netty journalise avec sa pile toute erreur de connexion, coupures ordinaires
- * comprises (abandon du client, amont qui ferme). Ces seules coupures sont écartées : la même
- * erreur atteint {@code UpstreamErrorHandler}, qui écrit une ligne courte. Toute autre erreur reste
- * journalisée avec sa pile. Déclaré dans {@code logback-spring.xml}.
+ * Reactor et Reactor Netty journalisent avec leur pile des coupures ordinaires (abandon du client,
+ * amont qui ferme), que {@code UpstreamErrorHandler} traite déjà en une ligne courte. Deux cas sont
+ * écartés, et eux seuls :
+ *
+ * <ul>
+ *   <li>les erreurs de connexion du client Reactor Netty ;
+ *   <li>l'erreur de lecture côté client arrivée après la fin de l'échange, que Reactor abandonne
+ *       ({@code onErrorDropped}) : course entre l'abandon du client et la coupure de l'envoi.
+ * </ul>
+ *
+ * <p>Toute autre erreur reste journalisée avec sa pile. Déclaré dans {@code logback-spring.xml}.
  */
 public final class InterruptedExchangeTurboFilter extends TurboFilter {
   private static final String CLIENT_LOGGER = "reactor.netty.http.client.HttpClientConnect";
+  private static final String DROPPED_LOGGER = "reactor.core.publisher.Operators";
+
+  /** Message exact de la fermeture de la connexion entrante dans Reactor Netty. */
+  private static final String INBOUND_CLOSED = "Connection has been closed";
 
   @Override
   public FilterReply decide(
@@ -28,17 +39,31 @@ public final class InterruptedExchangeTurboFilter extends TurboFilter {
       @Nullable String format,
       Object @Nullable [] params,
       @Nullable Throwable error) {
-    return error != null && CLIENT_LOGGER.equals(logger.getName()) && isInterruption(error)
-        ? FilterReply.DENY
-        : FilterReply.NEUTRAL;
+    if (error == null) {
+      return FilterReply.NEUTRAL;
+    }
+    boolean ignored =
+        switch (logger.getName()) {
+          case CLIENT_LOGGER -> isInterruption(error);
+          case DROPPED_LOGGER -> isInboundInterruption(error);
+          default -> false;
+        };
+    return ignored ? FilterReply.DENY : FilterReply.NEUTRAL;
+  }
+
+  private static boolean isInboundInterruption(Throwable error) {
+    return error instanceof AbortedException && INBOUND_CLOSED.equals(error.getMessage())
+        || isReset(error);
   }
 
   private static boolean isInterruption(Throwable error) {
-    if (error instanceof AbortedException
+    return error instanceof AbortedException
         || error instanceof PrematureCloseException
-        || error instanceof ClosedChannelException) {
-      return true;
-    }
+        || error instanceof ClosedChannelException
+        || isReset(error);
+  }
+
+  private static boolean isReset(Throwable error) {
     String message = error instanceof IOException ? error.getMessage() : null;
     return message != null
         && (message.contains("Connection reset") || message.contains("Broken pipe"));
