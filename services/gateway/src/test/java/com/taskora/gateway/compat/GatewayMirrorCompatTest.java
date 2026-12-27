@@ -34,7 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * SC-GW-002 et SC-GW-029 — miroir à travers {@code web}. {@code -Dcompat.mirror.phase=record}
  * (passe A, {@code legacy}) enregistre les réponses normalisées ; {@code compare} (passe B, {@code
  * gateway:8080}) rejoue le même corpus sur un jeu neuf et compare statut, corps et en-têtes. L'état
- * effectif du fichier d'amonts est contrôlé : une passe jouée dans le mauvais état échoue.
+ * effectif du fichier d'amonts est contrôlé : une passe jouée dans le mauvais état échoue. Tout le
+ * corpus est joué et comparé avant l'échec, qui liste tous les écarts.
  */
 @Tag("compat")
 class GatewayMirrorCompatTest {
@@ -72,21 +73,45 @@ class GatewayMirrorCompatTest {
         .isEqualTo(compare);
 
     Instant start = Instant.now().minusSeconds(1);
-    List<Seen> seen = play();
+    List<String> failures = new ArrayList<>();
+    List<Seen> seen = play(failures);
     Path reference = dir.resolve("reference.json");
+    String logs = GatewayCompatStack.logsSince("gateway", start);
     if (!compare) {
-      assertThat(GatewayCompatStack.logsSince("gateway", start))
-          .as("passe de référence : aucune requête par la gateway")
-          .doesNotContainPattern("(GET|POST) /api/\\S* [0-9]{3} [A-Z0-9_]+ [0-9]+ms");
+      collect(
+          failures,
+          () ->
+              assertThat(logs)
+                  .as("passe de référence : aucune requête par la gateway")
+                  .doesNotContainPattern("(GET|POST) /api/\\S* [0-9]{3} [A-Z0-9_]+ [0-9]+ms"));
+      // Écrite même avec des écarts (la passe échoue) : la comparaison les rapporte aussi.
       Files.createDirectories(dir);
       Files.write(reference, JSON.writeValueAsBytes(seen));
-      return;
+    } else {
+      collect(failures, () -> assertPassedThroughTheGateway(logs));
+      if (Files.exists(reference)) {
+        compare(
+            Arrays.asList(JSON.readValue(Files.readAllBytes(reference), Seen[].class)),
+            seen,
+            dir,
+            failures);
+      } else {
+        failures.add("référence de la passe legacy absente : " + reference);
+      }
     }
-    assertPassedThroughTheGateway(GatewayCompatStack.logsSince("gateway", start));
-    compare(Arrays.asList(JSON.readValue(Files.readAllBytes(reference), Seen[].class)), seen, dir);
+    assertThat(failures).as("tous les écarts de la phase %s", phase).isEmpty();
   }
 
-  private static void compare(List<Seen> before, List<Seen> after, Path dir) throws IOException {
+  private static void collect(List<String> failures, Runnable check) {
+    try {
+      check.run();
+    } catch (AssertionError e) {
+      failures.add(e.getMessage());
+    }
+  }
+
+  private static void compare(List<Seen> before, List<Seen> after, Path dir, List<String> failures)
+      throws IOException {
     List<Case> corpus = MirrorCorpus.cases();
     assertThat(before).hasSize(corpus.size());
     assertThat(after).hasSize(corpus.size());
@@ -109,7 +134,7 @@ class GatewayMirrorCompatTest {
     }
     Files.write(dir.resolve("observed-gaps.txt"), observed);
     Files.write(dir.resolve("unnamed-gaps.txt"), unnamed);
-    assertThat(unnamed).as("écarts non nommés entre les deux passes").isEmpty();
+    unnamed.forEach(gap -> failures.add("écart non nommé entre les deux passes : " + gap));
   }
 
   private static boolean matchesGap(String gap, Seen legacy, Seen gateway) {
@@ -131,31 +156,48 @@ class GatewayMirrorCompatTest {
     return s.status() + " " + s.headers() + " " + body.substring(0, Math.min(400, body.length()));
   }
 
-  private static List<Seen> play() {
+  private static List<Seen> play(List<String> failures) {
     String run = UUID.randomUUID().toString().substring(0, 8);
     Map<String, String> values = new HashMap<>(Map.of("run", run));
     List<Seen> seen = new ArrayList<>();
     for (Case c : MirrorCorpus.cases()) {
-      if (c.settle()) {
-        settle(c, values);
+      try {
+        seen.add(playOne(c, values, run, failures));
+      } catch (AssertionError | RuntimeException e) {
+        failures.add(c.label() + " : " + e);
+        seen.add(new Seen(c.label(), 0, Map.of(), ""));
       }
-      RawHttp.Response r = send(c, values);
-      String status = c.label() + " → " + r.status();
-      if (c.expect().isEmpty()) {
-        assertThat(r.status()).as(status).isLessThan(500);
-      } else {
-        assertThat(r.status()).as("%s %s", status, r.bodyText()).isIn(c.expect());
-      }
-      for (Capture capture : c.captures()) {
-        JsonNode picked = capture.pick().apply(JSON.readTree(r.bodyText()));
-        assertThat(picked.isMissingNode())
-            .as("%s : valeur « %s » absente", c.label(), capture.name())
-            .isFalse();
-        values.put(capture.name(), picked.asString());
-      }
-      seen.add(record(c, r, run));
     }
     return seen;
+  }
+
+  private static Seen playOne(
+      Case c, Map<String, String> values, String run, List<String> failures) {
+    if (c.settle()) {
+      settle(c, values);
+    }
+    RawHttp.Response r = send(c, values);
+    boolean expected = c.expect().isEmpty() ? r.status() < 500 : c.expect().contains(r.status());
+    if (!expected) {
+      String body = MirrorNormalizer.normalize(r.bodyText(), run);
+      failures.add(
+          c.label()
+              + " → "
+              + r.status()
+              + ", attendu "
+              + (c.expect().isEmpty() ? "< 500" : c.expect())
+              + " "
+              + body.substring(0, Math.min(400, body.length())));
+    }
+    for (Capture capture : c.captures()) {
+      JsonNode picked = capture.pick().apply(JSON.readTree(r.bodyText()));
+      if (picked.isMissingNode()) {
+        failures.add(c.label() + " : valeur « " + capture.name() + " » absente");
+      } else {
+        values.put(capture.name(), picked.asString());
+      }
+    }
+    return record(c, r, run);
   }
 
   private static Seen record(Case c, RawHttp.Response r, String run) {

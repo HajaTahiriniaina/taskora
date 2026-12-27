@@ -151,7 +151,8 @@ final class MirrorCorpus {
         Body.declaredOnly("application/json", 65L * 1024),
         413);
     get(Who.NONE, "/api/health", 200);
-    get(Who.INVALID, "/api/health", 200);
+    // Publique mais sous le pare-feu « api » de Symfony (jwt) : un jeton invalide y est refusé.
+    get(Who.INVALID, "/api/health", 401);
   }
 
   private void boards() {
@@ -337,7 +338,8 @@ final class MirrorCorpus {
                         .findFirst()
                         .map(b -> b.at("/id"))
                         .orElse(n.at("/absent"))));
-    get(Who.OWNER, "/api/boards/{imported}/trello-files", 200);
+    // IMPORT_T2_UPSTREAM=import:8080 sur la pile ; T2 absente d'import-service, qui répond 404.
+    get(Who.OWNER, "/api/boards/{imported}/trello-files", 404);
     json(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/transfer", "{}", 0);
     bare(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/retry", 0);
     bare(Who.OWNER, "DELETE", "/api/boards/{imported}/trello-files", 0);

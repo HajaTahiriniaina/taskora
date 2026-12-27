@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -29,14 +30,14 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * SC-GW-001, 003, 005, 006, 010, 020 et GD-2 à travers {@code web}, dans l'état où la passe a
  * trouvé la pile ({@code legacy} ou {@code gateway:8080}), rendu à la fin. L'amont est prouvé par
- * {@code X-Taskora-Backend} (absent : Symfony) et, pour identity, par la plage d'identifiants des
- * comptes (≥ 1 000 000, AUTO_INCREMENT aligné par le job).
+ * {@code X-Taskora-Backend} (absent : Symfony) et, pour identity, par la table {@code
+ * identity.user_account}, où seul identity-service écrit les inscriptions. L'identifiant du compte
+ * ne prouve rien : {@code taskora.user} reçoit ceux d'identity, et son AUTO_INCREMENT les suit.
  */
 @Tag("compat")
 class GatewayRoutingCompatTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Duration FOLLOWED = Duration.ofSeconds(5);
-  private static final long IDENTITY_FIRST_ID = 1_000_000;
 
   private static Map<String, String> initial;
   private static String token;
@@ -119,9 +120,9 @@ class GatewayRoutingCompatTest {
         .as("POST /content reste sur Symfony")
         .isNull();
     assertThat(GatewayWire.get(WEB, "/api/health", null).status()).isEqualTo(200);
-    assertThat(register().get("user").get("id").asLong() >= IDENTITY_FIRST_ID)
+    assertThat(registerAndLocate().upstream())
         .as("inscription servie par l'amont d'identity du fichier")
-        .isEqualTo("identity:8080".equals(effective.get("IDENTITY_UPSTREAM")));
+        .isEqualTo(effective.get("IDENTITY_UPSTREAM"));
   }
 
   @Test
@@ -144,9 +145,9 @@ class GatewayRoutingCompatTest {
     String identity = initial.get("IDENTITY_UPSTREAM");
     assertThat(identity).isEqualTo("identity:8080");
     try {
-      switchIdentity("api:80", false);
+      switchIdentity("api:80");
     } finally {
-      switchIdentity(identity, true);
+      switchIdentity(identity);
     }
     assertThat(upstreams()).isEqualTo(initial);
   }
@@ -158,16 +159,59 @@ class GatewayRoutingCompatTest {
     } else {
       GatewayCompatStack.set(assignment, also);
     }
-    GatewayCompatStack.await(
-        assignment + " suivi", FOLLOWED, () -> java.util.Objects.equals(served(p), marker(value)));
+    awaitUpstream(
+        assignment,
+        value,
+        () -> {
+          String marker = served(p);
+          return new Answer(marker == null ? "api:80" : marker + ":8080", System.nanoTime());
+        });
   }
 
-  private static void switchIdentity(String value, boolean service) {
-    GatewayCompatStack.set("IDENTITY_UPSTREAM=" + value);
-    GatewayCompatStack.await(
-        "IDENTITY_UPSTREAM=" + value + " suivi",
-        FOLLOWED,
-        () -> (register().get("user").get("id").asLong() >= IDENTITY_FIRST_ID) == service);
+  private static void switchIdentity(String value) {
+    String assignment = "IDENTITY_UPSTREAM=" + value;
+    GatewayCompatStack.set(assignment);
+    awaitUpstream(assignment, value, GatewayRoutingCompatTest::registerAndLocate);
+  }
+
+  /** Amont qui a répondu, et instant ({@code System.nanoTime}) de sa réponse. */
+  private record Answer(String upstream, long at) {}
+
+  /** Sonde toutes les 200 ms : l'amont attendu doit avoir répondu dans les 5 s qui suivent set. */
+  private static void awaitUpstream(String assignment, String expected, Supplier<Answer> probe) {
+    long start = System.nanoTime();
+    while (true) {
+      Answer answer = probe.get();
+      Duration after = Duration.ofNanos(answer.at() - start);
+      if (expected.equals(answer.upstream()) && after.compareTo(FOLLOWED) <= 0) {
+        return;
+      }
+      assertThat(after)
+          .as(
+              "%s non suivi en 5 s : réponse de %s après %d ms",
+              assignment, answer.upstream(), after.toMillis())
+          .isLessThan(FOLLOWED);
+      GatewayCompatStack.pause(200);
+    }
+  }
+
+  /** Inscrit un compte neuf, puis cherche dans la base lequel des deux amonts l'a créé. */
+  private static Answer registerAndLocate() {
+    String email = "gw-routage-" + UUID.randomUUID() + "@exemple.test";
+    register(email);
+    long at = System.nanoTime();
+    String count =
+        GatewayCompatStack.docker(
+            "exec",
+            GatewayCompatStack.container("database"),
+            "sh",
+            "-c",
+            "mariadb -uroot -p\"$MARIADB_ROOT_PASSWORD\" -N -B identity -e"
+                + " \"SELECT COUNT(*) FROM user_account WHERE email = '"
+                + email
+                + "'\"");
+    assertThat(count).as("comptes identity de cette inscription").isIn("0", "1");
+    return new Answer("1".equals(count) ? "identity:8080" : "api:80", at);
   }
 
   @Test
@@ -405,7 +449,10 @@ class GatewayRoutingCompatTest {
   }
 
   private static JsonNode register() {
-    String email = "gw-routage-" + UUID.randomUUID() + "@exemple.test";
+    return register("gw-routage-" + UUID.randomUUID() + "@exemple.test");
+  }
+
+  private static JsonNode register(String email) {
     RawHttp.Response r =
         post(
             "/api/auth/register",
