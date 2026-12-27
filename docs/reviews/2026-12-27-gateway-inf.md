@@ -74,3 +74,41 @@ Correction attendue : confirmer la cause, puis borner `resolver_timeout` (avis B
 - Fin de `nginx-routing-gateway.sh`, migration et journal public sur la tête (job arrêté par B2).
 - Aucun conteneur, image ni pile lancés ici : nginx, `taskora-upstream` et compose jugés sur lecture et CI.
 - SC-GW-010 en répétition (RB0 à RB9), SC-GW-027, volet « service recréé » de SC-GW-021.
+
+## Contre-revue (27/12/2026, `2c472b6..7e86a0f`)
+
+### Verdict : REFUSÉ pour fusion en l'état (un seul rouge produit : SC-GW-020)
+Les corrections de code sont acceptées. `gateway-nginx-routing`, requis par `ci-gate`, reste rouge en attente de P-G1-7.
+
+### Contrôles
+- Local, JDK 25, ciblé : `spotless:check checkstyle:check verify` avec `-Dtest=...` (crochets, nosniff, clés de liste, journaux, routes publiques et internes, architecture), `-Djacoco.skip` : 156 tests, 0 échec, 0 ignoré. Couverture, `-Pquality`, `rewrite:dryRun` non relancés ici.
+- CI, run 52119741625 (`41634fc`) : build, qualité, Sonar, image, Dependency-Check, Trivy et `gateway-compat` verts ; `gateway-nginx-routing` et `board-compat` rouges ; `import-memory` et `frontend-e2e-board` annulés (non vérifiés).
+- Tête `7e86a0f`, run 52122292577 : non vérifié (seul `changes` fini), de même que `gateway-e2e` et `gateway-measures` de la tête. Depuis `41634fc` : retrait de `resolver_timeout` et documentation seulement.
+
+### B1 : levé
+- Corpus entier comparé : artefact du run, 135 cas de référence, passes A, B, D jouées, `unnamed-gaps.txt` vide, écarts observés tous nommés (GD-1, GD-3, GD-4). Les cas 30 et 119 sont identiques.
+- Cas 12 : le miroir n'est pas aveugle. `/api/health` est une route publique (`PublicRoutes`), la gateway relaie le jeton invalide et Symfony répond lui-même son 401, sans nosniff, dans les deux passes. La gateway n'y ajoute rien ; l'affirmation contraire est fausse pour ce cas. `X-Content-Type-Options` fait bien partie des en-têtes comparés.
+- Crochets : les filtres jugent la forme échappée, qui se décode comme l'originale ; `Restore` ne remet la forme brute que si la cible sortante en est l'échappement exact. Aucun contournement trouvé (jeton, routes interdites, famille). Mineur : aucun test ne combine crochets et route interdite ou préfixe public.
+- Clés de liste : seule la forme `"<n>":{"items":[` est masquée, avec témoins.
+
+### B2 : cause établie, correction en attente (P-G1-7)
+- Mesure sur `41634fc` : juste après `stop` ou `rm`, les requêtes des workers à l'adresse en cache n'ont pas de réponse en 10 s ; après 11 s, 502 en 11 ms au plus. Mon hypothèse `resolver_timeout` est écartée. Le reste du script a tourné et passé (`nginx -t` en échec, gateway bloquée, 20 commutations, requête longue).
+- P-G1-7 est fondée : les 15 emplacements `/api/` n'ont pas de `proxy_connect_timeout`. À dire à Paul : (a) la borne de 10 s vient du test, SC-GW-020 ne demande que « 502 » ; (b) ce que reçoit finalement le client dans cette fenêtre, et après combien de temps, n'est pas mesuré (défaut nginx : 60 s) ; (c) « même délai pour tout service arrêté » est déduit, non mesuré ; (d) `/uploads/` n'est pas couvert par la proposition.
+
+### `board-compat` : préexistant, intermittent
+`T2MirrorCompatibilityTest.archiveAndTrashWrites:406` : Symfony rend [3, 5], board [5, 3]. Tri `deleted_at DESC` à la seconde (`JdbcArchiveTrashReadModel.java:117`, départage `c.id` ; aucun départage côté `TrashController.php:36`) : le résultat dépend du passage d'une seconde entre les deux suppressions. La PR ne touche ni ce test, ni le code de board, ni `backend/`. À confier à BackTesteur ; une relance du job suffit sans garantie.
+
+### M1 : partiellement traité
+La configuration `services` est verte sur `41634fc` (32 tests passés, 0 ignoré). Sa preuve ne porte que sur `ATTACHMENT_T1`, `ATTACHMENT_T2`, `NOTIFICATION_T1`. Board y est commuté mais sans preuve par famille (la configuration `board C1, C5` couvre board seul). `ATTACHMENT_T3`, `NOTIFICATION_T2`, `IMPORT_T1` et `IMPORT_T2` (laissé sur `api:80`) n'ont aucun parcours : à couvrir en répétition.
+
+### P-G1-8 : question incomplète (mineur)
+Le 401 d'attachment est bien sans nosniff (`SecurityConfig.java:50,84`). Mais celui de Symfony aussi (cas 12) : pour toute route protégée encore servie par `api:80` (tranche en `legacy`, `IMPORT_T2`, route inconnue), la gateway ajoute l'en-tête. GD-5 doit le dire. Le miroir ne le voit pas, ses 401 protégés venant de services qui posent déjà nosniff.
+
+### Mineurs de la revue
+Traités : 2 (limite documentée, trace DEBUG), 4, 3 pour `nginx -t` (la relève non confirmée reste sans test). Partiel : 6 (mesure inscrite dans G-ADR-15, `mem_limit` reste à 512 Mio). Restants : 1, 5, 7. 8 : build vert sur `41634fc`, stabilité toujours non établie.
+
+### Intégrité des tests : conforme
+`da5324a` et `a6027fe` précèdent le code. `e6d8ce9`, `745807d`, `2c598eb` ne touchent aucun test. Script nginx durci (30 s à 10 s, arrêt et suppression) ; aucun `@Disabled`, seuil ni exclusion.
+
+### Avant la mise en service
+Décision P-G1-7 et SC-GW-020 vert ; CI de la tête verte ; GD-5 nommé ; répétition RB0 à RB9 (SC-GW-010), avec les parcours sans e2e et la valeur de `mem_limit` ; SC-GW-027 ; volet « service recréé » de SC-GW-021.
