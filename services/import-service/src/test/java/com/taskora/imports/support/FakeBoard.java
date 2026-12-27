@@ -15,19 +15,28 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * board-service simulé sur une socket brute : compte les connexions, garde les requêtes telles que
  * reçues et permet de perdre la réponse (coupure avant ou pendant), de répondre n'importe quel
- * statut ou de retenir la réponse.
+ * statut ou de retenir la réponse. Les requêtes d'abandon sont contrôlées contre
+ * board-service.internal.yaml ({@link #violations()}) et reçoivent 204 par défaut.
  */
 public final class FakeBoard implements AutoCloseable {
+  private static final JsonMapper JSON = JsonMapper.builder().build();
 
   /** Requête reçue ; noms d'en-têtes en minuscules. */
   public record Received(String method, String path, Map<String, String> headers, byte[] body) {
@@ -47,9 +56,10 @@ public final class FakeBoard implements AutoCloseable {
       boolean cutBefore,
       boolean cutDuring,
       @Nullable CountDownLatch hold,
-      Duration latency) {
+      Duration latency,
+      long padded) {
     public static Reply of(int status, String body) {
-      return new Reply(status, body, false, false, null, Duration.ZERO);
+      return new Reply(status, body, false, false, null, Duration.ZERO, 0);
     }
 
     public static Reply created(long boardId, int cardLinks) {
@@ -62,21 +72,36 @@ public final class FakeBoard implements AutoCloseable {
 
     /** La requête est lue en entier, puis la connexion est fermée sans réponse. */
     public static Reply cut() {
-      return new Reply(0, "", true, false, null, Duration.ZERO);
+      return new Reply(0, "", true, false, null, Duration.ZERO, 0);
     }
 
     /** En-têtes puis corps tronqué. */
     public static Reply truncated() {
-      return new Reply(201, result(77, 3), false, true, null, Duration.ZERO);
+      return new Reply(201, result(77, 3), false, true, null, Duration.ZERO, 0);
     }
 
     /** Réponse 201 retenue jusqu'à l'ouverture du verrou (60 s au plus). */
     public static Reply held(CountDownLatch release) {
-      return new Reply(201, result(77, 3), false, false, release, Duration.ZERO);
+      return new Reply(201, result(77, 3), false, false, release, Duration.ZERO, 0);
     }
 
     public static Reply slow(Duration latency) {
-      return new Reply(201, result(77, 3), false, false, null, latency);
+      return new Reply(201, result(77, 3), false, false, null, latency, 0);
+    }
+
+    /** 204 de l'abandon. */
+    public static Reply noContent() {
+      return of(204, "");
+    }
+
+    /** 204 retenu jusqu'à l'ouverture du verrou (60 s au plus). */
+    public static Reply heldNoContent(CountDownLatch release) {
+      return new Reply(204, "", false, false, release, Duration.ZERO, 0);
+    }
+
+    /** Corps de {@code length} octets, envoyé tant que le client lit. */
+    public static Reply flood(int status, long length) {
+      return new Reply(status, "", false, false, null, Duration.ZERO, length);
     }
 
     private static String result(long boardId, int cardLinks) {
@@ -90,6 +115,10 @@ public final class FakeBoard implements AutoCloseable {
   private final AtomicInteger maxActive = new AtomicInteger();
   private final List<Received> requests = new CopyOnWriteArrayList<>();
   private final Queue<Reply> script = new ConcurrentLinkedQueue<>();
+  private final List<String> violations = new CopyOnWriteArrayList<>();
+  private final AtomicLong written = new AtomicLong();
+  private volatile CountDownLatch flooded = new CountDownLatch(1);
+  private volatile Consumer<Received> hook = r -> {};
   private volatile CountDownLatch received = new CountDownLatch(1);
 
   public FakeBoard() {
@@ -110,6 +139,10 @@ public final class FakeBoard implements AutoCloseable {
     script.clear();
     connections.set(0);
     maxActive.set(0);
+    violations.clear();
+    written.set(0);
+    flooded = new CountDownLatch(1);
+    hook = r -> {};
     received = new CountDownLatch(1);
   }
 
@@ -120,6 +153,26 @@ public final class FakeBoard implements AutoCloseable {
 
   public List<Received> requests() {
     return requests;
+  }
+
+  /** Écarts au contrat des requêtes d'abandon reçues. */
+  public List<String> violations() {
+    return violations;
+  }
+
+  /** Action exécutée à la réception d'une requête, avant la réponse. */
+  public void onRequest(Consumer<Received> action) {
+    hook = action;
+  }
+
+  /** Octets d'une réponse {@link Reply#flood} que le client a laissé envoyer. */
+  public long written() {
+    try {
+      flooded.await(30, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    return written.get();
   }
 
   public int connections() {
@@ -170,10 +223,19 @@ public final class FakeBoard implements AutoCloseable {
       try {
         maxActive.accumulateAndGet(now, Math::max);
         String[] parts = start.split(" ");
-        requests.add(new Received(parts[0], parts[1], headers, body(in, headers)));
+        Received request = new Received(parts[0], parts[1], headers, body(in, headers));
+        requests.add(request);
+        boolean abandon = request.path().endsWith("/abandon");
+        if (abandon) {
+          check(request);
+        }
         received.countDown();
+        hook.accept(request);
         Reply reply = script.poll();
-        respond(socket.getOutputStream(), reply == null ? Reply.created(77, 3) : reply);
+        if (reply == null) {
+          reply = abandon ? Reply.noContent() : Reply.created(77, 3);
+        }
+        respond(socket.getOutputStream(), reply);
       } finally {
         active.decrementAndGet();
       }
@@ -182,7 +244,51 @@ public final class FakeBoard implements AutoCloseable {
     }
   }
 
-  private static void respond(OutputStream out, Reply reply) throws IOException {
+  private static final Pattern ABANDON_PATH =
+      Pattern.compile("^/internal/imports/trello/([1-9][0-9]{0,9})/abandon$");
+
+  /** board-service.internal.yaml, {@code abandonTrelloFiles}. */
+  private void check(Received r) {
+    var path = ABANDON_PATH.matcher(r.path());
+    require(path.matches() && Long.parseLong(path.group(1)) <= Integer.MAX_VALUE, "chemin");
+    require("POST".equals(r.method()), "méthode");
+    require(Sentinels.SECRET_TO_BOARD.equals(r.header("X-Internal-Secret")), "secret");
+    require(r.header("Authorization") == null, "Authorization");
+    require(String.valueOf(r.header("Content-Type")).startsWith("application/json"), "type");
+    require(r.body().length <= 4 * 1024 * 1024, "plus de 4 Mio");
+    try {
+      JsonNode root = JSON.readTree(r.body());
+      require(root.isObject() && root.propertyNames().equals(Set.of("files")), "racine");
+      JsonNode files = root.path("files");
+      require(files.isArray() && files.size() >= 1 && files.size() <= 500, "files : 1 à 500");
+      for (JsonNode f : files) {
+        require(f.propertyNames().equals(Set.of("cardId", "name", "url")), "champs");
+        JsonNode card = f.path("cardId");
+        require(card.isIntegralNumber() && card.canConvertToInt() && card.asInt() >= 1, "cardId");
+        require(text(f.path("name"), 255), "name");
+        require(text(f.path("url"), 1000), "url");
+      }
+    } catch (JacksonException e) {
+      violations.add("JSON illisible");
+    }
+  }
+
+  private static boolean text(JsonNode node, int max) {
+    if (!node.isString()) {
+      return false;
+    }
+    String value = node.stringValue();
+    int length = value.codePointCount(0, value.length());
+    return length >= 1 && length <= max;
+  }
+
+  private void require(boolean ok, String what) {
+    if (!ok) {
+      violations.add(what);
+    }
+  }
+
+  private void respond(OutputStream out, Reply reply) throws IOException {
     try {
       if (reply.hold() != null) {
         reply.hold().await(60, TimeUnit.SECONDS);
@@ -202,11 +308,31 @@ public final class FakeBoard implements AutoCloseable {
         "HTTP/1.1 "
             + reply.status()
             + " X\r\nContent-Type: application/json\r\nContent-Length: "
-            + body.length
+            + (reply.padded() > 0 ? reply.padded() : body.length)
             + "\r\nConnection: close\r\n\r\n";
     out.write(head.getBytes(StandardCharsets.US_ASCII));
+    if (reply.padded() > 0) {
+      flood(out, reply.padded());
+      return;
+    }
     out.write(body, 0, reply.cutDuring() ? 5 : body.length);
     out.flush();
+  }
+
+  private void flood(OutputStream out, long length) {
+    byte[] block = " ".repeat(64 * 1024).getBytes(StandardCharsets.US_ASCII);
+    try {
+      for (long left = length; left > 0; left -= block.length) {
+        int n = (int) Math.min(block.length, left);
+        out.write(block, 0, n);
+        written.addAndGet(n);
+      }
+      out.flush();
+    } catch (IOException ignored) {
+      // le client a cessé de lire
+    } finally {
+      flooded.countDown();
+    }
   }
 
   private static String line(InputStream in) throws IOException {

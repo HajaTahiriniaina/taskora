@@ -122,10 +122,10 @@ class TrelloImportSecretIT extends ImportApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-IMPORT-048 — /internal/imports/trello/1/abandon : 404 avec le secret d'import, 401 sans")
+      "SC-IMPORT-048 — /internal/imports/trello/1/abandon : 400 (files vide) avec le secret d'import, 401 sans")
   void abandonNotDeclared() {
     String path = "/internal/imports/trello/1/abandon";
-    assertThat(rawInternal("POST", path, SECRET, null, "{\"files\":[]}").status()).isEqualTo(404);
+    assertThat(rawInternal("POST", path, SECRET, null, "{\"files\":[]}").status()).isEqualTo(400);
     assertThat(rawInternal("POST", path, null, null, "{\"files\":[]}").status()).isEqualTo(401);
   }
 }

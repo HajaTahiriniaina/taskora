@@ -4,7 +4,8 @@
 # A lancer par l'utilisateur (D-ATT-10) : bash mesures-attachment-t1.sh
 # Jouable avant le déploiement commun. Ecrit $D/mesures-attachment-t1.txt, lu par go-attachment-t1.sh.
 # M8 et M10 (« utiles ») ne sont pas rejouées : elles ne bloquent rien.
-# DEROGATION_M3_M6=1 : décision écrite de Paul si M3 (hors motif) ou M6 (clé partagée) n'est pas nul.
+# DEROGATION_M3_M6=<référence> : si M3 (hors motif) ou M6 (clé partagée) n'est pas nul, référence (D-...) de la
+# décision écrite de Paul, consignée dans docs/specs/decisions.md ; le go l'affiche.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 export D="${D_ATTACH:-$HOME/taskora-backups/bascule-attachment}"
@@ -14,7 +15,7 @@ stop() { echo "ARRET : $*, aucun verdict"; exit 1; }
 # shellcheck source=commun-attachment.sh
 . "$OPS/commun-attachment.sh" || exit 1
 OUT="$D/mesures-attachment-t1.txt"
-: > "$OUT"
+echo "MESURES_EPOCH=$(date +%s)" > "$OUT"
 q() { # q ETIQUETTE SQL
   local r
   r=$(dbq "SET SESSION TRANSACTION READ ONLY; $2" < /dev/null) || stop "$1 en échec"
@@ -51,8 +52,13 @@ ko=""
 grep -qE '^M3 .* hors_motif=0$' "$OUT" || ko="$ko M3"
 grep -qE '^M6 miniatures_partagees=0 apercus_partages=0 ' "$OUT" || ko="$ko M6"
 if [ -z "$ko" ]; then echo "VERDICT_T1=OK" | tee -a "$OUT"
-elif [ "${DEROGATION_M3_M6:-0}" = 1 ]; then
-  { echo "DEROGATION_M3_M6=1 :$ko"; echo "VERDICT_T1=OK"; } | tee -a "$OUT"
+elif [ -n "${DEROGATION_M3_M6:-}" ]; then
+  ref=$DEROGATION_M3_M6
+  [[ "$ref" =~ ^D-[A-Za-z0-9-]+$ ]] || stop "DEROGATION_M3_M6 doit être la référence d'une décision écrite (D-...)"
+  grep -qE "(^|[^A-Za-z0-9-])$ref([^A-Za-z0-9-]|\$)" "$OPS/../../specs/decisions.md" ||
+    stop "décision $ref absente de docs/specs/decisions.md"
+  echo "dérogation pour$ko" | tee -a "$OUT"
+  { echo "DEROGATION_M3_M6=$ref"; echo "VERDICT_T1=OK"; } | tee -a "$OUT"
 else
   echo "VERDICT_T1=ROUGE ($ko non nul : décision de Paul avant la bascule)" | tee -a "$OUT"
   exit 1

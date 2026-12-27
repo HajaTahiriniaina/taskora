@@ -58,11 +58,11 @@ public class AttachmentServiceApplication {
    * @param args arguments
    */
   public static void main(String[] args) {
-    // Un convertisseur arrêté n'a plus de nom dans le DNS de Docker : la JVM garderait cet échec
-    // 10 s après son retour (SC-ATTACH-055). Lu une seule fois, à la première résolution ;
-    // java.security
-    // fixant déjà la valeur, -Dsun.net.inetaddr.negative.ttl serait sans effet.
+    // D-DNS : un convertisseur arrêté ou recréé doit être rejoint vite (SC-ATTACH-055) ; la JVM
+    // garderait sinon l'échec de résolution 10 s et l'ancienne adresse 30 s. Lu à la première
+    // résolution seulement ; java.security fixe déjà l'échec, qu'un -D ne remplacerait pas.
     Security.setProperty("networkaddress.cache.negative.ttl", "0");
+    Security.setProperty("networkaddress.cache.ttl", "5");
     if (StorageCheckRunner.requested(args)) {
       System.exit(storageCheck(args));
     }

@@ -5,7 +5,9 @@
 # Usage : check-attachment-t1.sh chaud|essai [T0_UTC]
 #   chaud : contrôles techniques seuls (appelé par go-attachment-t1.sh)
 #   essai : à lancer APRES l'essai ; exige en plus, dans le journal de web depuis T0 et hors requêtes des
-#           scripts (curl), les trois gestes : image affichée, aperçu d'un fichier texte, téléchargement.
+#           scripts (curl), les quatre gestes : image affichée, aperçu d'un fichier texte, téléchargement,
+#           et contenu d'une pièce jointe refusé (404) à un compte non membre du tableau.
+#           Conforme : pose la marque $D/at1-conforme.txt (T0), effacée par tout contrôle rouge relancé.
 #           T0 par défaut : celui de la dernière bascule ($D/at1-T0.txt).
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
@@ -22,7 +24,7 @@ T0="${2:-$(cat "$D/at1-T0.txt" 2> /dev/null)}"
 . "$OPS/commun-attachment.sh" || exit 1
 ko=0
 incomplet=0
-bad() { echo "ROUGE : $*"; ko=1; }
+bad() { echo "ROUGE : $*"; ko=1; rm -f "$D/at1-conforme.txt"; }
 
 echo "contrôle attachment T1 ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
 # shellcheck disable=SC2086 # un service par mot
@@ -69,6 +71,19 @@ if [ "$MODE" = essai ]; then
   p=$(g '"GET /api/attachments/[0-9]+/content HTTP/[^"]*" 200 ')
   t=$(g '"GET /uploads/[^" ?]+\?download=1 HTTP/[^"]*" (200|206|301|302|304) ')
   echo "essai (réussites depuis T0) : image affichée $i ; aperçu d'un fichier $p ; téléchargement $t"
+  # Refus à un non-membre : la même pièce jointe servie (200) à un compte et refusée (404) à un autre.
+  refus=0
+  for id in $(sed -nE 's#.*"GET /api/attachments/([0-9]+)/content HTTP/[^"]*" 404 .*#\1#p' <<< "$nav" | sort -u); do
+    [ "$(g "\"GET /api/attachments/$id/content HTTP/[^\"]*\" 200 ")" = 0 ] || refus=$((refus + 1))
+  done
+  echo "essai : contenu refusé à un compte non membre $refus"
+  if [ "$refus" = 0 ]; then
+    incomplet=1
+    id=$(sed -nE 's#.*"GET /api/attachments/([0-9]+)/content HTTP/[^"]*" 200 .*#\1#p' <<< "$nav" | tail -n 1)
+    echo "essai incomplet : connecté avec un compte non membre du tableau, console du navigateur, coller :"
+    echo "  fetch('/api/attachments/${id:-<identifiant après le geste b>}/content',{headers:{Authorization:'Bearer '+localStorage.getItem('taskora.token')}}).then(r=>console.log(r.status))"
+    echo "  attendu : 404"
+  fi
   [ "$i" -ge 1 ] && [ "$p" -ge 1 ] && [ "$t" -ge 1 ] || {
     echo "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
     incomplet=1
@@ -77,7 +92,9 @@ fi
 if [ "$ko" = 0 ] && [ "$incomplet" = 1 ]; then
   echo "ESSAI INCOMPLET : finis l'essai et relance"
   exit 2
-elif [ "$ko" = 0 ]; then echo "CONTROLE $MODE : CONFORME"
+elif [ "$ko" = 0 ]; then
+  [ "$MODE" != essai ] || echo "$T0" > "$D/at1-conforme.txt"
+  echo "CONTROLE $MODE : CONFORME"
 else
   echo "CONTROLE $MODE : NON CONFORME"
   echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set ATTACHMENT_T1_UPSTREAM=api:80"

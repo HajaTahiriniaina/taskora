@@ -69,7 +69,7 @@ bash docs/ops/scripts/mesures-attachment-t1.sh        # jouable avant DC ; T1 su
 | M12 latence de Symfony | **bascule** : le go la remesure juste avant, puis compare (p95 ≤ Symfony + 20 ms, sinon retour) |
 | M8, M10 | non rejouées (« utiles ») |
 
-M3 ou M6 non nuls : décision écrite de Paul, puis `DEROGATION_M3_M6=1`.
+M3 ou M6 non nuls : décision écrite de Paul dans `decisions.md`, puis `DEROGATION_M3_M6=<sa référence D-...>` (affichée par le go). Le go refuse des mesures de plus de 24 h. Une base sans image ou une image servie autrement qu'en 200 ou 302 (301 avec URL publique) est rouge.
 
 ## 3. Bascule de T1 (une clé : `ATTACHMENT_T1_UPSTREAM`)
 
@@ -79,15 +79,16 @@ cd /Users/macos/Sites/wt-attach-t1            # ou le dépôt à jour qui contie
 DRY=1 bash docs/ops/scripts/go-attachment-t1.sh
 bash docs/ops/scripts/go-attachment-t1.sh
 ```
-Le go s'arrête **avant** de commuter sur : pré-contrôle ; amont inattendu ; mesures absentes ou rouges ; aucun compte rendu de répétition ; stockage différent d'`api` ; clé d'accès partagée ; `attachment` non sain, sans sortie ou sans volume ; volume illisible ; objet réel non accessible par `attachment` ; board ou notification non conformes ; `storage-check` ; sauvegarde ; référence `verify`.
+Le go s'arrête **avant** de commuter sur : pré-contrôle ; amont inattendu ; mesures absentes ou rouges ; aucun compte rendu de répétition ; stockage différent d'`api` ; clé d'accès partagée ; `attachment` non sain, sans sortie ou sans volume ; volume illisible ; `push_egress` retiré à `notification` par la configuration résolue ; aucune image en base ; image récente ou plus ancienne non accessible par `attachment` ; board ou notification non conformes ; `storage-check` ; sauvegarde ; référence `verify`.
 **Après** la commutation, il remet `api:80` sur : contrôle rouge, interruption ou terminal fermé : autre amont ou conteneur changé ; objet réel non servi ; aucune requête arrivée à `attachment` ; latence ; sondes (0 × 5xx, ≤ 5 sans réponse par route) ; 5xx ; `ERROR` ; URL signée au journal ; `verify`.
 
-**Essai** (fenêtre privée du navigateur), trois gestes, tous comptés dans le journal de `web` :
+**Essai** (fenêtre privée du navigateur), quatre gestes, tous comptés dans le journal de `web` :
 1. ouvrir un tableau et une carte qui montre une image ;
 2. ouvrir en aperçu une pièce jointe texte, CSV ou JSON ;
-3. télécharger une pièce jointe avec « Télécharger ».
+3. télécharger une pièce jointe avec « Télécharger » ;
+4. avec un second compte **non membre** du tableau : contenu de la pièce jointe du geste 2 refusé en 404 (commande de console donnée par le contrôle).
 
-Puis `bash docs/ops/scripts/check-attachment-t1.sh essai` (0 conforme, 1 rouge, 2 essai incomplet), et `.env` : `ATTACHMENT_T1_UPSTREAM=attachment:8080`.
+Puis `bash docs/ops/scripts/check-attachment-t1.sh essai` (0 conforme, 1 rouge, 2 essai incomplet ; conforme, il pose la marque `at1-conforme.txt`, qu'exige T2 et qu'efface tout contrôle rouge relancé), et `.env` : `ATTACHMENT_T1_UPSTREAM=attachment:8080`.
 
 **Retour** (aucune donnée à recopier, les téléchargements en cours se terminent) :
 ```

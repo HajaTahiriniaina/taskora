@@ -18,6 +18,8 @@ on:
       - docs/ops/scripts/check-t2.sh
       - docker-compose.attachment-s3.yml
       - docker-compose.attachment-local.yml
+      - frontend/**
+      - services/attachment-service/**
       - .github/workflows/rehearsal-attachment-t1.yml
 
 permissions: {}

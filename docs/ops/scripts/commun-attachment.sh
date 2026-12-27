@@ -23,9 +23,11 @@
 #   att_illisibles                        pilote local : nombre d'entrées du volume illisibles par attachment
 #   att_storage_check JOURNAL             écrit, relit, supprime 1 objet de contrôle (écriture réelle)
 #   att_verify baseline|check DOSSIER JOURNAL    code de la commande --attachment.verify
-#   att_cles_images N                     N clés d'images (à ne jamais afficher ni écrire)
+#   att_cles_images N [ASC]               N clés d'images, les plus récentes (ASC : les plus anciennes) ; à ne
+#                                         jamais afficher ni écrire
 #   att_suivre HOTE:PORT|web CLE          code HTTP final d'un octet de /uploads/<clé>, redirection suivie
-#   att_latence N                         « n=… p50=… p95=… » (ms) de GET /uploads/<clé d'image> par web
+#   att_latence N                         « n=… p50=… p95=… » (ms) de GET /uploads/<clé d'image> par web ; code 1
+#                                         si la base échoue, sans image, ou pour une réponse autre que 200/302
 #   att_connexions                        connexions de web vers attachment:8080, 60 s (preuve d'amont)
 #   att_depuis [T0]                       début de la fenêtre jugée (au plus 1 h, après le dernier démarrage)
 #   att_tranches_precedentes DEPUIS       porte : board (check-t2.sh t5) et notification sans erreur
@@ -178,8 +180,8 @@ att_verify() { # att_verify baseline|check DOSSIER JOURNAL
     "--attachment.verify=$1" --attachment.verify.baseline-file=/verify/baseline.json < /dev/null > "$3" 2>&1
 }
 
-att_cles_images() {
-  dbq "SET SESSION TRANSACTION READ ONLY; SELECT storage_key FROM taskora.attachment WHERE storage_key REGEXP '[.](png|jpg|gif|webp)\$' ORDER BY id DESC LIMIT $1" < /dev/null
+att_cles_images() { # att_cles_images N [ASC] : code de la requête ; un résultat vide est à refuser par l'appelant
+  dbq "SET SESSION TRANSACTION READ ONLY; SELECT storage_key FROM taskora.attachment WHERE storage_key REGEXP '[.](png|jpg|gif|webp)\$' ORDER BY id ${2:-DESC} LIMIT $1" < /dev/null
 }
 
 # Depuis le conteneur web (réseaux et noms de la pile), premier octet seulement, redirection suivie : prouve
@@ -191,18 +193,28 @@ att_suivre() {
 }
 
 att_latence() { # att_latence N : N requêtes après 100 d'échauffement, sur les clés d'images ; rien n'est écrit
-  local n=$1 k cles i t m=""
+  local n=$1 k cles i t r c liste pub m=""
   cles=()
+  liste=$(att_cles_images 200) || { echo "base illisible : aucune mesure" >&2; return 1; }
   while IFS= read -r k; do
     k=${k%$'\r'}
     [ -z "$k" ] || cles[${#cles[@]}]=$k
-  done <<< "$(att_cles_images 200)"
-  [ "${#cles[@]}" -gt 0 ] || { echo "n=0 p50=- p95=-"; return 0; }
+  done <<< "$liste"
+  [ "${#cles[@]}" -gt 0 ] || { echo "aucune image en base : aucune mesure" >&2; return 1; }
+  # 301 : seulement quand une URL publique de stockage est renseignée (redirection permanente de Symfony).
+  pub=$(att_valeur api AWS_S3_PUBLIC_URL) || { echo "environnement d'api illisible" >&2; return 1; }
   for ((i = 0; i < 100; i++)); do
     curl -s -m 10 -o /dev/null "$BASE/uploads/${cles[$((i % ${#cles[@]}))]}" < /dev/null
   done
   for ((i = 0; i < n; i++)); do
-    t=$(curl -s -m 10 -o /dev/null -w '%{time_total}' "$BASE/uploads/${cles[$((i % ${#cles[@]}))]}" < /dev/null) || return 1
+    r=$(curl -s -m 10 -o /dev/null -w '%{http_code} %{time_total}' "$BASE/uploads/${cles[$((i % ${#cles[@]}))]}" < /dev/null) || return 1
+    c=${r%% *}
+    t=${r#* }
+    case "$c" in
+      200 | 302) ;;
+      301) [ -n "$pub" ] || { echo "image non servie (code 301 sans URL publique)" >&2; return 1; } ;;
+      *) echo "image non servie (code $c) à la requête $((i + 1))" >&2; return 1 ;;
+    esac
     m="$m$t
 "
   done
