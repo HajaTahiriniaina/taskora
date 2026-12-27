@@ -1,6 +1,7 @@
 package com.taskora.imports.config;
 
 import com.taskora.imports.adapter.out.internal.HttpAttachmentImportClient;
+import com.taskora.imports.adapter.out.internal.HttpBoardAbandonClient;
 import com.taskora.imports.adapter.out.internal.HttpBoardImportClient;
 import com.taskora.imports.adapter.out.persistence.JdbcBoardAccess;
 import com.taskora.imports.adapter.out.persistence.JdbcFileClaim;
@@ -17,6 +18,8 @@ import com.taskora.imports.application.port.out.TrelloClientPort;
 import com.taskora.imports.application.port.out.TrelloImportFilePort;
 import com.taskora.imports.application.port.out.UnitOfWorkPort;
 import com.taskora.imports.application.port.out.UserDirectoryPort;
+import com.taskora.imports.application.service.AbandonFilesService;
+import com.taskora.imports.application.service.AbandonLimits;
 import com.taskora.imports.application.service.CheckTrelloCredentialsService;
 import com.taskora.imports.application.service.ImportTrelloService;
 import com.taskora.imports.application.service.TransferFilesService;
@@ -98,6 +101,29 @@ public class UseCaseConfig {
         new HttpAttachmentImportClient(
             properties.attachmentInternalUrl(), properties.secretToAttachment()),
         new LocalTemporaryFiles(),
+        clock,
+        limits);
+  }
+
+  @Bean
+  AbandonLimits abandonLimits() {
+    return AbandonLimits.defaults();
+  }
+
+  @Bean
+  AbandonFilesService abandonFiles(
+      ImportProperties properties,
+      JdbcClient jdbc,
+      PlatformTransactionManager transactionManager,
+      TrelloImportFilePort files,
+      MonotonicClockPort clock,
+      AbandonLimits limits) {
+    FileClaimPort claims = new JdbcFileClaim(jdbc);
+    UnitOfWorkPort unitOfWork = new JdbcUnitOfWork(new TransactionTemplate(transactionManager));
+    return new AbandonFilesService(
+        claims,
+        new FileOutcomeTransactions(unitOfWork, claims, files),
+        new HttpBoardAbandonClient(properties.boardInternalUrl(), properties.secretToBoard()),
         clock,
         limits);
   }

@@ -3,6 +3,7 @@ package com.taskora.imports.application.tx;
 import com.taskora.imports.application.port.out.FileClaimPort;
 import com.taskora.imports.application.port.out.TrelloImportFilePort;
 import com.taskora.imports.application.port.out.UnitOfWorkPort;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
@@ -71,6 +72,20 @@ public class FileOutcomeTransactions {
           files.markDelayed(boardId, fileId, error);
           return true;
         });
+  }
+
+  /**
+   * Page écrite par board-service : les lignes encore tenues quittent la file avec leurs prises.
+   *
+   * @param boardId tableau
+   * @param fileIds fichiers envoyés
+   * @param owner passe
+   */
+  public void abandoned(long boardId, List<Long> fileIds, String owner) {
+    unitOfWork.inTransaction(() -> {
+      files.deleteAbandoned(boardId, fileIds, owner);
+      claims.releaseAll(fileIds, owner);
+    });
   }
 
   private boolean owned(long fileId, String owner, BooleanSupplier write) {

@@ -1,6 +1,7 @@
 package com.taskora.imports.adapter.in.web;
 
 import com.taskora.imports.adapter.in.web.security.AuthenticatedUser;
+import com.taskora.imports.application.port.in.AbandonFilesUseCase;
 import com.taskora.imports.application.port.in.AuthorizeTrelloFilesUseCase;
 import com.taskora.imports.application.port.in.FileStatusQuery;
 import com.taskora.imports.application.port.in.RetryFilesUseCase;
@@ -13,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Routes {@code trello-files} : jeton (filtre), tableau, accès, puis corps pour {@code transfer}
- * seul. La route {@code DELETE} n'est pas servie.
+ * seul.
  */
 @RestController
 public class TrelloFilesController {
@@ -30,6 +32,7 @@ public class TrelloFilesController {
   private final FileStatusQuery status;
   private final TransferFilesUseCase transfer;
   private final RetryFilesUseCase retry;
+  private final AbandonFilesUseCase abandon;
 
   /**
    * Crée le contrôleur.
@@ -38,16 +41,19 @@ public class TrelloFilesController {
    * @param status état
    * @param transfer passe de transfert
    * @param retry remise en attente
+   * @param abandon « laisser sur Trello »
    */
   public TrelloFilesController(
       AuthorizeTrelloFilesUseCase access,
       FileStatusQuery status,
       TransferFilesUseCase transfer,
-      RetryFilesUseCase retry) {
+      RetryFilesUseCase retry,
+      AbandonFilesUseCase abandon) {
     this.access = access;
     this.status = status;
     this.transfer = transfer;
     this.retry = retry;
+    this.abandon = abandon;
   }
 
   /**
@@ -100,6 +106,21 @@ public class TrelloFilesController {
       @PathVariable String id, @AuthenticationPrincipal AuthenticatedUser me) {
     long boardId = authorized(id, me);
     retry.retry(boardId);
+    return state(boardId);
+  }
+
+  /**
+   * Laisse sur Trello les fichiers non copiés ; le corps n'est jamais lu.
+   *
+   * @param id tableau
+   * @param me appelant
+   * @return état
+   */
+  @DeleteMapping(BASE)
+  public Map<String, @Nullable Object> abandon(
+      @PathVariable String id, @AuthenticationPrincipal AuthenticatedUser me) {
+    long boardId = authorized(id, me);
+    abandon.abandon(boardId);
     return state(boardId);
   }
 

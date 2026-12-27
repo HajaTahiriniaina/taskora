@@ -32,6 +32,15 @@ public interface TrelloImportFilePort {
   void retry(long boardId, int limit);
 
   /**
+   * Retire de la file les lignes non copiées que la passe tient encore.
+   *
+   * @param boardId tableau
+   * @param fileIds fichiers, au moins un
+   * @param owner passe
+   */
+  void deleteAbandoned(long boardId, List<Long> fileIds, String owner);
+
+  /**
    * Passe une ligne en attente à {@code done} ; sans identifiant si la pièce jointe a disparu.
    *
    * @param boardId tableau

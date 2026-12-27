@@ -242,7 +242,10 @@ public class TransferFilesService implements TransferFilesUseCase {
       return;
     }
     outcomes.delayed(
-        file.boardId(), file.id(), pass.owner, FIRST_DELAY.equals(previous) ? SECOND_DELAY : FIRST_DELAY);
+        file.boardId(),
+        file.id(),
+        pass.owner,
+        FIRST_DELAY.equals(previous) ? SECOND_DELAY : FIRST_DELAY);
     log(file, "échéance comptée", begun);
   }
 

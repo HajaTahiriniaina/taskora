@@ -24,9 +24,9 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
- * Sécurité de T1 et T2 (I-ADR-9), sans état : les deux routes d'import et les trois routes {@code
- * trello-files} servies exigent un jeton porteur au format Lexik ; la santé et la page d'erreur
- * sont permises ; tout le reste répond 404 en JSON.
+ * Sécurité de T1 et T2 (I-ADR-9), sans état : les deux routes d'import et les quatre routes {@code
+ * trello-files} exigent un jeton porteur au format Lexik ; la santé et la page d'erreur sont
+ * permises ; tout le reste répond 404 en JSON.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
@@ -43,6 +43,7 @@ public class SecurityConfig {
             paths.matcher("/api/import/trello"),
             paths.matcher("/api/import/trello/check"),
             paths.matcher(HttpMethod.GET, "/api/boards/{id:\\d+}/trello-files"),
+            paths.matcher(HttpMethod.DELETE, "/api/boards/{id:\\d+}/trello-files"),
             paths.matcher(HttpMethod.POST, "/api/boards/{id:\\d+}/trello-files/transfer"),
             paths.matcher(HttpMethod.POST, "/api/boards/{id:\\d+}/trello-files/retry"));
     LexikAuthenticationEntryPoint lexik = new LexikAuthenticationEntryPoint();
