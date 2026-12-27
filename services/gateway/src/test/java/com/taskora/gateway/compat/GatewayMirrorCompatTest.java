@@ -62,7 +62,7 @@ class GatewayMirrorCompatTest {
 
   @Test
   @DisplayName(
-      "SC-GW-002 SC-GW-029 mêmes statuts, corps et en-têtes avec et sans gateway, hors GD-1, GD-3 et GD-4")
+      "SC-GW-002 SC-GW-029 mêmes statuts, corps et en-têtes avec et sans gateway, hors GD-1 et GD-3 à GD-5")
   void sameResponsesWithAndWithoutGateway() throws IOException {
     String phase = CompatTarget.require("compat.mirror.phase");
     assertThat(phase).isIn("record", "compare");
@@ -137,7 +137,7 @@ class GatewayMirrorCompatTest {
     unnamed.forEach(gap -> failures.add("écart non nommé entre les deux passes : " + gap));
   }
 
-  private static boolean matchesGap(String gap, Seen legacy, Seen gateway) {
+  static boolean matchesGap(String gap, Seen legacy, Seen gateway) {
     String body = new String(Base64.getDecoder().decode(gateway.body()), StandardCharsets.UTF_8);
     return switch (gap) {
       case MirrorCorpus.GD1 ->
@@ -147,8 +147,27 @@ class GatewayMirrorCompatTest {
                   "\\{\"code\":401,\"message\":\"(JWT Token not found|Invalid JWT Token)\"}");
       case MirrorCorpus.GD3 -> gateway.status() == 400;
       case MirrorCorpus.GD4 -> gateway.status() == 404;
+      case MirrorCorpus.GD5 -> addsOnlyNosniff(legacy, gateway);
       default -> false;
     };
+  }
+
+  /**
+   * GD-5 : même 401, avec {@code nosniff} en plus. Seule autre différence admise : le marqueur de
+   * test {@code X-Taskora-Backend: attachment}, que la gateway ne pose pas sur ses propres refus
+   * (éteint en exploitation).
+   */
+  private static boolean addsOnlyNosniff(Seen legacy, Seen gateway) {
+    Map<String, List<String>> expected = new HashMap<>(legacy.headers());
+    if (expected.containsKey("X-Content-Type-Options")) {
+      return false;
+    }
+    expected.put("X-Content-Type-Options", List.of("nosniff"));
+    expected.remove("X-Taskora-Backend", List.of("attachment"));
+    return legacy.status() == 401
+        && gateway.status() == 401
+        && legacy.body().equals(gateway.body())
+        && expected.equals(gateway.headers());
   }
 
   private static String describe(Seen s) {

@@ -2,6 +2,7 @@ package com.taskora.gateway.compat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.taskora.gateway.compat.GatewayMirrorCompatTest.Seen;
 import com.taskora.gateway.compat.MirrorCorpus.Case;
 import com.taskora.gateway.compat.MirrorCorpus.Who;
 import com.taskora.gateway.domain.routing.Family;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,7 +33,7 @@ import org.yaml.snakeyaml.Yaml;
  * observés par la passe B.
  */
 class GatewayMirrorScopeTest {
-  private static final Set<String> NAMED_GAPS = Set.of("GD-1", "GD-2", "GD-3", "GD-4");
+  private static final Set<String> NAMED_GAPS = Set.of("GD-1", "GD-2", "GD-3", "GD-4", "GD-5");
   private static final Set<String> METHODS =
       Set.of("get", "head", "post", "put", "patch", "delete");
   private static final List<Case> CORPUS = MirrorCorpus.cases();
@@ -100,11 +102,11 @@ class GatewayMirrorScopeTest {
   }
 
   @Test
-  @DisplayName("SC-GW-029 les écarts du corpus sont GD-1, GD-3 et GD-4 (GD-2 : test de routage)")
+  @DisplayName("SC-GW-029 les écarts du corpus sont GD-1 et GD-3 à GD-5 (GD-2 : test de routage)")
   void corpusGapsAreTheClosedList() {
     Set<String> used =
         CORPUS.stream().map(Case::gap).filter(Objects::nonNull).collect(Collectors.toSet());
-    assertThat(used).containsExactlyInAnyOrder("GD-1", "GD-3", "GD-4");
+    assertThat(used).containsExactlyInAnyOrder("GD-1", "GD-3", "GD-4", "GD-5");
     assertThat(NAMED_GAPS).containsAll(used);
     // GD-1 ne vaut que sans jeton valide ; GD-3 et GD-4 que sur les chemins visés.
     assertThat(CORPUS.stream().filter(c -> "GD-1".equals(c.gap())).map(Case::who))
@@ -113,6 +115,55 @@ class GatewayMirrorScopeTest {
         .allMatch(c -> c.path().matches(".*[\\\\^\"<>`].*"));
     assertThat(CORPUS.stream().filter(c -> "GD-4".equals(c.gap())))
         .noneMatch(c -> c.path().startsWith("/api/"));
+    // GD-5 : sans jeton valide, sur les seules routes d'attachment-service.
+    assertThat(CORPUS.stream().filter(c -> "GD-5".equals(c.gap())))
+        .allMatch(c -> c.who() == Who.NONE || c.who() == Who.INVALID)
+        .allMatch(c -> RouteTable.resolve(c.method(), c.path()).name().startsWith("ATTACHMENT_"));
+  }
+
+  private static Seen seen(int status, String body, String... headers) {
+    Map<String, List<String>> all = new LinkedHashMap<>();
+    for (int i = 0; i < headers.length; i += 2) {
+      all.put(headers[i], List.of(headers[i + 1]));
+    }
+    return new Seen("cas", status, all, body);
+  }
+
+  @Test
+  @DisplayName("SC-GW-029 GD-5 n'admet que nosniff en plus sur un même 401")
+  void gd5AdmitsOnlyTheAddedNosniff() {
+    // Corps en base64, comme dans les réponses enregistrées.
+    String body = "YQ==";
+    String other = "Yg==";
+    String type = "Content-Type";
+    String json = "application/json";
+    String nosniff = "X-Content-Type-Options";
+    String marker = "X-Taskora-Backend";
+    Seen legacy = seen(401, body, type, json, marker, "attachment");
+    Seen gateway = seen(401, body, type, json, nosniff, "nosniff");
+    assertThat(GatewayMirrorCompatTest.matchesGap("GD-5", legacy, gateway)).isTrue();
+    assertThat(
+            GatewayMirrorCompatTest.matchesGap(
+                "GD-5",
+                seen(401, body, type, json),
+                seen(401, body, type, json, nosniff, "nosniff")))
+        .isTrue();
+    for (Seen refused :
+        List.of(
+            seen(401, body, type, json),
+            seen(403, body, type, json, nosniff, "nosniff"),
+            seen(401, other, type, json, nosniff, "nosniff"),
+            seen(401, body, nosniff, "nosniff"),
+            seen(401, body, type, json, nosniff, "autre"),
+            seen(401, body, type, json, nosniff, "nosniff", "Vary", "Origin"))) {
+      assertThat(GatewayMirrorCompatTest.matchesGap("GD-5", legacy, refused)).isFalse();
+    }
+    // En-tête perdu (le cas inverse) et marqueur d'un autre service : jamais admis.
+    assertThat(GatewayMirrorCompatTest.matchesGap("GD-5", gateway, legacy)).isFalse();
+    assertThat(
+            GatewayMirrorCompatTest.matchesGap(
+                "GD-5", seen(401, body, type, json, marker, "board"), gateway))
+        .isFalse();
   }
 
   @Test
@@ -155,7 +206,7 @@ class GatewayMirrorScopeTest {
 
   @Test
   @Tag("compat")
-  @DisplayName("SC-GW-029 tout écart observé par la passe B est GD-1 à GD-4")
+  @DisplayName("SC-GW-029 tout écart observé par la passe B est GD-1 à GD-5")
   void observedGapsAreNamed() throws IOException {
     Path dir = Path.of(CompatTarget.require("compat.mirror.dir"));
     assertThat(Files.readAllLines(dir.resolve("unnamed-gaps.txt"))).isEmpty();

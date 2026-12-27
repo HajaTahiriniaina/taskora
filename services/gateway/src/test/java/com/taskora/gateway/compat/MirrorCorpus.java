@@ -25,6 +25,7 @@ final class MirrorCorpus {
   static final String GD1 = "GD-1";
   static final String GD3 = "GD-3";
   static final String GD4 = "GD-4";
+  static final String GD5 = "GD-5";
   static final int MIB = 1024 * 1024;
 
   enum Who {
@@ -338,11 +339,15 @@ final class MirrorCorpus {
                         .findFirst()
                         .map(b -> b.at("/id"))
                         .orElse(n.at("/absent"))));
-    // IMPORT_T2_UPSTREAM=import:8080 sur la pile ; T2 absente d'import-service, qui répond 404.
-    get(Who.OWNER, "/api/boards/{imported}/trello-files", 404);
-    json(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/transfer", "{}", 0);
-    bare(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/retry", 0);
-    bare(Who.OWNER, "DELETE", "/api/boards/{imported}/trello-files", 0);
+    // IMPORT_T2_UPSTREAM=import:8080 sur la pile (T2 d'import-service). L'export importé n'a aucune
+    // pièce jointe : file vide, donc aucun appel à Trello ni à attachment ou board ; « {} » est
+    // refusé
+    // sur la forme des identifiants avant toute passe. La pile n'a de toute façon aucune sortie
+    // réseau.
+    get(Who.OWNER, "/api/boards/{imported}/trello-files", 200);
+    json(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/transfer", "{}", 400);
+    bare(Who.OWNER, "POST", "/api/boards/{imported}/trello-files/retry", 200);
+    bare(Who.OWNER, "DELETE", "/api/boards/{imported}/trello-files", 200);
     json(Who.OWNER, "POST", "/api/import/trello/check", "{}", 400);
     add(
         Who.OWNER,
@@ -416,6 +421,9 @@ final class MirrorCorpus {
     }
     gap(GD4, Who.OWNER, "GET", "//api/boards", null);
     gap(GD4, Who.OWNER, "GET", "/x/../api/boards", null);
+    // GD-5 (P-G1-8) : 401 d'une route protégée d'attachment-service, sans nosniff sans la gateway.
+    gap(GD5, Who.NONE, "GET", "/api/cards/1/attachments", null);
+    gap(GD5, Who.INVALID, "GET", "/api/attachments/1/content", null);
   }
 
   private static Body multipart(String filename, String mime, byte[] content) {
