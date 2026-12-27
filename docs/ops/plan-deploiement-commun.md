@@ -99,7 +99,8 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 
 - **Mémoire de Docker** : au moins 7,5 Go (contrôlé). Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio, soit 4,9 Gio ; base, Symfony, convertisseur et nginx sans limite.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
-- **Durée** : construction et déploiement, voir le compte rendu de répétition (mesurées sur le runner ; le Mac peut différer).
+- **Mesuré en répétition** ([compte rendu](../reviews/2026-12-27-repetition-deploiement-commun.md)) : déploiement 72 à 81 s ; coupures : site et Symfony moins de 0,5 s, tableaux et écritures 4 à 5 s, notifications 4 s, connexion 7 s ; images ajoutées 0,93 Gio, cache 4,8 Go.
+- **Durée sur le Mac** (non mesurée) : la construction à froid est la partie longue (prévoir 15 à 30 min, sans coupure) ; le déploiement, quelques minutes.
 
 ## 9. Points à trancher
 
