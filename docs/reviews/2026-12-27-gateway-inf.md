@@ -156,3 +156,10 @@ Aucun. B2 est levé : SC-GW-020 est vert.
 - `ci` (52133987186) non fini à la rédaction : `import-build`, `gateway-sonar`, `frontend-test-report`, puis `ci-gate`. Tous les jobs alors finis étaient verts.
 - Tests de référence rouges avant le code (lecture de l'historique seulement). Couverture, `-Pquality`, `rewrite:dryRun`, Sonar et dépendances non relancés ici ; valeurs de SC-GW-022 et 023 non relues.
 - Image `web` réelle, DNS et compose de la production ; SC-GW-010 en répétition, SC-GW-027. M1 (parcours e2e incomplets) reste à traiter avant la mise en service de la gateway.
+
+## Complément (27/12/2026, `0e0f68c..7c0182d`)
+Verdict : ACCEPTÉ pour fusion, sous réserve que `ci-gate` soit vert sur `7c0182d` (non poussé à la relecture, aucune CI sur ce commit).
+Majeur : levé. `taskora-upstream` : commentaires seuls ; commande `sed` du §8.4 rejouée sans conteneur sur le fichier repris depuis `a2b018a` (identique à l'octet, ancienne image redémarrée, `show` inchangé ; variante avec import aussi) ; `run --entrypoint sh` ne dépend pas du démarrage de `web`. `sed` de BusyBox non rejoué.
+Mineurs de la contre-revue finale : 1 traité (R5) ; 2 et 3 restent.
+Tubes vers `grep -q` : aucune exigence affaiblie (lecture en échec = rouge). SIGPIPE plausible : run 52138969980, `set` répond « aucun changement » (valeur déjà `gateway:8080`) juste avant « non effectif ».
+Nouveau mineur : `docs/specs/phase-7-gateway-workorder-g1.md:348` recrée avec `--no-build` sans dire de construire l'image avant ni de garder l'ancienne pour le retour (`web` n'a pas de tag `image:`).
