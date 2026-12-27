@@ -292,10 +292,14 @@ dc build "${SERVICES[@]}" > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/
 ok "images construites en $(elapsed "$t0") s"
 STARTED=1
 mc() { dc exec -T s3 mc "$@" < /dev/null; }
+# L'image bitnami lance une instance provisoire (création du compartiment), l'arrête, puis lance la définitive :
+# MinIO n'est prêt qu'après dix réponses de suite, vues depuis le réseau de la pile.
 attendre_minio() {
-  end=$((SECONDS + 120))
-  until mc alias set l http://127.0.0.1:9000 "$MU" "$MP" > /dev/null 2>&1 && mc ls l/taskora-reh > /dev/null 2>&1; do
-    [ "$SECONDS" -lt "$end" ] || die "MinIO ou son compartiment indisponible après 2 min"
+  local n=0
+  end=$((SECONDS + 180))
+  until [ "$n" -ge 10 ]; do
+    if mc alias set l http://s3:9000 "$MU" "$MP" > /dev/null 2>&1 && mc ls l/taskora-reh > /dev/null 2>&1; then n=$((n + 1)); else n=0; fi
+    [ "$SECONDS" -lt "$end" ] || die "MinIO ou son compartiment indisponible après 3 min"
     sleep 1
   done
 }
@@ -411,10 +415,11 @@ fi
 env_bon
 recreer_attachment
 if [ "$MODE" = s3 ]; then
-  dc stop s3 > /dev/null 2>&1
+  # En pause et non arrêté : un redémarrage relancerait l'instance provisoire.
+  dc pause s3 > /dev/null 2>&1 || die "pause de MinIO"
   gs go-attachment-t1.sh SANS_REPETITION=1
-  refus "stockage arrêté" "ne donne pas accès à un objet réel"
-  dc start s3 > /dev/null 2>&1
+  refus "stockage muet" "ne donne pas accès à un objet réel"
+  dc unpause s3 > /dev/null 2>&1 || die "reprise de MinIO"
   attendre_minio
   # Clé en lecture seule : l'objet reste accessible, l'écriture de contrôle échoue.
   mc admin policy detach l readwrite --user "$AU" > /dev/null 2>&1 && mc admin policy attach l readonly --user "$AU" > /dev/null 2>&1 || die "politique en lecture seule"
