@@ -1609,6 +1609,7 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
   3. **Écriture finale conditionnelle** : `UPDATE` de la ligne si elle est `pending` et si la prise appartient à la passe, puis suppression de la prise, dans une transaction.
   4. **Une place de téléchargement** par processus : `/tmp` (210 Mio) compte dans `mem_limit`. Un transfert plus rapide demanderait plus de mémoire, pas plus de code.
   5. Échéances répétées comptées dans `error` d'une ligne `pending` : aucune migration, compteur effacé par `retry`, invisible pour Symfony.
+  6. **Ordre des verrous (M1, M2, 27/12/2026)** : la prise, puis la ligne de la file. Une page est prise sans lire la file, un `INSERT … VALUES` par fichier, `id` croissants, chacun validé seul : une prise n'attend jamais en retenant un autre verrou. Libérations et suppressions par clé primaire, une instruction par ligne, même ordre. Rejeté : `INSERT … SELECT` et `IN (…)`, qui parcourent la table et bloquent les autres tableaux ; `batchUpdate` pour la prise, que le pilote MariaDB envoie en une seule instruction. `useBulkStmts` ne doit pas être activé dans `IMPORT_DB_URL`.
 - **Limite connue** : un fichier interrompu repart de zéro à la passe suivante (pas de `Range`).
 
 ### I-ADR-15 — T2 : `POST /internal/imports/files` dans attachment-service
