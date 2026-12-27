@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 
 /** Fichiers de téléchargement dans {@code java.io.tmpdir}. */
 public class LocalTemporaryFiles implements TemporaryFilePort {
@@ -13,7 +14,11 @@ public class LocalTemporaryFiles implements TemporaryFilePort {
   @Override
   public TemporaryFile create() {
     try {
-      return new LocalFile(Files.createTempFile("trello-", ".part"));
+      return new LocalFile(
+          Files.createTempFile(
+              "trello-",
+              ".part",
+              PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }

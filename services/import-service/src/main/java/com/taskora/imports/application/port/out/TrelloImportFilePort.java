@@ -34,26 +34,29 @@ public interface TrelloImportFilePort {
   /**
    * Passe une ligne en attente à {@code done} ; sans identifiant si la pièce jointe a disparu.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param attachmentId pièce jointe
    * @return faux si la ligne n'était plus en attente
    */
-  boolean markDone(long fileId, long attachmentId);
+  boolean markDone(long boardId, long fileId, long attachmentId);
 
   /**
    * Met une ligne en attente en échec.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param error motif
    * @return faux si la ligne n'était plus en attente
    */
-  boolean markFailed(long fileId, String error);
+  boolean markFailed(long boardId, long fileId, String error);
 
   /**
    * Note un délai sur une ligne qui reste en attente.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param error compteur
    */
-  void markDelayed(long fileId, String error);
+  void markDelayed(long boardId, long fileId, String error);
 }

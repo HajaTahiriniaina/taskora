@@ -242,7 +242,7 @@ public class TransferFilesService implements TransferFilesUseCase {
       return;
     }
     outcomes.delayed(
-        file.id(), pass.owner, FIRST_DELAY.equals(previous) ? SECOND_DELAY : FIRST_DELAY);
+        file.boardId(), file.id(), pass.owner, FIRST_DELAY.equals(previous) ? SECOND_DELAY : FIRST_DELAY);
     log(file, "échéance comptée", begun);
   }
 
@@ -250,7 +250,7 @@ public class TransferFilesService implements TransferFilesUseCase {
     AttachmentResult result = attachments.send(file, content, limits.attachmentTimeout());
     return switch (result) {
       case AttachmentResult.Copied copied -> {
-        if (outcomes.done(file.id(), pass.owner, copied.attachmentId())) {
+        if (outcomes.done(file.boardId(), file.id(), pass.owner, copied.attachmentId())) {
           pass.transferred.add(new PassResult.Transferred(file.name(), file.cardId()));
           log(file, "copié", begun);
         }
@@ -268,7 +268,7 @@ public class TransferFilesService implements TransferFilesUseCase {
   }
 
   private boolean fail(QueuedFile file, String error, Pass pass, long begun) {
-    if (outcomes.failed(file.id(), pass.owner, error)) {
+    if (outcomes.failed(file.boardId(), file.id(), pass.owner, error)) {
       pass.errors.add(new PassResult.Failed(file.name(), error));
       log(file, "en échec", begun);
     }

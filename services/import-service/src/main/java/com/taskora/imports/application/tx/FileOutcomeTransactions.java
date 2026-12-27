@@ -32,40 +32,43 @@ public class FileOutcomeTransactions {
   /**
    * Fichier copié.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param owner passe
    * @param attachmentId pièce jointe
    * @return faux si rien n'a été écrit
    */
-  public boolean done(long fileId, String owner, long attachmentId) {
-    return owned(fileId, owner, () -> files.markDone(fileId, attachmentId));
+  public boolean done(long boardId, long fileId, String owner, long attachmentId) {
+    return owned(fileId, owner, () -> files.markDone(boardId, fileId, attachmentId));
   }
 
   /**
    * Fichier en échec.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param owner passe
    * @param error motif
    * @return faux si rien n'a été écrit
    */
-  public boolean failed(long fileId, String owner, String error) {
-    return owned(fileId, owner, () -> files.markFailed(fileId, error));
+  public boolean failed(long boardId, long fileId, String owner, String error) {
+    return owned(fileId, owner, () -> files.markFailed(boardId, fileId, error));
   }
 
   /**
    * Échéance subie : la ligne reste en attente.
    *
+   * @param boardId tableau
    * @param fileId fichier
    * @param owner passe
    * @param error compteur
    */
-  public void delayed(long fileId, String owner, String error) {
+  public void delayed(long boardId, long fileId, String owner, String error) {
     owned(
         fileId,
         owner,
         () -> {
-          files.markDelayed(fileId, error);
+          files.markDelayed(boardId, fileId, error);
           return true;
         });
   }

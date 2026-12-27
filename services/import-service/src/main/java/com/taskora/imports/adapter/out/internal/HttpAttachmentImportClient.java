@@ -121,7 +121,8 @@ public class HttpAttachmentImportClient implements AttachmentImportPort {
     try (InputStream body = response.getBody()) {
       return switch (status) {
         case 200, 201 -> copied(body, response.getHeaders().getContentLength());
-        case 401 -> new AttachmentResult.SecretRefused();
+        // 404 : écoute interne non déployée ; le contrat n'en connaît pas, la file reste intacte.
+        case 401, 404 -> new AttachmentResult.SecretRefused();
         // 502 et 504 : la passerelle interne ne joint pas attachment-service.
         case 502, 503, 504 -> new AttachmentResult.Unavailable();
         default -> new AttachmentResult.Rejected();

@@ -79,13 +79,13 @@ public class JdbcTrelloImportFile implements TrelloImportFilePort {
   }
 
   @Override
-  public boolean markDone(long fileId, long attachmentId) {
+  public boolean markDone(long boardId, long fileId, long attachmentId) {
     try {
       return jdbc.sql(
                   "UPDATE taskora.trello_import_file"
                       + " SET status = 'done', error = NULL, attachment_id = ?"
-                      + " WHERE id = ? AND status = 'pending'")
-              .params(attachmentId, fileId)
+                      + " WHERE board_id = ? AND id = ? AND status = 'pending'")
+              .params(attachmentId, boardId, fileId)
               .update()
           == 1;
     } catch (DataIntegrityViolationException e) {
@@ -97,29 +97,29 @@ public class JdbcTrelloImportFile implements TrelloImportFilePort {
       return jdbc.sql(
                   "UPDATE taskora.trello_import_file"
                       + " SET status = 'done', error = NULL, attachment_id = NULL"
-                      + " WHERE id = ? AND status = 'pending'")
-              .params(fileId)
+                      + " WHERE board_id = ? AND id = ? AND status = 'pending'")
+              .params(boardId, fileId)
               .update()
           == 1;
     }
   }
 
   @Override
-  public boolean markFailed(long fileId, String error) {
+  public boolean markFailed(long boardId, long fileId, String error) {
     return jdbc.sql(
                 "UPDATE taskora.trello_import_file SET status = 'failed', error = ?"
-                    + " WHERE id = ? AND status = 'pending'")
-            .params(error, fileId)
+                    + " WHERE board_id = ? AND id = ? AND status = 'pending'")
+            .params(error, boardId, fileId)
             .update()
         == 1;
   }
 
   @Override
-  public void markDelayed(long fileId, String error) {
+  public void markDelayed(long boardId, long fileId, String error) {
     jdbc.sql(
             "UPDATE taskora.trello_import_file SET error = ?"
-                + " WHERE id = ? AND status = 'pending'")
-        .params(error, fileId)
+                + " WHERE board_id = ? AND id = ? AND status = 'pending'")
+        .params(error, boardId, fileId)
         .update();
   }
 }

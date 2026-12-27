@@ -89,13 +89,13 @@ public final class ImportTrelloFileService implements ImportTrelloFileUseCase {
     FileIngestion.StoredFile stored = ingestion.store(content);
     List<StorageKey> objects = new ArrayList<>();
     objects.add(StorageKey.of(stored.key()));
-    boolean committed = false;
+    OptionalInt id;
     try {
       String thumbKey = ingestion.thumbnail(content, stored);
       if (thumbKey != null) {
         objects.add(StorageKey.of(thumbKey));
       }
-      OptionalInt id =
+      id =
           transactions.commit(
               target,
               new ImportFileTransactions.NewRow(
@@ -108,16 +108,45 @@ public final class ImportTrelloFileService implements ImportTrelloFileUseCase {
                   file.cover(),
                   file.uploaderId(),
                   file.date()));
-      if (id.isPresent()) {
-        committed = true;
-        return new Result(new ImportedFile(id.getAsInt(), stored.key(), stored.image()), true);
+    } catch (RuntimeException | Error failure) {
+      Optional<Result> settled = settle(target, stored.key(), objects, failure);
+      if (settled.isPresent()) {
+        return settled.get();
       }
-    } finally {
-      if (!committed) {
-        delete(objects);
-      }
+      throw failure;
     }
-    return new Result(replay(target).orElseThrow(IllegalStateException::new), false);
+    if (id.isPresent()) {
+      return new Result(new ImportedFile(id.getAsInt(), stored.key(), stored.image()), true);
+    }
+    return settle(target, stored.key(), objects, null).orElseThrow(IllegalStateException::new);
+  }
+
+  /**
+   * Copie non confirmée : le reçu est relu avant toute suppression, car le serveur a pu valider
+   * sans que la réponse arrive. Relecture impossible : rien n'est supprimé, un objet orphelin vaut
+   * mieux qu'un fichier perdu.
+   *
+   * @return résultat enregistré (le nôtre ou celui d'un autre envoi), vide si rien ne l'est
+   */
+  private Optional<Result> settle(
+      ImportTarget target, String key, List<StorageKey> objects, @Nullable Throwable failure) {
+    Optional<ImportReceiptPort.Receipt> receipt;
+    try {
+      receipt = receipts.find(target.fileId());
+    } catch (RuntimeException unreadable) {
+      LOG.log(Level.WARNING, "receipt unreadable, objects kept, count=" + objects.size());
+      if (failure == null) {
+        throw unreadable;
+      }
+      return Optional.empty();
+    }
+    if (receipt.isPresent() && receipt.get().file().key().equals(key)) {
+      return Optional.of(new Result(receipt.get().file(), true));
+    }
+    delete(objects);
+    return receipt.isEmpty()
+        ? Optional.empty()
+        : replay(target).map(winner -> new Result(winner, false));
   }
 
   private void delete(List<StorageKey> objects) {
