@@ -420,7 +420,7 @@ gs check-attachment-t3.sh chaud
 expect "contrôle avec le convertisseur arrêté" "$RC" 1
 dit "le contrôle voit les 5xx" "réponses 5xx"
 poser ATTACHMENT_T3_UPSTREAM=api:80
-expect "après retour de T3, aperçu PDF déjà converti" "$(code "$BASE/api/attachments/$panne_doc/preview")" 502
+expect "après retour de T3, document pas encore converti, convertisseur toujours arrêté" "$(code "$BASE/api/attachments/$panne_doc/preview")" 502
 sleep 3 # les 5xx de la panne doivent précéder la seconde de la relance (début de la fenêtre jugée)
 dc start converter > /dev/null 2>&1 || ko "relance du convertisseur"
 wait_healthy converter
