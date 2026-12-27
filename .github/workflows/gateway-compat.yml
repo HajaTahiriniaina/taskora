@@ -4,6 +4,7 @@
 #   passe A  API_GATEWAY_UPSTREAM=legacy : miroir enregistré, routage ;
 #   passe B  gateway:8080 : miroir comparé, périmètre des écarts, routage (passe C comprise) ;
 #   passe D  retour à legacy : routage, état initial retrouvé.
+# Dans une passe, chaque classe tourne même si la précédente échoue ; l'étape échoue si une échoue.
 # Aucun effet sur l'exploitation : la clé reste à « legacy » et le profil « gateway » inactif par défaut.
 name: gateway-compat
 
@@ -140,8 +141,11 @@ jobs:
         if: ${{ !cancelled() && steps.state.outcome == 'success' }}
         run: |
           set -euo pipefail
-          docker/compat-runner/gateway-run.sh a GatewayMirrorCompatTest -Dcompat.mirror.phase=record
-          docker/compat-runner/gateway-run.sh a-routage GatewayRoutingCompatTest
+          status=0
+          run() { docker/compat-runner/gateway-run.sh "$@" || status=1; }
+          run a GatewayMirrorCompatTest -Dcompat.mirror.phase=record
+          run a-routage GatewayRoutingCompatTest
+          exit "$status"
 
       # Retour à legacy dans le « trap » : fait même si la passe échoue.
       - name: "Passe B : gateway:8080, miroir comparé, périmètre et routage (passe C), puis retour"
@@ -151,9 +155,12 @@ jobs:
           back() { $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy > /dev/null; }
           trap back EXIT
           $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=gateway:8080 > /dev/null
-          docker/compat-runner/gateway-run.sh b GatewayMirrorCompatTest -Dcompat.mirror.phase=compare
-          docker/compat-runner/gateway-run.sh b-perimetre GatewayMirrorScopeTest
-          docker/compat-runner/gateway-run.sh b-routage GatewayRoutingCompatTest
+          status=0
+          run() { docker/compat-runner/gateway-run.sh "$@" || status=1; }
+          run b GatewayMirrorCompatTest -Dcompat.mirror.phase=compare
+          run b-perimetre GatewayMirrorScopeTest
+          run b-routage GatewayRoutingCompatTest
+          exit "$status"
 
       - name: "Passe D : retour à legacy"
         if: ${{ !cancelled() && steps.state.outcome == 'success' }}
