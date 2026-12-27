@@ -820,4 +820,51 @@ class NginxClaimListenerStaticTest {
     assertThat(uploads).hasSize(1);
     assertRelaysThrough(uploads.getFirst(), "$attachment_upstream", "$upstream_attachment_t1");
   }
+
+  @Test
+  @DisplayName(
+      "SC-GW-020 (P-G1-7) — proxy_connect_timeout 5s sur les 15 emplacements de /api/ et eux seuls ; /uploads/ et écoute 8088 inchangés")
+  void connectTimeoutOnTheFifteenApiLocationsOnly() {
+    List<Block> relayed = relayedApiLocations();
+    assertThat(relayed).hasSize(15);
+    // Écoute 8088 : valeurs propres, d'avant G1 ; rien hérité du server ni du contexte http.
+    assertThat(
+            internalServer().blocks("location").stream()
+                .filter(l -> !l.allDirectives("proxy_connect_timeout").isEmpty())
+                .map(l -> l.headerText() + " " + connectTimeouts(l)))
+        .containsExactlyInAnyOrder(
+            CLAIM_LOCATION + " [1s]",
+            "location = /internal/notifications [1s]",
+            "location = /internal/imports/trello [2s]",
+            "location = /internal/storage/inspect [1s]",
+            "location = /internal/storage/release [1s]",
+            "location ~ ^/internal/attachments/(?<storage_attachment_id>[0-9]+)/thumbnail$ [1s]");
+    // Posée plus haut, la directive toucherait aussi /uploads/ (délai par défaut conservé).
+    assertThat(root.directives("proxy_connect_timeout")).isEmpty();
+    root.blocks("http").forEach(h -> assertThat(h.directives("proxy_connect_timeout")).isEmpty());
+    servers().forEach(s -> assertThat(s.directives("proxy_connect_timeout")).isEmpty());
+    assertThat(
+            publicServer().blocks("location").stream()
+                .filter(l -> !l.allDirectives("proxy_connect_timeout").isEmpty())
+                .filter(l -> !relayed.contains(l))
+                .map(Block::headerText))
+        .as("emplacements hors des 15 (dont /uploads/) sans proxy_connect_timeout")
+        .isEmpty();
+    assertThat(
+            relayed.stream()
+                .filter(l ->
+                    !"[5s]".equals(connectTimeouts(l))
+                        || l.directives("proxy_connect_timeout").size() != 1)
+                .map(l -> l.headerText() + " " + connectTimeouts(l)))
+        .as("emplacements de /api/ sans « proxy_connect_timeout 5s; » exactement une fois")
+        .isEmpty();
+  }
+
+  /** Arguments des « proxy_connect_timeout » d'un emplacement, à toute profondeur. */
+  private static String connectTimeouts(Block location) {
+    return location.allDirectives("proxy_connect_timeout").stream()
+        .flatMap(d -> d.args().stream())
+        .toList()
+        .toString();
+  }
 }

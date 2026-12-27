@@ -6,9 +6,10 @@
 #   SC-GW-015  clés API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LIMIT : liste fermée, contrôle de santé avant un
 #              passage à gateway:8080 (la migration est dans taskora-upstream-migration.sh) ;
 #   SC-GW-015  « nginx -t » en échec pendant « set » : ancien fichier restauré, aucun rechargement ;
-#   SC-GW-020  gateway arrêtée, supprimée ou bloquée : 502 sans repli, le reste servi, web redémarre,
-#              retour en < 5 s ; conteneur arrêté comme supprimé, 502 en 10 s au plus, aussitôt puis
-#              après expiration du cache DNS de nginx (temps mesuré et affiché) ;
+#   SC-GW-020  gateway arrêtée, supprimée ou bloquée : sans repli, le reste servi, web redémarre,
+#              retour en < 5 s ; conteneur arrêté comme supprimé, en 10 s au plus (temps mesuré et
+#              affiché) : 502 ou 504 de nginx aussitôt (adresse en cache, P-G1-7), puis 502 après
+#              expiration du cache DNS de nginx et après redémarrage de web ;
 #   SC-GW-014/020  au retour de « set », aucune nouvelle connexion servie par l'ancienne configuration ;
 #              requête longue en cours : « set » réussit en 10 s au plus, elle aboutit entière ;
 #   SC-GW-014  « nginx -t » sans aucun « [warn] ».
@@ -397,15 +398,17 @@ back_to_legacy() { # libellé
   [ $(($(date +%s) - start)) -lt 5 ] || fail "SC-GW-020 $1 : retour à legacy en 5 s ou plus"
 }
 
-# Toutes les routes /api/ à la fois (tous les workers, chacun avec son cache DNS) : 502 de nginx, chacune
-# en 10 s au plus, sans repli vers un autre amont.
-all_502() { # libellé
-  local entry method path slice name logs dir code time i=0 max=0 wrong= marker="arret-$RANDOM$RANDOM"
+# Toutes les routes /api/ à la fois (tous les workers, chacun avec son cache DNS) : page d'erreur de nginx
+# d'un des codes admis, chacune en 10 s au plus, sans repli vers un autre amont. curl attend 15 s : la
+# durée réelle d'un dépassement est mesurée.
+all_502() { # libellé, codes admis (« 502 » par défaut ; « 502 504 » tant que l'adresse est en cache)
+  local entry method path slice name logs dir code time title i=0 max=0 wrong= marker="arret-$RANDOM$RANDOM"
+  local codes="${2:-502}"
   dir="$(mktemp -d "$SCRIPTS/502.XXXXXX")"
   for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
     read -r method path slice <<< "$entry"
     i=$((i + 1))
-    curl -s -g --path-as-is -X "$method" --max-time 10 -o "$dir/$i.corps" -w '%{http_code} %{time_total}' \
+    curl -s -g --path-as-is -X "$method" --max-time 15 -o "$dir/$i.corps" -w '%{http_code} %{time_total}' \
       "$BASE$path?m=$marker" > "$dir/$i.mesure" &
   done
   wait
@@ -413,16 +416,26 @@ all_502() { # libellé
   for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
     read -r method path slice <<< "$entry"
     i=$((i + 1))
+    code= time=
     read -r code time < "$dir/$i.mesure" || true
+    case "$code" in
+      502) title="502 Bad Gateway" ;;
+      504) title="504 Gateway Time-out" ;;
+      *) title= ;;
+    esac
+    case " $codes " in
+      *" $code "*) ;;
+      *) title= ;;
+    esac
     max="$(awk -v a="$max" -v b="$time" 'BEGIN { print (b + 0 > a + 0 ? b : a) }')"
-    if [ "$code" != 502 ] || ! awk -v t="$time" 'BEGIN { exit !(t + 0 <= 10) }'; then
+    if [ -z "$title" ] || ! awk -v t="$time" 'BEGIN { exit !(t != "" && t + 0 <= 10) }'; then
       wrong="$wrong | $method $path → $code en $time s"
-    elif ! grep -qF "502 Bad Gateway" "$dir/$i.corps"; then
-      wrong="$wrong | $method $path → 502 qui n'est pas celui de nginx"
+    elif ! grep -qF "<center><h1>$title</h1></center>" "$dir/$i.corps"; then
+      wrong="$wrong | $method $path → $code qui n'est pas la page de nginx"
     fi
   done
   echo "SC-GW-020 $1 : $i requêtes /api/, la plus longue en $max s (10 s au plus)."
-  [ -z "$wrong" ] || red "SC-GW-020 $1 : 502 attendu en 10 s au plus$wrong"
+  [ -z "$wrong" ] || red "SC-GW-020 $1 : $codes attendu en 10 s au plus$wrong"
   for name in $SERVICES; do
     logs="$(docker logs "$PREFIX-$name" 2>&1)"
     if grep -qF "$marker" <<< "$logs"; then fail "SC-GW-020 $1 : repli vers $name"; fi
@@ -440,7 +453,7 @@ gateway_gone() { # libellé, commande docker qui retire le conteneur
   done
   wait
   docker "$@" "$PREFIX-gateway" > /dev/null
-  all_502 "$label, aussitôt"
+  all_502 "$label, aussitôt" "502 504"
   sleep 11
   all_502 "$label, après expiration du cache DNS"
 }
