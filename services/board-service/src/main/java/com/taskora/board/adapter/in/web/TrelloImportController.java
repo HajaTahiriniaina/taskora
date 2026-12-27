@@ -119,9 +119,9 @@ public class TrelloImportController {
   }
 
   /** Arrête la lecture au premier octet au-delà de la borne (corps sans {@code Content-Length}). */
-  private static final class BoundedInputStream extends FilterInputStream {
+  static final class BoundedInputStream extends FilterInputStream {
     private long remaining;
-    private boolean exceeded;
+    boolean exceeded;
 
     BoundedInputStream(InputStream in, long max) {
       super(in);
