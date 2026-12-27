@@ -5,8 +5,10 @@
 # A lancer par l'utilisateur, dans un terminal (la porte T2 peut demander « OUI ») : bash go-notification-t3.sh
 # DRY=1 : portes seulement (aucune écriture), sans sauvegarde, référence ni commutation.
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
-# interruption du script) remet T3 sur api:80. Rien n'est perdu ni créé deux fois : l'outbox de board rejoue
-# le même eventId, que Symfony et notification-service notent dans la même table de reçus.
+# interruption du script) remet T3 sur api:80. L'outbox de board rejoue un message en attente (PENDING) avec
+# le même eventId, que Symfony et notification-service notent dans la même table de reçus : rien n'est créé
+# deux fois. Exception : un appel refusé en 400, 401 ou 409 laisse le message FAILED, que le retour ne rejoue
+# pas (procédure de rejeu : plan §5).
 # SANS_REPETITION=1 : dispense explicite de la répétition de T3.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 set -u -o pipefail
@@ -19,8 +21,9 @@ stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
 # Fonctions de T2 reprises telles quelles (confirme, empreinte, vapid_identique, sortie réseau).
 # shellcheck source=commun-notification-t2.sh
 . "$OPS/commun-notification-t2.sh" || stop "commun-notification-t2.sh"
-# Seule ligne d'erreur admise : une sonde {} refusée en 400 par Symfony écrit « Uncaught PHP Exception ».
-SONDE_API='BadRequestHttpException: \"Le champ \"eventId\" est obligatoire.'
+# Seule ligne d'erreur admise, dans le journal d'api uniquement : une sonde {} refusée en 400 par
+# InternalNotificationController écrit « Uncaught PHP Exception ».
+SONDE_API='Uncaught PHP Exception [^ ]*BadRequestHttpException: \\"Le champ \\"eventId\\" est obligatoire\.\\" at InternalNotificationController\.php line '
 RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=api:80"
 ADRESSE=http://web:8088
 
@@ -57,7 +60,7 @@ heure_propre() {
   x=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
   for s in notification board identity api; do
     l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs)"
-    if [ "$s" = api ]; then l=$(grep -vF "$SONDE_API" <<< "$l"); e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"
+    if [ "$s" = api ]; then l=$(grep -vE "$SONDE_API" <<< "$l"); e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"
     else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
   done
   echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
@@ -66,7 +69,8 @@ heure_propre() {
 }
 # sonde URL_DE_BASE : POST {} depuis api avec le secret du conteneur. Refusé avant toute écriture (400 attendu).
 sonde_interne() {
-  docker compose exec -T api sh -c 'curl -s -m 10 -w " %{http_code}" -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_BOARD_TO_NOTIFICATION" -d "{}" "$1/internal/notifications"' sh "$1"
+  # Le secret passe par l'entrée standard de curl (-H @-), jamais en argument.
+  docker compose exec -T api sh -c 'printf "X-Internal-Secret: %s\n" "$INTERNAL_SECRET_BOARD_TO_NOTIFICATION" | curl -s -m 10 -w " %{http_code}" -H "Content-Type: application/json" -H @- -d "{}" "$1/internal/notifications"' sh "$1"
 }
 # journal_interne DEPUIS PORT STATUT : appels de l'écoute 8088 servis par l'amont de ce port avec ce statut.
 journal_interne() {
@@ -196,7 +200,8 @@ revenir() {
   if ! a=$(hors docker compose exec -T web taskora-upstream show 2> /dev/null) || [ -z "$a" ]; then
     echo "RETOUR NON CONFIRME (amont illisible). Lancer à la main : $RETOUR_CMD"
   elif grep -x 'NOTIFICATION_T3_UPSTREAM=api:80' <<< "$a"; then
-    echo "T3 de nouveau servie par Symfony. Les messages en attente dans l'outbox de board partiront seuls (5 min au plus)."
+    echo "T3 de nouveau servie par Symfony. Les messages en attente (PENDING) dans l'outbox de board partiront seuls (5 min au plus)."
+    echo "Un message FAILED (appel refusé en 400, 401 ou 409) n'est pas rejoué par le retour : corriger la cause, puis le rejouer (plan §5)."
     q=$(hors docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' \
       'select concat("outbox board PENDING=",sum(status="PENDING")," FAILED=",sum(status="FAILED")) from board.outbox_message' 2> /dev/null) && echo "$q"
   else echo "RETOUR NON CONFIRME. Lancer à la main : $RETOUR_CMD"; fi

@@ -8,7 +8,7 @@ Auteur : Manuel, 24/12/2026. Statut : **plan, rien n'est lancé en production**.
 
 - `board` envoie ses notifications à l'adresse fixe `http://web:8088/internal/notifications` avec un secret dédié ; nginx les relaie vers `api:80` (Symfony) ou `notification:8080` selon `NOTIFICATION_T3_UPSTREAM`.
 - La bascule et le retour sont un rechargement de nginx. Aucune migration de base, aucun `GRANT`, aucun conteneur recréé : tout ce qui recrée est dans le déploiement commun.
-- Risque principal : un 401 (secret mal posé) est **définitif** pour l'outbox de `board` (`FAILED`, notification perdue). D'où les sondes, **avant** de recréer `board`, puis de nouveau dans les portes du script.
+- Risque principal : un 401 (secret mal posé) est **définitif** pour l'outbox de `board` (`FAILED`, jamais rejoué seul ni par le retour ; rejeu à la main, §5). D'où les sondes, **avant** de recréer `board`, puis de nouveau dans les portes du script.
 
 ## Besoins du déploiement commun
 
@@ -34,21 +34,35 @@ cd /Users/macos/Sites/TrelloScoplan && if grep -q '^INTERNAL_SECRET_BOARD_TO_NOT
 
 S'il était déjà posé avec la valeur d'exemple, `go-notification-t3.sh` le refuse (comparaison d'empreintes) : remplacer la ligne à la main avant DC.
 
-**Ordre et sondes sans écriture** (§8, étapes 1 à 6 ; `NC="docker compose --profile board --profile notification"`, `COMPOSE_FILE` du `.env`) :
-
-1. `$NC up -d --no-deps notification` (surcouche egress ; pas encore appelée).
-2. `$NC up -d --no-deps api`. L'entrée du conteneur lance `doctrine:migrations:migrate` : vérifier qu'aucune migration non voulue n'est en attente.
-3. `$NC up -d --no-deps web` (tout le site coupé quelques secondes ; amonts conservés) ; `taskora-upstream show` : `NOTIFICATION_T3_UPSTREAM=api:80`.
-4. **Emplacements 8088 et sondes** : `POST {}` avec le nouveau secret, depuis `api`, vers les trois adresses. Trois fois **400** « Le champ "eventId" est obligatoire. » ; 401 (secret) ou 404 (image, emplacement) : **arrêt, `board` non recréé**.
+**Ordre et sondes sans écriture** (§8, étapes 1 à 6). Depuis le checkout de production (`COMPOSE_FILE` du `.env`). Les fonctions ci-dessous se collent dans le terminal (bash ou zsh) ; la répétition les joue telles quelles. Chaque étape ne part que si la précédente a réussi.
 
 ```bash
-for base in http://api:80 http://notification:8080 http://web:8088; do
-  docker compose exec -T api sh -c 'curl -s -m 10 -w " %{http_code}\n" -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_BOARD_TO_NOTIFICATION" -d "{}" "$1/internal/notifications"' sh "$base"
-done
+dcn() { docker compose --profile board --profile notification "$@"; }
+notification_prete() {
+  # La configuration résolue est lue par jq seul : aucune valeur affichée.
+  [ "$(dcn config --format json | jq '.services.notification | (.networks | has("push_egress")) and ((.environment.VAPID_PUBLIC_KEY // "") != "") and ((.environment.VAPID_PRIVATE_KEY // "") != "")')" = true ] && return 0
+  echo "ARRET : push_egress non attaché à notification (COMPOSE_FILE) ou clés VAPID absentes"
+  return 1
+}
+sondes_dc() {
+  for base in http://api:80 http://notification:8080 http://web:8088; do
+    r=$(docker compose exec -T api sh -c 'printf "X-Internal-Secret: %s\n" "$INTERNAL_SECRET_BOARD_TO_NOTIFICATION" | curl -s -m 10 -w " %{http_code}" -H "Content-Type: application/json" -H @- -d "{}" "$1/internal/notifications"' sh "$base")
+    case "$r" in
+      *eventId*obligatoire*" 400") echo "sonde $base : 400" ;;
+      *) c=${r##* }; echo "ARRET : sonde $base : ${c:-aucune réponse} au lieu de 400"; return 1 ;;
+    esac
+  done
+}
 ```
 
-5. `$NC up -d --no-deps board`, une seule fois ; l'outbox garde les messages pendant la coupure.
+1. `notification_prete && dcn up -d --wait --no-deps notification` : contrôle **avant** de recréer `notification` (surcouche egress attachée, clés VAPID posées) ; elle n'est pas encore appelée.
+2. `dcn up -d --wait --no-deps api`. L'entrée du conteneur lance `doctrine:migrations:migrate` : vérifier qu'aucune migration non voulue n'est en attente.
+3. `dcn up -d --wait --no-deps web` (tout le site coupé quelques secondes ; amonts conservés) ; `docker compose exec -T web taskora-upstream show` : `NOTIFICATION_T3_UPSTREAM=api:80`.
+4. **Emplacements 8088 et sondes** : `sondes_dc`, `POST {}` avec le nouveau secret, depuis `api`, vers les trois adresses. Trois fois **400** « Le champ "eventId" est obligatoire. » ; **tout autre code, `000` compris** (401 : secret ; 404 : image ou emplacement ; `000` : adresse injoignable) : arrêt, `board` non recréé.
+5. `sondes_dc && dcn up -d --wait --no-deps board`, une seule fois ; l'outbox garde les messages pendant la coupure.
 6. Une action réelle : commentaire sur une carte assignée à un autre compte ; notification visible ; outbox `PENDING = 0`, `FAILED` sans hausse.
+
+Toutes les sondes de DC (étapes 4 et 5, et toute autre sonde `{}`) se jouent **avant** l'écriture de `dc-fin.txt` ; l'action de l'étape 6 se fait de préférence après, pour que la porte de `go-notification-t3.sh` la voie (sinon il demande de la refaire).
 
 **À écrire par le script de DC** : l'instant de fin dans `~/taskora-backups/bascule-notification/dc-fin.txt` (`date -u +%Y-%m-%dT%H:%M:%SZ`). La porte « 0 × 5xx » de T3 part de là, pour ne pas compter les 502 des recréations (sans le fichier : dernier démarrage de `web`, `api`, `board`, `notification` plus 90 s).
 
@@ -73,13 +87,13 @@ Le script peut demander `OUI` : DC recrée `web`, dont le journal ne garde plus 
 
 ## 3. Ce que fait `go-notification-t3.sh`
 
-Portes (arrêt sans rien commuter) : pré-contrôle ; amonts attendus ; T2 servie et essayée ; compte rendu (dispense explicite `SANS_REPETITION=1`) ; droits du compte, secret identique dans `api`, `board`, `notification`, adresse de `board`, relais actif, trois sondes 400 ; sortie réseau et clés VAPID ; au moins un appel de `board` servi par `api` via 8088 depuis DC (sinon : faire l'action de l'étape 6) ; outbox 0/0, 0 × 5xx et 0 `ERROR`, état de board (`check-t2.sh t5`). Puis sauvegarde, relevés, référence `verify=baseline`, bascule, 60 s de sondes, contrôles à chaud : seul cet amont a changé, aucun conteneur changé, sonde 400 par 8088 servie par `notification`, `check-notification-t3.sh chaud`. Un rouge ou une interruption (Ctrl-C, terminal fermé) remet `api:80`.
+Les portes et contrôles n'écartent qu'une ligne d'erreur, dans le journal d'`api` seulement : « Uncaught PHP Exception » de la sonde `{}`, levée par `InternalNotificationController.php`. Portes (arrêt sans rien commuter) : pré-contrôle ; amonts attendus ; T2 servie et essayée ; compte rendu (dispense explicite `SANS_REPETITION=1`) ; droits du compte, secret identique dans `api`, `board`, `notification`, adresse de `board`, relais actif, trois sondes 400 ; sortie réseau et clés VAPID ; au moins un appel de `board` servi par `api` via 8088 depuis DC (sinon : faire l'action de l'étape 6) ; outbox 0/0, 0 × 5xx et 0 `ERROR`, état de board (`check-t2.sh t5`). Puis sauvegarde, relevés, référence `verify=baseline`, bascule, 60 s de sondes, contrôles à chaud : seul cet amont a changé, aucun conteneur changé, sonde 400 par 8088 servie par `notification`, `check-notification-t3.sh chaud`. Un rouge ou une interruption (Ctrl-C, terminal fermé) remet `api:80`.
 
-**Aucune perte, aucun doublon** : l'outbox rejoue un message avec le même `eventId`, que Symfony et `notification` notent dans la même table `internal_event_receipt`.
+**Aucun doublon ; perte possible sur refus** : l'outbox rejoue un message en attente avec le même `eventId`, que Symfony et `notification` notent dans la même table `internal_event_receipt`. Un appel refusé en 400, 401 ou 409 laisse en revanche le message `FAILED` : ni le relais de `board` ni le retour arrière ne le rejouent (§5).
 
 ## 4. Essai
 
-A assigne B à une carte où il ne l'est pas encore, la commente, puis la déplace dans une autre liste. B voit les trois notifications et reçoit les bannières. `check-notification-t3.sh essai` contrôle : les trois gestes dans le journal de `web`, au moins trois appels de `board` servis par `notification`, les trois types créés depuis T0, au moins un envoi terminé et un appareil servi par un service push. Code 0 : conforme ; 2 : essai incomplet (finir et relancer) ; 1 : rouge.
+A assigne B à une carte où il ne l'est pas encore, la commente, puis la déplace dans une autre liste. B voit les trois notifications et reçoit les bannières. `check-notification-t3.sh essai` contrôle : les trois gestes dans le journal de `web`, au moins trois appels de `board` servis par `notification`, les trois types créés depuis T0, au moins un envoi terminé et un appareil servi par un service push. Une hausse de V-N5 (mêmes notifications à moins de 5 s) affiche « ATTENTION : doublons » sans rendre le contrôle rouge : à examiner avant de déclarer la tranche conforme. Code 0 : conforme ; 2 : essai incomplet (finir et relancer) ; 1 : rouge.
 
 ## 5. Retour arrière
 
@@ -98,6 +112,23 @@ docker compose --profile notification run --rm --no-deps -T notification --notif
 # abandon : relais arrêté AVANT
 docker compose --profile notification stop notification && docker compose --profile notification run --rm --no-deps -T notification --notification.push-drain=abandon
 ```
+
+**Messages `FAILED`** (appel refusé en 400, 401 ou 409 ; la notification n'existe pas, le retour ne la rejoue pas). Corriger d'abord la cause : 401, secret de `board` différent de celui du serveur appelé (`sondes_dc` doit redonner trois 400) ; 400, corps refusé : rejoué tel quel il le sera encore, transmettre à BackAli ; 409, transmettre aussi. Puis lister et rejouer les seuls identifiants voulus (l'écriture en base est faite par l'utilisateur ; même `eventId`, donc aucun doublon) :
+
+```bash
+sqlo() {
+  docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"
+}
+outbox_failed() {
+  sqlo "SELECT id, type, occurred_at, attempts FROM board.outbox_message WHERE destination = 'symfony-notifications' AND status = 'FAILED' ORDER BY id"
+}
+outbox_rejouer() {
+  case "$1" in '' | *[!0-9,]*) echo "usage : outbox_rejouer 12,15"; return 1 ;; esac
+  sqlo "UPDATE board.outbox_message SET status = 'PENDING', attempts = 0, available_at = UTC_TIMESTAMP(6), last_error = NULL WHERE destination = 'symfony-notifications' AND status = 'FAILED' AND id IN ($1); SELECT ROW_COUNT()"
+}
+```
+
+`outbox_failed` (colonne `occurred_at` en UTC), puis `outbox_rejouer 12,15` (affiche le nombre de lignes remises en attente) ; quelques secondes après, `outbox_failed` ne les liste plus.
 
 **Retour complet** (seulement si DC échoue à l'étape 5 ou 6), dans cet ordre : amont T3 à `api:80` ; l'utilisateur retire `NOTIFICATION_INTERNAL_URL` ; `board` recréé ; ensuite seulement `web` ou `api`.
 

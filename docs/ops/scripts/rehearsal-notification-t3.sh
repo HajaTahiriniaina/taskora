@@ -370,10 +370,11 @@ PLAN="$OUT/outils/docs/ops/plan-deploiement-notification-T3.md"
 # documentee FONCTION ARGS... : fonction écrite dans le plan, jouée telle quelle depuis la copie jetable.
 # SUBST : script sed facultatif appliqué au texte (panne simulée). Fonction absente du plan : code 127.
 documentee() {
-  local f src=""
+  local f m src=""
   for f in notification_prete sondes_dc sqlo outbox_failed outbox_rejouer; do
+    m="/^$f() {/,/^}/p" # à part : bash 3.2 développe les accolades dans "$(...)"
     src="$src
-$(sed -n "/^$f() {/,/^}/p" "$PLAN" | sed "${SUBST:-}")"
+$(sed -n "$m" "$PLAN" | sed "${SUBST:-}")"
   done
   (cd "$OUT/prod" && dcn() { dc "$@"; } && eval "$src" && "$@")
 }

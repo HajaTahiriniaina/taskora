@@ -20,6 +20,7 @@ T0="${2:-$(cat "$D/nt3-T0.txt" 2> /dev/null)}"
 . "$OPS/session.sh" || exit 1
 ko=0
 incomplet=0
+doublons=""
 bad() { echo "ROUGE : $*"; ko=1; }
 
 echo "contrôle notification T3 ($MODE) à $(date -u +%H:%M:%S) UTC, depuis $T0"
@@ -56,8 +57,9 @@ echo "requêtes web : $q ; 5xx : $x ; appels de board servis par notification : 
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
-  # Une sonde {} refusée en 400 par Symfony (déploiement commun, portes) n'est pas une erreur.
-  l=$(grep -vF 'BadRequestHttpException: \"Le champ \"eventId\" est obligatoire.' <<< "$l")
+  # Dans le journal d'api seulement : une sonde {} refusée en 400 par InternalNotificationController
+  # (déploiement commun, portes) n'est pas une erreur.
+  if [ "$1" = api ]; then l=$(grep -vE 'Uncaught PHP Exception [^ ]*BadRequestHttpException: \\"Le champ \\"eventId\\" est obligatoire\.\\" at InternalNotificationController\.php line ' <<< "$l"); fi
   grep -cE "$2" <<< "$l"
 }
 en=$(compte notification ' ERROR ')
@@ -105,7 +107,10 @@ case "$rc" in
       echo "en hausse : $k ${b:-0} -> $v"
       case "$k" in
         V-N6.echecs) ;;
-        V-N5.*) [ "$MODE" = essai ] || bad "doublons de notifications en hausse (V-N5)" ;;
+        V-N5.*)
+          if [ "$MODE" = essai ]; then doublons="${b:-0} -> $v"
+          else bad "doublons de notifications en hausse (V-N5)"; fi
+          ;;
         *) bad "compteur en hausse : $k" ;;
       esac
     done <<< "$(grep -E '^V-N[0-9]\.[a-z0-9_]+=[0-9]+$' "$OUT")"
@@ -139,6 +144,12 @@ if [ "$MODE" = essai ]; then
   [[ "$done_" =~ ^[0-9]+$ ]] && [ "$done_" -ge 1 ] || incomplet=1
   [[ "$recu" =~ ^[0-9]+$ ]] && [ "$recu" -ge 1 ] || incomplet=1
   [ "$incomplet" = 0 ] || echo "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"
+fi
+# Affiché juste avant le verdict : un geste répété à moins de 5 s l'explique, sinon c'est un doublon.
+if [ -n "$doublons" ]; then
+  echo "ATTENTION : doublons de notifications en hausse (V-N5 $doublons). A examiner avant de déclarer la tranche conforme :"
+  echo "  avez-vous fait deux fois le même geste en moins de 5 s ? Sinon (notification reçue en double) : retour arrière."
+  echo "  Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=api:80"
 fi
 if [ "$ko" = 0 ] && [ "$incomplet" = 1 ]; then
   echo "ESSAI INCOMPLET : finis l'essai et relance"
