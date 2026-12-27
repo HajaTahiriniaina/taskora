@@ -10,6 +10,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Reçus dans {@code attachment.import_file_receipt}. */
 public class JdbcImportReceipt implements ImportReceiptPort {
+  private static final String SELECT =
+      "SELECT board_id, card_id, trello_id, attachment_id, storage_key, image"
+          + " FROM attachment.import_file_receipt WHERE file_id = ?";
+
   private final JdbcClient jdbc;
 
   /**
@@ -23,9 +27,16 @@ public class JdbcImportReceipt implements ImportReceiptPort {
 
   @Override
   public Optional<Receipt> find(int fileId) {
-    return jdbc.sql(
-            "SELECT board_id, card_id, trello_id, attachment_id, storage_key, image"
-                + " FROM attachment.import_file_receipt WHERE file_id = ?")
+    return read(SELECT, fileId);
+  }
+
+  @Override
+  public Optional<Receipt> findLocked(int fileId) {
+    return read(SELECT + " LOCK IN SHARE MODE", fileId);
+  }
+
+  private Optional<Receipt> read(String sql, int fileId) {
+    return jdbc.sql(sql)
         .param(fileId)
         .query((rs, n) ->
             new Receipt(

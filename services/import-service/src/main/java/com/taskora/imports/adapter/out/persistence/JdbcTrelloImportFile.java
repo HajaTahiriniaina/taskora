@@ -4,7 +4,6 @@ import com.taskora.imports.application.port.out.TrelloImportFilePort;
 import com.taskora.imports.domain.file.FileCounts;
 import com.taskora.imports.domain.file.FileFailure;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,17 +80,13 @@ public class JdbcTrelloImportFile implements TrelloImportFilePort {
 
   @Override
   public void deleteAbandoned(long boardId, List<Long> fileIds, String owner) {
-    List<Object> params = new ArrayList<>();
-    params.add(boardId);
-    params.add(owner);
-    params.addAll(fileIds);
     jdbc.sql(
-            "DELETE FROM taskora.trello_import_file WHERE board_id = ? AND status <> 'done'"
-                + " AND id IN (SELECT file_id FROM `import`.file_claim WHERE owner = ?"
-                + " AND file_id IN ("
-                + Placeholders.list(fileIds.size())
-                + "))")
-        .params(params)
+            "DELETE FROM taskora.trello_import_file WHERE board_id = :boardId AND status <> 'done'"
+                + " AND id IN (SELECT file_id FROM `import`.file_claim WHERE owner = :owner"
+                + " AND file_id IN (:ids))")
+        .param("boardId", boardId)
+        .param("owner", owner)
+        .param("ids", fileIds)
         .update();
   }
 

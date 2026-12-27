@@ -140,15 +140,14 @@ final class TrelloImportForm implements AutoCloseable {
         || cover == null) {
       throw invalidBody();
     }
-    equal("boardId", boardId, String.valueOf(target.boardId()));
-    equal("cardId", cardId, String.valueOf(target.cardId()));
-    equal("trelloId", trelloId, target.trelloId());
+    requireSame("boardId", boardId, String.valueOf(target.boardId()));
+    requireSame("cardId", cardId, String.valueOf(target.cardId()));
+    requireSame("trelloId", trelloId, target.trelloId());
     String uploader = fields.get("uploaderId");
     Long uploaderId = uploader == null ? null : Long.valueOf(uploader);
     beforeFile.accept(uploaderId);
 
     input.limit = MAX_BODY;
-    InputStream part = stream.newInputStream();
     long size = 0;
     Path path;
     OutputStream out;
@@ -160,7 +159,8 @@ final class TrelloImportForm implements AutoCloseable {
       // Panne du disque temporaire : 500, pas un corps invalide.
       throw new UncheckedIOException(e);
     }
-    try (OutputStream file = out) {
+    try (OutputStream file = out;
+        InputStream part = new ClosedWhenRead(stream.newInputStream())) {
       byte[] block = new byte[64 * 1024];
       for (int n = part.read(block); n >= 0; n = part.read(block)) {
         size += n;
@@ -170,7 +170,6 @@ final class TrelloImportForm implements AutoCloseable {
         write(file, block, n);
       }
     }
-    part.close();
     if (stream.readBoundary()) {
       throw invalidBody();
     }
@@ -229,7 +228,7 @@ final class TrelloImportForm implements AutoCloseable {
     }
   }
 
-  private static void equal(String field, String value, String expected) {
+  private static void requireSame(String field, String value, String expected) {
     if (!value.equals(expected)) {
       throw invalid(field);
     }
@@ -252,6 +251,32 @@ final class TrelloImportForm implements AutoCloseable {
         Files.deleteIfExists(path);
       } catch (IOException e) {
         LOG.warn("temporary file not deleted, count=1");
+      }
+    }
+  }
+
+  /**
+   * Flux d'une partie dont la fermeture n'a d'effet qu'après la frontière : celle de l'analyseur
+   * lit tout le reste de la partie, ce qu'un corps refusé ne doit pas subir.
+   */
+  private static final class ClosedWhenRead extends FilterInputStream {
+    private boolean ended;
+
+    ClosedWhenRead(InputStream part) {
+      super(part);
+    }
+
+    @Override
+    public int read(byte[] b, int off, int len) throws IOException {
+      int n = super.read(b, off, len);
+      ended = n < 0;
+      return n;
+    }
+
+    @Override
+    public void close() throws IOException {
+      if (ended) {
+        super.close();
       }
     }
   }

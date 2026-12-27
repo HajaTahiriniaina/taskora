@@ -15,6 +15,15 @@ public interface ImportReceiptPort {
   Optional<Receipt> find(int fileId);
 
   /**
+   * Reçu d'un fichier, relu après une copie non confirmée : attend la fin d'une transaction qui
+   * l'écrit encore. À appeler hors de toute transaction.
+   *
+   * @param fileId ligne de la file
+   * @return reçu, ou vide ; exception si l'attente expire ou si la lecture échoue
+   */
+  Optional<Receipt> findLocked(int fileId);
+
+  /**
    * Insère le reçu, sans pièce jointe encore. Attend la fin d'une transaction concurrente sur la
    * même ligne.
    *

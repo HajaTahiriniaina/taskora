@@ -6,8 +6,6 @@ import com.taskora.imports.domain.file.QueuePosition;
 import com.taskora.imports.domain.file.QueuedFile;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -92,27 +90,22 @@ public class JdbcFileClaim implements FileClaimPort {
 
   @Override
   public List<LeftFile> claimAll(long boardId, List<Long> fileIds, String owner) {
-    List<Object> rows = new ArrayList<>();
-    fileIds.forEach(id -> {
-      rows.add(id);
-      rows.add(owner);
-    });
     jdbc.sql(
-            "INSERT INTO `import`.file_claim (file_id, claimed_until, owner) VALUES "
-                + String.join(", ", Collections.nCopies(fileIds.size(), ROW))
+            "INSERT INTO `import`.file_claim (file_id, claimed_until, owner)"
+                + " SELECT f.id, UTC_TIMESTAMP(3) + INTERVAL 120 SECOND, :owner"
+                + " FROM taskora.trello_import_file f WHERE f.id IN (:ids) ORDER BY f.id"
                 + TAKE_OVER_EXPIRED)
-        .params(rows)
+        .param("owner", owner)
+        .param("ids", fileIds)
         .update();
-    List<Object> params = new ArrayList<>(fileIds);
-    params.add(owner);
-    params.add(boardId);
     return jdbc.sql(
             "SELECT f.id, f.card_id, f.name, f.url FROM `import`.file_claim c"
-                + " JOIN taskora.trello_import_file f ON f.id = c.file_id WHERE c.file_id IN ("
-                + Placeholders.list(fileIds.size())
-                + ") AND c.owner = ? AND f.board_id = ? AND f.status <> 'done'"
+                + " JOIN taskora.trello_import_file f ON f.id = c.file_id WHERE c.file_id IN (:ids)"
+                + " AND c.owner = :owner AND f.board_id = :boardId AND f.status <> 'done'"
                 + " ORDER BY f.card_id, f.id")
-        .params(params)
+        .param("ids", fileIds)
+        .param("owner", owner)
+        .param("boardId", boardId)
         .query((rs, row) ->
             new LeftFile(
                 rs.getLong("id"), rs.getLong("card_id"), text(rs, "name"), text(rs, "url")))
@@ -121,13 +114,9 @@ public class JdbcFileClaim implements FileClaimPort {
 
   @Override
   public void releaseAll(List<Long> fileIds, String owner) {
-    List<Object> params = new ArrayList<>(fileIds);
-    params.add(owner);
-    jdbc.sql(
-            "DELETE FROM `import`.file_claim WHERE file_id IN ("
-                + Placeholders.list(fileIds.size())
-                + ") AND owner = ?")
-        .params(params)
+    jdbc.sql("DELETE FROM `import`.file_claim WHERE file_id IN (:ids) AND owner = :owner")
+        .param("ids", fileIds)
+        .param("owner", owner)
         .update();
   }
 

@@ -123,8 +123,8 @@ public final class ImportTrelloFileService implements ImportTrelloFileUseCase {
 
   /**
    * Copie non confirmée : le reçu est relu avant toute suppression, car le serveur a pu valider
-   * sans que la réponse arrive. Relecture impossible : rien n'est supprimé, un objet orphelin vaut
-   * mieux qu'un fichier perdu.
+   * sans que la réponse arrive, ou valider encore : la relecture est verrouillante. Relecture
+   * impossible : rien n'est supprimé, un objet orphelin vaut mieux qu'un fichier perdu.
    *
    * @return résultat enregistré (le nôtre ou celui d'un autre envoi), vide si rien ne l'est
    */
@@ -132,7 +132,7 @@ public final class ImportTrelloFileService implements ImportTrelloFileUseCase {
       ImportTarget target, String key, List<StorageKey> objects, @Nullable Throwable failure) {
     Optional<ImportReceiptPort.Receipt> receipt;
     try {
-      receipt = receipts.find(target.fileId());
+      receipt = receipts.findLocked(target.fileId());
     } catch (RuntimeException unreadable) {
       LOG.log(Level.WARNING, "receipt unreadable, objects kept, count=" + objects.size());
       if (failure == null) {
