@@ -38,6 +38,9 @@ REFUS=0
 for cle in $SECRETS; do
   n=$(presente "$cle") || exit 1
   if [ "$n" = 0 ]; then A_AJOUTER="$A_AJOUTER $cle"
+  elif [ "$cle" = INTERNAL_SECRET_BOARD_TO_NOTIFICATION ]; then
+    # notification l'exige au démarrage depuis T0 : sa présence est l'état normal (valeur jugée par le pré-contrôle).
+    echo "$cle : déjà posé, ligne non touchée"
   else echo "REFUS $cle : existe déjà, ligne non touchée"; REFUS=1; fi
 done
 for paire in $FIXES; do
