@@ -40,9 +40,8 @@ class TrelloAbandonDeadlineIT extends AbandonTestBase {
       HttpResponse<String> r = abandon(BOARD_ID);
 
       assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(20));
-      // §3.6 point 6 : « board en échec → 500 » et « limite de temps → état restant » se
-      // recouvrent.
-      assertThat(r.statusCode()).as(r.body()).isIn(200, 500);
+      // Aucune page écrite : board est en échec, pas « état restant ».
+      assertThat(r.statusCode()).as(r.body()).isEqualTo(500);
       assertRow(id, "pending", null);
       assertThat(claims()).isZero();
     } finally {

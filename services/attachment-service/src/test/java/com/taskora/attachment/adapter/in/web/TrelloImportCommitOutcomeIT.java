@@ -135,6 +135,64 @@ class TrelloImportCommitOutcomeIT extends TrelloImportTestBase {
 
   @Test
   @DisplayName(
+      "SC-IMPORT-060 N1 COMMIT terminé après le début de la relecture du reçu : objets, ligne et reçu"
+          + " gardés, le rejeu rend un fichier présent")
+  void commitEndsAfterReceiptReread() {
+    Copy copy = image();
+    Set<String> before = storage().keys();
+    CommitFault.armPending(true);
+
+    Wire.Answer first = copy.send(port);
+
+    assertThat(CommitFault.fired()).as("la panne a eu lieu").isTrue();
+    CommitFault.completeCommit();
+    assertThat(CommitFault.readsDuringCommit())
+        .as("le reçu a été relu pendant le COMMIT")
+        .isPositive();
+    assertThat(T2Data.rows(CARD)).hasSize(1);
+    assertThat(TrelloImport.receipts(copy.fileId)).isEqualTo(1);
+    assertThat(newObjects(before)).as("original et miniature conservés").hasSize(2);
+    assertThat(first.status()).as(first.body()).isIn(200, 201);
+
+    Imported replay = imported(copy.send(port), 200);
+
+    assertThat(storage().exists(replay.key())).as("fichier présent").isTrue();
+    assertThat(T2Data.rows(CARD)).hasSize(1);
+    assertThat(newObjects(before)).hasSize(2);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-IMPORT-060 N1 COMMIT toujours en cours à l'expiration de l'attente du verrou : aucun objet"
+          + " supprimé, 500, puis le rejeu rend un fichier présent")
+  void receiptLockWaitExpires() {
+    Copy copy = image();
+    Set<String> before = storage().keys();
+    CommitFault.armPending(false);
+
+    Wire.Answer first = copy.send(port);
+
+    assertThat(CommitFault.fired()).as("la panne a eu lieu").isTrue();
+    assertThat(CommitFault.readsDuringCommit())
+        .as("le reçu a été relu pendant le COMMIT")
+        .isPositive();
+    assertThat(newObjects(before)).as("aucun objet supprimé").hasSize(2);
+    assertThat(first.status()).as(first.body()).isEqualTo(500);
+    assertThat(first.json().get("error").asString()).isEqualTo(INTERNAL);
+    assertThat(CommitFault.rereadError()).as("attente du verrou expirée").isEqualTo(1205);
+
+    CommitFault.completeCommit();
+    assertThat(T2Data.rows(CARD)).hasSize(1);
+    assertThat(TrelloImport.receipts(copy.fileId)).isEqualTo(1);
+
+    Imported replay = imported(copy.send(port), 200);
+
+    assertThat(storage().exists(replay.key())).as("fichier présent").isTrue();
+    assertThat(newObjects(before)).hasSize(2);
+  }
+
+  @Test
+  @DisplayName(
       "SC-IMPORT-058 B1 reçu d'un autre envoi après la panne : objets du perdant supprimés, résultat"
           + " du gagnant")
   void receiptOfAnotherSend() {

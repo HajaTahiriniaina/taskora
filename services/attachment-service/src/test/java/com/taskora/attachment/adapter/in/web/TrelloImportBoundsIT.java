@@ -184,7 +184,8 @@ class TrelloImportBoundsIT extends TrelloImportTestBase {
   void partHeadersAtBound() {
     Copy copy = Copy.of(CARD);
     copy.filename(filenameFor(8192));
-    copy(copy);
+    Imported accepted = copy(copy);
+    assertThat(accepted.attachmentId()).as("copie acceptée").isPositive();
   }
 
   @Test
