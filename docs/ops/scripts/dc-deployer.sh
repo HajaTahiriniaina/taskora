@@ -134,7 +134,7 @@ recreer() {
   local r n
   etiqueter "$1"
   r=$(dcc --dry-run up -d --no-deps --no-build "$1" 2>&1) || rouge "simulation de $1"
-  n=$(grep -oE "$PROJET-[a-z-]+-[0-9]+" <<< "$r" | sort -u | tr '\n' ' ')
+  n=$(grep -vi orphan <<< "$r" | grep -oE "$PROJET-[a-z-]+-[0-9]+" | sort -u | tr '\n' ' ')
   [ "$n" = "$(cont "$1") " ] || rouge "la simulation de $1 touche : ${n:-rien}"
   dcc up -d --no-deps --no-build "$1" || rouge "recréation de $1"
   attendre_sain "$1" || rouge "$1 non sain"
