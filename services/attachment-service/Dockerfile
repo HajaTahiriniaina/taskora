@@ -55,3 +55,6 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --ena
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8091 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "\"UP\"" <&3'
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
+# Révision du code de l'image (A-ATT-27 point 4), après les couches coûteuses : le cache reste valable.
+ARG SOURCE_REVISION=""
+LABEL org.opencontainers.image.revision="${SOURCE_REVISION:-unknown}"
