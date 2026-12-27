@@ -73,6 +73,11 @@ jobs:
       - uses: ./.github/actions/maven-mirror
         with:
           wrapper: "false"
+      # Deux jeux d'images (départ et commit déployé) : place libérée sur le runner.
+      - name: Place disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: Répétition RB0 à RB5
         env:
           OUT: ${{ runner.temp }}/rehearsal-dc
