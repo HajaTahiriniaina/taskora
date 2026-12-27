@@ -14,7 +14,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * SC-ATTACH-019 (critique) — le démarrage du contexte complet (Flyway compris) ne touche pas au
  * schéma {@code taskora} : empreinte {@code TABLES} + {@code COLUMNS} + {@code STATISTICS} +
- * contraintes + déclencheurs identique avant et après ; les migrations V1 à V3 vont dans le schéma
+ * contraintes + déclencheurs identique avant et après ; les migrations V1 à V4 vont dans le schéma
  * {@code attachment} (A-ATT-1 point 3).
  */
 class TaskoraSchemaUntouchedIT extends AttachmentContextTestBase {
@@ -35,7 +35,7 @@ class TaskoraSchemaUntouchedIT extends AttachmentContextTestBase {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-019 — Flyway : V1 à V3 appliquées dans le schéma attachment (historique et tables"
+      "SC-ATTACH-019 — Flyway : V1 à V4 appliquées dans le schéma attachment (historique et tables"
           + " techniques), aucun historique Flyway dans taskora")
   void flywayInAttachmentSchema() {
     List<Map<String, Object>> history =
@@ -44,15 +44,15 @@ class TaskoraSchemaUntouchedIT extends AttachmentContextTestBase {
                 + " ORDER BY installed_rank");
     assertThat(history)
         .extracting(r -> String.valueOf(r.get("version")))
-        .containsExactly("1", "2", "3");
+        .containsExactly("1", "2", "3", "4");
     assertThat(history)
         .allSatisfy(r -> assertThat(String.valueOf(r.get("success"))).isIn("1", "true"));
     assertThat(
             AttachmentDatabase.count(
                 "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'attachment'"
                     + " AND TABLE_NAME IN ('outbox_message', 'internal_event_receipt',"
-                    + " 'scheduler_lock')"))
-        .isEqualTo(3);
+                    + " 'scheduler_lock', 'import_file_receipt')"))
+        .isEqualTo(4);
     assertThat(
             AttachmentDatabase.count(
                 "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'taskora'"

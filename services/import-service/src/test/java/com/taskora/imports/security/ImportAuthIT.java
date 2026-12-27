@@ -135,10 +135,7 @@ class ImportAuthIT extends ImportWebTestBase {
     return Stream.of(
         Arguments.of("POST", "/internal/imports/trello"),
         Arguments.of("POST", "/internal/invitations/claim"),
-        Arguments.of("GET", "/api/boards/1/trello-files"),
-        Arguments.of("POST", "/api/boards/1/trello-files/transfer"),
-        Arguments.of("POST", "/api/boards/1/trello-files/retry"),
-        Arguments.of("DELETE", "/api/boards/1/trello-files"),
+        Arguments.of("GET", "/api/boards/1/trello-files/x"),
         Arguments.of("POST", "/api/import/trello/x"),
         Arguments.of("POST", "/api/import/trellox"),
         Arguments.of("GET", "/api/import"),

@@ -8,7 +8,6 @@ import com.taskora.imports.domain.trello.TrelloFileUrl;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
@@ -23,6 +22,7 @@ import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.config.TlsConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.client5.http.impl.io.ManagedHttpClientConnectionFactory;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
@@ -30,6 +30,7 @@ import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.HttpHost;
+import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http2.HttpVersionPolicy;
 import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.util.Timeout;
@@ -50,6 +51,9 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
   private static final int MAX_REDIRECTS = 3;
   private static final long MAX_FILE_BYTES = 100L * 1024 * 1024;
   private static final int MAX_ACCOUNT_BYTES = 64 * 1024;
+  private static final int MAX_HEADER_LINE = 16 * 1024;
+  private static final int MAX_HEADERS = 200;
+  private static final Duration AFTER_DEADLINE = Duration.ofMillis(100);
   private static final Duration IO_TIMEOUT = Duration.ofSeconds(10);
   private static final Pattern LEADING_INTEGER = Pattern.compile("^\\s*([+-]?[0-9]{1,9})");
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -83,6 +87,15 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
             .setConnectionManager(
                 PoolingHttpClientConnectionManagerBuilder.create()
                     .setDnsResolver(dnsResolver)
+                    // Sans borne par défaut : un en-tête géant serait gardé avant tout contrôle.
+                    .setConnectionFactory(
+                        ManagedHttpClientConnectionFactory.builder()
+                            .http1Config(
+                                Http1Config.custom()
+                                    .setMaxLineLength(MAX_HEADER_LINE)
+                                    .setMaxHeaderCount(MAX_HEADERS)
+                                    .build())
+                            .build())
                     .setTlsSocketStrategy(
                         ClientTlsStrategyBuilder.create().setSslContext(sslContext).buildClassic())
                     .setDefaultTlsConfig(
@@ -163,7 +176,11 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
     HttpGet request = new HttpGet(URI.create(uri.toASCIIString()));
     request.setConfig(
         RequestConfig.custom()
-            .setResponseTimeout(Timeout.ofNanoseconds(Math.min(remaining, IO_TIMEOUT.toNanos())))
+            // Juste après l'échéance, que le chien de garde fait respecter : un silence de 10 s
+            // avant elle reste une erreur réseau.
+            .setResponseTimeout(
+                Timeout.ofNanoseconds(
+                    Math.min(remaining + AFTER_DEADLINE.toNanos(), IO_TIMEOUT.toNanos())))
             .build());
     request.setHeader("User-Agent", "Taskora-Import/1.0");
     // Construit au dernier moment, porté par cette seule requête.
@@ -184,7 +201,7 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
       // Une coupure à l'échéance peut ressembler à une fin de flux.
       return System.nanoTime() - deadline >= 0 ? new Hop(new TrelloResult.Timeout(), null) : hop;
     } catch (IOException | RuntimeException e) {
-      boolean late = System.nanoTime() - deadline >= 0 || e instanceof SocketTimeoutException;
+      boolean late = System.nanoTime() - deadline >= 0;
       return new Hop(late ? new TrelloResult.Timeout() : new TrelloResult.NetworkError(), null);
     } finally {
       watchdog.interrupt();
@@ -243,9 +260,8 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
     HttpEntity entity = response.getEntity();
     byte[] body = new byte[0];
     if (entity != null) {
-      try (InputStream in = entity.getContent()) {
-        body = in.readNBytes(MAX_ACCOUNT_BYTES);
-      }
+      // Jamais fermé ici : la fermeture viderait le reste ; exchange annule puis ferme.
+      body = entity.getContent().readNBytes(MAX_ACCOUNT_BYTES);
     }
     String fullName = "";
     String username = "";
@@ -274,14 +290,14 @@ public class HttpTrelloClient implements TrelloClientPort, AutoCloseable {
     }
     byte[] buffer = new byte[64 * 1024];
     long total = 0;
-    try (InputStream in = entity.getContent()) {
-      for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
-        total += read;
-        if (total > MAX_FILE_BYTES) {
-          return new TrelloResult.TooLarge();
-        }
-        sink.write(buffer, 0, read);
+    // Jamais fermé ici : la fermeture viderait le reste ; exchange annule puis ferme.
+    InputStream in = entity.getContent();
+    for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
+      total += read;
+      if (total > MAX_FILE_BYTES) {
+        return new TrelloResult.TooLarge();
       }
+      sink.write(buffer, 0, read);
     }
     return new TrelloResult.Downloaded(total);
   }

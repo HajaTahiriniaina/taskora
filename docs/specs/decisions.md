@@ -428,3 +428,18 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - Inchangés : une seule bascule à la fois, sauvegarde et retour arrière prêts, arrêt et retour au premier contrôle rouge. Un effet périodique (purge toutes les 6 h, envoi push) reste à constater, sans bloquer la suite.
 - **Remplace** les échéances T+1 h, T+4 h, T+24 h et 48 h de tous les runbooks, plans et ordres de travail à venir (notification T1 à T3, attachment T1 à T4, gateway, import).
 - **Board** T5 conforme (contrôle à T0+1 h et essai de la corbeille).
+
+## 2026-12-24 : reprise après le redémarrage d'un service voisin (D-DNS, Paul)
+- identity, board, import et attachment ne gardent jamais un échec de résolution DNS (0 s) et gardent une réussite 5 s. Les deux réglages (`networkaddress.cache.negative.ttl`, `networkaddress.cache.ttl`) sont posés en première ligne de `main`.
+- Raison : Symfony résout les noms à chaque appel ; la JVM gardait l'échec 10 s et l'ancienne adresse 30 s (PR #93).
+- notification et gateway ne sont pas concernés.
+- Un test par service ; pas de module partagé.
+
+## 2026-12-27 : décisions de Paul sur les lots parallèles
+- **Gateway, P-G1-7** : `proxy_connect_timeout 5s` sur les 15 emplacements d'API, y compris en `legacy` ; SC-GW-020 accepte 502 ou 504 en 10 s au plus. **P-G1-8** : écart GD-5 (`nosniff` sur les 401 de la gateway) accepté.
+- **Import T2** : Q-T2-1, 2, 4, 5 et 6 acceptées. M1 et M2 (verrous de `claimAll`) corrigés avant la bascule. Q-T2-3 (redirection de Trello vers un hôte de stockage) : à vérifier sur un vrai transfert, bloque la bascule.
+- **Import T1** : un 503 de `POST /api/import/trello` dû à un import déjà en cours est compté à part ; les autres 5xx restent rouges. Répétition rejouée sur `main` avec import T2.
+- **Attachment T1** : M2 non mesurée en S3, acceptée (sans utilité pour T1). M3 ou M6 non nulles bloquent ; dérogation seulement avec la référence d'une décision écrite, affichée par le script.
+- **Attachment T4** : mineurs 1, 2 et 4 corrigés avant le déploiement commun ; l'image en service doit prouver qu'elle les contient. `STORAGE_INTERNAL_URL` est posée dès le déploiement commun.
+- **Filtre de formulaires** : coupé dans identity et board, comme dans les autres services. **Identity** : une inscription n'écrase jamais une ligne existante (`INSERT` seul).
+- **SC-NOTIF-003** : critique ; test nommé écrit avant la fin de la migration, sans bloquer T3.
