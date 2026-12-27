@@ -366,6 +366,26 @@ refus() { # libellé texte : le dernier script a refusé (code 1) pour cette rai
   dit "$1" "$2"
 }
 
+PLAN="$OUT/outils/docs/ops/plan-deploiement-notification-T3.md"
+# documentee FONCTION ARGS... : fonction écrite dans le plan, jouée telle quelle depuis la copie jetable.
+# SUBST : script sed facultatif appliqué au texte (panne simulée). Fonction absente du plan : code 127.
+documentee() {
+  local f src=""
+  for f in notification_prete sondes_dc sqlo outbox_failed outbox_rejouer; do
+    src="$src
+$(sed -n "/^$f() {/,/^}/p" "$PLAN" | sed "${SUBST:-}")"
+  done
+  (cd "$OUT/prod" && dcn() { dc "$@"; } && eval "$src" && "$@")
+}
+joue() { # fichier FONCTION ARGS... : sortie dans $G, code dans $RC
+  G="$OUT/logs/$1.log"
+  shift
+  documentee "$@" > "$G" 2>&1
+  RC=$?
+  echo "----- $* (code $RC) : $(basename "$G")" >> "$OUT/journal.txt"
+  sed 's/^/    | /' "$G"
+}
+
 t0="$(now)"
 dc build api web identity board notification jwt-public > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction des images"; }
 docker run --rm -u 0 --entrypoint keytool -v "$OUT/tls:/w" "$P-notification:latest" -importcert -noprompt -alias reh \
@@ -500,7 +520,7 @@ expect "amont T3 après les refus" "$(amont NOTIFICATION_T3_UPSTREAM)" api:80
 recreate() { # service : recréation chronométrée, fenêtre notée « recreate-<service> »
   svc="$1"
   s="$(now)"
-  dc up -d --no-deps --no-build --force-recreate "$svc" > "$OUT/logs/recreate-$svc.log" 2>&1 || die "recréation de $svc en échec"
+  dc up -d --wait --no-deps --no-build --force-recreate "$svc" > "$OUT/logs/recreate-$svc.log" 2>&1 || die "recréation de $svc en échec"
   case "$svc" in
     board) wait_healthy board; wait_route /api/boards ;;
     notification) wait_healthy notification; wait_route /api/notifications/unread-count ;;
@@ -516,7 +536,18 @@ probe() { # base secret : POST {} depuis api ; « statut corps »
     'curl -s -m 10 -o /tmp/reh-probe -w "%{http_code}" -H "Content-Type: application/json" -H "X-Internal-Secret: $S" -d "{}" "$1/internal/notifications"; printf " "; cat /tmp/reh-probe' sh "$1"
 }
 etape RB2 "déploiement commun : notification, api (second secret), web, sondes, board (amont T3 à api:80)"
+expect "secret passé en argument de curl (script de go, plan)" \
+  "$(cat "$OPS/go-notification-t3.sh" "$PLAN" | grep -c -- '-H "X-Internal-Secret')" 0
+joue P0-prete notification_prete
+expect "DC, contrôle avant notification : egress et clés VAPID, code" "$RC" 0
+(export NOTIFICATION_VAPID_PRIVATE_KEY=; joue P0-sans-cle notification_prete; exit "$RC")
+expect "DC, clé VAPID absente : contrôle rouge, code" "$?" 1
+(export COMPOSE_FILE="${COMPOSE_FILE/:$OUT\/prod\/docker-compose.notification-egress.yml/}"; joue P0-sans-egress notification_prete; exit "$RC")
+expect "DC, surcouche egress absente : contrôle rouge, code" "$?" 1
+expect "DC, contrôle : aucune clé affichée" "$(cat "$OUT"/logs/P0-*.log | grep -cFf "$PRIVE/secrets")" 0
 recreate notification
+joue P0-sondes-sans-secret sondes_dc
+refus "DC, sondes avec api sans le second secret" "ARRET : sonde http://api:80 : 401"
 expect "contre-épreuve : api sans le second secret" "$(probe http://api:80 "$INTERNAL_SECRET_BOARD_TO_NOTIFICATION" | cut -d' ' -f1)" 401
 export REH_API_T3_SECRET="$INTERNAL_SECRET_BOARD_TO_NOTIFICATION"
 recreate api
@@ -529,6 +560,14 @@ for base in http://api:80 http://notification:8080 http://web:8088; do
     *) die "sonde $base : statut ${answer%% *}" ;;
   esac
 done
+joue P0-sondes sondes_dc
+expect "DC, sondes documentées, code" "$RC" 0
+expect "DC, sondes documentées : trois 400" "$(grep -c ' : 400$' "$G")" 3
+SUBST='s#http://notification:8080#http://absent.invalid:8080#'
+joue P0-sondes-000 sondes_dc
+SUBST=""
+refus "DC, adresse injoignable" "ARRET : sonde http://absent.invalid:8080 : 000"
+absent "DC : arrêt à la première sonde rouge" "sonde http://web:8088"
 export NOTIFICATION_INTERNAL_URL=http://web:8088
 recreate board
 sleep 12
@@ -582,13 +621,43 @@ essai() {
   gs check-notification-t3.sh
   expect "contrôle après les gestes, code" "$RC" 0
   dit "contrôle conforme" "CONTROLE essai : CONFORME"
+  absent "aucun doublon signalé" "ATTENTION : doublons"
 }
 etape RB3 "bascule T3 par go-notification-t3.sh sous charge, puis essai"
 gs go-notification-t3.sh
 refus "sans terminal : essai de T2 à confirmer" "il n'y a pas de terminal"
 expect "amont T3 après ce refus" "$(amont NOTIFICATION_T3_UPSTREAM)" api:80
+# Seule la sonde {} refusée par InternalNotificationController, dans le journal d'api, n'est pas une erreur.
+sonde_de() { printf '%s' '{"message":"Uncaught PHP Exception Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException: \"Le champ \"eventId\" est obligatoire.\" at '"$1"' line 65","level_name":"ERROR"}'; }
+L_SONDE="$(sonde_de InternalNotificationController.php)"
+L_AUTRE="$(sonde_de BoardController.php)"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=api REH_AJOUT="$L_AUTRE"
+refus "porte : même refus venu d'un autre contrôleur" "lignes d'erreur depuis"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=api REH_AJOUT="$L_SONDE"
+expect "porte : sonde d'api écartée, code" "$RC" 0
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=board REH_AJOUT=" ERROR $L_SONDE"
+refus "porte : la même ligne chez board" "lignes d'erreur depuis"
 bascule
 essai
+controle() { # mode [VAR=val...] : joue check-notification-t3.sh
+  ARGS=("$1")
+  shift
+  gs check-notification-t3.sh "$@"
+}
+controle chaud REH_AJOUT_DE=api REH_AJOUT="$L_AUTRE"
+refus "contrôle : même refus venu d'un autre contrôleur" "erreurs dans les journaux"
+controle chaud REH_AJOUT_DE=api REH_AJOUT="$L_SONDE"
+expect "contrôle : sonde d'api écartée, code" "$RC" 0
+controle chaud REH_AJOUT_DE=board REH_AJOUT=" ERROR $L_SONDE"
+refus "contrôle : la même ligne chez board" "erreurs dans les journaux"
+# Le même geste deux fois à moins de 5 s : V-N5 monte.
+for _ in 1 2; do as_a "/api/cards/$CARD/comments" '{"content":"Double"}' > /dev/null || die "double commentaire"; done
+sleep 8
+controle essai
+expect "contrôle d'essai avec doublons, code" "$RC" 0
+dit "doublons : avertissement explicite" "ATTENTION : doublons de notifications en hausse (V-N5"
+controle chaud
+refus "contrôle à chaud avec doublons" "doublons de notifications en hausse"
 
 # ------------------------------------------------------------------ RB4 : panne du service push et retour
 etape RB4 "service push en panne (503), bannières en attente, retour arrière par la commande affichée"
@@ -661,6 +730,7 @@ fin_fenetre() {
   fin_lancement
   dit "retour arrière déclenché" "== RETOUR ARRIERE"
   dit "retour confirmé" "T3 de nouveau servie par Symfony."
+  dit "retour : un message FAILED n'est pas rejoué, dit" "n'est pas rejoué par le retour"
   expect "amont T3" "$(amont NOTIFICATION_T3_UPSTREAM)" api:80
   expect "amont T2 inchangé" "$(amont NOTIFICATION_T2_UPSTREAM)" notification:8080
 }
@@ -715,6 +785,20 @@ rejeu() { # amont port
 }
 rejeu api:80 80
 rejeu notification:8080 8080
+# Rejeu d'un message FAILED par les commandes du plan (ligne livrée mise en échec à la main).
+id="$(sql "SELECT MIN(id) FROM board.outbox_message WHERE destination = 'symfony-notifications' AND status = 'DELIVERED'")"
+n0="$(compte_notifications)"
+sql "UPDATE board.outbox_message SET status = 'FAILED', delivered_at = NULL, last_error = 'PERMANENT_FAILURE' WHERE id = $id"
+joue P9-failed outbox_failed
+expect "plan : liste des FAILED, code" "$RC" 0
+expect "plan : liste des FAILED, ligne attendue" "$(awk -v i="$id" '$1 == i' "$G" | wc -l | tr -d ' ')" 1
+joue P9-refus outbox_rejouer "$id OR 1=1"
+expect "plan : rejeu sans liste d'identifiants refusé, code" "$RC" 1
+joue P9-rejeu outbox_rejouer "$id"
+expect "plan : rejeu du message FAILED, code" "$RC" 0
+attendre_zero "plan : outbox PENDING après le rejeu" 360 outbox_n PENDING
+expect "plan : message rejoué" "$(sql "SELECT status FROM board.outbox_message WHERE id = $id")" DELIVERED
+expect "plan : notifications créées en plus" "$(($(compte_notifications) - n0))" 0
 dc exec -T web taskora-upstream set NOTIFICATION_T3_UPSTREAM=api:80 > /dev/null || die "amont final"
 
 # ------------------------------------------------------------------ RB8 : comptes et journaux

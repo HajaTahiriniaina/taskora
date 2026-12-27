@@ -12,6 +12,7 @@ on:
       - docs/ops/scripts/rehearsal-notification-t3.sh
       - docs/ops/scripts/rehearsal-notification-t3.override.yml
       - docs/ops/scripts/go-notification-t3.sh
+      - docs/ops/plan-deploiement-notification-T3.md
       - docs/ops/scripts/check-notification-t3.sh
       - docs/ops/scripts/commun-notification-t2.sh
       - docs/ops/scripts/session.sh
