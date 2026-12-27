@@ -3,6 +3,10 @@
 # Mêmes piles et mêmes variables E2E_* que les configurations « tout sur les services » de frontend.yml
 # (@identity ; @board C1 puis C5) et de frontend-e2e-attachment-notif.yml (attachment-t1, notification-t1),
 # puis preuve par le journal de la gateway (docker/compat-runner/gateway-e2e.sh).
+# Configuration « services » : @notif et @attachment avec attachment T1 à T4, notification T1 à T3,
+# import T1 et board sur leurs services (état attendu à la mise en service). Elle ne prouve que les
+# familles que ces suites appellent : ni ATTACHMENT_T3 (/preview), ni NOTIFICATION_T2 (/api/push), ni
+# IMPORT_T1 (aucune suite d'import) n'ont de parcours.
 # Hors ci.yml / ci-gate : condition de mise en service, pas de fusion.
 name: gateway-e2e
 
@@ -562,7 +566,7 @@ jobs:
   gateway-e2e-attachment-notif:
     name: gateway-e2e (${{ matrix.config }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -572,17 +576,30 @@ jobs:
           - config: attachment-t1
             grep: "@attachment"
             profiles: -f docker-compose.attachment-local.yml --profile attachment
-            key: ATTACHMENT_T1_UPSTREAM
-            upstream: attachment:8080
-            service: attachment
+            upstreams: ATTACHMENT_T1_UPSTREAM=attachment:8080
+            services: attachment
             proof: attachment ATTACHMENT_T1 ATTACHMENT_T2
           - config: notification-t1
             grep: "@notif"
             profiles: --profile notification
-            key: NOTIFICATION_T1_UPSTREAM
-            upstream: notification:8080
-            service: notification
+            upstreams: NOTIFICATION_T1_UPSTREAM=notification:8080
+            services: notification
             proof: notification NOTIFICATION_T1
+          # IMPORT_T2 reste sur api:80 (non livrée). BOARD_T5 et TRASH_PURGE_OWNER vont ensemble.
+          - config: services
+            grep: "@notif|@attachment"
+            profiles: >-
+              -f docker-compose.attachment-local.yml --profile board --profile attachment
+              --profile notification --profile import
+            upstreams: >-
+              BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080
+              BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
+              ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080
+              ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080
+              NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
+              NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080
+            services: board attachment notification import
+            proof: services ATTACHMENT_T1 ATTACHMENT_T2 NOTIFICATION_T1
     defaults:
       run:
         working-directory: frontend
@@ -597,9 +614,16 @@ jobs:
       DB_BIND: "127.0.0.1"
       E2E_BASE_URL: http://127.0.0.1:8080
       CI: "true"
-      ATTACHMENT_ROUTING_MARKER: ${{ matrix.config == 'attachment-t1' && 'on' || 'off' }}
-      NOTIFICATION_ROUTING_MARKER: ${{ matrix.config == 'notification-t1' && 'on' || 'off' }}
-      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
+      ATTACHMENT_ROUTING_MARKER: ${{ (matrix.config == 'attachment-t1' || matrix.config == 'services') && 'on' || 'off' }}
+      NOTIFICATION_ROUTING_MARKER: ${{ (matrix.config == 'notification-t1' || matrix.config == 'services') && 'on' || 'off' }}
+      BOARD_ROUTING_MARKER: ${{ matrix.config == 'services' && 'on' || 'off' }}
+      IMPORT_ROUTING_MARKER: ${{ matrix.config == 'services' && 'on' || 'off' }}
+      # Comme gateway-compat.yml : droits accordés par db-init et adresses internes (écoute 8088 de web).
+      BOARD_GRANT_COMMENT_FILES: ${{ matrix.config == 'services' && 'on' || 'off' }}
+      BOARD_GRANT_TRELLO_IMPORT: ${{ matrix.config == 'services' && 'on' || 'off' }}
+      NOTIFICATION_INTERNAL_URL: ${{ matrix.config == 'services' && 'http://web:8088' || '' }}
+      STORAGE_INTERNAL_URL: ${{ matrix.config == 'services' && 'http://web:8088' || '' }}
+      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -679,15 +703,15 @@ jobs:
         working-directory: .
         run: $COMPOSE up -d --build
 
-      - name: Attendre web, api et le service testé
+      - name: Attendre web, api et les services testés
         working-directory: .
         env:
-          SERVICE: ${{ matrix.service }}
+          SERVICES: ${{ matrix.services }}
         run: |
           ready() {
-            if [ -n "$SERVICE" ]; then
-              [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$SERVICE")" 2>/dev/null)" = healthy ] || return 1
-            fi
+            for service in $SERVICES; do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$service")" 2>/dev/null)" = healthy ] || return 1
+            done
             curl -fsS -o /dev/null "$E2E_BASE_URL/" && curl -fsS -o /dev/null "$E2E_BASE_URL/api/health"
           }
           deadline=$((SECONDS + 600))
@@ -711,22 +735,22 @@ jobs:
       - name: Amonts de la configuration
         working-directory: .
         env:
-          KEY: ${{ matrix.key }}
-          UPSTREAM: ${{ matrix.upstream }}
+          UPSTREAMS: ${{ matrix.upstreams }}
         run: |
           set -euo pipefail
-          show() { $COMPOSE exec -T web taskora-upstream show | grep -E '^(ATTACHMENT|NOTIFICATION)_T[1-4]_UPSTREAM='; }
+          show() { $COMPOSE exec -T web taskora-upstream show | grep -E '^((BOARD_T[1-5]|ATTACHMENT_T[1-4]|NOTIFICATION_T[1-3]|IMPORT_T[12])_UPSTREAM|TRASH_PURGE_OWNER)='; }
           before="$(show)"
-          if grep -vqE '=api:80$' <<< "$before"; then
-            echo "::error::pile neuve avec un amont d'attachment ou de notification différent d'api:80"
+          if grep '_UPSTREAM=' <<< "$before" | grep -vqE '=api:80$'; then
+            echo "::error::pile neuve avec un amont de tranche différent d'api:80"
             exit 1
           fi
+          read -r -a upstreams <<< "$UPSTREAMS"
           expected="$before"
-          if [ -n "$KEY" ]; then
-            $COMPOSE exec -T web taskora-upstream set "$KEY=$UPSTREAM" > /dev/null
-            bash docker/compat-runner/gateway-e2e.sh settle
-            expected="$(sed "s/^$KEY=.*/$KEY=$UPSTREAM/" <<< "$before")"
-          fi
+          for assignment in "${upstreams[@]}"; do
+            expected="$(sed "s/^${assignment%%=*}=.*/$assignment/" <<< "$expected")"
+          done
+          $COMPOSE exec -T web taskora-upstream set "${upstreams[@]}" > /dev/null
+          bash docker/compat-runner/gateway-e2e.sh settle
           got="$(show)"
           [ "$got" = "$expected" ] || { echo "::error::amonts effectifs inattendus : $(tr '\n' ' ' <<< "$got")"; exit 1; }
           printf '%s\n' "$got"
@@ -748,6 +772,10 @@ jobs:
           case "$CONFIG" in
             attachment-t1) export E2E_ATTACHMENT_T1_BACKEND=attachment E2E_ATTACHMENT_T2_BACKEND=symfony ;;
             notification-t1) export E2E_NOTIFICATION_T1_BACKEND=notification ;;
+            services)
+              export E2E_ATTACHMENT_T1_BACKEND=attachment E2E_ATTACHMENT_T2_BACKEND=attachment
+              export E2E_NOTIFICATION_T1_BACKEND=notification
+              ;;
           esac
           npx playwright test --project=chromium --grep "$GREP"
 

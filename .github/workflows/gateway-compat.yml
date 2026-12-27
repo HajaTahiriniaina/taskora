@@ -120,7 +120,8 @@ jobs:
           done
           $COMPOSE ps
 
-      # Preuve de l'amont d'identity (GatewayRoutingCompatTest) : ses comptes ont un id >= 1 000 000.
+      # Même ajustement que board-compat : sur une base neuve, identity commencerait à l'id 1 et sa
+      # projection pourrait écraser un compte créé par Symfony.
       - name: Aligner l'allocation des ids d'identity
         id: ids
         run: |
