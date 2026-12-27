@@ -5,7 +5,10 @@
 #              URI brute et en-têtes ; POST chunked invalide jamais relayé ; /index.php jamais relayé ;
 #   SC-GW-015  clés API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LIMIT : liste fermée, contrôle de santé avant un
 #              passage à gateway:8080 (la migration est dans taskora-upstream-migration.sh) ;
-#   SC-GW-020  gateway arrêtée ou bloquée : 502 sans repli, le reste servi, web redémarre, retour en < 5 s ;
+#   SC-GW-015  « nginx -t » en échec pendant « set » : ancien fichier restauré, aucun rechargement ;
+#   SC-GW-020  gateway arrêtée, supprimée ou bloquée : 502 sans repli, le reste servi, web redémarre,
+#              retour en < 5 s ; conteneur arrêté comme supprimé, 502 en 10 s au plus, aussitôt puis
+#              après expiration du cache DNS de nginx (temps mesuré et affiché) ;
 #   SC-GW-014/020  au retour de « set », aucune nouvelle connexion servie par l'ancienne configuration ;
 #              requête longue en cours : « set » réussit en 10 s au plus, elle aboutit entière ;
 #   SC-GW-014  « nginx -t » sans aucun « [warn] ».
@@ -24,6 +27,12 @@ SCRIPTS=
 fail() {
   echo "ÉCHEC : $*" >&2
   exit 1
+}
+# Les cas qui utilisent « red » notent leurs échecs et vont tous au bout : la CI les montre ensemble.
+RED=0
+red() {
+  echo "ÉCHEC : $*" >&2
+  RED=$((RED + 1))
 }
 cleanup() {
   for name in web gateway $SERVICES; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
@@ -332,6 +341,25 @@ grep -qx "GATEWAY_LOGIN_LIMIT=on" <<< "$(show)" || fail "SC-GW-015 : GATEWAY_LOG
 set_keys GATEWAY_LOGIN_LIMIT=off
 echo "SC-GW-015 OK : listes fermées de API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LIMIT."
 
+# ---------------------------------------------------------------- SC-GW-015 : « nginx -t » en échec
+# Configuration rendue invalide par un fichier en plus : « set » écrit, contrôle, puis restaure.
+before_file="$(upstreams_file)"
+before_workers="$(workers)"
+docker exec "$PREFIX-web" sh -c 'echo "directive_inconnue_du_test;" > /etc/nginx/conf.d/zz-panne.conf'
+if out="$(docker exec "$PREFIX-web" taskora-upstream set BOARD_T4_UPSTREAM=api:80 2>&1)"; then
+  fail "SC-GW-015 nginx -t en échec : « set » accepté"
+fi
+grep -qF "nginx -t en échec : ancien fichier restauré" <<< "$out" \
+  || fail "SC-GW-015 nginx -t en échec : refus sans restauration annoncée : $out"
+[ "$(upstreams_file)" = "$before_file" ] || fail "SC-GW-015 nginx -t en échec : ancien fichier non restauré"
+sleep 0.5
+[ "$(workers)" = "$before_workers" ] || fail "SC-GW-015 nginx -t en échec : nginx rechargé"
+docker exec "$PREFIX-web" rm /etc/nginx/conf.d/zz-panne.conf
+set_keys BOARD_T4_UPSTREAM=api:80
+set_keys BOARD_T4_UPSTREAM=board:8080
+[ "$(upstreams_file)" = "$before_file" ] || fail "SC-GW-015 nginx -t en échec : « set » suivant incorrect"
+echo "SC-GW-015 OK : « nginx -t » en échec, ancien fichier restauré sans rechargement."
+
 unhealthy() { # libellé
   local start elapsed
   start="$(date +%s)"
@@ -369,21 +397,57 @@ back_to_legacy() { # libellé
   [ $(($(date +%s) - start)) -lt 5 ] || fail "SC-GW-020 $1 : retour à legacy en 5 s ou plus"
 }
 
-docker rm -f "$PREFIX-gateway" > /dev/null
-all_502() {
-  local entry method path slice name logs marker="arret-$RANDOM$RANDOM"
+# Toutes les routes /api/ à la fois (tous les workers, chacun avec son cache DNS) : 502 de nginx, chacune
+# en 10 s au plus, sans repli vers un autre amont.
+all_502() { # libellé
+  local entry method path slice name logs dir code time i=0 max=0 wrong= marker="arret-$RANDOM$RANDOM"
+  dir="$(mktemp -d "$SCRIPTS/502.XXXXXX")"
   for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
     read -r method path slice <<< "$entry"
-    expect_status "SC-GW-020 $1" "$method" "$BASE$path?m=$marker" 502
+    i=$((i + 1))
+    curl -s -g --path-as-is -X "$method" --max-time 10 -o "$dir/$i.corps" -w '%{http_code} %{time_total}' \
+      "$BASE$path?m=$marker" > "$dir/$i.mesure" &
   done
-  [[ "$(curl -s --max-time 30 "$BASE/api/boards" || true)" == *"502 Bad Gateway"* ]] \
-    || fail "SC-GW-020 $1 : le 502 n'est pas celui de nginx"
+  wait
+  i=0
+  for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
+    read -r method path slice <<< "$entry"
+    i=$((i + 1))
+    read -r code time < "$dir/$i.mesure" || true
+    max="$(awk -v a="$max" -v b="$time" 'BEGIN { print (b + 0 > a + 0 ? b : a) }')"
+    if [ "$code" != 502 ] || ! awk -v t="$time" 'BEGIN { exit !(t + 0 <= 10) }'; then
+      wrong="$wrong | $method $path → $code en $time s"
+    elif ! grep -qF "502 Bad Gateway" "$dir/$i.corps"; then
+      wrong="$wrong | $method $path → 502 qui n'est pas celui de nginx"
+    fi
+  done
+  echo "SC-GW-020 $1 : $i requêtes /api/, la plus longue en $max s (10 s au plus)."
+  [ -z "$wrong" ] || red "SC-GW-020 $1 : 502 attendu en 10 s au plus$wrong"
   for name in $SERVICES; do
     logs="$(docker logs "$PREFIX-$name" 2>&1)"
     if grep -qF "$marker" <<< "$logs"; then fail "SC-GW-020 $1 : repli vers $name"; fi
   done
 }
-all_502 "gateway arrêtée"
+
+# Gateway en service et son adresse en cache, puis retirée : mesure aussitôt, puis après expiration du
+# cache DNS de nginx (« valid=10s »), quand le nom doit être résolu de nouveau.
+gateway_gone() { # libellé, commande docker qui retire le conteneur
+  local label="$1"
+  shift
+  await_health gateway
+  for _ in $(seq 1 32); do
+    curl -s -o /dev/null --max-time 10 "$BASE/api/health" &
+  done
+  wait
+  docker "$@" "$PREFIX-gateway" > /dev/null
+  all_502 "$label, aussitôt"
+  sleep 11
+  all_502 "$label, après expiration du cache DNS"
+}
+
+gateway_gone "conteneur arrêté" stop -t 1
+fake gateway
+gateway_gone "conteneur supprimé" rm -f
 unchanged_outside_api "SC-GW-020 gateway arrêtée"
 # Commutation d'une tranche pendant la coupure : permise, la santé n'est pas contrôlée.
 set_keys BOARD_T4_UPSTREAM=api:80
@@ -392,7 +456,7 @@ start_web
 all_502 "après redémarrage de web"
 unchanged_outside_api "SC-GW-020 web redémarré"
 back_to_legacy "gateway arrêtée"
-echo "SC-GW-020 OK : gateway arrêtée, 502 sans repli ; le reste servi ; web redémarre ; retour en moins de 5 s."
+echo "SC-GW-020 : gateway arrêtée puis supprimée jouée (repli, reste servi, web redémarré, retour en moins de 5 s)."
 
 fake gateway
 for _ in $(seq 1 30); do
@@ -406,12 +470,6 @@ back_to_legacy "gateway bloquée"
 docker unpause "$PREFIX-gateway" > /dev/null
 echo "SC-GW-020 OK : gateway bloquée, le reste servi, retour en moins de 5 s."
 # ---------------------------------------------------------------- SC-GW-014/020 : « set » rend la main
-# Les trois cas ci-dessous notent leurs échecs et vont tous au bout : la CI les montre ensemble.
-RED=0
-red() {
-  echo "ÉCHEC : $*" >&2
-  RED=$((RED + 1))
-}
 
 # « set » puis, dans le même shell du conteneur (sans le délai de retour de « docker exec »), une rafale de
 # requêtes simultanées, chacune sur une nouvelle connexion. Sort une réponse par ligne.
