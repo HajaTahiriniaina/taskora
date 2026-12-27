@@ -139,13 +139,13 @@ public final class TrelloImport {
 
     public static Copy of(int fileId, int boardId, int cardId) {
       Copy c = new Copy(fileId);
-      c.field("boardId", "" + boardId);
-      c.field("cardId", "" + cardId);
+      c.field("boardId", String.valueOf(boardId));
+      c.field("cardId", String.valueOf(cardId));
       c.field("trelloId", trelloId(fileId));
       c.field("name", "note.txt");
       c.field("date", "2026-05-04 12:34:56");
       c.field("cover", "false");
-      c.field("uploaderId", "" + T2Data.ALICE);
+      c.field("uploaderId", String.valueOf(T2Data.ALICE));
       c.file("contenu de test".getBytes(StandardCharsets.UTF_8));
       c.headers.put("X-Internal-Secret", SECRET);
       c.headers.put("Idempotency-Key", "trello-file-" + fileId);
@@ -206,7 +206,7 @@ public final class TrelloImport {
     }
 
     private Copy putFile(Part part) {
-      parts.removeIf(p -> p.name().equals("file"));
+      parts.removeIf(p -> "file".equals(p.name()));
       parts.add(part);
       return this;
     }

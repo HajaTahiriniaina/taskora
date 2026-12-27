@@ -151,7 +151,10 @@ class TrelloImportRewriteIT extends TrelloImportTestBase {
     assertThat(description(CARD)).isEqualTo("modifié par l'utilisateur /uploads/" + result.key());
   }
 
-  /** Attend que la copie bute sur le verrou de la carte. */
+  /**
+   * Attend que la copie bute sur le verrou de la carte. Le cache d'INNODB_TRX n'est rafraîchi que
+   * s'il n'a pas été lu depuis 100 ms : l'intervalle doit rester nettement au-dessus.
+   */
   private static void awaitLockWait(CompletableFuture<?> send) {
     long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
     while (AttachmentDatabase.count(
@@ -159,7 +162,7 @@ class TrelloImportRewriteIT extends TrelloImportTestBase {
         == 0) {
       assertThat(send).as("la copie doit attendre le verrou de la carte").isNotDone();
       assertThat(System.nanoTime()).isLessThan(limit);
-      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(20));
+      LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(250));
     }
   }
 

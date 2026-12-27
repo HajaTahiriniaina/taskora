@@ -265,8 +265,17 @@ public abstract class TransferTestBase extends ImportContextTestBase {
                 + " status, error, board_id, card_id) VALUES ");
     for (int n = from; n < from + count; n++) {
       sql.append(n == from ? "" : ",")
-          .append("('" + trelloId(n) + "','" + fileUrl(n) + "','f" + n + ".bin'," + bytes)
-          .append(",'2026-05-04 12:34:56',0,'" + status + "',")
+          .append("('")
+          .append(trelloId(n))
+          .append("','")
+          .append(fileUrl(n))
+          .append("','f")
+          .append(n)
+          .append(".bin',")
+          .append(bytes)
+          .append(",'2026-05-04 12:34:56',0,'")
+          .append(status)
+          .append("',")
           .append("failed".equals(status) ? "'x'" : "NULL")
           .append(",7001,70010)");
     }

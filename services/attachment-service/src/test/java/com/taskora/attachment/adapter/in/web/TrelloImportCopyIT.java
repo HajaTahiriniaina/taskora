@@ -155,7 +155,7 @@ class TrelloImportCopyIT extends TrelloImportTestBase {
 
   private Imported cover(boolean cover, byte[] content, String name) {
     Copy copy = Copy.of(CARD);
-    copy.set("cover", "" + cover);
+    copy.set("cover", String.valueOf(cover));
     copy.set("name", name);
     copy.file(content);
     return copy(copy);

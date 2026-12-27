@@ -119,9 +119,10 @@ class TrelloImportFormIT extends TrelloImportTestBase {
 
   static Stream<Arguments> wrongReferences() {
     return Stream.of(
-        Arguments.of("carte d'un autre tableau", 9501, T2Data.CARD_EVE, "" + T2Data.ALICE),
-        Arguments.of("carte inexistante", 9501, 999_999, "" + T2Data.ALICE),
-        Arguments.of("tableau sans la carte", 9510, T2Data.CARD, "" + T2Data.ALICE),
+        Arguments.of(
+            "carte d'un autre tableau", 9501, T2Data.CARD_EVE, String.valueOf(T2Data.ALICE)),
+        Arguments.of("carte inexistante", 9501, 999_999, String.valueOf(T2Data.ALICE)),
+        Arguments.of("tableau sans la carte", 9510, T2Data.CARD, String.valueOf(T2Data.ALICE)),
         Arguments.of("auteur inconnu", 9501, T2Data.CARD, "999999"));
   }
 

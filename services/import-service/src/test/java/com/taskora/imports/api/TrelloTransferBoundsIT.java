@@ -122,12 +122,12 @@ class TrelloTransferBoundsIT extends TransferTestBase {
   }
 
   private void trelloStream() {
-    long atBound = stream(1, "" + MAX_FILE);
+    long atBound = stream(1, String.valueOf(MAX_FILE));
     pass();
     assertRow(atBound, "done", null);
     assertThat(ATTACHMENT.calls().getFirst().fileSize()).isEqualTo(MAX_FILE);
 
-    long beyond = stream(2, "" + (MAX_FILE + 1));
+    long beyond = stream(2, String.valueOf(MAX_FILE + 1));
     pass();
     assertRow(beyond, "failed", TOO_BIG);
 
