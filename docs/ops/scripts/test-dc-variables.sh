@@ -8,7 +8,8 @@ ko=0
 ok() { echo "OK    $*"; }
 bad() { echo "ECHEC $*"; ko=1; }
 expect() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 : « $2 », attendu « $3 »"; fi; }
-mode() { stat -f '%Lp' "$1" 2> /dev/null || stat -c '%a' "$1"; }
+# GNU (CI) ou BSD (macOS) : « stat -f » a un autre sens sous GNU.
+mode() { if stat --version > /dev/null 2>&1; then stat -c '%a' "$1"; else stat -f '%Lp' "$1"; fi; }
 valeur() { sed -n "s/^$2=//p" "$1/checkout/.env"; }
 nb() { grep -c "^$2=" "$1/checkout/.env"; }
 
