@@ -64,7 +64,7 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
    * @param ingestion miniature de T2
    * @param unitOfWork unité de travail (ouverte depuis {@code application.tx} seulement)
    * @param concurrency places (2)
-   * @param wait attente d'une place (3 s)
+   * @param wait budget d'attente de l'appel : place, lectures et décodeur (3 s)
    */
   public EnsureThumbnailService(
       ThumbnailCandidateQueryPort candidates,
@@ -104,15 +104,18 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
   }
 
   /**
-   * Produit et écrit la miniature, sous une place rendue sur tous les chemins ; aucune place, ou
-   * tout échec du stockage ou du décodage, donne une valeur nulle (parité, DV-29).
+   * Produit et écrit la miniature, sous une place rendue sur tous les chemins ; aucune place, un
+   * budget d'attente épuisé, ou tout échec du stockage ou du décodage, donne une valeur nulle
+   * (parité, DV-29). Le budget est contrôlé entre les étapes : ni un transfert ni un décodage
+   * commencés ne sont interrompus (A-ATT-27).
    */
   private @Nullable String produce(StorageKey original, int imageType) {
-    if (!takeSlot()) {
+    long deadline = System.nanoTime() + wait.toNanos();
+    if (!takeSlot(deadline)) {
       return null;
     }
     try {
-      if (!thumbnailPossible(original, imageType)) {
+      if (!thumbnailPossible(original, imageType) || left(deadline).isZero()) {
         return null;
       }
       Path copy = createTemporaryFile();
@@ -121,9 +124,10 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
         // Le décodage suit le type de la ligne, comme imagecreatefrompng et ses voisines.
         Optional<ImageDimensions> dimensions =
             FileIngestion.probe(copy).filter(d -> d.imageType() == imageType);
-        return dimensions.isEmpty()
+        Duration decoderWait = left(deadline);
+        return dimensions.isEmpty() || decoderWait.isZero()
             ? null
-            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get());
+            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get(), decoderWait);
       } finally {
         deleteTemporaryFile(copy);
       }
@@ -151,9 +155,14 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
     }
   }
 
-  private boolean takeSlot() {
+  /** Reste du budget, nul une fois l'échéance atteinte (comparaison par différence). */
+  private static Duration left(long deadline) {
+    return Duration.ofNanos(Math.max(0L, deadline - System.nanoTime()));
+  }
+
+  private boolean takeSlot(long deadline) {
     try {
-      return slots.tryAcquire(wait.toNanos(), TimeUnit.NANOSECONDS);
+      return slots.tryAcquire(left(deadline).toNanos(), TimeUnit.NANOSECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return false;
