@@ -391,11 +391,51 @@ expect "mesures, code" "$RC" 0
 dit "verdict des mesures" "VERDICT_T1=OK"
 dit "pilote relevé" "Q1 pilote=$MODE"
 dit "M12 mesurée" "M12 n=200"
+sql() { dc exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh "$1" < /dev/null || die "requête de répétition"; }
+# Mesures de plus de 24 h : refusées par le go.
+cp "$DA/mesures-attachment-t1.txt" "$PRIVE/mesures.ok"
+perl -pi -e 's/^MESURES_EPOCH=(\d+)$/"MESURES_EPOCH=" . ($1 - 90000)/e' "$DA/mesures-attachment-t1.txt"
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
+refus "mesures de plus de 24 h" "mesures de plus de 24 h"
+cp "$PRIVE/mesures.ok" "$DA/mesures-attachment-t1.txt"
+# M3 non nul : la dérogation exige la référence d'une décision écrite, affichée par le go.
+sql "UPDATE taskora.attachment SET storage_key=CONCAT('x-',storage_key) WHERE id=$CSV_ID"
+gs mesures-attachment-t1.sh
+expect "M3 non nul sans dérogation, code" "$RC" 1
+dit "verdict rouge" "VERDICT_T1=ROUGE"
+gs mesures-attachment-t1.sh DEROGATION_M3_M6=1
+expect "dérogation sans référence, code" "$RC" 1
+dit "référence exigée" "référence d'une décision écrite"
+gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-ABSENTE
+expect "référence inconnue, code" "$RC" 1
+dit "référence inconnue refusée" "absente de docs/specs/decisions.md"
+printf '\n- **D-REH-M3** : décision factice de répétition.\n' >> "$F/docs/specs/decisions.md"
+gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M3
+expect "dérogation référencée, code" "$RC" 0
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
+expect "go avec dérogation, code" "$RC" 0
+dit "dérogation affichée par le go" "dérogation M3/M6 : D-REH-M3"
+sql "UPDATE taskora.attachment SET storage_key=SUBSTRING(storage_key,3) WHERE id=$CSV_ID"
+gs mesures-attachment-t1.sh
+expect "mesures après remise en état, code" "$RC" 0
+# Base sans image, puis image non servie : rouge, jamais vert.
+sql "UPDATE taskora.attachment SET storage_key=CONCAT(storage_key,'.reh') WHERE storage_key REGEXP '[.](png|jpg|gif|webp)\$'"
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
+refus "aucune image en base" "aucune image en base"
+sql "UPDATE taskora.attachment SET storage_key=LEFT(storage_key,CHAR_LENGTH(storage_key)-4) WHERE storage_key LIKE '%.reh'"
+c="$("${GOENV[@]}" bash -c '. "$1/session.sh" > /dev/null && . "$1/commun-attachment.sh" && att_cles_images() { echo absent.png; } && att_latence 5' sh "$OPS" 2>&1 < /dev/null)"
+expect "image en 404, code de la mesure" "$?" 1
+grep -q 'code 404' <<< "$c" && ok "404 rapide signalé" || ko "404 rapide non signalé : $c"
+# La configuration résolue doit garder la sortie réseau de notification.
+gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1 COMPOSE_FILE="$F/docker-compose.yml:$F/$SURCOUCHE:$F/docker-compose.reh.yml"
+refus "surcouche de notification oubliée" "push_egress"
 gs go-attachment-t1.sh DRY=1
 refus "sans compte rendu de répétition" "aucun compte rendu de répétition"
 gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
 expect "DRY, code" "$RC" 0
 dit "DRY : portes vertes" "DRY : portes vertes"
+dit "sortie de notification gardée" "push_egress gardé"
+dit "image ancienne éprouvée" "image ancienne servie par attachment"
 dit "stockage comparé" "stockage identique pour api et attachment ; pilote : $MODE"
 [ ! -d "$DA/verify-at1" ] && [ -z "$(ls "$DA"/dump-* 2> /dev/null)" ] && ok "DRY : ni sauvegarde ni référence" || ko "DRY a écrit une sauvegarde ou une référence"
 dc stop attachment > /dev/null 2>&1
@@ -546,12 +586,23 @@ c="$(nav "$BASE$IMG_URL?download=1")"
 case "$c" in 200 | 302) ok "geste : téléchargement ($c)" ;; *) ko "téléchargement : $c" ;; esac
 ARGS=(essai)
 gs check-attachment-t1.sh
+expect "sans le refus d'un compte non membre, code" "$RC" 2
+dit "refus non membre demandé" "compte non membre"
+reg="$(curl -fsS -m 30 -H 'Content-Type: application/json' \
+  --data "$(jq -nc --arg p "$password" '{name:"Bob",email:"bob-at1@exemple.test",password:$p}')" "$BASE/api/auth/register")" || die "inscription du non-membre"
+(umask 077; echo "Authorization: Bearer $(jq -r .token <<< "$reg")" > "$PRIVE/h2")
+expect "geste : contenu refusé à un non-membre" "$(nav -H @"$PRIVE/h2" "$BASE/api/attachments/$CSV_ID/content")" 404
+ARGS=(essai)
+gs check-attachment-t1.sh
 expect "après l'essai, code" "$RC" 0
 dit "contrôle conforme" "CONTROLE essai : CONFORME"
+marque() { cat "$DA/at1-conforme.txt" 2> /dev/null || echo absente; }
+expect "marque de conformité de T1" "$(marque)" "$(cat "$DA/at1-T0.txt")"
 ARGS=(chaud)
 gs check-attachment-t1.sh REH_AJOUT='10.0.0.1 - - [x] "GET /uploads/y HTTP/1.1" 500 0 "-" "Mozilla"' REH_AJOUT_DE=web
 expect "un 5xx au journal, code" "$RC" 1
 dit "5xx signalé" "1 réponses 5xx"
+expect "contrôle relancé rouge : marque effacée" "$(marque)" absente
 gs go-attachment-t1.sh
 expect "go rejoué avec T1 routée, code" "$RC" 1
 dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
