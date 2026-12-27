@@ -10,6 +10,11 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 21MB
+  mvc:
+    formcontent:
+      filter:
+        # Ce filtre lirait en mémoire tout corps PUT, PATCH ou DELETE urlencodé, avant la sécurité.
+        enabled: false
   flyway:
     # Flyway ne gère que le schéma import, créé par l'init SQL (aucun DDL sur taskora).
     schemas: import

@@ -7,6 +7,7 @@ import com.taskora.board.adapter.out.persistence.LegacyClock;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.TrelloImportWritePort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
+import com.taskora.board.application.service.AbandonTrelloFilesService;
 import com.taskora.board.application.service.ApplyTrelloImportService;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -38,6 +39,12 @@ public class ImportConfig {
   public ApplyTrelloImportService applyTrelloImportService(
       UnitOfWorkPort unitOfWork, TrelloImportWritePort writes, OutboxPort outbox, Clock clock) {
     return new ApplyTrelloImportService(unitOfWork, writes, outbox, clock);
+  }
+
+  @Bean
+  public AbandonTrelloFilesService abandonTrelloFilesService(
+      UnitOfWorkPort unitOfWork, TrelloImportWritePort writes) {
+    return new AbandonTrelloFilesService(unitOfWork, writes);
   }
 
   /**
