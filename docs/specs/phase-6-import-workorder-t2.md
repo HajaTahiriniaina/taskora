@@ -283,3 +283,11 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 - **Écritures de la file** : `board_id` ajouté à chaque `UPDATE` (§3.1).
 - **Fichier trop lent avec deux tableaux actifs en continu** : l'attente de la place peut empêcher le comptage. Accepté, joint à Q-T2-1.
 - **Hors lot, à traiter à part** : board-service et identity-service n'ont pas non plus coupé ce filtre (lu, non essayé).
+
+## Décisions de BackAli après la contre-revue (27/12/2026, `66697c8`)
+- **N1** : la relecture du reçu après un échec est verrouillante (`LOCK IN SHARE MODE`). Elle attend une transaction encore en cours ; attente expirée = relecture impossible, rien n'est supprimé. Le rejeu ordinaire reste sans verrou.
+- **N2** : les listes d'identifiants passent par des paramètres nommés (`IN (:ids)`), le texte SQL redevient constant. Aucune exclusion Sonar.
+- **N3** : flux de la partie `file` ouvert dans un `try`-avec-ressources ; `equal` renommé (HYPOTHÈSE : règle sur les noms proches d'`equals`) ; `partHeadersAtBound` reçoit une assertion explicite (HYPOTHÈSE : règle sur les tests sans assertion).
+- **Tests d'abandon** : une prise détenue ou reprise par une autre passe, et une ligne devenue `done`, doivent faire échouer un code qui ne filtre ni `owner` ni statut. `silentBoard` exige 500 quand aucune page n'est écrite.
+- **Contrôle d'intégrité** : motif `':(glob)services/*/src/test/**'`. La forme `services/*/src/test` ne compare aucun fichier.
+- **Q-T2-6 (Paul)** : une carte dont la description dépasserait 8 Mio (environ 27 000 liens) fait échouer « Laisser sur Trello » à chaque essai, pour sa page et les suivantes. Accepté en l'état faute de réponse.
