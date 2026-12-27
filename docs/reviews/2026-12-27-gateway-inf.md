@@ -112,3 +112,47 @@ Traités : 2 (limite documentée, trace DEBUG), 4, 3 pour `nginx -t` (la relève
 
 ### Avant la mise en service
 Décision P-G1-7 et SC-GW-020 vert ; CI de la tête verte ; GD-5 nommé ; répétition RB0 à RB9 (SC-GW-010), avec les parcours sans e2e et la valeur de `mem_limit` ; SC-GW-027 ; volet « service recréé » de SC-GW-021.
+
+## Contre-revue finale (27/12/2026, `7e86a0f..7fc1644`)
+
+### Verdict : ACCEPTÉ pour fusion, sous réserve que `ci-gate` soit vert
+Périmètre : `0029a2d..7fc1644` hors import T2. La fusion `db4c547` a le même arbre que la fusion automatique de `0029a2d` et `f101a82` (`git merge-tree`) : rien de perdu ni d'altéré.
+
+### Bloquants
+Aucun. B2 est levé : SC-GW-020 est vert.
+
+### Majeur (avant de déployer `web` en production, ne bloque pas la fusion)
+- **Retour arrière : deux consignes contraires** (`frontend/docker/taskora-upstream:50-51` contre `docs/specs/phase-7-gateway-workorder-g1.md:245`). L'ancienne image refuse le fichier repris et `web` ne démarre pas (rejoué ici). L'en-tête du script dit « reprise par `init --from-env` » ; §8.4 dit « jamais » : les amonts reviennent alors aux valeurs de l'environnement, à `api:80` pour celles qu'il n'a pas. §8.4 ne donne pas de commande, et `exec` n'est plus possible une fois l'ancienne image en échec. Attendu : en-tête corrigé, et dans le plan de déploiement de `web` une copie du fichier avant, puis le retrait des quatre lignes (`upstream_import_t1`, `upstream_import_t2`, `upstream_api_gateway`, `gateway_login_limit`), nouvelle image encore en service ou par `run --rm --no-deps --entrypoint sed web`.
+
+### Mineurs
+1. `frontend/nginx.conf:379` : changement en production absent de R5. Un export Trello de plus de 21 Mio reçoit un 413 HTML de nginx au lieu du 400 JSON de Symfony (`backend/src/Controller/ImportController.php:37`) ; le front affiche alors « Une erreur est survenue. » (`frontend/src/app/core/auth.interceptor.ts:24`).
+2. `frontend/nginx.conf:411` : `proxy_redirect http://api:80/ /` reproduit la réécriture d'avant (lecture de la configuration) ; aucun test ne l'exerce.
+3. `services/gateway/src/test/java/com/taskora/gateway/compat/GatewayMirrorScopeTest.java:118-121` : GD-5 n'a de cas que pour attachment, et ce test interdit un cas Symfony, que SC-GW-029 nomme pourtant.
+
+### Production sans gateway
+- **Reprise du fichier, rejouée sans conteneur** (script de `a2b018a` puis de HEAD, `flock` et `nginx` simulés, environnement hostile) : les 17 lignes d'origine sont identiques à l'octet, quatre lignes ajoutées (`api:80`, `api:80`, `legacy`, `off`), second démarrage sans changement. L'ancienne image refuse le fichier repris et le laisse intact.
+- **Lecteurs de l'interrupteur de purge** (`TrashPurgeSwitch.php`, `FileTrashPurgeSwitch.java`) : inchangés ; une seule ligne `trash_purge_owner`, les lignes ajoutées ne la citent pas.
+- **nginx** (lecture et CI) : `api` résolu à la requête comme les amonts déjà en variable ; URI et en-têtes inchangés ; aucun `depends_on` ni nom nouveau requis au démarrage ; 5 s bornent la seule connexion ; `set` n'attend pas une requête longue. Aucun fichier de `frontend/src` ne change.
+- **Précaution de déploiement** : `web` dépend d'`api` et la configuration compose d'`api` et de `database` a changé depuis `a2b018a`. Recréer avec `--no-deps web`, sinon compose peut recréer la base. L'état compose réel de la production est non vérifié.
+- Le journal public gagne `rt=` en fin de ligne ; les motifs `" 5xx "` des scripts d'exploitation restent valables.
+
+### CI de `7fc1644`
+- `gateway-nginx-routing` (job 161210055424) vert. SC-GW-020, la plus longue des 20 requêtes : arrêt 5,011 s puis 0,008 s ; suppression 5,009 s puis 0,013 s ; après redémarrage de `web` 0,011 s ; gateway bloquée conforme ; 320 requêtes après 20 commutations, aucune sur l'ancien amont.
+- R5-a : 502 en 0,001 s sans `api`, servi dès son apparition. R5-b : `api` recréé retrouvé en 10 s (15 au plus). R5-c : `api` 5,008 s puis 0,007 s ; `board` 5,006 s puis 0,005 s. R5-d : réponse à 8 s et corps en 7 s servis. R5-e : joué, `set` et rafale en 0 s.
+- Migration (a) à (p) réussie, (o) et (p) joués ; SC-GW-014, 015, 016 verts.
+- `gateway-compat` (job 161210055341) vert : `unnamed-gaps.txt` vide, 13 écarts observés, tous GD-1, GD-3, GD-4 ou GD-5 ; `trello-files` servi par import dans le corpus.
+- `gateway-e2e` (52133986998, cinq configurations) et `gateway-measures` (52133986984) verts.
+
+### Contrôles locaux (JDK 25, ciblés)
+`spotless:check`, `checkstyle:check` ; gateway `verify -Djacoco.skip` : 600 tests, 0 échec, 0 ignoré ; `NginxClaimListenerStaticTest` : 22 tests, 0 échec. « Surefire is going to kill self fork JVM » persiste.
+
+### Intégrité des tests : conforme
+- `a1e3786`, `1a44569`, `a6cbf61`, `dc16df1` précèdent `14622af` ; `14622af`, `b6933b7`, `7fc1644` ne touchent aucun test ; aucun `@Disabled`, seuil ni exclusion.
+- `all_502` : 504 admis seulement tant que l'adresse est en cache (P-G1-7). La borne reste 10 s (`curl` passe à 15 s pour mesurer) et la page nginx est vérifiée plus strictement.
+- GD-5 (P-G1-8) : même 401 et même corps, `nosniff` en plus, rien d'autre. La tolérance du marqueur est limitée à `X-Taskora-Backend: attachment` retiré côté référence, dans GD-5 seul, avec témoins ; marqueur éteint en exploitation. Elle ne masque rien.
+- Attendus `trello-files` (404 devenu 200, 400, 200, 200) : conséquence de la fusion d'import T2 ; la comparaison porte désormais sur de vraies réponses.
+
+### Non vérifié
+- `ci` (52133987186) non fini à la rédaction : `import-build`, `gateway-sonar`, `frontend-test-report`, puis `ci-gate`. Tous les jobs alors finis étaient verts.
+- Tests de référence rouges avant le code (lecture de l'historique seulement). Couverture, `-Pquality`, `rewrite:dryRun`, Sonar et dépendances non relancés ici ; valeurs de SC-GW-022 et 023 non relues.
+- Image `web` réelle, DNS et compose de la production ; SC-GW-010 en répétition, SC-GW-027. M1 (parcours e2e incomplets) reste à traiter avant la mise en service de la gateway.
