@@ -65,6 +65,7 @@ unset COMPOSE_PROFILES
 FICHIERS="$OUT/prod/docker-compose.yml:$OUT/prod/docker-compose.attachment-ci.yml"
 if [ "$MODE" = s3 ]; then FICHIERS="$FICHIERS:$OUT/prod/docker-compose.attachment-s3.yml:$OUT/prod/docker-compose.reh.yml"
 else FICHIERS="$FICHIERS:$OUT/prod/docker-compose.attachment-local.yml"; fi
+FICHIERS="$FICHIERS:$OUT/prod/docker-compose.reh-rev.yml"
 export COMPOSE_FILE="$FICHIERS"
 export ATTACHMENT_CI_STORAGE_DRIVER="$MODE"
 PROFILS=(--profile identity --profile board --profile notification --profile attachment)
@@ -115,12 +116,36 @@ log "=== pile neuve $P, pilote $MODE (ports $W_PORT, $A_PORT, $D_PORT)"
 git -C "$REPO" archive HEAD | tar -x -C "$OUT/prod" || die "archive du commit"
 git clone -q "$REPO" "$OUT/outils" || die "copie du dépôt"
 git -C "$OUT/outils" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || die "copie du dépôt : commit"
-# Dans la copie seulement : ni répétition ni mineurs levés au départ, pour voir les portes refuser.
+# Dans la copie seulement : aucune répétition réussie au départ, pour voir les portes refuser.
 for f in "$OUT"/outils/docs/reviews/*.md; do
-  if grep -qE '^(REPETITION_ATTACHMENT_T[1-4]=REUSSIE|MINEURS_T4=LEVES)$' "$f"; then rm -f "$f"; fi
+  if grep -qE '^REPETITION_ATTACHMENT_T[1-4]=REUSSIE$' "$f"; then rm -f "$f"; fi
 done
 OPS="$OUT/outils/docs/ops/scripts"
 log "scripts joués : commit $(git -C "$OUT/outils" rev-parse --short HEAD)"
+# Révision de l'image d'attachment (A-ATT-27), que la porte de T4 exige. Tant que les mineurs 1, 2 et 4 ne
+# sont pas dans le commit joué, une doublure (commit de la copie jetable « outils » seulement) porte leurs
+# repères ; dès leur fusion, la vraie révision est jouée.
+att24_mineurs() { bash -c 'N=4; . "$1/commun-attachment-t24.sh" && att24_mineurs_presents "$2"' sh "$OPS" "$1"; }
+REV="$(git -C "$OUT/outils" rev-parse HEAD)"
+SANS_MINEURS="$(git -C "$OUT/outils" rev-list --max-parents=0 HEAD | head -n 1)"
+if att24_mineurs "$REV" > /dev/null 2>&1; then log "révision jouée : $REV, mineurs de T4 présents"
+else
+  J="$OUT/outils/services/attachment-service/src"
+  mkdir -p "$J/test/java/com/taskora/attachment/adapter/out/storage"
+  echo '// doublure de répétition' >> "$J/test/java/com/taskora/attachment/adapter/out/storage/LocalObjectStorageSymlinkTest.java"
+  echo '// attenteMax (doublure de répétition)' >> "$J/main/java/com/taskora/attachment/application/port/out/ThumbnailGeneratorPort.java"
+  echo '// ImageHeaderProbe (doublure de répétition)' >> "$J/main/java/com/taskora/attachment/application/service/EnsureThumbnailService.java"
+  git -C "$OUT/outils" add services/attachment-service/src || die "doublure des mineurs"
+  git -C "$OUT/outils" -c user.name=repetition -c user.email=reh@exemple.test commit -qm "doublure des mineurs de T4" || die "doublure des mineurs"
+  REV="$(git -C "$OUT/outils" rev-parse HEAD)"
+  log "DOUBLURE : mineurs de T4 absents du commit joué ; révision factice $REV dans la copie des outils"
+fi
+# Argument de construction d'A-ATT-27 ; l'étiquette est posée en plus tant que le Dockerfile ne le lit pas.
+{
+  printf 'services:\n  attachment:\n    build:\n      args:\n        SOURCE_REVISION: %s\n' "$REV"
+  [ "$(grep -c SOURCE_REVISION "$OUT/prod/services/attachment-service/Dockerfile")" != 0 ] ||
+    printf '      labels:\n        org.opencontainers.image.revision: %s\n' "$REV"
+} > "$OUT/prod/docker-compose.reh-rev.yml"
 # Stockage S3 : le réseau de sortie du pilote s3 existe mais ne mène nulle part.
 printf 'networks:\n  storage_egress:\n    internal: true\n' > "$OUT/prod/docker-compose.reh.yml"
 
@@ -162,35 +187,12 @@ if [ -n "${REH_AJOUT:-}" ] && [ -f "${REH_APRES:-/inexistant}" ] && [ "${1:-}" =
       ;;
   esac
 fi
+if [ -n "${REH_REVISION:-}" ] && [ "${1:-}" = image ] && [ "${2:-}" = inspect ]; then
+  case "$*" in *image.revision*) echo "$REH_REVISION"; exit 0 ;; esac
+fi
 exec "$REEL" "$@"
 EOF
 chmod +x "$OUT/shims/docker"
-# Pseudo-terminal : « OUI » tapé à chaque invite, autant de fois que REH_REPONSES en donne.
-cat > "$OUT/shims/tty.py" << 'EOF'
-import os, pty, sys
-
-reponses = [r for r in os.environ.get("REH_REPONSES", "").split(",") if r]
-pid, fd = pty.fork()
-if pid == 0:
-    os.execvp(sys.argv[1], sys.argv[1:])
-vu, repondu = b"", 0
-while True:
-    try:
-        data = os.read(fd, 4096)
-    except OSError:
-        break
-    if not data:
-        break
-    sys.stdout.buffer.write(data.replace(b"\r", b""))
-    sys.stdout.flush()
-    vu += data
-    while vu.count(b"Tapez OUI") > repondu:
-        repondu += 1
-        os.write(fd, (reponses.pop(0) if reponses else "non").encode() + b"\n")
-etat = os.waitpid(pid, 0)[1]
-sys.exit(128 + os.WTERMSIG(etat) if os.WIFSIGNALED(etat) else os.WEXITSTATUS(etat))
-EOF
-
 for n in APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY \
   INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION DB_PASSWORD DB_ROOT_PASSWORD \
   IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD; do
@@ -208,22 +210,16 @@ D_BOARD="$OUT/home/taskora-backups/bascule-board-2026-12"
 mkdir -p "$D_ATT" "$D_BOARD"
 chmod 700 "$D_ATT" "$D_BOARD"
 
-# gs SCRIPT ARGS... (variables d'environnement par GS_ENV, réponses aux « OUI » par REP) : sortie dans $G, code dans $RC.
+# gs SCRIPT ARGS... (variables d'environnement par GS_ENV) : sortie dans $G, code dans $RC.
 GS_ENV=()
-REP=""
 gs() {
   local script=$1
   shift
   N_LOG=$((N_LOG + 1))
   G="$OUT/logs/$(printf '%02d' "$N_LOG")-${script%.sh}.log"
-  if [ -n "$REP" ]; then
-    "${GOENV[@]}" ${GS_ENV[@]+"${GS_ENV[@]}"} REH_REPONSES="$REP" python3 -I "$OUT/shims/tty.py" bash "$OPS/$script" "$@" > "$G" 2>&1 < /dev/null
-  else
-    "${GOENV[@]}" ${GS_ENV[@]+"${GS_ENV[@]}"} bash "$OPS/$script" "$@" > "$G" 2>&1 < /dev/null
-  fi
+  "${GOENV[@]}" ${GS_ENV[@]+"${GS_ENV[@]}"} bash "$OPS/$script" "$@" > "$G" 2>&1 < /dev/null
   RC=$?
   GS_ENV=()
-  REP=""
   echo "----- $script $* (code $RC) : $(basename "$G")" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
 }
@@ -259,6 +255,10 @@ EOF
 (umask 077; echo "Authorization: Bearer $(curl -fsS -m 30 -H 'Content-Type: application/json' \
   --data "$(jq -nc --arg p "reh-$(openssl rand -hex 16)" '{name:"Alice",email:"alice-att@exemple.test",password:$p}')" \
   "$BASE/api/auth/register" | jq -r .token)" > "$PRIVE/h")
+password="reh-$(openssl rand -hex 16)"
+(umask 077; echo "Authorization: Bearer $(curl -fsS -m 30 -H 'Content-Type: application/json' \
+  --data "$(jq -nc --arg p "$password" '{name:"Bob",email:"bob-att@exemple.test",password:$p}')" \
+  "$BASE/api/auth/register" | jq -r .token)" > "$PRIVE/h2")
 # Les gestes se présentent en navigateur : les contrôles d'essai écartent les requêtes « curl » des scripts.
 UA="Mozilla/5.0 (repetition)"
 api() { curl -fsS -m 60 -A "$UA" -H @"$PRIVE/h" "$@"; }
@@ -310,8 +310,13 @@ essai_t2() {
   T2_DOC_ID="$(jq -r .id <<< "$doc")"
   affiche "T2 : aperçu d'image" "$(ouvrir "$T2_IMG")"
   affiche "T2 : aperçu de PDF" "$(ouvrir "$(jq -r .url <<< "$pdf")")"
-  expect "T2 : couverture" "$(couvrir "$CARD" "$T2_IMG_ID")" 200
   expect "T2 : suppression du PDF" "$(code -X DELETE "$BASE/api/attachments/$(jq -r .id <<< "$pdf")")" 204
+  # Un PATCH de carte sans rapport n'est pas une couverture.
+  expect "T2 : titre de la carte modifié" "$(code -X PATCH -H 'Content-Type: application/json' --data '{"title":"Recette 2"}' "$BASE/api/cards/$CARD")" 200
+  gs check-attachment-t2.sh essai
+  expect "T2 : sans couverture, essai incomplet" "$RC" 2
+  dit "T2 : couverture encore demandée" "essai incomplet : couverture"
+  expect "T2 : couverture" "$(couvrir "$CARD" "$T2_IMG_ID")" 200
 }
 essai_t3() {
   local img pdf doc r
@@ -387,12 +392,26 @@ if [ "$RC" != 0 ]; then
 fi
 expect "ATTACHMENT_T1_UPSTREAM" "$(amont ATTACHMENT_T1_UPSTREAM)" attachment:8080
 gs go-attachment-t2.sh
-refus "porte T2 sans essai de T1" "essai de T1 non constaté depuis sa bascule"
+refus "porte T2 sans essai de T1" "T1 non conforme"
 affiche "T1 : image écrite par Symfony, servie par attachment" "$(ouvrir "$AVANT_URL")"
 expect "T1 : aperçu d'un fichier" "$(code "$BASE/api/attachments/$AVANT_ID/content")" 200
 affiche "T1 : téléchargement" "$(ouvrir "$AVANT_URL?download=1")"
+expect "T1 : contenu refusé à un non-membre" "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -A "$UA" -H @"$PRIVE/h2" "$BASE/api/attachments/$AVANT_ID/content")" 404
 gs check-attachment-t1.sh essai
 expect "T1 : contrôle après l'essai" "$RC" 0
+PANNE500='10.0.0.1 - - [panne] "GET /api/me HTTP/1.1" 500 0 "-" "-" rt=0'
+GS_ENV=(REH_APRES="$D_ATT/at1-T0.txt" REH_AJOUT="$PANNE500")
+gs check-attachment-t1.sh chaud
+expect "contrôle de T1 rouge, code" "$RC" 1
+gs go-attachment-t2.sh
+refus "porte T2 : marque de T1 effacée par un contrôle rouge" "T1 non conforme"
+gs check-attachment-t1.sh essai
+expect "T1 : contrôle d'essai à nouveau conforme" "$RC" 0
+GS_ENV=(SANS_REPETITION=1 REH_APRES="$D_ATT/at1-T0.txt" REH_AJOUT="$PANNE500")
+gs go-attachment-t2.sh
+refus "porte T2 : contrôle de T1 relancé rouge" "contrôle de T1 relancé non conforme"
+gs check-attachment-t1.sh essai
+expect "T1 : contrôle d'essai à nouveau conforme" "$RC" 0
 gs go-attachment-t2.sh
 refus "porte T2 sans répétition" "aucun compte rendu de répétition de T2"
 gs go-attachment-t3.sh
@@ -407,10 +426,32 @@ dit "T2 : retour automatique" "ATTACHMENT_T2_UPSTREAM de nouveau sur Symfony."
 expect "ATTACHMENT_T2_UPSTREAM après le retour" "$(amont ATTACHMENT_T2_UPSTREAM)" api:80
 basculer 2
 essayer 2
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT="$PANNE500")
+gs check-attachment-t1.sh chaud
+expect "contrôle de T1 rouge avec T2 routée, code" "$RC" 1
+dit "retour : ordre annoncé" "Ramener d'abord les tranches : T2"
+[ "$(grep -nE 'set ATTACHMENT_T[12]_UPSTREAM=api:80' "$G" | sed 's/.*set //' | tr '\n' ' ')" = "ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T1_UPSTREAM=api:80 " ] &&
+  ok "retour : T2 avant T1" || ko "retour : ordre des commandes"
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT="$PANNE500")
+gs check-attachment-t2.sh chaud
+expect "contrôle de T2 rouge, code" "$RC" 1
+GS_ENV=(SANS_REPETITION=1)
+gs go-attachment-t3.sh
+refus "porte T3 : marque de T2 effacée par un contrôle rouge" "T2 non conforme"
+gs check-attachment-t2.sh essai
+expect "T2 : contrôle d'essai à nouveau conforme" "$RC" 0
 
 # ------------------------------------------------------------------ RB3 : T3
 etape RB3 "T3 : bascule, essai, convertisseur arrêté, retour et nouvelle bascule"
 basculer 3
+apercu502() { echo "10.0.0.1 - - [panne] \"GET /api/attachments/$1/preview HTTP/1.1\" 502 90 \"-\" \"Mozilla\" rt=1"; }
+GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999)")
+gs check-attachment-t3.sh chaud
+expect "un document non convertible (502), contrôle" "$RC" 0
+dit "502 d'aperçu signalé" "à signaler : 1 réponse(s) 502 d'aperçu"
+GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999998; apercu502 999999)")
+gs check-attachment-t3.sh chaud
+expect "deux documents en 502 sans aucun aperçu réussi, contrôle" "$RC" 1
 essayer 3
 panne_doc="$(joindre "$CARD" document.docx | jq -er .id)" || die "document de la panne"
 dc stop converter > /dev/null 2>&1 || ko "arrêt du convertisseur"
@@ -431,10 +472,26 @@ essayer 3
 
 # ------------------------------------------------------------------ RB4 : T4 (portes)
 etape RB4 "T4 : portes, bascule et essai"
-GS_ENV=(SANS_REPETITION=1)
+porte_revision() { # porte_revision REVISION LIBELLE TEXTE
+  GS_ENV=(SANS_REPETITION=1 REH_REVISION="$1")
+  gs go-attachment-t4.sh
+  refus "$2" "$3"
+  expect "$2 : T4 reste sur Symfony" "$(amont ATTACHMENT_T4_UPSTREAM)" api:80
+}
+porte_revision unknown "porte T4, image sans révision" "image attachment sans révision"
+porte_revision 0000000000000000000000000000000000000000 "porte T4, révision inconnue" "inconnue du dépôt"
+porte_revision "$SANS_MINEURS" "porte T4 sans les mineurs" "mineurs 1, 2 et 4 de T4 absents"
+rapport() { printf 'REPETITION_ATTACHMENT_T4=REUSSIE\nREPETITION_ATTACHMENT_T4_COMMIT=%s\n' "$1" > "$OUT/outils/docs/reviews/0000-00-00-repetition-attachment-reh.md"; }
+rapport "$SANS_MINEURS" # copie jetable seulement
+GS_ENV=(DRY=1)
 gs go-attachment-t4.sh
-refus "porte T4 sans mineurs levés" "mineurs 1, 2 et 4 de T4 non levés"
-printf 'MINEURS_T4=LEVES\n' > "$OUT/outils/docs/reviews/repetition-mineurs.md" # copie jetable seulement
+refus "porte T4, répétition d'un autre commit" "jouée sur un autre commit"
+rapport "$REV"
+GS_ENV=(DRY=1 REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999)")
+gs go-attachment-t4.sh
+expect "porte T4, répétition de ce commit et un 502 d'aperçu : code" "$RC" 0
+dit "porte T4 : révision prouvée" "révision de l'image : $REV"
+dit "porte T4 : 502 d'aperçu signalé" "à signaler"
 basculer 4
 essayer 4
 
@@ -457,8 +514,8 @@ expect "commentaire avec fichier, attachment arrêté (503, rien d'écrit)" \
   "$(code -H 'Content-Type: application/json' --data "$(jq -nc --arg u "$libre" '{content:("<p><a href=\"" + $u + "\">f</a></p>")}')" "$BASE/api/cards/$autre/comments")" 503
 gs check-attachment-t4.sh chaud
 expect "contrôle, attachment arrêté" "$RC" 1
-GS_ENV=(SANS_REPETITION=1)
-gs go-attachment-t4.sh DRY=1
+GS_ENV=(SANS_REPETITION=1 DRY=1)
+gs go-attachment-t4.sh
 expect "porte refusée, attachment arrêté" "$RC" 1
 poser ATTACHMENT_T4_UPSTREAM=api:80
 outbox_vide "après retour de T4 (Symfony supprime)"
