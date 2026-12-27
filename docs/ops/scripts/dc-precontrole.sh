@@ -1,0 +1,142 @@
+#!/bin/bash
+# Pré-contrôle du déploiement commun. LECTURE SEULE sur la pile et le checkout : docker inspect et exec de
+# lecture, git en lecture ; n'écrit que la configuration du commit sous ~/taskora-backups/deploiement-commun.
+# Aucune valeur de variable n'est affichée. A lancer par l'utilisateur :
+#   bash dc-precontrole.sh <commit> <s3|local> <avec-import|sans-import>
+# Code : 0 le déploiement peut partir, 1 au moins un point rouge.
+# shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
+set -u -o pipefail
+OPS=$(cd "$(dirname "$0")" && pwd)
+export D="${D_DC:-$HOME/taskora-backups/deploiement-commun}"
+stop() { echo "ARRET : $* (aucun conteneur touché)"; exit 1; }
+# shellcheck source=session.sh
+. "$OPS/session.sh" || stop "session.sh"
+# shellcheck source=commun-dc.sh
+. "$OPS/commun-dc.sh" || stop "commun-dc.sh"
+dc_arguments "$@"
+command -v jq > /dev/null || stop "outil absent : jq"
+DEPART="${DC_DEPART:-a2b018a}"
+[ "$PROJET" != taskora ] || DEPART=a2b018a
+ko=0
+bad() { echo "ROUGE : $*"; ko=1; }
+
+echo "== Checkout de production"
+tete=$(git -C "$CHECKOUT" rev-parse HEAD) || stop "checkout illisible"
+base=$(git -C "$CHECKOUT" rev-parse --verify -q "$DEPART^{commit}") || stop "commit de départ $DEPART inconnu"
+[ "$tete" = "$base" ] || bad "le checkout est à ${tete:0:12}, attendu ${base:0:12} : l'état réel a changé, revoir le plan"
+git -C "$CHECKOUT" merge-base --is-ancestor "$tete" "$COMMIT" || bad "le commit à déployer ne descend pas du checkout"
+s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=no) || stop "git status illisible"
+[ -z "$s" ] || bad "fichiers suivis modifiés dans le checkout (git status)"
+n=0
+while IFS= read -r f; do
+  [ -z "$f" ] || [ ! -e "$CHECKOUT/$f" ] || { bad "fichier non suivi que le changement de commit écraserait : $f"; n=$((n + 1)); }
+done <<< "$(git -C "$CHECKOUT" diff --name-only --diff-filter=A "$tete" "$COMMIT")"
+echo "checkout ${tete:0:12} -> $COURT ; fichiers en conflit : $n"
+
+echo "== Pile en service"
+F=$(fichiers_de notification) || stop "fichiers compose du conteneur notification illisibles"
+export COMPOSE_FILE="$F"
+SHOW=1 bash "$OPS/precontrole.sh" || bad "pré-contrôle commun rouge"
+A=$(amonts) && [ -n "$A" ] || stop "amonts illisibles"
+for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
+  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+  NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 NOTIFICATION_T3_UPSTREAM=api:80 \
+  ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80; do
+  grep -qx "$k" <<< "$A" || bad "amont attendu absent : $k"
+done
+[ "$(grep -E '^IMPORT_' <<< "$A" | grep -vc '=api:80$')" = 0 ] || bad "une tranche d'import est déjà routée"
+for s in attachment import; do
+  [ -z "$(docker ps -aq --filter "name=^$PROJET-$s-1\$")" ] || bad "un conteneur $s existe déjà"
+done
+
+echo "== Droits déjà en place (lecture de la base)"
+droits() { dbq "select group_concat(PRIVILEGE_TYPE order by PRIVILEGE_TYPE) from information_schema.TABLE_PRIVILEGES where GRANTEE=\"'$1'@'%'\" and TABLE_NAME='$2'" < /dev/null; }
+g=$(droits notification internal_event_receipt) || g=illisible
+[ "$g" = "INSERT,SELECT" ] || bad "droits de notification sur internal_event_receipt : $g (T3)"
+g=$(droits board attachment) || g=illisible
+[ "$g" = "INSERT,SELECT" ] || bad "droits de board sur attachment : $g (fichiers de commentaire, T4)"
+
+echo "== Images du commit"
+manque=0
+for s in $DC_IMAGES; do
+  [ "$(docker image inspect "$PROJET-$s:dc-$COURT" --format '{{index .Config.Labels "taskora.commit"}}' 2> /dev/null)" = "$COMMIT" ] || manque=$((manque + 1))
+done
+[ "$manque" = 0 ] && echo "images dc-$COURT : présentes" || bad "$manque images absentes : lancer dc-construire.sh $COURT"
+for s in $DC_REMPLACES; do
+  courante=$(image_de "$s") || { bad "image de $s illisible"; continue; }
+  ancienne=$(docker image inspect "$PROJET-$s:avant-dc" --format '{{.Id}}' 2> /dev/null) || ancienne=""
+  [ -z "$ancienne" ] || [ "$ancienne" = "$courante" ] || bad "l'étiquette $PROJET-$s:avant-dc désigne une autre image que celle en service"
+done
+
+echo "== Variables (noms seulement)"
+if ! dc_configuration; then
+  bad "la configuration compose du commit ne se résout pas avec le .env racine"
+else
+  secrets=""
+  secret() { # secret SERVICE NOM MINIMUM : présent, assez long, pas un exemple
+    local v
+    v=$(conf_env "$1" "$2")
+    if [ -z "$v" ]; then bad "$2 : absente pour $1 (dc-variables.sh)"; return; fi
+    [ "${#v}" -ge "$3" ] || bad "$2 : moins de $3 caractères"
+    case "$v" in *change_me*) bad "$2 : valeur d'exemple" ;; esac
+  }
+  secret api INTERNAL_SECRET_BOARD_TO_NOTIFICATION 32
+  secret api INTERNAL_SECRET_BOARD_TO_ATTACHMENT 32
+  secret attachment ATTACHMENT_DB_PASSWORD 16
+  liste="api:INTERNAL_API_SECRET api:INTERNAL_SECRET_IDENTITY_TO_BOARD api:INTERNAL_SECRET_BOARD_TO_SYMFONY api:INTERNAL_SECRET_BOARD_TO_NOTIFICATION api:INTERNAL_SECRET_BOARD_TO_ATTACHMENT"
+  if [ "$IMPORT" = avec-import ]; then
+    secret import IMPORT_DB_PASSWORD 16
+    secret board INTERNAL_SECRET_IMPORT_TO_BOARD 32
+    secret import INTERNAL_SECRET_IMPORT_TO_ATTACHMENT 32
+    liste="$liste board:INTERNAL_SECRET_IMPORT_TO_BOARD import:INTERNAL_SECRET_IMPORT_TO_ATTACHMENT"
+    [ "$(conf_env board INTERNAL_SECRET_IMPORT_TO_BOARD)" = "$(conf_env import INTERNAL_SECRET_IMPORT_TO_BOARD)" ] || bad "secret import -> board différent"
+  fi
+  total=0
+  for x in $liste; do
+    v=$(conf_env "${x%%:*}" "${x#*:}")
+    [ -z "$v" ] || { secrets="$secrets$v
+"; total=$((total + 1)); }
+  done
+  uniques=$(printf '%s' "$secrets" | sort -u | grep -c .)
+  [ "$uniques" = "$total" ] || bad "deux secrets internes ont la même valeur"
+  secrets="" v=""
+  for k in NOTIFICATION_INTERNAL_URL STORAGE_INTERNAL_URL; do
+    [ "$(conf_env board "$k")" = "$ADRESSE_INTERNE" ] || bad "$k doit valoir $ADRESSE_INTERNE"
+  done
+  for k in INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_BOARD_TO_ATTACHMENT; do
+    [ "$(conf_env board "$k")" = "$(conf_env api "$k")" ] || bad "$k : board ne le reçoit pas (adresse fixe absente ?)"
+  done
+  [ "$(conf_env db-init BOARD_GRANT_COMMENT_FILES)" = on ] || bad "BOARD_GRANT_COMMENT_FILES doit valoir on (board T4 basculée)"
+  attendu=off
+  [ "$IMPORT" != avec-import ] || attendu=on
+  [ "$(conf_env db-init BOARD_GRANT_TRELLO_IMPORT)" = "$attendu" ] || bad "BOARD_GRANT_TRELLO_IMPORT doit valoir $attendu"
+  # Même stockage qu'api (R-ATT2), lu dans le conteneur en service.
+  noms=STORAGE_DRIVER
+  [ "$STOCKAGE" != s3 ] || noms="$noms AWS_S3_BUCKET AWS_S3_REGION AWS_S3_ENDPOINT AWS_S3_PREFIX AWS_S3_PUBLIC_URL"
+  [ "$(normalise STORAGE_DRIVER "$(conf_env attachment STORAGE_DRIVER)")" = "$STOCKAGE" ] || bad "STORAGE_DRIVER du .env racine ne vaut pas $STOCKAGE"
+  for k in $noms; do
+    a=$(valeur_conteneur api "$k") || { bad "environnement d'api illisible"; break; }
+    [ "$(normalise "$k" "$a")" = "$(normalise "$k" "$(conf_env attachment "$k")")" ] || bad "stockage différent entre api et attachment : $k"
+  done
+  if [ "$STOCKAGE" = s3 ]; then
+    cle=$(conf_env attachment AWS_ACCESS_KEY_ID)
+    [ -n "$cle" ] && [ -n "$(conf_env attachment AWS_SECRET_ACCESS_KEY)" ] || bad "ATTACHMENT_AWS_ACCESS_KEY_ID ou _SECRET_ACCESS_KEY absente"
+    a=$(valeur_conteneur api AWS_ACCESS_KEY_ID) || a=""
+    [ -z "$cle" ] || [ "$cle" != "$a" ] || bad "attachment utiliserait la clé d'accès d'api (D-ATT-5 : clé distincte)"
+  fi
+  a="" cle=""
+  CONF=""
+fi
+
+echo "== Ressources"
+mem=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || mem=0
+# Limites des services Java après DC : board 1024, identity 768, notification 512, attachment 1024,
+# import 1536 Mio (4864 Mio) ; base, Symfony, convertisseur et nginx sans limite.
+echo "mémoire de Docker : $((mem / 1048576)) Mio"
+[ "$mem" -ge 7500000000 ] || bad "moins de 7,5 Go alloués à Docker (réglage de Docker Desktop)"
+libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
+echo "disque libre : ${libre} Gio"
+[ "${libre:-0}" -ge 5 ] || bad "moins de 5 Gio libres"
+
+[ "$ko" = 0 ] && echo "PRE-CONTROLE DC VERT" || echo "PRE-CONTROLE DC ROUGE : ne pas déployer"
+exit "$ko"
