@@ -217,10 +217,11 @@ jobs:
 
       # Allocation des ids d'identity alignée sur la production : après la reprise de l'historique,
       # AUTO_INCREMENT repart à MAX(id)+1 (docs/architecture/backend-hexagonal.md, ids), donc jamais
-      # sur un id déjà donné par Symfony. Sur une base neuve, identity commencerait à 1 ; sa
-      # projection (UPDATE par id dans taskora.user) écraserait alors le premier compte inscrit par
-      # Symfony (le compte « alice » de F1 : jeton 401, tableau jamais lisible). Ajustement de la
-      # table identity seulement (aucune valeur secrète affichée), avant tout test.
+      # sur un id déjà donné par Symfony. Sur une base neuve, identity commencerait à 1 ; son inscription
+      # (insert dans taskora.user avec cet id) serait alors refusée (503) si Symfony a déjà pris l'id.
+      # Ce réglage ne sépare que les inscriptions d'identity faites en premier : après elles, Symfony suit
+      # à partir de 1000001, là où identity continue. Ajustement de la table identity seulement (aucune
+      # valeur secrète affichée), avant tout test.
       - name: Aligner l'allocation des ids d'identity (après reprise)
         # \$ : la variable est développée dans le conteneur, pas sur le runner.
         run: >-

@@ -506,8 +506,8 @@ jobs:
           done
           $COMPOSE ps
 
-      # Même ajustement que board-compat : sur une base neuve, identity commencerait à l'id 1 et sa
-      # projection pourrait écraser un compte créé par Symfony.
+      # Même ajustement que board-compat : sur une base neuve, identity commencerait à l'id 1 et son
+      # inscription serait refusée (503) si Symfony a déjà donné l'id.
       - name: Aligner l'allocation des ids d'identity (après reprise)
         working-directory: .
         run: |
