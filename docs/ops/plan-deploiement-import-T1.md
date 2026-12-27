@@ -19,11 +19,29 @@ Différences visibles : un seul import à la fois (un second attend 20 s puis re
 ### Imports et transferts en cours au moment de la bascule
 - **Import en cours** : nginx recharge sans couper. Les anciens processus finissent leurs requêtes avec l'ancien amont : un envoi commencé avant la bascule est traité en entier par Symfony ; les suivants vont à import-service. Rien n'est envoyé deux fois (le front ne rejoue pas). La répétition le joue avec un envoi lent et des imports en boucle.
 - **Retour arrière** : même règle en sens inverse ; un import parti vers import-service se termine chez lui et le tableau est créé.
-- **Transfert de fichiers en cours** : ses routes ne suivent pas cette clé, il reste servi par Symfony, sans interruption. Les fichiers d'un tableau importé par import-service sont inscrits « en attente » dans la même table `trello_import_file`, et Symfony les copie ensuite comme avant.
+- **Transfert de fichiers en cours** : ses routes ne suivent pas cette clé, il reste servi par Symfony, sans interruption. Les fichiers d'un tableau importé par import-service sont inscrits « en attente » dans la même table `trello_import_file`, et Symfony les copie ensuite comme avant (joué en répétition, RB3 : copie complète, pièces jointes sur les cartes, contenu relu).
 
 ## 2. Besoins du déploiement commun (DC)
 
 Le DC pose tout, sans rien router. `go-import-t1.sh` refuse de basculer tant qu'un de ces points manque.
+
+### Avant tout : deux conditions
+1. **Mémoire allouée à Docker : 9472 Mio au moins (allouer 10 Gio).** Limites de la pile entière : identity 768, board 1024, notification 512, attachment 1024, import 1536 ; 2048 pour database, api, web et converter (sans limite, estimation) ; les deux `verify` 1536 + 1024. Le 27/12, Docker en a 7835 (7,65 Gio) sur une machine de 16 Gio. Changer l'allocation redémarre Docker : le faire **au moins 24 h avant le DC** (règle des 24 h). Les autres projets Docker de la machine ne sont pas comptés.
+2. **Accord de l'utilisateur sur l'accès Internet d'`import`** (question ci-dessous), **avant de créer le conteneur** : la surcouche `import-egress` attache la sortie dès sa création. Le script du DC ne doit créer `import` que sur accord explicite, et proposer sinon le DC sans import. La mémoire est contrôlée par lui aussi.
+
+### Ordre du DC
+| Rang | Avec import (accord donné) | Sans import (accord refusé ou pas encore donné) |
+|---|---|---|
+| 0 | mémoire de Docker, accord consigné | mémoire de Docker |
+| 1 | `.env` : toutes les variables ci-dessous | `.env` : les deux `INTERNAL_SECRET_IMPORT_*` seulement ; **ni** `IMPORT_DB_PASSWORD`, **ni** `BOARD_GRANT_TRELLO_IMPORT`, **ni** `docker-compose.import-egress.yml` dans `COMPOSE_FILE`, **ni** `import` dans `COMPOSE_PROFILES` |
+| 2 | sauvegarde, étiquettes de retour | idem |
+| 3 | compte et schéma `import`, `GRANT INSERT` à board | rien |
+| 4 | `board` (image et 1024 Mio), puis `web` | idem |
+| 5 | `jwt-public`, puis `import` | `jwt-public` si une autre tranche l'exige ; aucun `import` |
+
+Sans import, `IMPORT_T1_UPSTREAM` et `IMPORT_T2_UPSTREAM` restent à `api:80` : Symfony importe comme aujourd'hui, et les autres tranches ne sont pas retardées. Poser dès ce DC le secret `INTERNAL_SECRET_IMPORT_TO_BOARD` évite de recréer `board` plus tard. Après l'accord : `IMPORT_DB_PASSWORD`, `BOARD_GRANT_TRELLO_IMPORT=on`, surcouche dans `COMPOSE_FILE`, rangs 3 et 5 ; aucun service en place n'est recréé. Cet ajout différé n'est pas répété en tant que tel (la répétition crée `import` après les autres, d'abord sans sortie).
+
+Les images du DC sont construites depuis le checkout déployé, au commit de la répétition (ou au même code, §3).
 
 ### Variables du `.env` racine (posées par l'utilisateur seul)
 | Variable | Valeur |
@@ -47,21 +65,21 @@ Le DC pose tout, sans rien router. `go-import-t1.sh` refuse de basculer tant qu'
 1. `board` : nouvelle image (tas à 60 %) **et** `mem_limit` 1024 Mio ensemble, avant `web`. Jamais la nouvelle image avec 768 Mio.
 2. `web` : emplacements d'import, relais `POST /internal/imports/trello` sur 8088, clés `IMPORT_*` ajoutées au fichier d'amonts à `api:80`.
 3. `jwt-public`, puis `import` (nouvelle image, 1536 Mio, profil `import`).
-- Mémoire de la machine : `import` 1536 Mio et `board` 1024 Mio de limites. Vérifier avant le DC que la mémoire allouée à Docker les supporte avec le reste de la pile.
 - Retour d'image : étiquettes posées avant recréation. Une image de `web` antérieure refuse le fichier d'amonts complété : reprise par `taskora-upstream init --from-env`, avec un `.env` reflétant les amonts en service.
 
 ### Accès Internet vers Trello : accord à demander à l'utilisateur
 - **Pourquoi** : « Vérifier mes identifiants » appelle `api.trello.com`. Sans sortie, la route répond 502 après la bascule. L'import d'un fichier JSON n'en a pas besoin.
 - **Portée réelle** : la surcouche attache `import` à un réseau Docker non interne. Le conteneur peut alors joindre **tout Internet**, sur tous les ports, ainsi que ce que la machine hôte rend accessible à un conteneur (hôte, réseau local). Compose ne filtre pas par domaine. La limite à `trello.com` et `api.trello.com`, en HTTPS et vers des adresses publiques seulement, est dans le code du service ; elle protège des données forgées, pas d'un service compromis. Seul `import` est sur ce réseau, aucun port n'est publié.
-- **Question** : « Acceptez-vous qu'import-service ait accès à Internet, pour appeler Trello ? » Sans accord : ne pas basculer T1 (`/check` suit la même clé que l'import).
+- **Question** : « Acceptez-vous qu'import-service ait accès à Internet, pour appeler Trello ? » Sans accord : DC sans import, et T1 n'est pas basculée (`/check` suit la même clé que l'import).
 
 ## 3. Pré-contrôles (dans `go-import-t1.sh`, avant toute commutation)
+0. Mémoire allouée à Docker (`docker info`) : 9472 Mio au moins ; illisible ou insuffisante : arrêt.
 1. `precontrole.sh` (services, redémarrages, disque, 24 h sans redémarrage de Docker) et `import` sain.
 2. Amonts : identity et board T1 à T5 basculées, `IMPORT_T1` et `IMPORT_T2` sur `api:80`. Les autres clés (notification, pièces jointes) ne sont pas imposées : l'import en est indépendant ; elles sont comparées avant et après.
-3. Compte rendu de répétition (`REPETITION_IMPORT_T1=REUSSIE`).
+3. Compte rendu de répétition (`REPETITION_IMPORT_T1=REUSSIE` et `REPETITION_IMPORT_T1_COMMIT=<sha complet>`) : au commit indiqué, `services/board-service`, `services/import-service`, `services/pom.xml` et `frontend/` sont identiques à ceux du checkout déployé, sans rien de non commité. Sinon, rejouer la répétition (workflow relancé par ces chemins sur les PR et sur `main`, ou à la demande). La porte compare le code du checkout, pas le contenu des images.
 4. board à 1024 Mio et tas à 60 %, `import` à 1536 Mio, droits exacts, `board.import_receipt`, `BOARD_GRANT_TRELLO_IMPORT=on`, 401 sans jeton et sans secret, secret d'import accepté par board (requête refusée en 400, rien d'écrit).
 5. Réseau de sortie attaché, présent dans `COMPOSE_FILE`, ouverture TCP vers `api.trello.com:443` (aucune donnée envoyée).
-6. Dernière heure (au plus, depuis la dernière recréation de web, board ou import) : 0 × 5xx, 0 `ERROR`, `FAILED=0`, `verify` de board vert.
+6. Dernière heure (au plus, depuis la dernière recréation de web, board ou import) : 0 × 5xx, 0 `ERROR`, `FAILED=0`, `verify` de board vert. Seuls les 503 « import en cours » sont admis, affichés à part (§7).
 
 Règle non vérifiable par le script : la tranche précédente est conforme (essai réel et `check` complet) et aucune autre bascule n'est en cours.
 
@@ -73,14 +91,15 @@ bash docs/ops/scripts/go-import-t1.sh         # sauvegarde, références, bascul
 Un contrôle rouge, un Ctrl-C ou la fermeture du terminal après la commutation remet `api:80`. Références et sauvegarde dans `~/taskora-backups/bascule-import/`. Ensuite, l'utilisateur pose `IMPORT_T1_UPSTREAM=import:8080` dans le `.env`.
 
 ## 5. Essai réel et conformité
-Trois gestes, dans l'application, avec un compte de recette :
-1. importer un petit export Trello ;
+Quatre gestes, dans l'application, avec un compte de recette :
+1. importer un petit export Trello, sans cocher la copie des pièces jointes ;
 2. ouvrir le tableau créé ;
-3. importer un fichier qui doit être refusé (un fichier `.json` contenant `{}`) : le message « Ce fichier n'est pas un export JSON de tableau Trello. » s'affiche.
+3. importer un fichier qui doit être refusé (un fichier `.json` contenant `{}`) : le message « Ce fichier n'est pas un export JSON de tableau Trello. » s'affiche ;
+4. « Vérifier » avec de faux identifiants : dans « Importer de Trello », choisir un fichier, cocher la copie des pièces jointes, clé = 32 fois `0`, jeton = 64 fois `0`, « Importer ». Attendu : « Trello a refusé la clé ou le jeton (expiré ou révoqué ?)… » (422), rien d'importé, pas de 502. C'est la preuve que la sortie vers Trello fonctionne à travers le service.
 
-Puis `bash docs/ops/scripts/check-import-t1.sh essai` : code 0 conforme, 2 essai incomplet, 1 non conforme (la commande de retour est affichée). La preuve que l'import est passé par import-service est son reçu dans `board.import_receipt`.
+Puis `bash docs/ops/scripts/check-import-t1.sh essai` : code 0 conforme, 2 essai incomplet, 1 non conforme (la commande de retour est affichée). La preuve que l'import est passé par import-service est son reçu dans `board.import_receipt` ; le « tableau ouvert » doit être un tableau nommé par un reçu depuis T0.
 
-Aucun identifiant Trello n'est nécessaire à l'essai. Le transfert des fichiers n'en fait pas partie (T2).
+Aucun vrai identifiant Trello n'est nécessaire à l'essai. Le transfert des fichiers n'en fait pas partie (T2).
 
 ## 6. Données écrites et retour arrière
 
@@ -102,3 +121,4 @@ Sortie réseau à retirer (si l'accord est repris) : après le retour, retirer l
 | `board` arrêté, T1 basculée | import : 500 ; rien d'écrit | retour à `api:80` : Symfony importe sans board (la lecture des tableaux reste celle de board) |
 | réponse de board perdue | import-service rejoue une fois avec la même clé : un seul tableau (tests d'intégration ; non joué en répétition) | aucun |
 | Trello injoignable | « Vérifier » : 502 ; l'import de fichier marche | attendre |
+| second import pendant un import en cours | 503 après 20 s, « Un autre import est en cours » ; rien d'écrit | aucun : compté à part, reconnu à la route exacte, au corps de 69 octets et à la durée d'au moins 20 s. Tout autre 503 reste rouge (un board arrêté donne 500 sur l'import, 502 ailleurs) |

@@ -1,11 +1,27 @@
 # Répétition de la bascule T1 d'import-service (SC-IMPORT-052, docs/ops/scripts/rehearsal-import-t1.sh) sur une
-# pile compose jetable du runner, Trello simulé. A la demande, et sur les PR qui touchent les scripts joués.
+# pile compose jetable du runner, Trello simulé. A la demande, et sur les PR et les fusions dans main qui
+# touchent les scripts joués ou le code que la porte de répétition du go compare (REP_CHEMINS).
 # Trois passages sur le même commit. Volontairement hors de ci.yml / ci-gate : ce n'est pas un check requis.
 # Aucun secret : valeurs jetables générées par le script.
 name: rehearsal-import-t1
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/ops/scripts/rehearsal-import-t1.sh
+      - docs/ops/scripts/go-import-t1.sh
+      - docs/ops/scripts/check-import-t1.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - docker-compose.import-egress.yml
+      - .github/workflows/rehearsal-import-t1.yml
+      - services/board-service/**
+      - services/import-service/**
+      - services/pom.xml
+      - frontend/**
   pull_request:
     paths:
       - docs/ops/scripts/rehearsal-import-t1.sh
@@ -16,6 +32,10 @@ on:
       - docs/ops/scripts/check-t2.sh
       - docker-compose.import-egress.yml
       - .github/workflows/rehearsal-import-t1.yml
+      - services/board-service/**
+      - services/import-service/**
+      - services/pom.xml
+      - frontend/**
 
 permissions: {}
 
