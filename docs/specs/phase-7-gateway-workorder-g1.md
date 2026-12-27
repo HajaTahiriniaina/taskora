@@ -328,10 +328,12 @@ Les mesures sur un exécuteur GitHub servent de référence pour l'écart avec e
 
 **Décisions de Paul (27/12/2026)** : P-G1-7 = oui, P-G1-8 = oui (GD-5, §7 SC-GW-029). `mem_limit` reste à 512 Mio jusqu'à la répétition.
 
+Limite connue : une gateway **bloquée** (processus figé) accepte encore les connexions ; `/api/**` attend alors jusqu'au délai de lecture (300 s). SC-GW-020 n'exige dans ce cas que le reste servi et le retour à `legacy` en moins de 5 s.
+
 ### R5. Effets sur la production sans gateway (image `web` déployée en `legacy`)
 | Changement | Effet attendu | Preuve exigée |
 |---|---|---|
-| `api` résolu à la requête (G-ADR-10) | `web` démarre sans `api` (502 sur l'API, page d'accueil servie) ; `api` recréé avec une autre adresse est retrouvé sans rechargement | CI, `nginx-routing-gateway.sh`, en `legacy` |
-| `proxy_connect_timeout 5s` | un amont injoignable donne 504 en 10 s au plus ; un amont lent à **répondre** garde ses 300 s | idem |
+| `api` résolu à la requête (G-ADR-10) | `web` démarre sans `api` (502 sur l'API, page d'accueil servie) ; `api` recréé avec une autre adresse est retrouvé sans rechargement | CI, `nginx-routing-legacy.sh` |
+| `proxy_connect_timeout 5s` | un amont arrêté donne 504 (adresse encore en cache) puis 502, en 10 s au plus ; un amont lent à **répondre** garde ses 300 s | idem |
 | `set` attend les anciens workers | une requête longue n'est ni coupée ni attendue ; aucun ancien amont après le retour de `set` | idem |
 | Fichier d'amonts de `a2b018a` (15 clés) | repris tel quel, quatre clés ajoutées (`IMPORT_*` à `api:80`, `legacy`, `off`), environnement ignoré ; aucune valeur existante ne revient à `api:80` | CI, `taskora-upstream-migration.sh`, fichier écrit par le script de `a2b018a` lui-même |
