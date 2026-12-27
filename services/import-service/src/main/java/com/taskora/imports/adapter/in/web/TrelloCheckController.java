@@ -38,14 +38,19 @@ public class TrelloCheckController {
    */
   @PostMapping("/api/import/trello/check")
   public ResponseEntity<Map<String, String>> check(InputStream request) {
-    byte[] body = read(request);
-    Object decoded = body.length == 0 ? Map.of() : ExportJson.decode(body);
-    Map<?, ?> fields = decoded instanceof Map<?, ?> map ? map : Map.of();
+    Map<?, ?> fields = fields(request);
     TrelloAccount account = useCase.check(field(fields, "key"), field(fields, "token"));
     Map<String, String> out = new LinkedHashMap<>();
     out.put("fullName", account.fullName());
     out.put("username", account.username());
     return ResponseEntity.ok(out);
+  }
+
+  /** Champs du corps JSON, un objet ou rien (ApiController::body). */
+  static Map<?, ?> fields(InputStream request) {
+    byte[] body = read(request);
+    Object decoded = body.length == 0 ? Map.of() : ExportJson.decode(body);
+    return decoded instanceof Map<?, ?> map ? map : Map.of();
   }
 
   /** Au plus 64 Kio sont lus (I-ADR-11). */
@@ -62,7 +67,7 @@ public class TrelloCheckController {
   }
 
   /** {@code trim((string) ($data[$name] ?? ''))} ; une valeur non textuelle est mal formée. */
-  private static String field(Map<?, ?> fields, String name) {
+  static String field(Map<?, ?> fields, String name) {
     return fields.get(name) instanceof String text ? PhpString.trim(text) : "";
   }
 }

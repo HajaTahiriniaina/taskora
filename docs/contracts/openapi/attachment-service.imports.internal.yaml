@@ -1,59 +1,67 @@
 openapi: 3.1.0
 info:
-  title: Taskora attachment-service — endpoint interne d'import (phase 6, publié en T0 d'import)
-  version: 0.1.0
-  summary: Contrat appelé par import-service (D-IMP-4), à implémenter par attachment-service en T2 d'import
+  title: Taskora attachment-service — endpoint interne d'import (phase 6)
+  version: 0.2.0
+  summary: Contrat appelé par import-service (D-IMP-4), tranche T2 d'import
   description: |
-    Publié dans un fichier distinct pour ne pas modifier `ContractCoverageTest#internalOperations` d'attachment-service
-    (liste fermée des opérations de attachment-service.internal.yaml ; aucun test d'un autre service n'est touché en T0).
-    À fusionner dans attachment-service.internal.yaml au lot attachment de T2 d'import, avec l'amendement autorisé de ce test.
+    Précisé le 24/12/2026 (I-ADR-15, docs/specs/phase-6-import-workorder-t2.md). Fichier distinct
+    d'attachment-service.internal.yaml, dont `ContractCoverageTest#internalOperations` fixe la liste (port de stockage de board).
+    **Fermé par défaut** : sans `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` valide, le service démarre et répond 401.
 servers:
   - url: http://web:8088
-    description: Adresse fixe appelée par import-service (`ATTACHMENT_INTERNAL_URL`), relayée par nginx
+    description: Adresse fixe appelée par import-service (`ATTACHMENT_INTERNAL_URL`), relayée par nginx à attachment:8080
 paths:
   /internal/imports/files:
     post:
       operationId: importTrelloFile
       x-tranche: T2-import
-      x-status: publié en T0 (import-service, D-IMP-4), implémenté en T2 d'import ; non servi avant
+      x-scenarios: [SC-IMPORT-013, SC-IMPORT-022, SC-IMPORT-053, SC-IMPORT-056, SC-IMPORT-057, SC-IMPORT-058, SC-IMPORT-059, SC-IMPORT-060, SC-IMPORT-061]
       summary: Stocker un fichier copié depuis Trello et le rattacher à sa carte (IF19)
       description: |
-        Appelé par import-service via `http://web:8088`, secret `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` seul accepté
-        (temps constant). Corps multipart en flux (≤ 100 Mio). Mêmes règles que T2 d'attachment (clé, nom, MIME,
-        miniature). Une transaction : ligne `attachment` (auteur `uploaderId` ou NULL, `created_at` = `date`), puis
-        couverture si `cover` et image et la carte n'en a pas (couleur effacée), puis réécriture des liens
-        `…/attachments/<trelloId>/(download|previews)/…` → `/uploads/<clé>` dans descriptions et commentaires du tableau.
-        Aucune entrée d'historique, aucune notification. **Idempotent** par `Idempotency-Key: trello-file-<id>` (R-I6) :
-        un rejeu renvoie la même réponse sans second objet.
+        Ordre : secret (401, corps non lu) ; `Idempotency-Key` (400) ; reçu existant (200, corps non lu) ; taille annoncée
+        (413) ; place (attente 3 s, 503) ; champs, carte et auteur (400) ; fichier ; stockage ; transaction (201).
+        `file` est la **dernière** partie : les champs sont contrôlés avant la lecture du fichier. Parties inconnues, en double ou
+        mal placées → 400. Bornes : 8 parties, 4 Kio par champ, 8 Kio d'en-têtes par partie, 100 Mio de fichier,
+        101 Mio de corps.
+        Le reçu est comparé à l'en-tête `Idempotency-Key` seul avant lecture ; pour distinguer un rejeu d'un conflit sans lire
+        le corps, `X-Import-Target: <boardId>/<cardId>/<trelloId>` est obligatoire et doit être égal aux champs.
+        Nom : `name` brut dans la ligne ; clé de stockage construite sur ce nom sans NUL, `/` ni `\` ; type, extension et
+        miniature selon les règles de T2 d'attachment. Le `filename` de la partie est ignoré.
+        Une transaction : ligne `attachment` (`uploaderId` ou NULL, `created_at` = `date` telle quelle), couverture si `cover`,
+        image et carte sans couverture (`card.cover` mis à NULL), liens
+        `http(s)://(api.)trello.com/1/cards/<24 hex>/attachments/<trelloId>/(download|previews)/…` → `/uploads/<clé>` dans les
+        descriptions et commentaires du tableau, reçu. Ni historique, ni notification, ni événement.
+        Échec après stockage : objets supprimés, 500.
       security: [ { importToAttachment: [] } ]
       parameters:
-        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^trello-file-[1-9][0-9]*$' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, pattern: '^trello-file-[1-9][0-9]{0,9}$' } }
+        - { name: X-Import-Target, in: header, required: true, schema: { type: string, pattern: '^[1-9][0-9]{0,9}/[1-9][0-9]{0,9}/[a-f0-9]{24}$' } }
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [file, boardId, cardId, trelloId, name, date, cover]
+              additionalProperties: false
+              required: [boardId, cardId, trelloId, name, date, cover, file]
               properties:
-                file: { type: string, format: binary }
-                boardId: { type: integer, minimum: 1 }
-                cardId: { type: integer, minimum: 1 }
+                boardId: { type: integer, minimum: 1, maximum: 2147483647 }
+                cardId: { type: integer, minimum: 1, maximum: 2147483647 }
                 trelloId: { type: string, pattern: '^[a-f0-9]{24}$' }
-                name: { type: string, maxLength: 255 }
-                date: { type: string, pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$' }
-                uploaderId: { type: integer, minimum: 1 }
-                cover: { type: boolean }
+                name: { type: string, minLength: 1, maxLength: 255, description: UTF-8 strict }
+                date: { type: string, pattern: '^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$', description: heure murale écrite sans conversion }
+                uploaderId: { type: integer, minimum: 1, maximum: 2147483647, description: absent si le membre Trello n'est pas rapproché }
+                cover: { type: string, enum: ['true', 'false'] }
+                file: { type: string, format: binary, maxLength: 104857600 }
       responses:
-        '201':
-          description: Pièce jointe créée (ou rejeu)
-          content:
-            application/json:
-              schema: { type: object, additionalProperties: false, required: [attachmentId, key, image], properties: { attachmentId: { type: integer }, key: { type: string }, image: { type: boolean } } }
-        '400': { description: Corps invalide }
-        '401': { $ref: '#/components/responses/Denied' }
-        '413': { description: Plus de 100 Mio }
-        '500': { $ref: '#/components/responses/Internal' }
+        '200': { description: "Rejeu : même clé et même cible ; rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFile' } } } }
+        '201': { description: Pièce jointe créée, content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFile' } } } }
+        '400': { description: "`Le champ \"<nom>\" est invalide.` ou `Corps invalide.` ; jamais la valeur ; rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: 'symfony.internal.yaml#/components/responses/Denied' }
+        '409': { description: "`Clé d'idempotence déjà utilisée pour un autre fichier.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '413': { description: "`Fichier trop volumineux.` (plus de 100 Mio)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { $ref: 'symfony.internal.yaml#/components/responses/Internal' }
+        '503': { description: "`Une autre copie est en cours.` ; rien d'écrit, rejouable avec la même clé", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 components:
   securitySchemes:
     importToAttachment:
@@ -61,8 +69,13 @@ components:
       in: header
       name: X-Internal-Secret
       description: Secret `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` (import-service → attachment-service), variable d'environnement, jamais commité (U12, D-IMP-3)
-  responses:
-    Denied:
-      $ref: 'symfony.internal.yaml#/components/responses/Denied'
-    Internal:
-      $ref: 'symfony.internal.yaml#/components/responses/Internal'
+  schemas:
+    Error: { type: object, additionalProperties: false, required: [error], properties: { error: { type: string } } }
+    ImportedFile:
+      type: object
+      additionalProperties: false
+      required: [attachmentId, key, image]
+      properties:
+        attachmentId: { type: integer, minimum: 1 }
+        key: { type: string }
+        image: { type: boolean }

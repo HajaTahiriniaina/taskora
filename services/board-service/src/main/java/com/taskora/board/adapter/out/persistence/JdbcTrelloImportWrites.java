@@ -50,6 +50,19 @@ public class JdbcTrelloImportWrites implements TrelloImportWritePort {
   }
 
   @Override
+  public Optional<CardText> lockCardText(int cardId, int maxBytes) {
+    return jdbc.sql(
+            "SELECT board_id, COALESCE(LENGTH(description), 0) AS size,"
+                + " IF(LENGTH(description) <= ?, description, NULL) AS description"
+                + " FROM card WHERE id = ? FOR UPDATE")
+        .param(maxBytes)
+        .param(cardId)
+        .query((rs, n) ->
+            new CardText(rs.getInt("board_id"), rs.getLong("size"), rs.getString("description")))
+        .optional();
+  }
+
+  @Override
   public Optional<Receipt> reserveReceipt(String key, String sha256, Instant now) {
     try {
       jdbc.sql(
