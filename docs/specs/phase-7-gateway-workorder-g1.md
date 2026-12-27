@@ -242,7 +242,13 @@ Seuils : 0 × 5xx et ≤ 5 sondes sans réponse par route à chaque commutation.
 ### 8.4 Retour arrière
 `docker compose exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy`. Rien d'autre : aucune donnée, aucun service recréé, les clés de tranche gardent leur valeur. La commande marche gateway arrêtée.
 - Toute mise à jour de la gateway suit le même chemin : `legacy`, recréation, `UP`, `gateway:8080`.
-- Retour à l'**ancienne image** de `web` (à éviter) : elle refuse un fichier à clés inconnues. Repasser en `legacy`, puis remettre `upstreams.conf.avant-g1`, seulement si aucune tranche n'a changé depuis. Sinon, retirer du fichier les seules lignes que l'ancienne image ne connaît pas : `$upstream_api_gateway` et `$gateway_login_limit`, plus `$upstream_import_t1` et `$upstream_import_t2` pour une image d'avant import (`a2b018a`). **Jamais `init --from-env`** : il remplacerait les amonts en service par ceux de l'environnement.
+- Retour à l'**ancienne image** de `web` (à éviter) : elle refuse un fichier à clés inconnues. Repasser en `legacy`, puis remettre `upstreams.conf.avant-g1`, seulement si aucune tranche n'a changé depuis. Sinon, retirer du fichier les seules lignes que l'ancienne image ne connaît pas : `$upstream_api_gateway` et `$gateway_login_limit`, plus `$upstream_import_t1` et `$upstream_import_t2` pour une image d'avant import (`a2b018a`). **Jamais `init --from-env`** : il remplacerait les amonts en service par ceux de l'environnement. Pour une image d'avant import, `IMPORT_T1` et `IMPORT_T2` doivent d'abord être à `api:80`. Commande, juste avant de remettre l'ancienne image (la nouvelle image, si elle redémarre entre-temps, rajoute les lignes : recommencer alors) :
+  ```
+  docker compose run --rm --no-deps -T --entrypoint sh web -c '
+    cd /etc/nginx/taskora-upstreams && cp -p upstreams.conf upstreams.conf.avant-retour &&
+    sed -i -e "/upstream_import_t[12] /d" -e "/upstream_api_gateway /d" -e "/gateway_login_limit /d" upstreams.conf && cat upstreams.conf'
+  ```
+  Pour une image qui connaît import, omettre la première expression. Attendu : les lignes restantes sont inchangées ; l'ancienne image démarre et son `show` rend les valeurs d'avant.
 
 ### 8.5 E9, dans un second temps
 Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit des IP distinctes (U-G1-3), front prêt pour le 429, puis `set GATEWAY_LOGIN_LIMIT=on`. Arrêt immédiat par `off`.
@@ -336,4 +342,7 @@ Limite connue : une gateway **bloquée** (processus figé) accepte encore les co
 | `api` résolu à la requête (G-ADR-10) | `web` démarre sans `api` (502 sur l'API, page d'accueil servie) ; `api` recréé avec une autre adresse est retrouvé sans rechargement | CI, `nginx-routing-legacy.sh` |
 | `proxy_connect_timeout 5s` | un amont arrêté donne 504 (adresse encore en cache) puis 502, en 10 s au plus ; un amont lent à **répondre** garde ses 300 s | idem |
 | `set` attend les anciens workers | une requête longue n'est ni coupée ni attendue ; aucun ancien amont après le retour de `set` | idem |
+| Import Trello limité à 21 Mio par nginx (déjà sur `main`, I-ADR-6) | au-delà, 413 HTML de nginx au lieu du 400 JSON de Symfony ; le front affiche son message générique | lecture, `nginx-routing-import.sh` |
 | Fichier d'amonts de `a2b018a` (15 clés) | repris tel quel, quatre clés ajoutées (`IMPORT_*` à `api:80`, `legacy`, `off`), environnement ignoré ; aucune valeur existante ne revient à `api:80` | CI, `taskora-upstream-migration.sh`, fichier écrit par le script de `a2b018a` lui-même |
+
+Déploiement de `web` : copier d'abord `upstreams.conf` dans le volume, relever `show`, puis recréer avec `docker compose up -d --no-deps --no-build web`. Sans `--no-deps`, compose peut recréer `api` et `database`, dont la configuration a changé depuis `a2b018a`. Après : `show` rend les 15 valeurs relevées, plus les quatre clés ajoutées.

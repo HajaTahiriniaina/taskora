@@ -171,7 +171,7 @@ Script idempotent exécuté en root : schéma `identity`, compte `identity` (dro
 - `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM` : `api:80` ou `board:8080`.
 - Commuter : `docker compose exec -T web taskora-upstream set CLE=valeur [CLE=valeur …]` (liste fermée de valeurs, `nginx -t`, `nginx -s reload`, sans recréation) ; lire : `… taskora-upstream show`.
 - Les variables de `.env` ne servent qu'à créer le fichier sur un volume neuf ; ensuite elles sont ignorées (WARN au démarrage de `web` si elles diffèrent). « `.env` puis `up -d web` » **ne commute plus rien**. Les garder alignées sur `show`.
-- `web` refuse de démarrer si le fichier est invalide ; reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env`.
+- `web` refuse de démarrer si le fichier est invalide ; reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env`. Les amonts en service sont alors **remplacés par ceux de l'environnement** : relever d'abord le fichier. Après un retour vers une ancienne image, ne pas l'utiliser : retirer les lignes inconnues (docs/specs/phase-7-gateway-workorder-g1.md §8.4).
 - Corps plafonné à **64 Kio** sur `/api/auth/` et `/api/me` (A18, SC-IDENT-035) : au-delà, 413 `{"error":"Corps de requête trop volumineux."}` en JSON, y compris en `chunked` ; le reste de l'API garde 105 Mo (pièces jointes).
 
 ### Déploiement du lot N2 + m1 en exploitation (procédure, NON exécutée)
