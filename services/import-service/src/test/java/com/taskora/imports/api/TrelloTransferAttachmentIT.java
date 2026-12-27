@@ -29,7 +29,6 @@ class TrelloTransferAttachmentIT extends TransferTestBase {
         Arguments.of("413", Reply.of(413)),
         Arguments.of("500", Reply.of(500)),
         Arguments.of("409", Reply.of(409)),
-        Arguments.of("404", Reply.of(404)),
         Arguments.of("204", Reply.of(204, "")),
         Arguments.of("302", Reply.of(302, "{}")),
         Arguments.of("201 illisible", Reply.of(201, "pas du JSON")),

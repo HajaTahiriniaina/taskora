@@ -160,7 +160,7 @@ class TrelloFilesAccessIT extends TransferTestBase {
   }
 
   @Test
-  @DisplayName("SC-IMPORT-015 DELETE sans jeton : jamais servi, file intacte (lot suivant)")
+  @DisplayName("SC-IMPORT-015 DELETE sans jeton : refusé, file intacte")
   void deleteWithoutTokenNeverServed() {
     List<Map<String, Object>> before = queueRows();
     assertThat(send(request("DELETE", base(BOARD_ID), null, null)).statusCode()).isIn(401, 404);
