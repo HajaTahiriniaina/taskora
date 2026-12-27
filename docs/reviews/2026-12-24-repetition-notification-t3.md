@@ -2,7 +2,8 @@
 
 REPETITION_T3=REUSSIE
 
-- Run GitHub Actions [`51609907663`](https://github.com/HajaTahiriniaina/taskora/actions/runs/51609907663), workflow `rehearsal-notification-t3`, commit `e027549` (PR #100) : **trois passages verts sur trois** (102 contrôles chacun, 0 échec), 14 à 16 min par passage. Journaux : artefacts `rehearsal-notification-t3-1` à `-3` (14 jours).
+- Run GitHub Actions [`52132640047`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52132640047), workflow `rehearsal-notification-t3`, commit `078d068` (PR #100, `main` `f101a82` fusionné), joué le 27/12/2026 après les retouches de la revue : **trois passages verts sur trois** (140 contrôles chacun, 0 échec). Journaux : artefacts `rehearsal-notification-t3-1` à `-3` (14 jours).
+- Passage précédent (24/12) : run [`51609907663`](https://github.com/HajaTahiriniaina/taskora/actions/runs/51609907663), commit `e027549`, 102 contrôles.
 - Script : [rehearsal-notification-t3.sh](../ops/scripts/rehearsal-notification-t3.sh). Pile jetable `taskora-notif-t3-rehearsal` sur le runner, secrets et clés générés, détruite à la fin (0 conteneur, volume ou réseau restant).
 - État de départ : images du commit joué, identity, board T1–T5, notification T1 et T2 basculées ; `board` appelle Symfony, `api` sans le second secret. Service push **simulé**.
 
@@ -21,18 +22,27 @@ REPETITION_T3=REUSSIE
 | RB8 | 0 perdue, 0 en double ; journaux sans secret, clé, point d'accès ni jeton ; `push-drain=send` code 0 | Réussie |
 | RB9 | `down -v` du projet jetable | Réussie |
 
+## Ajouts du 27/12 (retouches de la revue)
+
+| Étape | Contrôle ajouté | Résultat |
+|---|---|---|
+| RB2 | Fonctions du plan jouées telles quelles : contrôle avant `notification` (rouge sans clé VAPID ou sans surcouche egress, aucune clé affichée) ; sondes arrêtées sur 401 et sur `000` ; `up -d --wait` | Réussie |
+| RB3 | Seule la sonde d'`InternalNotificationController` dans `api` est écartée (porte et contrôle rouges pour un autre contrôleur ou pour `board`) ; V-N5 : avertissement en `essai`, rouge en `chaud` | Réussie |
+| RB6 | Le retour dit qu'un message `FAILED` n'est pas rejoué | Réussie |
+| RB7 | Message mis `FAILED`, rejoué par les commandes du plan : `DELIVERED`, 0 notification en plus | Réussie |
+
 ## Mesures (passages 1 / 2 / 3)
 
 | Mesure | Valeur |
 |---|---|
-| Actions envoyées / acceptées | 598 / 593 ; 567 / 561 ; 572 / 566 |
-| Événements rejoués vers chaque serveur | 601 ; 569 ; 574 |
-| Bascule complète par le script | 86 / 83 / 85 s |
-| Commande de retour | 0,39 / 0,32 / 0,35 s |
-| Bannières toutes reprises après le retour | 53 / 53 / 50 s |
-| Coupure de `board` vue par le client (déploiement commun) | 5,2 / 4,5 / 4,8 s |
-| Recréations jusqu'au retour par `web` | `notification` 9 à 14 s, `api` 9 s, `web` 4 s, `board` 9 à 14 s |
-| Délai action → notification (commentaire), p95 | 168 / 162 / 167 ms (max 268 ms) |
+| Actions envoyées / acceptées | 578 / 574 ; 603 / 598 ; 608 / 603 |
+| Événements rejoués vers chaque serveur | 584 ; 608 ; 613 |
+| Bascule complète par le script | 81 / 83 / 83 s |
+| Commande de retour | 0,29 / 0,31 / 0,31 s |
+| Bannières toutes reprises après le retour | 53 / 50 / 53 s |
+| Coupure de `board` vue par le client (déploiement commun) | 3,8 / 4,0 / 4,7 s |
+| Recréations jusqu'au retour par `web` | `notification` 9 s, `api` 9 s, `web` 4 s, `board` 9 s |
+| Délai action → notification (commentaire), p95 | 151 / 161 / 164 ms (max 283 ms) |
 
 Les seules réponses 5xx sont pendant les recréations du déploiement commun et l'arrêt volontaire de `notification`.
 
