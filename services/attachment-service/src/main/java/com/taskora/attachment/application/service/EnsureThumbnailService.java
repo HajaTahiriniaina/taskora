@@ -2,6 +2,7 @@ package com.taskora.attachment.application.service;
 
 import com.taskora.attachment.application.port.in.EnsureThumbnailUseCase;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.ThumbnailCandidateQueryPort;
 import com.taskora.attachment.application.port.out.ThumbnailCandidateQueryPort.Candidate;
 import com.taskora.attachment.application.port.out.ThumbnailKeyWritePort;
@@ -9,9 +10,12 @@ import com.taskora.attachment.application.port.out.UnitOfWorkPort;
 import com.taskora.attachment.application.tx.ThumbnailKeyTransactions;
 import com.taskora.attachment.domain.exception.ResourceNotFoundException;
 import com.taskora.attachment.domain.model.ImageDimensions;
+import com.taskora.attachment.domain.model.ImageHeaderProbe;
 import com.taskora.attachment.domain.model.KeyPattern;
 import com.taskora.attachment.domain.model.StorageKey;
 import com.taskora.attachment.domain.model.TemporaryFileLayout;
+import com.taskora.attachment.domain.model.ThumbnailRule;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.System.Logger.Level;
@@ -29,9 +33,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Miniature à la demande ({@code Uploads::thumbnailFor}, A-ATT-26 point 6) : ligne, miniature
- * connue, place, original en fichier temporaire, miniature de T2, puis mise à jour conditionnelle
- * de {@code thumb_key}. Le stockage et le décodage ne sont appelés que hors transaction. Les
- * journaux ne portent ni nom ni clé.
+ * connue, place, en-tête lu en flux, original en fichier temporaire, miniature de T2, puis mise à
+ * jour conditionnelle de {@code thumb_key}. Le stockage et le décodage ne sont appelés que hors
+ * transaction. Les journaux ne portent ni nom ni clé.
  */
 public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
   private static final System.Logger LOG = System.getLogger(EnsureThumbnailService.class.getName());
@@ -108,6 +112,9 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
       return null;
     }
     try {
+      if (!thumbnailPossible(original, imageType)) {
+        return null;
+      }
       Path copy = createTemporaryFile();
       try {
         storage.download(original, copy);
@@ -125,6 +132,22 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
       return null;
     } finally {
       slots.release();
+    }
+  }
+
+  /**
+   * Lit le seul en-tête en flux : même type que la ligne et plan de miniature possible. Le flux est
+   * abandonné, jamais vidangé ni fermé avant : en S3, {@code close} peut lire tout l'objet.
+   */
+  private boolean thumbnailPossible(StorageKey original, int imageType) throws IOException {
+    ObjectStream object = storage.read(original);
+    try {
+      return ImageHeaderProbe.probe(new BufferedInputStream(object.body()))
+          .filter(d -> d.imageType() == imageType)
+          .flatMap(d -> ThumbnailRule.plan(d, object.size(), 1))
+          .isPresent();
+    } finally {
+      object.abort();
     }
   }
 
