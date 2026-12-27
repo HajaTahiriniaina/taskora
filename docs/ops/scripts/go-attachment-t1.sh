@@ -7,6 +7,7 @@
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
 # interruption du script) remet T1 sur api:80.
 # Dérogations explicites : SANS_REPETITION=1 (répétition de T1), CLE_PARTAGEE=1 (clé d'accès d'api).
+# Mesures de moins de 24 h exigées.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 # shellcheck disable=SC2034 # lu par commun-attachment.sh (att_tranches_precedentes)
@@ -28,14 +29,32 @@ att_exige_amonts IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BO
   ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80
 
 echo "== 3. Mesures et répétition"
-grep -qx 'VERDICT_T1=OK' "$D/mesures-attachment-t1.txt" 2> /dev/null || stop "mesures absentes ou rouges : lancer mesures-attachment-t1.sh"
-echo "mesures : OK"
+M="$D/mesures-attachment-t1.txt"
+grep -qx 'VERDICT_T1=OK' "$M" 2> /dev/null || stop "mesures absentes ou rouges : lancer mesures-attachment-t1.sh"
+e=$(sed -n 's/^MESURES_EPOCH=//p' "$M")
+case "$e" in '' | *[!0-9]*) stop "mesures sans date : relancer mesures-attachment-t1.sh" ;; esac
+age=$(($(date +%s) - e))
+[ "$age" -ge 0 ] && [ "$age" -le 86400 ] || stop "mesures de plus de 24 h : relancer mesures-attachment-t1.sh"
+echo "mesures : OK (il y a $((age / 60)) min)"
+ref=$(sed -n 's/^DEROGATION_M3_M6=//p' "$M")
+[ -z "$ref" ] || echo "dérogation M3/M6 : $ref (docs/specs/decisions.md)"
 # Le compte rendu doit porter la ligne « REPETITION_ATTACHMENT_T1=REUSSIE » : sa présence ne suffit pas.
 if grep -qx 'REPETITION_ATTACHMENT_T1=REUSSIE' "$OPS"/../../reviews/*repetition-attachment-t1*.md 2> /dev/null; then echo "répétition T1 : réussie (compte rendu)"
 elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition T1 : DISPENSEE (SANS_REPETITION=1)"
 else stop "aucun compte rendu de répétition de T1 réussie (dispense explicite : SANS_REPETITION=1)"; fi
 
 echo "== 4. attachment déployé non routé, même stockage qu'api, droits"
+# Une surcouche d'attachment posée à la place de celle de notification (COMPOSE_FILE) retirerait la sortie
+# push à la recréation suivante. La configuration résolue contient des secrets : jamais affichée ni écrite.
+command -v jq > /dev/null || stop "outil absent : jq"
+r=$(docker inspect "$PROJET-notification-1" --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}') || stop "réseaux de notification illisibles"
+t2=$(att_amont NOTIFICATION_T2_UPSTREAM) || stop "amonts illisibles"
+if [[ " $r" == *" ${PROJET}_push_egress "* ]] || [ "$t2" = notification:8080 ]; then
+  r=$(docker compose --profile notification --profile attachment config --format json 2> /dev/null | jq -r '.services.notification.networks | keys[]') ||
+    stop "configuration compose illisible"
+  grep -qx push_egress <<< "$r" || stop "la configuration résolue retire push_egress à notification : docker-compose.notification-egress.yml absent de COMPOSE_FILE"
+  echo "notification : push_egress gardé par la configuration résolue"
+else echo "notification : pas de sortie push en service (T2 non préparée)"; fi
 att_stockage_identique
 att_service_pret
 if [ "$ATT_PILOTE" = local ]; then
@@ -49,11 +68,14 @@ c=$(interne -o /dev/null -w '%{http_code}' http://attachment:8080/api/attachment
 g=$(dbq "select count(*) from information_schema.TABLE_PRIVILEGES where GRANTEE=\"'attachment'@'%'\" and TABLE_SCHEMA='taskora' and TABLE_NAME='attachment' and PRIVILEGE_TYPE='SELECT'")
 [ "$g" = 1 ] || stop "droit SELECT du compte attachment sur taskora.attachment absent (db-init du déploiement commun)"
 CLE=$(att_cles_images 1) || stop "base illisible"
-if [ -n "$CLE" ]; then
-  # Avant toute commutation : attachment donne accès à un objet réel (clé d'accès, URL présignée, volume).
-  c=$(att_suivre attachment:8080 "$CLE")
-  case "$c" in 200 | 206) echo "objet réel servi par attachment, non routé : $c" ;; *) stop "attachment ne donne pas accès à un objet réel (code $c)" ;; esac
-else echo "aucune image en base : accès à un objet réel non éprouvé avant la bascule"; fi
+ANCIENNE=$(att_cles_images 1 ASC) || stop "base illisible"
+[ -n "$CLE" ] && [ -n "$ANCIENNE" ] || stop "aucune image en base : accès à un objet réel impossible à éprouver"
+# Avant toute commutation : attachment donne accès à un objet réel récent et au plus ancien (forme de clé,
+# droits du volume, préfixe).
+c=$(att_suivre attachment:8080 "$CLE")
+case "$c" in 200 | 206) echo "objet réel servi par attachment, non routé : $c" ;; *) stop "attachment ne donne pas accès à un objet réel (code $c)" ;; esac
+c=$(att_suivre attachment:8080 "$ANCIENNE")
+case "$c" in 200 | 206) echo "image ancienne servie par attachment, non routé : $c" ;; *) stop "attachment ne donne pas accès à l'image la plus ancienne (code $c)" ;; esac
 echo "image T1 en service, droits en place"
 
 echo "== 5. Tranches précédentes (board, notification)"
@@ -102,17 +124,17 @@ if amonts > "$D/at1-amonts-apres.txt"; then
 else bad "amonts illisibles"; fi
 if att_ids > "$D/at1-ids-apres.txt"; then diff "$D/at1-ids-avant.txt" "$D/at1-ids-apres.txt" || bad "un conteneur a changé"
 else bad "identifiants des conteneurs illisibles"; fi
-if [ -n "$CLE" ]; then
-  c=$(att_suivre web "$CLE")
+for k in "$CLE" "$ANCIENNE"; do
+  c=$(att_suivre web "$k")
   echo "objet réel par web : $c"
   case "$c" in 200 | 206) ;; *) bad "objet réel non servi par web (code $c)" ;; esac
-fi
+done
 n=$(att_connexions) || n=illisible
 echo "connexions de web vers attachment (60 s) : $n"
 case "$n" in illisible | 0) bad "aucune requête de web n'arrive à attachment" ;; esac
 echo "latence /uploads/ avec attachment (ms) : $NOUV"
 if [ "$rl" != 0 ]; then bad "mesure de latence après bascule"
-elif [ -n "$CLE" ]; then
+else
   # D-T1-1 = b : bloquant si p95 d'attachment dépasse celui de Symfony de plus de 20 ms.
   awk -v a="${REF##*p95=}" -v b="${NOUV##*p95=}" 'BEGIN{exit !(b + 0 <= a + 20)}' || bad "latence p95 : plus de 20 ms au-dessus de Symfony"
 fi
@@ -127,7 +149,9 @@ echo "1. Aligner .env (vous seul) : ATTACHMENT_T1_UPSTREAM=attachment:8080"
 echo "2. Essai, dans une fenêtre privée du navigateur (le cache masquerait les images) :"
 echo "   a. ouvrir un tableau et une carte qui montre une image ;"
 echo "   b. ouvrir en aperçu une pièce jointe texte, CSV ou JSON ;"
-echo "   c. télécharger une pièce jointe avec le bouton « Télécharger »."
+echo "   c. télécharger une pièce jointe avec le bouton « Télécharger » ;"
+echo "   d. avec un second compte, NON membre du tableau : vérifier le refus (404) du contenu ; la commande"
+echo "      à coller est donnée par le contrôle tant que ce geste manque."
 echo "3. Puis le contrôle complet : bash $OPS/check-attachment-t1.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Retour arrière : $(att_retour_cmd)"
