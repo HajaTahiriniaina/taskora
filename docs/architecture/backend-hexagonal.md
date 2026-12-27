@@ -1108,6 +1108,7 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
   3. **Un seul budget d'attente de 3 s** pour l'appel interne : place, lectures et attente d'un décodeur le consomment ; épuisé → `null`. `ThumbnailGeneratorPort.generate(source, plan, attenteMax)`, méthode par défaut ; les envois gardent 30 s.
   4. **Révision** : étiquette `org.opencontainers.image.revision`, argument de construction `SOURCE_REVISION`, `unknown` s'il manque ou est vide. Un script de bascule refuse `unknown`.
 - **Limite** : ni un transfert S3 lent, ni un décodage commencé ne sont interrompus ; le budget est contrôlé entre les étapes. Un dépassement des 5 s de nginx reste possible dans ces deux cas ; board a déjà servi l'original à 4 s.
+- **Conséquence à trancher par Paul** (revue, m1) : un original dont l'en-tête et le téléchargement S3 prennent 3 s ou plus n'obtient jamais de miniature par cet appel, et il est retéléchargé à chaque fois ; avant, la clé finissait écrite après l'abandon de board. Option : budget épuisé après le téléchargement → décoder quand même si un décodeur est libre tout de suite.
 
 ## 12. Décisions d'architecture de notification-service (phase 5)
 
