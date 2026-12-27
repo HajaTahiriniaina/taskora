@@ -12,6 +12,8 @@
 # rendu interne (aucune route vers Internet) avec une plage que le filtre d'adresses du service juge publique ;
 # import-service fait confiance à l'autorité de test ; Symfony résout ces noms sur sa propre boucle locale.
 # Aucun appel à Trello, clé et jeton factices, exports synthétiques, comptes @exemple.test.
+# Le « checkout de production » est un vrai clone git : la porte de répétition du go y compare le commit déployé
+# à celui du compte rendu. Symfony joint le même simulateur (copie des fichiers d'un tableau importé).
 #
 # Variables facultatives : OUT, REH_PROJECT (préfixe taskora-import-rehearsal obligatoire), REH_WEB_PORT,
 # REH_API_PORT, REH_DB_PORT, KEEP=1. Secrets générés ici, jamais affichés ; aucun .env lu. Sous Linux, sysctl,
@@ -125,9 +127,10 @@ trap 'exit 130' INT TERM
 # ------------------------------------------------------------------ RB0 : pile dans l'état de la production
 log "=== pile neuve $P (ports $W_PORT, $A_PORT, $D_PORT)"
 [ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
-git -C "$REPO" archive "$PROD_SHA" | tar -x -C "$OUT/prod" || die "archive de $PROD_SHA"
+HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)" || die "commit joué illisible"
+git clone -q "$REPO" "$OUT/prod" && git -C "$OUT/prod" checkout -q --detach "$PROD_SHA" || die "checkout de $PROD_SHA"
 git clone -q "$REPO" "$OUT/outils" || die "copie du dépôt"
-git -C "$OUT/outils" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || die "copie du dépôt : commit"
+git -C "$OUT/outils" checkout -q --detach "$HEAD_SHA" || die "copie du dépôt : commit"
 rm -f "$OUT"/outils/docs/reviews/*repetition-import-t1*.md
 OPS="$OUT/outils/docs/ops/scripts"
 log "scripts joués : commit $(git -C "$OUT/outils" rev-parse --short HEAD)"
@@ -158,6 +161,10 @@ fi
 # Doublure de panne devant docker, pour les scripts de go seulement : sans variable REH_*, appel tel quel.
 printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
 cat >> "$OUT/shims/docker" << 'EOF'
+if [ -n "${REH_MEMOIRE:-}" ] && [ "${1:-}" = info ]; then
+  echo "$REH_MEMOIRE"
+  exit 0
+fi
 if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
   case "${!#}" in
     *-"$REH_LOGS_DE"-1)
@@ -243,6 +250,10 @@ CREDS="$PRIVE/creds.json"
 (umask 077; jq -nc --arg k "$TK" --arg t "$TT" '{key:$k,token:$t}' > "$CREDS")
 printf '%s\n%s\n' "$TK" "$TT" >> "$PRIVE/secrets"
 
+FAUX="$PRIVE/faux.json"
+jq -nc '{key:("0" * 32), token:("0" * 64)}' > "$FAUX"
+REFUS_TRELLO="Trello a refusé la clé ou le jeton (expiré ou révoqué ?). Générez un nouveau jeton."
+
 password="reh-$(openssl rand -hex 16)"
 jeton() { # register|login : pose l'en-tête de A
   local r
@@ -324,6 +335,7 @@ done
 jeton register
 appel POST /api/boards -H 'Content-Type: application/json' --data '{"title":"Reference"}'
 expect "tableau de référence" "$CODE" 201
+REFB="$(jq -r .id "$CORPS")"
 "${GOENV[@]}" D="$D_BOARD_DIR" bash -c '. "$1/session.sh" && verify_baseline t5' sh "$OPS" > "$OUT/logs/board-baseline.log" 2>&1
 grep -qx 'exit=0' "$OUT/logs/board-baseline.log" && [ -s "$D_BOARD_DIR/verify-t5/baseline.json" ] && ok "référence verify de board" || { tail -20 "$OUT/logs/board-baseline.log"; die "référence verify de board"; }
 expect "clés d'amont d'import avant le déploiement commun" "$(nombre '^IMPORT_' show)" 0
@@ -331,13 +343,13 @@ porte_rouge "porte avant le déploiement commun" "import-service absent"
 
 # ------------------------------------------------------------------ RB1 : mise en place
 etape RB1 "mise en place (part du déploiement commun qui concerne l'import), portes de la bascule"
-git -C "$REPO" archive HEAD | tar -x -C "$OUT/prod" || die "archive du commit joué"
+git -C "$OUT/prod" checkout -q --detach "$HEAD_SHA" || die "checkout du commit joué"
 secrets IMPORT_DB_PASSWORD INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT
 export BOARD_GRANT_TRELLO_IMPORT=on IMPORT_ROUTING_MARKER=on
 cat > "$OUT/prod/docker-compose.reh-api.yml" << 'EOF'
 services:
   api:
-    extra_hosts: ["api.trello.com:127.0.0.1", "trello.com:127.0.0.1"]
+    extra_hosts: ["api.trello.com:11.214.7.10", "trello.com:11.214.7.10"]
 EOF
 export COMPOSE_FILE="$OUT/prod/docker-compose.yml:$OUT/prod/docker-compose.reh-api.yml"
 PROFILS=(--profile identity --profile board --profile notification --profile import)
@@ -377,9 +389,18 @@ jeton login
 routes "import démarré, rien de basculé" symfony
 CR="$OUT/outils/docs/reviews/2000-01-01-repetition-import-t1.md"
 porte_rouge "porte sans compte rendu" "aucun compte rendu de répétition"
+porte_rouge "porte avec la mémoire de Docker du Mac (7,65 Gio)" "mémoire allouée à Docker" REH_MEMOIRE=8215052288
+porte_rouge "porte avec une mémoire de Docker illisible" "mémoire allouée à Docker" REH_MEMOIRE=illisible
 echo "# Compte rendu sans verdict" > "$CR"
 porte_rouge "porte avec un compte rendu sans verdict" "aucun compte rendu de répétition"
 echo "REPETITION_IMPORT_T1=REUSSIE" >> "$CR"
+porte_rouge "porte avec un compte rendu sans commit" "ne porte pas sur le commit déployé"
+echo "REPETITION_IMPORT_T1_COMMIT=$(git -C "$REPO" rev-parse "$PROD_SHA")" >> "$CR"
+porte_rouge "porte avec un compte rendu d'un autre commit" "ne porte pas sur le commit déployé"
+printf 'REPETITION_IMPORT_T1=REUSSIE\nREPETITION_IMPORT_T1_COMMIT=%s\n' "$HEAD_SHA" > "$CR"
+: > "$OUT/prod/frontend/reh-non-commite.txt"
+porte_rouge "porte avec un fichier non commité dans frontend/" "ne porte pas sur le commit déployé"
+rm -f "$OUT/prod/frontend/reh-non-commite.txt"
 porte_rouge "porte sans la sortie réseau" "réseau de sortie non attaché"
 
 # Sortie réseau (surcouche d'exploitation) et Trello simulé.
@@ -394,18 +415,30 @@ tls() {
 tls || die "certificats du simulateur"
 docker run --rm -u 0 --entrypoint keytool -v "$OUT/tls:/w" "$P-import:latest" -importcert -noprompt -alias reh \
   -file /w/ca.crt -keystore /w/truststore.p12 -storetype PKCS12 -storepass changeit > "$OUT/logs/keytool.log" 2>&1 || { cat "$OUT/logs/keytool.log"; die "magasin de confiance de test"; }
-cat > "$OUT/tls/sim.conf" << 'EOF'
+sed "s/__CLE__/$TK/" > "$OUT/tls/sim.conf" << 'EOF'
 events {}
 http {
   log_format trello '$request_method $uri $status';
   access_log /dev/stdout trello;
+  map $http_authorization $connu {
+    default 0;
+    "~oauth_consumer_key=\"__CLE__\"" 1;
+  }
   server {
     listen 443 ssl;
     server_name api.trello.com trello.com;
     ssl_certificate /reh/srv.crt;
     ssl_certificate_key /reh/srv.key;
     default_type application/json;
-    location = /1/members/me { return 200 '{"fullName":"Compte simulé","username":"simule"}'; }
+    location = /1/members/me {
+      if ($connu = 0) { return 401 '{}'; }
+      return 200 '{"fullName":"Compte simulé","username":"simule"}';
+    }
+    location ~ ^/1/cards/[a-f0-9]+/attachments/[a-f0-9]+/download/ {
+      if ($connu = 0) { return 401 '{}'; }
+      default_type application/octet-stream;
+      return 200 'fichier-simule';
+    }
     location / { return 404 '{}'; }
   }
 }
@@ -426,6 +459,7 @@ services:
       - $OUT/tls:/reh:ro
     networks:
       import-egress:
+        ipv4_address: 11.214.7.10
         aliases: [api.trello.com, trello.com]
 networks:
   import-egress:
@@ -438,6 +472,12 @@ export COMPOSE_FILE="$OUT/prod/docker-compose.yml:$OUT/prod/docker-compose.reh-a
 dc up -d --no-deps --no-build trello-sim import >> "$OUT/logs/up-dc.log" 2>&1 || { tail -30 "$OUT/logs/up-dc.log"; die "sortie réseau et simulateur"; }
 wait_healthy import
 expect "réseau de sortie interne (aucune route vers Internet)" "$(docker network inspect -f '{{.Internal}}' "${P}_import-egress")" true
+# Symfony sur le même réseau, sans recréation, et l'autorité de test ajoutée à son magasin.
+docker network connect "${P}_import-egress" "$(cid api)" && docker cp "$OUT/tls/ca.crt" "$(cid api):/tmp/reh-ca.crt" > /dev/null &&
+  docker exec -u 0 "$(cid api)" sh -c 'cat /tmp/reh-ca.crt >> /etc/ssl/certs/ca-certificates.crt' || die "api vers le simulateur"
+jeton login
+appel POST /api/import/trello/check -H 'Content-Type: application/json' --data-binary @"$CREDS"
+expect "Symfony joint le simulateur" "$CODE $SERVI $(jq -r .username "$CORPS")" "200 symfony simule"
 
 sql "REVOKE INSERT ON taskora.trello_import_file FROM 'board'@'%'" || die "retrait du droit"
 porte_rouge "porte sans le droit INSERT de board" "droits de board sur trello_import_file"
@@ -450,6 +490,10 @@ gs go-import-t1.sh DRY=1
 expect "toutes les portes, code" "$RC" 0
 dit "portes vertes" "DRY : portes vertes"
 expect "amont T1 après DRY" "$(amont IMPORT_T1_UPSTREAM)" api:80
+ligne_web() { # requête statut octets secondes : ligne du journal public de web
+  printf '10.0.0.1 - - [%s] "%s HTTP/1.1" %s %s "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2" "$3" "$4"
+}
+porte_rouge "porte avec un 503 rendu tout de suite" "réponses 5xx" REH_AJOUT="$(ligne_web 'POST /api/import/trello' 503 69 0.004)" REH_AJOUT_DE=web
 
 # ------------------------------------------------------------------ RB2 : bascule, imports pendant la commutation
 etape RB2 "bascule T1 par go-import-t1.sh, envoi lent et imports en boucle pendant la commutation"
@@ -525,12 +569,22 @@ essai() { # les trois gestes de l'essai réel du plan §5, par l'API ; pose TABL
   expect "essai : l'export porte des fichiers" "$([ "$fichiers" -ge 1 ] && echo oui || echo non)" oui
   importer "$OUT/exports/refuse.json"
   expect "essai : export refusé" "$CODE $SERVI $(jq -r .error "$CORPS")" "400 import Ce fichier n'est pas un export JSON de tableau Trello."
+  appel POST /api/import/trello/check -H 'Content-Type: application/json' --data-binary @"$FAUX"
+  expect "essai : « Vérifier » avec de faux identifiants" "$CODE $SERVI $(jq -r .error "$CORPS")" "422 import $REFUS_TRELLO"
   ARGS=(essai)
   gs check-import-t1.sh
   expect "contrôle après essai, code" "$RC" 0
   dit "contrôle conforme" "CONTROLE essai : CONFORME"
 }
 etape RB3 "essai réel simulé par l'API, puis contrôle"
+importer "$REF"
+expect "import, puis ouverture d'un AUTRE tableau" "$CODE $SERVI" "201 import"
+appel GET "/api/boards/$REFB"
+ARGS=(essai)
+gs check-import-t1.sh
+expect "contrôle sans le tableau importé ouvert, code" "$RC" 2
+dit "le tableau de référence ne compte pas" "tableaux importés ouverts 0"
+dit "« Vérifier » pas encore joué" "« Vérifier » refusé (422) 0"
 essai
 ARGS=(essai)
 gs check-import-t1.sh REH_AJOUT="Terminating due to java.lang.OutOfMemoryError: Java heap space" REH_AJOUT_DE=import
@@ -540,6 +594,52 @@ appel POST /api/import/trello/check -H 'Content-Type: application/json' --data-b
 expect "« Vérifier » par import-service, à travers la sortie réseau (Trello simulé)" "$CODE $SERVI $(jq -r .username "$CORPS")" "200 import simule"
 appel POST "/api/boards/$TABLEAU/trello-files/transfer" -H 'Content-Type: application/json' --data '{}'
 expect "transfert toujours sur Symfony (identifiants mal formés, aucun appel)" "$CODE $SERVI" "400 symfony"
+
+# Copie par Symfony des fichiers d'un tableau importé par import-service (plan §1).
+importer "$REF"
+expect "copie : import par import-service" "$CODE $SERVI" "201 import"
+C="$(jq -r .boardId "$CORPS")"
+f="$(jq -r .report.files "$CORPS")"
+pend="$f"
+for _ in 1 2 3 4 5; do
+  [ "$pend" != 0 ] || break
+  appel POST "/api/boards/$C/trello-files/transfer" -H 'Content-Type: application/json' --data-binary @"$CREDS"
+  [ "$CODE" = 200 ] || break
+  pend="$(jq -r .pending "$CORPS")"
+done
+expect "copie par Symfony : réponse" "$CODE $SERVI" "200 symfony"
+expect "copie : en attente, copiés, en échec, total" "$(jq -r '"\(.pending) \(.done) \(.failed) \(.total)"' "$CORPS")" "0 $f 0 $f"
+pj="FROM taskora.attachment a JOIN taskora.card c ON c.id = a.card_id WHERE c.board_id = $C"
+expect "copie : pièces jointes en base" "$(sql "SELECT COUNT(*) $pj")" "$f"
+cle="$(sql "SELECT a.storage_key $pj ORDER BY a.id LIMIT 1")"
+expect "copie : contenu relu par l'application" "$(curl -s -m 30 -H @"$PRIVE/h-a" "$BASE/uploads/$cle")" "fichier-simule"
+
+# Second import pendant qu'un premier tient la place : envoi lent DIRECT à import-service (nginx tamponne les
+# envois, qui ne tiendraient pas la place). Le 503 rendu après 20 s est compté à part, pas en rouge.
+dc exec -T web sh -c 'umask 077; cat > /tmp/reh-h' < "$PRIVE/h-a" && dc exec -T web sh -c 'cat > /tmp/reh-lent.json' < "$OUT/exports/lent.json" || die "copie vers web"
+dc exec -T web curl -s -m 200 --limit-rate 60k -o /dev/null -w '%{http_code}' -H @/tmp/reh-h \
+  -F 'file=@/tmp/reh-lent.json;type=application/json' http://import:8080/api/import/trello > "$OUT/occupant.txt" &
+OCCUPANT_PID=$!
+sleep 5
+t0="$(now)"
+importer "$REF"
+expect "second import pendant un import en cours" "$CODE $SERVI $(jq -r .error "$CORPS")" "503 import Un autre import est en cours. Réessayez dans une minute."
+log "503 rendu après $(elapsed "$t0") s"
+wait "$OCCUPANT_PID"
+expect "l'import en cours aboutit" "$(cat "$OUT/occupant.txt")" 201
+dc exec -T web rm -f /tmp/reh-h /tmp/reh-lent.json
+ARGS=(essai)
+gs check-import-t1.sh
+expect "contrôle après un 503 d'import en cours, code" "$RC" 0
+dit "503 compté à part" "503 « import en cours » (à part) : 1"
+dit "aucun autre 5xx" "; 5xx : 0 ;"
+for cas in "POST /api/import/trello|503|69|0.004" "POST /api/import/trello|503|197|20.100" "GET /api/boards|503|69|20.100" "POST /api/import/trello/check|502|69|20.100"; do
+  IFS='|' read -r requete statut octets duree <<< "$cas"
+  ARGS=(essai)
+  gs check-import-t1.sh REH_AJOUT="$(ligne_web "$requete" "$statut" "$octets" "$duree")" REH_AJOUT_DE=web
+  expect "vrai 5xx ($requete $statut, $octets octets, $duree s) : code" "$RC" 1
+  dit "vrai 5xx vu à côté du 503 d'import en cours" "ROUGE : 1 réponses 5xx"
+done
 
 # ------------------------------------------------------------------ RB4 : retour arrière
 etape RB4 "retour arrière par la commande affichée"
@@ -583,6 +683,7 @@ t0="$(now)"
 gs go-import-t1.sh
 expect "seconde bascule, code" "$RC" 0
 dit "seconde bascule confirmée" "T1 D'IMPORT BASCULEE, contrôles à chaud verts"
+dit "porte d'état : le 503 d'import en cours est affiché à part" "503 d'import en cours (à part) : 1"
 log "bascule complète (portes, sauvegarde, références, contrôles) : $(elapsed "$t0") s"
 expect "amont T1" "$(amont IMPORT_T1_UPSTREAM)" import:8080
 routes "seconde bascule" import
@@ -599,7 +700,9 @@ for t in "${TITRES[@]}"; do
 done
 expect "ERROR d'import" "$(nombre ' ERROR ' docker logs "$(cid import)")" 0
 if W="$(docker logs "$(cid web)" 2>&1)"; then x="$(grep -cE '" 5[0-9]{2} ' <<< "$W")"; else x=illisible; fi
-expect "5xx de web" "$x" 0
+expect "5xx de web (le seul 503 d'import en cours de RB3)" "$x" 1
+if W="$(docker logs "$(cid web)" 2>&1)"; then x="$(grep -cE '"POST /api/import/trello HTTP/[^"]*" 503 69 ' <<< "$W")"; else x=illisible; fi
+expect "ce 5xx est le 503 d'import en cours" "$x" 1
 
 etape PANNES "import puis board arrêtés, bascules interrompues : rien ne reste sur import-service"
 "${GOENV[@]}" bash -c "$RETOUR" > "$OUT/logs/retour-avant-pannes.log" 2>&1 || die "retour avant les pannes"
