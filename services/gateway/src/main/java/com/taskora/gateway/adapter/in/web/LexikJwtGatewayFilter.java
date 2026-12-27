@@ -64,6 +64,9 @@ public final class LexikJwtGatewayFilter implements WebFilter, Ordered {
     ServerHttpResponse response = exchange.getResponse();
     response.setStatusCode(HttpStatusCode.valueOf(error401.status()));
     error401.headers().forEach((name, value) -> response.getHeaders().set(name, value));
+    // Posé par Spring Security sur les services : la gateway, qui répond à leur place, le pose
+    // aussi.
+    response.getHeaders().set("X-Content-Type-Options", "nosniff");
     byte[] body = error401.body();
     response.getHeaders().setContentLength(body.length);
     DataBuffer buffer = response.bufferFactory().wrap(body);

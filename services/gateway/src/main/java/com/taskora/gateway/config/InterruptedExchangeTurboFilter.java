@@ -7,6 +7,7 @@ import ch.qos.logback.core.spi.FilterReply;
 import java.io.IOException;
 import java.nio.channels.ClosedChannelException;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.LoggerFactory;
 import org.slf4j.Marker;
 import reactor.netty.channel.AbortedException;
 import reactor.netty.http.client.PrematureCloseException;
@@ -23,8 +24,14 @@ import reactor.netty.http.client.PrematureCloseException;
  * </ul>
  *
  * <p>Toute autre erreur reste journalisée avec sa pile. Déclaré dans {@code logback-spring.xml}.
+ *
+ * <p>Limite : une erreur abandonnée ne dit pas de quel côté elle vient. Une remise à zéro d'un
+ * amont, abandonnée par Reactor, est donc écartée comme celle d'un client. Une ligne au niveau INFO
+ * donnerait une seconde ligne par échange (SC-GW-011) : la trace n'est écrite qu'en DEBUG.
  */
 public final class InterruptedExchangeTurboFilter extends TurboFilter {
+  private static final org.slf4j.Logger LOG =
+      LoggerFactory.getLogger(InterruptedExchangeTurboFilter.class);
   private static final String CLIENT_LOGGER = "reactor.netty.http.client.HttpClientConnect";
   private static final String DROPPED_LOGGER = "reactor.core.publisher.Operators";
 
@@ -48,7 +55,12 @@ public final class InterruptedExchangeTurboFilter extends TurboFilter {
           case DROPPED_LOGGER -> isInboundInterruption(error);
           default -> false;
         };
-    return ignored ? FilterReply.DENY : FilterReply.NEUTRAL;
+    if (!ignored) {
+      return FilterReply.NEUTRAL;
+    }
+    // Sans erreur en argument : ce filtre reste neutre sur cette ligne.
+    LOG.debug("Coupure écartée ({}) : {}", logger.getName(), error.getClass().getSimpleName());
+    return FilterReply.DENY;
   }
 
   private static boolean isInboundInterruption(Throwable error) {
