@@ -8,7 +8,7 @@ Même forme que `= /internal/imports/trello` (POST seul, sinon 404 ; URI fixe ; 
 | Emplacement | Amont | Corps | Délais |
 |---|---|---|---|
 | `= /internal/imports/files` | `attachment:8080` | `client_max_body_size 101m`, `proxy_request_buffering off` | connexion 2 s, corps, envoi et lecture 65 s |
-| `~ ^/internal/imports/trello/(?<import_board_id>[0-9]+)/abandon$` | `board:8080`, URI reconstruite depuis la capture | 4m | connexion 2 s, envoi et lecture 25 s |
+| `~ ^/internal/imports/trello/(?<import_board_id>[0-9]+)/abandon$` | `board:8080`, URI reconstruite depuis la capture | 4m | connexion 2 s, envoi et lecture 50 s (import borne l'appel à 45 s) |
 
 La gateway ne sert pas l'écoute 8088 : aucun changement demandé. À adapter avec l'accord de Paul : `nginx-routing-import.sh` (`/abandon` et `/internal/imports/files` n'y sont plus en 404), `NginxClaimListenerStaticTest` et `NginxImportListenerStaticTest` (listes exactes), `ImportRoutingCompatTest` et `ImportRoutingT1CompatTest` (chemins fermés de 8088).
 
