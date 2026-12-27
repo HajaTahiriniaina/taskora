@@ -39,6 +39,7 @@ if [ "$MODE" = essai ]; then
   q=$(dbq "select count(*) from attachment.internal_event_receipt where received_at>='$T0SQL'" < /dev/null)
   echo "essai (depuis T0) : envoi inspecté $i ; miniature $t ; couverture $c ; libération $r ; reçus $q"
   [ "$i" -ge 1 ] || manque "commentaire avec une image collée"
+  # Un PATCH de carte seul ne prouve rien : l'appel de miniature ($t) n'est fait par board que pour une couverture.
   [ "$t" -ge 1 ] && [ "$c" -ge 1 ] || manque "couverture avec l'image du commentaire"
   [ "$r" -ge 1 ] && [ "$q" -ge 1 ] || manque "suppression définitive de la carte de recette"
 fi

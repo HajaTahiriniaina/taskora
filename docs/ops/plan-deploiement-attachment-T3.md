@@ -28,6 +28,8 @@ Restent après un retour : les `preview_key` posées et leurs PDF, que Symfony r
 
 **Si `converter` est en panne** : les aperçus non encore convertis échouent des deux côtés ; revenir en arrière n'y change rien. Relancer `converter`.
 
+**Document corrompu** : un 502 d'aperçu (DV-23) ne provoque pas de retour. Les contrôles et les portes le signalent (« à signaler ») sans rougir, si T3 est routée, si `converter` répond à `/health` et s'il ne s'agit pas de plusieurs documents sans un seul aperçu réussi. Sinon : rouge.
+
 ## 4. Bascule
 
 ```

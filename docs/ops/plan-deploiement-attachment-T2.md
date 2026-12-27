@@ -39,6 +39,9 @@ Restent après un retour : les pièces jointes, miniatures et fichiers créés (
 
 ## 4. Bascule
 
+La porte exige la marque `at1-conforme.txt` de la bascule de T1 en cours et **relance** `check-attachment-t1.sh chaud` : un rouge efface la marque, T2 ne part pas. Tout contrôle rouge de T2, T3 ou T4 efface de même la marque de sa tranche. Un contrôle non conforme affiche les tranches à ramener d'abord.
+
+
 ```
 DRY=1 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t2.sh
 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t2.sh
@@ -54,7 +57,7 @@ Préparez une image, un PDF et un document bureautique (`.docx`, `.xlsx` ou `.od
 3. **Couverture** : choisissez l'image comme couverture de la carte.
 4. **Suppression** : supprimez le PDF (gardez le document et l'image).
 
-Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t2.sh essai`. Il exige depuis la bascule : trois ajouts écrits par `attachment-service`, dont un document bureautique encore présent ; l'affichage d'une image et d'un PDF ; une couverture posée ; une suppression écrite par `attachment-service`. S'il manque un geste : `ESSAI INCOMPLET` (code 2, sans retour arrière). Sans essai puis contrôle `CONFORME`, T3 ne part pas.
+Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t2.sh essai`. Il exige depuis la bascule : trois ajouts écrits par `attachment-service`, dont un document bureautique encore présent ; l'affichage d'une image et d'un PDF ; une couverture posée avec l'image envoyée pendant l'essai (lue en base : le journal ne distingue pas un autre `PATCH` de carte ; laisser cette couverture en place jusqu'au contrôle) ; une suppression écrite par `attachment-service`. S'il manque un geste : `ESSAI INCOMPLET` (code 2, sans retour arrière). Sans essai puis contrôle `CONFORME`, T3 ne part pas.
 
 ## 6. Besoins du déploiement commun (DC)
 

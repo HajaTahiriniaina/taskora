@@ -46,7 +46,7 @@ Restent après un retour : les miniatures créées (utilisées par Symfony), les
 DRY=1 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t4.sh
 bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/go-attachment-t4.sh
 ```
-Portes propres à T4 : `verify=check` d'`attachment` avec les trois `V-ATT1` à 0 ; outbox de `board` sans `FAILED` ; les sondes du §6 vertes sur `api:80`, `attachment:8080` et `web:8088`.
+Portes propres à T4 : `verify=check` d'`attachment` avec les trois `V-ATT1` à 0 ; outbox de `board` sans `FAILED` ; révision de l'image en service (§7) ; les sondes du §6 vertes sur `api:80`, `attachment:8080` et `web:8088`.
 
 ## 5. Essai réel (environ 5 min)
 
@@ -63,7 +63,7 @@ Puis `bash /Users/macos/Sites/wt-attach-t24/docs/ops/scripts/check-attachment-t4
 DC pose les images et les secrets, amont T4 laissé à `api:80`. L'ordre ci-dessous est imposé : un `401` sur `release` serait définitif.
 
 1. `.env` racine (vous seul) : `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (32 caractères au moins, distinct de tous les autres, **notification comprise**) ; `STORAGE_INTERNAL_URL=http://web:8088` (c'est elle qui fait transmettre le secret à `board`).
-2. `attachment` : image du commit gelé, `--attachment.storage-check` vert.
+2. `attachment` : image du commit gelé, **construite avec sa révision** : `docker compose --profile attachment build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" attachment` (A-ATT-27, étiquette `org.opencontainers.image.revision` ; 40 caractères, jamais `unknown`) ; `--attachment.storage-check` vert. DC relève ce commit : `docker image inspect taskora-attachment --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'`.
 3. `api` : **recréé** avec la nouvelle image (lot C, second secret accepté sur les trois chemins de stockage seulement).
 4. `web` : **nouvelle image** avec les trois emplacements 8088 ; `ATTACHMENT_T4_UPSTREAM=api:80`.
 5. **Sondes sans effet** (tableau ci-dessous). Un seul écart : arrêt, `board` n'est pas touché.
@@ -81,7 +81,7 @@ Le secret reste dans les conteneurs : il est lu par le `curl` lancé dans `api` 
 
 ## 7. Mineurs à lever avant la bascule
 
-Décision de Paul du 23/12 : les mineurs 1, 2 et 4 sont « à reprendre avant la bascule de T4 ». `go-attachment-t4.sh` exige donc la ligne `MINEURS_T4=LEVES` dans un compte rendu de `docs/reviews/`. Aucun des quatre points ne fait perdre de donnée.
+Décision de Paul du 23/12 : les mineurs 1, 2 et 4 sont « à reprendre avant la bascule de T4 ». `go-attachment-t4.sh` le prouve sur **l'image en service** : étiquette de révision (§6) ; commit connu du dépôt ; repères des corrections présents dans ce commit (`LocalObjectStorageSymlinkTest`, `attenteMax` dans `ThumbnailGeneratorPort`, `ImageHeaderProbe` dans `EnsureThumbnailService`) ; ligne `REPETITION_ATTACHMENT_T4_COMMIT=<ce commit>` dans un compte rendu `*repetition-attachment*` (dispense : `SANS_REPETITION=1`, qui ne dispense pas des mineurs). Aucun des quatre points ne fait perdre de donnée.
 
 | Point | Bloque la bascule ? | Motif |
 |---|---|---|
@@ -113,7 +113,7 @@ Ordre de correction (BackTesteur d'abord, puis BackCodeur ; aucun test existant 
 - Texte proposé : « DV-31 : l'échéance de 2,5 s est vérifiée entre deux clés seulement ; un appel au stockage isolé peut durer jusqu'aux délais S3. board abandonne à 3 s et rend 503, sans rien écrire ; l'inspection, en lecture seule, finit dans le vide. »
 - Test : aucun (le comportement ne change pas ; le test à horloge fixe existant le couvre).
 
-Après C1 à C3 : revue, `attachment-compat` vert, puis la répétition CI de ces bascules rejouée sur le nouveau commit, et la ligne `MINEURS_T4=LEVES` au compte rendu.
+Après C1 à C3 : revue, `attachment-compat` vert, fusion, puis la répétition CI de ces bascules (`workflow_dispatch`) sur le **commit gelé du DC**, et les lignes `REPETITION_ATTACHMENT_T4=REUSSIE` et `REPETITION_ATTACHMENT_T4_COMMIT=<commit>` au compte rendu. Tant que les corrections ne sont pas fusionnées, la répétition les remplace par une doublure annoncée dans son journal (`DOUBLURE`).
 
 ## 8. Répétition
 

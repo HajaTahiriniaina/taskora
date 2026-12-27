@@ -29,10 +29,8 @@ att24_precedente_conforme
 att24_repetition
 echo "== 4. Etat présent (services, stockage, tranches précédentes)"
 att24_etat_present
-echo "== 5. Mineurs de T4 (plan §7)"
-grep -qx 'MINEURS_T4=LEVES' "$OPS"/../../reviews/*.md 2> /dev/null ||
-  stop "mineurs 1, 2 et 4 de T4 non levés (aucune ligne MINEURS_T4=LEVES dans docs/reviews) : décision de Paul du 23/12"
-echo "mineurs levés (compte rendu)"
+echo "== 5. Image en service : mineurs de T4 et répétition sur ce commit (plan §7)"
+att24_revision_t4
 
 echo "== 6. board sur l'adresse fixe, même secret des trois côtés"
 a=$(att_valeur board STORAGE_INTERNAL_URL) || stop "environnement de board illisible"

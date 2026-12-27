@@ -31,6 +31,8 @@
 #   att_connexions                        connexions de web vers attachment:8080, 60 s (preuve d'amont)
 #   att_depuis [T0]                       début de la fenêtre jugée (au plus 1 h, après le dernier démarrage)
 #   att_tranches_precedentes DEPUIS       porte : board (check-t2.sh t5) et notification sans erreur
+#   att_apercus_toleres JOURNAL           nombre de 502 d'aperçu attribuables à des documents (DV-23), sinon 0
+#   att_retour_ordre N                    commandes de retour de TN, tranches suivantes routées d'abord
 #   att_compte SERVICE DEPUIS MOTIF       lignes du journal qui répondent au motif, ou « illisible »
 #   att_masque                            filtre « MÉTHODE chemin statut » sans identifiant ni clé
 #   att_sondes_ok ETIQUETTE               bilan des sondes : 0 × 5xx, ≤ 5 sans réponse par route
@@ -261,11 +263,40 @@ att_tranches_precedentes() {
   r=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$d")
   echo "$r"
   porte_board() { grep -qE -- "$1" <<< "$r" || stop "tranches précédentes non conformes depuis $d : $2 (relevé ci-dessus) : transmettre cette sortie"; }
-  porte_board '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
+  if ! grep -qx '5xx hors EN1 des notifications: 0' <<< "$r"; then
+    # Seuls des 502 d'aperçu de documents non convertibles (DV-23) peuvent rester : signalés, non bloquants.
+    local w total tol
+    w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
+    total=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+    tol=$(att_apercus_toleres "$w")
+    [ "$total" -gt 0 ] && [ "$tol" = "$total" ] && grep -qE '^5xx hors EN1 des notifications: [0-9]+$' <<< "$r" ||
+      stop "tranches précédentes non conformes depuis $d : réponses 5xx, ou journal de web illisible (relevé ci-dessus) : transmettre cette sortie"
+    echo "à signaler : $tol réponse(s) 502 d'aperçu (document non convertible, DV-23) ; converter sain"
+  fi
   porte_board '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
   porte_board '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
   porte_board '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
   porte_board 'verify.regressed=0' "compteurs de vérification de board en hausse, ou résultat absent"
+}
+
+# Gotenberg répond à sa route de santé, vu d'attachment (aucune donnée envoyée).
+att_converter_sain() {
+  local r
+  r=$(docker compose --profile attachment exec -T attachment timeout 8 bash -c \
+    'exec 3<> /dev/tcp/converter/3000 && printf "GET /health HTTP/1.0\r\nHost: converter\r\n\r\n" >&3 && head -n 1 <&3' < /dev/null) || return 1
+  [[ "$r" == *" 200"* ]]
+}
+
+# Un 502 d'aperçu est admis pour un document non convertible (DV-23) et ne justifie pas un retour : T3 routée,
+# converter sain, et pas plusieurs documents en échec sans un seul aperçu réussi (conversion cassée).
+att_apercus_toleres() {
+  local n d ok a
+  n=$(grep -cE '"(GET|HEAD) /api/attachments/[0-9]+/preview HTTP/[^"]*" 502 ' <<< "$1")
+  [ "$n" -gt 0 ] || { echo 0; return; }
+  a=$(att_amont ATTACHMENT_T3_UPSTREAM) && [ "$a" = attachment:8080 ] && att_converter_sain || { echo 0; return; }
+  d=$(sed -nE 's#.*"(GET|HEAD) /api/attachments/([0-9]+)/preview HTTP/[^"]*" 502 .*#\2#p' <<< "$1" | sort -u | grep -c .)
+  ok=$(grep -cE '"(GET|HEAD) /api/attachments/[0-9]+/preview HTTP/[^"]*" 200 ' <<< "$1")
+  if [ "$d" -gt 1 ] && [ "$ok" = 0 ]; then echo 0; else echo "$n"; fi
 }
 
 att_compte() {
@@ -289,6 +320,22 @@ att_sondes_ok() {
 }
 
 att_retour_cmd() { echo "cd $CHECKOUT && docker compose exec -T web taskora-upstream set $ATT_CLE=api:80"; }
+
+# Retour de TN : une tranche ne revient que si les suivantes sont sur api:80. Amonts illisibles : toutes les
+# suivantes sont listées (un retour déjà fait est sans effet).
+att_retour_ordre() {
+  local a k avant=""
+  a=$(amonts 2> /dev/null) || a=""
+  for k in 4 3 2; do
+    [ "$k" -gt "$1" ] || continue
+    if [ -z "$a" ] || grep -qx "ATTACHMENT_T${k}_UPSTREAM=attachment:8080" <<< "$a"; then avant="$avant $k"; fi
+  done
+  [ -z "$avant" ] || echo "Ramener d'abord les tranches : $(for k in $avant; do printf 'T%s ' "$k"; done)"
+  echo "Retour arrière, dans cet ordre :"
+  for k in $avant "$1"; do
+    echo "  cd $CHECKOUT && docker compose exec -T web taskora-upstream set ATTACHMENT_T${k}_UPSTREAM=api:80"
+  done
+}
 
 # Le retour ne doit pas être interrompu : signaux ignorés, commandes hors du groupe du terminal, sortie
 # relue dans une variable (le terminal peut être fermé).

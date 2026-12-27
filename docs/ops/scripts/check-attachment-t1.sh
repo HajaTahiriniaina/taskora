@@ -97,6 +97,6 @@ elif [ "$ko" = 0 ]; then
   echo "CONTROLE $MODE : CONFORME"
 else
   echo "CONTROLE $MODE : NON CONFORME"
-  echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set ATTACHMENT_T1_UPSTREAM=api:80"
+  att_retour_ordre 1
 fi
 exit "$ko"

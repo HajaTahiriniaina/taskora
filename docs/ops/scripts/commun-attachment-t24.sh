@@ -6,20 +6,6 @@
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 CLE="ATTACHMENT_T${N}_UPSTREAM"
 
-# confirme EXPLICATION SI_REFUS : attend « OUI » au terminal. En DRY=1, annonce seulement ; sans terminal, arrêt.
-confirme() {
-  local r=""
-  echo "$1"
-  if [ "${DRY:-0}" = 1 ]; then
-    echo "DRY : aucune question posée ; le vrai lancement demandera de taper OUI sur ce point"
-    return 0
-  fi
-  [ -t 0 ] || stop "le point ci-dessus demande de taper OUI et il n'y a pas de terminal : lancer le script dans un terminal"
-  printf 'Tapez OUI pour continuer : '
-  read -r r || r=""
-  [ "$r" = OUI ] || stop "$2"
-}
-
 # Amonts : board et identity basculés ; tranches 1 à N-1 sur attachment ; N et suivantes sur api:80.
 att24_amonts_avant() {
   local k t=1
@@ -33,31 +19,44 @@ att24_amonts_avant() {
   att_exige_amonts "$@"
 }
 
-# La tranche précédente a été essayée et contrôlée.
-# T1 (son contrôle ne laisse pas de marque) : traces des trois gestes de son essai dans le journal de web
-# depuis son T0, mêmes motifs que check-attachment-t1.sh. Si le journal ne remonte plus jusque-là (web recréé,
-# rotation), confirmation de l'utilisateur. T2 et T3 : marque atN-conforme.txt posée par leur contrôle
-# d'essai, qui doit porter sur la bascule en cours.
+# La tranche précédente a été essayée et contrôlée : marque atN-conforme.txt posée par son contrôle d'essai, qui
+# doit porter sur la bascule en cours (un contrôle rouge relancé l'efface). T2 relance en plus le contrôle de T1.
 att24_precedente_conforme() {
-  local p=$((N - 1)) t w nav avant i a d
+  local p=$((N - 1)) t
   t=$(cat "$D/at$p-T0.txt" 2> /dev/null) && [ -n "$t" ] || stop "aucune bascule de T$p enregistrée dans $D (at$p-T0.txt)"
-  if [ "$p" != 1 ]; then
-    [ "$(cat "$D/at$p-conforme.txt" 2> /dev/null)" = "$t" ] ||
-      stop "T$p non conforme : faire son essai puis « check-attachment-t$p.sh essai » (D-SURV-ESSAI)"
-    echo "T$p : contrôle d'essai conforme (bascule du $t)"
-    return 0
-  fi
-  w=$(docker logs --since "$t" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
-  nav=$(grep -v '"curl/' <<< "$w")
-  i=$(grep -cE '"GET /uploads/[^" ?]+ HTTP/[^"]*" (200|206|301|302|304) ' <<< "$nav")
-  a=$(grep -cE '"GET /api/attachments/[0-9]+/content HTTP/[^"]*" 200 ' <<< "$nav")
-  d=$(grep -cE '"GET /uploads/[^" ?]+\?download=1 HTTP/[^"]*" (200|206|301|302|304) ' <<< "$nav")
-  echo "essai de T1 (réussites depuis T0) : image affichée $i ; aperçu d'un fichier $a ; téléchargement $d"
-  [ "$i" -ge 1 ] && [ "$a" -ge 1 ] && [ "$d" -ge 1 ] && return 0
-  avant=$(docker logs --until "$t" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
-  [ -z "$avant" ] || stop "essai de T1 non constaté depuis sa bascule : faire les trois gestes puis « check-attachment-t1.sh essai »"
-  confirme "Le journal de web ne remonte plus jusqu'à la bascule de T1 : les traces de l'essai sont perdues. Avez-vous vu vous-même « CONTROLE essai : CONFORME » pour T1 ?" \
-    "essai de T1 non confirmé : T2 ne part pas (D-SURV-ESSAI)"
+  [ "$(cat "$D/at$p-conforme.txt" 2> /dev/null)" = "$t" ] ||
+    stop "T$p non conforme : faire son essai puis « check-attachment-t$p.sh essai » (D-SURV-ESSAI)"
+  echo "T$p : contrôle d'essai conforme (bascule du $t)"
+  [ "$p" = 1 ] || return 0
+  echo "contrôle de T1 relancé :"
+  bash "$OPS/check-attachment-t1.sh" chaud "$t" || stop "contrôle de T1 relancé non conforme : T2 ne part pas"
+}
+
+# Mineurs 1, 2 et 4 de la revue de T4 (A-ATT-27) : repères de leurs corrections dans le commit $1.
+att24_mineurs_presents() {
+  local r=$1 src=services/attachment-service/src l
+  l=$(git -C "$OPS" ls-tree -r --name-only --full-tree "$r") || return 1
+  grep -q '/LocalObjectStorageSymlinkTest\.java$' <<< "$l" &&
+    git -C "$OPS" grep -q attenteMax "$r" -- ":/$src/main/java/com/taskora/attachment/application/port/out/ThumbnailGeneratorPort.java" &&
+    git -C "$OPS" grep -q ImageHeaderProbe "$r" -- ":/$src/main/java/com/taskora/attachment/application/service/EnsureThumbnailService.java"
+}
+
+# L'image « attachment » EN SERVICE contient les mineurs (étiquette org.opencontainers.image.revision posée au
+# déploiement commun par SOURCE_REVISION), et la répétition de T4 a été jouée sur ce commit.
+att24_revision_t4() {
+  local i r
+  i=$(docker inspect "$PROJET-attachment-1" --format '{{.Image}}') || stop "conteneur attachment illisible"
+  r=$(docker image inspect "$i" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') ||
+    stop "image d'attachment illisible"
+  [[ "$r" =~ ^[0-9a-f]{40}$ ]] ||
+    stop "image attachment sans révision (${r:-absente}) : construire au déploiement commun avec SOURCE_REVISION=<commit gelé, 40 caractères>"
+  git -C "$OPS" cat-file -e "$r^{commit}" 2> /dev/null || stop "révision de l'image inconnue du dépôt : $r (git fetch ?)"
+  att24_mineurs_presents "$r" || stop "mineurs 1, 2 et 4 de T4 absents de l'image en service (commit $r) : décision de Paul du 23/12"
+  echo "révision de l'image : $r (mineurs 1, 2 et 4 présents)"
+  if grep -qx "REPETITION_ATTACHMENT_T4_COMMIT=$r" "$OPS"/../../reviews/*repetition-attachment*.md 2> /dev/null; then
+    echo "répétition T4 : jouée sur ce commit"
+  elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition T4 sur ce commit : DISPENSEE (SANS_REPETITION=1)"
+  else stop "répétition de T4 jouée sur un autre commit que $r : la rejouer sur ce commit et le consigner (REPETITION_ATTACHMENT_T4_COMMIT)"; fi
 }
 
 # Compte rendu de répétition : une ligne exacte, sinon dispense explicite.
@@ -147,7 +146,7 @@ att24_basculer() {
 # ---------------------------------------------------------------- contrôles (check-attachment-tN.sh)
 KO=0
 INCOMPLET=0
-bad() { echo "ROUGE : $*"; KO=1; }
+bad() { echo "ROUGE : $*"; KO=1; rm -f "$D/at$N-conforme.txt"; }
 manque() { INCOMPLET=1; echo "essai incomplet : $*"; }
 # n MOTIF : lignes du journal de web depuis T0 ; g MOTIF : les mêmes sans les requêtes des scripts (curl).
 n() { grep -cE "$1" <<< "$W"; }
@@ -182,7 +181,11 @@ att24_controle_debut() {
   x=$(n '" 5[0-9]{2} ')
   echo "requêtes web : $q ; 5xx : $x"
   [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
-  [ "$x" = 0 ] || {
+  local tol=0
+  [ "$x" = 0 ] || [ "$N" -lt 3 ] || tol=$(att_apercus_toleres "$W")
+  [ "$tol" = 0 ] ||
+    echo "à signaler : $tol réponse(s) 502 d'aperçu (document non convertible, DV-23) ; converter sain : pas de retour arrière pour cela"
+  [ "$x" = "$tol" ] || {
     bad "$x réponses 5xx"
     grep -E '" 5[0-9]{2} ' <<< "$W" | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | att_masque | sort | uniq -c
   }
@@ -215,7 +218,7 @@ att24_controle_fin() {
     exit 0
   fi
   echo "CONTROLE $MODE : NON CONFORME"
-  echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set $CLE=api:80"
+  att_retour_ordre "$N"
   exit 1
 }
 
