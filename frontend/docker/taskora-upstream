@@ -48,7 +48,10 @@
 # valeur par défaut (api:80 ; legacy et off pour la gateway), JAMAIS à celle de l'environnement. Dans tout
 # autre cas, « load » reste
 # strict (démarrage refusé) ; « set » et « show » ne migrent jamais. Retour arrière vers une image
-# antérieure : elle refuse le fichier migré (clés inconnues) ; reprise par « init --from-env ».
+# antérieure : elle refuse le fichier migré (clés inconnues) et web ne démarre pas. Avant de la remettre,
+# retirer du fichier les seules lignes qu'elle ne connaît pas (procédure :
+# docs/specs/phase-7-gateway-workorder-g1.md §8.4). Jamais « init --from-env », qui remplacerait les
+# amonts en service par ceux de l'environnement.
 set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
@@ -232,6 +235,7 @@ workers() {
 # init [--from-env] : --from-env recrée le fichier depuis l'environnement même s'il existe (reprise
 # d'un web qui refuse de démarrer sur un fichier invalide, revue N2 m6) :
 #   docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env
+# Les valeurs en service sont alors perdues.
 cmd_init() {
   mkdir -p "$UPSTREAMS_DIR"
   if [ "${1:-}" != --from-env ] && [ -f "$UPSTREAMS_FILE" ]; then
