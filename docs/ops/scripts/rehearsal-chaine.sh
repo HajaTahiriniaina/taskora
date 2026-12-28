@@ -11,6 +11,7 @@
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 # shellcheck disable=SC2154 # variables posées par le début de répétition sourcé
+# shellcheck disable=SC2034 # ARGS et REP sont lus par « gs », fonction du début sourcé
 set -u -o pipefail
 
 ICI="$(cd "$(dirname "$0")" && pwd)"
@@ -280,7 +281,6 @@ porte go-attachment-t2.sh
 dans_env "ATTACHMENT_T2_UPSTREAM=attachment:8080"
 img="$(joindre "$CARD" grande.png)" && pdf="$(joindre "$CARD" pdf-minimal.pdf)" && doc="$(joindre "$CARD" document.docx)" || die "A2 : envois"
 T2_IMG_ID="$(jq -r .id <<< "$img")"
-T2_DOC_ID="$(jq -r .id <<< "$doc")"
 affiche "essai : aperçu d'image" "$(code "$BASE$(jq -r .url <<< "$img")")"
 affiche "essai : aperçu de PDF" "$(code "$BASE$(jq -r .url <<< "$pdf")")"
 expect "essai : suppression du PDF" "$(code -X DELETE "$BASE/api/attachments/$(jq -r .id <<< "$pdf")")" 204
