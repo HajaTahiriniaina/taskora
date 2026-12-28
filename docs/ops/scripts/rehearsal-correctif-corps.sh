@@ -1,7 +1,7 @@
 #!/bin/bash
 # Répétition du correctif « corps lu avant l'authentification » sur PILE JETABLE (CI Linux), jamais
 # « taskora ». Plan : docs/ops/plan-correctif-corps.md.
-#   R0 état de la production : images construites à a2b018a, amonts, jeu de référence
+#   R0 état de la production : images construites à a2b018a (notification : 30e0049), amonts, jeu de référence
 #   R1 défaut reproduit : attente du corps, arrêt de board sous quelques gros corps sans compte
 #   R2 refus : fichier nginx inattendu, étiquette déplacée, COMPOSE_FILE qui change board
 #   R3 pannes provoquées et double Ctrl-C : retour de chaque étape
@@ -115,7 +115,12 @@ services:
 networks:
   push_egress: {internal: true}
 EOF
-dc build api web identity board notification jwt-public > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction à a2b018a"; }
+dc build api web identity board jwt-public > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction à a2b018a"; }
+# notification : image de la bascule T2 (30e0049), comme en production ; à a2b018a, ses routes n'existent pas (404).
+NOTIF=$(git -C "$REPO" rev-parse --verify "30e0049^{commit}") || die "30e0049 introuvable (historique complet requis)"
+git clone -q "$REPO" "$OUT/notif" && git -C "$OUT/notif" checkout -q --detach "$NOTIF" || die "sources de notification"
+docker build ${MAVEN_MIRROR_URL:+--build-arg MAVEN_MIRROR_URL="$MAVEN_MIRROR_URL"} -f "$OUT/notif/services/notification-service/Dockerfile" \
+  -t "$P-notification:latest" "$OUT/notif/services" > "$OUT/logs/build-notification.log" 2>&1 || { tail -40 "$OUT/logs/build-notification.log"; die "construction de notification"; }
 STARTED=1
 dc up -d --no-build database api converter web identity board notification > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
 wait_healthy database api identity board notification
