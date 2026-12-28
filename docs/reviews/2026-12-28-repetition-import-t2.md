@@ -1,45 +1,36 @@
-# Répétition de la bascule T2 d'import — NON réussie (mémoire d'attachment)
+# Répétition de la bascule T2 d'import — réussie
 
-REPETITION_IMPORT_T2=ECHEC
+REPETITION_IMPORT_T2=REUSSIE
+REPETITION_IMPORT_T2_COMMIT=137f5c681cd9086b0bae2bff7593389c7cf93b7b
 
-Auteur : Manuel (DevOps), 28/12/2026. Run CI `rehearsal-import-t2` 52326115700, trois passages sur le commit `1dbda40c9c2120092b8cfcf71500f491478454b6` (pile jetable du runner Linux, Trello simulé sans sortie). La bascule reste fermée : `go-import-t2.sh` refuse sans compte rendu réussi.
+Auteur : Manuel (DevOps), 28/12/2026. Run CI `rehearsal-import-t2` 52338630086, trois passages sur le commit ci-dessus (pile jetable du runner Linux, Trello simulé sans sortie).
 
 ## Résultat
 
-Trois passages identiques : RB0 à RB7, journaux et RB9 réussis ; **RB8 en échec sur un seul critère**, `attachment` au plus à 90 % de sa limite (IT2-4, 921 Mio).
+Trois passages verts : RB0 à RB9 et journaux, 0 échec.
 
-## Mesures
+## Mesures de RB8 (IT2-4)
+
+Critère de la décision de Paul du 28/12/2026 ([decisions.md](../specs/decisions.md)) : mémoire anonyme, `oom_kill` à 0, aucun redémarrage ni code 137 ; `memory.peak` affiché sans juger.
 
 | Mesure | Passage 1 | Passage 2 | Passage 3 | Seuil |
 |---|---|---|---|---|
-| `memory.peak` d'`attachment` (Mio) | 1024 | 1024 | 1024 | 921 |
-| dont mémoire anonyme relevée, au plus (Mio) | 223 | 204 | 218 | aucun (information) |
-| dont cache de fichiers relevé, au plus (Mio) | 775 | 783 | 778 | aucun (information) |
-| `memory.peak` d'`import` (Mio) | 424 | 417 | 416 | 1229 |
-| Redémarrages, arrêts pour mémoire (`attachment`, `import`) | 0 | 0 | 0 | 0 |
-| « Laisser sur Trello », 1 200 fichiers (s) | 0,29 | 0,66 | 0,48 | 45 |
-| Durée du passage | 10 min 21 | 12 min 10 | 10 min 57 | |
+| Mémoire anonyme d'`attachment`, au plus (Mio) | 205 | 215 | 225 | 921 |
+| Mémoire anonyme d'`import`, au plus (Mio) | 298 | 285 | 283 | 1229 |
+| `memory.peak` d'`attachment` (Mio) | 1024 | 1024 | 1024 | aucun |
+| dont cache de fichiers relevé, au plus (Mio) | 793 | 784 | 775 | aucun |
+| `memory.peak` d'`import` (Mio) | 422 | 412 | 409 | aucun |
+| `oom_kill`, redémarrages, codes 137 | 0 | 0 | 0 | 0 |
+| Relevés par service | 468 et 469 | 533 | 274 | |
+| Intervalle le plus long entre deux relevés (ms) | 219 | 60 | 29 | 1000 |
+| « Laisser sur Trello », 1 200 fichiers (s) | 0,42 | 0,68 | 0,55 | 45 |
+| Durée du job | 10 min 38 | 11 min 36 | 11 min 35 | |
 
-Le run précédent (52322672111, commit `041effd`) donne le même échec : pic de 1024 Mio aux trois passages.
+Relevé : pause de 20 ms entre deux lectures de `memory.stat` depuis l'hôte, maximum gardé. Au passage 1, un intervalle a atteint environ 0,2 s (runner chargé) : un pic plus bref que cela pourrait alors échapper. La marge sous la limite est de plus de 690 Mio.
 
-## Cause de l'échec
+## Historique
 
-`memory.peak` du cgroup compte le cache de fichiers. Quatre transferts de 100 Mio écrivent chacun le fichier dans `/tmp` (sur disque) puis dans le stockage local : le noyau garde ces pages jusqu'à la limite de 1 Gio puis les reprend (`memory.events` : `max` de 514 à 1127, `oom` et `oom_kill` à 0). La mémoire du processus relevée reste vers 220 Mio. Le relevé est pris toutes les 0,2 s : un pic bref peut lui échapper.
-
-Ce n'est pas un défaut du produit observé ici. C'est le critère tel qu'il est écrit, mesuré par `memory.peak`, qui ne peut pas être tenu dès que le volume écrit dépasse la limite. **Critère et mesure inchangés.**
-
-## Décision attendue (Paul, avec BackAli)
-
-1. Recommandé : juger `attachment` sur la mémoire non récupérable (anonyme, relevée pendant les transferts) au plus à 921 Mio, avec `oom_kill` à 0 et aucun redémarrage.
-2. Garder `memory.peak` : il faudrait changer la limite ou la façon d'écrire d'`attachment` (`docker-compose.yml` ou le service, gelés en `16946a8`).
-
-La répétition joue le stockage local. Avec le stockage S3, les écritures diffèrent : non mesuré.
-
-## Causes corrigées depuis le premier rouge (52308119306)
-
-- RB1 et RB2 : la référence `verify` de board (`verify-t5`), exigée par `check-t2.sh` et présente sur la machine depuis la bascule T5, manquait à la pile jetable. La répétition la prend après le premier compte. Le go annonçait « réponses 5xx, ou journal de web illisible » : message trompeur, la cause était la référence absente.
-- RB5 : les lignes sont comptées et comparées sans dédoublonnage ; aucun doublon observé.
-- Droits : posés par `db-init` seul (`ATTACHMENT_GRANT_TRELLO_FILES=on`), vérifié en RB0 ; le plan ne demande plus de `GRANT` à la main.
+Avant la décision, RB8 échouait sur le seul `memory.peak` d'`attachment` (runs 52322672111, 52326115700 et 52329070619 : 1024 Mio pour 921, cache de fichiers compris, `oom_kill` à 0). Le run 52308119306 avait en plus la référence `verify` de board absente de la pile jetable (RB1, RB2), corrigée depuis.
 
 ## Limites
 
