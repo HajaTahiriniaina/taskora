@@ -72,29 +72,61 @@ fi
 
 ## 4. Bascule
 
-```
-DRY=1 TRELLO_REDIRECTION=verifiee bash docs/ops/scripts/go-import-t2.sh
-TRELLO_REDIRECTION=verifiee bash docs/ops/scripts/go-import-t2.sh
+Un bloc = une commande. D'abord les portes seules :
+
+```bash
+DRY=1 TRELLO_REDIRECTION=verifiee bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-import-t2.sh
 ```
 
-Portes : Q-T2-3 attestée, mémoire, services sains, amonts, marques (T1 d'import, T2 et T4 d'attachment), répétition et étiquette de révision des images `import`, `attachment`, `board`, droits, secret accepté par attachment (requête refusée en 400, rien d'écrit), sortie vers Trello, état de la dernière heure. Puis sauvegarde, références `verify` (import, board, attachment), commutation, contrôles. Un rouge, un Ctrl-C ou la fermeture du terminal remet `api:80`.
+Si elles sont vertes, la bascule :
+
+```bash
+TRELLO_REDIRECTION=verifiee bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-import-t2.sh
+```
+
+Portes : Q-T2-3 attestée, mémoire, services sains, amonts, marques (T1 d'import, T2 et T4 d'attachment), répétition et étiquette de révision des images `import`, `attachment`, `board`, et de `web` et `api` quand elles la portent (sinon le go écrit que leur code n'est pas prouvé), droits, secret accepté par attachment (requête refusée en 400, rien d'écrit), sortie vers Trello, état de la dernière heure. Puis sauvegarde, références `verify` (import, board, attachment), commutation, contrôles. Un rouge, un Ctrl-C ou la fermeture du terminal remet `api:80`.
 
 ## 5. Essai réel, à l'écran
 
-Avec un compte de recette et un compte Trello d'essai (clé et jeton saisis dans l'application seulement, à révoquer ensuite). Deux tableaux Trello d'essai, avec une image en couverture, un PDF et un lien vers une pièce jointe dans une description.
+Avec un compte de recette et un compte Trello d'essai (clé et jeton saisis dans l'application seulement, à révoquer ensuite). Deux exports de tableaux Trello d'essai, avec des pièces jointes téléversées : une image en couverture, un PDF et un lien vers une pièce jointe dans une description. Sur la page des tableaux, « Importer depuis Trello » ouvre la fenêtre ; la case « Copier les pièces jointes dans Taskora » y est **cochée par défaut**.
 
-1. « Importer de Trello » avec la copie des pièces jointes : la barre de progression va au bout ; les fichiers sont sur les cartes, la couverture est posée, le lien de la description ouvre la copie.
-2. Importer le second tableau, fermer le transfert avant la fin (ou avant de le lancer), puis « Laisser sur Trello » : chaque carte porte « Pièces jointes restées sur Trello : » et ses liens, une seule fois.
-3. S'il y a un échec affiché, « Réessayer ». Pas d'échec à provoquer.
+**Premier tableau : la copie.**
+1. ouvrir la fenêtre, choisir le premier export, laisser la case cochée, saisir la clé, puis « Générer un jeton (lecture seule, valable 1 jour) », « Autoriser », coller le jeton, « Importer » ;
+2. le tableau s'ouvre avec le bandeau « Copie des pièces jointes Trello… » : attendre le message « Toutes les pièces jointes Trello » (rester dans l'onglet, sans recharger) ;
+3. vérifier : les fichiers sont sur les cartes, la couverture est posée, le lien de la description ouvre la copie.
 
-Puis `bash docs/ops/scripts/check-import-t2.sh essai` : 0 conforme, 2 essai incomplet, 1 non conforme. Conforme : inscrire `CONFORME import-T2 T0=… <référence>` (exigé par la gateway quand T2 est routée).
+**Second tableau : laisser sur Trello.** Après la fin de la première copie.
+1. revenir à la page des tableaux, « Importer depuis Trello », choisir le second export, **décocher** la case, « Importer » ;
+2. le tableau s'ouvre ; son bandeau propose « Reprendre » (ou « Copier maintenant ») et « Laisser sur Trello ». Ne pas lancer la copie. Si elle tourne, cliquer d'abord « Pause » et attendre que ces boutons reviennent ;
+3. « Laisser sur Trello », puis, dans « Laisser les fichiers sur Trello ? », confirmer avec « Laisser sur Trello » ;
+4. vérifier : chaque carte concernée porte « Pièces jointes restées sur Trello » et ses liens, une seule fois.
+
+S'il y a un échec affiché dans le bandeau, « Réessayer ». Pas d'échec à provoquer.
+
+Puis le contrôle complet :
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-import-t2.sh essai
+```
+
+Code 0 conforme, 2 essai incomplet, 1 non conforme. Conforme : inscrire `CONFORME import-T2 T0=… <référence>` (exigé par la gateway quand T2 est routée).
 
 ## 6. Retour arrière
 
+```bash
+cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80
 ```
-docker compose exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80
-```
-puis le `.env` (vous seul). La passe en cours finit dans import-service ; le front continue avec Symfony, qui ne voit pas les prises : au plus un fichier copié deux fois (R-I5). Pièces jointes, liens et couvertures écrits par import-service restent, ce sont des données ordinaires. Les reçus et prises restent sans effet. Droits et variable restent en place.
+
+puis le `.env` (vous seul).
+
+Pendant 2 minutes après le retour : ne pas relancer la copie des pièces jointes (« Reprendre », « Copier maintenant », « Réessayer »), ne pas cliquer « Laisser sur Trello », ne pas recharger le tableau ; cela vaut aussi pour tout autre onglet ou administrateur.
+
+**Ce qui peut être copié deux fois.** La passe commencée chez import-service continue après le retour (105 s au plus) et Symfony ne voit pas ses prises.
+- Un seul onglet copie et on n'y touche pas : il attend la réponse de la passe avant d'appeler Symfony, les passes ne se suivent donc pas en parallèle (répétition RB4 : un doublon au plus sur 10 fichiers).
+- Si une copie part chez Symfony pendant cette passe (tableau rechargé puis copie relancée, second onglet, autre administrateur) : **il n'y a plus de borne à un fichier**. Chaque fichier que la passe copie encore peut l'être une seconde fois : au pire tous ceux qu'elle prend (elle en commence pendant 40 s, 500 au plus).
+- « Laisser sur Trello » pendant cette passe : une carte peut recevoir à la fois le lien et la copie du même fichier.
+
+Pièces jointes, liens et couvertures écrits par import-service restent, ce sont des données ordinaires. Les reçus et prises restent sans effet. Droits et variable restent en place.
 
 ## 7. Limites
 

@@ -15,6 +15,8 @@ export D="${D_IMPORT:-$HOME/taskora-backups/bascule-import}"
 stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
 # shellcheck source=session.sh
 . "$OPS/session.sh" || stop "session.sh"
+# shellcheck source=commun-import-t2.sh
+. "$OPS/commun-import-t2.sh" || stop "commun-import-t2.sh"
 RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80"
 command -v jq > /dev/null || stop "outil absent : jq"
 ROUTE=/api/boards/999999/trello-files
@@ -99,6 +101,19 @@ for s in import attachment board; do
   [[ "$rev" =~ ^[0-9a-f]{40}$ ]] || stop "image de $s sans étiquette de révision"
   meme_code "$rev" "services/$s-service services/pom.xml" || stop "l'image de $s ($rev) ne porte pas le code du checkout déployé"
   echo "$s : image au commit $rev"
+done
+# web et api : la porte vaut si l'image porte l'étiquette (dc-construire.sh la pose) ; sinon, le dire.
+for s in web:frontend api:backend; do
+  chemins=${s#*:}
+  s=${s%:*}
+  img=$(docker inspect "$PROJET-$s-1" --format '{{.Image}}') || stop "$s illisible"
+  rev=$(docker image inspect "$img" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') || stop "image de $s illisible"
+  if [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+    meme_code "$rev" "$chemins" || stop "l'image de $s ($rev) ne porte pas le code du checkout déployé"
+    echo "$s : image au commit $rev"
+  else
+    echo "$s : image sans étiquette de révision : son code en service n'est PAS prouvé"
+  fi
 done
 
 echo "== 5. Droits, secret et relais"
@@ -206,6 +221,7 @@ revenir() {
     echo "RETOUR NON CONFIRME (amont illisible). Lancer à la main : $RETOUR_CMD"
   elif grep -x 'IMPORT_T2_UPSTREAM=api:80' <<< "$a"; then echo "T2 d'import de nouveau servie par Symfony."
   else echo "RETOUR NON CONFIRME. Lancer à la main : $RETOUR_CMD"; fi
+  echo "$CONSIGNE_RETOUR_I2"
 }
 sortie() {
   trap '' INT TERM HUP PIPE
@@ -258,4 +274,5 @@ echo "2. Faire l'essai réel à l'écran (plan §5)."
 echo "3. Puis le contrôle complet : bash $OPS/check-import-t2.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Retour arrière : $RETOUR_CMD"
+echo "$CONSIGNE_RETOUR_I2"
 echo "Après un retour arrière, remettre IMPORT_T2_UPSTREAM=api:80 dans le .env (vous seul)."

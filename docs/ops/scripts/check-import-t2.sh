@@ -19,6 +19,8 @@ for s in import board attachment; do
 done
 # shellcheck source=session.sh
 . "$OPS/session.sh" || exit 1
+# shellcheck source=commun-import-t2.sh
+. "$OPS/commun-import-t2.sh" || exit 1
 ko=0
 incomplet=0
 bad() { echo "ROUGE : $*"; ko=1; }
@@ -113,5 +115,6 @@ elif [ "$ko" = 0 ]; then
 else
   echo "CONTROLE $MODE : NON CONFORME"
   echo "Retour arrière : cd $CHECKOUT && docker compose exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80"
+  echo "$CONSIGNE_RETOUR_I2"
 fi
 exit "$ko"

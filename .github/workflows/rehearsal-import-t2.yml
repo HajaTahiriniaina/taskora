@@ -12,6 +12,7 @@ on:
       - docs/ops/scripts/rehearsal-import-t2.sh
       - docs/ops/scripts/go-import-t2.sh
       - docs/ops/scripts/check-import-t2.sh
+      - docs/ops/scripts/commun-import-t2.sh
       - docs/ops/scripts/memoire-import-t2.sh
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
@@ -32,6 +33,7 @@ on:
       - docs/ops/scripts/rehearsal-import-t2.sh
       - docs/ops/scripts/go-import-t2.sh
       - docs/ops/scripts/check-import-t2.sh
+      - docs/ops/scripts/commun-import-t2.sh
       - docs/ops/scripts/memoire-import-t2.sh
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
@@ -78,11 +80,11 @@ jobs:
           wrapper: "false"
       - name: Lint (shellcheck, actionlint)
         run: |
-          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-import-t2.yml
       - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
         run: |
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
       - name: Jugement de la mémoire (bouchons)
         run: docs/ops/scripts/test-memoire-import-t2.sh
       - name: Répétition RB0 à RB9
