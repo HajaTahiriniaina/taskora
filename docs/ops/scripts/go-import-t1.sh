@@ -126,9 +126,12 @@ echo "== 6. Etat présent des tranches en service (dernière heure au plus, jama
 DEPUIS=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
 for s in web board import; do
   x=$(docker inspect "$PROJET-$s-1" --format '{{.State.StartedAt}}') || stop "$s illisible"
-  x="${x:0:19}Z"
+  # 180 s de démarrage (comme att_depuis) : les 502 d'une recréation annoncée ne sont pas des défauts.
+  x=$(perl -MPOSIX=strftime -MTime::Local=timegm -e '@t = $ARGV[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/ or die; print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(timegm($t[5], $t[4], $t[3], $t[2], $t[1] - 1, $t[0]) + $ARGV[1])), "\n"' "$x" "${IMPORT_MARGE:-180}") || stop "date de démarrage de $s illisible"
   if [[ "$x" > "$DEPUIS" ]]; then DEPUIS=$x; fi
 done
+[ "${IMPORT_MARGE:-180}" = 0 ] || [[ "$DEPUIS" < "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]] ||
+  stop "un service vient d'être recréé : relancer après $DEPUIS"
 echo "depuis $DEPUIS"
 # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
 curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
