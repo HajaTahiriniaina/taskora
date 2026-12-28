@@ -129,6 +129,27 @@ Dégel nginx (`taskora-upstream set IDENTITY_WRITE_FREEZE=off`, board-migration.
 3. Messages d'outbox `PENDING` vers `symfony-invitations` : le relais continue de tourner (identity reste démarré) jusqu'à ce qu'ils soient livrés, puis identity peut être arrêté. Si identity est arrêté avant : relancer le relais seul (`--identity.outbox-drain`) ou consommer à la main via l'endpoint interne (idempotent).
 4. Les jetons émis par identity restent valides pour Symfony (même clé, mêmes revendications).
 5. Avant une nouvelle bascule : refaire §5 depuis l'étape 3 (la copie idempotente rapatrie les écritures faites par Symfony pendant le retour arrière).
+6. **Compteur d'ids, si Symfony a créé des comptes pendant le retour arrière** : à faire pendant le gel, après `--identity.legacy-import=run` (§5, étape 4) et **avant** de router vers identity (étape 5). Sinon identity redonne des ids déjà pris dans `taskora.user` : chaque inscription répond 503, une fois par compte créé par Symfony.
+   La reprise avance déjà le compteur, puisqu'elle insère les ids explicitement ; ce recalage couvre le cas où elle n'a pas été rejouée. Il est sans effet si le compteur est déjà bon et ne le baisse jamais. Il ne contredit pas le §3 : l'`ALTER` est lancé hors de la transaction de reprise. En root :
+```bash
+docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot' <<'SQL'
+SET @next = (SELECT GREATEST(
+  (SELECT COALESCE(MAX(id), 0) + 1 FROM taskora.`user`),
+  (SELECT COALESCE(MAX(id), 0) + 1 FROM identity.user_account),
+  (SELECT COALESCE(AUTO_INCREMENT, 1) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'taskora' AND TABLE_NAME = 'user'),
+  (SELECT COALESCE(AUTO_INCREMENT, 1) FROM information_schema.TABLES WHERE TABLE_SCHEMA = 'identity' AND TABLE_NAME = 'user_account')));
+EXECUTE IMMEDIATE CONCAT('ALTER TABLE identity.user_account AUTO_INCREMENT = ', @next);
+SQL
+```
+   Contrôle : `ok` doit valoir 1. Sinon, ne pas basculer.
+```bash
+docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -t' <<'SQL'
+SELECT t.AUTO_INCREMENT AS prochain_id, s.max_id AS max_symfony, t.AUTO_INCREMENT > s.max_id AS ok
+FROM information_schema.TABLES t, (SELECT COALESCE(MAX(id), 0) AS max_id FROM taskora.`user`) s
+WHERE t.TABLE_SCHEMA = 'identity' AND t.TABLE_NAME = 'user_account';
+SQL
+```
+   `--identity.legacy-import=verify` doit aussi être vert (`autoIncrementAboveMaxId=true`).
 
 ### 6.3 Répétition en recette (critère de sortie, Paul)
 Sur une copie de la base : bascule → inscription + changement de mot de passe via identity → retour arrière → login avec le nouveau mot de passe **via Symfony** → nouvelle inscription via Symfony → re-bascule → `verify` vert → login des deux comptes via identity. Résultat consigné dans `docs/reviews/`.
