@@ -86,11 +86,6 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError $ssl
     volumes:
       - $t/truststore.p12:/reh/truststore.p12:ro
-  import:
-    environment:
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=37 -XX:+ExitOnOutOfMemoryError $ssl
-    volumes:
-      - $t/truststore.p12:/reh/truststore.p12:ro
   push-sim:
     image: $P-web
     entrypoint: ["nginx", "-c", "/reh/push.conf", "-g", "daemon off;"]
@@ -101,17 +96,6 @@ services:
     networks:
       push_egress:
         aliases: [fcm.googleapis.com]
-  trello-sim:
-    image: $P-web
-    entrypoint: ["nginx", "-c", "/reh/trello.conf", "-g", "daemon off;"]
-    healthcheck:
-      disable: true
-    volumes:
-      - $t:/reh:ro
-    networks:
-      import-egress:
-        ipv4_address: 11.214.7.10
-        aliases: [api.trello.com, trello.com]
 networks:
   push_egress:
     internal: true
@@ -124,6 +108,26 @@ networks:
     ipam:
       config:
         - subnet: 11.214.7.0/24
+EOF
+  # Ajoutée au COMPOSE_FILE après le DC : le commit de départ n'a pas de service « import ».
+  cat > "$PROD/docker-compose.reh-import.yml" << EOF
+services:
+  import:
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=37 -XX:+ExitOnOutOfMemoryError $ssl
+    volumes:
+      - $t/truststore.p12:/reh/truststore.p12:ro
+  trello-sim:
+    image: $P-web
+    entrypoint: ["nginx", "-c", "/reh/trello.conf", "-g", "daemon off;"]
+    healthcheck:
+      disable: true
+    volumes:
+      - $t:/reh:ro
+    networks:
+      import-egress:
+        ipv4_address: 11.214.7.10
+        aliases: [api.trello.com, trello.com]
 EOF
 }
 
@@ -243,7 +247,10 @@ liste="$(sed -n 's/^compose_apres=//p' "$D_DC/dc-etat.txt" | tail -n 1)"
 liste="${liste//"$PROD"\//}"
 sed "s|^COMPOSE_FILE=.*|COMPOSE_FILE=$liste|" "$PROD/.env" > "$PRIVE/env" && cat "$PRIVE/env" > "$PROD/.env" || die "COMPOSE_FILE"
 dit "ligne COMPOSE_FILE demandée par le script" "COMPOSE_FILE=$liste"
-dc up -d --no-deps --no-build trello-sim > "$OUT/logs/up-trello.log" 2>&1 || { tail -20 "$OUT/logs/up-trello.log"; die "Trello simulé"; }
+# Répétition seulement : Trello simulé et magasin de confiance d'import.
+sed "s|^COMPOSE_FILE=.*|&:docker-compose.reh-import.yml|" "$PROD/.env" > "$PRIVE/env" && cat "$PRIVE/env" > "$PROD/.env" || die "COMPOSE_FILE de répétition"
+(cd "$PROD" && "${GOENV[@]}" docker compose --profile import up -d --no-deps --no-build import trello-sim) > "$OUT/logs/up-trello.log" 2>&1 || { tail -20 "$OUT/logs/up-trello.log"; die "Trello simulé"; }
+wait_healthy import
 duree "DC complet (variables, construction, déploiement)" "$t_dc"
 
 # ------------------------------------------------------------------ N3
