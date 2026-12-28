@@ -5,6 +5,8 @@ public final class ErrorMessages {
   public static final String INVALID_JSON = "JSON invalide.";
   public static final String EMAIL_ALREADY_USED =
       "Un compte existe déjà avec cette adresse e-mail.";
+  public static final String REGISTRATION_UNAVAILABLE =
+      "Inscription momentanément impossible, réessayez dans quelques instants.";
   public static final String WRONG_CURRENT_PASSWORD = "Mot de passe actuel incorrect.";
   public static final String PASSWORD_TOO_LONG =
       "Le mot de passe ne doit pas dépasser 4096 octets.";

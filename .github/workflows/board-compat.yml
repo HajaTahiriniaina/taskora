@@ -215,17 +215,24 @@ jobs:
           done
           $COMPOSE ps
 
-      # Allocation des ids d'identity alignée sur la production : après la reprise de l'historique,
-      # AUTO_INCREMENT repart à MAX(id)+1 (docs/architecture/backend-hexagonal.md, ids), donc jamais
-      # sur un id déjà donné par Symfony. Sur une base neuve, identity commencerait à 1 ; sa
-      # projection (UPDATE par id dans taskora.user) écraserait alors le premier compte inscrit par
-      # Symfony (le compte « alice » de F1 : jeton 401, tableau jamais lisible). Ajustement de la
-      # table identity seulement (aucune valeur secrète affichée), avant tout test.
-      - name: Aligner l'allocation des ids d'identity (après reprise)
-        # \$ : la variable est développée dans le conteneur, pas sur le runner.
-        run: >-
-          $COMPOSE exec -T database sh -c
-          "mariadb -uroot -p\"\$MARIADB_ROOT_PASSWORD\" identity -e 'ALTER TABLE user_account AUTO_INCREMENT = 1000000'"
+      # Banc d'essai seulement : identity (comptes passés par web : sondes, purge, F1) et Symfony (comptes
+      # des tests, en direct) inscrivent tour à tour sur la même base, avec deux compteurs indépendants
+      # (en production, un seul des deux inscrit à la fois). identity insère son id dans taskora.user et
+      # refuse (503) un id déjà pris par Symfony. Symfony part donc de 1000000, avant toute inscription :
+      # les inserts d'identity, plus bas, ne font jamais monter ce compteur. L'inverse (identity à 1000000)
+      # ne sépare rien : son insert explicite entraîne celui de Symfony. La base n'est ni recréée ni
+      # redémarrée ensuite : le compteur tient pour les neuf passes.
+      - name: Séparer les ids de Symfony et d'identity
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          echo 'ALTER TABLE user AUTO_INCREMENT = 1000000;' | sql
+          next="$(echo "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user';" | sql)"
+          if [ "$next" != 1000000 ]; then
+            echo "::error::Compteur de taskora.user non ajusté (lu : '$next', attendu : 1000000)"
+            exit 1
+          fi
+          echo "Prochain id de Symfony : $next"
 
       # Référence d'identity (A6) : Id, State.StartedAt et RestartCount, comparés après les passes 2 à 7.
       - name: Relever l'état d'identity
@@ -781,6 +788,22 @@ jobs:
       - name: Aucune recréation après la passe 9
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: bash "$RUNNER_TEMP/unchanged.sh" 9
+
+      # Effet constaté après les neuf passes (comptages seuls) : des comptes des deux côtés, chacun dans sa
+      # plage. Seulement si tout a réussi : les deux côtés ont alors forcément inscrit.
+      - name: Contrôler la séparation des ids
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          seen="$(echo "SELECT CONCAT_WS(' ',
+            (SELECT COUNT(*) > 0 FROM identity.user_account WHERE id < 1000000),
+            (SELECT COUNT(*) FROM identity.user_account WHERE id >= 1000000),
+            (SELECT COUNT(*) > 0 FROM user WHERE id >= 1000000));" | sql)"
+          if [ "$seen" != "1 0 1" ]; then
+            echo "::error::Séparation des ids non constatée (lu : '$seen', attendu : '1 0 1')"
+            exit 1
+          fi
+          echo "Séparation des ids constatée."
 
       # §B11 point 8 : objectif ≤ 13 min de bout en bout, alerte (avertissement visible, sans échec : le
       # délai du job reste 60 min) au-delà de 20 min, à signaler à BackAli et Paul.

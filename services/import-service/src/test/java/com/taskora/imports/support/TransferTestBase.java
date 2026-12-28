@@ -80,13 +80,26 @@ public abstract class TransferTestBase extends ImportContextTestBase {
 
   @LocalServerPort protected int port;
 
-  /** Horloge monotone réelle, que le test avance. */
+  /** Horloge monotone réelle, que le test avance ; figée à la demande. */
   public static final class Clock implements MonotonicClockPort {
     private final AtomicLong offset = new AtomicLong();
+    private volatile boolean frozen;
+    private volatile long frozenAt;
 
     @Override
     public long nanoTime() {
-      return System.nanoTime() + offset.get();
+      return (frozen ? frozenAt : System.nanoTime()) + offset.get();
+    }
+
+    /** Arrête le temps réel : seul {@link #advance} fait progresser l'horloge. */
+    public void freeze() {
+      frozenAt = System.nanoTime();
+      frozen = true;
+    }
+
+    /** Reprend le temps réel. */
+    public void resume() {
+      frozen = false;
     }
 
     public void advance(Duration d) {

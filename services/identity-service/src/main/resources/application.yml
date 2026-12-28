@@ -4,6 +4,15 @@ spring:
     name: identity-service
   main:
     banner-mode: "off"
+  servlet:
+    multipart:
+      # Aucune route n'attend de multipart : un corps n'est jamais lu ni écrit sur disque avant la sécurité.
+      enabled: false
+  mvc:
+    formcontent:
+      filter:
+        # Ce filtre lirait en mémoire tout corps PUT, PATCH ou DELETE urlencodé, avant la sécurité.
+        enabled: false
   datasource:
     url: ${IDENTITY_DB_URL:jdbc:mariadb://database:3306/identity}
     username: ${IDENTITY_DB_USER:identity}
