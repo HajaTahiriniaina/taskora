@@ -15,7 +15,9 @@ import java.util.Optional;
 
 /**
  * Inspection (T4) : lecture seule, clés interrogées l'une après l'autre. L'échéance est vérifiée
- * avant chaque clé ; la dépasser fait échouer toute la requête (DV-31).
+ * entre deux clés seulement : un appel au stockage isolé n'est pas interrompu. Un dépassement
+ * constaté entre deux clés fait échouer toute la requête (DV-31) ; pendant la dernière clé, il est
+ * sans effet.
  */
 public final class InspectStorageService implements InspectStorageUseCase {
   private final ObjectStoragePort storage;
@@ -27,7 +29,7 @@ public final class InspectStorageService implements InspectStorageUseCase {
    *
    * @param storage stockage
    * @param clock horloge de l'échéance
-   * @param deadline échéance globale, vérifiée avant chaque clé (2,5 s, DV-31)
+   * @param deadline échéance globale, vérifiée entre deux clés (2,5 s, DV-31)
    */
   public InspectStorageService(ObjectStoragePort storage, Clock clock, Duration deadline) {
     this.storage = storage;

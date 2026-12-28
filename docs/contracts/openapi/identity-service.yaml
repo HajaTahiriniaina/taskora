@@ -121,6 +121,16 @@ paths:
               examples:
                 internal:
                   value: { error: Erreur interne du serveur. }
+        '503':
+          description: |
+            Identifiant du nouveau compte déjà pris dans `taskora.user` par un compte créé hors d'identity-service
+            (retour arrière vers Symfony), A9. Rien n'est écrit ni modifié ; un nouvel essai prend l'identifiant suivant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                legacyIdTaken:
+                  value: { error: 'Inscription momentanément impossible, réessayez dans quelques instants.' }
   /auth/login:
     post:
       tags: [auth]

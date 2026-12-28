@@ -149,7 +149,7 @@ public final class LoginLimitFilter implements WebFilter, Ordered {
     LOG.warn(
         "Connexion refusée (429) : ip={} email=#{} retry-after={}s",
         LoginKeys.truncatedIp(ip),
-        email == null ? "-" : LoginKeys.emailFingerprint(email),
+        LoginKeys.emailFingerprint(email),
         seconds);
     ServerHttpResponse response = exchange.getResponse();
     response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);

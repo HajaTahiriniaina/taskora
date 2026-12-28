@@ -10,28 +10,42 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.stream.Stream;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Prises dans {@code import.file_claim} ; les heures sont celles de la base. */
+/**
+ * Prises dans {@code import.file_claim} ; les heures sont celles de la base.
+ *
+ * <p>Verrous : la fin d'un transfert verrouille la prise puis la ligne de la file. Une page est
+ * donc prise sans lire la file, et prises et libérations se font une par une, par clé primaire, en
+ * identifiants croissants. Hors transaction, l'instruction d'une prise ne retient aucune autre
+ * prise ; dans la transaction qui retire une page, les prises sont rendues dans ce même ordre.
+ */
 public class JdbcFileClaim implements FileClaimPort {
-  private static final String ROW = "(?, UTC_TIMESTAMP(3) + INTERVAL 120 SECOND, ?)";
-
   // Affectations évaluées de gauche à droite : claimed_until ne bouge que si owner vient d'être
   // repris.
-  private static final String TAKE_OVER_EXPIRED =
-      " ON DUPLICATE KEY UPDATE"
+  private static final String TAKE =
+      "INSERT INTO `import`.file_claim (file_id, claimed_until, owner)"
+          + " VALUES (?, UTC_TIMESTAMP(3) + INTERVAL 120 SECOND, ?)"
+          + " ON DUPLICATE KEY UPDATE"
           + " owner = IF(claimed_until <= UTC_TIMESTAMP(3), VALUES(owner), owner),"
           + " claimed_until = IF(owner = VALUES(owner), VALUES(claimed_until), claimed_until)";
 
+  private static final String RELEASE =
+      "DELETE FROM `import`.file_claim WHERE file_id = ? AND owner = ?";
+
   private final JdbcClient jdbc;
+  private final JdbcOperations batches;
 
   /**
    * Crée l'adaptateur.
    *
-   * @param jdbc client JDBC
+   * @param operations accès JDBC
    */
-  public JdbcFileClaim(JdbcClient jdbc) {
-    this.jdbc = jdbc;
+  public JdbcFileClaim(JdbcOperations operations) {
+    this.jdbc = JdbcClient.create(operations);
+    this.batches = operations;
   }
 
   @Override
@@ -56,12 +70,7 @@ public class JdbcFileClaim implements FileClaimPort {
 
   @Override
   public Optional<QueuedFile> claim(long boardId, long fileId, String owner) {
-    jdbc.sql(
-            "INSERT INTO `import`.file_claim (file_id, claimed_until, owner) VALUES "
-                + ROW
-                + TAKE_OVER_EXPIRED)
-        .params(fileId, owner)
-        .update();
+    take(fileId, owner);
     return jdbc.sql(
             "SELECT f.id, f.board_id, f.card_id, f.trello_id, f.url, f.name, f.bytes,"
                 + " DATE_FORMAT(f.date, '%Y-%m-%d %H:%i:%s') AS wall_date, f.cover,"
@@ -90,14 +99,9 @@ public class JdbcFileClaim implements FileClaimPort {
 
   @Override
   public List<LeftFile> claimAll(long boardId, List<Long> fileIds, String owner) {
-    jdbc.sql(
-            "INSERT INTO `import`.file_claim (file_id, claimed_until, owner)"
-                + " SELECT f.id, UTC_TIMESTAMP(3) + INTERVAL 120 SECOND, :owner"
-                + " FROM taskora.trello_import_file f WHERE f.id IN (:ids) ORDER BY f.id"
-                + TAKE_OVER_EXPIRED)
-        .param("owner", owner)
-        .param("ids", fileIds)
-        .update();
+    // Pas de batchUpdate : le pilote peut grouper les lignes en une instruction, qui les retient
+    // toutes.
+    ascending(fileIds).forEach(id -> take(id, owner));
     return jdbc.sql(
             "SELECT f.id, f.card_id, f.name, f.url FROM `import`.file_claim c"
                 + " JOIN taskora.trello_import_file f ON f.id = c.file_id WHERE c.file_id IN (:ids)"
@@ -114,18 +118,22 @@ public class JdbcFileClaim implements FileClaimPort {
 
   @Override
   public void releaseAll(List<Long> fileIds, String owner) {
-    jdbc.sql("DELETE FROM `import`.file_claim WHERE file_id IN (:ids) AND owner = :owner")
-        .param("ids", fileIds)
-        .param("owner", owner)
-        .update();
+    // Un IN sur la clé primaire peut parcourir toute la table, et donc les prises des autres. En
+    // lot, un DELETE reste une instruction par ligne (useBulkStmts est désactivé par défaut).
+    batches.batchUpdate(RELEASE, ascending(fileIds).map(id -> new Object[] {id, owner}).toList());
   }
 
   @Override
   public boolean release(long fileId, String owner) {
-    return jdbc.sql("DELETE FROM `import`.file_claim WHERE file_id = ? AND owner = ?")
-            .params(fileId, owner)
-            .update()
-        == 1;
+    return jdbc.sql(RELEASE).params(fileId, owner).update() == 1;
+  }
+
+  private void take(long fileId, String owner) {
+    jdbc.sql(TAKE).params(fileId, owner).update();
+  }
+
+  private static Stream<Long> ascending(List<Long> fileIds) {
+    return fileIds.stream().sorted().distinct();
   }
 
   private static QueuedFile file(ResultSet rs, int row) throws SQLException {

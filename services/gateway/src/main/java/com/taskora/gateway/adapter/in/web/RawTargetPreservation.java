@@ -20,10 +20,10 @@ import reactor.netty.NettyPipeline;
 import reactor.netty.http.client.HttpClient;
 
 /**
- * Relaie telle quelle une cible que {@link URI} refuse ou altère, comme nginx (G-ADR-5) : accolades
- * et barre verticale dans le chemin ; {@code %zz}, accolades, barre verticale, etc. dans la chaîne
- * de requête ; octets non ASCII bruts dans les deux. Sans cela, WebFlux répond 400 avant tout
- * filtre, ou l'amont reçoit des octets doublement encodés.
+ * Relaie telle quelle une cible que {@link URI} refuse ou altère, comme nginx (G-ADR-5) :
+ * accolades, crochets et barre verticale dans le chemin ; {@code %zz}, accolades, barre verticale,
+ * etc. dans la chaîne de requête ; octets non ASCII bruts dans les deux. Sans cela, WebFlux répond
+ * 400 avant tout filtre, ou l'amont reçoit des octets doublement encodés.
  *
  * <p>En entrée, la cible est échappée (les filtres décident sur cette forme, qui se décode comme
  * l'originale) et l'originale est mise de côté dans des en-têtes privés ; les en-têtes de ce nom
@@ -176,6 +176,8 @@ public final class RawTargetPreservation
         && (path.indexOf('{') >= 0
             || path.indexOf('}') >= 0
             || path.indexOf('|') >= 0
+            || path.indexOf('[') >= 0
+            || path.indexOf(']') >= 0
             || hasNonAscii(path));
   }
 
@@ -183,12 +185,12 @@ public final class RawTargetPreservation
     return text.chars().anyMatch(c -> c >= 128);
   }
 
-  /** N'échappe que {@code { } |} et les octets non ASCII : le reste du chemin est inchangé. */
+  /** N'échappe que {@code { } [ ] |} et les octets non ASCII : le reste du chemin est inchangé. */
   private static String escapePath(String path) {
     StringBuilder escaped = new StringBuilder();
     for (int i = 0; i < path.length(); i++) {
       char c = path.charAt(i);
-      if (c >= 128 || c == '{' || c == '}' || c == '|') {
+      if (c >= 128 || "{}[]|".indexOf(c) >= 0) {
         escaped.append(percent(c));
       } else {
         escaped.append(c);
