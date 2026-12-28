@@ -1,6 +1,6 @@
 # Répétition de la bascule T2 d'import-service (SC-IMPORT-023, 024, 066 ;
 # docs/ops/scripts/rehearsal-import-t2.sh) sur une pile compose jetable du runner, Trello simulé sans sortie.
-# Un passage (porter à trois avant le compte rendu). Hors de ci.yml / ci-gate : pas un check requis.
+# Trois passages sur le même commit. Hors de ci.yml / ci-gate : pas un check requis.
 # Aucun secret : valeurs jetables générées par le script.
 name: rehearsal-import-t2
 
@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        passage: [1]
+        passage: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

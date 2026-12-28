@@ -402,6 +402,8 @@ export COMPOSE_FILE="$COMPOSE_FILE:$OUT/prod/docker-compose.reh-sim.yml"
 dc up -d --no-build database api converter web identity board notification attachment import trello-sim > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
 wait_healthy database api identity board notification attachment import
 expect "réseau de sortie interne" "$(docker network inspect -f '{{.Internal}}' "${P}_import-egress")" true
+# Droits SQL de T2 posés par db-init (ATTACHMENT_GRANT_TRELLO_FILES=on), aucun GRANT à la main.
+expect "droits des fichiers Trello posés par db-init" "$(nombre 'fichiers Trello : on' dc logs --no-color db-init)" 1
 docker network connect "${P}_import-egress" "$(cid api)" && docker cp "$d/ca.crt" "$(cid api):/tmp/reh-ca.crt" > /dev/null &&
   docker exec -u 0 "$(cid api)" sh -c 'cat /tmp/reh-ca.crt >> /etc/ssl/certs/ca-certificates.crt' || die "api vers le simulateur"
 dc exec -T web taskora-upstream set IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
@@ -414,6 +416,11 @@ until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 20
   sleep 1
 done
 jeton register
+# Référence verify de board, exigée par check-t2.sh (porte « tranches précédentes ») : en production, elle
+# vient de la bascule de board T5.
+D_BOARD_DIR="$OUT/home/taskora-backups/bascule-board-2026-12"
+"${GOENV[@]}" D="$D_BOARD_DIR" bash -c '. "$1/session.sh" && verify_baseline t5' sh "$OPS" > "$OUT/logs/board-baseline.log" 2>&1
+grep -qx 'exit=0' "$OUT/logs/board-baseline.log" && [ -s "$D_BOARD_DIR/verify-t5/baseline.json" ] && ok "référence verify de board" || { tail -20 "$OUT/logs/board-baseline.log"; die "référence verify de board"; }
 
 # ------------------------------------------------------------------ RB1 : portes
 etape RB1 "portes de la bascule"
@@ -490,6 +497,7 @@ importe croise
 T_REF="$B"
 boucle "$T_REF" && expect "référence entièrement Symfony" "$SERVI" symfony || ko "référence : $CODE"
 ref="$(image "$T_REF")"
+expect "référence : lignes (cartes et pièces jointes)" "$(grep -c . <<< "$ref")" 8
 for sens in api:80 import:8080; do
   autre=import:8080
   [ "$sens" = api:80 ] || autre=api:80
@@ -506,9 +514,10 @@ for sens in api:80 import:8080; do
   expect "départ $sens : boucle" "$(cat "$OUT/rb5.code")" 0
   expect "départ $sens : état" "$(etat "$C")" "200 0 8 0 8"
   vu="$(image "$C")"
-  # Un doublon au plus (copie en cours à la commutation) : comparaison sans lignes répétées.
+  # « 0 écart non nommé » (SC-IMPORT-023) : lignes comptées, un fichier copié deux fois est un écart.
+  expect "départ $sens : lignes, doublons compris" "$(grep -c . <<< "$vu")" "$(grep -c . <<< "$ref")"
   expect "départ $sens : cartes, pièces jointes, couvertures et liens comme Symfony" \
-    "$([ "$(sort -u <<< "$vu")" = "$(sort -u <<< "$ref")" ] && echo oui || echo non)" oui
+    "$([ "$(sort <<< "$vu")" = "$(sort <<< "$ref")" ] && echo oui || echo non)" oui
 done
 
 # ------------------------------------------------------------------ RB6 : interruptions
