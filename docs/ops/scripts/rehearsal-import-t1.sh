@@ -679,6 +679,9 @@ dit "au-delà de trois : import bloqué" "ROUGE : import bloqué"
 REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
 ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
 ARGS=(essai)
+gs check-import-t1.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "refus 400 ajouté au journal d'api, code" "$RC" 0
+ARGS=(essai)
 gs check-import-t1.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
 expect "500 non intercepté dans le journal d'api, code" "$RC" 1
 dit "500 compté" "api (Uncaught, CRITICAL) 1"
