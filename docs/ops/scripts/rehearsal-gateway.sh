@@ -435,6 +435,10 @@ commuter GATEWAY_LOGIN_LIMIT=on
 gs go-gateway.sh DRY=1
 refus "E9 déjà activé" "amont attendu absent : GATEWAY_LOGIN_LIMIT=off"
 commuter GATEWAY_LOGIN_LIMIT=off
+commuter IMPORT_T2_UPSTREAM=import:8080
+gs go-gateway.sh DRY=1
+refus "import T2 routée sans preuve" "tranche non conforme : import-T2"
+commuter IMPORT_T2_UPSTREAM=api:80
 porte_neuve
 gs go-gateway.sh DRY=1
 expect "DRY sans profil gateway dans le .env, code" "$RC" 0
