@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
@@ -48,7 +49,7 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
   // chaque côté est limité avant le décodage (DV-21), à la limite de JPEG et de GIF.
   private static final int MAX_SIDE = 65_535;
   private static final long MAX_WEBP_BYTES = 32L * 1024 * 1024;
-  private static final long DECODER_WAIT_SECONDS = 30;
+  private static final Duration DECODER_WAIT = Duration.ofSeconds(30);
   private static final ImageObserver NO_OBSERVER = (_, _, _, _, _, _) -> false;
   private static final int DECODE_TARGET = 1280;
   private static final float QUALITY = 0.8F;
@@ -57,8 +58,13 @@ public final class WebpThumbnailGenerator implements ThumbnailGeneratorPort {
 
   @Override
   public Optional<Path> generate(Path source, ThumbnailPlan plan) {
+    return generate(source, plan, DECODER_WAIT);
+  }
+
+  @Override
+  public Optional<Path> generate(Path source, ThumbnailPlan plan, Duration attenteMax) {
     try {
-      if (!decoders.tryAcquire(DECODER_WAIT_SECONDS, TimeUnit.SECONDS)) {
+      if (!decoders.tryAcquire(attenteMax.toNanos(), TimeUnit.NANOSECONDS)) {
         LOG.warn("thumbnail not generated, decoders busy");
         return Optional.empty();
       }

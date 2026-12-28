@@ -115,7 +115,7 @@ public class RegisterUserService implements RegisterUserUseCase {
     User user =
         unitOfWork.inTransaction(() -> {
           User created = users.insert(candidate);
-          projection.upsert(created);
+          projection.insert(created);
           outbox.appendInvitationClaim(
               new InvitationClaim(immediateClaimId, created.id(), created.email()), now);
           outbox.appendInvitationClaim(

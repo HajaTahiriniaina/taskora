@@ -167,8 +167,9 @@ public final class LocalObjectStorage implements ObjectStoragePort {
 
   @Override
   public void download(StorageKey key, Path target) {
-    try {
-      Files.copy(pathOf(key), target, StandardCopyOption.REPLACE_EXISTING);
+    Path real = fileToCopy("download", key);
+    try (InputStream in = Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS)) {
+      Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
     } catch (NoSuchFileException e) {
       throw new ObjectNotFoundException();
     } catch (IOException e) {
@@ -178,8 +179,9 @@ public final class LocalObjectStorage implements ObjectStoragePort {
 
   @Override
   public InputStream openStream(StorageKey key) {
+    Path real = fileToCopy("openStream", key);
     try {
-      return Files.newInputStream(pathOf(key));
+      return Files.newInputStream(real, LinkOption.NOFOLLOW_LINKS);
     } catch (NoSuchFileException e) {
       throw new ObjectNotFoundException();
     } catch (IOException e) {
@@ -211,6 +213,25 @@ public final class LocalObjectStorage implements ObjectStoragePort {
     } catch (IOException e) {
       throw unavailable("read", e);
     }
+  }
+
+  /**
+   * Fichier de {@code download} et {@code openStream} : {@link #realFile}, sauf qu'un parent qui
+   * est un fichier ordinaire reste une panne du stockage (SC-ATTACH-024) et non un objet absent.
+   */
+  private Path fileToCopy(String operation, StorageKey key) {
+    Optional<Path> real = realFile(key);
+    if (real.isPresent()) {
+      return real.get();
+    }
+    for (Path dir = pathOf(key).getParent();
+        dir != null && !dir.equals(root);
+        dir = dir.getParent()) {
+      if (Files.isRegularFile(dir, LinkOption.NOFOLLOW_LINKS)) {
+        throw new StorageUnavailableException(operation, 1, "NotDirectoryException", null);
+      }
+    }
+    throw new ObjectNotFoundException();
   }
 
   @Override

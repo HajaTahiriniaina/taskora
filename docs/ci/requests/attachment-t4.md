@@ -34,3 +34,7 @@ Pilotes `local` **et** émulateur S3. Secrets synthétiques générés dans le j
 - Contre-épreuve : `api` sans le nouveau secret → la sonde de l'étape 4 répond 401 et la procédure s'arrête **avant** la recréation de `board`.
 - Mémoire d'`attachment` : deux miniatures internes pendant quatre envois de 100 Mio ; pic à comparer à `mem_limit: 1g`. Espace `/tmp` : 2 × 100 Mio de plus au maximum.
 - Runbook et ligne de `docs/ops/go-list.md` (n° 14) : à écrire par Manuel après les réponses D-ATT-T4-1 à T4-5.
+
+## Révision de l'image (A-ATT-27 point 4)
+- Avec compose : `SOURCE_REVISION="$(git rev-parse HEAD)" docker compose build attachment`.
+- Avec docker build : `--build-arg SOURCE_REVISION=…`. Sans valeur, l'étiquette `org.opencontainers.image.revision` vaut `unknown`.
