@@ -1,0 +1,51 @@
+# Surcouche des e2e @tranches (e2e-doubles.sh) : faux service push et faux Trello. Piles jetables SEULEMENT,
+# jamais la pile taskora. Remplace docker-compose.notification-egress.yml et docker-compose.import-egress.yml :
+# mêmes noms de réseaux, mais internes, donc aucune sortie vers Internet. Plages d'adresses publiques, comme
+# dans les répétitions : le filtre d'adresses des services refuse les plages privées.
+services:
+  # Symfony a Internet par « default » : si une route lui revenait par erreur, l'appel échouerait ici.
+  api:
+    extra_hosts:
+      - fcm.googleapis.com:127.0.0.1
+      - api.trello.com:127.0.0.1
+      - trello.com:127.0.0.1
+
+  notification:
+    networks: [backend, push_egress]
+    environment:
+      # Options de l'image, plus l'autorité de test.
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/doubles/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit
+    volumes:
+      - ${E2E_DOUBLES_DIR:?}/truststore.p12:/doubles/truststore.p12:ro
+
+  import:
+    networks: [backend, import-egress]
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=37 -XX:+ExitOnOutOfMemoryError -Djavax.net.ssl.trustStore=/doubles/truststore.p12 -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword=changeit
+    volumes:
+      - ${E2E_DOUBLES_DIR:?}/truststore.p12:/doubles/truststore.p12:ro
+
+  e2e-doubles:
+    # Même image de base que web (frontend/Dockerfile).
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    restart: "no"
+    entrypoint: ["nginx", "-c", "/doubles/doubles.conf", "-g", "daemon off;"]
+    volumes:
+      - ${E2E_DOUBLES_DIR:?}:/doubles:ro
+    networks:
+      push_egress:
+        aliases: [fcm.googleapis.com]
+      import-egress:
+        aliases: [api.trello.com, trello.com]
+
+networks:
+  push_egress:
+    internal: true
+    ipam:
+      config:
+        - subnet: 11.213.7.0/24
+  import-egress:
+    internal: true
+    ipam:
+      config:
+        - subnet: 11.214.7.0/24
