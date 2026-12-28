@@ -55,6 +55,10 @@ Ces lignes sont sans effet sur la pile d'avant DC (l'ancien compose ne les trans
 
 ## 4. Commandes, dans l'ordre
 
+Préalable : le correctif « corps lu avant l'authentification » (PR #109, `correctif-corps.sh nginx` puis `board`) est posé en production. La mémoire de Docker est suffisante (§8) **avant** de construire.
+
+Le commit `<c>` contient #107 (`7a00ffd`), #110 (multipart de notification coupé) et la limite de 2 Mo de `frontend/nginx.conf` (#109) : `dc-precontrole.sh` refuse tout autre commit.
+
 Depuis un worktree à jour de `main` (jamais depuis le checkout de production), `<c>` = le commit gelé et répété :
 ```bash
 git -C /Users/macos/Sites/TrelloScoplan fetch origin
@@ -68,47 +72,54 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 ## 5. Ordre exact du déploiement
 
 1. Pré-contrôle ; accords (coupures ; sortie Internet d'import ; ACL du volume en local).
-2. Sauvegarde complète ; étiquettes `avant-dc` des 5 images remplacées ; relevé des amonts, de la base et du convertisseur ; référence `verify` de board.
+2. Sauvegarde complète **prouvée restaurable** (MariaDB jetable de la même image, sans réseau, sans port ni volume, données en mémoire ; tables et nombres de lignes comparés ; conteneur retiré). Les lignes sont comptées avant et après la sauvegarde : une table immobile doit être identique, une table écrite entre-temps doit rester entre les deux comptes ; sinon 3 essais, puis arrêt. Puis surcouche de board et `default.conf` de web (correctif #109) ; étiquettes `avant-dc` des 5 images remplacées ; relevé des amonts, de la base et du convertisseur ; référence `verify` de board.
 3. Checkout sur `<c>` (`.env`, `backend/.env` et fichiers non suivis conservés).
 4. `db-init` (comptes `attachment`, `import`) ; `GRANT` de board (avec-import).
 5. `jwt-public`, `uploads-acl` (local), `attachment` ; **`storage-check`** (écrit, relit, supprime un objet de contrôle) ; 401 sans jeton.
 6. `import` (avec-import) ; 401.
-7. `notification`, puis `api`, puis `web` (amonts inchangés, `IMPORT_*=api:80`), puis `identity`.
+7. `notification`, puis `api`, puis `web`, puis `identity`. La nouvelle image de web reprend le fichier d'amonts sans changer une valeur et y ajoute quatre clés : `IMPORT_T1/T2_UPSTREAM=api:80`, `API_GATEWAY_UPSTREAM=legacy`, `GATEWAY_LOGIN_LIMIT=off`. **La gateway n'est ni démarrée ni routée** (contrôlé).
 8. Sondes de l'adresse fixe, sans écriture, **avant** board : notifications (400) et stockage (400, 400, 404, 401) vers Symfony, le service et `web:8088`.
 9. `board` : 1024 Mio et tas à 60 %, adresses fixes, secrets.
-10. Contrôles complets : santé, 0 redémarrage, base non recréée, droits, `verify` de board, outbox vide, 0 `ERROR` ; `dc-fin.txt` (lu par la porte de T3).
+10. Contrôles complets : santé, 0 redémarrage, base non recréée, droits, `verify` de board, outbox vide, 0 `ERROR` ; une requête sans jeton au corps annoncé de plusieurs Mo rend **401 sur `board:8080` et 413 de l'extérieur** (#107 et la limite de l'image remplacent le correctif à chaud) ; `dc-fin.txt` (lu par la porte de T3).
 
 Écart avec le plan d'import (« board puis web ») : board passe en dernier, parce que les adresses `web:8088` de T3 et T4 doivent exister avant qu'il les appelle. Rien n'est routé vers import : l'ordre est sans effet pour lui.
 
 ## 6. Reprise et retour
 
 - **Reprise** : après un arrêt brutal, relancer la même commande `dc-deployer.sh` ; l'étape atteinte est dans `~/taskora-backups/deploiement-commun/dc-etat.txt`.
-- **Rouge, Ctrl-C, terminal fermé** : `dc-retour.sh` est lancé seul, non interruptible.
-- **Ordre du retour** : `attachment` et `import` retirés ; checkout d'avant ; **board d'abord** ; puis `web` (son fichier d'amonts est réécrit par l'ancienne image à partir du relevé), `api`, `identity`, `notification`. Si board ne revient pas : retour partiel, `api` et `web` gardent leurs nouvelles images.
+- **Rouge, Ctrl-C, terminal fermé** : `dc-retour.sh` est lancé seul, non interruptible. Un Ctrl-C pendant `git checkout` ou `docker compose up` les laisse finir avant le retour.
+- **Ordre du retour** : `attachment` et `import` retirés ; checkout d'avant ; **board d'abord, avec la surcouche du correctif** ; puis `web`, `api`, `identity`, `notification`. Si board ne revient pas : retour partiel, `api` et `web` gardent leurs nouvelles images.
+- **web** : l'ancienne image refuse un fichier d'amonts à clés inconnues. Seules les quatre lignes ajoutées sont retirées ([§8.4 de l'ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md), **jamais `init --from-env`**), et l'ancienne image doit relire les amonts d'avant, sinon web n'est pas recréé. La limite nginx du correctif est ensuite **rejouée** dans le conteneur recréé.
+- **« RETOUR COMPLET »** n'est annoncé que si le corps annoncé sans jeton rend 401 sur `board:8080` et 413 de l'extérieur.
+- **web arrêté** : les amonts sont lus dans le volume par un conteneur jetable ; illisibles là aussi, le retour refuse sans rien toucher.
 - **Retour à la demande** : `bash docs/ops/scripts/dc-retour.sh`, tant qu'aucune tranche n'est basculée (refusé sinon). Restent en place, sans effet : schémas et comptes `attachment` et `import`, droit `INSERT` de board, `board.import_receipt`, ACL, variables du `.env`.
-- La sauvegarde n'est jamais restaurée par les scripts.
+- La sauvegarde n'est jamais restaurée sur la base en service par les scripts.
 
 ## 7. Interdits après DC
 
 - Toute image d'`api` ou de `web` antérieure tant que `board` a les nouveaux secrets (401 : envois perdus ; 404 : blocage).
+- Remettre à la main une ancienne image de `web` sans suivre le §8.4 de G1 (quatre clés à retirer, jamais `init --from-env`) ni rejouer la limite de 2 Mo.
+- `correctif-corps.sh` : sans objet après DC (le commit déployé porte les corrections).
 - `docker compose up` sans `--no-deps` et sans nom de service ; `down -v`.
 - Retirer une surcouche de `COMPOSE_FILE` (sortie push, stockage, Trello).
 - `db-init` sans `BOARD_GRANT_COMMENT_FILES=on` ni, après import, `BOARD_GRANT_TRELLO_IMPORT=on`.
 - La nouvelle image de board avec une limite inférieure à 1024 Mio.
+- Le profil `gateway` : sa mise en service a sa propre séance.
 
 ## 8. Ressources et durée
 
-- **Mémoire de Docker** (contrôlée) : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio.
+- **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire, au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
-- **Mesuré en répétition** ([compte rendu](../reviews/2026-12-27-repetition-deploiement-commun.md)) : déploiement 72 à 81 s ; coupures : site et Symfony moins de 0,5 s, tableaux et écritures 4 à 5 s, notifications 4 s, connexion 7 s ; images ajoutées 0,93 Gio, cache 4,8 Go.
+- **Mesuré en répétition** ([compte rendu](../reviews/2026-12-27-repetition-deploiement-commun.md), puis run 52141159200 sur `b3eebed`, avant la preuve de restauration et le correctif au départ) : déploiement 69 à 114 s ; plus longues coupures : page et `/api/health` 0,4 à 0,7 s, tableaux 4,4 à 6,9 s, écriture d'un commentaire 5,1 à 7,3 s, notifications 3,9 à 5,9 s, `/api/me` 6,5 à 10,1 s. À reprendre avec le compte rendu de la version finale.
+- **Réponse 400 isolée** sur `/api/notifications/unread-count` vue une fois (stockage local), cause non établie. La répétition garde désormais le journal de web avant et après sa recréation, l'heure et le corps de chaque réponse inattendue (artefact `mesures/`).
 - **Durée sur le Mac** (non mesurée) : la construction à froid est la partie longue (prévoir 15 à 30 min, sans coupure) ; le déploiement, quelques minutes.
 
-## 9. Points à trancher
+## 9. Points tranchés et à trancher
 
-1. **Sortie Internet d'import** (utilisateur) : sans accord, `sans-import` partout (secrets d'import posés, ni compte, ni droit, ni service). Après l'accord il restera un complément à écrire et répéter : compte et schéma `import`, `GRANT INSERT`, `BOARD_GRANT_TRELLO_IMPORT=on`, surcouche, `jwt-public` et `import`, sans recréer aucun service en place.
+1. **Sortie Internet d'import** : **accordée par l'utilisateur** (28/12). La variante `avec-import` est la principale ; `sans-import` reste écrite et répétée.
 2. **Pilote `s3` ou `local`** (Q1 du plan d'attachment) et clé IAM distincte.
-3. **Gateway** : non construite par DC (lots en cours, aucun secret) ; elle aura son image à sa séance.
-4. **Mineurs 1, 2 et 4 d'attachment T4** (décision de Paul) : le commit gelé doit les contenir ; `go-attachment-t4.sh` exige `MINEURS_T4=LEVES` dans `docs/reviews`. Chaque image porte les étiquettes `taskora.commit` et `org.opencontainers.image.revision` (porte de `go-attachment-t4.sh`).
+3. **Gateway** : dans `main`, inactive. DC ne la construit pas, ne la démarre pas et ne lui route rien ; elle aura son image à sa séance.
+4. **Attachment T4** : les mineurs sont dans `main` (PR #106). `go-attachment-t4.sh` attend `REPETITION_ATTACHMENT_T4_COMMIT=<commit>` ; l'étiquette `org.opencontainers.image.revision` (`SOURCE_REVISION` de `dc-construire.sh`) doit valoir ce commit gelé.
 5. **Un seul commit pour toutes les portes** : les go d'attachment T4 (`REPETITION_ATTACHMENT_T4_COMMIT`) et d'import T1 (`REPETITION_IMPORT_T1_COMMIT`, code identique) exigent leur répétition sur le code déployé : rejouer ces répétitions et celle du DC sur le même commit gelé.
 
 ## 10. Rejouer la version finale
