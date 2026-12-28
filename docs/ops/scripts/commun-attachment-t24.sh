@@ -22,14 +22,19 @@ att24_amonts_avant() {
 # La tranche précédente a été essayée et contrôlée : marque atN-conforme.txt posée par son contrôle d'essai, qui
 # doit porter sur la bascule en cours (un contrôle rouge relancé l'efface). T2 relance en plus le contrôle de T1.
 att24_precedente_conforme() {
-  local p=$((N - 1)) t
+  local p=$((N - 1)) t d
   t=$(cat "$D/at$p-T0.txt" 2> /dev/null) && [ -n "$t" ] || stop "aucune bascule de T$p enregistrée dans $D (at$p-T0.txt)"
   [ "$(cat "$D/at$p-conforme.txt" 2> /dev/null)" = "$t" ] ||
     stop "T$p non conforme : faire son essai puis « check-attachment-t$p.sh essai » (D-SURV-ESSAI)"
   echo "T$p : contrôle d'essai conforme (bascule du $t)"
   [ "$p" = 1 ] || return 0
-  echo "contrôle de T1 relancé :"
-  bash "$OPS/check-attachment-t1.sh" chaud "$t" || stop "contrôle de T1 relancé non conforme : T2 ne part pas"
+  # Fenêtre bornée à la dernière heure (ATT_T1_FENETRE_S), jamais avant la bascule de T1 : un 5xx isolé et
+  # ancien, déjà vu et consigné, ne bloque pas T2 à jamais ; un récent reste rouge. Joué aussi en DRY=1.
+  d=$(perl -MPOSIX=strftime -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - $ARGV[0]))' "${ATT_T1_FENETRE_S:-3600}") ||
+    stop "fenêtre du contrôle de T1 non calculée"
+  [[ "$t" > "$d" ]] && d=$t
+  echo "contrôle de T1 relancé (depuis $d) :"
+  bash "$OPS/check-attachment-t1.sh" chaud "$d" || stop "contrôle de T1 relancé non conforme : T2 ne part pas"
 }
 
 # Mineurs 1, 2 et 4 de la revue de T4 (A-ATT-27) : repères de leurs corrections dans le commit $1.
@@ -109,8 +114,8 @@ att24_basculer() {
   [ "$rc" = 0 ] && [ -s "$dos/baseline.json" ] || stop "référence d'attachment en échec (code $rc)"
 
   echo "== Bascule T$N"
-  sonde_start "at$N" "$@"
   att_proteger "$CLE"
+  sonde_start "at$N" "$@"
   sleep 5
   T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   echo "$T0" > "$D/at$N-T0.txt"

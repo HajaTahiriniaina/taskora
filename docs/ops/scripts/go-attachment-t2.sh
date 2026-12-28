@@ -2,7 +2,9 @@
 # Bascule de T2 d'attachment (pièces jointes et téléversements). Une seule clé : ATTACHMENT_T2_UPSTREAM.
 # Plan : docs/ops/plan-deploiement-attachment-T2.md. Après le déploiement commun et la tranche précédente.
 # A lancer par l'utilisateur, dans un terminal : bash go-attachment-t2.sh
-# DRY=1 : portes seulement (lecture), sans sauvegarde, référence ni commutation.
+# DRY=1 : portes seulement (lecture), sans sauvegarde, référence ni commutation. La porte « T1 conforme »
+# relance check-attachment-t1.sh chaud aussi en DRY=1 (verify=check en conteneur jetable ; un rouge efface la
+# marque de T1).
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, un contrôle rouge (ou une
 # interruption du script) remet T2 sur api:80.
 # SANS_REPETITION=1 : dispense explicite de la répétition de T2.

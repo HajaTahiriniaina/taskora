@@ -288,15 +288,15 @@ att_converter_sain() {
 }
 
 # Un 502 d'aperçu est admis pour un document non convertible (DV-23) et ne justifie pas un retour : T3 routée,
-# converter sain, et pas plusieurs documents en échec sans un seul aperçu réussi (conversion cassée).
+# converter sain, et un aperçu réussi APRES le dernier 502 (sinon : conversion peut-être cassée).
 att_apercus_toleres() {
-  local n d ok a
+  local n ok a
   n=$(grep -cE '"(GET|HEAD) /api/attachments/[0-9]+/preview HTTP/[^"]*" 502 ' <<< "$1")
   [ "$n" -gt 0 ] || { echo 0; return; }
   a=$(att_amont ATTACHMENT_T3_UPSTREAM) && [ "$a" = attachment:8080 ] && att_converter_sain || { echo 0; return; }
-  d=$(sed -nE 's#.*"(GET|HEAD) /api/attachments/([0-9]+)/preview HTTP/[^"]*" 502 .*#\2#p' <<< "$1" | sort -u | grep -c .)
-  ok=$(grep -cE '"(GET|HEAD) /api/attachments/[0-9]+/preview HTTP/[^"]*" 200 ' <<< "$1")
-  if [ "$d" -gt 1 ] && [ "$ok" = 0 ]; then echo 0; else echo "$n"; fi
+  ok=$(awk '/"(GET|HEAD) \/api\/attachments\/[0-9]+\/preview HTTP\/[^"]*" 502 / { s = 0 }
+    /"(GET|HEAD) \/api\/attachments\/[0-9]+\/preview HTTP\/[^"]*" 200 / { s = 1 } END { print s + 0 }' <<< "$1")
+  if [ "$ok" = 1 ]; then echo "$n"; else echo 0; fi
 }
 
 att_compte() {

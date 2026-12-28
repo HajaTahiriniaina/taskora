@@ -8,7 +8,8 @@
 #           scripts (curl), les quatre gestes : image affichée, aperçu d'un fichier texte, téléchargement,
 #           et contenu d'une pièce jointe refusé (404) à un compte non membre du tableau.
 #           Conforme : pose la marque $D/at1-conforme.txt (T0), effacée par tout contrôle rouge relancé.
-#           T0 par défaut : celui de la dernière bascule ($D/at1-T0.txt).
+#           T0 par défaut : celui de la dernière bascule ($D/at1-T0.txt). Après un 5xx consigné qui a effacé
+#           la marque : refaire les gestes, puis « essai <instant UTC après ce 5xx> ».
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -101,7 +102,12 @@ if [ "$ko" = 0 ] && [ "$incomplet" = 1 ]; then
   echo "ESSAI INCOMPLET : finis l'essai et relance"
   exit 2
 elif [ "$ko" = 0 ]; then
-  [ "$MODE" != essai ] || echo "$T0" > "$D/at1-conforme.txt"
+  # La marque porte la bascule en cours, même pour un essai refait et contrôlé depuis un instant postérieur.
+  if [ "$MODE" = essai ]; then
+    b=$(cat "$D/at1-T0.txt" 2> /dev/null)
+    [[ -n "$b" && ! "$T0" < "$b" ]] || b=$T0
+    echo "$b" > "$D/at1-conforme.txt"
+  fi
   echo "CONTROLE $MODE : CONFORME"
 else
   echo "CONTROLE $MODE : NON CONFORME"

@@ -39,7 +39,7 @@ Restent après un retour : les pièces jointes, miniatures et fichiers créés (
 
 ## 4. Bascule
 
-La porte exige la marque `at1-conforme.txt` de la bascule de T1 en cours et **relance** `check-attachment-t1.sh chaud` : un rouge efface la marque, T2 ne part pas. Tout contrôle rouge de T2, T3 ou T4 efface de même la marque de sa tranche. Un contrôle non conforme affiche les tranches à ramener d'abord.
+La porte exige la marque `at1-conforme.txt` de la bascule de T1 en cours et **relance** `check-attachment-t1.sh chaud`, aussi en `DRY=1`, sur la dernière heure au plus (jamais avant la bascule de T1) : un 5xx récent est rouge, un 5xx isolé plus ancien, déjà vu et consigné, ne bloque plus. Un rouge efface la marque, T2 ne part pas ; pour la reposer, refaire les gestes puis `check-attachment-t1.sh essai <instant UTC après le 5xx>`. Tout contrôle rouge de T2, T3 ou T4 efface de même la marque de sa tranche. Un contrôle non conforme affiche les tranches à ramener d'abord.
 
 
 ```
