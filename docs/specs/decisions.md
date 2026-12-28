@@ -452,3 +452,6 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 
 ## 2026-12-28 : décisions de Paul
 - **Attachment T4, original à lecture lente** (PR #106, A-ATT-27 point 3) : quand le téléchargement S3 a consommé le budget de 3 s, l'original déjà téléchargé est décodé quand même **si un décodeur est libre tout de suite**, sans aucune attente ; sinon, `null` comme avant. But : une image à lecture lente finit par avoir sa miniature, au lieu d'être retéléchargée à chaque appel. Un budget épuisé avant le téléchargement donne toujours `null`, sans téléchargement.
+- **Gateway, mémoire** : `mem_limit` reste à 512 Mio ; 384 Mio n'a pas été mesuré.
+- **Gateway figée** : sonde à la demande (`check-gateway.sh sonde`) acceptée, sans surveillance continue. Limite connue : une gateway figée reste en place, `/api/` attendant jusqu'à 300 s, tant que personne ne lance la sonde.
+- **Gateway, parcours e2e absents** (attachment T3, notification T2, import T1 et T2) : écrits **avant** la bascule de la gateway.

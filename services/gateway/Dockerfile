@@ -55,3 +55,7 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=40 -XX:MaxDirectMemorySize=128m -Dio
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "\"UP\"" <&3'
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
+# Commit des sources, relu par go-gateway.sh sur le conteneur ; « unknown » si non fourni. En fin d'image :
+# aucune couche coûteuse après.
+ARG SOURCE_REVISION=""
+LABEL org.opencontainers.image.revision="${SOURCE_REVISION:-unknown}"
