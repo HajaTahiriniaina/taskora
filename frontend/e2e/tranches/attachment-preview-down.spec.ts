@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { attachFile, seedCard } from '../support/attach';
 import { createBoardAccount, waitApi } from '../support/boards';
 import { cardModal } from '../support/cards';
+import { raw } from '../support/notif-attach';
 import { storeSession } from '../support/session';
 import { docxFile, expectServedBy, test } from '../support/tranches';
 
@@ -12,7 +13,7 @@ import { docxFile, expectServedBy, test } from '../support/tranches';
 const FAILURE = 'La conversion du document a échoué. Téléchargez-le pour l’ouvrir.';
 
 test(
-  'SC-ATTACH-008 — convertisseur arrêté : 502, message affiché, le téléchargement rend l’original',
+  'SC-ATTACH-008 — convertisseur arrêté : 502 (encore au second GET), message affiché, le téléchargement rend l’original',
   { tag: '@convertisseur-arrete' },
   async ({ page, request }) => {
     test.slow();
@@ -48,5 +49,11 @@ test(
     }
     const original = Array.from(atob(file.base64), (c) => c.charCodeAt(0));
     expect(received, 'octets téléchargés').toEqual(original);
+
+    // Aucun previewKey enregistré par l'échec : sinon ce second GET rendrait 200.
+    const again = await raw(request, alice, 'GET', path);
+    expect(again.status(), `second GET ${path}`).toBe(502);
+    expectServedBy(again, 'attachment');
+    expect(((await again.json()) as { error: string }).error).toBe(FAILURE);
   },
 );

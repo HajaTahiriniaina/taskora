@@ -82,6 +82,8 @@ test(
     const lists = page.locator('section.list');
     await expect(lists.getByRole('heading', { level: 2 })).toHaveText(data.lists);
     const cards = (index: number) => lists.nth(index).locator('tk-card-item h3');
+    await expect(cards(0)).toHaveCount(2);
+    await expect(cards(1)).toHaveCount(1);
     await expect(cards(0)).toContainText(['Première carte', 'Deuxième carte']);
     await expect(cards(1)).toContainText(['Troisième carte']);
   },

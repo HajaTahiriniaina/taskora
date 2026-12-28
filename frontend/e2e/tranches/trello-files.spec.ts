@@ -193,14 +193,15 @@ test(
 );
 
 test(
-  'SC-IMPORT-010 SC-IMPORT-014 — fichier introuvable signalé, les autres copiés ; réessayer puis laisser sur Trello',
+  'SC-IMPORT-010 SC-IMPORT-014 — premier fichier introuvable signalé, le suivant copié ; réessayer puis laisser sur Trello',
   { tag: '@tranches' },
   async ({ page, request }) => {
     test.slow();
     const { account, boardId, data } = await importBoard(page, request, 'SC-IMPORT-010', [
-      { files: ['present-010.txt', 'absent-010.txt'], list: 0, title: 'Carte mixte' },
+      { files: ['absent-010.txt', 'present-010.txt'], list: 0, title: 'Carte mixte' },
     ]);
-    const [present, absent] = data.cards[0].files;
+    // File par ordre de l'export : un transfert arrêté au premier échec ne copierait rien.
+    const [absent, present] = data.cards[0].files;
     await startCopy(page, boardId);
     const partial = 'Pièces jointes Trello copiées : 1 sur 2. 1 n’ont pas pu l’être.';
     await expectToast(page, partial);
@@ -214,7 +215,20 @@ test(
     await expectCopied(page, request, 'Carte mixte', present.name);
 
     const retried = waitApi(page, 'POST', `/api/boards/${boardId}/trello-files/retry`);
-    const again = waitApi(page, 'POST', `/api/boards/${boardId}/trello-files/transfer`);
+    // La place de transfert est partagée : une passe qui la trouve prise n'a rien traité
+    // (`errors` vide, `retryAfter`), et l'interface en relance une. On attend la passe utile.
+    const again = page.waitForResponse(async (r) => {
+      if (r.request().method() !== 'POST') return false;
+      if (new URL(r.url()).pathname !== `/api/boards/${boardId}/trello-files/transfer`) {
+        return false;
+      }
+      if (r.status() !== 200) return true;
+      const { errors, retryAfter } = (await r.json()) as {
+        errors: unknown[];
+        retryAfter: null | number;
+      };
+      return errors.length > 0 || retryAfter === null;
+    });
     await banner(page).getByRole('button', { name: 'Réessayer' }).click();
     const retry = await retried;
     expect(retry.status(), 'POST trello-files/retry').toBe(200);
@@ -225,10 +239,19 @@ test(
     expect(((await transfer.json()) as { errors: { error: string }[] }).errors).toMatchObject([
       { error: MISSING },
     ]);
-    await expect(failure).toBeVisible();
+    // État final : copie terminée, plus rien en attente, l'échec toujours signalé.
+    await expect(banner(page).getByText(/Copie des pièces jointes Trello…/)).toHaveCount(0);
+    await expect(banner(page)).not.toContainText('à copier');
+    await expect(failure).toHaveAttribute('title', `${absent.name} : ${MISSING}`);
+    await expect(banner(page).getByRole('button', { name: 'Réessayer' })).toBeVisible();
+    expect(await filesState(request, account, boardId)).toEqual({
+      done: 1,
+      failed: 1,
+      pending: 0,
+    });
 
     await abandon(page, request, account, boardId);
-    await expectLink(page, data, 0, 1);
+    await expectLink(page, data, 0, 0);
   },
 );
 

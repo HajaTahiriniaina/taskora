@@ -6,13 +6,13 @@ import { cardModal } from '../support/cards';
 import { storeSession } from '../support/session';
 import { docxFile, expectServedBy, test } from '../support/tranches';
 
-// Aperçu PDF d'un document bureautique (docs/specs/attachments.md, SC-ATTACH-008 et 010),
-// conversion réelle par Gotenberg. La panne est dans attachment-preview-down.spec.ts.
+// Aperçu PDF d'un document bureautique (docs/specs/attachments.md, SC-ATTACH-008 ; de
+// SC-ATTACH-010, le seul DOCX), conversion réelle par Gotenberg. La panne est dans attachment-preview-down.spec.ts.
 
 const LOADING = 'Conversion du document en PDF… (seulement à la première ouverture)';
 
 test(
-  'SC-ATTACH-008 SC-ATTACH-010 — un DOCX s’ouvre converti en PDF, avec état de chargement ; la seconde ouverture sert la même URL',
+  'SC-ATTACH-008 SC-ATTACH-010 (DOCX seulement) — un DOCX s’ouvre converti en PDF, avec état de chargement ; la seconde ouverture sert la même URL',
   { tag: '@tranches' },
   async ({ page, request }) => {
     test.slow(); // première conversion : démarrage de LibreOffice dans Gotenberg
