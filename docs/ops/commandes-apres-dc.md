@@ -218,9 +218,13 @@ Après un retour, quelle que soit la tranche : remettre `api:80` sur la même li
 
 ## 8. Durées
 
-| Étape | Script (mesuré en CI) | Avec l'essai à la main |
+Mesurées par la répétition enchaînée (CI, `rehearsal-chaine`, pile presque vide, essais par l'API : run 52331607782, vert, aucune attente entre les portes). Sur le Mac, la base et les images sont plus grosses : les valeurs « avec l'essai » sont des estimations.
+
+| Étape | Go en CI | Sur le Mac, avec l'essai à la main (estimation) |
 |---|---|---|
-| Déploiement commun | à mesurer | |
-| Notification T3 | à mesurer | |
-| Attachment T1 à T4 | à mesurer | |
-| Import T1 | à mesurer | |
+| Déploiement commun (hors cette page) | 3 min 25 s, dont 94 s de construction | 45 à 60 min, surtout la construction |
+| Notification T3 | 86 s | 10 min |
+| Attachment T1 | 113 s | 10 min |
+| Attachment T2, T3, T4 | 85 à 89 s chacune | 8 min chacune |
+| Import T1 | 93 s | 10 min |
+| Total après le DC | 11 min avec les contrôles | environ 1 h |
