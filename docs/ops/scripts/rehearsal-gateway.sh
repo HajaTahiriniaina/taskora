@@ -205,7 +205,6 @@ GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH" COMMI
 DGW="$OUT/home/taskora-backups/bascule-gateway"
 # Le « .env racine » de la pile jetable, que l'utilisateur remplit en production : écrit ici, jamais lu.
 env_profils() { (umask 077; printf 'COMPOSE_PROFILES=%s\n' "$1" > "$OUT/prod/.env"); }
-TOUS=identity,board,notification,attachment,import,gateway
 
 t0="$(now)"
 dc build > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction des images"; }
