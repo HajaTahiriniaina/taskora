@@ -179,6 +179,8 @@ if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ]; then
       "$REEL" "$@"
       rc=$?
       printf '%s\n' "$REH_AJOUT"
+      # Une ligne de plus une fois le fichier REH_SUITE_SI créé : un import qui finit pendant le contrôle.
+      [ -z "${REH_SUITE:-}" ] || [ ! -f "${REH_SUITE_SI:-/inexistant}" ] || printf '%s\n' "$REH_SUITE"
       exit "$rc"
       ;;
   esac
@@ -206,6 +208,7 @@ secrets APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_T
 export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.1 API_BIND=127.0.0.1 DB_BIND=127.0.0.1
 export BOARD_GRANT_COMMENT_FILES=on
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 # Les scripts de go écrivent sous $HOME/taskora-backups : HOME isolé.
@@ -676,6 +679,34 @@ $OCCUPE
 $OCCUPE
 $(abouti 201)"
 dit "au-delà de trois : import bloqué" "ROUGE : import bloqué"
+# Les refus se comptent par heure glissante : quatre refus étalés sur la surveillance ne sont pas un blocage.
+occupe_il_y_a() { # secondes : un refus daté d'autant dans le passé
+  printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" 503 69 "-" "reh" rt=20.100' \
+    "$(perl -MPOSIX=strftime -e 'print strftime("%d/%b/%Y:%H:%M:%S +0000", gmtime(time - $ARGV[0]))' "$1")"
+}
+occupes "quatre 503 étalés sur cinq heures, puis un 201" 0 "$(occupe_il_y_a 18000)
+$(occupe_il_y_a 14400)
+$(occupe_il_y_a 10800)
+$(occupe_il_y_a 7200)
+$(abouti 201)"
+occupes "trois 503 anciens d'une heure au plus, plus celui de RB3" 1 "$(occupe_il_y_a 1800)
+$(occupe_il_y_a 900)
+$(occupe_il_y_a 60)
+$(abouti 201)"
+# A chaud : un import encore en cours est attendu avant d'être jugé bloqué.
+rm -f "$OUT/import-abouti"
+(sleep 15; : > "$OUT/import-abouti") &
+ATTENDU_PID=$!
+ARGS=(essai)
+gs check-import-t1.sh IMPORT_ATTENTE_S=120 REH_AJOUT="$OCCUPE" REH_AJOUT_DE=web REH_SUITE="$(abouti 201)" REH_SUITE_SI="$OUT/import-abouti"
+wait "$ATTENDU_PID"
+expect "import encore en cours, abouti pendant l'attente : code" "$RC" 0
+dit "attente annoncée" "attente de sa fin"
+ARGS=(essai)
+gs check-import-t1.sh REH_AJOUT="$OCCUPE" REH_AJOUT_DE=web
+expect "import toujours pas abouti au bout de l'attente, code" "$RC" 1
+dit "attente bornée, puis bloqué" "attente de sa fin"
+dit "bloqué après l'attente" "ROUGE : import bloqué"
 # Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
 REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
 ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
@@ -733,6 +764,11 @@ expect "verify=check de board, code" "$?" 0
 
 # ------------------------------------------------------------------ RB7 : seconde bascule
 etape RB7 "seconde bascule, essai et contrôle"
+gs go-import-t1.sh DRY=1 REH_AJOUT="$(ligne_web 'POST /api/import/trello' 503 69 20.100)
+$(ligne_web 'POST /api/import/trello' 201 69 0.200)" REH_AJOUT_DE=web
+expect "porte avec un 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "porte : 503 retranché des 5xx" "5xx hors EN1 des notifications: 0"
+porte_rouge "porte avec un import bloqué" "import bloqué" REH_AJOUT="$(ligne_web 'POST /api/import/trello' 503 69 20.100)" REH_AJOUT_DE=web
 jeton login
 t0="$(now)"
 gs go-import-t1.sh
