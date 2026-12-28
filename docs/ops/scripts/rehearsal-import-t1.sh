@@ -498,7 +498,8 @@ dit "portes vertes" "DRY : portes vertes"
 expect "amont T1 après DRY" "$(amont IMPORT_T1_UPSTREAM)" api:80
 expect "secret passé en argument de curl (session.sh)" "$(grep -c -- '-H "X-Internal-Secret' "$OPS/session.sh")" 0
 "${GOENV[@]}" D="$D_IMPORT_DIR" bash -c '. "$1/session.sh" && claim' sh "$OPS" > "$OUT/logs/claim.log" 2>&1
-expect "claim de session.sh : secret reçu, aucun tableau réclamé" "$(grep -c '"claimed":0.* 200$' "$OUT/logs/claim.log")" 1
+# userId inconnu : 404 « Utilisateur introuvable. », rendu après le contrôle du secret (sinon 401), sans effet.
+expect "claim de session.sh : secret reçu, utilisateur inconnu, aucun effet" "$(grep -c '^{"error":"Utilisateur introuvable."} 404$' "$OUT/logs/claim.log")" 1
 ligne_web() { # requête statut octets secondes : ligne du journal public de web
   printf '10.0.0.1 - - [%s] "%s HTTP/1.1" %s %s "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2" "$3" "$4"
 }
