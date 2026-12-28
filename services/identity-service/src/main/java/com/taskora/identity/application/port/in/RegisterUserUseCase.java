@@ -11,6 +11,8 @@ public interface RegisterUserUseCase {
    * @throws com.taskora.identity.domain.exception.ValidationException champ invalide (400)
    * @throws com.taskora.identity.domain.exception.PasswordTooLongException plus de 4096 octets
    * @throws com.taskora.identity.domain.exception.EmailAlreadyUsedException e-mail déjà pris (409)
+   * @throws com.taskora.identity.domain.exception.LegacyUserIdTakenException id du nouveau compte
+   *     déjà pris dans taskora.user (503)
    */
   AuthResult register(RegisterUserCommand command);
 }

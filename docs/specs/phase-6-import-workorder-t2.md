@@ -291,3 +291,61 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 - **Tests d'abandon** : une prise détenue ou reprise par une autre passe, et une ligne devenue `done`, doivent faire échouer un code qui ne filtre ni `owner` ni statut. `silentBoard` exige 500 quand aucune page n'est écrite.
 - **Contrôle d'intégrité** : motif `':(glob)services/*/src/test/**'`. La forme `services/*/src/test` ne compare aucun fichier.
 - **Q-T2-6 (Paul)** : une carte dont la description dépasserait 8 Mio (environ 27 000 liens) fait échouer « Laisser sur Trello » à chaque essai, pour sa page et les suivantes. Accepté en l'état faute de réponse.
+
+## Verrous et tests ajoutés (27/12/2026, après la fusion de la PR #98)
+- **M1, M2** : corrigés selon I-ADR-14 point 6. Tests à travers l'application : `TrelloAbandonLocksIT`, `TrelloAbandonTailLocksIT` (SC-IMPORT-021 et 064).
+- **SC-IMPORT-066, côté service** : `TrelloRoutingStateIT`. **SC-IMPORT-023, sens inverse** : `TrelloCrossWritesIT` et, chez attachment, `TrelloImportAfterSymfonyIT`. **SC-IMPORT-024, commutation pendant une copie** : `TrelloSwitchDuringCopyIT`.
+- Le comportement de Symfony y est lu dans le PHP puis réécrit en SQL et en Java : une erreur de lecture passerait inaperçue. Le miroir contre Symfony exécuté et la commutation réelle restent à faire : [import-t2.md](../ci/requests/import-t2.md) IT2-3 et IT2-4.
+
+## Q-T2-3 : redirection des téléchargements de Trello
+
+**Ce que le dépôt prouve : rien sur le comportement réel.**
+
+| Source | Ce qu'elle dit |
+|---|---|
+| `TrelloFileTransfer.php`, `client()` | un commentaire, « Trello **may** redirect downloads to its storage », et jusqu'à 3 redirections HTTPS suivies vers tout hôte. Aucun hôte n'est nommé |
+| `backend/tests` | aucun test du transfert |
+| `HttpTrelloClientTest`, `TrelloTransferSsrfIT` | le refus d'import-service, contre un Trello simulé |
+| Documentation | la question posée (revue de T0, décisions), jamais une observation |
+
+Un transfert réussi par Symfony ne répondrait pas non plus : Guzzle suit la redirection sans l'écrire nulle part.
+
+### Vérification par l'utilisateur
+À faire par l'utilisateur seul, dans son Terminal (zsh). Le jeton est saisi sans affichage : il n'est ni dans l'historique, ni dans la liste des processus, ni dans un fichier. Seuls les statuts et les noms d'hôtes sont affichés ; le fichier téléchargé est jeté.
+
+1. Choisir une petite pièce jointe **téléversée** dans Trello (pas un lien) et copier son adresse, de la forme `https://trello.com/1/cards/…/attachments/…/download/…`.
+2. Coller ce bloc, puis répondre aux trois demandes :
+
+```zsh
+(
+set +x
+read -r "U?Adresse du fichier : "; read -rs "K?Clé Trello : "; echo; read -rs "T?Jeton Trello : "; echo
+if [[ ! $U =~ '^https://(api\.)?trello\.com/1/cards/[a-f0-9]{24}/attachments/[a-f0-9]{24}/download/[A-Za-z0-9._~%-]+$' ]]; then echo "Adresse inattendue : rien n'est envoyé."
+elif [[ ! $K =~ '^[a-f0-9]{32}$' || ! $T =~ '^[A-Za-z0-9]{32,}$' || ${#T} -gt 256 ]]; then echo "Clé ou jeton mal formé : rien n'est envoyé."
+else
+printf 'url = "%s"\nheader = "Authorization: OAuth oauth_consumer_key=\\"%s\\", oauth_token=\\"%s\\""\n' "$U" "$K" "$T" |
+curl -q -sSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-time 120 -o /dev/null -D - -K - |
+awk '{ sub(/\r$/, "") }
+/^HTTP\// { print "statut " $2 }
+tolower($1) == "location:" { u = $2; if (u ~ /^\/\//) u = "https:" u
+  if (u !~ /^[A-Za-z][A-Za-z0-9+.-]*:\/\//) { print "  redirige vers : adresse relative"; next }
+  sub(/^[^:]*:\/\//, "", u); sub(/[\/?#].*/, "", u); sub(/^.*@/, "", u); print "  redirige vers : " u }'
+fi
+)
+```
+
+3. Recommencer avec une image et un fichier ancien : l'hôte peut différer. Transmettre seulement les lignes affichées, jamais l'adresse. Révoquer le jeton s'il a été créé pour l'essai.
+
+| Affichage | Conclusion |
+|---|---|
+| `statut 200` seul | pas de redirection : la liste actuelle suffit |
+| `redirige vers :` `trello.com` ou `api.trello.com`, puis 200 | la liste actuelle suffit |
+| `redirige vers :` un autre hôte, puis 200 | liste à compléter, voir ci-dessous |
+| 401, 404 ou message de curl | essai non concluant |
+
+### Liste sûre si la réponse est oui
+- Hôtes de départ inchangés : `trello.com` et `api.trello.com`, seuls à recevoir `Authorization`.
+- Seconde liste, **pour les redirections seulement** : les noms exacts observés, écrits dans le code. Jamais de joker (`*.amazonaws.com`, `*.cloudfront.net`), jamais de suffixe, jamais une propriété d'exploitation.
+- Un nom propre à Trello (`<seau>.s3.amazonaws.com`) convient. Un nom partagé par tous les clients d'un hébergeur (`s3.amazonaws.com`, `s3.<région>.amazonaws.com`) ne convient pas seul : exiger aussi le premier segment du chemin (le seau), à relever alors par un second essai.
+- **Ajouter l'hôte à `ALLOWED_HOSTS` serait une faute** : `HttpTrelloClient#exchange` envoie `Authorization` à chaque saut, le jeton partirait chez l'hébergeur. Il faut d'abord un test rouge « aucun `Authorization` hors de Trello », puis deux listes distinctes.
+- Inchangés : HTTPS, port implicite, adresses publiques seulement, 3 sauts, 100 Mio, 45 s, aucune adresse dans les journaux (elle porte une signature).

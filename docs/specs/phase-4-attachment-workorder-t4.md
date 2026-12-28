@@ -55,7 +55,7 @@ Auteur : BackAli, 22/12/2026. Modèles : [T3 d'attachment](phase-4-attachment-wo
 Chaîne `/internal/**` séparée, choisie sur le chemin routé. Secret (401 `Accès interne refusé.`, avant toute lecture du corps, toute requête SQL et tout appel au stockage) → route (404 `Ressource introuvable.`, y compris pour une autre méthode que `POST`) → corps → effet. Jamais de JWT. import-service ajoutera son propre secret sur son propre chemin en T2 d'import : rien n'est anticipé ici.
 
 ### 2.2 `inspect`
-Lecture seule. Clés interrogées l'une après l'autre ; clé hors `KeyPattern` → `null` sans appel. Échéance globale de **2,5 s**, vérifiée avant chaque clé : au-delà, 500 (DV-31), car board a cessé d'attendre à 3 s. En pilote local, le type passe par `MimeRefinement` : board enregistre ce type dans `attachment.mime_type`, et un `.docx` de commentaire ne doit pas y devenir un type générique.
+Lecture seule. Clés interrogées l'une après l'autre ; clé hors `KeyPattern` → `null` sans appel. Échéance globale de **2,5 s**, vérifiée **entre deux clés seulement** : au-delà, 500 (DV-31), car board a cessé d'attendre à 3 s. Un appel au stockage isolé n'est pas interrompu et peut durer jusqu'aux délais S3 ; board abandonne à 3 s et rend 503 sans rien écrire, et l'inspection, en lecture seule, se termine sans destinataire. En pilote local, le type passe par `MimeRefinement` : board enregistre ce type dans `attachment.mime_type`, et un `.docx` de commentaire ne doit pas y devenir un type générique.
 
 ### 2.3 `release` et idempotence croisée
 Reçu lu d'abord ; suppression de toutes les clés ; reçu écrit **après**, dans une transaction courte. Symfony et attachment-service ont chacun **leur** table de reçus, ce qui suffit : les clés sont aléatoires et jamais réutilisées, donc supprimer deux fois est sans effet.
@@ -70,7 +70,7 @@ Reçu lu d'abord ; suppression de toutes les clés ; reçu écrit **après**, da
 - Pilote local : toutes les clés sont essayées, puis une erreur donne 500 et un rejeu (DV-30). Symfony ignore ces erreurs sans trace.
 
 ### 2.4 `thumbnail`
-Ligne lue sans contrôle de corbeille ni d'appartenance (parité) → clé connue ou non-image : `thumb_key` rendue telle quelle → original copié dans un fichier temporaire → miniature de T2 → `put` → mise à jour **conditionnelle** de `thumb_key`. Aucun appel au stockage dans une transaction. Deux appels simultanés gardent une seule clé (DV-28). Au plus 2 miniatures à la fois, attente de 3 s, puis `thumbKey: null` (DV-29) : l'original sert de couverture et l'appel suivant réessaie. Tout échec du stockage ou du décodage → 200 `null` (parité) ; échec de la base → 500.
+Ligne lue sans contrôle de corbeille ni d'appartenance (parité) → clé connue ou non-image : `thumb_key` rendue telle quelle → original copié dans un fichier temporaire → miniature de T2 → `put` → mise à jour **conditionnelle** de `thumb_key`. Aucun appel au stockage dans une transaction. Deux appels simultanés gardent une seule clé (DV-28). Au plus 2 miniatures à la fois ; budget d'attente de 3 s pour tout l'appel, attente d'un décodeur comprise, puis `thumbKey: null` (DV-29, A-ATT-27) : l'original sert de couverture et l'appel suivant réessaie. Tout échec du stockage ou du décodage → 200 `null` (parité) ; échec de la base → 500.
 
 ### 2.5 Adresse fixe, secrets et recréation de board
 - nginx, écoute 8088 : trois emplacements, `POST` seul, URI fixe sans chaîne de requête, sans rejeu.
@@ -223,7 +223,7 @@ Si notification T3 et attachment T4 partagent les étapes 2 à 6, leurs **bascul
 | Réf. | Question | Recommandation |
 |---|---|---|
 | D-ATT-T4-1 | Autoriser les modifications de tests du §6 ? | **Oui**, par BackTesteur (scripts : Manuel), en commit séparé |
-| D-ATT-T4-2 | Accepter les écarts visibles : DV-28 (une seule miniature gardée), DV-29 (couverture sans miniature si plus de 2 à la fois), DV-30 (suppression locale en échec rejouée au lieu d'être ignorée), DV-31 (inspection trop lente → 503 du commentaire, comme aujourd'hui après 3 s) ? | **Oui** |
+| D-ATT-T4-2 | Accepter les écarts visibles : DV-28 (une seule miniature gardée), DV-29 (couverture sans miniature si plus de 2 à la fois), DV-30 (suppression locale en échec rejouée au lieu d'être ignorée), DV-31 (inspection trop lente → 503 du commentaire, comme aujourd'hui après 3 s ; l'échéance de 2,5 s n'est vérifiée qu'entre deux clés, précision du 27/12/2026) ? | **Oui** |
 | D-ATT-T4-3 | Si la mesure trouve d'anciennes clés hors motif, leurs fichiers ne seraient plus supprimés à la purge. Que faire ? | **Ne pas basculer T4 tant que le compte n'est pas 0** ; décider alors sur le nombre réel. Si 0 : garder DV-6 |
 | D-ATT-T4-4 | Autoriser d'avance Manuel à remettre en `PENDING` un message de suppression passé `FAILED`, une fois la cause corrigée ? | **Oui** (rejeu sans effet nuisible), avec un compte rendu |
 | D-ATT-T4-5 | Notification T3 peut être prête bien avant T4, qui attend la bascule de T3 d'attachment. Poser quand même `STORAGE_INTERNAL_URL` lors de la recréation de `board` pour T3 ? | **Oui si les lots C, D et E de T4 sont fusionnés et les sondes de l'étape 4 vertes sur `api:80` et `web:8088`** : une seule coupure, amont T4 laissé à `api:80`. Sinon T3 seule (décision T3-2) |
