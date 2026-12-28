@@ -38,6 +38,8 @@ chaine_surcouche() {
       die "certificat de $h"
   done
   chmod 755 "$t" && chmod 644 "$t"/* || die "droits des certificats"
+  # Comme en production : Symfony a ses clés VAPID dans backend/.env, les mêmes que notification.
+  printf 'VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\nVAPID_SUBJECT=mailto:repetition@exemple.test\n' "$VPUB" "$VPRIV" >> "$PROD/backend/.env"
   docker run --rm -u 0 -v "$t:/w" --entrypoint keytool eclipse-temurin:25-jre -importcert -noprompt -alias reh \
     -file /w/ca.crt -keystore /w/truststore.p12 -storetype PKCS12 -storepass changeit > "$OUT/logs/keytool.log" 2>&1 &&
     docker run --rm -u 0 -v "$t:/w" --entrypoint chmod eclipse-temurin:25-jre 644 /w/truststore.p12 || die "magasin de confiance de test"
