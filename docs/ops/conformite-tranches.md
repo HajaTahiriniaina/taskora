@@ -4,7 +4,7 @@ Lu par `go-gateway.sh` (porte 2) pour les tranches dont le script ne pose pas de
 
 Une ligne s'ajoute **après** l'essai réel et le contrôle vert de la tranche, jamais avant. Forme : `CONFORME <tranche> <référence>` ; pour les tranches dont la bascule enregistre son instant (notification, import) : `CONFORME <tranche> T0=<instant du fichier T0> <référence>`. Une nouvelle bascule change T0 : la ligne est à refaire.
 
-Absentes à ce jour : `notification-T3` et `import-T1` (non basculées). La gateway ne part pas sans elles.
+Absentes à ce jour : `notification-T3` et `import-T1` (non basculées). La gateway ne part pas sans elles. L'agent DevOps les ajoute par PR dès que leur contrôle d'essai est `CONFORME`, avec le T0 transmis par l'utilisateur ([commandes-gateway.md](commandes-gateway.md) §3).
 
 CONFORME identity reviews/2026-12-07-bascule-identity-t1.md
 CONFORME board-T1 reviews/2026-12-07-bascule-identity-t1.md, tranches suivantes basculées ensuite
