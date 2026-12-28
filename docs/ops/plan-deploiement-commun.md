@@ -157,18 +157,18 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 
 - **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire, au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
-- **Mesuré en répétition**, run [52237095015](https://github.com/HajaTahiriniaina/taskora/actions/runs/52237095015) (`cf01ada`, deux variantes vertes, runner GitHub), déploiement complet sous environ 5 requêtes par seconde :
+- **Mesuré en répétition** (runner GitHub, déploiement complet sous environ 5 requêtes par seconde), runs [52237095015](https://github.com/HajaTahiriniaina/taskora/actions/runs/52237095015) (`cf01ada`) puis [52255220333](https://github.com/HajaTahiriniaina/taskora/actions/runs/52255220333) (`10d1448`, corrections de la contre-revue), deux variantes vertes à chaque fois. Valeurs « premier run / second run » :
 
 | | s3, avec import | local, sans import |
 |---|---|---|
-| page | 0,9 s | 0,5 s |
-| `/api/health` (Symfony) | 0,7 s | 0,7 s |
-| `/api/boards` | 7,4 s | 6,5 s |
-| `/api/me` | 10,2 s | 9,7 s |
-| `/api/notifications/unread-count` | 6,7 s | 5,4 s |
-| écriture d'un commentaire | 7,5 s (7 refus sur 151) | 6,3 s (7 sur 134) |
-| déploiement, portes et contrôles | 123 s | 104 s |
-| cycle panne puis retour | 26 à 157 s | 24 à 142 s |
+| page | 0,9 / 0,7 s | 0,5 / 0,9 s |
+| `/api/health` (Symfony) | 0,7 / 0,7 s | 0,7 / 1,3 s |
+| `/api/boards` | 7,4 / 7,1 s | 6,5 / 6,8 s |
+| `/api/me` | 10,2 / 10,6 s | 9,7 / 10,3 s |
+| `/api/notifications/unread-count` | 6,7 / 6,3 s | 5,4 / 6,1 s |
+| écriture d'un commentaire | 7,5 / 7,4 s (7 puis 8 refus sur environ 155) | 6,3 / 7,4 s (7 puis 8 sur environ 140) |
+| déploiement, portes et contrôles | 123 / 129 s | 104 / 116 s |
+| cycle panne puis retour | 26 à 157 / 25 à 155 s | 24 à 142 / 25 à 155 s |
 
   Plus longue coupure par route. Construction : environ 90 s, cache chaud, donc optimiste.
 - **Réponse 400 isolée** sur `/api/notifications/unread-count` vue une fois (stockage local), cause non établie. La répétition garde désormais le journal de web avant et après sa recréation, l'heure et le corps de chaque réponse inattendue (artefact `mesures/`).
