@@ -367,6 +367,11 @@ refus() { # libellé texte : le dernier script a refusé (code 1) pour cette rai
 }
 
 PLAN="$OUT/outils/docs/ops/plan-deploiement-notification-T3.md"
+# Blocs « bash » du plan : ils se collent dans un zsh interactif, où « # » n'est pas un commentaire et « [!… »
+# rappelle l'historique.
+blocs="$(awk '/^```bash/{b=1; next} /^```/{b=0} b' "$PLAN")"
+expect "plan : lignes à « # » dans les blocs à coller" "$(grep -cE '(^|[[:space:]])#([[:space:]]|$)' <<< "$blocs")" 0
+expect "plan : motif « [! » dans les blocs à coller" "$(grep -cF '[!' <<< "$blocs")" 0
 # documentee FONCTION ARGS... : fonction écrite dans le plan, jouée telle quelle depuis la copie jetable.
 # SUBST : script sed facultatif appliqué au texte (panne simulée). Fonction absente du plan : code 127.
 documentee() {
@@ -638,6 +643,26 @@ gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=api REH_AJOUT="$L_SONDE"
 expect "porte : sonde d'api écartée, code" "$RC" 0
 gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=board REH_AJOUT=" ERROR $L_SONDE"
 refus "porte : la même ligne chez board" "lignes d'erreur depuis"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ligne_web() { # requête statut octets secondes : ligne du journal public de web
+  printf '10.0.0.1 - - [%s] "%s HTTP/1.1" %s %s "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2" "$3" "$4"
+}
+OCCUPE="$(ligne_web 'POST /api/import/trello' 503 69 20.100)"
+ABOUTI="$(ligne_web 'POST /api/import/trello' 201 500 0.200)"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=api REH_AJOUT="$ERREUR_500"
+refus "porte : un 500 d'api" "lignes d'erreur depuis"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=api REH_AJOUT="$REFUS_4XX"
+expect "porte : un refus 400 d'api n'est pas une erreur, code" "$RC" 0
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=web REH_AJOUT="$OCCUPE
+$ABOUTI"
+expect "porte : 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "porte : 503 compté à part" "503 « import en cours » (à part) : 1"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=web REH_AJOUT="$OCCUPE"
+refus "porte : 503 sans import abouti après lui" "import bloqué"
+gs go-notification-t3.sh DRY=1 REH_AJOUT_DE=web REH_AJOUT="$(ligne_web 'POST /api/import/trello' 503 69 0.004)"
+refus "porte : 503 rendu tout de suite" "1 réponses 5xx depuis"
 bascule
 essai
 controle() { # mode [VAR=val...] : joue check-notification-t3.sh
@@ -651,6 +676,22 @@ controle chaud REH_AJOUT_DE=api REH_AJOUT="$L_SONDE"
 expect "contrôle : sonde d'api écartée, code" "$RC" 0
 controle chaud REH_AJOUT_DE=board REH_AJOUT=" ERROR $L_SONDE"
 refus "contrôle : la même ligne chez board" "erreurs dans les journaux"
+controle chaud REH_AJOUT_DE=api REH_AJOUT="$ERREUR_500"
+refus "contrôle : un 500 d'api" "erreurs dans les journaux"
+controle chaud REH_AJOUT_DE=api REH_AJOUT="$REFUS_4XX"
+expect "contrôle : un refus 400 d'api n'est pas une erreur, code" "$RC" 0
+controle chaud REH_AJOUT_DE=web REH_AJOUT="$OCCUPE
+$ABOUTI"
+expect "contrôle : 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "contrôle : 503 compté à part" "503 « import en cours » (à part) : 1"
+controle chaud REH_AJOUT_DE=web REH_AJOUT="$OCCUPE"
+refus "contrôle : 503 sans import abouti après lui" "ROUGE : import bloqué"
+controle chaud REH_AJOUT_DE=web REH_AJOUT="$OCCUPE
+$OCCUPE
+$OCCUPE
+$OCCUPE
+$ABOUTI"
+refus "contrôle : quatre 503 d'import en cours" "ROUGE : import bloqué"
 # Le même geste deux fois à moins de 5 s : V-N5 monte.
 for _ in 1 2; do as_a "/api/cards/$CARD/comments" '{"content":"Double"}' > /dev/null || die "double commentaire"; done
 sleep 8
@@ -795,6 +836,10 @@ expect "plan : liste des FAILED, code" "$RC" 0
 expect "plan : liste des FAILED, ligne attendue" "$(awk -v i="$id" '$1 == i' "$G" | wc -l | tr -d ' ')" 1
 joue P9-refus outbox_rejouer "$id OR 1=1"
 expect "plan : rejeu sans liste d'identifiants refusé, code" "$RC" 1
+for mauvais in "" "$id;1" "a"; do
+  joue P9-refus-bis outbox_rejouer "$mauvais"
+  expect "plan : rejeu de « $mauvais » refusé, code" "$RC" 1
+done
 joue P9-rejeu outbox_rejouer "$id"
 expect "plan : rejeu du message FAILED, code" "$RC" 0
 attendre_zero "plan : outbox PENDING après le rejeu" 360 outbox_n PENDING
