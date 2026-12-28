@@ -6,6 +6,10 @@ spring:
     name: notification-service
   main:
     banner-mode: "off"
+  servlet:
+    multipart:
+      # Aucune route n'attend de multipart : un corps n'est jamais lu ni écrit sur disque avant la sécurité.
+      enabled: false
   mvc:
     formcontent:
       filter:
