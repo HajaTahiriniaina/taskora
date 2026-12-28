@@ -84,9 +84,13 @@ if [ "$REPRISE" = 0 ]; then
   etat_pose ref_avant "$(git -C "$CHECKOUT" symbolic-ref -q --short HEAD || git -C "$CHECKOUT" rev-parse HEAD)"
   etat_pose compose_avant "$AVANT"
   etat_pose compose_apres "$(fichiers_apres "$AVANT")"
-  S=$(dump "avant-dc-$(date -u +%Y%m%d-%H%M%S)")
-  echo "$S"
-  case "$S" in *'Dump completed=1') ;; *) stop "sauvegarde incomplète ; rien n'a été recréé" ;; esac
+  # Avant db-init : la sauvegarde n'est retenue qu'une fois restaurée et comparée.
+  sauvegarde_prouvee "avant-dc-$(date -u +%Y%m%d-%H%M%S)" || stop "sauvegarde non prouvée restaurable ; rien n'a été recréé"
+  # Correctif en place avant DC : ce que le retour devra remettre.
+  o=$(surcouche_board) && [ -n "$o" ] || stop "surcouche de board illisible ; rien n'a été recréé"
+  (umask 077; cp "$o" "$D/board.override.yml") || stop "copie de la surcouche ; rien n'a été recréé"
+  etat_pose cc_surcouche "$o"
+  (umask 077; conf_web > "$D/dc-nginx-avant.conf") && [ -s "$D/dc-nginx-avant.conf" ] || stop "default.conf de web illisible ; rien n'a été recréé"
   for s in $DC_REMPLACES; do
     i=$(image_de "$s") && [ -n "$i" ] || stop "image de $s illisible ; rien n'a été recréé"
     docker tag "$i" "$PROJET-$s:avant-dc" || stop "étiquette de retour de $s ; rien n'a été recréé"
@@ -121,7 +125,8 @@ rouge() { echo "ROUGE : $*"; exit 1; }
 
 echo "== Checkout de production sur $COURT"
 if [ "$(git -C "$CHECKOUT" rev-parse HEAD)" != "$COMMIT" ]; then
-  git -C "$CHECKOUT" checkout -q --detach "$COMMIT" || rouge "changement de commit refusé par git"
+  # Hors du groupe du terminal : un Ctrl-C ne coupe pas git au milieu de l'écriture des fichiers.
+  hors git -C "$CHECKOUT" checkout -q --detach "$COMMIT" || rouge "changement de commit refusé par git"
 fi
 COMPOSE_FILE=$(etat_lit compose_apres)
 export COMPOSE_FILE
@@ -193,8 +198,8 @@ echo "== web (emplacements internes ; amonts conservés)"
 recreer web
 attendre_route /api/health 200 || rouge "site après web"
 A=$(amonts) && [ -n "$A" ] || rouge "amonts illisibles"
-[ "$(sans_import "$A")" = "$(sans_import "$(cat "$D/dc-amonts-avant.txt")")" ] || rouge "un amont a changé"
-[ "$(grep -c '^IMPORT_T[12]_UPSTREAM=api:80$' <<< "$A")" = 2 ] || rouge "clés d'import absentes ou routées"
+[ "$(sans_ajouts "$A")" = "$(sans_ajouts "$(cat "$D/dc-amonts-avant.txt")")" ] || rouge "un amont a changé"
+[ "$(grep -cE "$CLES_AJOUTEES" <<< "$A")" = 4 ] && ajouts_au_defaut "$A" || rouge "clés d'import ou de gateway absentes ou routées"
 etape web
 
 echo "== identity"
@@ -205,7 +210,8 @@ etape identity
 # ---------------------------------------------------------------- sondes sans écriture AVANT board
 echo "== Sondes de l'adresse fixe (board pas encore recréé)"
 interne() { # interne VARIABLE_DU_SECRET|- URL : POST {} depuis api, « corps code » ; le secret reste dans le conteneur
-  docker compose exec -T api sh -c 's=""; [ "$0" = - ] || s=$(printenv "$0"); curl -s -m 10 -w " %{http_code}" -X POST -H "Content-Type: application/json" -H "X-Internal-Secret: $s" -d "{}" "$1"' "$1" "$2" < /dev/null
+  # printf est interne au shell et curl lit l'en-tête sur son entrée : le secret n'est dans aucun argument.
+  docker compose exec -T api sh -c 's=""; [ "$0" = - ] || s=$(printenv "$0"); printf "X-Internal-Secret: %s\n" "$s" | curl -s -m 10 -w " %{http_code}" -X POST -H "Content-Type: application/json" -H @- -d "{}" "$1"' "$1" "$2" < /dev/null
 }
 sonde() { # sonde SECRET URL CODE MOTIF
   local r
@@ -278,6 +284,9 @@ for s in board identity notification attachment import; do
 done
 echo "journaux des services Java : 0 ERROR"
 attendre_route /api/health 200 || rouge "santé publique"
+corps_refuses || rouge "un corps annoncé sans jeton n'est plus refusé"
+g=$(docker ps -aq --filter "name=^$(cont gateway)\$") || rouge "liste des conteneurs illisible"
+[ -z "$g" ] || rouge "un conteneur gateway existe : DC ne la démarre pas"
 etape controles
 
 # ---------------------------------------------------------------- fin

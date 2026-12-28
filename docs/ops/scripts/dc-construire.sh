@@ -23,6 +23,15 @@ fi
 git -C "$CHECKOUT" cat-file -e "$COMMIT^{commit}" 2> /dev/null || stop "commit absent de $CHECKOUT : git -C $CHECKOUT fetch origin"
 libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 [ "${libre:-0}" -ge 15 ] || stop "moins de 15 Gio libres (${libre:-?} Gio)"
+# Changer la mémoire redémarre Docker, et le pré-contrôle exige ensuite 24 h : à faire AVANT de construire.
+memoire() {
+  local m
+  m=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || m=0
+  m=$((m / 1048576))
+  [ "$m" -ge 9472 ] ||
+    echo "ATTENTION : mémoire de Docker $m Mio ; le déploiement avec import en exige 9472 (allouer 10 Gio), sans import 7168. L'augmenter AVANT de construire."
+}
+memoire
 
 source_dir="$D/src-$COURT"
 if [ ! -f "$source_dir/.complet" ]; then
@@ -55,4 +64,5 @@ done
 # I-ADR-11 : la limite de 1024 Mio de board ne vaut qu'avec le tas à 60 %.
 e=$(docker image inspect "$PROJET-board:dc-$COURT" --format '{{range .Config.Env}}{{println .}}{{end}}') || stop "image de board illisible"
 grep -qE '^JAVA_TOOL_OPTIONS=.*-XX:MaxRAMPercentage=60( |$)' <<< "$e" || stop "l'image de board de ce commit n'a pas le tas à 60 %"
+memoire
 echo "IMAGES CONSTRUITES pour $COURT, rien n'est recréé. Suite : bash $OPS/dc-precontrole.sh $COURT <s3|local> <avec-import|sans-import>"

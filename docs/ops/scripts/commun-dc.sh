@@ -70,8 +70,165 @@ fichiers_apres() { # fichiers_apres LISTE_AVANT
   echo "$l"
 }
 
-# Amonts sans les clés d'import, qui n'existent qu'après la nouvelle image de web.
-sans_import() { grep -v '^IMPORT_' <<< "$1"; }
+# Les quatre clés qu'ajoute la nouvelle image de web au fichier d'amonts : absentes avant DC, à leur valeur par
+# défaut après (rien n'est routé vers import ni vers la gateway).
+CLES_AJOUTEES='^(IMPORT_T[12]_UPSTREAM|API_GATEWAY_UPSTREAM|GATEWAY_LOGIN_LIMIT)='
+sans_ajouts() { grep -vE "$CLES_AJOUTEES" <<< "$1"; }
+ajouts_au_defaut() { # ajouts_au_defaut AMONTS
+  [ "$(grep -E "$CLES_AJOUTEES" <<< "$1" | grep -vcE '^IMPORT_T[12]_UPSTREAM=api:80$|^API_GATEWAY_UPSTREAM=legacy$|^GATEWAY_LOGIN_LIMIT=off$')" = 0 ]
+}
+
+# Volume des amonts, même web arrêté ou absent. Jamais créé ici (« docker run -v » créerait un volume vide).
+volume_amonts() {
+  local v
+  v=$(docker inspect "$(cont web)" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/taskora-upstreams"}}{{.Name}}{{end}}{{end}}' 2> /dev/null) || v=""
+  [ -n "$v" ] || v="${PROJET}_web_upstreams"
+  docker volume inspect "$v" > /dev/null 2>&1 || return 1
+  echo "$v"
+}
+# Amonts lus dans le volume par un conteneur jetable, sans réseau, volume en lecture seule. Chaque image
+# n'accepte que son format : essayer l'ancienne et la nouvelle.
+amonts_du_volume() { # amonts_du_volume IMAGE...
+  local v i r
+  v=$(volume_amonts) || return 1
+  for i in "$@"; do
+    docker image inspect "$i" > /dev/null 2>&1 || continue
+    r=$(hors docker run --rm --network none -v "$v:/etc/nginx/taskora-upstreams:ro" --entrypoint taskora-upstream "$i" show 2> /dev/null) || continue
+    [ -z "$r" ] || { echo "$r"; return 0; }
+  done
+  return 1
+}
+
+# ---------------------------------------------------------------- correctif « corps lu avant l'authentification »
+# Posé en production avant DC (PR #109) : limite de 2 Mo dans default.conf du conteneur web, board recréé avec
+# une surcouche. Le retour doit remettre les deux. Les sondes ANNONCENT un corps sans en envoyer un octet.
+CONF_NGINX=/etc/nginx/conf.d/default.conf
+ORIG_NGINX=$CONF_NGINX.avant-correctif-corps
+conf_web() { docker exec "$(cont web)" cat "$CONF_NGINX" < /dev/null; }
+marques_web() { # nombre de lignes du correctif dans default.conf de web (14 quand il est posé)
+  local c
+  c=$(conf_web) && [ -n "$c" ] || return 1
+  grep -c '# correctif-corps$' <<< "$c" || :
+}
+surcouche_board() { # surcouche du correctif qui a créé le conteneur board ; vide s'il n'y en a pas
+  local l f
+  l=$(docker inspect "$(cont board)" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2> /dev/null) && [ -n "$l" ] || return 1
+  local IFS=,
+  for f in $l; do
+    case "$f" in */board.override.yml | */correctif-corps-board.yml) echo "$f" ;; esac
+  done
+}
+board_coupe() { # les deux variables du correctif dans le conteneur board
+  local e
+  e=$(docker inspect "$(cont board)" --format '{{range .Config.Env}}{{println .}}{{end}}' 2> /dev/null) || return 1
+  [ "$(grep -cE '^SPRING_(MVC_FORMCONTENT_FILTER|SERVLET_MULTIPART)_ENABLED=false$' <<< "$e")" = 2 ]
+}
+sonde_board() { # depuis le réseau interne, droit sur board:8080 : 401 = corps non lu ; 000 = board l'attend
+  local c
+  c=$(docker exec "$(cont web)" curl -s -m 5 -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/x-www-form-urlencoded' \
+    -H 'Content-Length: 5000000' --data-binary '' http://board:8080/api/boards/1 < /dev/null)
+  echo "${c:-000}"
+}
+sonde_exterieure() { # par web : 413 = limite en place
+  local c
+  c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/x-www-form-urlencoded' \
+    -H 'Content-Length: 3000000' --data-binary '' "$BASE/api/boards/1")
+  echo "${c:-000}"
+}
+corps_refuses() { # corps_refuses [SECONDES] : 401 sur board:8080 ET 413 de l'extérieur, sinon code 1
+  local fin=$((SECONDS + ${1:-60})) i e
+  while :; do
+    i=$(sonde_board)
+    e=$(sonde_exterieure)
+    if [ "$i" = 401 ] && [ "$e" = 413 ]; then
+      echo "corps annoncé sans jeton : 401 sur board:8080, 413 de l'extérieur"
+      return 0
+    fi
+    [ "$SECONDS" -lt "$fin" ] || { echo "corps annoncé sans jeton : board:8080 $i (401 attendu), extérieur $e (413 attendu)"; return 1; }
+    sleep 2
+  done
+}
+
+# ---------------------------------------------------------------- le commit à déployer garde le correctif
+COMMIT_107=7a00ffdb34be8dac342a2fce369a60407e301d60
+contient_110() { # notification : multipart coupé (PR #110)
+  local y
+  y=$(git -C "$CHECKOUT" show "$1:services/notification-service/src/main/resources/application.yml") || return 1
+  awk '/^  [a-z]/ {s = ($0 == "  servlet:")} /^    [a-z]/ {m = (s && $0 == "    multipart:")} m && $0 == "      enabled: false" {ok = 1}
+    END {exit !ok}' <<< "$y"
+}
+limite_dans_nginx() { # les 7 emplacements de board et de notification portent la limite de 2 Mo (PR #109)
+  local n
+  n=$(git -C "$CHECKOUT" show "$1:frontend/nginx.conf") || return 1
+  awk '/^    location / {s = 0; m = 0} /set \$(board|notification)_upstream / {s = 1} /^        client_max_body_size 2m;/ {m = 1}
+    /^    }$/ { if (s) { t++; if (!m) sans++ } s = 0 } END { exit !(t == 7 && !sans) }' <<< "$n"
+}
+
+# ---------------------------------------------------------------- sauvegarde prouvée restaurable
+# Restauration dans un MariaDB jetable (image du conteneur en service, aucun réseau, aucun port, données en
+# mémoire), puis tables et nombres de lignes comparés. La base reste en service pendant la sauvegarde : les
+# lignes sont comptées avant et après ; une table immobile doit être identique, une table qui a bougé doit
+# rester entre les deux comptes. Sinon on recommence (3 essais). Aucun contenu n'est affiché.
+REQ_TABLES="from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys')"
+requete_comptes() { # liste « base.table » sur l'entrée
+  awk -F. '{printf "%sselect \047CNT\047, \047%s\047, count(*) from `%s`.`%s`", (NR > 1 ? " union all " : ""), $0, $1, $2} END {print ";"}'
+}
+sauvegarde_prouvee() ( # sauvegarde_prouvee ETIQUETTE ; sous-shell : le conteneur jetable est toujours retiré
+  R="$PROJET-dc-restauration"
+  trap 'hors docker rm -f "$R" > /dev/null 2>&1' EXIT
+  trap 'exit 130' INT TERM HUP
+  img=$(docker inspect "$(cont database)" --format '{{.Image}}') && [ -n "$img" ] || { echo "image de la base illisible"; exit 1; }
+  for essai in 1 2 3; do
+    tables=$(dbq "select concat(table_schema,'.',table_name) $REQ_TABLES order by 1" < /dev/null) && [ -n "$tables" ] || { echo "tables illisibles"; exit 1; }
+    q=$(requete_comptes <<< "$tables")
+    dbq "$q" < /dev/null > "$D/comptes-avant.txt" || { echo "comptage impossible"; exit 1; }
+    S=$(dump "$1-$essai")
+    echo "$S"
+    case "$S" in *'Dump completed=1') ;; *) echo "sauvegarde incomplète"; exit 1 ;; esac
+    dbq "$q" < /dev/null > "$D/comptes-apres.txt" || { echo "comptage impossible"; exit 1; }
+    f="$D/dump-$1-$essai.sql"
+    # Répétition seulement : une sauvegarde qui perd des lignes doit être refusée.
+    if [ "$PROJET" != taskora ] && [ "${DC_PANNE:-}" = restauration ]; then
+      t=$(awk '$3 > 0 {print $2; exit}' "$D/comptes-apres.txt")
+      printf 'SET foreign_key_checks=0;\nDELETE FROM `%s`.`%s`;\n' "${t%%.*}" "${t#*.}" >> "$f"
+      echo "PANNE SIMULEE : restauration"
+    fi
+    hors docker rm -f "$R" > /dev/null 2>&1
+    hors docker run -d --name "$R" --network none --tmpfs /var/lib/mysql -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 "$img" > /dev/null ||
+      { echo "MariaDB jetable non démarré"; exit 1; }
+    fin=$((SECONDS + 180))
+    # Le serveur d'initialisation n'écoute pas en TCP : une réponse TCP vient du serveur définitif.
+    until docker exec "$R" mariadb -uroot --protocol=tcp -h127.0.0.1 -e 'select 1' < /dev/null > /dev/null 2>&1; do
+      [ "$SECONDS" -lt "$fin" ] || { echo "MariaDB jetable muet après 180 s"; exit 1; }
+      sleep 2
+    done
+    # Une seule session : elle reste authentifiée même si la sauvegarde remplace les comptes.
+    { cat "$f"; printf '%s\n' "$q" "select 'TAB', concat(table_schema,'.',table_name) $REQ_TABLES;"; } |
+      docker exec -i "$R" mariadb -uroot -N -B > "$D/comptes-restaures.txt" 2> "$D/restauration.log" ||
+      { echo "restauration en échec (journal : $D/restauration.log)"; exit 1; }
+    if awk -F'\t' '
+      FILENAME == ARGV[1] {a[$2] = $3; next}
+      FILENAME == ARGV[2] {b[$2] = $3; next}
+      $1 == "CNT" {r[$2] = $3; next}
+      $1 == "TAB" {t[$2] = 1}
+      END {
+        for (k in b) {
+          n++
+          if (!(k in t) || !(k in r)) { print "table absente de la restauration : " k; ko = 1; continue }
+          bas = a[k] + 0; haut = b[k] + 0
+          if (bas > haut) { x = bas; bas = haut; haut = x }
+          if (r[k] + 0 < bas || r[k] + 0 > haut) { print "lignes différentes : " k " restaurées=" r[k] " en service=" a[k] " puis " b[k]; ko = 1 }
+          else if (bas != haut) bouge++
+          total += r[k]
+        }
+        for (k in t) if (!(k in b)) { print "table en trop dans la restauration : " k; ko = 1 }
+        if (!ko) printf "restauration prouvée : %d tables, %d lignes, %d table(s) écrite(s) pendant la sauvegarde\n", n, total, bouge
+        exit ko
+      }' "$D/comptes-avant.txt" "$D/comptes-apres.txt" "$D/comptes-restaures.txt"; then exit 0; fi
+    echo "essai $essai : la restauration ne correspond pas"
+  done
+  exit 1
+)
 
 # Configuration compose du commit à déployer, résolue avec le .env racine ; jamais affichée. Pose CONF.
 dc_configuration() {

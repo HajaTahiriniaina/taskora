@@ -25,6 +25,10 @@ tete=$(git -C "$CHECKOUT" rev-parse HEAD) || stop "checkout illisible"
 base=$(git -C "$CHECKOUT" rev-parse --verify -q "$DEPART^{commit}") || stop "commit de départ $DEPART inconnu"
 [ "$tete" = "$base" ] || bad "le checkout est à ${tete:0:12}, attendu ${base:0:12} : l'état réel a changé, revoir le plan"
 git -C "$CHECKOUT" merge-base --is-ancestor "$tete" "$COMMIT" || bad "le commit à déployer ne descend pas du checkout"
+# DC remplace les images et retire le correctif à chaud : le commit doit porter les mêmes protections.
+git -C "$CHECKOUT" merge-base --is-ancestor "$COMMIT_107" "$COMMIT" || bad "le commit à déployer ne contient pas #107 (7a00ffd)"
+contient_110 "$COMMIT" || bad "le commit à déployer ne contient pas #110 (multipart de notification coupé)"
+limite_dans_nginx "$COMMIT" || bad "le commit à déployer n'a pas la limite de 2 Mo dans frontend/nginx.conf (#109)"
 s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=no) || stop "git status illisible"
 [ -z "$s" ] || bad "fichiers suivis modifiés dans le checkout (git status)"
 n=0
@@ -44,10 +48,18 @@ for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_U
   ATTACHMENT_T1_UPSTREAM=api:80 ATTACHMENT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=api:80; do
   grep -qx "$k" <<< "$A" || bad "amont attendu absent : $k"
 done
-[ "$(grep -E '^IMPORT_' <<< "$A" | grep -vc '=api:80$')" = 0 ] || bad "une tranche d'import est déjà routée"
-for s in attachment import; do
+ajouts_au_defaut "$A" || bad "import ou gateway déjà routé"
+for s in attachment import gateway; do
   [ -z "$(docker ps -aq --filter "name=^$PROJET-$s-1\$")" ] || bad "un conteneur $s existe déjà"
 done
+
+echo "== Correctif « corps lu avant l'authentification » (relevé ; le retour le remettra)"
+o=$(surcouche_board) || stop "conteneur board illisible"
+if [ -n "$o" ] && [ -f "$o" ] && board_coupe; then echo "board : surcouche $o"
+else bad "board sans la surcouche du correctif : correctif-corps.sh board d'abord"; fi
+m=$(marques_web) || m=illisible
+[ "$m" = 14 ] && echo "web : limite posée dans default.conf" || bad "web sans la limite du correctif ($m lignes sur 14) : correctif-corps.sh nginx d'abord"
+corps_refuses 15 || bad "un corps annoncé sans jeton n'est pas refusé"
 
 echo "== Droits déjà en place (lecture de la base)"
 droits() { dbq "select group_concat(PRIVILEGE_TYPE order by PRIVILEGE_TYPE) from information_schema.TABLE_PRIVILEGES where GRANTEE=\"'$1'@'%'\" and TABLE_NAME='$2'" < /dev/null; }
