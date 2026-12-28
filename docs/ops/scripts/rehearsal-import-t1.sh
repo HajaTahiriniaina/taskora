@@ -401,6 +401,12 @@ printf 'REPETITION_IMPORT_T1=REUSSIE\nREPETITION_IMPORT_T1_COMMIT=%s\n' "$HEAD_S
 : > "$OUT/prod/frontend/reh-non-commite.txt"
 porte_rouge "porte avec un fichier non commité dans frontend/" "ne porte pas sur le commit déployé"
 rm -f "$OUT/prod/frontend/reh-non-commite.txt"
+: > "$OUT/prod/backend/reh-non-commite.txt"
+porte_rouge "porte avec un fichier non commité dans backend/" "ne porte pas sur le commit déployé"
+rm -f "$OUT/prod/backend/reh-non-commite.txt"
+echo "# écart de répétition" >> "$OUT/prod/docker-compose.yml"
+porte_rouge "porte avec docker-compose.yml modifié" "ne porte pas sur le commit déployé"
+git -C "$OUT/prod" checkout -q -- docker-compose.yml || die "remise de docker-compose.yml"
 porte_rouge "porte sans la sortie réseau" "réseau de sortie non attaché"
 
 # Sortie réseau (surcouche d'exploitation) et Trello simulé.
@@ -490,6 +496,9 @@ gs go-import-t1.sh DRY=1
 expect "toutes les portes, code" "$RC" 0
 dit "portes vertes" "DRY : portes vertes"
 expect "amont T1 après DRY" "$(amont IMPORT_T1_UPSTREAM)" api:80
+expect "secret passé en argument de curl (session.sh)" "$(grep -c -- '-H "X-Internal-Secret' "$OPS/session.sh")" 0
+"${GOENV[@]}" D="$D_IMPORT_DIR" bash -c '. "$1/session.sh" && claim' sh "$OPS" > "$OUT/logs/claim.log" 2>&1
+expect "claim de session.sh : secret reçu, aucun tableau réclamé" "$(grep -c '"claimed":0.* 200$' "$OUT/logs/claim.log")" 1
 ligne_web() { # requête statut octets secondes : ligne du journal public de web
   printf '10.0.0.1 - - [%s] "%s HTTP/1.1" %s %s "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2" "$3" "$4"
 }
@@ -625,6 +634,13 @@ log "503 rendu après $(elapsed "$t0") s"
 wait "$OCCUPANT_PID"
 expect "l'import en cours aboutit" "$(cat "$OUT/occupant.txt")" 201
 dc exec -T web rm -f /tmp/reh-h /tmp/reh-lent.json
+# L'import en cours est parti en direct : sur l'entrée, aucun 201 ni 400 ne suit encore le 503.
+ARGS=(essai)
+gs check-import-t1.sh
+expect "503 sans import abouti après lui : code" "$RC" 1
+dit "import bloqué vu" "ROUGE : import bloqué"
+importer "$REF"
+expect "import suivant par l'entrée" "$CODE $SERVI" "201 import"
 ARGS=(essai)
 gs check-import-t1.sh
 expect "contrôle après un 503 d'import en cours, code" "$RC" 0
@@ -638,9 +654,43 @@ for cas in "POST /api/import/trello|503|69|0.004" "POST /api/import/trello|503|1
   dit "vrai 5xx vu à côté du 503 d'import en cours" "ROUGE : 1 réponses 5xx"
 done
 
-# En dernier : Symfony journalise ce 400 en « Uncaught … BadRequestHttpException », que le contrôle compte.
+OCCUPE="$(ligne_web 'POST /api/import/trello' 503 69 20.100)"
+abouti() { ligne_web 'POST /api/import/trello' "$1" 69 0.200; }
+occupes() { # libellé code_attendu lignes_ajoutées_au_journal_de_web
+  ARGS=(essai)
+  gs check-import-t1.sh REH_AJOUT="$3" REH_AJOUT_DE=web
+  expect "$1, code" "$RC" "$2"
+}
+occupes "503 d'import en cours après le dernier import abouti" 1 "$OCCUPE"
+dit "503 non suivi : import bloqué" "ROUGE : import bloqué"
+occupes "503 suivi d'un 201" 0 "$OCCUPE
+$(abouti 201)"
+occupes "503 suivi d'un 400" 0 "$OCCUPE
+$(abouti 400)"
+occupes "trois 503 (dont celui de RB3), puis un 201" 0 "$OCCUPE
+$OCCUPE
+$(abouti 201)"
+occupes "quatre 503, même suivis d'un 201" 1 "$OCCUPE
+$OCCUPE
+$OCCUPE
+$(abouti 201)"
+dit "au-delà de trois : import bloqué" "ROUGE : import bloqué"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(essai)
+gs check-import-t1.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "500 non intercepté dans le journal d'api, code" "$RC" 1
+dit "500 compté" "api (Uncaught, CRITICAL) 1"
+# Symfony journalise ce 400 en « Uncaught … BadRequestHttpException » de niveau 400 : un refus, pas une erreur.
 appel POST "/api/boards/$TABLEAU/trello-files/transfer" -H 'Content-Type: application/json' --data '{}'
 expect "transfert toujours sur Symfony (identifiants mal formés, aucun appel)" "$CODE $SERVI" "400 symfony"
+dc logs --no-color --no-log-prefix api > "$PRIVE/api-400.log" 2>&1 || ko "journal d'api illisible"
+expect "le refus est bien au journal d'api" "$([ "$(grep -c '"message":"Uncaught PHP Exception .*"level":400,"level_name":"ERROR","channel":"request",' "$PRIVE/api-400.log")" -ge 1 ] && echo oui || echo non)" oui
+ARGS=(essai)
+gs check-import-t1.sh
+expect "contrôle après un refus d'utilisateur chez Symfony, code" "$RC" 0
+dit "refus 400 non compté" "api (Uncaught, CRITICAL) 0"
 
 # ------------------------------------------------------------------ RB4 : retour arrière
 etape RB4 "retour arrière par la commande affichée"

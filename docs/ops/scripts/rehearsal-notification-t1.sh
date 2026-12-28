@@ -172,6 +172,16 @@ if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
       ;;
   esac
 fi
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ] && [[ "$*" != *--until* ]]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
 if [ -n "${REH_ROUGE:-}" ] && [[ "$*" == "compose exec -T web curl "*"http://notification:8080/api/notifications" ]]; then
   printf 500
   exit 0
@@ -475,6 +485,16 @@ ARGS=(essai)
 gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
 expect "contrôle avec docker logs de notification en échec, code" "$RC" 1
 dit "journal de service illisible jugé rouge" "notification illisible"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "contrôle avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
 expect "répondant" "$(nombre 'Ressource introuvable\.' curl -s -m 5 "$BASE/api/notifications/sonde/amont")" 1
 latence "après (notification-service)"
 
