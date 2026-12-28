@@ -1,9 +1,10 @@
 # Répétition RB0–RB9 de la bascule T1 d'import-service (SC-IMPORT-052, 24/12, rejouée le 28/12/2026)
 
 REPETITION_IMPORT_T1=REUSSIE
-REPETITION_IMPORT_T1_COMMIT=282dcc1533c0552d70cfb78c1673f230cc7c9545
+REPETITION_IMPORT_T1_COMMIT=03d7225107f2543d5a64955e7d7c69edd7aac42a
 
-- Run GitHub Actions [`52244619774`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52244619774), workflow `rehearsal-import-t1`, commit `282dcc1` (PR #99, `main` fusionnée avec le correctif des corps #109), joué le 28/12 : trois passages verts sur ce même commit, 191 contrôles et 0 échec chacun. Journaux : artefacts `rehearsal-import-t1-1` à `-3` (14 jours).
+- **Run en vigueur** : [`52261219517`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52261219517), commit `03d7225` (PR #99), 28/12 : trois passages verts, 202 contrôles et 0 échec chacun. Il ajoute : porte et contrôle avec les 503 « import en cours » retranchés des 5xx, import bloqué rouge ; refus comptés par heure glissante (quatre étalés sur cinq heures : vert) ; à chaud, import en cours attendu avant d'être jugé bloqué (abouti pendant l'attente : vert ; jamais abouti : rouge au bout de la borne).
+- Run précédent [`52244619774`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52244619774), workflow `rehearsal-import-t1`, commit `282dcc1` (PR #99, `main` fusionnée avec le correctif des corps #109), joué le 28/12 : trois passages verts sur ce même commit, 191 contrôles et 0 échec chacun. Journaux : artefacts `rehearsal-import-t1-1` à `-3` (14 jours).
 - Passage précédent : run [`52135084610`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52135084610), commit `d98ecba`, 169 contrôles.
 - Script : [rehearsal-import-t1.sh](../ops/scripts/rehearsal-import-t1.sh). Pile jetable `taskora-import-rehearsal` sur le runner, secrets générés, détruite à la fin (0 conteneur, volume ou réseau restant).
 - État de départ : images et compose de `a2b018a` ; identity, board T1–T5 et notification T1 basculées. La mise en place joue la part du déploiement commun qui concerne l'import. Le « checkout de production » est un clone git.
