@@ -1,0 +1,77 @@
+# Répétition enchaînée (docs/ops/scripts/rehearsal-chaine.sh) : DC, notification T3, attachment T1 à T4,
+# import T1, retour et reprise, sur UNE pile jetable du runner, en S3 (émulateur) avec import. A la demande et
+# sur les PR qui touchent les scripts joués. Hors de ci.yml / ci-gate. Aucun secret : valeurs jetables générées.
+name: rehearsal-chaine
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit à déployer (vide : le commit gelé)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-chaine.sh
+      - docs/ops/scripts/rehearsal-deploiement-commun.sh
+      - docs/ops/scripts/go-*.sh
+      - docs/ops/scripts/check-*.sh
+      - docs/ops/scripts/commun-*.sh
+      - docs/ops/scripts/mesures-attachment-t1.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - .github/workflows/rehearsal-chaine.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-chaine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chaine:
+    name: chaine (s3, avec-import)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint, tubes)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/rehearsal-chaine.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-chaine.yml
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/rehearsal-chaine.sh
+      - name: Place disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Chaîne DC, N3, A1 à A4, I1, retour et reprise
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-chaine
+          REH_COMMIT: ${{ inputs.commit }}
+        run: docs/ops/scripts/rehearsal-chaine.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-chaine
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' ECHEC |===|ATTENTE|DUREE|^(AVANT|DC|N3|A[1-4]|I1|RETOUR|FIN|RB0) |^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-chaine
+          path: |
+            ${{ runner.temp }}/rehearsal-chaine/journal.txt
+            ${{ runner.temp }}/rehearsal-chaine/resultats.txt
+            ${{ runner.temp }}/rehearsal-chaine/logs
+          retention-days: 14

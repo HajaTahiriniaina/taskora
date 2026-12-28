@@ -209,6 +209,7 @@ export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.
 export BOARD_GRANT_COMMENT_FILES=on
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
 export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
+export IMPORT_MARGE=0    # la pile vient de démarrer : pas de marge après une recréation
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 # Les scripts de go écrivent sous $HOME/taskora-backups : HOME isolé.
