@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,12 @@ class TrelloAbandonIT extends AbandonTestBase {
   @BeforeEach
   void resetRows() {
     RowProbe.reset();
+  }
+
+  /** L'horloge est partagée entre les tests : le temps réel reprend même après un échec. */
+  @AfterEach
+  void resumeClock() {
+    CLOCK.resume();
   }
 
   private static JsonNode state(long pending, long done, long failed, long bytes) {
@@ -221,6 +228,8 @@ class TrelloAbandonIT extends AbandonTestBase {
   @DisplayName(
       "SC-IMPORT-064 limite de 45 s : à 44 s la page suivante part, à 46 s la réponse donne le reste")
   void timeLimit(int seconds) {
+    // Le temps réel de la base ne compte pas dans les 45 s : seule l'avance du test les consomme.
+    CLOCK.freeze();
     files(1, 1200, "pending", 10);
     BOARD.onRequest(r -> {
       if (BOARD.requests().size() == 1) {

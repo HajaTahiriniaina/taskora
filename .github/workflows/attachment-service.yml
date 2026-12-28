@@ -257,7 +257,26 @@ jobs:
       # Build seulement : aucune publication de registre sans accord de l'utilisateur.
       - name: docker build
         working-directory: .
-        run: docker build --build-arg MAVEN_MIRROR_URL -f services/attachment-service/Dockerfile -t taskora/attachment-service:ci services/
+        run: docker build --build-arg MAVEN_MIRROR_URL --build-arg SOURCE_REVISION="$GITHUB_SHA" -f services/attachment-service/Dockerfile -t taskora/attachment-service:ci services/
+      # A-ATT-27 point 4 : l'image dit de quel commit elle vient ; sans argument ou avec un argument vide,
+      # « unknown ». Les deux reconstructions viennent du cache et gardent l'image « ci » intacte.
+      - name: Étiquette de révision
+        working-directory: .
+        run: |
+          build() {
+            docker build --build-arg MAVEN_MIRROR_URL "${@:2}" -f services/attachment-service/Dockerfile -t "$1" services/
+          }
+          check() {
+            local value
+            value="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$1")" || exit 1
+            [ "$value" = "$2" ] || { echo "::error::$1 : révision « $value », attendu « $2 »."; exit 1; }
+            echo "$1 : révision $value."
+          }
+          check taskora/attachment-service:ci "$GITHUB_SHA"
+          build taskora/attachment-service:sans-revision
+          check taskora/attachment-service:sans-revision unknown
+          build taskora/attachment-service:revision-vide --build-arg SOURCE_REVISION=
+          check taskora/attachment-service:revision-vide unknown
       - name: Utilisateur non root et /tmp de l'image
         working-directory: .
         run: |

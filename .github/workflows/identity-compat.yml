@@ -57,6 +57,23 @@ jobs:
           done
           $COMPOSE ps
 
+      # Banc d'essai seulement : les tests inscrivent tour à tour par identity et par Symfony sur la même
+      # base, avec deux compteurs indépendants (en production, un seul des deux inscrit à la fois).
+      # identity insère son id dans taskora.user et refuse (503) un id déjà pris par Symfony.
+      # Symfony part donc de 1000000 : les inserts d'identity, plus bas, ne font jamais monter ce compteur.
+      # L'inverse (identity à 1000000) ne sépare rien : son insert explicite entraîne celui de Symfony.
+      - name: Séparer les ids de Symfony et d'identity
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          echo 'ALTER TABLE user AUTO_INCREMENT = 1000000;' | sql
+          next="$(echo "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user';" | sql)"
+          if [ "$next" != 1000000 ]; then
+            echo "::error::Compteur de taskora.user non ajusté (lu : '$next', attendu : 1000000)"
+            exit 1
+          fi
+          echo "Prochain id de Symfony : $next"
+
       - name: Tests compat (Symfony 8081, identity 8082, nginx 8080)
         working-directory: services
         run: >-
@@ -65,6 +82,21 @@ jobs:
           -Dcompat.identity.url=http://localhost:8082
           -Dcompat.web.url=http://localhost:8080
           -Dcompat.disposable.stack=true
+
+      # Effet constaté après les tests (comptages seuls) : des comptes des deux côtés, chacun dans sa plage.
+      - name: Contrôler la séparation des ids
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          seen="$(echo "SELECT CONCAT_WS(' ',
+            (SELECT COUNT(*) > 0 FROM identity.user_account WHERE id < 1000000),
+            (SELECT COUNT(*) FROM identity.user_account WHERE id >= 1000000),
+            (SELECT COUNT(*) > 0 FROM user WHERE id >= 1000000));" | sql)"
+          if [ "$seen" != "1 0 1" ]; then
+            echo "::error::Séparation des ids non constatée (lu : '$seen', attendu : '1 0 1')"
+            exit 1
+          fi
+          echo "Séparation des ids constatée."
 
       - name: Rapports de tests
         if: always()

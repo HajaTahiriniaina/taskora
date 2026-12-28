@@ -23,6 +23,10 @@ La gateway ne sert pas l'écoute 8088 : aucun changement demandé. À adapter av
 
 `attachment_tmp` : 100 Mio de plus au pire. `/tmp` d'`import` : 210 Mio suffisent (un fichier de 100 Mio, un export de 20 Mio).
 
+**Ordre** : `frontend/nginx.conf`, `docker-compose.yml` et `.env.example` sont pris par la PR #103 (gateway). IT2-1 et IT2-2 partent de `main` après sa fusion, dans une PR à part.
+
+**Interdit** : `useBulkStmts=true` dans `IMPORT_DB_URL` (I-ADR-14 point 6). Le défaut du pilote convient.
+
 ## IT2-3. CI
 - Jobs inchangés : les tests de T2 tournent dans `import-service`, `attachment-service` et `board-service` (`./mvnw -B -ntp -pl <service> -am verify`).
 - Filtre `import_compat` : ajouter `services/attachment-service/src/main/`. Filtre `attachment_service` : `attachment-service[^/]*\.yaml` couvre déjà le contrat.
@@ -30,3 +34,12 @@ La gateway ne sert pas l'écoute 8088 : aucun changement demandé. À adapter av
 
 ## IT2-4. Mesure de mémoire et répétition
 4 transferts simultanés de fichiers de 100 Mio pendant un import de 20 Mio : aucun arrêt 137, `import` ≤ 1 229 Mio, `attachment` ≤ 90 % de sa limite. Répétition RB0–RB9 avec RB4 (retour arrière pendant une copie, SC-IMPORT-024) et RB5 (écritures croisées, SC-IMPORT-023).
+
+## IT2-5. Ce que les tests de service prouvent déjà, et ce qui reste (27/12/2026)
+| Scénario | Couvert en intégration, Symfony étant réécrit en SQL d'après le PHP | Reste, avec nginx ou compose |
+|---|---|---|
+| SC-IMPORT-066 | `TrelloRoutingStateIT` : même état lu que Symfony, chaque route dans sa seule tranche | commutation `import:8080` puis `api:80`, 6 routes dans chaque sens (passe E) |
+| SC-IMPORT-023 | `TrelloCrossWritesIT`, `TrelloImportAfterSymfonyIT` : file commencée d'un côté et finie de l'autre | RB5 : pièces jointes, couvertures et liens comparés à un transfert entièrement Symfony |
+| SC-IMPORT-024 | `TrelloSwitchDuringCopyIT` : Symfony finit ou abandonne le fichier en cours de copie | RB4 : commutation pendant que le front boucle, doublons ≤ 1 |
+
+À mesurer pendant la répétition : la durée de « Laisser sur Trello » sur 1 200 fichiers. Une page de 500 fait 500 validations en base (0,14 à 0,26 s sur un Mac, plus sur un disque lent), pour une limite de 45 s. Au-delà d'environ 90 ms par validation, aucune page ne partirait.
