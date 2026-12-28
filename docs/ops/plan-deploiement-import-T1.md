@@ -91,11 +91,11 @@ bash docs/ops/scripts/go-import-t1.sh         # sauvegarde, références, bascul
 Un contrôle rouge, un Ctrl-C ou la fermeture du terminal après la commutation remet `api:80`. Références et sauvegarde dans `~/taskora-backups/bascule-import/`. Ensuite, l'utilisateur pose `IMPORT_T1_UPSTREAM=import:8080` dans le `.env`.
 
 ## 5. Essai réel et conformité
-Quatre gestes, dans l'application, avec un compte de recette :
-1. importer un petit export Trello, sans cocher la copie des pièces jointes ;
-2. ouvrir le tableau créé ;
-3. importer un fichier qui doit être refusé (un fichier `.json` contenant `{}`) : le message « Ce fichier n'est pas un export JSON de tableau Trello. » s'affiche ;
-4. « Vérifier » avec de faux identifiants : dans « Importer de Trello », choisir un fichier, cocher la copie des pièces jointes, clé = 32 fois `0`, jeton = 64 fois `0`, « Importer ». Attendu : « Trello a refusé la clé ou le jeton (expiré ou révoqué ?)… » (422), rien d'importé, pas de 502. C'est la preuve que la sortie vers Trello fonctionne à travers le service.
+Quatre gestes, dans l'application, avec un compte de recette. Sur la page des tableaux, « Importer depuis Trello » ouvre la fenêtre ; la case « Copier les pièces jointes dans Taskora » y est cochée par défaut.
+1. importer un petit export Trello : choisir le fichier, **décocher** la case, « Importer » ;
+2. ouvrir le tableau créé (il s'ouvre après l'import) ;
+3. rouvrir la fenêtre, choisir un fichier qui doit être refusé (un fichier `.json` contenant `{}`), **décocher à nouveau**, « Importer » : le message « Ce fichier n'est pas un export JSON de tableau Trello. » s'affiche ;
+4. faux identifiants : dans la même fenêtre, choisir l'export, laisser la case cochée (la recocher si elle est restée décochée), clé = 32 fois `0`, jeton = 64 fois `0`, « Importer ». Attendu : « Trello a refusé la clé ou le jeton (expiré ou révoqué ?)… » (422), rien d'importé, pas de 502. C'est la preuve que la sortie vers Trello fonctionne à travers le service.
 
 Puis `bash docs/ops/scripts/check-import-t1.sh essai` : code 0 conforme, 2 essai incomplet, 1 non conforme (la commande de retour est affichée). La preuve que l'import est passé par import-service est son reçu dans `board.import_receipt` ; le « tableau ouvert » doit être un tableau nommé par un reçu depuis T0.
 

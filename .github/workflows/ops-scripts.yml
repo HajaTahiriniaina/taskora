@@ -8,6 +8,11 @@ on:
     paths:
       - docs/ops/scripts/**
       - docs/ops/conformite-tranches.md
+      - docs/ops/commandes-apres-dc.md
+      - docs/ops/plan-deploiement-import-T1.md
+      # Libellés cités par ces pages : un changement du front doit les rejouer.
+      - frontend/src/app/pages/**
+      - frontend/src/app/shared/**
       - .github/workflows/ops-scripts.yml
 
 permissions: {}
@@ -33,6 +38,9 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
+          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway,test-gardes-chaine,test-commandes-apres-dc}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway,test-gardes-chaine}.sh
 
   tests:
     name: tests (macOS)
@@ -50,3 +58,7 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh
       - name: Mémoire de la répétition T2 d'import
         run: /bin/bash docs/ops/scripts/test-memoire-import-t2.sh
+      - name: Gardes de la chaîne après le déploiement commun
+        run: /bin/bash docs/ops/scripts/test-gardes-chaine.sh
+      - name: Blocs à coller après le déploiement commun, dans zsh
+        run: /bin/bash docs/ops/scripts/test-commandes-apres-dc.sh

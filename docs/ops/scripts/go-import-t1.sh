@@ -126,9 +126,12 @@ echo "== 6. Etat présent des tranches en service (dernière heure au plus, jama
 DEPUIS=$(date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)
 for s in web board import; do
   x=$(docker inspect "$PROJET-$s-1" --format '{{.State.StartedAt}}') || stop "$s illisible"
-  x="${x:0:19}Z"
+  # 180 s de démarrage (comme att_depuis) : les 502 d'une recréation annoncée ne sont pas des défauts.
+  x=$(perl -MPOSIX=strftime -MTime::Local=timegm -e '@t = $ARGV[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)/ or die; print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(timegm($t[5], $t[4], $t[3], $t[2], $t[1] - 1, $t[0]) + $ARGV[1])), "\n"' "$x" "${IMPORT_MARGE:-180}") || stop "date de démarrage de $s illisible"
   if [[ "$x" > "$DEPUIS" ]]; then DEPUIS=$x; fi
 done
+[ "${IMPORT_MARGE:-180}" = 0 ] || [[ "$DEPUIS" < "$(date -u +%Y-%m-%dT%H:%M:%SZ)" ]] ||
+  stop "un service vient d'être recréé : relancer après $DEPUIS"
 echo "depuis $DEPUIS"
 # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
 curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
@@ -238,11 +241,12 @@ COMMUTE=0
 echo
 echo "T1 D'IMPORT BASCULEE, contrôles à chaud verts. T0=$T0."
 echo "1. Aligner .env (vous seul) : IMPORT_T1_UPSTREAM=import:8080"
-echo "2. Faire l'essai réel dans l'application (plan §5) : importer un petit export Trello, ouvrir le tableau"
-echo "   créé, importer un fichier qui doit être refusé (un fichier .json contenant seulement {}), puis"
-echo "   « Vérifier » avec de faux identifiants : dans « Importer de Trello », choisir un fichier, cocher la"
-echo "   copie des pièces jointes, clé = 32 fois 0, jeton = 64 fois 0, « Importer ». Attendu : « Trello a refusé"
-echo "   la clé ou le jeton », rien d'importé, pas d'erreur 502."
+echo "2. Faire l'essai réel (plan §5). Page des tableaux, « Importer depuis Trello ». La case « Copier les"
+echo "   pièces jointes dans Taskora » est cochée par défaut. Choisir le petit export, décocher la case,"
+echo "   « Importer » ; ouvrir le tableau créé ; rouvrir la fenêtre, choisir un fichier .json contenant"
+echo "   seulement {}, décocher à nouveau, « Importer » : refus. Puis, dans la même fenêtre, choisir l'export,"
+echo "   cocher la case, clé = 32 fois 0, jeton = 64 fois 0, « Importer ». Attendu : « Trello a refusé la clé"
+echo "   ou le jeton (expiré ou révoqué ?)… », rien d'importé, pas d'erreur 502."
 echo "3. Puis le contrôle complet : bash $OPS/check-import-t1.sh essai"
 echo "Sans essai puis contrôle CONFORME, la tranche n'est pas conforme."
 echo "Retour arrière : $RETOUR_CMD"
