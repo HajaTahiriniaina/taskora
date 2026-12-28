@@ -16,7 +16,7 @@ Une seule clé change : `API_GATEWAY_UPSTREAM` (`legacy` puis `gateway:8080`). A
 | 4 | `COMMIT_ATTENDU` : checkout de production à ce commit, sources propres ; image étiquetée avec lui (`SOURCE_REVISION`), étiquette relue sur le conteneur ; `unknown` refusé | portes 3 et 5 |
 | 5 | Compte rendu `docs/reviews/<date>-repetition-gateway.md` portant `REPETITION_GATEWAY=REUSSIE` et `REPETITION_GATEWAY_COMMIT=<commit joué>`, ce commit ayant le même code et les mêmes scripts que le déploiement. Aucune dispense | porte 3 |
 | 5 bis | Parcours e2e absents (§8) écrits et verts **avant** la bascule (décision de Paul, 28/12) | revue, non jugé par le script |
-| 6 | Services sains, 0 redémarrage, démon Docker stable depuis 24 h, 5 Gio libres ; dernière heure : 0 réponse 5xx, 0 `ERROR`, 0 envoi `FAILED` | portes 1 et 4 |
+| 6 | Services sains, 0 redémarrage, démon Docker stable depuis 24 h (ou redémarrage voulu déclaré, §3), 5 Gio libres ; dernière heure : 0 réponse 5xx, 0 `ERROR`, 0 envoi `FAILED` | portes 1 et 4 |
 | 7 | Mémoire de Docker : la gateway ajoute au plus 512 Mio aux besoins du déploiement commun (10 Gio alloués avec import) ; la prise des références `verify` démarre en plus un conteneur à la fois (jusqu'à 1536 Mio pour import) | affichée par la porte 3, **non jugée** |
 | 8 | Accord de l'utilisateur (U-G1-1 : essai réel, sans attente fixe, D-SURV-ESSAI) | — |
 
@@ -36,14 +36,42 @@ La gateway est créée par son profil : `docker compose --profile gateway up -d 
 
 Depuis un worktree à jour (jamais depuis le checkout de production) :
 
-`COMMIT_ATTENDU` est le commit du checkout de production, en 40 caractères (celui que la répétition a joué, ou un commit de même code). `DRY=1` ne lit que les portes. `PREPARE=1`, facultatif et à l'avance, construit et démarre la gateway sans la router. La troisième commande bascule ; la dernière se lance après l'essai (§4).
+`COMMIT_ATTENDU` est le commit noté au déploiement commun (`commit=` de `dc-etat.txt`, 40 caractères), celui que la répétition a joué ou un commit de même code. Il n'est pas relu sur le checkout : la porte 3 vérifie que le checkout y est toujours. `DRY=1` ne lit que les portes. `PREPARE=1`, facultatif et à l'avance, construit et démarre la gateway sans la router. Un bloc par commande, à coller un par un, en lisant le résultat avant de passer au suivant.
+
+Lire le commit (il doit s'afficher) :
 
 ```bash
-export COMMIT_ATTENDU="$(git -C /Users/macos/Sites/TrelloScoplan rev-parse HEAD)"
+export COMMIT_ATTENDU="$(sed -n 's/^commit=//p' "$HOME/taskora-backups/deploiement-commun/dc-etat.txt")"; echo "commit $COMMIT_ATTENDU"
+```
+
+Portes seules :
+
+```bash
 DRY=1 bash docs/ops/scripts/go-gateway.sh
+```
+
+Préparer sans router (facultatif) :
+
+```bash
 PREPARE=1 bash docs/ops/scripts/go-gateway.sh
+```
+
+Basculer :
+
+```bash
 bash docs/ops/scripts/go-gateway.sh
+```
+
+Après l'essai (§4) :
+
+```bash
 bash docs/ops/scripts/check-gateway.sh essai
+```
+
+Après un redémarrage **voulu** du Mac ou de Docker, moins de 24 h avant : coller d'abord la ligne ci-dessous avec l'heure réelle du Mac (deux au plus, séparées par une virgule : Mac, puis Docker). Sans redémarrage voulu, ne rien poser ; la retirer ensuite par `unset REDEMARRAGE_VOULU`.
+
+```text
+export REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"
 ```
 
 Toute la sortie du go est gardée dans `~/taskora-backups/bascule-gateway/go-<date>.log`, même si le terminal se ferme.

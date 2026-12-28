@@ -83,7 +83,7 @@ C=$(sed -n 's/^REPETITION_DC=REUSSIE //p' /Users/macos/Sites/wt-dc-go/docs/revie
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-variables.sh s3 avec-import
 ```
 
-**4.5** Mémoire de Docker (§8). À voir : un nombre d'au moins `9932111872` (9472 Mio). En dessous : allouer 10 Gio dans Docker Desktop (Settings, Resources), ce qui redémarre Docker, puis attendre 24 h avant la suite.
+**4.5** Mémoire de Docker (§8). À voir : un nombre d'au moins `9932111872` (9472 Mio). En dessous : allouer 10 Gio dans Docker Desktop (Settings, Resources), ce qui redémarre Docker. Noter l'heure et la donner au contrôle suivant (`REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, heure du Mac) : contrôles verts et court essai, sans attente.
 
 ```bash
 docker info --format '{{.MemTotal}}'
@@ -155,7 +155,7 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 
 ## 8. Ressources et durée
 
-- **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire, au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
+- **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire** (le changement redémarre Docker : redémarrage voulu, à déclarer par `REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, puis contrôles verts et court essai, sans attente). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
 - **Mesuré en répétition** (runner GitHub, déploiement complet sous environ 5 requêtes par seconde), runs [52237095015](https://github.com/HajaTahiriniaina/taskora/actions/runs/52237095015) (`cf01ada`) puis [52255220333](https://github.com/HajaTahiriniaina/taskora/actions/runs/52255220333) (`10d1448`, corrections de la contre-revue), deux variantes vertes à chaque fois. Valeurs « premier run / second run » :
 

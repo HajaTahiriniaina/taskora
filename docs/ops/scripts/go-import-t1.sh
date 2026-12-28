@@ -48,7 +48,7 @@ m=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || m=""
 case "$m" in '' | *[!0-9]*) stop "mémoire allouée à Docker illisible" ;; esac
 echo "Docker : $((m / 1048576)) Mio ; requis : $BESOIN_MIO Mio"
 [ "$m" -ge $((BESOIN_MIO * 1048576)) ] ||
-  stop "mémoire allouée à Docker insuffisante : allouer 10 Gio au moins (le redémarrage de Docker qui suit impose 24 h avant un go)"
+  stop "mémoire allouée à Docker insuffisante : allouer 10 Gio au moins (puis déclarer ce redémarrage voulu au go : REDEMARRAGE_VOULU=\"AAAA-MM-JJ HH:MM\", sans attente de 24 h)"
 
 echo "== 1. Pré-contrôle (services, redémarrages, disque)"
 SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"

@@ -64,7 +64,7 @@ for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_U
 done
 grep '^IMPORT_T2_UPSTREAM=' <<< "$A" || stop "amont d'import T2 illisible"
 echo "amonts conformes"
-conformite_tranches || stop "preuve de conformité manquante (plan §1)"
+conformite_tranches "$A" || stop "preuve de conformité manquante (plan §1)"
 
 echo "== 3. Image attendue, redémarrage de la gateway et répétition"
 sources_attendues
