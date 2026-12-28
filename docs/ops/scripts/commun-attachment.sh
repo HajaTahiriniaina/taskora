@@ -34,6 +34,7 @@
 #   att_apercus_toleres JOURNAL           nombre de 502 d'aperçu attribuables à des documents (DV-23), sinon 0
 #   att_retour_ordre N                    commandes de retour de TN, tranches suivantes routées d'abord
 #   att_compte SERVICE DEPUIS MOTIF       lignes du journal qui répondent au motif, ou « illisible »
+#   att_marque N T0                       essai conforme : marques de TN (bascule, instant acquitté, 5xx écartés)
 #   att_masque                            filtre « MÉTHODE chemin statut » sans identifiant ni clé
 #   att_sondes_ok ETIQUETTE               bilan des sondes : 0 × 5xx, ≤ 5 sans réponse par route
 #   att_proteger CLE                      pose le retour automatique (trap) pour la clé d'amont CLE
@@ -265,9 +266,12 @@ att_tranches_precedentes() {
   porte_board() { grep -qE -- "$1" <<< "$r" || stop "tranches précédentes non conformes depuis $d : $2 (relevé ci-dessus) : transmettre cette sortie"; }
   if ! grep -qx '5xx hors EN1 des notifications: 0' <<< "$r"; then
     # Seuls des 502 d'aperçu de documents non convertibles (DV-23) peuvent rester : signalés, non bloquants.
-    local w total tol
+    local w total tol occ
     w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
-    total=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+    ! import_bloque <<< "$w" || stop "$IMPORT_BLOQUE_DIT (depuis $d) : transmettre cette sortie"
+    # Les 503 « import en cours » sont retranchés ici comme dans check-t2.sh.
+    occ=$(import_occupe <<< "$w") || stop "journal de web illisible (503 d'import)"
+    total=$(($(grep -cE '" 5[0-9]{2} ' <<< "$w") - occ))
     tol=$(att_apercus_toleres "$w")
     [ "$total" -gt 0 ] && [ "$tol" = "$total" ] && grep -qE '^5xx hors EN1 des notifications: [0-9]+$' <<< "$r" ||
       stop "tranches précédentes non conformes depuis $d : réponses 5xx, ou journal de web illisible (relevé ci-dessus) : transmettre cette sortie"
@@ -305,6 +309,26 @@ att_compte() {
   # api : les refus d'utilisateur de niveau 400 ne sont pas des erreurs (sans_4xx, session.sh).
   if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   grep -cE "$3" <<< "$l"
+}
+
+# Essai conforme de TN contrôlé depuis $2. atN-conforme.txt porte la bascule en cours, même pour un essai refait
+# après un 5xx consigné et contrôlé depuis un instant postérieur ; atN-acquitte.txt porte l'instant jusqu'où
+# l'opérateur a acquitté (la porte de T2 relit T1 depuis lui). Les 5xx entre la bascule et cet instant sont
+# écartés : consignés dans atN-ecartes.txt, et la marque n'est pas posée s'ils ne peuvent pas l'être.
+att_marque() { # att_marque N T0
+  local b w x
+  b=$(cat "$D/at$1-T0.txt" 2> /dev/null)
+  [[ -n "$b" && ! "$2" < "$b" ]] || b=$2
+  if [[ "$2" > "$b" ]]; then
+    w=$(docker logs --since "$b" --until "$2" "$PROJET-web-1" 2>&1) || return 1
+    x=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+    {
+      echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) : essai acquitté depuis $2 (bascule du $b) ; 5xx écartés : $x"
+      sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' <<< "$w" | att_masque | sort | uniq -c
+    } >> "$D/at$1-ecartes.txt" || return 1
+    echo "5xx écartés entre la bascule et $2 : $x (consignés dans $D/at$1-ecartes.txt)"
+  fi
+  echo "$2" > "$D/at$1-acquitte.txt" && echo "$b" > "$D/at$1-conforme.txt"
 }
 
 att_masque() {

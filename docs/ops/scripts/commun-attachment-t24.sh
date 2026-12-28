@@ -28,11 +28,10 @@ att24_precedente_conforme() {
     stop "T$p non conforme : faire son essai puis « check-attachment-t$p.sh essai » (D-SURV-ESSAI)"
   echo "T$p : contrôle d'essai conforme (bascule du $t)"
   [ "$p" = 1 ] || return 0
-  # Fenêtre bornée à la dernière heure (ATT_T1_FENETRE_S), jamais avant la bascule de T1 : un 5xx isolé et
-  # ancien, déjà vu et consigné, ne bloque pas T2 à jamais ; un récent reste rouge. Joué aussi en DRY=1.
-  d=$(perl -MPOSIX=strftime -e 'print strftime("%Y-%m-%dT%H:%M:%SZ", gmtime(time - $ARGV[0]))' "${ATT_T1_FENETRE_S:-3600}") ||
-    stop "fenêtre du contrôle de T1 non calculée"
-  [[ "$t" > "$d" ]] && d=$t
+  # Relu depuis l'instant jusqu'où l'opérateur a acquitté (essai conforme : la bascule, ou l'instant donné à
+  # « essai ») : aucun 5xx ni ERROR postérieur n'échappe, même ancien. Sans cet instant : depuis la bascule.
+  # Joué aussi en DRY=1.
+  d=$(cat "$D/at1-acquitte.txt" 2> /dev/null) && [[ "$d" > "$t" ]] || d=$t
   echo "contrôle de T1 relancé (depuis $d) :"
   bash "$OPS/check-attachment-t1.sh" chaud "$d" || stop "contrôle de T1 relancé non conforme : T2 ne part pas"
 }
@@ -159,7 +158,7 @@ g() { grep -cE "$1" <<< "$NAV"; }
 
 # att24_controle_debut MODE T0 : santé, amonts, journaux, envois en échec, verify. Pose T0, T0SQL et W.
 att24_controle_debut() {
-  local h a t s x q en f rc
+  local h a t s x q en f rc occ
   MODE=$1
   T0=${2:-$(cat "$D/at$N-T0.txt" 2> /dev/null)}
   case "$MODE" in chaud | essai) ;; *) echo "usage : check-attachment-t$N.sh chaud|essai [T0_UTC]"; exit 1 ;; esac
@@ -180,11 +179,15 @@ att24_controle_debut() {
       t=$((t + 1))
     done
   else bad "amonts illisibles"; fi
+  import_attendre "$T0"
   W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
   NAV=$(grep -v '"curl/' <<< "$W")
   q=$(n '" [0-9]{3} ')
-  x=$(n '" 5[0-9]{2} ')
+  occ=$(import_occupe <<< "$W")
+  x=$(($(n '" 5[0-9]{2} ') - occ))
   echo "requêtes web : $q ; 5xx : $x"
+  echo "503 « import en cours » (à part) : $occ"
+  ! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
   [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
   local tol=0
   [ "$x" = 0 ] || [ "$N" -lt 3 ] || tol=$(att_apercus_toleres "$W")
@@ -218,9 +221,11 @@ att24_controle_fin() {
     echo "ESSAI INCOMPLET : finis l'essai et relance"
     exit 2
   elif [ "$KO" = 0 ]; then
-    [ "$MODE" != essai ] || echo "$T0" > "$D/at$N-conforme.txt"
-    echo "CONTROLE $MODE : CONFORME"
-    exit 0
+    [ "$MODE" != essai ] || att_marque "$N" "$T0" || bad "marques de T$N non posées (journal de web ou $D illisible)"
+    [ "$KO" != 0 ] || {
+      echo "CONTROLE $MODE : CONFORME"
+      exit 0
+    }
   fi
   echo "CONTROLE $MODE : NON CONFORME"
   att_retour_ordre "$N"

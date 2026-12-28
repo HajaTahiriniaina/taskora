@@ -39,7 +39,7 @@ Restent après un retour : les pièces jointes, miniatures et fichiers créés (
 
 ## 4. Bascule
 
-La porte exige la marque `at1-conforme.txt` de la bascule de T1 en cours et **relance** `check-attachment-t1.sh chaud`, aussi en `DRY=1`, sur la dernière heure au plus (jamais avant la bascule de T1) : un 5xx récent est rouge, un 5xx isolé plus ancien, déjà vu et consigné, ne bloque plus. Un rouge efface la marque, T2 ne part pas ; pour la reposer, refaire les gestes puis `check-attachment-t1.sh essai <instant UTC après le 5xx>`. Tout contrôle rouge de T2, T3 ou T4 efface de même la marque de sa tranche. Un contrôle non conforme affiche les tranches à ramener d'abord.
+La porte exige la marque `at1-conforme.txt` de la bascule de T1 en cours et **relance** `check-attachment-t1.sh chaud`, aussi en `DRY=1`, **depuis l'instant jusqu'où vous avez acquitté** (`at1-acquitte.txt`, posé par l'essai conforme : la bascule de T1, ou l'instant donné à `essai`) : tout 5xx ou `ERROR` postérieur est rouge, quel que soit son âge. La lecture ne remonte pas plus loin que les journaux conservés par les conteneurs. Un rouge efface la marque, T2 ne part pas ; pour la reposer, consigner la cause, refaire les gestes puis `check-attachment-t1.sh essai <instant UTC après le 5xx>` : les 5xx ainsi écartés sont notés dans `at1-ecartes.txt`. Il en va de même de T2, T3 et T4 (`atN-ecartes.txt`), et tout contrôle rouge d'une tranche efface sa marque. Les 503 « un autre import est en cours » sont retranchés des 5xx, sauf import bloqué (plus de 3 en une heure, ou aucun import abouti après le dernier). Un contrôle non conforme affiche les tranches à ramener d'abord.
 
 
 ```
