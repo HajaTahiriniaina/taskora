@@ -149,6 +149,25 @@ corps_refuses() { # corps_refuses [SECONDES] : 401 sur board:8080 ET 413 de l'ex
   done
 }
 
+# Rejoue la limite du correctif dans le conteneur recréé : default.conf tel que relevé avant DC.
+rejouer_limite() {
+  local voulu="$D/dc-nginx-avant.conf"
+  (umask 077; conf_web > "$D/dc-nginx-actuel.conf") || return 1
+  if cmp -s "$D/dc-nginx-actuel.conf" "$voulu"; then
+    # Fichier déjà bon, mais nginx ne l'a peut-être pas relu (arrêt entre l'écriture et le rechargement).
+    hors docker exec "$(cont web)" sh -c 'nginx -t -q && nginx -s reload' || return 1
+    return 0
+  fi
+  (umask 077; sed '/# correctif-corps$/d' "$voulu" > "$D/dc-nginx-origine.conf") || return 1
+  cmp -s "$D/dc-nginx-actuel.conf" "$D/dc-nginx-origine.conf" ||
+    { echo "default.conf de web n'est pas celui d'origine : limite non rejouée"; return 1; }
+  hors docker exec "$(cont web)" cp -p "$CONF_NGINX" "$ORIG_NGINX" || return 1
+  hors docker cp "$voulu" "$(cont web):$CONF_NGINX.tmp" > /dev/null || return 1
+  # « cat > » garde les droits du fichier en place.
+  hors docker exec "$(cont web)" sh -c 'cat "$0.tmp" > "$0" && rm -f "$0.tmp" && nginx -t -q && nginx -s reload' "$CONF_NGINX" || return 1
+  echo "limite du correctif rejouée dans web"
+}
+
 # ---------------------------------------------------------------- le commit à déployer garde le correctif
 COMMIT_107=7a00ffdb34be8dac342a2fce369a60407e301d60
 contient_110() { # notification : multipart coupé (PR #110)
@@ -170,14 +189,33 @@ limite_dans_nginx() { # les 7 emplacements de board et de notification portent l
 # lignes sont comptées avant et après ; une table immobile doit être identique, une table qui a bougé doit
 # rester entre les deux comptes. Sinon on recommence (3 essais). Aucun contenu n'est affiché.
 REQ_TABLES="from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys')"
+# Le jetable : nom exact et étiquette, pour que le retour le retire sans rien prendre d'autre. Il garde une
+# copie de la base tant qu'il tourne (« kill -9 » : aucun piège ne passe).
+JETABLE="$PROJET-dc-restauration"
+ETIQUETTE_JETABLE="taskora.dc-restauration=$PROJET"
+jetables() { docker ps -aq --filter "name=^$JETABLE\$" --filter "label=$ETIQUETTE_JETABLE"; }
+# Ses données sont en mémoire : tmpfs de 512 Mio (fichiers d'un serveur neuf, journaux) plus 3 fois les tables,
+# mémoire du conteneur = tmpfs plus 768 Mio pour le serveur, sans échange disque.
+JETABLE_MAX_MIO=3072
+jetable_tmpfs() { echo $((512 + 3 * $1)); }
+jetable_memoire() { echo $((512 + 3 * $1 + 768)); }
+taille_base() { # Mio des tables (données et index), arrondis au-dessus ; code 1 si illisible
+  local o
+  o=$(dbq "select coalesce(sum(data_length+index_length),0) $REQ_TABLES" < /dev/null) || return 1
+  [[ "$o" =~ ^[0-9]+$ ]] || return 1
+  echo $(((o + 1048575) / 1048576))
+}
 requete_comptes() { # liste « base.table » sur l'entrée
   awk -F. '{printf "%sselect \047CNT\047, \047%s\047, count(*) from `%s`.`%s`", (NR > 1 ? " union all " : ""), $0, $1, $2} END {print ";"}'
 }
 sauvegarde_prouvee() ( # sauvegarde_prouvee ETIQUETTE ; sous-shell : le conteneur jetable est toujours retiré
-  R="$PROJET-dc-restauration"
+  R=$JETABLE
   trap 'hors docker rm -f "$R" > /dev/null 2>&1' EXIT
   trap 'exit 130' INT TERM HUP
   img=$(docker inspect "$(cont database)" --format '{{.Image}}') && [ -n "$img" ] || { echo "image de la base illisible"; exit 1; }
+  B=$(taille_base) || { echo "taille de la base illisible"; exit 1; }
+  mem=$(jetable_memoire "$B")
+  [ "$mem" -le "$JETABLE_MAX_MIO" ] || { echo "base trop grosse ($B Mio) pour la preuve de restauration en mémoire"; exit 1; }
   for essai in 1 2 3; do
     tables=$(dbq "select concat(table_schema,'.',table_name) $REQ_TABLES order by 1" < /dev/null) && [ -n "$tables" ] || { echo "tables illisibles"; exit 1; }
     q=$(requete_comptes <<< "$tables")
@@ -194,7 +232,8 @@ sauvegarde_prouvee() ( # sauvegarde_prouvee ETIQUETTE ; sous-shell : le conteneu
       echo "PANNE SIMULEE : restauration"
     fi
     hors docker rm -f "$R" > /dev/null 2>&1
-    hors docker run -d --name "$R" --network none --tmpfs /var/lib/mysql -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 "$img" > /dev/null ||
+    hors docker run -d --name "$R" --label "$ETIQUETTE_JETABLE" --network none --memory "${mem}m" --memory-swap "${mem}m" \
+      --tmpfs "/var/lib/mysql:size=$(jetable_tmpfs "$B")m" -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 "$img" > /dev/null ||
       { echo "MariaDB jetable non démarré"; exit 1; }
     fin=$((SECONDS + 180))
     # Le serveur d'initialisation n'écoute pas en TCP : une réponse TCP vient du serveur définitif.
@@ -206,6 +245,11 @@ sauvegarde_prouvee() ( # sauvegarde_prouvee ETIQUETTE ; sous-shell : le conteneu
     { cat "$f"; printf '%s\n' "$q" "select 'TAB', concat(table_schema,'.',table_name) $REQ_TABLES;"; } |
       docker exec -i "$R" mariadb -uroot -N -B > "$D/comptes-restaures.txt" 2> "$D/restauration.log" ||
       { echo "restauration en échec (journal : $D/restauration.log)"; exit 1; }
+    # Répétition seulement : arrêt brutal du script et de ce sous-shell, le jetable reste avec la copie.
+    if [ "$PROJET" != taskora ] && [ "${DC_PANNE:-}" = restauration:coupure ]; then
+      echo "PANNE SIMULEE : restauration:coupure"
+      kill -9 $$ "$(exec sh -c 'echo "$PPID"')"
+    fi
     if awk -F'\t' '
       FILENAME == ARGV[1] {a[$2] = $3; next}
       FILENAME == ARGV[2] {b[$2] = $3; next}

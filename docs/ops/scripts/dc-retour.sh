@@ -5,7 +5,8 @@
 # Le correctif « corps lu avant l'authentification » est remis (surcouche de board, limite nginx) : le retour
 # n'est annoncé complet que si un corps annoncé sans jeton rend 401 sur board:8080 et 413 de l'extérieur.
 # Appelé par dc-deployer.sh sur un rouge ; à la main : bash dc-retour.sh  (tant qu'aucune tranche n'est basculée).
-# La base, les volumes et les droits ajoutés (additifs) restent ; rien n'est supprimé.
+# La base, les volumes et les droits ajoutés (additifs) restent. Seul le MariaDB jetable de la preuve de
+# restauration, s'il est resté (arrêt brutal), est retiré : il garde une copie de la base.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 set -u -o pipefail
 trap '' INT TERM HUP PIPE
@@ -18,8 +19,15 @@ stop() { echo "ARRET DU RETOUR : $*"; exit 1; }
 . "$OPS/commun-dc.sh" || stop "commun-dc.sh"
 case "$OPS/" in "$CHECKOUT"/*) stop "lancer ces scripts depuis un autre dossier que le checkout de production" ;; esac
 
-[ -f "$ETAT" ] && [ "$(etat_lit releve)" = fait ] || { echo "aucun déploiement commun enregistré dans $D : rien à revenir"; exit 0; }
-[ "$(etat_lit retour)" != fait ] || { echo "retour déjà fait"; exit 0; }
+# Avant tout : un arrêt brutal pendant la sauvegarde laisse le jetable alors qu'aucun relevé n'est fait.
+reste=0
+j=$(jetables) || stop "liste des conteneurs illisible ; rien n'a été touché"
+if [ -n "$j" ]; then
+  if hors docker rm -f "$JETABLE" > /dev/null; then echo "$JETABLE retiré (copie de la base)"
+  else echo "ROUGE : copie de la base non retirée : docker rm -f $JETABLE"; reste=1; fi
+fi
+[ -f "$ETAT" ] && [ "$(etat_lit releve)" = fait ] || { echo "aucun déploiement commun enregistré dans $D : rien à revenir"; exit "$reste"; }
+[ "$(etat_lit retour)" != fait ] || { echo "retour déjà fait"; exit "$reste"; }
 AVANT=$(etat_lit compose_avant)
 APRES=$(etat_lit compose_apres)
 COMMIT_AVANT=$(etat_lit commit_avant)
@@ -47,7 +55,8 @@ fi
 etat_pose retour en-cours
 echo "== Retour : services neufs retirés (non routés)"
 for s in import attachment; do
-  [ -z "$(docker ps -aq --filter "name=^$(cont "$s")\$")" ] || { hors docker rm -f "$(cont "$s")" > /dev/null || stop "retrait de $s"; echo "$s retiré"; }
+  c=$(docker ps -aq --filter "name=^$(cont "$s")\$") || stop "liste des conteneurs illisible"
+  [ -z "$c" ] || { hors docker rm -f "$(cont "$s")" > /dev/null || stop "retrait de $s"; echo "$s retiré"; }
 done
 echo "== Checkout d'avant (${COMMIT_AVANT:0:12})"
 if [ "$(git -C "$CHECKOUT" rev-parse HEAD)" != "$COMMIT_AVANT" ]; then
@@ -91,7 +100,7 @@ if [ "$board_ok" != 1 ]; then
   exit 1
 fi
 
-ko=0
+ko=$reste
 bad() { echo "ROUGE : $*"; ko=1; }
 # L'ancienne image de web refuse un fichier d'amonts qui porte des clés inconnues : seules ces lignes-là sont
 # retirées (phase-7-gateway-workorder-g1.md §8.4), jamais « init --from-env ». Puis l'ancienne image doit
@@ -111,20 +120,6 @@ retirer_cles() {
   fi
   a=$(amonts_du_volume "$IMG_WEB_AVANT") && [ "$a" = "$(cat "$D/dc-amonts-avant.txt")" ] ||
     { echo "l'ancienne image ne relit pas les amonts d'avant"; return 1; }
-}
-# Rejoue la limite du correctif dans le conteneur recréé : default.conf tel que relevé avant DC.
-rejouer_limite() {
-  local voulu="$D/dc-nginx-avant.conf"
-  (umask 077; conf_web > "$D/dc-nginx-actuel.conf") || return 1
-  cmp -s "$D/dc-nginx-actuel.conf" "$voulu" && return 0
-  (umask 077; sed '/# correctif-corps$/d' "$voulu" > "$D/dc-nginx-origine.conf") || return 1
-  cmp -s "$D/dc-nginx-actuel.conf" "$D/dc-nginx-origine.conf" ||
-    { echo "default.conf de web n'est pas celui d'origine : limite non rejouée"; return 1; }
-  hors docker exec "$(cont web)" cp -p "$CONF_NGINX" "$ORIG_NGINX" || return 1
-  hors docker cp "$voulu" "$(cont web):$CONF_NGINX.tmp" > /dev/null || return 1
-  # « cat > » garde les droits du fichier en place.
-  hors docker exec "$(cont web)" sh -c 'cat "$0.tmp" > "$0" && rm -f "$0.tmp" && nginx -t -q && nginx -s reload' "$CONF_NGINX" || return 1
-  echo "limite du correctif rejouée dans web"
 }
 echo "== web"
 if change web; then

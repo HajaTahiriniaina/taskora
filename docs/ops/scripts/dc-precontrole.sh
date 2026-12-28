@@ -50,8 +50,12 @@ for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_U
 done
 ajouts_au_defaut "$A" || bad "import ou gateway déjà routé"
 for s in attachment import gateway; do
-  [ -z "$(docker ps -aq --filter "name=^$PROJET-$s-1\$")" ] || bad "un conteneur $s existe déjà"
+  c=$(docker ps -aq --filter "name=^$PROJET-$s-1\$") || stop "liste des conteneurs illisible"
+  [ -z "$c" ] || bad "un conteneur $s existe déjà"
 done
+# Par son nom seul : on le signale même sans étiquette. Il garde une copie de la base (arrêt brutal).
+c=$(docker ps -aq --filter "name=^$JETABLE\$") || stop "liste des conteneurs illisible"
+[ -z "$c" ] || bad "le conteneur $JETABLE existe (copie de la base) : bash $OPS/dc-retour.sh le retire"
 
 echo "== Correctif « corps lu avant l'authentification » (relevé ; le retour le remettra)"
 o=$(surcouche_board) || stop "conteneur board illisible"
@@ -159,6 +163,15 @@ echo "mémoire de Docker : $((mem / 1048576)) Mio (minimum $mini)"
 libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 echo "disque libre : ${libre} Gio"
 [ "${libre:-0}" -ge 5 ] || bad "moins de 5 Gio libres"
+# Preuve de restauration : jusqu'à 3 sauvegardes sur le disque, et la base entière en mémoire.
+if B=$(taille_base); then
+  echo "base : $B Mio ; MariaDB jetable : tmpfs $(jetable_tmpfs "$B") Mio, mémoire $(jetable_memoire "$B") Mio"
+  [ "$(jetable_memoire "$B")" -le "$JETABLE_MAX_MIO" ] || bad "base trop grosse pour la preuve de restauration en mémoire (jetable limité à $JETABLE_MAX_MIO Mio)"
+  besoin=$((5 + (3 * B + 1023) / 1024))
+  [ "${libre:-0}" -ge "$besoin" ] || bad "disque insuffisant pour les sauvegardes : $besoin Gio libres requis"
+else
+  bad "taille de la base illisible"
+fi
 
 [ "$ko" = 0 ] && echo "PRE-CONTROLE DC VERT" || echo "PRE-CONTROLE DC ROUGE : ne pas déployer"
 exit "$ko"

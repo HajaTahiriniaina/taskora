@@ -55,24 +55,70 @@ Ces lignes sont sans effet sur la pile d'avant DC (l'ancien compose ne les trans
 
 ## 4. Commandes, dans l'ordre
 
-Préalable : le correctif « corps lu avant l'authentification » (PR #109, `correctif-corps.sh nginx` puis `board`) est posé en production. La mémoire de Docker est suffisante (§8) **avant** de construire.
+Préalable : le correctif « corps lu avant l'authentification » (PR #109, `correctif-corps.sh nginx` puis `board`) est posé en production. Le commit gelé est dans `main`, répété (§10), et contient #107 (`7a00ffd`), #110 (multipart de notification coupé) et la limite de 2 Mo de `frontend/nginx.conf` (#109) : `dc-precontrole.sh` refuse tout autre commit.
 
-Le commit `<c>` contient #107 (`7a00ffd`), #110 (multipart de notification coupé) et la limite de 2 Mo de `frontend/nginx.conf` (#109) : `dc-precontrole.sh` refuse tout autre commit.
+Coller **un bloc à la fois**, dans le même terminal (zsh), et attendre la fin. Si ce qui s'affiche n'est pas ce qui est annoncé, s'arrêter. Les blocs sont écrits pour `s3 avec-import` : si le pilote de `backend/.env` est `local`, remplacer `s3` par `local` dans les trois commandes qui le portent.
 
-Depuis un worktree à jour de `main` (jamais depuis le checkout de production), `<c>` = le commit gelé et répété :
+**4.1** Récupérer le dépôt. À voir : aucune erreur (rien, ou les branches mises à jour).
+
 ```bash
 git -C /Users/macos/Sites/TrelloScoplan fetch origin
-bash docs/ops/scripts/dc-variables.sh s3 avec-import
-bash docs/ops/scripts/dc-construire.sh <c>                      # long ; ne recrée rien
-bash docs/ops/scripts/dc-precontrole.sh <c> s3 avec-import      # lecture seule
-bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 ```
+
+**4.2** Créer le worktree des scripts, jamais le checkout de production. À voir : `HEAD is now at …`. S'il existe déjà (`already exists`), le mettre à jour avec `git -C /Users/macos/Sites/wt-dc-go checkout --detach origin/main`.
+
+```bash
+git -C /Users/macos/Sites/TrelloScoplan worktree add --detach /Users/macos/Sites/wt-dc-go origin/main
+```
+
+**4.3** Lire le commit gelé dans le compte rendu. À voir : `commit` suivi de 40 caractères. Rien après `commit` : le compte rendu manque, s'arrêter. À recoller si le terminal est fermé.
+
+```bash
+C=$(sed -n 's/^REPETITION_DC=REUSSIE //p' /Users/macos/Sites/wt-dc-go/docs/reviews/*repetition-deploiement-commun*.md | tail -n 1); echo "commit $C"
+```
+
+**4.4** Variables du `.env` racine (§3). À voir : des lignes `ajouté : …`, aucune valeur, pas de ligne `REFUS`, puis `COMPOSE_FILE : ne pas le modifier maintenant`. En `s3`, poser ensuite à la main les variables `AWS_S3_*` et `ATTACHMENT_AWS_*` listées.
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-variables.sh s3 avec-import
+```
+
+**4.5** Mémoire de Docker (§8). À voir : un nombre d'au moins `9932111872` (9472 Mio). En dessous : allouer 10 Gio dans Docker Desktop (Settings, Resources), ce qui redémarre Docker, puis attendre 24 h avant la suite.
+
+```bash
+docker info --format '{{.MemTotal}}'
+```
+
+**4.6** Construire les images, 15 à 30 min sans coupure ; aucun conteneur n'est touché. À voir à la fin : `IMAGES CONSTRUITES pour …, rien n'est recréé`.
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-construire.sh "$C"
+```
+
+**4.7** Pré-contrôle, lecture seule. À voir à la fin : `PRE-CONTROLE DC VERT`. Une ligne `ROUGE` : ne pas déployer.
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-precontrole.sh "$C" s3 avec-import
+```
+
+**4.8** Déployer. À voir : `Tapez OUI` deux fois (trois en `local`), les lignes `== étape … faite`, puis `DEPLOIEMENT COMMUN TERMINE`. Faire aussitôt ce que la fin du script demande (ligne `COMPOSE_FILE` du `.env`). Sur un rouge, le retour part seul et doit finir par `RETOUR COMPLET`.
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-deployer.sh "$C" s3 avec-import
+```
+
+**4.9** Retour arrière, seulement si nécessaire et tant qu'aucune tranche n'est basculée. À voir à la fin : `RETOUR COMPLET`. `RETOUR PARTIEL` : lire les lignes `ROUGE`, puis relancer le même bloc.
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
+```
+
 `dc-deployer.sh` exige dans `docs/reviews/*repetition-deploiement-commun*.md` la ligne `REPETITION_DC=REUSSIE <c complet>` (dispense : `SANS_REPETITION=1`).
 
 ## 5. Ordre exact du déploiement
 
 1. Pré-contrôle ; accords (coupures ; sortie Internet d'import ; ACL du volume en local).
-2. Sauvegarde complète **prouvée restaurable** (MariaDB jetable de la même image, sans réseau, sans port ni volume, données en mémoire ; tables et nombres de lignes comparés ; conteneur retiré). Les lignes sont comptées avant et après la sauvegarde : une table immobile doit être identique, une table écrite entre-temps doit rester entre les deux comptes ; sinon 3 essais, puis arrêt. Puis surcouche de board et `default.conf` de web (correctif #109) ; étiquettes `avant-dc` des 5 images remplacées ; relevé des amonts, de la base et du convertisseur ; référence `verify` de board.
+2. Sauvegarde complète **prouvée restaurable** (MariaDB jetable de la même image, sans réseau, sans port ni volume, données en mémoire bornées : tmpfs de 512 Mio plus 3 fois les tables, mémoire du conteneur 768 Mio de plus, refus au-delà de 3072 Mio ; tables et nombres de lignes comparés ; conteneur retiré). Les lignes sont comptées avant et après la sauvegarde : une table immobile doit être identique, une table écrite entre-temps doit rester entre les deux comptes ; sinon 3 essais, puis arrêt. Puis surcouche de board et `default.conf` de web (correctif #109) ; étiquettes `avant-dc` des 5 images remplacées ; relevé des amonts, de la base et du convertisseur ; référence `verify` de board.
 3. Checkout sur `<c>` (`.env`, `backend/.env` et fichiers non suivis conservés).
 4. `db-init` (comptes `attachment`, `import`) ; `GRANT` de board (avec-import).
 5. `jwt-public`, `uploads-acl` (local), `attachment` ; **`storage-check`** (écrit, relit, supprime un objet de contrôle) ; 401 sans jeton.
@@ -88,8 +134,9 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 
 - **Reprise** : après un arrêt brutal, relancer la même commande `dc-deployer.sh` ; l'étape atteinte est dans `~/taskora-backups/deploiement-commun/dc-etat.txt`.
 - **Rouge, Ctrl-C, terminal fermé** : `dc-retour.sh` est lancé seul, non interruptible. Un Ctrl-C pendant `git checkout` ou `docker compose up` les laisse finir avant le retour.
+- **MariaDB jetable resté** (`kill -9`, coupure) : il garde une copie de la base. `dc-precontrole.sh` le signale en rouge ; `dc-retour.sh` le retire (nom exact `taskora-dc-restauration` et étiquette `taskora.dc-restauration`), même quand il n'y a rien d'autre à revenir.
 - **Ordre du retour** : `attachment` et `import` retirés ; checkout d'avant ; **board d'abord, avec la surcouche du correctif** ; puis `web`, `api`, `identity`, `notification`. Si board ne revient pas : retour partiel, `api` et `web` gardent leurs nouvelles images.
-- **web** : l'ancienne image refuse un fichier d'amonts à clés inconnues. Seules les quatre lignes ajoutées sont retirées ([§8.4 de l'ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md), **jamais `init --from-env`**), et l'ancienne image doit relire les amonts d'avant, sinon web n'est pas recréé. La limite nginx du correctif est ensuite **rejouée** dans le conteneur recréé.
+- **web** : l'ancienne image refuse un fichier d'amonts à clés inconnues. Seules les quatre lignes ajoutées sont retirées ([§8.4 de l'ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md), **jamais `init --from-env`**), et l'ancienne image doit relire les amonts d'avant, sinon web n'est pas recréé. La limite nginx du correctif est ensuite **rejouée** dans le conteneur recréé (fichier déjà bon : `nginx -t` et rechargement quand même).
 - **« RETOUR COMPLET »** n'est annoncé que si le corps annoncé sans jeton rend 401 sur `board:8080` et 413 de l'extérieur.
 - **web arrêté** : les amonts sont lus dans le volume par un conteneur jetable ; illisibles là aussi, le retour refuse sans rien toucher.
 - **Retour à la demande** : `bash docs/ops/scripts/dc-retour.sh`, tant qu'aucune tranche n'est basculée (refusé sinon). Restent en place, sans effet : schémas et comptes `attachment` et `import`, droit `INSERT` de board, `board.import_receipt`, ACL, variables du `.env`.
@@ -110,7 +157,20 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 
 - **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire, au moins 24 h avant le DC** (le changement redémarre Docker, et le pré-contrôle exige 24 h sans redémarrage). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
-- **Mesuré en répétition** ([compte rendu](../reviews/2026-12-27-repetition-deploiement-commun.md), puis run 52141159200 sur `b3eebed`, avant la preuve de restauration et le correctif au départ) : déploiement 69 à 114 s ; plus longues coupures : page et `/api/health` 0,4 à 0,7 s, tableaux 4,4 à 6,9 s, écriture d'un commentaire 5,1 à 7,3 s, notifications 3,9 à 5,9 s, `/api/me` 6,5 à 10,1 s. À reprendre avec le compte rendu de la version finale.
+- **Mesuré en répétition**, run [52237095015](https://github.com/HajaTahiriniaina/taskora/actions/runs/52237095015) (`cf01ada`, deux variantes vertes, runner GitHub), déploiement complet sous environ 5 requêtes par seconde :
+
+| | s3, avec import | local, sans import |
+|---|---|---|
+| page | 0,9 s | 0,5 s |
+| `/api/health` (Symfony) | 0,7 s | 0,7 s |
+| `/api/boards` | 7,4 s | 6,5 s |
+| `/api/me` | 10,2 s | 9,7 s |
+| `/api/notifications/unread-count` | 6,7 s | 5,4 s |
+| écriture d'un commentaire | 7,5 s (7 refus sur 151) | 6,3 s (7 sur 134) |
+| déploiement, portes et contrôles | 123 s | 104 s |
+| cycle panne puis retour | 26 à 157 s | 24 à 142 s |
+
+  Plus longue coupure par route. Construction : environ 90 s, cache chaud, donc optimiste.
 - **Réponse 400 isolée** sur `/api/notifications/unread-count` vue une fois (stockage local), cause non établie. La répétition garde désormais le journal de web avant et après sa recréation, l'heure et le corps de chaque réponse inattendue (artefact `mesures/`).
 - **Durée sur le Mac** (non mesurée) : la construction à froid est la partie longue (prévoir 15 à 30 min, sans coupure) ; le déploiement, quelques minutes.
 
@@ -120,8 +180,20 @@ bash docs/ops/scripts/dc-deployer.sh <c> s3 avec-import         # OUI demandé
 2. **Pilote `s3` ou `local`** (Q1 du plan d'attachment) et clé IAM distincte.
 3. **Gateway** : dans `main`, inactive. DC ne la construit pas, ne la démarre pas et ne lui route rien ; elle aura son image à sa séance.
 4. **Attachment T4** : les mineurs sont dans `main` (PR #106). `go-attachment-t4.sh` attend `REPETITION_ATTACHMENT_T4_COMMIT=<commit>` ; l'étiquette `org.opencontainers.image.revision` (`SOURCE_REVISION` de `dc-construire.sh`) doit valoir ce commit gelé.
-5. **Un seul commit pour toutes les portes** : les go d'attachment T4 (`REPETITION_ATTACHMENT_T4_COMMIT`) et d'import T1 (`REPETITION_IMPORT_T1_COMMIT`, code identique) exigent leur répétition sur le code déployé : rejouer ces répétitions et celle du DC sur le même commit gelé.
+5. **Un seul commit pour toutes les portes** (§10).
 
-## 10. Rejouer la version finale
+## 10. Commit gelé : répétitions à rejouer
 
-Quand toutes les corrections sont dans `main` : lancer le workflow `rehearsal-deploiement-commun` à la main avec `commit=<c>`, puis écrire le compte rendu `docs/reviews/<date>-repetition-deploiement-commun.md` avec la ligne `REPETITION_DC=REUSSIE <c>`. Seul le commit change. Les scripts ne sont à reprendre que si une correction ajoute un service, une variable, un droit, une migration non additive ou change une sonde.
+Geler `<c>` = la tête de `main` une fois fusionnées toutes les corrections **et les PR de scripts de bascule** (#99, #101, #102). Ce que chaque porte exige :
+
+| Porte | Ligne attendue dans `docs/reviews` | Lien au commit |
+|---|---|---|
+| DC (`dc-deployer.sh`) | `REPETITION_DC=REUSSIE <c>` | exact |
+| attachment T4 | `REPETITION_ATTACHMENT_T4=REUSSIE` et `REPETITION_ATTACHMENT_T4_COMMIT=<c>` | exact, comparé à la révision de l'image déployée |
+| import T1 | `REPETITION_IMPORT_T1=REUSSIE` et `REPETITION_IMPORT_T1_COMMIT=<c>` | même code : `services/board-service`, `services/import-service`, `services/pom.xml`, `frontend`, `backend`, `docker-compose.yml` |
+| notification T3, attachment T1 à T3 | `REPETITION_T3=REUSSIE`, `REPETITION_ATTACHMENT_T<n>=REUSSIE` | aucun |
+
+- **DC** : lancer le workflow `rehearsal-deploiement-commun` à la main avec `commit=<c>`, puis écrire `docs/reviews/<date>-repetition-deploiement-commun.md` avec la ligne ci-dessus (40 caractères).
+- **Attachment T4 et import T1** : `rehearsal-attachment-t24` et `rehearsal-import-t1` n'ont pas d'entrée « commit » : ils jouent la tête de la branche choisie. Les lancer tant que `main` est à `<c>`.
+- **Un commit qui ne change ensuite que `docs/`** (les comptes rendus) n'invalide rien, **à condition de déployer `<c>` et non ce commit** (bloc 4.3). Si le commit déployé changeait, les portes du DC et d'attachment T4 seraient à rejouer ; celle d'import T1 tiendrait tant que ses chemins ne bougent pas.
+- Les scripts de DC ne sont à reprendre que si une correction ajoute un service, une variable, un droit, une migration non additive ou change une sonde.
