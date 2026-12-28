@@ -46,5 +46,38 @@ expect "board recréé il y a 1 min : arrêt qui dit quand relancer" "$s" "ARRET
 expect "répétition (IMPORT_MARGE=0) : fenêtre au démarrage" "$(porte "$v" "$b" "$v" 0)" "depuis ${b}Z"
 expect "board illisible : arrêt" "$(porte "$v" illisible "$v")" "ARRET : board illisible"
 
+# La même porte, jusqu'au compte des 5xx : un 502 à +100 s d'une recréation est hors fenêtre, à +200 s il est
+# rouge. check-t2.sh est remplacé par un bouchon qui compte les 5xx du journal de web depuis la date reçue.
+jusqu_aux_5xx=$(awk '/^echo "== 6\./ { f = 1; next } f { print } f && /^porte .\^5xx/ { exit }' "$OPS/go-import-t1.sh")
+case "$jusqu_aux_5xx" in *"porte '^5xx"*) ;; *) bad "porte des 5xx de go-import-t1.sh introuvable" ;; esac
+T=$(mktemp -d "${TMPDIR:-/tmp}/test-chaine.XXXXXX") || exit 1
+# shellcheck disable=SC2016 # écrit tel quel dans le bouchon
+printf '%s\n' '#!/bin/bash' 'n=$(awk -v d="$2" '\''$1 >= d && / 502 /'\'' "$JOURNAL" | grep -c .)' \
+  'echo "5xx hors EN1 des notifications: $n"' > "$T/check-t2.sh"
+porte_5xx() { # porte_5xx SECONDES_APRES_LA_RECREATION [MARGE] : « verte » ou l'arrêt
+  local r
+  r=$(il_y_a 300)
+  echo "$(plus "$r" "$1") \"GET /api/boards HTTP/1.1\" 502 " > "$T/journal"
+  (
+    OPS=$T PROJET=t BASE=http://bouchon BOARD_D=$T IMPORT_BLOQUE_DIT=bloque R0=$r
+    export JOURNAL="$T/journal"
+    unset IMPORT_MARGE
+    [ -z "${2:-}" ] || IMPORT_MARGE=$2
+    stop() { echo "ARRET : $*" >&2; exit 1; }
+    docker() { [ "$1" != inspect ] || echo "$R0.123456789Z"; }
+    curl() { :; }
+    sleep() { :; }
+    import_attendre() { :; }
+    import_occupe() { cat > /dev/null; echo 0; }
+    import_bloque() { cat > /dev/null; return 1; }
+    eval "$jusqu_aux_5xx" > /dev/null || exit 1
+    echo verte
+  ) 2>&1 | sed -E 's/^ARRET : .*réponses 5xx.*/rouge 5xx/'
+}
+expect "502 à +100 s d'une recréation : ignoré" "$(porte_5xx 100)" "verte"
+expect "502 à +200 s d'une recréation : porte rouge" "$(porte_5xx 200)" "rouge 5xx"
+expect "témoin sans marge : le 502 à +100 s est vu" "$(porte_5xx 100 0)" "rouge 5xx"
+rm -f "$T/check-t2.sh" "$T/journal" && rmdir "$T"
+
 [ "$ko" = 0 ] && echo "gardes de la chaîne : tout vert" || echo "gardes de la chaîne : ROUGE"
 exit "$ko"

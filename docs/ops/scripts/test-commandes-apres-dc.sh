@@ -55,6 +55,36 @@ for k in NOTIFICATION_T3 ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 ATTACHMENT_T4
 done
 grep -qx "bash $S/wt-dc-go/docs/ops/scripts/mesures-attachment-t1.sh" "$T/appels" && ok "mesures de T1 présentes" || bad "mesures de T1 absentes"
 
+# Libellés : tout « … » de la page, du §5 du plan d'import et de l'écho final du go doit exister tel quel dans le
+# code du front (ou les messages d'import-service). Ce qui n'est pas un libellé de l'application est listé ici.
+REPO="$OPS/../../.."
+a_plat() { tr '\n' ' ' | tr -s ' '; }
+find "$REPO/frontend/src/app" "$REPO/services/import-service/src/main/java" -type f \
+  \( -name '*.ts' -o -name '*.html' -o -name '*.java' \) ! -name '*.spec.ts' -exec cat {} + | a_plat > "$T/code"
+[ -s "$T/code" ] || bad "code du front illisible"
+a_plat < "$PLAN" > "$T/page"
+awk '/^## 5\./ { f = 1 } /^## 6\./ { f = 0 } f' "$OPS/../plan-deploiement-import-T1.md" | a_plat > "$T/plan5"
+awk '/T1 D.IMPORT BASCULEE/ { f = 1 } f' "$OPS/go-import-t1.sh" | sed -E 's/^echo "//; s/"$//' | a_plat > "$T/echo"
+hors_front="Recette|Recette privée|CONTROLE essai : CONFORME|avec l'essai|relancer après |tableau ouvert"
+for d in page plan5 echo; do
+  cites=$(grep -oE '« [^«»]+ »' "$T/$d" | sed -E 's/^« //; s/ »$//; s/…$//' | sort -u)
+  [ -n "$cites" ] || bad "$d : aucun libellé relevé"
+  while IFS= read -r l; do
+    [[ "|$hors_front|" == *"|$l|"* ]] && continue
+    grep -qF -- "$l" "$T/code" || bad "$d : « $l » absent du code du front"
+  done <<< "$cites"
+  for l in 'Importer depuis Trello' 'Copier les pièces jointes dans Taskora' 'Importer'; do
+    grep -qF -- "« $l »" "$T/$d" || bad "$d : « $l » non cité"
+  done
+  grep -qF 'décocher' "$T/$d" || bad "$d : la case cochée par défaut n'est pas à décocher"
+done
+grep -qF 'copyFiles = signal(true)' "$T/code" || bad "la case n'est plus cochée par défaut : revoir les essais d'import"
+for l in 'Mon profil' 'Activer les notifications' 'Ajouter' 'Télécharger' 'Utiliser comme couverture' 'Supprimer' \
+  'Enregistrer' 'Supprimer la carte' 'Mettre à la corbeille' 'Supprimer définitivement'; do
+  grep -qF -- "« $l »" "$T/page" || bad "page : « $l » non cité"
+done
+[ "$ko" = 0 ] && ok "libellés cités : ceux du code du front"
+
 rm -rf "${T:?}"
 [ "$ko" = 0 ] && echo "commandes-apres-dc : tout vert" || echo "commandes-apres-dc : ROUGE"
 exit "$ko"
