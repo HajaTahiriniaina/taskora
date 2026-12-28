@@ -60,7 +60,7 @@ Ces lignes sont sans effet sur la pile d'avant DC (l'ancien compose ne les trans
 
 Préalable : le correctif « corps lu avant l'authentification » (PR #109, `correctif-corps.sh nginx` puis `board`) est posé en production. Le commit gelé est dans `main`, répété (§10), et contient #107 (`7a00ffd`), #110 (multipart de notification coupé) et la limite de 2 Mo de `frontend/nginx.conf` (#109) : `dc-precontrole.sh` refuse tout autre commit.
 
-Coller **un bloc à la fois**, dans le même terminal (zsh), et attendre la fin. Si ce qui s'affiche n'est pas ce qui est annoncé, s'arrêter. Les blocs sont écrits pour `s3 avec-import` : si le pilote de `backend/.env` est `local`, remplacer `s3` par `local` dans les trois commandes qui le portent.
+Tout se colle dans l'application **Terminal** du Mac (zsh), et nulle part ailleurs : `dc-deployer.sh` demande de taper `OUI` au clavier et s'arrête sans terminal. Coller **un bloc à la fois**, dans la même fenêtre, et attendre la fin. Si ce qui s'affiche n'est pas ce qui est annoncé, s'arrêter. Les blocs sont écrits pour `s3 avec-import` : si le pilote de `backend/.env` est `local`, remplacer `s3` par `local` dans les trois commandes qui le portent.
 
 **4.1** Récupérer le dépôt. À voir : aucune erreur (rien, ou les branches mises à jour).
 
@@ -86,7 +86,7 @@ C=$(sed -n 's/^REPETITION_DC=REUSSIE //p' /Users/macos/Sites/wt-dc-go/docs/revie
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-variables.sh s3 avec-import
 ```
 
-**4.5** Mémoire de Docker (§8). À voir : un nombre d'au moins `9932111872` (9472 Mio). En dessous : allouer 10 Gio dans Docker Desktop (Settings, Resources), ce qui redémarre Docker. Noter l'heure et la donner au contrôle suivant (`REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, heure du Mac) : contrôles verts et court essai, sans attente.
+**4.5** Mémoire de Docker (§8). À voir : un nombre d'au moins `9932111872` (9472 Mio). En dessous : allouer 10 Gio dans Docker Desktop (Settings, Resources), ce qui redémarre Docker. Noter l'heure : le redémarrage est voulu, et se déclare avant le bloc 4.7 en tapant, dans la même fenêtre de Terminal, `export REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"` avec l'heure réelle du Mac (deux heures au plus, séparées par une virgule : Mac, puis Docker). La variable doit être **exportée** : posée sans `export`, les scripts ne la voient pas. Puis contrôles verts et court essai, sans attente ; `unset REDEMARRAGE_VOULU` après le déploiement. Sans redémarrage voulu, ne rien poser.
 
 ```bash
 docker info --format '{{.MemTotal}}'
@@ -158,23 +158,23 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 
 ## 8. Ressources et durée
 
-- **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire** (le changement redémarre Docker : redémarrage voulu, à déclarer par `REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, puis contrôles verts et court essai, sans attente). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
+- **Mémoire de Docker** : avec import **9472 Mio au moins (allouer 10 Gio)**, sans import 7168 Mio. Au 27/12, Docker en avait 7835 (plan d'import) : **avec import, augmenter l'allocation avant de construire** (le changement redémarre Docker : redémarrage voulu, à déclarer par `export REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"` (bloc 4.5), puis contrôles verts et court essai, sans attente). `dc-construire.sh` prévient ; `dc-precontrole.sh` refuse. Limites : board 1024, identity 768, notification 512, attachment 1024, import 1536 Mio. La preuve de restauration ajoute un MariaDB dont les données tiennent en mémoire, le temps de la comparaison.
 - **Disque** : au moins 15 Gio libres avant construction, 5 Gio avant déploiement (contrôlés). Mesures : voir le compte rendu de répétition.
-- **Mesuré en répétition** (runner GitHub, déploiement complet sous environ 5 requêtes par seconde), runs [52237095015](https://github.com/HajaTahiriniaina/taskora/actions/runs/52237095015) (`cf01ada`) puis [52255220333](https://github.com/HajaTahiriniaina/taskora/actions/runs/52255220333) (`10d1448`, corrections de la contre-revue), deux variantes vertes à chaque fois. Valeurs « premier run / second run » :
+- **Mesuré en répétition sur le commit gelé `16946a8`** (runner GitHub, déploiement complet sous environ 5 requêtes par seconde), run [52306612641](https://github.com/HajaTahiriniaina/taskora/actions/runs/52306612641), [compte rendu](../reviews/2026-12-28-repetition-deploiement-commun.md) :
 
 | | s3, avec import | local, sans import |
 |---|---|---|
-| page | 0,9 / 0,7 s | 0,5 / 0,9 s |
-| `/api/health` (Symfony) | 0,7 / 0,7 s | 0,7 / 1,3 s |
-| `/api/boards` | 7,4 / 7,1 s | 6,5 / 6,8 s |
-| `/api/me` | 10,2 / 10,6 s | 9,7 / 10,3 s |
-| `/api/notifications/unread-count` | 6,7 / 6,3 s | 5,4 / 6,1 s |
-| écriture d'un commentaire | 7,5 / 7,4 s (7 puis 8 refus sur environ 155) | 6,3 / 7,4 s (7 puis 8 sur environ 140) |
-| déploiement, portes et contrôles | 123 / 129 s | 104 / 116 s |
-| cycle panne puis retour | 26 à 157 / 25 à 155 s | 24 à 142 / 25 à 155 s |
+| page | 0,7 s | 0,7 s |
+| `/api/health` (Symfony) | 0,7 s | 0,5 s |
+| `/api/boards` | 7,4 s | 4,5 s |
+| `/api/me` | 10,7 s | 6,9 s |
+| `/api/notifications/unread-count` | 6,0 s | 3,6 s |
+| écriture d'un commentaire | 7,4 s (8 refus sur 157) | 5,2 s (5 sur 110) |
+| déploiement, portes et contrôles | 129 s | 78 s |
+| cycle panne puis retour | 27 à 169 s | 21 à 133 s |
 
-  Plus longue coupure par route. Construction : environ 90 s, cache chaud, donc optimiste.
-- **Réponse 400 isolée** sur `/api/notifications/unread-count` vue une fois (stockage local), cause non établie. La répétition garde désormais le journal de web avant et après sa recréation, l'heure et le corps de chaque réponse inattendue (artefact `mesures/`).
+  Plus longue coupure par route ; prévoir une dizaine de secondes au pire (`/api/me`). Construction : 66 à 97 s, cache chaud, donc optimiste.
+- **Réponse 400 isolée** sur `/api/notifications/unread-count` vue une fois (stockage local), cause non établie. Non revue sur le commit gelé. La répétition garde désormais le journal de web avant et après sa recréation, l'heure et le corps de chaque réponse inattendue (artefact `mesures/`).
 - **Durée sur le Mac** (non mesurée) : la construction à froid est la partie longue (prévoir 15 à 30 min, sans coupure) ; le déploiement, quelques minutes.
 
 ## 9. Points tranchés et à trancher
