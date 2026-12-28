@@ -101,6 +101,22 @@ expect "rouge acquis (ko) : aucune attente" "$R ${L:-rien}" "0 rien"
 attendre 'KO=1'
 expect "rouge acquis (KO) : aucune attente" "$R ${L:-rien}" "0 rien"
 
+# Le contrôle à chaud est un autre processus : le go doit lui transmettre son rouge. On rejoue la ligne qui
+# précède l'appel et l'appel, avec un contrôle factice qui affiche l'attente reçue.
+mkdir -p "$T/faux-ops"
+for s in go-import-t1 go-notification-t1 go-notification-t2 go-notification-t3; do
+  appel=$(grep -B1 -E '^bash "\$OPS/check-[a-z0-9-]+\.sh" chaud ' "$OPS/$s.sh")
+  nom=$(sed -nE 's/^bash "\$OPS\/(check-[a-z0-9-]+\.sh)".*/\1/p' <<< "$appel")
+  [ -n "$nom" ] || { bad "$s : appel du contrôle à chaud introuvable"; continue; }
+  printf 'echo "attente=${IMPORT_ATTENTE_S:-defaut}"\n' > "$T/faux-ops/$nom"
+  for k in 0 1; do
+    G=$(env -u IMPORT_ATTENTE_S OPS="$T/faux-ops" T0=x bash -c 'set -u; bad() { :; }; ko=$1; eval "$2"' sh "$k" "$appel" 2>&1)
+    attendu=defaut
+    [ "$k" = 0 ] || attendu=0
+    expect "$s, ko=$k : attente transmise au contrôle à chaud" "$G" "attente=$attendu"
+  done
+done
+
 rm -rf "${T:?}"
 [ "$ko" = 0 ] && echo "gardes-gateway : tout vert" || echo "gardes-gateway : ROUGE"
 exit "$ko"
