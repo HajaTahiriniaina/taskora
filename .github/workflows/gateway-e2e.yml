@@ -653,7 +653,7 @@ jobs:
       CI: "true"
       ATTACHMENT_ROUTING_MARKER: ${{ contains(matrix.services, 'attachment') && 'on' || 'off' }}
       NOTIFICATION_ROUTING_MARKER: ${{ contains(matrix.services, 'notification') && 'on' || 'off' }}
-      BOARD_ROUTING_MARKER: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
+      BOARD_ROUTING_MARKER: ${{ contains(matrix.services, 'board') && 'on' || 'off' }}
       IMPORT_ROUTING_MARKER: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
       # Comme gateway-compat.yml : droits accordés par db-init et adresses internes (écoute 8088 de web).
       BOARD_GRANT_COMMENT_FILES: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}

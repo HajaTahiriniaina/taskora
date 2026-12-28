@@ -42,11 +42,18 @@ http {
   ssl_certificate_key /doubles/srv.key;
   map $http_authorization $connu {
     default 0;
-    "~oauth_consumer_key=\"0123456789abcdef0123456789abcdef\"" 1;
+    # Clé ET jeton factices de frontend/e2e/support/tranches.ts.
+    "~oauth_consumer_key=\"0123456789abcdef0123456789abcdef\", oauth_token=\"(jetonFactice){6}\"" 1;
+  }
+  # Comme un vrai service push : 401 sans signature VAPID (présence et forme ; signature non vérifiée).
+  map $http_authorization $vapid {
+    default 0;
+    "~^vapid t=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+, ?k=[A-Za-z0-9_-]{87}$" 1;
   }
   server {
     listen 443 ssl;
     server_name fcm.googleapis.com;
+    if ($vapid = 0) { return 401; }
     location /fcm/send/refuse { return 403; }
     location /fcm/send/parti { return 410; }
     location /fcm/send/ { return 201; }
