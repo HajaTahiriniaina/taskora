@@ -15,7 +15,7 @@ mkdir -p "$T/ops/scripts" "$T/a" "$T/n" "$T/i" "$T/checkout"
 jouer() { # jouer CODE [ARGS...] : CODE après commun-gateway.sh ; sortie dans $G, code dans $R
   local code=$1
   shift
-  G=$(OPS="$T/ops/scripts" D="$T" CHECKOUT="$T/checkout" PROJET=taskora-gw-test \
+  G=$(env OPS="$T/ops/scripts" D="$T" CHECKOUT="$T/checkout" PROJET=taskora-gw-test \
     D_ATTACH="$T/a" D_NOTIF="$T/n" D_IMPORT="$T/i" \
     bash -c 'set -u -o pipefail; . "$0/commun-gateway.sh"; '"$code" "$OPS" "$@" 2>&1 < /dev/null)
   R=$?
