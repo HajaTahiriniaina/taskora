@@ -88,6 +88,7 @@ cleanup() {
   trap - EXIT INT TERM
   [ -z "$GO_PID" ] || kill -TERM -- "-$GO_PID" 2> /dev/null
   [ -z "$BOUCLE_PID" ] || kill "$BOUCLE_PID" 2> /dev/null
+  [ -z "${RELEVE_PID:-}" ] || kill "$RELEVE_PID" 2> /dev/null
   fin_etape
   if [ "$STARTED" = 1 ]; then
     dc logs --no-color --timestamps > "$OUT/logs/compose.log" 2>&1
@@ -547,6 +548,18 @@ etape RB8 "mémoire : 4 transferts de 100 Mio pendant un import de 20 Mio ; 1 20
 export_de gros 1 2 gros 104857600
 export_de mille 3 1200 petit 15
 jq -nc '{name:"gros-export", lists:[{id:"l1",name:"Liste"}], cards:[range(3900) as $i | {id:"c\($i)", idList:"l1", idShort:($i+1), name:"Carte \($i)", desc:("abcde" * 1000)}]}' > "$OUT/exports/vingt.json" || die "export de 20 Mio"
+# Information seulement, lue depuis l'hôte (rien n'est ajouté au conteneur) : ce que memory.peak recouvre.
+# Aucun critère n'en dépend.
+cgroupe() { echo "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' "$(cid "$1")").scope"; }
+relever() { # dossier_cgroup fichier : mémoire anonyme et cache de fichiers, toutes les 0,2 s
+  while :; do
+    awk '$1 == "anon" { a = $2 } $1 == "file" { f = $2 } END { print a + 0, f + 0 }' "$1/memory.stat"
+    sleep 0.2
+  done > "$2" 2> /dev/null
+}
+CG="$(cgroupe attachment)"
+relever "$CG" "$OUT/logs/attachment-memoire.txt" &
+RELEVE_PID=$!
 G4=()
 for _ in 1 2 3 4; do importe gros; G4+=("$B"); done
 PIDS=()
@@ -557,6 +570,10 @@ done
 importe vingt
 ok "import de 20 Mio pendant les transferts"
 wait "${PIDS[@]}"
+kill "$RELEVE_PID" 2> /dev/null
+RELEVE_PID=""
+log "information, attachment : $(awk '$1 > a { a = $1 } $2 > f { f = $2 } END { if (NR == 0) print "relevé illisible"; else printf "mémoire anonyme au plus %d Mio, cache de fichiers au plus %d Mio, %d relevés", a / 1048576, f / 1048576, NR }' "$OUT/logs/attachment-memoire.txt")"
+log "information, attachment : memory.events $(tr '\n' ' ' < "$CG/memory.events" 2> /dev/null || echo illisible)"
 for b in "${G4[@]}"; do
   expect "transfert $b" "$(cat "$OUT/gros-$b.code") $(etat "$b")" "0 200 0 2 0 2"
 done
