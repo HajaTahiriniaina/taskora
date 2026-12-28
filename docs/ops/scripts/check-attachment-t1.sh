@@ -71,10 +71,17 @@ if [ "$MODE" = essai ]; then
   p=$(g '"GET /api/attachments/[0-9]+/content HTTP/[^"]*" 200 ')
   t=$(g '"GET /uploads/[^" ?]+\?download=1 HTTP/[^"]*" (200|206|301|302|304) ')
   echo "essai (réussites depuis T0) : image affichée $i ; aperçu d'un fichier $p ; téléchargement $t"
-  # Refus à un non-membre : la même pièce jointe servie (200) à un compte et refusée (404) à un autre.
+  # Refus à un non-membre : la même pièce jointe servie (200) à un compte et refusée (404) à un autre. Un 404
+  # qui suit une suppression (pièce, carte, liste, tableau, commentaire, corbeille) ne prouve rien, sauf si la
+  # pièce est de nouveau servie ensuite.
   refus=0
   for id in $(sed -nE 's#.*"GET /api/attachments/([0-9]+)/content HTTP/[^"]*" 404 .*#\1#p' <<< "$nav" | sort -u); do
-    [ "$(g "\"GET /api/attachments/$id/content HTTP/[^\"]*\" 200 ")" = 0 ] || refus=$((refus + 1))
+    awk -v id="$id" '
+      $0 ~ "\"DELETE /api/(attachments/" id "|(cards|lists|boards|comments)/[0-9]+|[^\" ?]*trash[^\" ?]*)([?][^\" ]*)? HTTP/[^\"]*\" 2" { supprime = 1 }
+      /"curl\// { next }
+      $0 ~ "\"GET /api/attachments/" id "/content HTTP/[^\"]*\" 200 " { vu = 1; if (attente) prouve = 1 }
+      $0 ~ "\"GET /api/attachments/" id "/content HTTP/[^\"]*\" 404 " { if (supprime) attente = 1; else refuse = 1 }
+      END { exit !(vu && (refuse || prouve)) }' <<< "$W" && refus=$((refus + 1))
   done
   echo "essai : contenu refusé à un compte non membre $refus"
   if [ "$refus" = 0 ]; then
@@ -83,6 +90,7 @@ if [ "$MODE" = essai ]; then
     echo "essai incomplet : connecté avec un compte non membre du tableau, console du navigateur, coller :"
     echo "  fetch('/api/attachments/${id:-<identifiant après le geste b>}/content',{headers:{Authorization:'Bearer '+localStorage.getItem('taskora.token')}}).then(r=>console.log(r.status))"
     echo "  attendu : 404"
+    echo "  après une suppression dans l'application, rouvrir ensuite l'aperçu de cette pièce avec un compte membre"
   fi
   [ "$i" -ge 1 ] && [ "$p" -ge 1 ] && [ "$t" -ge 1 ] || {
     echo "essai incomplet : sans essai, la tranche n'est pas conforme (D-SURV-ESSAI)"

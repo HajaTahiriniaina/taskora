@@ -302,6 +302,8 @@ att_apercus_toleres() {
 att_compte() {
   local l
   l=$(docker logs --since "$2" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  # api : les refus d'utilisateur de niveau 400 ne sont pas des erreurs (sans_4xx, session.sh).
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   grep -cE "$3" <<< "$l"
 }
 

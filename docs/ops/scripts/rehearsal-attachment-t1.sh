@@ -409,7 +409,12 @@ dit "référence exigée" "référence d'une décision écrite"
 gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-ABSENTE
 expect "référence inconnue, code" "$RC" 1
 dit "référence inconnue refusée" "absente de docs/specs/decisions.md"
-printf '\n- **D-REH-M3** : décision factice de répétition.\n' >> "$F/docs/specs/decisions.md"
+# La ligne citée doit nommer M3 ou M6 : le nom de la référence lui-même ne compte pas.
+printf '\n- **D-REH-M3-MUET** : décision factice sur un autre sujet (M30, M36).\n' >> "$F/docs/specs/decisions.md"
+gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M3-MUET
+expect "décision qui ne nomme ni M3 ni M6, code" "$RC" 1
+dit "décision hors sujet refusée" "ne nomme ni M3 ni M6"
+printf '\n- **D-REH-M3** : décision factice de répétition, M3 acceptée.\n' >> "$F/docs/specs/decisions.md"
 gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M3
 expect "dérogation référencée, code" "$RC" 0
 gs go-attachment-t1.sh DRY=1 SANS_REPETITION=1
@@ -588,6 +593,23 @@ ARGS=(essai)
 gs check-attachment-t1.sh
 expect "sans le refus d'un compte non membre, code" "$RC" 2
 dit "refus non membre demandé" "compte non membre"
+# Un 404 qui suit la suppression de la pièce ne prouve rien, sauf si elle est de nouveau servie ensuite.
+ligne() { printf '10.0.0.1 - - [x] "%s HTTP/1.1" %s 5 "-" "Mozilla"' "$1" "$2"; }
+piece='GET /api/attachments/999999/content'
+for suppression in 'DELETE /api/attachments/999999' 'DELETE /api/cards/999999'; do
+  ARGS=(essai)
+  gs check-attachment-t1.sh REH_AJOUT="$(ligne "$piece" 200)
+$(ligne "$suppression" 204)
+$(ligne "$piece" 404)" REH_AJOUT_DE=web
+  expect "404 après « $suppression », code" "$RC" 2
+  dit "404 après suppression non compté" "contenu refusé à un compte non membre 0"
+done
+ARGS=(essai)
+gs check-attachment-t1.sh REH_AJOUT="$(ligne "$piece" 200)
+$(ligne 'DELETE /api/cards/999999' 204)
+$(ligne "$piece" 404)
+$(ligne "$piece" 200)" REH_AJOUT_DE=web
+dit "404 après suppression d'une autre carte, pièce encore servie ensuite : compté" "contenu refusé à un compte non membre 1"
 reg="$(curl -fsS -m 30 -H 'Content-Type: application/json' \
   --data "$(jq -nc --arg p "$password" '{name:"Bob",email:"bob-at1@exemple.test",password:$p}')" "$BASE/api/auth/register")" || die "inscription du non-membre"
 (umask 077; echo "Authorization: Bearer $(jq -r .token <<< "$reg")" > "$PRIVE/h2")
@@ -603,6 +625,16 @@ gs check-attachment-t1.sh REH_AJOUT='10.0.0.1 - - [x] "GET /uploads/y HTTP/1.1" 
 expect "un 5xx au journal, code" "$RC" 1
 dit "5xx signalé" "1 réponses 5xx"
 expect "contrôle relancé rouge : marque effacée" "$(marque)" absente
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "contrôle avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
 gs go-attachment-t1.sh
 expect "go rejoué avec T1 routée, code" "$RC" 1
 dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
