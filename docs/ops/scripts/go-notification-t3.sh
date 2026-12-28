@@ -54,6 +54,7 @@ heure_propre() {
   # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
   curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
   sleep 2
+  import_attendre "$d"
   w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
   q=$(grep -cE '" [0-9]{3} ' <<< "$w")
   [ "$q" -ge 1 ] || stop "aucune requête dans le journal de web depuis $d : rien n'est contrôlé"
@@ -68,7 +69,7 @@ heure_propre() {
   done
   echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
   echo "503 « import en cours » (à part) : $occ"
-  ! import_bloque <<< "$w" || stop "import bloqué depuis $d (plus de 3 réponses 503 « import en cours », ou aucun import abouti après la dernière) : transmettre cette sortie"
+  ! import_bloque <<< "$w" || stop "$IMPORT_BLOQUE_DIT (depuis $d) : transmettre cette sortie"
   [ "$x" = 0 ] || stop "$x réponses 5xx depuis $d : transmettre cette sortie"
   [ "$e" = " notification 0 board 0 identity 0 api 0" ] || stop "lignes d'erreur depuis $d ($e ) : transmettre cette sortie"
 }
