@@ -98,16 +98,28 @@ class ImportRoutingCompatTest {
 
   @Test
   @DisplayName(
-      "SC-IMPORT-017 POST /internal/imports/trello : 404 JSON sur l'écoute 80 et sur 8088, import-service ne sert aucune route interne")
+      "SC-IMPORT-017 routes internes : 404 JSON sur l'écoute 80, chemins fermés de 8088 en 404, import-service ne sert aucune route interne")
   void internalNotExposed() {
     Response web =
         as(WEB, null).contentType("application/json").body("{}").post("/internal/imports/trello");
     assertThat(web.statusCode()).isEqualTo(404);
     assertThat(isJson(web)).isTrue();
     assertThat(web.getHeader(MARKER)).isNull();
-    Response claim =
-        as(CLAIM, null).contentType("application/json").body("{}").post("/internal/imports/files");
-    assertThat(claim.statusCode()).isEqualTo(404);
+    // 8088 relaie POST /internal/imports/files et .../trello/<id>/abandon (import T2) : tout le
+    // voisinage reste fermé.
+    List<String[]> closed =
+        List.of(
+            new String[] {"GET", "/internal/imports/files"},
+            new String[] {"POST", "/internal/imports/files/"},
+            new String[] {"POST", "/internal/imports/filesX"},
+            new String[] {"GET", "/internal/imports/trello/1/abandon"},
+            new String[] {"POST", "/internal/imports/trello/abc/abandon"},
+            new String[] {"POST", "/internal/imports/trello/1/abandon/"},
+            new String[] {"POST", "/internal/imports"});
+    for (String[] route : closed) {
+      Response claim = as(CLAIM, null).request(route[0], route[1]);
+      assertThat(claim.statusCode()).as("8088 %s %s", route[0], route[1]).isEqualTo(404);
+    }
     Response direct =
         as(IMPORT, null)
             .contentType("application/json")

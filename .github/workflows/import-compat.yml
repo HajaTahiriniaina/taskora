@@ -4,7 +4,7 @@
 #   import-compat         pile compose jetable : compte MariaDB (SC-IMPORT-033), routage (SC-IMPORT-017,
 #                         aucune route basculée en T0), garde de dérive de l'oracle PHP, démarrage
 #                         d'import-service, fuite des journaux (SC-IMPORT-031) ;
-#   import-compat-t1      passes T1 (miroir, routage, commandes) ;
+#   import-compat-t1      passes T1 (miroir, routage, commandes) et passe E (routage de T2) ;
 #   import-memory         SC-IMPORT-050 : mémoire d'import et de board en conteneur complet.
 # Aucun appel à Trello : réseau import-egress jamais attaché, aucun secret Trello.
 name: import-compat
@@ -442,6 +442,17 @@ jobs:
         run: |
           $COMPOSE run --rm --no-deps -T -v "$RUNNER_TEMP/state:/state" board \
             --board.verify=check --board.verify.baseline-file=/state/board.json
+
+      # SC-IMPORT-066 (import-t2.md IT2-3) : les 4 routes de T2 suivent leur clé, puis reviennent. Aucun appel à
+      # Trello (identifiants mal formés) ; l'abandon passe par web:8088 vers board-service.
+      - name: "Passe E : IMPORT_T2_UPSTREAM=import:8080, puis retour à api:80"
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=import:8080
+          docker/compat-runner/import-run.sh t2-e ImportRoutingT2CompatTest -Dcompat.import.t2=import
+          $COMPOSE exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80
+          docker/compat-runner/import-run.sh t2-retour ImportRoutingT2CompatTest
 
       # Toujours exécuté et bloquant : journaux de la pile (dont board et web), sorties des commandes
       # et rapports. Publiés seulement s'ils sont propres.

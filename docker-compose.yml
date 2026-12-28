@@ -53,6 +53,8 @@ services:
       BOARD_GRANT_TRELLO_IMPORT: ${BOARD_GRANT_TRELLO_IMPORT:-off}
       # Schéma et compte attachment (attachment-migration.md §4.4) ; vide = non créés.
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
+      # Droits par colonne d'attachment sur card et comment (copie des fichiers Trello, import T2) : on | off.
+      ATTACHMENT_GRANT_TRELLO_FILES: ${ATTACHMENT_GRANT_TRELLO_FILES:-off}
       # Schéma et compte notification (notification-migration.md §3) ; vide = non créés.
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
       # Schéma et compte import (I-ADR-2) ; vide = non créés.
@@ -222,6 +224,7 @@ services:
       # INSERT de board sur taskora.trello_import_file (import T1, I-ADR-10) : on | off, défaut off.
       BOARD_GRANT_TRELLO_IMPORT: ${BOARD_GRANT_TRELLO_IMPORT:-off}
       ATTACHMENT_DB_PASSWORD: ${ATTACHMENT_DB_PASSWORD:-}
+      ATTACHMENT_GRANT_TRELLO_FILES: ${ATTACHMENT_GRANT_TRELLO_FILES:-off}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-}
       IMPORT_DB_PASSWORD: ${IMPORT_DB_PASSWORD:-}
     volumes:
@@ -457,6 +460,9 @@ services:
       GOTENBERG_URL: http://converter:3000
       # Secret dédié de board → attachment (T4, U12) : au moins 32 caractères, distinct des autres.
       INTERNAL_SECRET_BOARD_TO_ATTACHMENT: ${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:-}
+      # Secret dédié d'import → attachment (T2 d'import, I-ADR-15) : facultatif. Vide, trop court ou réutilisé :
+      # le service démarre et répond 401 sur /internal/imports/**.
+      INTERNAL_SECRET_IMPORT_TO_ATTACHMENT: ${INTERNAL_SECRET_IMPORT_TO_ATTACHMENT:-}
       JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
       # on = en-tête X-Taskora-Backend: attachment (tests de routage, CI et recette ; off en exploitation).
       ATTACHMENT_ROUTING_MARKER: ${ATTACHMENT_ROUTING_MARKER:-off}

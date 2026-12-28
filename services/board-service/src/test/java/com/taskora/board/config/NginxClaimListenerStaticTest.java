@@ -354,7 +354,7 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "U14-T2 — écoute 8088 : six locations relayées, exactement le claim, « location = /internal/notifications » (T3), « location = /internal/imports/trello » (SC-IMPORT-049) et les trois du port de stockage (SC-ATTACH-066)")
+      "U14-T2 — écoute 8088 : huit locations relayées, exactement le claim, « location = /internal/notifications » (T3), « location = /internal/imports/trello » (SC-IMPORT-049), les deux de l'import T2 (files et abandon) et les trois du port de stockage (SC-ATTACH-066)")
   void onlyClaimIsRelayed() {
     List<Block> relayed =
         internalServer().blocks("location").stream()
@@ -366,6 +366,8 @@ class NginxClaimListenerStaticTest {
             CLAIM_LOCATION,
             "location = /internal/notifications",
             "location = /internal/imports/trello",
+            "location = /internal/imports/files",
+            "location ~ ^/internal/imports/trello/(?<import_board_id>[0-9]+)/abandon$",
             "location = /internal/storage/inspect",
             "location = /internal/storage/release",
             "location ~ ^/internal/attachments/(?<storage_attachment_id>[0-9]+)/thumbnail$");
@@ -810,6 +812,8 @@ class NginxClaimListenerStaticTest {
             "http://$upstream_board_t1",
             "http://$upstream_notification_t3",
             "http://board:8080",
+            "http://attachment:8080",
+            "http://board:8080",
             "http://$upstream_attachment_t4",
             "http://$upstream_attachment_t4",
             "http://$upstream_attachment_t4");
@@ -836,6 +840,8 @@ class NginxClaimListenerStaticTest {
             CLAIM_LOCATION + " [1s]",
             "location = /internal/notifications [1s]",
             "location = /internal/imports/trello [2s]",
+            "location = /internal/imports/files [2s]",
+            "location ~ ^/internal/imports/trello/(?<import_board_id>[0-9]+)/abandon$ [2s]",
             "location = /internal/storage/inspect [1s]",
             "location = /internal/storage/release [1s]",
             "location ~ ^/internal/attachments/(?<storage_attachment_id>[0-9]+)/thumbnail$ [1s]");

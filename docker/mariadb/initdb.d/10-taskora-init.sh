@@ -43,7 +43,9 @@
 #   NOTIFICATION_DB_PASSWORD (facultatif : vide = schéma et compte notification ni créés ni modifiés),
 #   IMPORT_DB_PASSWORD (facultatif : vide = schéma et compte import ni créés ni modifiés),
 #   BOARD_GRANT_TRELLO_IMPORT (on | off, défaut off : INSERT sur taskora.trello_import_file pour board,
-#   import T1 ; tout rejeu sans « on » retire ce droit, comme BOARD_GRANT_COMMENT_FILES).
+#   import T1 ; tout rejeu sans « on » retire ce droit, comme BOARD_GRANT_COMMENT_FILES),
+#   ATTACHMENT_GRANT_TRELLO_FILES (on | off, défaut off : droits par colonne sur taskora.card et
+#   taskora.comment pour attachment, import T2 ; même règle de rejeu).
 set -eu
 
 : "${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD manquant}"
@@ -108,6 +110,11 @@ for t in user $BOARD_DML_TABLES $BOARD_READ_TABLES; do
   board_tables_expected=$((board_tables_expected + 1))
   board_tables_in="${board_tables_in:+$board_tables_in,}'$t'"
 done
+ATTACHMENT_GRANT_TRELLO_FILES="${ATTACHMENT_GRANT_TRELLO_FILES:-off}"
+case "$ATTACHMENT_GRANT_TRELLO_FILES" in
+  on|off) ;;
+  *) echo "taskora-init: ATTACHMENT_GRANT_TRELLO_FILES doit valoir on ou off" >&2; exit 1 ;;
+esac
 has_board_tables=$(echo "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${APP_DB}' AND TABLE_NAME IN (${board_tables_in});" \
   | sql "$@" --batch --skip-column-names)
 
@@ -141,6 +148,15 @@ has_attachment_columns=$(echo "SELECT COUNT(*) FROM information_schema.COLUMNS W
 attachment_taskora_ready=0
 if [ "$has_attachment_tables" = "$attachment_tables_expected" ] && [ "$has_attachment_columns" = "$attachment_columns_expected" ]; then
   attachment_taskora_ready=1
+fi
+
+# Import T2 (ordre de travail §4) : 6 colonnes de card et comment contrôlées avant d'émettre, à part : une
+# colonne absente ne doit pas priver attachment de ses droits du §4.4.
+attachment_trello_ready=0
+has_trello_columns=$(echo "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='${APP_DB}' AND (TABLE_NAME, COLUMN_NAME) IN (('card','description'),('card','cover_attachment_id'),('card','cover'),('comment','id'),('comment','card_id'),('comment','content'));" \
+  | sql "$@" --batch --skip-column-names)
+if [ "$attachment_taskora_ready" = "1" ] && [ "$has_trello_columns" = "6" ]; then
+  attachment_trello_ready=1
 fi
 
 # notification-migration.md §3 : mêmes règles, 6 tables et 14 colonnes contrôlées avant d'émettre.
@@ -266,6 +282,13 @@ GRANT SELECT (board_id, user_id, role) ON \`${APP_DB}\`.\`board_member\` TO 'att
 GRANT SELECT (id, email, name, avatar_color) ON \`${APP_DB}\`.\`user\` TO 'attachment'@'%';
 SQL
     fi
+    if [ "$ATTACHMENT_GRANT_TRELLO_FILES" = "on" ] && [ "$attachment_trello_ready" = "1" ]; then
+      # Import T2 seulement (I-ADR-15) : réécriture des liens et couverture pendant la copie.
+      cat <<SQL
+GRANT SELECT (description, cover_attachment_id), UPDATE (description, cover_attachment_id, cover) ON \`${APP_DB}\`.\`card\` TO 'attachment'@'%';
+GRANT SELECT (id, card_id, content), UPDATE (content) ON \`${APP_DB}\`.\`comment\` TO 'attachment'@'%';
+SQL
+    fi
   fi
   if [ -n "${NOTIFICATION_DB_PASSWORD:-}" ]; then
     npw=$(sql_escape "$NOTIFICATION_DB_PASSWORD")
@@ -333,8 +356,10 @@ else
 fi
 if [ -z "${ATTACHMENT_DB_PASSWORD:-}" ]; then
   echo "taskora-init: ATTACHMENT_DB_PASSWORD absent : schéma et compte attachment ni créés ni modifiés."
+elif [ "$attachment_taskora_ready" = "1" ] && [ "$ATTACHMENT_GRANT_TRELLO_FILES" = "on" ] && [ "$attachment_trello_ready" != "1" ]; then
+  echo "taskora-init: OK partiel — colonnes de card ou comment absentes (${has_trello_columns}/6) : droits des fichiers Trello non accordés."
 elif [ "$attachment_taskora_ready" = "1" ]; then
-  echo "taskora-init: OK (schéma attachment, compte attachment, droits sur ${APP_DB} selon attachment-migration.md §4.4)"
+  echo "taskora-init: OK (schéma attachment, compte attachment, droits sur ${APP_DB} selon attachment-migration.md §4.4, fichiers Trello : ${ATTACHMENT_GRANT_TRELLO_FILES})"
 else
   echo "taskora-init: OK partiel — tables ou colonnes de ${APP_DB} absentes (${has_attachment_tables}/${attachment_tables_expected} tables, ${has_attachment_columns}/${attachment_columns_expected} colonnes) :"
   echo "taskora-init: droits du compte attachment sur ${APP_DB} à accorder en relançant ce script (service db-init)."

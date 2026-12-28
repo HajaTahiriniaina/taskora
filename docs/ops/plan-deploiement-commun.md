@@ -12,11 +12,11 @@ Checkout `/Users/macos/Sites/TrelloScoplan` à `a2b018a` ; images d'identity, bo
 
 | Service | Ce qui change (compose) | Image | DC fait | Coupure attendue |
 |---|---|---|---|---|
-| `database` | 3 variables lues par l'init (`IMPORT_DB_PASSWORD`, `BOARD_GRANT_TRELLO_IMPORT`) | inchangée (digest) | **non recréée** | aucune |
+| `database` | 4 variables lues par l'init (`IMPORT_DB_PASSWORD`, `BOARD_GRANT_TRELLO_IMPORT`, `ATTACHMENT_GRANT_TRELLO_FILES`) | inchangée (digest) | **non recréée** | aucune |
 | `converter` | rien (`attachment` le joint par le réseau `converter`) | inchangée | non recréé | aucune |
 | `db-init` | mêmes variables, nouveau script d'init | inchangée | joué une fois, conteneur jetable | aucune |
 | `api` | 2 secrets de board en plus de l'ancien | nouvelle (second secret accepté) | recréé | Symfony : `/api` non basculé, `/uploads` |
-| `web` | clés `IMPORT_T1/T2_UPSTREAM` | nouvelle (emplacements internes, import) | recréé ; fichier d'amonts complété à `api:80` | tout le site, quelques secondes |
+| `web` | clés `IMPORT_T1/T2_UPSTREAM` | nouvelle (emplacements internes, import T1 et T2) | recréé ; fichier d'amonts complété à `api:80` | tout le site, quelques secondes |
 | `identity` | rien | nouvelle (DNS #93 et #96, correctifs de l'image de base) | recréé | connexion, compte |
 | `notification` | relais des bannières, secret | nouvelle (T3) | recréé | notifications et appareils |
 | `board` | 1024 Mio, secrets et adresses fixes, secret d'import | nouvelle (tas à 60 %, T3, T4, import) | recréé **en dernier** | tableaux, cartes, commentaires |
@@ -31,6 +31,8 @@ Le `docker-compose.yml` du nouveau commit diffère pour `database` (variables) :
 
 `db-init` est lancé avec `BOARD_DB_PASSWORD` et `NOTIFICATION_DB_PASSWORD` vides : les droits de `board` et de `notification` ne sont ni retirés ni réécrits (seul `identity` est réécrit à l'identique, quelques ms). Le seul droit ajouté à `board` est `INSERT` sur `trello_import_file` (avec-import).
 
+Import T2 (avec-import) : `attachment`, compte neuf, reçoit en plus `SELECT (description, cover_attachment_id)` et `UPDATE (description, cover_attachment_id, cover)` sur `taskora.card`, `SELECT (id, card_id, content)` et `UPDATE (content)` sur `taskora.comment`. Ce droit ne gêne ni Symfony ni board avant la bascule : un `GRANT` ne vise que le compte nommé (ni celui de Symfony ni celui de board ne changent), ne touche ni au schéma ni aux données, et le seul code qui écrit avec lui est `/internal/imports/files`, qu'import-service n'appelle que pour les requêtes routées par `IMPORT_T2_UPSTREAM` (à `api:80`).
+
 ## 3. Variables du `.env` racine
 
 `bash docs/ops/scripts/dc-variables.sh <s3|local> <avec-import|sans-import>` (vous seul ; `DRY=1` liste sans écrire). Ajout seulement, sauvegarde en 0600, secrets générés sans affichage, refus d'une clé déjà présente (code 3 : vérifier la ligne nommée ; `dc-precontrole.sh` la juge ensuite).
@@ -44,6 +46,7 @@ Le `docker-compose.yml` du nouveau commit diffère pour `database` (variables) :
 | `INTERNAL_SECRET_IMPORT_TO_BOARD`, `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` | secrets générés | toujours (board les lit : pas de seconde recréation le jour de l'accord) |
 | `IMPORT_DB_PASSWORD` | secret généré | avec-import |
 | `BOARD_GRANT_TRELLO_IMPORT` | `on` | avec-import |
+| `ATTACHMENT_GRANT_TRELLO_FILES` | `on` | avec-import |
 | `AWS_S3_BUCKET`, `AWS_S3_REGION`, `AWS_S3_ENDPOINT`, `AWS_S3_PREFIX`, `AWS_S3_PUBLIC_URL` | **à la main**, mêmes valeurs que `backend/.env` (une valeur vide là-bas peut rester absente) | s3 |
 | `ATTACHMENT_AWS_ACCESS_KEY_ID`, `ATTACHMENT_AWS_SECRET_ACCESS_KEY` | **à la main**, clé distincte de celle d'`api` : `GetObject`, `PutObject`, `DeleteObject` sur `<bucket>/<préfixe>*`, `ListBucket` limité au préfixe | s3 |
 
@@ -120,12 +123,12 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 1. Pré-contrôle ; accords (coupures ; sortie Internet d'import ; ACL du volume en local).
 2. Sauvegarde complète **prouvée restaurable** (MariaDB jetable de la même image, sans réseau, sans port ni volume, données en mémoire bornées : tmpfs de 512 Mio plus 3 fois les tables, mémoire du conteneur 768 Mio de plus, refus au-delà de 3072 Mio ; tables et nombres de lignes comparés ; conteneur retiré). Les lignes sont comptées avant et après la sauvegarde : une table immobile doit être identique, une table écrite entre-temps doit rester entre les deux comptes ; sinon 3 essais, puis arrêt. Puis surcouche de board et `default.conf` de web (correctif #109) ; étiquettes `avant-dc` des 5 images remplacées ; relevé des amonts, de la base et du convertisseur ; référence `verify` de board.
 3. Checkout sur `<c>` (`.env`, `backend/.env` et fichiers non suivis conservés).
-4. `db-init` (comptes `attachment`, `import`) ; `GRANT` de board (avec-import).
+4. `db-init` (comptes `attachment`, `import` ; droits des fichiers Trello avec-import) ; `GRANT` de board (avec-import).
 5. `jwt-public`, `uploads-acl` (local), `attachment` ; **`storage-check`** (écrit, relit, supprime un objet de contrôle) ; 401 sans jeton.
 6. `import` (avec-import) ; 401.
 7. `notification`, puis `api`, puis `web`, puis `identity`. La nouvelle image de web reprend le fichier d'amonts sans changer une valeur et y ajoute quatre clés : `IMPORT_T1/T2_UPSTREAM=api:80`, `API_GATEWAY_UPSTREAM=legacy`, `GATEWAY_LOGIN_LIMIT=off`. **La gateway n'est ni démarrée ni routée** (contrôlé).
 8. Sondes de l'adresse fixe, sans écriture, **avant** board : notifications (400) et stockage (400, 400, 404, 401) vers Symfony, le service et `web:8088`.
-9. `board` : 1024 Mio et tas à 60 %, adresses fixes, secrets.
+9. `board` : 1024 Mio et tas à 60 %, adresses fixes, secrets. Puis les relais d'import T2 sur `web:8088`, sans écriture : `/internal/imports/files` et `/internal/imports/trello/<id>/abandon` rendent 401 sans secret et, avec-import, 400 avec le secret d'import.
 10. Contrôles complets : santé, 0 redémarrage, base non recréée, droits, `verify` de board, outbox vide, 0 `ERROR` ; une requête sans jeton au corps annoncé de plusieurs Mo rend **401 sur `board:8080` et 413 de l'extérieur** (#107 et la limite de l'image remplacent le correctif à chaud) ; `dc-fin.txt` (lu par la porte de T3).
 
 Écart avec le plan d'import (« board puis web ») : board passe en dernier, parce que les adresses `web:8088` de T3 et T4 doivent exister avant qu'il les appelle. Rien n'est routé vers import : l'ordre est sans effet pour lui.
@@ -139,7 +142,7 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 - **web** : l'ancienne image refuse un fichier d'amonts à clés inconnues. Seules les quatre lignes ajoutées sont retirées ([§8.4 de l'ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md), **jamais `init --from-env`**), et l'ancienne image doit relire les amonts d'avant, sinon web n'est pas recréé. La limite nginx du correctif est ensuite **rejouée** dans le conteneur recréé (fichier déjà bon : `nginx -t` et rechargement quand même).
 - **« RETOUR COMPLET »** n'est annoncé que si le corps annoncé sans jeton rend 401 sur `board:8080` et 413 de l'extérieur.
 - **web arrêté** : les amonts sont lus dans le volume par un conteneur jetable ; illisibles là aussi, le retour refuse sans rien toucher.
-- **Retour à la demande** : `bash docs/ops/scripts/dc-retour.sh`, tant qu'aucune tranche n'est basculée (refusé sinon). Restent en place, sans effet : schémas et comptes `attachment` et `import`, droit `INSERT` de board, `board.import_receipt`, ACL, variables du `.env`.
+- **Retour à la demande** : `bash docs/ops/scripts/dc-retour.sh`, tant qu'aucune tranche n'est basculée (refusé sinon). Restent en place, sans effet : schémas et comptes `attachment` et `import`, droits d'`attachment` sur `card` et `comment` (le service est retiré), droit `INSERT` de board, les relais d'import T2 disparaissant avec l'image de web, `board.import_receipt`, ACL, variables du `.env`.
 - La sauvegarde n'est jamais restaurée sur la base en service par les scripts.
 
 ## 7. Interdits après DC
@@ -149,7 +152,7 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/dc-retour.sh
 - `correctif-corps.sh` : sans objet après DC (le commit déployé porte les corrections).
 - `docker compose up` sans `--no-deps` et sans nom de service ; `down -v`.
 - Retirer une surcouche de `COMPOSE_FILE` (sortie push, stockage, Trello).
-- `db-init` sans `BOARD_GRANT_COMMENT_FILES=on` ni, après import, `BOARD_GRANT_TRELLO_IMPORT=on`.
+- `db-init` sans `BOARD_GRANT_COMMENT_FILES=on` ni, après import, `BOARD_GRANT_TRELLO_IMPORT=on` et `ATTACHMENT_GRANT_TRELLO_FILES=on`.
 - La nouvelle image de board avec une limite inférieure à 1024 Mio.
 - Le profil `gateway` : sa mise en service a sa propre séance.
 
