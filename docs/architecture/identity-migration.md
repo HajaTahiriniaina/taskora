@@ -130,7 +130,7 @@ Dégel nginx (`taskora-upstream set IDENTITY_WRITE_FREEZE=off`, board-migration.
 4. Les jetons émis par identity restent valides pour Symfony (même clé, mêmes revendications).
 5. Avant une nouvelle bascule : refaire §5 depuis l'étape 3 (la copie idempotente rapatrie les écritures faites par Symfony pendant le retour arrière).
 6. **Compteur d'ids, si Symfony a créé des comptes pendant le retour arrière** : à faire pendant le gel, après `--identity.legacy-import=run` (§5, étape 4) et **avant** de router vers identity (étape 5). Sinon identity redonne des ids déjà pris dans `taskora.user` : chaque inscription répond 503, une fois par compte créé par Symfony.
-   La reprise avance déjà le compteur, puisqu'elle insère les ids explicitement ; ce recalage couvre le cas où elle n'a pas été rejouée. Il est sans effet si le compteur est déjà bon et ne le baisse jamais. Il ne contredit pas le §3 : l'`ALTER` est lancé hors de la transaction de reprise. En root :
+   La reprise avance déjà le compteur, puisqu'elle insère les ids explicitement ; ce recalage est une garde de plus et ne la remplace pas : `run` puis `verify` restent obligatoires. Il est sans effet si le compteur est déjà bon et ne le baisse jamais. Il ne contredit pas le §3 : l'`ALTER` est lancé hors de la transaction de reprise. En root :
 ```bash
 docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot' <<'SQL'
 SET @next = (SELECT GREATEST(
