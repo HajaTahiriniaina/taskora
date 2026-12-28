@@ -133,8 +133,10 @@ echo "depuis $DEPUIS"
 # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
 curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable"
 sleep 2
-# Les 503 « un autre import est en cours » sont comptés avant et après le relevé : le total des 5xx du relevé
-# doit leur être exactement égal (un 503 arrivé entre les deux lectures rend la porte rouge, jamais verte).
+# check-t2.sh retranche des 5xx les 503 « un autre import est en cours » : il doit en rester zéro. Ils sont
+# comptés avant et après le relevé (un 503 arrivé entre les deux rend la porte rouge, jamais verte), et un
+# import bloqué arrête ici, après l'attente d'un import en cours.
+import_attendre "$DEPUIS"
 occupes_web() {
   local l
   l=$(docker logs --since "$DEPUIS" "$PROJET-web-1" 2>&1) || { echo illisible; return; }
@@ -147,7 +149,9 @@ o2=$(occupes_web)
 porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus) : transmettre cette sortie"; }
 echo "503 d'import en cours (à part) : $o2"
 [ "$o1" = "$o2" ] && [ "$o1" != illisible ] || stop "journal de web illisible, ou en mouvement : relancer"
-porte "^5xx hors EN1 des notifications: $o1\$" "réponses 5xx, ou journal de web illisible"
+l=$(docker logs --since "$DEPUIS" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs)"
+! import_bloque <<< "$l" || stop "$IMPORT_BLOQUE_DIT (depuis $DEPUIS) : transmettre cette sortie"
+porte '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
 porte '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
 porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
 porte '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"

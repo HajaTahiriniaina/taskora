@@ -8,7 +8,8 @@
 #           export refusé, « Vérifier » avec de faux identifiants refusé). T0 par défaut : celui de la
 #           dernière bascule ($D/i1-T0.txt).
 # Les 503 « un autre import est en cours » (import_occupe, session.sh) sont affichés à part, sans rougir, sauf import
-# bloqué (import_bloque) : plus de 3, ou aucun 201 ni 400 de l'import après le dernier.
+# bloqué (import_bloque) : plus de 3 en une heure, ou aucun 201 ni 400 de l'import après le dernier, une fois
+# attendue la fin d'un import en cours (import_attendre, 300 s au plus).
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -53,6 +54,7 @@ if reseaux=$(docker inspect "$PROJET-import-1" --format '{{range $k, $v := .Netw
   [[ " $reseaux" == *" ${PROJET}_import-egress "* ]]; then echo "sortie réseau : attachée"
 else bad "réseau de sortie non attaché à import (« Vérifier » répond 502)"; fi
 
+import_attendre "$T0"
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
 masque() {
@@ -66,7 +68,7 @@ x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 echo "503 « import en cours » (à part) : $occ"
-! import_bloque <<< "$W" || bad "import bloqué : plus de 3 réponses 503 « import en cours », ou aucun 201 ni 400 de l'import après la dernière"
+! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
 echo "requêtes web : $q ; 5xx : $x ; sur /api/import : $(n ' /api/import/[^"]*" [0-9]{3} ') requêtes, 201 : $(n ' /api/import/trello[^"]*" 201 '), 400 : $(n ' /api/import/[^"]*" 400 ')"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
