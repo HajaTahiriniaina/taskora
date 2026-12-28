@@ -108,6 +108,7 @@ else
     secret import IMPORT_DB_PASSWORD 16
     secret import INTERNAL_SECRET_IMPORT_TO_ATTACHMENT 32
     liste="$liste import:INTERNAL_SECRET_IMPORT_TO_ATTACHMENT"
+    [ "$(conf_env attachment INTERNAL_SECRET_IMPORT_TO_ATTACHMENT)" = "$(conf_env import INTERNAL_SECRET_IMPORT_TO_ATTACHMENT)" ] || bad "secret import -> attachment différent"
     [ "$(conf_env board INTERNAL_SECRET_IMPORT_TO_BOARD)" = "$(conf_env import INTERNAL_SECRET_IMPORT_TO_BOARD)" ] || bad "secret import -> board différent"
   fi
   if [ "$IMPORT" = sans-import ]; then
@@ -134,6 +135,7 @@ else
   attendu=off
   [ "$IMPORT" != avec-import ] || attendu=on
   [ "$(conf_env db-init BOARD_GRANT_TRELLO_IMPORT)" = "$attendu" ] || bad "BOARD_GRANT_TRELLO_IMPORT doit valoir $attendu"
+  [ "$(conf_env db-init ATTACHMENT_GRANT_TRELLO_FILES)" = "$attendu" ] || bad "ATTACHMENT_GRANT_TRELLO_FILES doit valoir $attendu"
   # Même stockage qu'api (R-ATT2), lu dans le conteneur en service.
   noms=STORAGE_DRIVER
   [ "$STOCKAGE" != s3 ] || noms="$noms AWS_S3_BUCKET AWS_S3_REGION AWS_S3_ENDPOINT AWS_S3_PREFIX AWS_S3_PUBLIC_URL"

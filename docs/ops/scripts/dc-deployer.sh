@@ -245,6 +245,20 @@ if [ "$IMPORT" = avec-import ]; then
   c=$(docker compose exec -T import bash -c 'exec 3<> /dev/tcp/web/8088 && printf "POST /internal/imports/trello HTTP/1.0\r\nHost: web\r\nX-Internal-Secret: %s\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}" "$INTERNAL_SECRET_IMPORT_TO_BOARD" >&3 && head -n 1 <&3' < /dev/null 2> /dev/null) || c=""
   case "$c" in *" 400 "*) ;; *) rouge "board refuse le secret d'import : ${c:-aucune réponse}" ;; esac
 fi
+# Relais de l'import T2 (attachment et board), sans écriture : sans secret, 401 du service visé.
+for u in /internal/imports/files /internal/imports/trello/2147483647/abandon; do
+  c=$(code_depuis_api POST "$ADRESSE_INTERNE$u") || c=000
+  [ "$c" = 401 ] || rouge "relais $u sans secret : $c au lieu de 401"
+done
+if [ "$IMPORT" = avec-import ]; then
+  # Secrets acceptés : requêtes refusées en 400 avant toute lecture (ni en-têtes d'import, ni fichier à abandonner).
+  for x in "/internal/imports/files INTERNAL_SECRET_IMPORT_TO_ATTACHMENT {}" \
+    '/internal/imports/trello/2147483647/abandon INTERNAL_SECRET_IMPORT_TO_BOARD {"files":[]}'; do
+    read -r u k b <<< "$x"
+    c=$(docker compose exec -T import bash -c 'exec 3<> /dev/tcp/web/8088 && printf "POST %s HTTP/1.0\r\nHost: web\r\nX-Internal-Secret: %s\r\nContent-Type: application/json\r\nContent-Length: %s\r\n\r\n%s" "$0" "${!1}" "${#2}" "$2" >&3 && head -n 1 <&3' "$u" "$k" "$b" < /dev/null 2> /dev/null) || c=""
+    case "$c" in *" 400 "*) ;; *) rouge "relais $u avec le secret d'import : ${c:-aucune réponse}" ;; esac
+  done
+fi
 etape board
 
 # ---------------------------------------------------------------- contrôles complets
@@ -271,6 +285,11 @@ if [ "$IMPORT" = avec-import ]; then
   g=$(droits import trello_import_file)
   [ "$g" = "DELETE,SELECT" ] || rouge "droits d'import sur trello_import_file : $g"
 fi
+# Copie des fichiers Trello : droits par colonne d'attachment sur card (hors lecture du §4.4) et comment.
+g=$(dbq "select coalesce(group_concat(concat(TABLE_NAME,'.',COLUMN_NAME,':',PRIVILEGE_TYPE) order by TABLE_NAME,COLUMN_NAME,PRIVILEGE_TYPE),'aucun') from information_schema.COLUMN_PRIVILEGES where GRANTEE=\"'attachment'@'%'\" and (TABLE_NAME='comment' or (TABLE_NAME='card' and COLUMN_NAME in ('description','cover_attachment_id','cover')))")
+attendu=aucun
+[ "$IMPORT" != avec-import ] || attendu=card.cover:UPDATE,card.cover_attachment_id:SELECT,card.cover_attachment_id:UPDATE,card.description:SELECT,card.description:UPDATE,comment.card_id:SELECT,comment.content:SELECT,comment.content:UPDATE,comment.id:SELECT
+[ "$g" = "$attendu" ] || rouge "droits d'attachment sur card et comment (fichiers Trello) : $g"
 chmod 777 "$D/verify-dc" 2> /dev/null
 R=$(verify_check dc 2>&1)
 case "$R" in *'exit=0'*) echo "verify de board : conforme" ;; *) echo "$R" | tail -5; rouge "verify de board" ;; esac
