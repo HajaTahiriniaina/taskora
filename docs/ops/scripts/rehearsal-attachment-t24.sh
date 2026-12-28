@@ -174,12 +174,14 @@ EOF
   chmod +x "$OUT/shims/date" "$OUT/shims/sysctl" "$OUT/shims/df"
 fi
 # Doublure de panne devant docker, pour les scripts de go seulement : sans REH_AJOUT, appel tel quel. La ligne
-# n'est ajoutée qu'une fois la commutation faite (REH_APRES : fichier du T0), jamais aux portes.
+# n'est ajoutée qu'une fois la commutation faite (REH_APRES : fichier du T0), jamais aux portes. REH_AJOUT_DE :
+# service visé (web par défaut). REH_DATE : instant de la ligne, ajoutée seulement si « --since » ne le dépasse pas.
 printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
 cat >> "$OUT/shims/docker" << 'EOF'
 if [ -n "${REH_AJOUT:-}" ] && [ -f "${REH_APRES:-/inexistant}" ] && [ "${1:-}" = logs ]; then
   case "${!#}" in
-    *-web-1)
+    *-"${REH_AJOUT_DE:-web}"-1)
+      if [ -n "${REH_DATE:-}" ] && [[ "${3:-}" > "$REH_DATE" ]]; then exec "$REEL" "$@"; fi
       "$REEL" "$@"
       rc=$?
       printf '%s\n' "$REH_AJOUT"
@@ -375,6 +377,7 @@ essayer() {
 
 # ------------------------------------------------------------------ RB1 : T1
 etape RB1 "T1 par ses scripts ; portes de T2 et T3"
+expect "retour automatique posé avant les sondes (T2 à T4)" "$(awk '/^att24_basculer\(\)/{f=1} f && /^  att_proteger /{p=NR} f && /^  sonde_start /{s=NR} END{print (p && s && p < s) ? "oui" : "non"}' "$OPS/commun-attachment-t24.sh")" oui
 gs go-attachment-t2.sh
 refus "porte T2 sans T1 basculée" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=attachment:8080"
 gs mesures-attachment-t1.sh
@@ -412,6 +415,29 @@ gs go-attachment-t2.sh
 refus "porte T2 : contrôle de T1 relancé rouge" "contrôle de T1 relancé non conforme"
 gs check-attachment-t1.sh essai
 expect "T1 : contrôle d'essai à nouveau conforme" "$RC" 0
+GS_ENV=(DRY=1 REH_APRES="$D_ATT/at1-T0.txt" REH_AJOUT="$PANNE500")
+gs go-attachment-t2.sh
+refus "porte T2 en DRY=1 : contrôle de T1 relancé aussi" "contrôle de T1 relancé non conforme"
+gs check-attachment-t1.sh essai
+expect "T1 : contrôle d'essai à nouveau conforme" "$RC" 0
+# Un 5xx daté de la bascule de T1 : sorti de la fenêtre bornée (réduite ici à 1 s), il ne bloque plus T2 ; le
+# même dans la fenêtre d'une heure reste rouge (cas précédents).
+sleep 3
+GS_ENV=(ATT_T1_FENETRE_S=1 REH_APRES="$D_ATT/at1-T0.txt" REH_DATE="$(cat "$D_ATT/at1-T0.txt")" REH_AJOUT="$PANNE500")
+gs go-attachment-t2.sh
+refus "porte T2 : un 5xx ancien ne bloque plus (arrêt à la porte suivante)" "aucun compte rendu de répétition de T2"
+dit "contrôle de T1 relancé conforme" "CONTROLE chaud : CONFORME"
+# Marque effacée par un rouge : un essai refait après le 5xx consigné, contrôlé depuis cet instant, la repose.
+TARD="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+sleep 2
+affiche "T1 : image, essai refait" "$(ouvrir "$AVANT_URL")"
+expect "T1 : aperçu, essai refait" "$(code "$BASE/api/attachments/$AVANT_ID/content")" 200
+affiche "T1 : téléchargement, essai refait" "$(ouvrir "$AVANT_URL?download=1")"
+expect "T1 : non-membre, essai refait" "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -A "$UA" -H @"$PRIVE/h2" "$BASE/api/attachments/$AVANT_ID/content")" 404
+rm -f "$D_ATT/at1-conforme.txt"
+gs check-attachment-t1.sh essai "$TARD"
+expect "essai de T1 contrôlé depuis un instant postérieur, code" "$RC" 0
+expect "la marque porte la bascule de T1" "$(cat "$D_ATT/at1-conforme.txt" 2> /dev/null)" "$(cat "$D_ATT/at1-T0.txt")"
 gs go-attachment-t2.sh
 refus "porte T2 sans répétition" "aucun compte rendu de répétition de T2"
 gs go-attachment-t3.sh
@@ -440,12 +466,31 @@ gs go-attachment-t3.sh
 refus "porte T3 : marque de T2 effacée par un contrôle rouge" "T2 non conforme"
 gs check-attachment-t2.sh essai
 expect "T2 : contrôle d'essai à nouveau conforme" "$RC" 0
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT_DE=api REH_AJOUT="$REFUS_4XX")
+gs check-attachment-t2.sh chaud
+expect "contrôle de T2 avec un refus 400 d'api, code" "$RC" 0
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT_DE=api REH_AJOUT="$ERREUR_500")
+gs check-attachment-t2.sh chaud
+expect "contrôle de T2 avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api 1"
+gs check-attachment-t2.sh essai
+expect "T2 : contrôle d'essai à nouveau conforme" "$RC" 0
 
 # ------------------------------------------------------------------ RB3 : T3
 etape RB3 "T3 : bascule, essai, convertisseur arrêté, retour et nouvelle bascule"
 basculer 3
 apercu502() { echo "10.0.0.1 - - [panne] \"GET /api/attachments/$1/preview HTTP/1.1\" 502 90 \"-\" \"Mozilla\" rt=1"; }
-GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999)")
+apercu200() { echo "10.0.0.1 - - [panne] \"GET /api/attachments/$1/preview HTTP/1.1\" 200 90 \"-\" \"Mozilla\" rt=1"; }
+GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu200 999997; apercu502 999999)")
+gs check-attachment-t3.sh chaud
+expect "aucun aperçu réussi après le 502, contrôle" "$RC" 1
+GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999998; apercu502 999999; apercu200 999997)")
+gs check-attachment-t3.sh chaud
+expect "deux documents en 502 puis un aperçu réussi, contrôle" "$RC" 0
+GS_ENV=(REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999; apercu200 999997)")
 gs check-attachment-t3.sh chaud
 expect "un document non convertible (502), contrôle" "$RC" 0
 dit "502 d'aperçu signalé" "à signaler : 1 réponse(s) 502 d'aperçu"
@@ -487,7 +532,7 @@ GS_ENV=(DRY=1)
 gs go-attachment-t4.sh
 refus "porte T4, répétition d'un autre commit" "jouée sur un autre commit"
 rapport "$REV"
-GS_ENV=(DRY=1 REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999)")
+GS_ENV=(DRY=1 REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999; apercu200 999997)")
 gs go-attachment-t4.sh
 expect "porte T4, répétition de ce commit et un 502 d'aperçu : code" "$RC" 0
 dit "porte T4 : révision prouvée" "révision de l'image : $REV"
