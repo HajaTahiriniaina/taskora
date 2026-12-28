@@ -55,6 +55,7 @@ expect NOTIFICATION_INTERNAL_URL "$(valeur "$C" NOTIFICATION_INTERNAL_URL)" http
 expect STORAGE_INTERNAL_URL "$(valeur "$C" STORAGE_INTERNAL_URL)" http://web:8088
 expect BOARD_GRANT_COMMENT_FILES "$(valeur "$C" BOARD_GRANT_COMMENT_FILES)" on
 expect BOARD_GRANT_TRELLO_IMPORT "$(valeur "$C" BOARD_GRANT_TRELLO_IMPORT)" on
+expect ATTACHMENT_GRANT_TRELLO_FILES "$(valeur "$C" ATTACHMENT_GRANT_TRELLO_FILES)" on
 expect STORAGE_DRIVER "$(valeur "$C" STORAGE_DRIVER)" s3
 expect "COMPOSE_FILE jamais écrit" "$(nb "$C" COMPOSE_FILE)" 0
 expect "clé S3 jamais générée" "$(nb "$C" ATTACHMENT_AWS_SECRET_ACCESS_KEY)" 0
@@ -93,7 +94,7 @@ expect STORAGE_DRIVER "$(valeur "$C" STORAGE_DRIVER)" local
 # Plan d'import du 27/12 : sans import, les deux secrets sont posés quand même (board n'aura pas à être recréé),
 # mais ni le mot de passe de base ni le droit.
 for n in INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT; do expect "sans import : $n posé" "$(nb "$C" "$n")" 1; done
-for n in IMPORT_DB_PASSWORD BOARD_GRANT_TRELLO_IMPORT; do expect "sans import : $n absent" "$(nb "$C" "$n")" 0; done
+for n in IMPORT_DB_PASSWORD BOARD_GRANT_TRELLO_IMPORT ATTACHMENT_GRANT_TRELLO_FILES; do expect "sans import : $n absent" "$(nb "$C" "$n")" 0; done
 prefixe_intact && ok "lignes existantes intactes" || bad "lignes existantes modifiées"
 
 cas dry 'DB_PASSWORD=factice
