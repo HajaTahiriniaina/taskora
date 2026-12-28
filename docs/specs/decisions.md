@@ -444,3 +444,6 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **DV-31 précisée** (attachment T4) : l'échéance de 2,5 s d'`inspect` est vérifiée entre deux clés seulement ; un appel au stockage isolé peut durer jusqu'aux délais S3. board abandonne à 3 s et rend 503, sans rien écrire ; l'inspection, en lecture seule, se termine sans destinataire. Comportement inchangé.
 - **Filtre de formulaires** : coupé dans identity et board, comme dans les autres services. **Identity** : une inscription n'écrase jamais une ligne existante (`INSERT` seul).
 - **SC-NOTIF-003** : critique ; test nommé écrit avant la fin de la migration, sans bloquer T3.
+
+## 2026-12-28 : décisions de Paul
+- **Attachment T4, original à lecture lente** (PR #106, A-ATT-27 point 3) : quand le téléchargement S3 a consommé le budget de 3 s, l'original déjà téléchargé est décodé quand même **si un décodeur est libre tout de suite**, sans aucune attente ; sinon, `null` comme avant. But : une image à lecture lente finit par avoir sa miniature, au lieu d'être retéléchargée à chaque appel. Un budget épuisé avant le téléchargement donne toujours `null`, sans téléchargement.

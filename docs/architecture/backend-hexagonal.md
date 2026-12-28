@@ -1110,10 +1110,10 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
 - **Décision** :
   1. **Pilote local** : `download` et `openStream` passent par `realFile`, comme `read` (DV-9) ; un lien qui sort de la racine vaut « objet absent ».
   2. **En-tête d'abord** : l'original n'est téléchargé que si l'en-tête, lu en flux puis abandonné (`abort`, jamais vidangé), est du type de la ligne et donne un plan de miniature. Une image corrompue après l'en-tête reste retéléchargée (parité). Contrepartie : une lecture partielle de plus par miniature produite.
-  3. **Un seul budget d'attente de 3 s** pour l'appel interne : place, lectures et attente d'un décodeur le consomment ; épuisé → `null`. `ThumbnailGeneratorPort.generate(source, plan, attenteMax)`, méthode par défaut ; les envois gardent 30 s.
+  3. **Un seul budget d'attente de 3 s** pour l'appel interne : place, lectures et attente d'un décodeur le consomment ; épuisé → `null`, sauf après le téléchargement : l'original est alors décodé si un décodeur est libre tout de suite (`attenteMax` nulle, aucune attente ; décision de Paul du 28/12/2026). `ThumbnailGeneratorPort.generate(source, plan, attenteMax)`, méthode par défaut ; les envois gardent 30 s.
   4. **Révision** : étiquette `org.opencontainers.image.revision`, argument de construction `SOURCE_REVISION`, `unknown` s'il manque ou est vide. Un script de bascule refuse `unknown`.
 - **Limite** : ni un transfert S3 lent, ni un décodage commencé ne sont interrompus ; le budget est contrôlé entre les étapes. Un dépassement des 5 s de nginx reste possible dans ces deux cas ; board a déjà servi l'original à 4 s.
-- **Conséquence à trancher par Paul** (revue, m1) : un original dont l'en-tête et le téléchargement S3 prennent 3 s ou plus n'obtient jamais de miniature par cet appel, et il est retéléchargé à chaque fois ; avant, la clé finissait écrite après l'abandon de board. Option : budget épuisé après le téléchargement → décoder quand même si un décodeur est libre tout de suite.
+- **Original lent** (revue, m1 ; tranché par Paul le 28/12/2026) : un original dont le téléchargement dépasse le budget obtient sa miniature dès qu'un décodeur est libre à ce moment-là. Restent sans miniature : décodeurs occupés à cet instant (l'original est retéléchargé à l'appel suivant), et en-tête lu en 3 s ou plus (aucun téléchargement). Temps ajouté à l'appel : aucune attente, seulement un décodage, un encodage et un `put`, sous la même place ; ils ne sont pas interrompus.
 
 ## 12. Décisions d'architecture de notification-service (phase 5)
 
