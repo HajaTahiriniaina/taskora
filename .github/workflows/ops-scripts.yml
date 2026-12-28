@@ -9,6 +9,10 @@ on:
       - docs/ops/scripts/**
       - docs/ops/conformite-tranches.md
       - docs/ops/commandes-apres-dc.md
+      - docs/ops/plan-deploiement-import-T1.md
+      # Libellés cités par ces pages : un changement du front doit les rejouer.
+      - frontend/src/app/pages/**
+      - frontend/src/app/shared/**
       - .github/workflows/ops-scripts.yml
 
 permissions: {}

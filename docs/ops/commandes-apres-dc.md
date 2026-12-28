@@ -44,7 +44,7 @@ unset COMPOSE_FILE
 ```
 
 3. Redémarrage de Docker ou du Mac dans les dernières 24 h : chaque go passe par le pré-contrôle, qui refuse sans déclaration. Taper dans la même fenêtre `export REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"` (heure réelle du Mac ; deux heures au plus, séparées par une virgule). La valeur sert à tous les go de la fenêtre ; `unset REDEMARRAGE_VOULU` à la fin.
-4. Si les scripts de cette page ont été corrigés après le gel (PR fusionnée), mettre le dossier des scripts à jour. Les images déployées ne changent pas.
+4. Mettre le dossier des scripts à jour. **Obligatoire avant l'import T1** : `go-import-t1.sh` a été corrigé après le gel, et l'ancienne version peut rester rouge une heure après le déploiement commun. Les images déployées ne changent pas.
 
 ```bash
 git -C /Users/macos/Sites/wt-dc-go fetch origin
@@ -54,7 +54,7 @@ git -C /Users/macos/Sites/wt-dc-go fetch origin
 git -C /Users/macos/Sites/wt-dc-go checkout --detach origin/main
 ```
 
-5. Laisser passer 3 minutes après la fin du DC : les go ignorent les 180 premières secondes d'un service recréé et s'arrêtent avec « relancer après … » s'ils sont lancés trop tôt.
+5. Laisser passer 3 minutes après la fin du DC : les go d'attachment et d'import ignorent les 180 premières secondes d'un service recréé et s'arrêtent avec « relancer après … » s'ils sont lancés trop tôt.
 
 ## 2. Notification T3 (création et envoi)
 
@@ -68,8 +68,8 @@ A voir : les portes vertes ; la question « Avez-vous vu vous-même « CONTROLE 
 `.env` : `NOTIFICATION_T3_UPSTREAM=notification:8080`.
 
 Essai :
-1. B : réactiver les notifications de ce navigateur dans Taskora (l'essai de T2 a pu désactiver ou retirer l'appareil).
-2. A : sur une **nouvelle** carte de « Recette », assigner B, puis commenter la carte, puis la déplacer dans une autre liste. Attendre 5 secondes entre deux gestes et ne pas refaire deux fois le même.
+1. B : dans « Mon profil », réactiver les notifications de ce navigateur avec « Activer les notifications » (s'il est déjà activé : « Désactiver », puis « Activer les notifications » ; l'essai de T2 a pu désactiver ou retirer l'appareil).
+2. A : sur une **nouvelle** carte de « Recette », assigner B, puis commenter la carte (« Enregistrer »), puis la déplacer dans une autre liste (liste déroulante « Déplacer vers une autre liste »). Attendre 5 secondes entre deux gestes et ne pas refaire deux fois le même.
 3. B : voir les trois notifications et recevoir les bannières. Attendre 30 secondes.
 
 ```bash
@@ -95,7 +95,7 @@ A voir : `storage-check : OK`, puis `T1 BASCULEE, contrôles à chaud verts`.
 `.env` : `ATTACHMENT_T1_UPSTREAM=attachment:8080`.
 
 Essai, A sur « Recette privée », dans une **fenêtre privée** (le cache masquerait les images) :
-1. ouvrir une carte qui porte l'image (la joindre si besoin) et l'afficher ;
+1. ouvrir une carte qui porte l'image (la joindre si besoin avec « Ajouter ») et l'afficher ;
 2. joindre le `.txt` ou `.csv`, puis l'ouvrir en aperçu ;
 3. le télécharger avec le bouton « Télécharger » ;
 4. lancer le contrôle ci-dessous : il affiche une ligne `fetch(...)` à coller dans la console du navigateur de **B** (non membre de « Recette privée »). Réponse attendue : `404`. Puis relancer le contrôle.
@@ -105,7 +105,7 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-attachment-t1.sh essai
 ```
 
 A voir : `CONTROLE essai : CONFORME`.
-Retour :
+Retour (T4, puis T3, puis T2 d'abord, si elles sont basculées ; chacune avec le bloc « Retour » de sa section) :
 
 ```bash
 cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set ATTACHMENT_T1_UPSTREAM=api:80
@@ -121,17 +121,17 @@ A voir : le contrôle de T1 relancé et conforme, puis `T2 BASCULEE, contrôles 
 `.env` : `ATTACHMENT_T2_UPSTREAM=attachment:8080`.
 
 Essai, sur une carte de recette :
-1. joindre l'image, le PDF et le `.docx` ;
+1. joindre l'image, le PDF et le `.docx` (« Ajouter ») ;
 2. ouvrir l'image, puis le PDF ;
-3. choisir l'image envoyée à l'instant comme couverture, et la **laisser** en place ;
-4. supprimer le PDF (garder le `.docx` et l'image).
+3. sur l'image envoyée à l'instant, « Utiliser comme couverture », et la **laisser** en place ;
+4. « Supprimer » le PDF et confirmer (garder le `.docx` et l'image).
 
 ```bash
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-attachment-t2.sh essai
 ```
 
 A voir : `CONTROLE essai : CONFORME`.
-Retour (T3 et T4 d'abord, si elles sont basculées) :
+Retour (T4, puis T3 d'abord, si elles sont basculées) :
 
 ```bash
 cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set ATTACHMENT_T2_UPSTREAM=api:80
@@ -150,7 +150,7 @@ Essai. N'ouvrir en aperçu **que des documents sains** : un 502 d'aperçu fait r
 1. joindre un `.docx` **neuf**, jamais prévisualisé (renommer une copie), une image et le PDF ;
 2. ouvrir le `.docx` : le PDF converti s'affiche ; fermer et rouvrir ;
 3. ouvrir l'image, puis le PDF ;
-4. supprimer le `.docx`.
+4. « Supprimer » le `.docx`.
 
 ```bash
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-attachment-t3.sh essai
@@ -173,9 +173,9 @@ A voir : `révision de l'image : …` et `répétition T4 : jouée sur ce commit
 `.env` : `ATTACHMENT_T4_UPSTREAM=attachment:8080`.
 
 Essai, sur une carte **créée pour l'essai** (elle sera détruite) :
-1. publier un commentaire avec l'image d'au moins 1000 pixels collée dedans ;
-2. choisir cette image comme couverture ;
-3. mettre la carte à la corbeille, puis la supprimer **définitivement** ; attendre une minute.
+1. publier un commentaire avec l'image d'au moins 1000 pixels collée dedans (« Enregistrer ») ;
+2. sur cette image, « Utiliser comme couverture » ;
+3. « Supprimer la carte » (menu « Plus d'actions »), « Mettre à la corbeille » ; puis, dans les paramètres du tableau, onglet « Corbeille », « Supprimer définitivement » ; attendre une minute.
 
 ```bash
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-attachment-t4.sh essai
@@ -197,11 +197,11 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-import-t1.sh
 A voir : `sortie ouverte`, puis `T1 D'IMPORT BASCULEE, contrôles à chaud verts`.
 `.env` : `IMPORT_T1_UPSTREAM=import:8080`.
 
-Essai, avec A, dans « Importer de Trello » :
-1. importer le petit export, **sans** cocher la copie des pièces jointes ;
-2. ouvrir le tableau créé ;
-3. importer `refus.json` : « Ce fichier n'est pas un export JSON de tableau Trello. » ;
-4. choisir l'export, cocher la copie des pièces jointes, clé = 32 fois `0`, jeton = 64 fois `0`, « Importer » : « Trello a refusé la clé ou le jeton », rien d'importé.
+Essai, avec A, sur la page des tableaux. Le bouton « Importer depuis Trello » ouvre la fenêtre. La case « Copier les pièces jointes dans Taskora » y est **cochée par défaut**.
+1. ouvrir la fenêtre, choisir le petit export, **décocher** la case, « Importer » ;
+2. le tableau créé s'ouvre : le parcourir ;
+3. revenir à la page des tableaux, rouvrir la fenêtre, choisir `refus.json`, **décocher à nouveau**, « Importer » : « Ce fichier n'est pas un export JSON de tableau Trello. » ;
+4. dans la même fenêtre, choisir le petit export et laisser la case **cochée** (la recocher : après l'étape 3 elle reste décochée), clé = 32 fois `0`, jeton = 64 fois `0`, « Importer » : « Trello a refusé la clé ou le jeton (expiré ou révoqué ?)… », rien d'importé.
 
 ```bash
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-import-t1.sh essai
