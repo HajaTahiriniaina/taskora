@@ -29,9 +29,9 @@ jobs:
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
           shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
-          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2}.sh
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
 
   tests:
@@ -48,3 +48,5 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-precontrole.sh
       - name: Gardes de la gateway et attente d'import
         run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh
+      - name: Mémoire de la répétition T2 d'import
+        run: /bin/bash docs/ops/scripts/test-memoire-import-t2.sh

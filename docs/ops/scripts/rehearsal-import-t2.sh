@@ -37,6 +37,8 @@ REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/rehearsal-import-t2.XXXXXX")}"
 mkdir -p "$OUT/logs" "$OUT/home" "$OUT/shims" "$OUT/prod" "$OUT/tls" "$OUT/exports"
 chmod 700 "$OUT/home"
+# shellcheck source=memoire-import-t2.sh
+. "$REPO/docs/ops/scripts/memoire-import-t2.sh" || refuse "memoire-import-t2.sh"
 PRIVE="$(mktemp -d "${TMPDIR:-/tmp}/reh-i2-prive.XXXXXX")" # jetons et secrets : jamais publié
 : > "$OUT/journal.txt"
 : > "$OUT/resultats.txt"
@@ -88,7 +90,7 @@ cleanup() {
   trap - EXIT INT TERM
   [ -z "$GO_PID" ] || kill -TERM -- "-$GO_PID" 2> /dev/null
   [ -z "$BOUCLE_PID" ] || kill "$BOUCLE_PID" 2> /dev/null
-  [ -z "${RELEVE_PID:-}" ] || kill "$RELEVE_PID" 2> /dev/null
+  for p in ${RELEVE_PIDS[@]+"${RELEVE_PIDS[@]}"}; do kill "$p" 2> /dev/null; done
   fin_etape
   if [ "$STARTED" = 1 ]; then
     dc logs --no-color --timestamps > "$OUT/logs/compose.log" 2>&1
@@ -548,18 +550,13 @@ etape RB8 "mémoire : 4 transferts de 100 Mio pendant un import de 20 Mio ; 1 20
 export_de gros 1 2 gros 104857600
 export_de mille 3 1200 petit 15
 jq -nc '{name:"gros-export", lists:[{id:"l1",name:"Liste"}], cards:[range(3900) as $i | {id:"c\($i)", idList:"l1", idShort:($i+1), name:"Carte \($i)", desc:("abcde" * 1000)}]}' > "$OUT/exports/vingt.json" || die "export de 20 Mio"
-# Information seulement, lue depuis l'hôte (rien n'est ajouté au conteneur) : ce que memory.peak recouvre.
-# Aucun critère n'en dépend.
+# Mémoire (IT2-4, memoire-import-t2.sh) : relevée depuis l'hôte, rien n'est ajouté aux conteneurs.
 cgroupe() { echo "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' "$(cid "$1")").scope"; }
-relever() { # dossier_cgroup fichier : mémoire anonyme et cache de fichiers, toutes les 0,2 s
-  while :; do
-    awk '$1 == "anon" { a = $2 } $1 == "file" { f = $2 } END { print a + 0, f + 0 }' "$1/memory.stat"
-    sleep 0.2
-  done > "$2" 2> /dev/null
-}
-CG="$(cgroupe attachment)"
-relever "$CG" "$OUT/logs/attachment-memoire.txt" &
-RELEVE_PID=$!
+RELEVE_PIDS=()
+for svc in import attachment; do
+  releve_memoire "$OUT/logs/$svc-memoire.txt" "$(cgroupe "$svc")" &
+  RELEVE_PIDS+=($!)
+done
 G4=()
 for _ in 1 2 3 4; do importe gros; G4+=("$B"); done
 PIDS=()
@@ -570,24 +567,18 @@ done
 importe vingt
 ok "import de 20 Mio pendant les transferts"
 wait "${PIDS[@]}"
-kill "$RELEVE_PID" 2> /dev/null
-RELEVE_PID=""
-log "information, attachment : $(awk '$1 > a { a = $1 } $2 > f { f = $2 } END { if (NR == 0) print "relevé illisible"; else printf "mémoire anonyme au plus %d Mio, cache de fichiers au plus %d Mio, %d relevés", a / 1048576, f / 1048576, NR }' "$OUT/logs/attachment-memoire.txt")"
-log "information, attachment : memory.events $(tr '\n' ' ' < "$CG/memory.events" 2> /dev/null || echo illisible)"
+kill "${RELEVE_PIDS[@]}" 2> /dev/null
+wait "${RELEVE_PIDS[@]}" 2> /dev/null
+RELEVE_PIDS=()
 for b in "${G4[@]}"; do
   expect "transfert $b" "$(cat "$OUT/gros-$b.code") $(etat "$b")" "0 200 0 2 0 2"
 done
 for s in import:1229 attachment:921; do
   svc=${s%:*}
-  pic="$(dc exec -T "$svc" cat /sys/fs/cgroup/memory.peak 2> /dev/null | tr -d '\r')"
-  case "$pic" in
-    '' | *[!0-9]*) ko "pic mémoire de $svc illisible" ;;
-    *)
-      log "pic mémoire de $svc : $((pic / 1048576)) Mio"
-      expect "$svc sous ${s#*:} Mio" "$([ $((pic / 1048576)) -le "${s#*:}" ] && echo oui || echo non)" oui
-      ;;
-  esac
-  expect "$svc : redémarrages et OOM" "$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$(cid "$svc")")" "0 false"
+  cg="$(cgroupe "$svc")"
+  e="$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}} {{.State.ExitCode}} {{.State.Running}}' "$(cid "$svc")")" || e=""
+  if m="$(juger_memoire "$svc" "${s#*:}" "$OUT/logs/$svc-memoire.txt" "$cg" "$e")"; then ok "$m"; else ko "$m"; fi
+  log "information, $svc : memory.events $(tr '\n' ' ' < "$cg/memory.events" 2> /dev/null || echo illisible)"
 done
 importe mille
 t0="$(now)"
