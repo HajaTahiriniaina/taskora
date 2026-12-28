@@ -623,7 +623,7 @@ expect "écriture par board après retour" "$(comment apres-retour)" 201
 # ------------------------------------------------------------------ RB5 : déploiement complet sous trafic
 etape RB5 "déploiement complet sous trafic"
 read_loop() { # chemin fichier : environ 5 requêtes par seconde ; heure et corps de toute réponse inattendue
-  local c corps="$PRIVE/corps-$(basename "$2")"
+  local c corps="$PRIVE/corps-${2##*/}"
   while [ -f "$OUT/run" ]; do
     s="$(now)"
     : > "$corps"
