@@ -178,6 +178,13 @@ fi
 # service visé (web par défaut). REH_DATE : instant de la ligne, ajoutée seulement si « --since » ne le dépasse pas.
 printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
 cat >> "$OUT/shims/docker" << 'EOF'
+# REH_ECARTE : ligne vue seulement par la lecture bornée des deux côtés (« --until ») du journal de web.
+if [ -n "${REH_ECARTE:-}" ] && [ "${1:-}" = logs ] && [[ "$*" == *--until*-web-1 ]]; then
+  "$REEL" "$@"
+  rc=$?
+  printf '%s\n' "$REH_ECARTE"
+  exit "$rc"
+fi
 if [ -n "${REH_AJOUT:-}" ] && [ -f "${REH_APRES:-/inexistant}" ] && [ "${1:-}" = logs ]; then
   case "${!#}" in
     *-"${REH_AJOUT_DE:-web}"-1)
@@ -205,6 +212,7 @@ export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.
 export BOARD_GRANT_COMMENT_FILES=on STORAGE_INTERNAL_URL=http://web:8088
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT"
 export PRECONTROLE_MIN_H=0 ATT_MARGE=0 ATT24_CHAUD_S=5
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" PATH="$OUT/shims:$PATH")
 D_ATT="$OUT/home/taskora-backups/bascule-attachment"
@@ -402,6 +410,8 @@ affiche "T1 : téléchargement" "$(ouvrir "$AVANT_URL?download=1")"
 expect "T1 : contenu refusé à un non-membre" "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -A "$UA" -H @"$PRIVE/h2" "$BASE/api/attachments/$AVANT_ID/content")" 404
 gs check-attachment-t1.sh essai
 expect "T1 : contrôle après l'essai" "$RC" 0
+# Ligne du journal public de web : le refus « un autre import est en cours » d'import-service, et l'import abouti.
+ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
 PANNE500='10.0.0.1 - - [panne] "GET /api/me HTTP/1.1" 500 0 "-" "-" rt=0'
 GS_ENV=(REH_APRES="$D_ATT/at1-T0.txt" REH_AJOUT="$PANNE500")
 gs check-attachment-t1.sh chaud
@@ -420,13 +430,13 @@ gs go-attachment-t2.sh
 refus "porte T2 en DRY=1 : contrôle de T1 relancé aussi" "contrôle de T1 relancé non conforme"
 gs check-attachment-t1.sh essai
 expect "T1 : contrôle d'essai à nouveau conforme" "$RC" 0
-# Un 5xx daté de la bascule de T1 : sorti de la fenêtre bornée (réduite ici à 1 s), il ne bloque plus T2 ; le
-# même dans la fenêtre d'une heure reste rouge (cas précédents).
+# La porte relit T1 depuis l'instant jusqu'où l'opérateur a acquitté (ici la bascule : essai sans instant). Un
+# 5xx daté d'après, jamais acquitté, reste rouge même sorti de la dernière heure (fenêtre réduite ici à 1 s).
+expect "instant acquitté : la bascule" "$(cat "$D_ATT/at1-acquitte.txt" 2> /dev/null)" "$(cat "$D_ATT/at1-T0.txt")"
 sleep 3
 GS_ENV=(ATT_T1_FENETRE_S=1 REH_APRES="$D_ATT/at1-T0.txt" REH_DATE="$(cat "$D_ATT/at1-T0.txt")" REH_AJOUT="$PANNE500")
 gs go-attachment-t2.sh
-refus "porte T2 : un 5xx ancien ne bloque plus (arrêt à la porte suivante)" "aucun compte rendu de répétition de T2"
-dit "contrôle de T1 relancé conforme" "CONTROLE chaud : CONFORME"
+refus "porte T2 : un 5xx ancien jamais acquitté reste rouge" "contrôle de T1 relancé non conforme"
 # Marque effacée par un rouge : un essai refait après le 5xx consigné, contrôlé depuis cet instant, la repose.
 TARD="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 sleep 2
@@ -435,9 +445,17 @@ expect "T1 : aperçu, essai refait" "$(code "$BASE/api/attachments/$AVANT_ID/con
 affiche "T1 : téléchargement, essai refait" "$(ouvrir "$AVANT_URL?download=1")"
 expect "T1 : non-membre, essai refait" "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -A "$UA" -H @"$PRIVE/h2" "$BASE/api/attachments/$AVANT_ID/content")" 404
 rm -f "$D_ATT/at1-conforme.txt"
+GS_ENV=(REH_ECARTE="$PANNE500")
 gs check-attachment-t1.sh essai "$TARD"
 expect "essai de T1 contrôlé depuis un instant postérieur, code" "$RC" 0
 expect "la marque porte la bascule de T1" "$(cat "$D_ATT/at1-conforme.txt" 2> /dev/null)" "$(cat "$D_ATT/at1-T0.txt")"
+expect "instant acquitté : celui donné à essai" "$(cat "$D_ATT/at1-acquitte.txt" 2> /dev/null)" "$TARD"
+expect "5xx écarté de T1 consigné" "$(grep -c 'GET /api/me 500' "$D_ATT/at1-ecartes.txt" 2> /dev/null)" 1
+GS_ENV=(REH_APRES="$D_ATT/at1-T0.txt" REH_DATE="$(cat "$D_ATT/at1-T0.txt")" REH_AJOUT="$PANNE500")
+gs go-attachment-t2.sh
+refus "porte T2 : un 5xx antérieur à l'instant acquitté ne bloque pas (arrêt à la porte suivante)" "aucun compte rendu de répétition de T2"
+dit "contrôle de T1 relu depuis l'instant acquitté" "contrôle de T1 relancé (depuis $TARD)"
+dit "contrôle de T1 relancé conforme" "CONTROLE chaud : CONFORME"
 gs go-attachment-t2.sh
 refus "porte T2 sans répétition" "aucun compte rendu de répétition de T2"
 gs go-attachment-t3.sh
@@ -445,6 +463,30 @@ refus "porte T3 avant T2" "amont attendu absent : ATTACHMENT_T2_UPSTREAM=attachm
 
 # ------------------------------------------------------------------ RB2 : T2
 etape RB2 "T2 : retour automatique sur un 500, puis bascule et essai"
+# Protection des sondes, par une vraie interruption : SIGINT au groupe du script dès la première sonde lancée
+# (BASH_ENV : « echo » envoie le signal en annonçant cette sonde). Aucune sonde ne doit survivre.
+cat > "$OUT/shims/interrompre.sh" << 'EOF'
+echo() {
+  builtin echo "$@"
+  case "${1:-}" in "sonde 1 : "*) kill -INT -- "-$$" ;; esac
+}
+EOF
+G="$OUT/logs/interruption-sondes-t2.log"
+"${GOENV[@]}" SANS_REPETITION=1 BASH_ENV="$OUT/shims/interrompre.sh" \
+  perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' bash "$OPS/go-attachment-t2.sh" > "$G" 2>&1 < /dev/null &
+SONDE_PID=$!
+wait "$SONDE_PID"
+RC=$?
+sed 's/^/    | /' "$G"
+expect "interruption sous sondes, code" "$RC" 130
+dit "interruption pendant le lancement des sondes" "sonde 1 : "
+expect "interruption sous sondes : aucune commutation" "$([ -f "$D_ATT/at2-T0.txt" ] && echo commutee || echo non)" non
+expect "ATTACHMENT_T2_UPSTREAM après l'interruption" "$(amont ATTACHMENT_T2_UPSTREAM)" api:80
+sleep 2
+avant="$(cat "$D_ATT"/sonde-at2-*.log | wc -l | tr -d ' ')"
+sleep 3
+expect "sondes arrêtées par l'interruption (lignes écrites)" "$(cat "$D_ATT"/sonde-at2-*.log | wc -l | tr -d ' ')" "$avant"
+kill -TERM -- "-$SONDE_PID" 2> /dev/null # sondes orphelines, si la protection manquait
 GS_ENV=(SANS_REPETITION=1 REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT='10.0.0.1 - - [panne] "GET /api/me HTTP/1.1" 500 0 "-" "-" rt=0')
 gs go-attachment-t2.sh
 expect "T2 : bascule avec un 500 au journal, code" "$RC" 1
@@ -476,6 +518,33 @@ GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT_DE=api REH_AJOUT="$ERREUR_500")
 gs check-attachment-t2.sh chaud
 expect "contrôle de T2 avec un 500 d'api, code" "$RC" 1
 dit "500 d'api compté" "api 1"
+gs check-attachment-t2.sh essai
+expect "T2 : contrôle d'essai à nouveau conforme" "$RC" 0
+# Essai refait après un 5xx consigné, contrôlé depuis un instant postérieur : la marque porte la bascule.
+sleep 2
+TARD2="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+sleep 2
+img="$(joindre "$CARD" grande.png)" && pdf="$(joindre "$CARD" pdf-minimal.pdf)" && joindre "$CARD" document.docx > /dev/null || die "T2 : envois de l'essai refait"
+affiche "T2 : aperçu d'image, essai refait" "$(ouvrir "$(jq -r .url <<< "$img")")"
+affiche "T2 : aperçu de PDF, essai refait" "$(ouvrir "$(jq -r .url <<< "$pdf")")"
+expect "T2 : suppression, essai refait" "$(code -X DELETE "$BASE/api/attachments/$(jq -r .id <<< "$pdf")")" 204
+expect "T2 : couverture, essai refait" "$(couvrir "$CARD" "$(jq -r .id <<< "$img")")" 200
+rm -f "$D_ATT/at2-conforme.txt"
+GS_ENV=(REH_ECARTE="$PANNE500")
+gs check-attachment-t2.sh essai "$TARD2"
+expect "T2 : essai contrôlé depuis un instant postérieur, code" "$RC" 0
+expect "la marque porte la bascule de T2" "$(cat "$D_ATT/at2-conforme.txt" 2> /dev/null)" "$(cat "$D_ATT/at2-T0.txt")"
+expect "5xx écarté de T2 consigné" "$(grep -c 'GET /api/me 500' "$D_ATT/at2-ecartes.txt" 2> /dev/null)" 1
+# 503 « import en cours » : retranché, sauf import bloqué.
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)")
+gs check-attachment-t2.sh chaud
+expect "T2 : 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "T2 : 503 à part" "503 « import en cours » (à part) : 1"
+GS_ENV=(REH_APRES="$D_ATT/at2-T0.txt" REH_AJOUT="$(ligne_import 503 20.100)")
+gs check-attachment-t2.sh chaud
+expect "T2 : 503 sans import abouti après lui, code" "$RC" 1
+dit "T2 : import bloqué vu" "ROUGE : import bloqué"
 gs check-attachment-t2.sh essai
 expect "T2 : contrôle d'essai à nouveau conforme" "$RC" 0
 
@@ -537,6 +606,12 @@ gs go-attachment-t4.sh
 expect "porte T4, répétition de ce commit et un 502 d'aperçu : code" "$RC" 0
 dit "porte T4 : révision prouvée" "révision de l'image : $REV"
 dit "porte T4 : 502 d'aperçu signalé" "à signaler"
+GS_ENV=(DRY=1 REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999; apercu200 999997; ligne_import 503 20.100; echo; ligne_import 201 0.200)")
+gs go-attachment-t4.sh
+expect "porte T4, 502 d'aperçu et 503 d'import en cours : code" "$RC" 0
+GS_ENV=(DRY=1 REH_APRES="$D_ATT/at3-T0.txt" REH_AJOUT="$(apercu502 999999; apercu200 999997; ligne_import 503 20.100)")
+gs go-attachment-t4.sh
+refus "porte T4 : import bloqué" "import bloqué"
 basculer 4
 essayer 4
 
