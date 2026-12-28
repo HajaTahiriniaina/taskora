@@ -120,13 +120,25 @@ jobs:
           done
           $COMPOSE ps
 
-      # Même ajustement que board-compat : sur une base neuve, identity commencerait à l'id 1 et sa
-      # projection pourrait écraser un compte créé par Symfony.
-      - name: Aligner l'allocation des ids d'identity
+      # Banc d'essai seulement : identity et Symfony (GatewayRoutingCompatTest commute IDENTITY_UPSTREAM)
+      # inscrivent tour à tour sur la même base, avec deux compteurs indépendants (en production, un seul
+      # des deux inscrit à la fois). identity insère son id dans taskora.user et refuse (503) un id déjà
+      # pris par Symfony. Symfony part donc de 1000000, avant toute inscription : les inserts d'identity,
+      # plus bas, ne font jamais monter ce compteur. L'inverse (identity à 1000000) ne sépare rien : son
+      # insert explicite entraîne celui de Symfony. La base n'est ni recréée ni redémarrée ensuite : le
+      # compteur tient pour toutes les passes.
+      - name: Séparer les ids de Symfony et d'identity
         id: ids
         run: |
-          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
-          $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          echo 'ALTER TABLE user AUTO_INCREMENT = 1000000;' | sql
+          next="$(echo "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user';" | sql)"
+          if [ "$next" != 1000000 ]; then
+            echo "::error::Compteur de taskora.user non ajusté (lu : '$next', attendu : 1000000)"
+            exit 1
+          fi
+          echo "Prochain id de Symfony : $next"
 
       - name: Relever l'état des conteneurs
         id: state
@@ -170,6 +182,22 @@ jobs:
           $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy > /dev/null
           $COMPOSE exec -T web taskora-upstream show | grep -x 'API_GATEWAY_UPSTREAM=legacy'
           docker/compat-runner/gateway-run.sh d GatewayRoutingCompatTest
+
+      # Effet constaté après les passes (comptages seuls) : des comptes des deux côtés, chacun dans sa
+      # plage. Seulement si tout a réussi : les deux côtés ont alors forcément inscrit.
+      - name: Contrôler la séparation des ids
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          seen="$(echo "SELECT CONCAT_WS(' ',
+            (SELECT COUNT(*) > 0 FROM identity.user_account WHERE id < 1000000),
+            (SELECT COUNT(*) FROM identity.user_account WHERE id >= 1000000),
+            (SELECT COUNT(*) > 0 FROM user WHERE id >= 1000000));" | sql)"
+          if [ "$seen" != "1 0 1" ]; then
+            echo "::error::Séparation des ids non constatée (lu : '$seen', attendu : '1 0 1')"
+            exit 1
+          fi
+          echo "Séparation des ids constatée."
 
       # Les tests arrêtent ou redémarrent web, gateway et notification ; aucun conteneur n'est recréé.
       - name: Aucun conteneur recréé, aucun redémarrage hors web, gateway et notification
