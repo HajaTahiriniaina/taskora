@@ -57,20 +57,24 @@ essai_t1() {
 # 0 × 5xx dans le journal de web et 0 ERROR (notification, board, identity ; Uncaught ou CRITICAL pour api)
 # sur la fenêtre de depuis_porte.
 heure_t1() {
-  local d w q x s l e=""
+  local d w q x s l occ e=""
   d=$(depuis_porte)
   # Sans navigateur ouvert, le journal de web peut être vide sur la fenêtre : une requête de santé l'alimente.
   curl -s -m 5 -o /dev/null "$BASE/api/health" || stop "santé publique injoignable : $T1_STOP"
   sleep 2
+  import_attendre "$d"
   w=$(docker logs --since "$d" "$PROJET-web-1" 2>&1) || stop "journal de web illisible (docker logs) : $T1_STOP"
   q=$(grep -cE '" [0-9]{3} ' <<< "$w")
   [ "$q" -ge 1 ] || stop "aucune requête dans le journal de web depuis $d : rien n'est contrôlé : $T1_STOP"
-  x=$(grep -cE '" 5[0-9]{2} ' <<< "$w")
+  occ=$(import_occupe <<< "$w") || stop "journal de web illisible (503 d'import) : $T1_STOP"
+  x=$(($(grep -cE '" 5[0-9]{2} ' <<< "$w") - occ))
   for s in notification board identity api; do
     l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs) : $T1_STOP"
     if [ "$s" = api ]; then e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"; else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
   done
   echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
+  echo "503 « import en cours » (à part) : $occ"
+  ! import_bloque <<< "$w" || stop "$IMPORT_BLOQUE_DIT (depuis $d) : $T1_STOP"
   [ "$x" = 0 ] || stop "$x réponses 5xx depuis $d : $T1_STOP"
   [ "$e" = " notification 0 board 0 identity 0 api 0" ] || stop "lignes d'erreur depuis $d ($e ) : $T1_STOP"
 }
