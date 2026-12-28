@@ -45,12 +45,15 @@ else bad "réseau de sortie non attaché à notification"; fi
 
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
-x=$(n '" 5[0-9]{2} ')
+occ=$(import_occupe <<< "$W")
+x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 i200=$(n '"POST /internal/notifications HTTP/1\.1" 200 [0-9]+ upstream=[0-9.]+:8080/200')
 irefus=$(n '"POST /internal/notifications HTTP/1\.1" (401|403|404|413) ')
 echo "requêtes web : $q ; 5xx : $x ; appels de board servis par notification : $i200 ; refusés : $irefus"
+echo "503 « import en cours » (à part) : $occ"
+! import_bloque <<< "$W" || bad "import bloqué : plus de 3 réponses 503 « import en cours », ou aucun 201 ni 400 de l'import après la dernière"
 [ "$x" = 0 ] || bad "$x réponses 5xx"
 [ "$irefus" = 0 ] || bad "appel interne refusé : le message de board est perdu (outbox FAILED)"
 
@@ -60,6 +63,7 @@ compte() {
   # Dans le journal d'api seulement : une sonde {} refusée en 400 par InternalNotificationController
   # (déploiement commun, portes) n'est pas une erreur.
   if [ "$1" = api ]; then l=$(grep -vE 'Uncaught PHP Exception [^ ]*BadRequestHttpException: \\"Le champ \\"eventId\\" est obligatoire\.\\" at InternalNotificationController\.php line ' <<< "$l"); fi
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   grep -cE "$2" <<< "$l"
 }
 en=$(compte notification ' ERROR ')

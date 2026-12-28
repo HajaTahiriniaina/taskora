@@ -36,10 +36,11 @@ S'il était déjà posé avec la valeur d'exemple, `go-notification-t3.sh` le re
 
 **Ordre et sondes sans écriture** (§8, étapes 1 à 6). Depuis le checkout de production (`COMPOSE_FILE` du `.env`). Les fonctions ci-dessous se collent dans le terminal (bash ou zsh) ; la répétition les joue telles quelles. Chaque étape ne part que si la précédente a réussi.
 
+La configuration résolue est lue par `jq` seul : aucune valeur affichée.
+
 ```bash
 dcn() { docker compose --profile board --profile notification "$@"; }
 notification_prete() {
-  # La configuration résolue est lue par jq seul : aucune valeur affichée.
   [ "$(dcn config --format json | jq '.services.notification | (.networks | has("push_egress")) and ((.environment.VAPID_PUBLIC_KEY // "") != "") and ((.environment.VAPID_PRIVATE_KEY // "") != "")')" = true ] && return 0
   echo "ARRET : push_egress non attaché à notification (COMPOSE_FILE) ou clés VAPID absentes"
   return 1
@@ -76,10 +77,21 @@ DC fait ; T2 basculée et essayée ; aucune autre tranche en cours de bascule (D
 
 Depuis `/Users/macos/Sites/TrelloScoplan`, à jour du commit déployé :
 
+Portes seulement :
+
 ```bash
-DRY=1 bash docs/ops/scripts/go-notification-t3.sh   # portes seulement
-bash docs/ops/scripts/go-notification-t3.sh         # bascule (environ 5 min)
-# puis NOTIFICATION_T3_UPSTREAM=notification:8080 dans le .env, essai, et :
+DRY=1 bash docs/ops/scripts/go-notification-t3.sh
+```
+
+Bascule (environ 5 min) :
+
+```bash
+bash docs/ops/scripts/go-notification-t3.sh
+```
+
+Puis `NOTIFICATION_T3_UPSTREAM=notification:8080` dans le `.env`, l'essai, et :
+
+```bash
 bash docs/ops/scripts/check-notification-t3.sh essai
 ```
 
@@ -87,7 +99,7 @@ Le script peut demander `OUI` : DC recrée `web`, dont le journal ne garde plus 
 
 ## 3. Ce que fait `go-notification-t3.sh`
 
-Les portes et contrôles n'écartent qu'une ligne d'erreur, dans le journal d'`api` seulement : « Uncaught PHP Exception » de la sonde `{}`, levée par `InternalNotificationController.php`. Portes (arrêt sans rien commuter) : pré-contrôle ; amonts attendus ; T2 servie et essayée ; compte rendu (dispense explicite `SANS_REPETITION=1`) ; droits du compte, secret identique dans `api`, `board`, `notification`, adresse de `board`, relais actif, trois sondes 400 ; sortie réseau et clés VAPID ; au moins un appel de `board` servi par `api` via 8088 depuis DC (sinon : faire l'action de l'étape 6) ; outbox 0/0, 0 × 5xx et 0 `ERROR`, état de board (`check-t2.sh t5`). Puis sauvegarde, relevés, référence `verify=baseline`, bascule, 60 s de sondes, contrôles à chaud : seul cet amont a changé, aucun conteneur changé, sonde 400 par 8088 servie par `notification`, `check-notification-t3.sh chaud`. Un rouge ou une interruption (Ctrl-C, terminal fermé) remet `api:80`.
+Les portes et contrôles écartent, dans le journal d'`api` seulement, les refus d'utilisateur (400, 409, 422) que Symfony journalise en « Uncaught PHP Exception » de niveau 400, dont la sonde `{}` ; un 500 (`CRITICAL`) reste compté. Les 503 « un autre import est en cours » sont comptés à part, et rouges au-delà de 3 ou si aucun import abouti (201 ou 400) ne suit le dernier. Portes (arrêt sans rien commuter) : pré-contrôle ; amonts attendus ; T2 servie et essayée ; compte rendu (dispense explicite `SANS_REPETITION=1`) ; droits du compte, secret identique dans `api`, `board`, `notification`, adresse de `board`, relais actif, trois sondes 400 ; sortie réseau et clés VAPID ; au moins un appel de `board` servi par `api` via 8088 depuis DC (sinon : faire l'action de l'étape 6) ; outbox 0/0, 0 × 5xx et 0 `ERROR`, état de board (`check-t2.sh t5`). Puis sauvegarde, relevés, référence `verify=baseline`, bascule, 60 s de sondes, contrôles à chaud : seul cet amont a changé, aucun conteneur changé, sonde 400 par 8088 servie par `notification`, `check-notification-t3.sh chaud`. Un rouge ou une interruption (Ctrl-C, terminal fermé) remet `api:80`.
 
 **Aucun doublon ; perte possible sur refus** : l'outbox rejoue un message en attente avec le même `eventId`, que Symfony et `notification` notent dans la même table `internal_event_receipt`. Un appel refusé en 400, 401 ou 409 laisse en revanche le message `FAILED` : ni le relais de `board` ni le retour arrière ne le rejouent (§5).
 
@@ -109,7 +121,11 @@ Puis `NOTIFICATION_T3_UPSTREAM=api:80` dans le `.env`. T3 se retire avant T2 et 
 
 ```bash
 docker compose --profile notification run --rm --no-deps -T notification --notification.push-drain=send
-# abandon : relais arrêté AVANT
+```
+
+Abandon, relais arrêté **avant** :
+
+```bash
 docker compose --profile notification stop notification && docker compose --profile notification run --rm --no-deps -T notification --notification.push-drain=abandon
 ```
 
@@ -123,7 +139,7 @@ outbox_failed() {
   sqlo "SELECT id, type, occurred_at, attempts FROM board.outbox_message WHERE destination = 'symfony-notifications' AND status = 'FAILED' ORDER BY id"
 }
 outbox_rejouer() {
-  case "$1" in '' | *[!0-9,]*) echo "usage : outbox_rejouer 12,15"; return 1 ;; esac
+  case "$1" in '' | *[^0-9,]*) echo "usage : outbox_rejouer 12,15"; return 1 ;; esac
   sqlo "UPDATE board.outbox_message SET status = 'PENDING', attempts = 0, available_at = UTC_TIMESTAMP(6), last_error = NULL WHERE destination = 'symfony-notifications' AND status = 'FAILED' AND id IN ($1); SELECT ROW_COUNT()"
 }
 ```
