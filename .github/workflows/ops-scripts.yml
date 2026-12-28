@@ -8,6 +8,7 @@ on:
     paths:
       - docs/ops/scripts/**
       - docs/ops/conformite-tranches.md
+      - docs/ops/commandes-apres-dc.md
       - .github/workflows/ops-scripts.yml
 
 permissions: {}
@@ -28,7 +29,7 @@ jobs:
           persist-credentials: false
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
-          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway,test-gardes-chaine}.sh
+          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway,test-gardes-chaine,test-commandes-apres-dc}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway,test-gardes-chaine}.sh
 
@@ -48,3 +49,5 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh
       - name: Gardes de la chaîne après le déploiement commun
         run: /bin/bash docs/ops/scripts/test-gardes-chaine.sh
+      - name: Blocs à coller après le déploiement commun, dans zsh
+        run: /bin/bash docs/ops/scripts/test-commandes-apres-dc.sh
