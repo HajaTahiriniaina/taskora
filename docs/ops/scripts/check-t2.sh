@@ -4,6 +4,7 @@
 # Usage : check-t2.sh ETIQUETTE(pc|t2|t3|t4|t5) T0_UTC(2026-12-16T09:00:00Z) [DOSSIER_BASELINE]
 # Installation : cp docs/ops/scripts/check-t2.sh "$D/check-t2.sh" && chmod 700 "$D/check-t2.sh"  (le dépôt reste intact)
 set -u -o pipefail
+OPS=$(cd "$(dirname "$0")" && pwd)
 PROJET="${TASKORA_PROJECT:-taskora}"
 if [ "$PROJET" = taskora ]; then
   CHECKOUT=/Users/macos/Sites/TrelloScoplan
@@ -16,6 +17,10 @@ fi
 cd "$CHECKOUT" || exit 1
 LABEL="${1:?etiquette pc|t2|t3|t4|t5}"; SINCE="${2:?T0 UTC, ex. 2026-12-16T09:00:00Z}"
 D="${D:-$HOME/taskora-backups/bascule-board-2026-12}"
+# Fonctions des 503 d'import en cours (session.sh) ; copie installée dans $D : celle du checkout.
+S="$OPS/session.sh"; [ -f "$S" ] || S="$CHECKOUT/docs/ops/scripts/session.sh"
+# shellcheck source=session.sh
+. "$S" || exit 1
 if [ "$LABEL" = pc ]; then BASEDIR="${3:-$HOME/taskora-backups/identity-cutover-2026-12-04/verify-t1}"; else BASEDIR="${3:-$D/verify-$LABEL}"; fi
 [ -f "$BASEDIR/baseline.json" ] || { echo "baseline absente dans $BASEDIR"; exit 1; }
 db() { docker exec "$PROJET-database-1" sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' "$1"; }
@@ -38,6 +43,7 @@ masque() {
       for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
       print $1, p, $3 }'
 }
+import_attendre "$SINCE"
 WEBLU=1
 WEBLOG=$(docker logs --since "$SINCE" "$PROJET-web-1" 2>&1) || WEBLU=0
 cinq=$(printf '%s\n' "$WEBLOG" | grep -E '" 5[0-9]{2} ')
@@ -59,7 +65,11 @@ case "$amont_t1" in
   '') t1="amont T1 illisible, aucune exclusion" ;;
 esac
 total=$(printf '%s\n' "$WEBLOG" | grep -cE '" 5[0-9]{2} ')
-if [ "$WEBLU" = 1 ] && [ -n "$WEBLOG" ]; then hors=$((total - exclus)); else hors="illisible (journal de web en échec ou vide)"; fi
+# Les 503 « un autre import est en cours » sont retranchés, sauf import bloqué : ils restent alors des 5xx.
+occupes=$(import_occupe <<< "$WEBLOG") || occupes=0
+if import_bloque <<< "$WEBLOG"; then echo "$IMPORT_BLOQUE_DIT (non retranché)"; occupes=0; fi
+echo "503 d'import en cours retranchés des 5xx: $occupes"
+if [ "$WEBLU" = 1 ] && [ -n "$WEBLOG" ]; then hors=$((total - exclus - occupes)); else hors="illisible (journal de web en échec ou vide)"; fi
 echo "5xx EN1 exclus: $exclus ($t1)"
 echo "5xx hors EN1 des notifications: $hors"
 echo "404: $(printf '%s\n' "$WEBLOG" | grep -cE '" 404 ') ; 403: $(printf '%s\n' "$WEBLOG" | grep -cE '" 403 ')"

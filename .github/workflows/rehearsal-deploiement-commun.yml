@@ -1,0 +1,116 @@
+# Répétition du déploiement commun (docs/ops/scripts/rehearsal-deploiement-commun.sh) sur une pile compose
+# jetable du runner : départ à a2b018a, déploiement complet, panne à chaque étape, retour, reprise, coupures
+# mesurées. A la demande (entrée « commit » : le commit gelé à déployer) et sur les PR qui touchent les
+# scripts joués. Volontairement hors de ci.yml / ci-gate. Aucun secret : valeurs jetables générées.
+name: rehearsal-deploiement-commun
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit à déployer (vide : la tête de la branche choisie)"
+        required: false
+        default: ""
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-deploiement-commun.sh
+      - docs/ops/scripts/commun-dc.sh
+      - docs/ops/scripts/dc-*.sh
+      - docs/ops/scripts/test-dc-*.sh
+      - docs/ops/scripts/correctif-corps.sh
+      - docs/ops/scripts/correctif-corps-board.yml
+      - docs/ops/plan-deploiement-commun.md
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docker-compose*.yml
+      - frontend/nginx.conf
+      - frontend/docker/**
+      - .github/workflows/rehearsal-deploiement-commun.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-deploiement-commun-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables,test-dc-gardes,test-dc-plan}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-deploiement-commun.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: |
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables,test-dc-gardes,test-dc-plan}.sh
+      - name: Script des variables
+        run: docs/ops/scripts/test-dc-variables.sh
+      - name: Gardes des scripts (bouchons, sans Docker)
+        run: docs/ops/scripts/test-dc-gardes.sh
+      - name: Blocs à coller du plan, dans zsh
+        run: |
+          command -v zsh > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          docs/ops/scripts/test-dc-plan.sh
+
+  rehearsal:
+    name: rehearsal (${{ matrix.stockage }}, ${{ matrix.import }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stockage: s3
+            import: avec-import
+          - stockage: local
+            import: sans-import
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Le script construit les images de a2b018a et déploie le commit demandé.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      # Deux jeux d'images (départ et commit déployé) : place libérée sur le runner.
+      - name: Place disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Répétition RB0 à RB5
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-dc
+          REH_STOCKAGE: ${{ matrix.stockage }}
+          REH_IMPORT: ${{ matrix.import }}
+          REH_COMMIT: ${{ inputs.commit || 'HEAD' }}
+        run: docs/ops/scripts/rehearsal-deploiement-commun.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-dc
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|COUPURE|INATTENDU|DUREE|MEMOIRE|DISQUE|^RB|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-deploiement-commun-${{ matrix.stockage }}
+          path: |
+            ${{ runner.temp }}/rehearsal-dc/journal.txt
+            ${{ runner.temp }}/rehearsal-dc/resultats.txt
+            ${{ runner.temp }}/rehearsal-dc/logs
+            ${{ runner.temp }}/rehearsal-dc/mesures
+          retention-days: 14

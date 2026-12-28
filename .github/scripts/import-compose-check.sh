@@ -80,7 +80,8 @@ unset cfg
 
 # 4. La définition des autres services ne change pas quand les variables IMPORT_* varient
 #    (IMPORT_DB_PASSWORD excepté : database et db-init le reçoivent). Empreintes seulement. Seule autre
-#    exception, nommée (T1) : board reçoit INTERNAL_SECRET_IMPORT_TO_BOARD, et rien d'autre.
+#    exception, nommée (T1) : board reçoit INTERNAL_SECRET_IMPORT_TO_BOARD, et rien d'autre ; (T2)
+#    attachment reçoit INTERNAL_SECRET_IMPORT_TO_ATTACHMENT, et rien d'autre.
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment --profile notification --profile import)
 for svc in identity board attachment notification api database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
@@ -91,6 +92,8 @@ for svc in identity board attachment notification api database web db-init conve
       web:IMPORT_T*) continue ;;
       # Contrôlé exactement au §5 (T1).
       board:INTERNAL_SECRET_IMPORT_TO_BOARD=*) continue ;;
+      # Contrôlé exactement au §6 (T2).
+      attachment:INTERNAL_SECRET_IMPORT_TO_ATTACHMENT=*) continue ;;
     esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done
@@ -111,6 +114,24 @@ check "board : aucune autre variable IMPORT_*" \
 cfg="$(BOARD_GRANT_TRELLO_IMPORT='' "${DC[@]}" "${all[@]}" config --format json)"
 for svc in database db-init; do
   check "$svc : BOARD_GRANT_TRELLO_IMPORT off par défaut" "$(a ".services[\"$svc\"].environment.BOARD_GRANT_TRELLO_IMPORT")" "off"
+done
+unset cfg ref with
+
+# 6. T2 : attachment reçoit le secret d'import, seule différence de sa définition ; aucun autre IMPORT_* ;
+#    droits SQL de la copie fermés par défaut.
+attachment_json() { "${DC[@]}" "${all[@]}" config --format json | jq -cS '.services.attachment'; }
+ref="$(INTERNAL_SECRET_IMPORT_TO_ATTACHMENT='' attachment_json)"
+with="$(INTERNAL_SECRET_IMPORT_TO_ATTACHMENT=variante attachment_json)"
+check "attachment : secret d'import vide par défaut" "$(jq -r '.environment.INTERNAL_SECRET_IMPORT_TO_ATTACHMENT == ""' <<< "$ref")" "true"
+check "attachment : reçoit INTERNAL_SECRET_IMPORT_TO_ATTACHMENT" "$(jq -r '.environment.INTERNAL_SECRET_IMPORT_TO_ATTACHMENT == "variante"' <<< "$with")" "true"
+check "attachment : rien d'autre ne change avec ce secret" \
+  "$(jq -cS 'del(.environment.INTERNAL_SECRET_IMPORT_TO_ATTACHMENT)' <<< "$with" | sha256sum)" \
+  "$(jq -cS 'del(.environment.INTERNAL_SECRET_IMPORT_TO_ATTACHMENT)' <<< "$ref" | sha256sum)"
+check "attachment : aucune autre variable IMPORT_*" \
+  "$(jq -r '[.environment | keys[] | select(test("IMPORT")) ] | join(",")' <<< "$with")" "INTERNAL_SECRET_IMPORT_TO_ATTACHMENT"
+cfg="$(ATTACHMENT_GRANT_TRELLO_FILES='' "${DC[@]}" "${all[@]}" config --format json)"
+for svc in database db-init; do
+  check "$svc : ATTACHMENT_GRANT_TRELLO_FILES off par défaut" "$(a ".services[\"$svc\"].environment.ATTACHMENT_GRANT_TRELLO_FILES")" "off"
 done
 unset cfg ref with
 

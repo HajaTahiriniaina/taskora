@@ -15,9 +15,10 @@ et export témoin réussi (201) ensuite. M1 : chaque envoi en moins de 60 s. M5 
 Deux passes : « isolée » (import et board redémarrés avant chaque cas) puis « enchaînée » (tous les cas sans
 redémarrage). memory.peak ne redescend jamais et une JVM rend peu de mémoire : en passe enchaînée, un pic au
 départ d'un cas est celui d'un cas précédent. Le seuil y échoue donc le cas qui le franchit ou qui relève
-encore le pic ; un cas qui laisse inchangé un pic déjà au-delà du seuil est noté « hérité » (le cas fautif a,
-lui, échoué). Cela ne prouve rien sur le cas « hérité » : c'est la passe isolée, sans aucune tolérance, qui
-juge chaque cas seul.
+encore le pic ; un cas qui laisse inchangé un pic déjà au-delà du seuil est noté « hérité » seulement si un cas
+précédent de la passe a échoué sur le seuil du même service (un pic déjà trop haut sans cas fautif, par exemple
+dès le démarrage, reste un échec). « Hérité » ne prouve rien sur le cas : c'est la passe isolée, sans aucune
+tolérance, qui juge chaque cas seul.
 """
 
 import collections
@@ -227,6 +228,13 @@ def activites_4m():
     return dumps(one_card({"members": members, "actions": actions}))
 
 
+def activite_4m_accents():
+    """Une activité juste sous 4 Mio d'UTF-8 faite de « é » : l'encodage PHP des données (\\u00e9, 6 octets par
+    lettre) en stocke environ 12 Mio."""
+    members, actions = added_to_card("é" * ((4 * MIB - 1024) // 2), 1)
+    return dumps(one_card({"members": members, "actions": actions}))
+
+
 def membres_longs():
     """199 990 membres rapprochés de l'importateur (espaces réduits), noms aussi longs que le fichier le permet."""
     count = MAX_ELEMENTS - 10
@@ -313,6 +321,7 @@ EXPORTS = {
     "M4": m4,
     "noms-9M-x3": noms_9m,
     "activites-4M": activites_4m,
+    "activite-4M-accents": activite_4m_accents,
     "membres-longs": membres_longs,
     "index-checklists": index_checklists,
     "revue-M4-cartes": revue_m4,
@@ -334,6 +343,7 @@ CASES = [
     serie("M6", (400,), list(M6) * M6_ROUNDS),
     serie("noms-9M-x3", (400,), ["noms-9M-x3"]),
     serie("activites-4M", (201,), ["activites-4M"]),
+    serie("activite-4M-accents", (201,), ["activite-4M-accents"]),
     serie("membres-longs", (201,), ["membres-longs"]),
     serie("index-checklists", (201,), ["index-checklists"]),
     serie("revue-M3-liens", (400,), ["revue-M3-liens"]),
@@ -582,13 +592,10 @@ def log_excerpt(stack, since):
         if value and re.search(r"SECRET|PASSWORD|PASSPHRASE", name)
     ]
     for service in ("import", "board", "database"):
-        done = subprocess.run(
-            ["docker", "logs", "--since", since, stack.ids[service]],
-            capture_output=True, text=True, errors="replace", check=False,
-        )  # fmt: skip
+        _, output = container_logs(stack.ids[service], since)
         lines = [
             line[:300]
-            for line in (done.stdout + done.stderr).splitlines()
+            for line in output.splitlines()
             if re.search(r"ERROR|OutOfMemory|Exception|\[Warning\]", line)
             and "eyJ" not in line
             and not any(value in line for value in hidden)
@@ -597,7 +604,30 @@ def log_excerpt(stack, since):
             print(f"  [{service}] {line}")
 
 
-def measure_case(stack, token, folder, case, isolated):
+def threshold_verdict(isolated, start_peak, peak, service, failed):
+    """Verdict de seuil d'un service pour un cas : None, ("probleme", texte) ou ("herite", texte). « failed »
+    garde, pour la passe en cours, les services dont un cas a déjà échoué sur le seuil."""
+    if peak <= THRESHOLDS[service]:
+        return None
+    excess = f"{service} : pic au-delà de {THRESHOLDS[service] // MIB} Mio"
+    # Isolée : toujours un échec. Enchaînée : hérité seulement après un échec de seuil du même service dans la
+    # passe, et si le cas n'a pas relevé le pic.
+    if not isolated and service in failed and peak <= start_peak:
+        return "herite", excess
+    failed.add(service)
+    return "probleme", excess
+
+
+def container_logs(container, since):
+    """Journaux d'un conteneur, sortie standard ET erreur (docker logs les rend séparément)."""
+    done = subprocess.run(
+        ["docker", "logs", "--since", since, container],
+        capture_output=True, text=True, errors="replace", check=False,
+    )  # fmt: skip
+    return done.returncode, done.stdout + done.stderr
+
+
+def measure_case(stack, token, folder, case, isolated, failed):
     if isolated:
         stack.restart_services()
     name = case["name"]
@@ -618,15 +648,13 @@ def measure_case(stack, token, folder, case, isolated):
         problems.append(f"témoin {witness} {witness_message}".strip())
     sampler.stop()
     restarts = {s: stack.restarts(s) - before[s] for s in ("import", "board")}
-    logs = "".join(
-        subprocess.run(
-            ["docker", "logs", "--since", since, stack.ids[s]], capture_output=True, text=True,
-            errors="replace", check=False,
-        ).stdout  # fmt: skip
-        for s in ("import", "board")
-    )
-    if "OutOfMemoryError" in logs:
-        problems.append("OutOfMemoryError dans les journaux")
+    for service in ("import", "board"):
+        code, output = container_logs(stack.ids[service], since)
+        if code != 0:
+            problems.append(f"{service} : journaux illisibles")
+        # Nom complet : la JVM écrit aussi « Picked up JAVA_TOOL_OPTIONS: … +ExitOnOutOfMemoryError » au démarrage.
+        if "java.lang.OutOfMemoryError" in output:
+            problems.append(f"{service} : OutOfMemoryError dans les journaux")
     inherited = []
     for service in ("import", "board"):
         if restarts[service]:
@@ -635,14 +663,9 @@ def measure_case(stack, token, folder, case, isolated):
             problems.append(f"{service} : oom_kill")
         if sampler.peak[service] == 0:
             problems.append(f"{service} : pic non relevé")
-        if sampler.peak[service] > THRESHOLDS[service]:
-            excess = f"{service} : pic au-delà de {THRESHOLDS[service] // MIB} Mio"
-            # Isolée : toujours un échec. Enchaînée : hérité seulement si le seuil était déjà franchi au
-            # départ et que le cas n'a pas relevé le pic.
-            if isolated or sampler.peak[service] > start_peak[service] or start_peak[service] <= THRESHOLDS[service]:
-                problems.append(excess)
-            else:
-                inherited.append(excess)
+        verdict = threshold_verdict(isolated, start_peak[service], sampler.peak[service], service, failed)
+        if verdict:
+            (problems if verdict[0] == "probleme" else inherited).append(verdict[1])
     statuses = collections.Counter(r[0] for r in replies)
     status = ", ".join(f"{code}×{n}" if len(replies) > 1 else str(code) for code, n in sorted(statuses.items()))
     elapsed = max(r[1] for r in replies)
@@ -710,7 +733,8 @@ def measure(folder):
         if not isolated:
             stack.restart_services()
         cases = ([serie(WITNESS, (201,), [WITNESS])] if isolated else []) + CASES
-        results = [measure_case(stack, token, folder, case, isolated) for case in cases]
+        failed = set()
+        results = [measure_case(stack, token, folder, case, isolated, failed) for case in cases]
         reports.append((title, results))
     summary = f"## SC-IMPORT-050 — mémoire (import {LIMITS['import'] // MIB} Mio, board {LIMITS['board'] // MIB} Mio)\n\n"
     summary += "\n".join(table(title, results) for title, results in reports)

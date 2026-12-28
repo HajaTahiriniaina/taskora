@@ -8,9 +8,10 @@
 #   (d) limite de corps de 21 Mio sur T1 seulement ;
 #   (e) liste fermée : api:80 | import:8080 (valeurs croisées et clés inconnues refusées) ;
 #   (f) écoute interne 8088 : aucun chemin d'import relayé, sauf POST /internal/imports/trello vers
-#       board:8080 (SC-IMPORT-049, I-ADR-12) : quel que soit l'état des clés BOARD_* et IMPORT_*, URI fixe,
-#       autres méthodes et chemins voisins en 404, 64 Mio acceptés et 413 au-delà, board arrêté = 502 sans
-#       empêcher nginx de démarrer, écoute 80 toujours en 404 ;
+#       board:8080 (SC-IMPORT-049, I-ADR-12), POST /internal/imports/files vers attachment:8080 (I-ADR-15)
+#       et POST /internal/imports/trello/<chiffres>/abandon vers board:8080 (I-ADR-16) : quel que soit
+#       l'état des clés, URI fixe, autres méthodes et chemins voisins en 404, limites de 64, 101 et 4 Mio
+#       (413 au-delà), amont arrêté = 502 sans empêcher nginx de démarrer, écoute 80 toujours en 404 ;
 #   (g) fichier persistant d'une image antérieure (15 clés) : IMPORT_T1/T2 ajoutées à api:80, jamais
 #       depuis l'environnement, les autres valeurs conservées.
 # Usage : nginx-routing-import.sh [préfixe des ressources jetables]
@@ -146,16 +147,22 @@ refused BOARD_T1_UPSTREAM=import:8080
 refused NOTIFICATION_T1_UPSTREAM=import:8080
 echo "(e) OK : liste fermée."
 
-for p in /api/import/trello /api/boards/1/trello-files/transfer /internal/imports/files; do
+for p in /api/import/trello /api/boards/1/trello-files/transfer; do
   got="$(curl -s -o /dev/null -w '%{http_code}' -X POST --max-time 10 "$INTERNAL$p" || true)"
   [ "$got" = 404 ] || fail "(f) 8088 $p → $got, attendu 404"
 done
 status() { # méthode, URL
   curl -s -o /dev/null -w '%{http_code}' -X "$1" --max-time 10 "$2" || true
 }
+# Les trois relais : chemin, amont attendu.
+RELAYS=("/internal/imports/trello board" "/internal/imports/files attachment" "/internal/imports/trello/7/abandon board")
 relayed() { # libellé de l'état des clés
-  got="$(curl -s -X POST --max-time 10 -d '{}' "$INTERNAL/internal/imports/trello" || true)"
-  [ "$got" = board ] || fail "(f) $1 : POST 8088 /internal/imports/trello → « $got », attendu « board »"
+  local r path want
+  for r in "${RELAYS[@]}"; do
+    path="${r%% *}" want="${r#* }"
+    got="$(curl -s -X POST --max-time 10 -d '{}' "$INTERNAL$path" || true)"
+    [ "$got" = "$want" ] || fail "(f) $1 : POST 8088 $path → « $got », attendu « $want »"
+  done
 }
 relayed "clés BOARD_* et IMPORT_* sur les services"
 set_keys IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80 BOARD_T1_UPSTREAM=api:80 BOARD_T2_UPSTREAM=api:80 \
@@ -164,32 +171,51 @@ relayed "toutes les clés à api:80"
 set_keys BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
   BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
 relayed "clés BOARD_* sur board, IMPORT_* à api:80"
-uri="$(curl -s -D - -o /dev/null -X POST --max-time 10 "$INTERNAL/internal/imports/trello?x=1" | tr -d '\r' | sed -n 's/^X-Uri: //p')"
-[ "$uri" = /internal/imports/trello ] || fail "(f) URI reçue par board « $uri », attendu une URI fixe"
-for m in GET PUT PATCH DELETE; do
-  got="$(status "$m" "$INTERNAL/internal/imports/trello")"
-  [ "$got" = 404 ] || fail "(f) $m 8088 /internal/imports/trello → $got, attendu 404"
+for r in "${RELAYS[@]}"; do
+  path="${r%% *}"
+  uri="$(curl -s -D - -o /dev/null -X POST --max-time 10 "$INTERNAL$path?x=1" | tr -d '\r' | sed -n 's/^X-Uri: //p')"
+  [ "$uri" = "$path" ] || fail "(f) URI reçue par l'amont « $uri », attendu « $path » (URI fixe)"
+  for m in GET PUT PATCH DELETE; do
+    got="$(status "$m" "$INTERNAL$path")"
+    [ "$got" = 404 ] || fail "(f) $m 8088 $path → $got, attendu 404"
+  done
 done
-for p in /internal/imports/trello/ /internal/imports/trelloX /internal/imports/trello/1/abandon /internal/imports /api/import/trello/check; do
+for p in /internal/imports/trello/ /internal/imports/trelloX /internal/imports /api/import/trello/check \
+  /internal/imports/files/ /internal/imports/files/1 /internal/imports/filesX /internal/imports/trello/1 \
+  /internal/imports/trello/abandon /internal/imports/trello//abandon /internal/imports/trello/abc/abandon \
+  /internal/imports/trello/-1/abandon /internal/imports/trello/1/abandon/ /internal/imports/trello/1/abandonX \
+  /internal/imports/trello/1/2/abandon; do
   got="$(status POST "$INTERNAL$p")"
   [ "$got" = 404 ] || fail "(f) POST 8088 $p → $got, attendu 404"
 done
-got="$(status POST "$BASE/internal/imports/trello")"
-[ "$got" = 404 ] || fail "(f) écoute 80 /internal/imports/trello → $got, attendu 404"
-sized() { # taille en octets
-  head -c "$1" /dev/zero | curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST --data-binary @- \
-    -H 'Content-Type: application/octet-stream' "$INTERNAL/internal/imports/trello" || true
+for r in "${RELAYS[@]}"; do
+  got="$(status POST "$BASE${r%% *}")"
+  [ "$got" = 404 ] || fail "(f) écoute 80 ${r%% *} → $got, attendu 404"
+done
+sized() { # taille en octets, chemin
+  head -c "$1" /dev/zero | curl -s -o /dev/null -w '%{http_code}' --max-time 120 -X POST --data-binary @- \
+    -H 'Content-Type: application/octet-stream' "$INTERNAL$2" || true
 }
-got="$(sized $((64 * 1024 * 1024)))"
-[ "$got" = 200 ] || fail "(f) 64 Mio → $got, attendu 200"
-got="$(sized $((64 * 1024 * 1024 + 1)))"
-[ "$got" = 413 ] || fail "(f) 64 Mio + 1 octet → $got, attendu 413"
+for limit in "64 /internal/imports/trello" "101 /internal/imports/files" "4 /internal/imports/trello/7/abandon"; do
+  max=$((${limit%% *} * 1024 * 1024)) path="${limit#* }"
+  got="$(sized "$max" "$path")"
+  [ "$got" = 200 ] || fail "(f) $path : ${limit%% *} Mio → $got, attendu 200"
+  got="$(sized $((max + 1)) "$path")"
+  [ "$got" = 413 ] || fail "(f) $path : ${limit%% *} Mio + 1 octet → $got, attendu 413"
+done
+# attachment arrêté : même règle que board.
+docker rm -f "$PREFIX-attachment" > /dev/null
+start_web
+got="$(status POST "$INTERNAL/internal/imports/files")"
+[ "$got" = 502 ] || fail "(f) attachment arrêté → $got, attendu 502"
 # board arrêté : nginx (re)démarre quand même, l'appel donne 502.
 docker rm -f "$PREFIX-board" > /dev/null
 start_web
 got="$(status POST "$INTERNAL/internal/imports/trello")"
 [ "$got" = 502 ] || fail "(f) board arrêté → $got, attendu 502"
-echo "(f) OK : écoute 8088, seul POST /internal/imports/trello ajouté, vers board (SC-IMPORT-049)."
+got="$(status POST "$INTERNAL/internal/imports/trello/7/abandon")"
+[ "$got" = 502 ] || fail "(f) abandon, board arrêté → $got, attendu 502"
+echo "(f) OK : écoute 8088, trois relais d'import en POST seul (files, abandon, trello ; SC-IMPORT-049)."
 
 # (g) fichier d'une image antérieure : retrait des deux lignes d'import, une valeur commutée conservée.
 set_keys ATTACHMENT_T2_UPSTREAM=api:80
