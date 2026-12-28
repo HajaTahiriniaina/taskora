@@ -1,0 +1,104 @@
+# Répétition de la bascule T2 d'import-service (SC-IMPORT-023, 024, 066 ;
+# docs/ops/scripts/rehearsal-import-t2.sh) sur une pile compose jetable du runner, Trello simulé sans sortie.
+# Un passage (porter à trois avant le compte rendu). Hors de ci.yml / ci-gate : pas un check requis.
+# Aucun secret : valeurs jetables générées par le script.
+name: rehearsal-import-t2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docs/ops/scripts/rehearsal-import-t2.sh
+      - docs/ops/scripts/go-import-t2.sh
+      - docs/ops/scripts/check-import-t2.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - docker-compose.import-egress.yml
+      - docker-compose.attachment-ci.yml
+      - docker-compose.attachment-local.yml
+      - .github/workflows/rehearsal-import-t2.yml
+      - services/board-service/**
+      - services/attachment-service/**
+      - services/import-service/**
+      - services/pom.xml
+      - frontend/**
+      - backend/**
+      - docker-compose.yml
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-import-t2.sh
+      - docs/ops/scripts/go-import-t2.sh
+      - docs/ops/scripts/check-import-t2.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - docs/ops/scripts/check-t2.sh
+      - docker-compose.import-egress.yml
+      - docker-compose.attachment-ci.yml
+      - docker-compose.attachment-local.yml
+      - .github/workflows/rehearsal-import-t2.yml
+      - services/board-service/**
+      - services/attachment-service/**
+      - services/import-service/**
+      - services/pom.xml
+      - frontend/**
+      - backend/**
+      - docker-compose.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-import-t2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: rehearsal (passage ${{ matrix.passage }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        passage: [1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Le script construit les images du commit en production (git archive).
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-import-t2.yml
+      - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
+        run: |
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2}.sh
+      - name: Répétition RB0 à RB9
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-i2
+        run: docs/ops/scripts/rehearsal-import-t2.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-i2
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|boucle|envoi lent|^RB|^PANNES|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-import-t2-${{ matrix.passage }}
+          path: |
+            ${{ runner.temp }}/rehearsal-i2/journal.txt
+            ${{ runner.temp }}/rehearsal-i2/resultats.txt
+            ${{ runner.temp }}/rehearsal-i2/logs
+          retention-days: 14
