@@ -15,8 +15,9 @@ import java.util.Optional;
 
 /**
  * Inspection (T4) : lecture seule, clés interrogées l'une après l'autre. L'échéance est vérifiée
- * entre deux clés seulement : un appel au stockage isolé n'est pas interrompu. La dépasser fait
- * échouer toute la requête (DV-31).
+ * entre deux clés seulement : un appel au stockage isolé n'est pas interrompu. Un dépassement
+ * constaté entre deux clés fait échouer toute la requête (DV-31) ; pendant la dernière clé, il est
+ * sans effet.
  */
 public final class InspectStorageService implements InspectStorageUseCase {
   private final ObjectStoragePort storage;
