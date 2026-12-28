@@ -326,6 +326,7 @@ EOF
 export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.1 API_BIND=127.0.0.1 DB_BIND=127.0.0.1
 export BOARD_GRANT_COMMENT_FILES=on
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH")
@@ -625,6 +626,14 @@ gs go-notification-t2.sh REH_AJOUT='"GET /api/reh HTTP/1.1" 502 0' REH_AJOUT_DE=
 arret_t1 "porte avec un 5xx dans la dernière heure" "1 réponses 5xx depuis"
 gs go-notification-t2.sh REH_AJOUT='2026-01-01 ERROR reh' REH_AJOUT_DE=board DRY=1
 arret_t1 "porte avec un ERROR de board dans la dernière heure" "lignes d'erreur depuis"
+# Ligne du journal public de web : le refus « un autre import est en cours » d'import-service, et l'import abouti.
+ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
+gs go-notification-t2.sh REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)" REH_AJOUT_DE=web DRY=1
+dit "porte T1 : 503 d'import en cours retranché" "requêtes web, 5xx : 0 ;"
+absent "porte T1 : aucun arrêt pour ce 503" "réponses 5xx depuis"
+gs go-notification-t2.sh REH_AJOUT="$(ligne_import 503 20.100)" REH_AJOUT_DE=web DRY=1
+arret_t1 "porte avec un 503 sans import abouti après lui" "import bloqué"
 sql "UPDATE taskora.push_subscription SET endpoint_hash = REPEAT('0', 64) ORDER BY id LIMIT 1"
 gs go-notification-t2.sh DRY=1
 arret_t1 "porte avec une hausse de V-N3" "hausse d'un compteur autre que V-N4 et V-N5"
@@ -751,6 +760,16 @@ dit "NON CONFORME donne le retour arrière" "Retour arrière : "
 appareil parti parti
 expect "abonnement à un point expiré" "$(abonner parti)" 201
 expect "test : 410 du service push" "$(par_point POST /api/push/test parti)/$(nb_appareils parti)" 400/0
+ARGS=(chaud)
+gs check-notification-t2.sh REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)" REH_AJOUT_DE=web
+dit "T2 : 503 d'import en cours à part" "503 « import en cours » (à part) : 1"
+dit "T2 : 503 retranché des 5xx" "; 5xx : 0 ;"
+absent "T2 : aucun rouge de 5xx pour ce 503" "réponses 5xx"
+ARGS=(chaud)
+gs check-notification-t2.sh REH_AJOUT="$(ligne_import 503 20.100)" REH_AJOUT_DE=web
+expect "T2 : 503 sans import abouti après lui, code" "$RC" 1
+dit "T2 : import bloqué vu" "ROUGE : import bloqué"
 ARGS=(chaud)
 gs check-notification-t2.sh
 expect "un abonnement expiré ne rend pas le contrôle rouge, code" "$RC" 0
