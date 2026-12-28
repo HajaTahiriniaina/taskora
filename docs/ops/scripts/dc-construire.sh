@@ -23,7 +23,7 @@ fi
 git -C "$CHECKOUT" cat-file -e "$COMMIT^{commit}" 2> /dev/null || stop "commit absent de $CHECKOUT : git -C $CHECKOUT fetch origin"
 libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 [ "${libre:-0}" -ge 15 ] || stop "moins de 15 Gio libres (${libre:-?} Gio)"
-# Changer la mémoire redémarre Docker, et le pré-contrôle exige ensuite 24 h : à faire AVANT de construire.
+# Changer la mémoire redémarre Docker, à déclarer ensuite (REDEMARRAGE_VOULU) : à faire AVANT de construire.
 memoire() {
   local m
   m=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || m=0

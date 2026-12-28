@@ -56,7 +56,9 @@ import_bloque() {
 # A chaud, un refus que ne suit encore aucun 201 ni 400 peut venir d'un import toujours en cours : avant que
 # l'appelant ne juge, le journal de web depuis $1 est relu toutes les 5 s, IMPORT_ATTENTE_S au plus (300, le
 # délai de lecture de web sur cette route). Journal illisible : rien n'est attendu, l'appelant le relit et rougit.
+# Un autre rouge déjà acquis (ko ou KO de l'appelant) : aucune attente, le retour arrière ne doit pas tarder.
 import_attendre() { # DEPUIS
+  [ "${ko:-0}" = 0 ] && [ "${KO:-0}" = 0 ] || return 0
   local fin w r n suivi rafale
   fin=$((SECONDS + ${IMPORT_ATTENTE_S:-300}))
   while [ "$SECONDS" -lt "$fin" ]; do

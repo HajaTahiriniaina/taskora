@@ -26,7 +26,7 @@ Différences visibles : un seul import à la fois (un second attend 20 s puis re
 Le DC pose tout, sans rien router. `go-import-t1.sh` refuse de basculer tant qu'un de ces points manque.
 
 ### Avant tout : deux conditions
-1. **Mémoire allouée à Docker : 9472 Mio au moins (allouer 10 Gio).** Limites de la pile entière : identity 768, board 1024, notification 512, attachment 1024, import 1536 ; 2048 pour database, api, web et converter (sans limite, estimation) ; les deux `verify` 1536 + 1024. Le 27/12, Docker en a 7835 (7,65 Gio) sur une machine de 16 Gio. Changer l'allocation redémarre Docker : le faire **au moins 24 h avant le DC** (règle des 24 h). Les autres projets Docker de la machine ne sont pas comptés.
+1. **Mémoire allouée à Docker : 9472 Mio au moins (allouer 10 Gio).** Limites de la pile entière : identity 768, board 1024, notification 512, attachment 1024, import 1536 ; 2048 pour database, api, web et converter (sans limite, estimation) ; les deux `verify` 1536 + 1024. Le 27/12, Docker en a 7835 (7,65 Gio) sur une machine de 16 Gio. Changer l'allocation redémarre Docker : redémarrage voulu, à déclarer au contrôle suivant (`REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, heure du Mac), puis contrôles verts et court essai, sans attente. Les autres projets Docker de la machine ne sont pas comptés.
 2. **Accord de l'utilisateur sur l'accès Internet d'`import`** (question ci-dessous), **avant de créer le conteneur** : la surcouche `import-egress` attache la sortie dès sa création. Le script du DC ne doit créer `import` que sur accord explicite, et proposer sinon le DC sans import. La mémoire est contrôlée par lui aussi.
 
 ### Ordre du DC
@@ -74,7 +74,7 @@ Les images du DC sont construites depuis le checkout déployé, au commit de la 
 
 ## 3. Pré-contrôles (dans `go-import-t1.sh`, avant toute commutation)
 0. Mémoire allouée à Docker (`docker info`) : 9472 Mio au moins ; illisible ou insuffisante : arrêt.
-1. `precontrole.sh` (services, redémarrages, disque, 24 h sans redémarrage de Docker) et `import` sain.
+1. `precontrole.sh` (services, redémarrages, disque, 24 h sans redémarrage de Docker, ou redémarrage voulu déclaré par `REDEMARRAGE_VOULU`) et `import` sain.
 2. Amonts : identity et board T1 à T5 basculées, `IMPORT_T1` et `IMPORT_T2` sur `api:80`. Les autres clés (notification, pièces jointes) ne sont pas imposées : l'import en est indépendant ; elles sont comparées avant et après.
 3. Compte rendu de répétition (`REPETITION_IMPORT_T1=REUSSIE` et `REPETITION_IMPORT_T1_COMMIT=<sha complet>`) : au commit indiqué, `services/board-service`, `services/import-service`, `services/pom.xml`, `frontend/`, `backend/` et `docker-compose.yml` sont identiques à ceux du checkout déployé, sans rien de non commité. Sinon, rejouer la répétition (workflow relancé par ces chemins sur les PR et sur `main`, ou à la demande). La porte compare le code du checkout, pas le contenu des images.
 4. board à 1024 Mio et tas à 60 %, `import` à 1536 Mio, droits exacts, `board.import_receipt`, `BOARD_GRANT_TRELLO_IMPORT=on`, 401 sans jeton et sans secret, secret d'import accepté par board (requête refusée en 400, rien d'écrit).

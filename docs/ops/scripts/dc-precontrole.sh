@@ -161,7 +161,7 @@ mem=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || mem=0
 mini=7168
 [ "$IMPORT" != avec-import ] || mini=9472
 echo "mémoire de Docker : $((mem / 1048576)) Mio (minimum $mini)"
-[ "$((mem / 1048576))" -ge "$mini" ] || bad "mémoire de Docker insuffisante : l'augmenter au moins 24 h avant (le changement redémarre Docker)"
+[ "$((mem / 1048576))" -ge "$mini" ] || bad "mémoire de Docker insuffisante : l'augmenter (Docker redémarre : relancer avec REDEMARRAGE_VOULU=\"AAAA-MM-JJ HH:MM\", sans attente)"
 libre=$(df -g /System/Volumes/Data | awk 'NR==2{print $4}')
 echo "disque libre : ${libre} Gio"
 [ "${libre:-0}" -ge 5 ] || bad "moins de 5 Gio libres"

@@ -1,0 +1,48 @@
+# Tests des gardes des scripts d'exploitation, avec des bouchons (aucun Docker, aucun secret). Sur macOS :
+# bash 3.2 et date BSD, comme sur la machine où les scripts tournent. Hors de ci.yml / ci-gate.
+name: ops-scripts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/ops/scripts/**
+      - docs/ops/conformite-tranches.md
+      - .github/workflows/ops-scripts.yml
+
+permissions: {}
+
+concurrency:
+  group: ops-scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint, tubes)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
+
+  tests:
+    name: tests (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pré-contrôle
+        run: /bin/bash docs/ops/scripts/test-precontrole.sh
+      - name: Gardes de la gateway et attente d'import
+        run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh

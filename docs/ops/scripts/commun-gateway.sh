@@ -20,8 +20,18 @@ RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set API_
 inscrite() { # préfixe exact, suivi d'au moins une référence
   awk -v p="$1 " 'index($0, p) == 1 && length($0) > length(p) { v = 1 } END { exit !v }' "$OPS/../conformite-tranches.md" 2> /dev/null
 }
+# Argument : les amonts de web. Import T2 n'exige sa preuve que s'il est routé vers import-service.
 conformite_tranches() {
-  local n t x r=0
+  local n t x r=0 nb=14
+  local tranches=("notification-T1 $D_NOTIF/n1-T0.txt" "notification-T2 $D_NOTIF/nt2-T0.txt"
+    "notification-T3 $D_NOTIF/nt3-T0.txt" "import-T1 $D_IMPORT/i1-T0.txt")
+  if grep -qx 'IMPORT_T2_UPSTREAM=import:8080' <<< "${1:-}"; then
+    tranches[4]="import-T2 $D_IMPORT/i2-T0.txt"
+    nb=15
+  elif ! grep -qx 'IMPORT_T2_UPSTREAM=api:80' <<< "${1:-}"; then
+    echo "tranche non conforme : import-T2 (amont illisible)"
+    r=1
+  fi
   for n in 1 2 3 4; do
     t=$(cat "$D_ATTACH/at$n-T0.txt" 2> /dev/null)
     [ -n "$t" ] && [ "$(cat "$D_ATTACH/at$n-conforme.txt" 2> /dev/null)" = "$t" ] ||
@@ -30,13 +40,12 @@ conformite_tranches() {
   for x in identity board-T1 board-T2 board-T3 board-T4 board-T5; do
     inscrite "CONFORME $x" || { echo "tranche non conforme : $x (absente de docs/ops/conformite-tranches.md)"; r=1; }
   done
-  for x in "notification-T1 $D_NOTIF/n1-T0.txt" "notification-T2 $D_NOTIF/nt2-T0.txt" \
-    "notification-T3 $D_NOTIF/nt3-T0.txt" "import-T1 $D_IMPORT/i1-T0.txt"; do
+  for x in "${tranches[@]}"; do
     t=$(cat "${x#* }" 2> /dev/null)
     [ -n "$t" ] && inscrite "CONFORME ${x%% *} T0=$t" ||
       { echo "tranche non conforme : ${x%% *} (T0 de sa bascule absent, ou non inscrit dans docs/ops/conformite-tranches.md)"; r=1; }
   done
-  [ "$r" != 0 ] || echo "tranches : 14 preuves de conformité"
+  [ "$r" != 0 ] || echo "tranches : $nb preuves de conformité"
   return "$r"
 }
 
@@ -76,7 +85,7 @@ repetition() {
 invariants_nuls() {
   local v liste
   case "$1" in
-    board) liste="V8.outbox_failed" ;;
+    board) liste="V3.card_seq_behind V3.duplicate_numbers V4.owner V5.assignee_not_member V7.card_list_board V8.outbox_failed" ;;
     attachment) liste="V-ATT1.storage_key_hors_motif V-ATT1.thumb_key_hors_motif V-ATT1.preview_key_hors_motif V-ATT5.outbox_failed" ;;
     notification) liste="V-N1.type_inconnu V-N2.carte_sans_tableau V-N2.carte_autre_tableau V-N3.hachage_faux V-N4.endpoint_hors_liste V-N4.cles_hors_motif V-N6.en_attente_en_retard V-N6.echecs" ;;
     import) liste="V-I3.statut_inconnu V-I4.url_hors_motif V-I7.prises_expirees" ;;
