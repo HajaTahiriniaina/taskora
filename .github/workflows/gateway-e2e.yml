@@ -4,9 +4,11 @@
 # (@identity ; @board C1 puis C5) et de frontend-e2e-attachment-notif.yml (attachment-t1, notification-t1),
 # puis preuve par le journal de la gateway (docker/compat-runner/gateway-e2e.sh).
 # Configuration « services » : @notif et @attachment avec attachment T1 à T4, notification T1 à T3,
-# import T1 et T2 et board sur leurs services (état attendu à la mise en service). Elle ne prouve que
-# les familles que ces suites appellent : ni ATTACHMENT_T3 (/preview), ni NOTIFICATION_T2 (/api/push),
-# ni IMPORT_T1 et IMPORT_T2 (aucune suite d'import) n'ont de parcours.
+# import T1 et T2 et board sur leurs services (état attendu à la mise en service).
+# Configurations « tranches » et « tranches-legacy » (docs/ci/requests/frontend-e2e-tranches.md) : mêmes
+# amonts, parcours @tranches (ATTACHMENT_T3, NOTIFICATION_T2, IMPORT_T1, IMPORT_T2) avec un faux service push
+# et un faux Trello, par la gateway puis en « legacy » (nginx direct) ; puis @convertisseur-arrete, converter
+# arrêté : ses 502 sont attendus, d'où une passe jouée après la preuve du passage.
 # Hors ci.yml / ci-gate : condition de mise en service, pas de fusion.
 name: gateway-e2e
 
@@ -27,6 +29,9 @@ on:
       - frontend/docker/**
       - docker-compose*.yml
       - docker/compat-runner/gateway-*
+      - docker/compat-runner/e2e-doubles*
+      - frontend/e2e/tranches/**
+      - frontend/e2e/support/tranches.ts
       - .github/scripts/gateway-*
       - .github/actions/maven-mirror/**
       - .github/workflows/gateway-e2e.yml
@@ -585,8 +590,7 @@ jobs:
             upstreams: NOTIFICATION_T1_UPSTREAM=notification:8080
             services: notification
             proof: notification NOTIFICATION_T1
-          # IMPORT_T2 commutée (livrée), sans parcours : aucune suite n'appelle trello-files, donc pas de
-          # preuve pour elle. BOARD_T5 et TRASH_PURGE_OWNER vont ensemble.
+          # IMPORT_T2 commutée ; parcours et preuve dans « tranches ». BOARD_T5 et TRASH_PURGE_OWNER vont ensemble.
           - config: services
             grep: "@notif|@attachment"
             profiles: >-
@@ -602,6 +606,37 @@ jobs:
               IMPORT_T2_UPSTREAM=import:8080
             services: board attachment notification import
             proof: services ATTACHMENT_T1 ATTACHMENT_T2 NOTIFICATION_T1
+          - config: tranches
+            grep: "@tranches"
+            api: gateway:8080
+            profiles: >-
+              -f docker-compose.attachment-local.yml -f docker/compat-runner/e2e-doubles.yml --profile board
+              --profile attachment --profile notification --profile import
+            upstreams: >-
+              BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080
+              BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
+              ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080
+              ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080
+              NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
+              NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080
+              IMPORT_T2_UPSTREAM=import:8080
+            services: board attachment notification import
+            proof: tranches ATTACHMENT_T3 NOTIFICATION_T2 IMPORT_T1 IMPORT_T2
+          - config: tranches-legacy
+            grep: "@tranches"
+            api: legacy
+            profiles: >-
+              -f docker-compose.attachment-local.yml -f docker/compat-runner/e2e-doubles.yml --profile board
+              --profile attachment --profile notification --profile import
+            upstreams: >-
+              BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080
+              BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
+              ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080
+              ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080
+              NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
+              NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080
+              IMPORT_T2_UPSTREAM=import:8080
+            services: board attachment notification import
     defaults:
       run:
         working-directory: frontend
@@ -616,15 +651,17 @@ jobs:
       DB_BIND: "127.0.0.1"
       E2E_BASE_URL: http://127.0.0.1:8080
       CI: "true"
-      ATTACHMENT_ROUTING_MARKER: ${{ (matrix.config == 'attachment-t1' || matrix.config == 'services') && 'on' || 'off' }}
-      NOTIFICATION_ROUTING_MARKER: ${{ (matrix.config == 'notification-t1' || matrix.config == 'services') && 'on' || 'off' }}
-      BOARD_ROUTING_MARKER: ${{ matrix.config == 'services' && 'on' || 'off' }}
-      IMPORT_ROUTING_MARKER: ${{ matrix.config == 'services' && 'on' || 'off' }}
+      ATTACHMENT_ROUTING_MARKER: ${{ contains(matrix.services, 'attachment') && 'on' || 'off' }}
+      NOTIFICATION_ROUTING_MARKER: ${{ contains(matrix.services, 'notification') && 'on' || 'off' }}
+      BOARD_ROUTING_MARKER: ${{ contains(matrix.services, 'board') && 'on' || 'off' }}
+      IMPORT_ROUTING_MARKER: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
       # Comme gateway-compat.yml : droits accordés par db-init et adresses internes (écoute 8088 de web).
-      BOARD_GRANT_COMMENT_FILES: ${{ matrix.config == 'services' && 'on' || 'off' }}
-      BOARD_GRANT_TRELLO_IMPORT: ${{ matrix.config == 'services' && 'on' || 'off' }}
-      NOTIFICATION_INTERNAL_URL: ${{ matrix.config == 'services' && 'http://web:8088' || '' }}
-      STORAGE_INTERNAL_URL: ${{ matrix.config == 'services' && 'http://web:8088' || '' }}
+      BOARD_GRANT_COMMENT_FILES: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
+      BOARD_GRANT_TRELLO_IMPORT: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
+      ATTACHMENT_GRANT_TRELLO_FILES: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
+      NOTIFICATION_INTERNAL_URL: ${{ contains(matrix.services, 'import') && 'http://web:8088' || '' }}
+      STORAGE_INTERNAL_URL: ${{ contains(matrix.services, 'import') && 'http://web:8088' || '' }}
+      E2E_DOUBLES_DIR: ${{ github.workspace }}/e2e-doubles
       SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -701,6 +738,31 @@ jobs:
         with:
           wrapper: "false"
 
+      # Paire VAPID synthétique (recette de notification-compat.yml, passe A2-VAPID), masquée.
+      - name: Doublures (push, Trello) et paire VAPID
+        if: startsWith(matrix.config, 'tranches')
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker/compat-runner/e2e-doubles.sh prepare
+          b64u() { xxd -r -p | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          dir="$(mktemp -d)"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$dir/k.pem" 2> /dev/null
+          text="$(openssl ec -in "$dir/k.pem" -text -noout 2> /dev/null)"
+          rm -rf "$dir"
+          priv="$(awk '/^priv:/{f=1;next} /^pub:/{f=0} f' <<< "$text" | tr -d ' :\n' | tail -c 64)"
+          pub="$(awk '/^pub:/{f=1;next} /^ASN1/{f=0} f' <<< "$text" | tr -d ' :\n')"
+          [ "${#pub}" -eq 130 ] && [ "${#priv}" -eq 64 ] || { echo "::error::paire VAPID synthétique invalide"; exit 1; }
+          pubb="$(printf '%s' "$pub" | b64u)"
+          privb="$(printf '%s' "$priv" | b64u)"
+          echo "::add-mask::$pubb"
+          echo "::add-mask::$privb"
+          {
+            echo "NOTIFICATION_VAPID_PUBLIC_KEY=$pubb"
+            echo "NOTIFICATION_VAPID_PRIVATE_KEY=$privb"
+            echo "NOTIFICATION_VAPID_SUBJECT=mailto:ci@example.test"
+          } >> "$GITHUB_ENV"
+
       - name: Démarrer la pile
         working-directory: .
         run: $COMPOSE up -d --build
@@ -727,7 +789,13 @@ jobs:
           done
           $COMPOSE ps
 
+      - name: Doublures sans sortie vers Internet
+        if: startsWith(matrix.config, 'tranches')
+        working-directory: .
+        run: docker/compat-runner/e2e-doubles.sh check
+
       - name: Commuter /api/ vers la gateway
+        if: matrix.api != 'legacy'
         id: gateway
         working-directory: .
         run: docker/compat-runner/gateway-e2e.sh on
@@ -740,6 +808,8 @@ jobs:
           UPSTREAMS: ${{ matrix.upstreams }}
         run: |
           set -euo pipefail
+          api="$($COMPOSE exec -T web taskora-upstream show | grep '^API_GATEWAY_UPSTREAM=')"
+          [ "$api" = "API_GATEWAY_UPSTREAM=${{ matrix.api || 'gateway:8080' }}" ] || { echo "::error::amont de /api/ inattendu : $api"; exit 1; }
           show() { $COMPOSE exec -T web taskora-upstream show | grep -E '^((BOARD_T[1-5]|ATTACHMENT_T[1-4]|NOTIFICATION_T[1-3]|IMPORT_T[12])_UPSTREAM|TRASH_PURGE_OWNER)='; }
           before="$(show)"
           # Sans tube vers « grep -q » : sous pipefail, son SIGPIPE ferait passer ce contrôle.
@@ -805,6 +875,23 @@ jobs:
         run: |
           read -r -a proof <<< "$PROOF"
           docker/compat-runner/gateway-e2e.sh proof "${proof[@]}"
+
+      - name: Preuve des doublures
+        if: ${{ !cancelled() && startsWith(matrix.config, 'tranches') }}
+        working-directory: .
+        run: docker/compat-runner/e2e-doubles.sh proof
+
+      # SC-ATTACH-008, convertisseur en panne : après la preuve ci-dessus, qui n'admet aucun 502.
+      - name: Aperçu, convertisseur arrêté
+        if: ${{ !cancelled() && startsWith(matrix.config, 'tranches') }}
+        run: |
+          set -euo pipefail
+          (cd .. && $COMPOSE stop converter)
+          E2E_BACKEND="${{ matrix.config }}" npx playwright test --project=chromium --grep @convertisseur-arrete
+          head="$(grep -m1 '<testsuites ' reports/e2e-junit.xml)"
+          echo "$head"
+          [[ "$head" =~ \ tests=\"[1-9][0-9]*\" && "$head" =~ \ skipped=\"0\" ]] \
+            || { echo "::error::aucun test @convertisseur-arrete joué, ou test ignoré"; exit 1; }
 
       - name: Preuve du passage
         if: always()
