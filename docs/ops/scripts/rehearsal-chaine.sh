@@ -88,6 +88,10 @@ services:
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError $ssl
     volumes:
       - $t/truststore.p12:/reh/truststore.p12:ro
+  api:
+    # Symfony envoie les bannières avant T3 : jamais vers le vrai service push (il supprimerait l'abonnement).
+    extra_hosts:
+      - "fcm.googleapis.com:127.0.0.1"
   push-sim:
     image: $P-web
     entrypoint: ["nginx", "-c", "/reh/push.conf", "-g", "daemon off;"]
