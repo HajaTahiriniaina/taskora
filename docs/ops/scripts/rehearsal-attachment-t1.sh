@@ -625,6 +625,16 @@ gs check-attachment-t1.sh REH_AJOUT='10.0.0.1 - - [x] "GET /uploads/y HTTP/1.1" 
 expect "un 5xx au journal, code" "$RC" 1
 dit "5xx signalé" "1 réponses 5xx"
 expect "contrôle relancé rouge : marque effacée" "$(marque)" absente
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "contrôle avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
 gs go-attachment-t1.sh
 expect "go rejoué avec T1 routée, code" "$RC" 1
 dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
