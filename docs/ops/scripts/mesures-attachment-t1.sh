@@ -5,7 +5,7 @@
 # Jouable avant le déploiement commun. Ecrit $D/mesures-attachment-t1.txt, lu par go-attachment-t1.sh.
 # M8 et M10 (« utiles ») ne sont pas rejouées : elles ne bloquent rien.
 # DEROGATION_M3_M6=<référence> : si M3 (hors motif) ou M6 (clé partagée) n'est pas nul, référence (D-...) de la
-# décision écrite de Paul, consignée dans docs/specs/decisions.md ; le go l'affiche.
+# décision écrite de Paul, consignée dans docs/specs/decisions.md sur une ligne qui nomme M3 ou M6 ; le go l'affiche.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 export D="${D_ATTACH:-$HOME/taskora-backups/bascule-attachment}"
@@ -55,8 +55,11 @@ if [ -z "$ko" ]; then echo "VERDICT_T1=OK" | tee -a "$OUT"
 elif [ -n "${DEROGATION_M3_M6:-}" ]; then
   ref=$DEROGATION_M3_M6
   [[ "$ref" =~ ^D-[A-Za-z0-9-]+$ ]] || stop "DEROGATION_M3_M6 doit être la référence d'une décision écrite (D-...)"
-  grep -qE "(^|[^A-Za-z0-9-])$ref([^A-Za-z0-9-]|\$)" "$OPS/../../specs/decisions.md" ||
+  lignes=$(grep -E "(^|[^A-Za-z0-9-])$ref([^A-Za-z0-9-]|\$)" "$OPS/../../specs/decisions.md") ||
     stop "décision $ref absente de docs/specs/decisions.md"
+  # La référence retirée avant la recherche : son propre nom ne dit pas ce qu'elle décide.
+  grep -qE '(^|[^A-Za-z0-9-])M[36]([^A-Za-z0-9-]|$)' <<< "${lignes//$ref/}" ||
+    stop "la ligne de la décision $ref ne nomme ni M3 ni M6"
   echo "dérogation pour$ko" | tee -a "$OUT"
   { echo "DEROGATION_M3_M6=$ref"; echo "VERDICT_T1=OK"; } | tee -a "$OUT"
 else
