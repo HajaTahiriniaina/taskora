@@ -658,6 +658,7 @@ jobs:
       # Comme gateway-compat.yml : droits accordés par db-init et adresses internes (écoute 8088 de web).
       BOARD_GRANT_COMMENT_FILES: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
       BOARD_GRANT_TRELLO_IMPORT: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
+      ATTACHMENT_GRANT_TRELLO_FILES: ${{ contains(matrix.services, 'import') && 'on' || 'off' }}
       NOTIFICATION_INTERNAL_URL: ${{ contains(matrix.services, 'import') && 'http://web:8088' || '' }}
       STORAGE_INTERNAL_URL: ${{ contains(matrix.services, 'import') && 'http://web:8088' || '' }}
       E2E_DOUBLES_DIR: ${{ github.workspace }}/e2e-doubles
