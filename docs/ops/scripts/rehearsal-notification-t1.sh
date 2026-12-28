@@ -172,6 +172,16 @@ if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
       ;;
   esac
 fi
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ] && [[ "$*" != *--until* ]]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
 if [ -n "${REH_ROUGE:-}" ] && [[ "$*" == "compose exec -T web curl "*"http://notification:8080/api/notifications" ]]; then
   printf 500
   exit 0
