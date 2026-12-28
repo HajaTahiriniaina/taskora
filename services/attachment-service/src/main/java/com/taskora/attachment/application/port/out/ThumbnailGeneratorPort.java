@@ -22,7 +22,8 @@ public interface ThumbnailGeneratorPort {
    *
    * @param source image locale
    * @param plan dimensions et orientation
-   * @param attenteMax attente maximale d'un décodeur
+   * @param attenteMax attente maximale d'un décodeur ; nulle, seul un décodeur libre tout de suite
+   *     est pris
    * @return fichier WebP temporaire, vide en cas d'échec ou d'attente épuisée
    */
   default Optional<Path> generate(Path source, ThumbnailPlan plan, Duration attenteMax) {

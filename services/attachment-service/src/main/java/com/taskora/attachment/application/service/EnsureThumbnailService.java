@@ -105,9 +105,10 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
 
   /**
    * Produit et écrit la miniature, sous une place rendue sur tous les chemins ; aucune place, un
-   * budget d'attente épuisé, ou tout échec du stockage ou du décodage, donne une valeur nulle
-   * (parité, DV-29). Le budget est contrôlé entre les étapes : ni un transfert ni un décodage
-   * commencés ne sont interrompus (A-ATT-27).
+   * budget d'attente épuisé avant le téléchargement, ou tout échec du stockage ou du décodage,
+   * donne une valeur nulle (parité, DV-29). Épuisé après le téléchargement, l'original n'est décodé
+   * que si un décodeur est libre tout de suite, sans attente. Le budget est contrôlé entre les
+   * étapes : ni un transfert ni un décodage commencés ne sont interrompus (A-ATT-27).
    */
   private @Nullable String produce(StorageKey original, int imageType) {
     long deadline = System.nanoTime() + wait.toNanos();
@@ -124,10 +125,9 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
         // Le décodage suit le type de la ligne, comme imagecreatefrompng et ses voisines.
         Optional<ImageDimensions> dimensions =
             FileIngestion.probe(copy).filter(d -> d.imageType() == imageType);
-        Duration decoderWait = left(deadline);
-        return dimensions.isEmpty() || decoderWait.isZero()
+        return dimensions.isEmpty()
             ? null
-            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get(), decoderWait);
+            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get(), left(deadline));
       } finally {
         deleteTemporaryFile(copy);
       }
