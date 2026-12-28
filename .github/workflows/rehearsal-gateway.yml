@@ -15,6 +15,11 @@ on:
       - docs/ops/scripts/commun-gateway.sh
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
+      - docs/ops/plan-deploiement-gateway.md
+      - docs/ops/conformite-tranches.md
+      - services/gateway/**
+      - docker-compose.yml
+      - frontend/nginx.conf
       - .github/workflows/rehearsal-gateway.yml
 
 permissions: {}
@@ -67,6 +72,7 @@ jobs:
           path: |
             ${{ runner.temp }}/rehearsal-gateway/journal.txt
             ${{ runner.temp }}/rehearsal-gateway/resultats.txt
+            ${{ runner.temp }}/rehearsal-gateway/compte-rendu.md
             ${{ runner.temp }}/rehearsal-gateway/logs
           retention-days: 14
 

@@ -2,7 +2,7 @@
 # Répétition RB0-RB9 de la bascule de la gateway (cadrage §8, workorder G1 §8.2) sur PILE JETABLE, jamais
 # « taskora ». Joue les VRAIS scripts (go-gateway, check-gateway, retour-gateway) depuis une copie du dépôt.
 # Plan : docs/ops/plan-deploiement-gateway.md. CI : .github/workflows/rehearsal-gateway.yml
-# Couvre SC-GW-010 (retour sans effet), SC-GW-027 (arrêt propre), « service recréé » de SC-GW-021, les cas de
+# Couvre les portes du go (image, tranches, compte rendu), SC-GW-010, SC-GW-027, « service recréé » de SC-GW-021, les cas de
 # §8.2 (gateway arrêtée, web redémarré, commutations pendant un envoi de 100 Mio et d'une tranche, fichier
 # d'amonts illisible au démarrage, E9) et la gateway figée.
 #
@@ -37,6 +37,9 @@ for tool in docker git jq curl openssl perl awk; do
 done
 
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
+colle=$(awk '/^```bash$/{f=1;next} /^```$/{f=0} f { n++; a=$0; b=$0; if (index($0,"#") || gsub(/\047/,"",a)%2 || gsub(/"/,"",b)%2) print "ligne " NR }
+  END { if (n==0) print "aucun bloc" }' "$REPO/docs/ops/plan-deploiement-gateway.md") || refuse "plan illisible"
+[ -z "$colle" ] || refuse "bloc du plan non collable en zsh (commentaire ou apostrophe isolée) : $colle"
 OUT="${OUT:-$(mktemp -d "${TMPDIR:-/tmp}/rehearsal-gateway.XXXXXX")}"
 mkdir -p "$OUT/logs" "$OUT/home" "$OUT/shims" "$OUT/prod"
 chmod 700 "$OUT/home"
@@ -116,6 +119,7 @@ cleanup() {
   echo "===== RESULTATS" | tee -a "$OUT/journal.txt"
   tee -a "$OUT/journal.txt" < "$OUT/resultats.txt"
   echo "échecs : $FAILS ; journaux : $OUT" | tee -a "$OUT/journal.txt"
+  [ "$status" -ne 0 ] || [ "$FAILS" != 0 ] || printf 'REPETITION_GATEWAY=REUSSIE\nREPETITION_GATEWAY_COMMIT=%s\n' "$SHA" > "$OUT/compte-rendu.md"
   [ "$status" -ne 0 ] || [ "$FAILS" = 0 ] || status=1
   exit "$status"
 }
@@ -126,7 +130,8 @@ trap 'exit 130' INT TERM
 log "=== pile neuve $P (ports $W_PORT, $A_PORT, $D_PORT)"
 [ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
 git clone -q "$REPO" "$OUT/prod" || die "copie du dépôt"
-git -C "$OUT/prod" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || die "copie du dépôt : commit"
+SHA="$(git -C "$REPO" rev-parse HEAD)"
+git -C "$OUT/prod" checkout -q --detach "$SHA" || die "copie du dépôt : commit"
 rm -f "$OUT"/prod/docs/reviews/*repetition-gateway*.md
 OPS="$OUT/prod/docs/ops/scripts"
 log "scripts joués : commit $(git -C "$OUT/prod" rev-parse --short HEAD)"
@@ -157,6 +162,7 @@ fi
 # Doublure de panne devant docker, pour les scripts de go seulement : sans variable REH_*, appel tel quel.
 printf '#!/bin/bash\nREEL=%q\n' "$(command -v docker)" > "$OUT/shims/docker"
 cat >> "$OUT/shims/docker" << 'EOF'
+[ -z "${REH_SANS_REVISION:-}" ] || unset SOURCE_REVISION
 if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
   case "${!#}" in
     *-"$REH_LOGS"-1)
@@ -195,7 +201,7 @@ export NOTIFICATION_INTERNAL_URL=http://web:8088 STORAGE_INTERNAL_URL=http://web
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
-GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH")
+GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH" COMMIT_ATTENDU="$SHA")
 DGW="$OUT/home/taskora-backups/bascule-gateway"
 # Le « .env racine » de la pile jetable, que l'utilisateur remplit en production : écrit ici, jamais lu.
 env_profils() { (umask 077; printf 'COMPOSE_PROFILES=%s\n' "$1" > "$OUT/prod/.env"); }
@@ -342,16 +348,86 @@ statut() { curl -s -m "${2:-5}" -o /dev/null -w '%{http_code}' "$BASE$1"; }
 releve() { "${GOENV[@]}" OPS="$OPS" bash -c '. "$OPS/session.sh" && . "$OPS/commun-gateway.sh" && releve_401'; }
 porte_neuve() { sleep 2; GW_PORTE_DEPUIS="$(utc)"; export GW_PORTE_DEPUIS; sleep 1; }
 
+# Preuves de conformité des tranches, comme les laissent les scripts de bascule : marques d'attachment, T0 de
+# notification et d'import, et le registre versionné des autres tranches.
+T0F=2026-01-02T03:04:05Z
+REGISTRE="$OUT/prod/docs/ops/conformite-tranches.md"
+preuves() {
+  local n a="$OUT/home/taskora-backups/bascule-attachment" nt="$OUT/home/taskora-backups/bascule-notification" i="$OUT/home/taskora-backups/bascule-import"
+  mkdir -p "$a" "$nt" "$i" || die "dossiers des preuves"
+  for n in 1 2 3 4; do echo "$T0F" > "$a/at$n-T0.txt"; echo "$T0F" > "$a/at$n-conforme.txt"; done
+  for n in n1 nt2 nt3; do echo "$T0F" > "$nt/$n-T0.txt"; done
+  echo "$T0F" > "$i/i1-T0.txt"
+  {
+    for n in identity board-T1 board-T2 board-T3 board-T4 board-T5; do echo "CONFORME $n repetition"; done
+    for n in notification-T1 notification-T2 notification-T3 import-T1; do echo "CONFORME $n T0=$T0F repetition"; done
+  } > "$REGISTRE"
+}
+compte_rendu() { # commit
+  printf 'REPETITION_GATEWAY=REUSSIE\nREPETITION_GATEWAY_COMMIT=%s\n' "$1" > "$OUT/prod/docs/reviews/2000-01-01-repetition-gateway.md"
+}
+revision() { docker inspect "$(cid gateway)" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2> /dev/null; }
+SANS_GATEWAY=identity,board,notification,attachment,import
+# Une réponse 4xx de Symfony, journalisée en « Uncaught » : ne doit ni bloquer la porte ni provoquer un retour.
+refus_4xx() {
+  local c
+  c="$(code a POST "/api/boards/$BOARD_ID/trello-files/transfer" -H 'Content-Type: application/json' --data '{}')"
+  case "$c" in 400 | 422) ok "4xx d'utilisateur sur Symfony ($c)" ;; *) ko "4xx d'utilisateur sur Symfony : $c" ;; esac
+  sleep 1
+  [ "$(nombre 'Uncaught PHP Exception' docker logs --since 1m "$(cid api)")" != 0 ] && ok "ce 4xx est journalisé en « Uncaught »" || ko "4xx non journalisé : le cas n'est pas joué"
+}
+
 # ------------------------------------------------------------------ RB1 : portes et préparation
 etape RB1 "portes, DRY et PREPARE"
 porte_neuve
-env_profils identity,board,notification,attachment,import
+env_profils "$SANS_GATEWAY"
 gs go-gateway.sh DRY=1
-refus "profil gateway absent du .env" "profil absent de COMPOSE_PROFILES dans le .env racine : gateway"
-env_profils "$TOUS"
+refus "aucune preuve de tranche" "tranche non conforme : attachment-T1"
+preuves
+rm "$OUT/home/taskora-backups/bascule-attachment/at3-conforme.txt"
+gs go-gateway.sh DRY=1
+refus "marque d'attachment T3 absente" "tranche non conforme : attachment-T3"
+preuves
+echo 2026-01-01T00:00:00Z > "$OUT/home/taskora-backups/bascule-attachment/at2-conforme.txt"
+gs go-gateway.sh DRY=1
+refus "marque d'attachment T2 d'une autre bascule" "tranche non conforme : attachment-T2"
+for manque in board-T4 identity notification-T3 import-T1; do
+  preuves
+  grep -v "^CONFORME $manque " "$REGISTRE" > "$REGISTRE.tmp" && mv "$REGISTRE.tmp" "$REGISTRE"
+  gs go-gateway.sh DRY=1
+  refus "registre sans $manque" "tranche non conforme : $manque"
+done
+preuves
+echo 2026-02-02T00:00:00Z > "$OUT/home/taskora-backups/bascule-notification/nt3-T0.txt"
+gs go-gateway.sh DRY=1
+refus "clôture de notification T3 d'une autre bascule" "tranche non conforme : notification-T3"
+preuves
 gs go-gateway.sh DRY=1
 refus "sans compte rendu de répétition" "aucun compte rendu de répétition"
+gs go-gateway.sh DRY=1 SANS_REPETITION=1
+refus "plus de dispense de répétition" "aucun compte rendu de répétition"
 echo "REPETITION_GATEWAY=REUSSIE" > "$OUT/prod/docs/reviews/2000-01-01-repetition-gateway.md"
+gs go-gateway.sh DRY=1
+refus "compte rendu sans commit" "ne porte pas sur le code déployé"
+compte_rendu "$(git -C "$OUT/prod" rev-list --max-parents=0 HEAD | tail -1)"
+gs go-gateway.sh DRY=1
+refus "compte rendu d'un autre code" "ne porte pas sur le code déployé"
+compte_rendu "$SHA"
+gs go-gateway.sh DRY=1 COMMIT_ATTENDU=
+refus "commit attendu absent" "COMMIT_ATTENDU"
+gs go-gateway.sh DRY=1 COMMIT_ATTENDU=0000000000000000000000000000000000000000
+refus "autre commit attendu" "n'est pas au commit attendu"
+echo "<!-- essai -->" >> "$OUT/prod/services/gateway/pom.xml"
+gs go-gateway.sh DRY=1
+refus "source modifiée" "sources modifiées"
+git -C "$OUT/prod" checkout -q -- services/gateway/pom.xml || die "restauration du pom"
+echo essai > "$OUT/prod/services/gateway/src/main/resources/essai-non-suivi.txt"
+gs go-gateway.sh DRY=1
+refus "fichier non suivi dans les sources" "sources modifiées"
+rm "$OUT/prod/services/gateway/src/main/resources/essai-non-suivi.txt"
+printf 'services:\n  gateway:\n    restart: "no"\n' > "$OUT/restart-no.yml"
+gs go-gateway.sh DRY=1 COMPOSE_FILE="$COMPOSE_FILE:$OUT/restart-no.yml"
+refus "gateway qui ne redémarrerait pas avec Docker" "redémarrage automatique"
 commuter IMPORT_T1_UPSTREAM=api:80
 gs go-gateway.sh DRY=1
 refus "tranche non basculée" "amont attendu absent : IMPORT_T1_UPSTREAM=import:8080"
@@ -362,17 +438,24 @@ refus "E9 déjà activé" "amont attendu absent : GATEWAY_LOGIN_LIMIT=off"
 commuter GATEWAY_LOGIN_LIMIT=off
 porte_neuve
 gs go-gateway.sh DRY=1
-expect "DRY, code" "$RC" 0
+expect "DRY sans profil gateway dans le .env, code" "$RC" 0
 dit "portes vertes" "DRY : portes vertes"
 expect "DRY : gateway non créée" "$(nombre . docker ps -aq --filter "name=$(cid gateway)")" 0
+gs go-gateway.sh PREPARE=1 REH_SANS_REVISION=1
+refus "image sans révision" "révision de la gateway en service : unknown"
+expect "amont après le refus" "$(amont API_GATEWAY_UPSTREAM)" legacy
 gs go-gateway.sh PREPARE=1
 expect "PREPARE, code" "$RC" 0
 dit "gateway prête, non routée" "PREPARE : gateway démarrée et non routée"
 expect "amont après PREPARE" "$(amont API_GATEWAY_UPSTREAM)" legacy
+expect "révision relue sur le conteneur" "$(revision)" "$SHA"
+expect "redémarrage automatique du conteneur" "$(docker inspect "$(cid gateway)" --format '{{.HostConfig.RestartPolicy.Name}}')" unless-stopped
+expect ".env inchangé" "$(cksum < "$OUT/prod/.env")" "$(printf 'COMPOSE_PROFILES=%s\n' "$SANS_GATEWAY" | cksum)"
 
 # ------------------------------------------------------------------ RB2 : bascule
 bascule() {
   porte_neuve
+  refus_4xx
   garder_gwlog
   t0="$(now)"
   gs go-gateway.sh FENETRE=30
@@ -403,9 +486,38 @@ expect "contrôle après essai, code" "$RC" 0
 dit "contrôle conforme" "CONTROLE essai : CONFORME"
 garder_gwlog
 
+log "--- corps de plus de 2 Mo sur board et notification : 413 JSON, sans atteindre la gateway"
+gros_json() { { printf '{"title":"'; head -c "$1" /dev/zero | tr '\0' a; printf '"}'; } > "$2"; }
+gros_json 2100000 "$PRIVE/trop.json"
+gros_json 2000000 "$PRIVE/sous.json"
+limite() { # méthode chemin [options curl...]
+  local m=$1 c=$2 r
+  shift 2
+  r="$(curl -s -m 60 -o "$PRIVE/corps" -w '%{http_code} %{content_type}' -X "$m" -H @"$PRIVE/h-a" -H 'Content-Type: application/json' "$@" --data-binary @"$PRIVE/trop.json" "$BASE$c")"
+  expect "413 $m $c" "$r" "413 application/json"
+  expect "413 $m $c, corps" "$(jq -r .error "$PRIVE/corps")" "Corps de requête trop volumineux."
+}
+gw_requetes() { nombre ' [PD][A-Z]* /api/' gwlog; } # écritures seulement : la santé de web passe aussi
+avant_413="$(gw_requetes)"
+limite POST /api/boards
+limite POST "/api/lists/$LIST_ID/cards"
+limite POST "/api/lists/$LIST_ID/cards" -H 'Transfer-Encoding: chunked'
+limite POST "/api/boards/$BOARD_ID/labels"
+limite POST "/api/cards/$CARD_ID/comments"
+limite DELETE /api/trash/cards/999999999
+limite POST /api/notifications/read-all
+limite POST /api/push/test
+expect "requêtes reçues par la gateway pendant les 413" "$(gw_requetes)" "$avant_413"
+c="$(code a POST "/api/lists/$LIST_ID/cards" -H 'Content-Type: application/json' --data-binary @"$PRIVE/sous.json")"
+case "$c" in 201 | 400 | 422) ok "sous 2 Mo : jugé par board ($c)" ;; *) ko "sous 2 Mo : $c" ;; esac
+expect "sous 2 Mo : passé par la gateway" "$(gw_requetes)" "$((avant_413 + 1))"
+
 # ------------------------------------------------------------------ RB4 : retour (SC-GW-010)
 etape RB4 "retour par retour-gateway.sh (SC-GW-010)"
-cartes="$(sql 'select count(*) from taskora.card')"
+relu="relu-$RANDOM$RANDOM"
+expect "carte écrite par la gateway" "$(code a POST "/api/lists/$LIST_ID/cards" "${json[@]}" "{\"title\":\"$relu\"}")" 201
+relu_id="$(jq -r .id "$PRIVE/corps")"
+expect "écriture vue par la gateway" "$(nombre " POST /api/lists/$LIST_ID/cards 201 " gwlog | sed 's/^0$/absente/; s/^[1-9][0-9]*$/presente/')" presente
 boards="$(get_a /api/boards | jq -cS 'map(.id) | sort')"
 sondes_start retour
 sleep 2
@@ -417,7 +529,7 @@ sondes_bilan retour "commutation retour"
 expect "retour, code" "$RC" 0
 expect "amont" "$(amont API_GATEWAY_UPSTREAM)" legacy
 expect "tranches inchangées" "$(amont BOARD_T1_UPSTREAM) $(amont IMPORT_T1_UPSTREAM)" "board:8080 import:8080"
-expect "données écrites par la gateway relues en direct : cartes" "$(sql 'select count(*) from taskora.card')" "$cartes"
+expect "carte écrite par la gateway relue en direct par l'API : titre" "$(get_a "/api/cards/$relu_id" | jq -r .title)" "$relu"
 expect "données écrites par la gateway relues en direct : tableaux" "$(get_a /api/boards | jq -cS 'map(.id) | sort')" "$boards"
 R="$(releve)" && diff "$DGW/gw-401-avant.txt" <(printf '%s\n' "$R") && ok "401 anonymes identiques à la référence" || ko "401 anonymes différents de la référence"
 
@@ -434,9 +546,27 @@ for s in board attachment notification import; do
   expect "verify=check de $s" "$rc" 0
 done
 
+log "--- invariant attendu à zéro non nul : arrêt avant commutation"
+cle_id="$(sql 'select min(id) from taskora.attachment where storage_key is not null')"
+cle="$(sql "select storage_key from taskora.attachment where id=$cle_id")"
+sql "update taskora.attachment set storage_key='hors motif' where id=$cle_id" || die "clé hors motif"
+porte_neuve
+gs go-gateway.sh FENETRE=30
+refus "clé hors motif" "invariant non nul : attachment V-ATT1.storage_key_hors_motif"
+expect "amont après le refus" "$(amont API_GATEWAY_UPSTREAM)" legacy
+sql "update taskora.attachment set storage_key='$cle' where id=$cle_id" || die "clé restaurée"
+
 # ------------------------------------------------------------------ RB7 : seconde bascule et cas en coupure
 etape RB7 "seconde bascule, puis cas en coupure (§8.2, SC-GW-021, 027, 028, E9)"
-bascule
+porte_neuve
+refus_4xx
+garder_gwlog
+"${GOENV[@]}" FENETRE=30 bash "$OPS/go-gateway.sh" < /dev/null 2>&1 | head -n 2 > /dev/null
+expect "bascule à la sortie coupée, code" "${PIPESTATUS[0]}" 0
+expect "amont" "$(amont API_GATEWAY_UPSTREAM)" gateway:8080
+G="$(ls -t "$DGW"/go-*.log 2> /dev/null | head -n 1)"
+[ -s "$G" ] && ok "journal du go gardé sur disque" || ko "journal du go absent de $DGW"
+dit "journal complet, malgré la sortie coupée" "GATEWAY BASCULEE, contrôles à chaud verts"
 
 log "--- commutation d'une tranche pendant la coupure (SC-GW-028)"
 commuter NOTIFICATION_T2_UPSTREAM=api:80 || ko "commutation de NOTIFICATION_T2"
@@ -446,10 +576,18 @@ expect "/api/push après commutation" "$(code a GET /api/push)" 200
 commuter NOTIFICATION_T2_UPSTREAM=notification:8080 || ko "retour de NOTIFICATION_T2"
 sleep 6
 
-# en_vol LIBELLÉ ACTION : un envoi de 100 Mio et une création de carte sont retenus en cours (services gelés),
-# ACTION est jouée, les services repartent : chaque écriture doit réussir, et une seule fois.
+# Connexions établies de la gateway vers un amont (port 8080, hors sa propre sonde de santé) : des requêtes
+# sont chez elle, en attente de réponse.
+vers_amonts() {
+  local t
+  t="$(docker exec "$(cid gateway)" cat /proc/net/tcp /proc/net/tcp6 2> /dev/null)" || { echo 0; return; }
+  awk '$4 == "01" && $3 ~ /:1F90$/ && $3 !~ /0100007F:/ { n++ } END { print n + 0 }' <<< "$t"
+}
+# en_vol LIBELLÉ ACTION : un envoi de 100 Mio, une création de carte et une lecture sont retenus en cours
+# (services gelés), ACTION est jouée, les services repartent : chacun réussit en 30 s au plus après ACTION
+# (SC-GW-027), et chaque écriture une seule fois.
 en_vol() {
-  local quoi=$1 action=$2 titre="vol-$RANDOM$RANDOM" pieces u c
+  local quoi=$1 action=$2 titre="vol-$RANDOM$RANDOM" pieces u c r n end t_action
   pieces="$(sql 'select count(*) from taskora.attachment')"
   docker pause "$(cid attachment)" "$(cid board)" > /dev/null || die "gel des services"
   curl -s -m 150 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" -F "file=@$PRIVE/gros.bin;type=application/octet-stream" \
@@ -458,13 +596,25 @@ en_vol() {
   curl -s -m 150 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" "${json[@]}" "{\"title\":\"$titre\"}" \
     "$BASE/api/lists/$LIST_ID/cards" > "$PRIVE/vol-carte" &
   c=$!
-  sleep 6
+  curl -s -m 150 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" "$BASE/api/boards" > "$PRIVE/vol-lecture" &
+  r=$!
+  end=$((SECONDS + 60))
+  until n="$(vers_amonts)" && [ "$n" -ge 3 ]; do
+    [ "$SECONDS" -lt "$end" ] || break
+    sleep 1
+  done
+  [ "$n" -ge 3 ] && ok "$quoi : $n requêtes en vol dans la gateway" || ko "$quoi : $n requêtes en vol dans la gateway, 3 attendues"
+  kill -0 "$u" 2> /dev/null && kill -0 "$c" 2> /dev/null && ok "$quoi : les deux écritures sans réponse" || ko "$quoi : une écriture a déjà répondu"
+  kill -0 "$r" 2> /dev/null && ok "$quoi : la lecture sans réponse" || ko "$quoi : la lecture a déjà répondu"
+  t_action="$(now)"
   $action
   sleep 3
   docker unpause "$(cid attachment)" "$(cid board)" > /dev/null || die "dégel des services"
-  wait "$u" "$c"
+  wait "$u" "$c" "$r"
+  au_plus "$quoi : requêtes commencées terminées" "$(elapsed "$t_action")" 30
   expect "$quoi : envoi de 100 Mio" "$(cat "$PRIVE/vol-envoi")" 201
   expect "$quoi : création de carte" "$(cat "$PRIVE/vol-carte")" 201
+  expect "$quoi : lecture" "$(cat "$PRIVE/vol-lecture")" 200
   expect "$quoi : une seule pièce créée" "$(($(sql 'select count(*) from taskora.attachment') - pieces))" 1
   expect "$quoi : une seule carte créée" "$(sql "select count(*) from taskora.card where title='$titre'")" 1
   wait_healthy attachment board
@@ -488,7 +638,7 @@ arreter() {
 t0="$(now)"
 en_vol "arrêt de la gateway" arreter
 wait "$STOP_PID" || ko "docker compose stop gateway"
-au_plus "arrêt de la gateway, requêtes en cours comprises" "$(elapsed "$t0")" 45
+au_plus "arrêt de la gateway, requêtes en cours comprises" "$(elapsed "$t0")" 30
 expect "gateway arrêtée proprement (code de sortie)" "$(docker inspect -f '{{.State.ExitCode}}' "$(cid gateway)" | sed 's/^143$/0/')" 0
 dc start gateway > /dev/null 2>&1 || die "redémarrage de la gateway"
 wait_healthy gateway
@@ -499,16 +649,38 @@ adresse() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}
 avant="$(adresse board)"
 dc rm -sf board > /dev/null 2>&1 || die "retrait de board"
 docker run -d --name "$P-bouchon" --network "${P}_backend" --entrypoint sleep "$P-web" 600 > /dev/null || die "conteneur bouchon"
+# Des créations en continu pendant toute la recréation : chaque POST doit être exécuté au plus une fois.
+rm -f "$PRIVE/fin-021" "$PRIVE/posts-021"
+(i=0
+  while [ ! -f "$PRIVE/fin-021" ]; do
+    i=$((i + 1))
+    echo "$i $(curl -s -m 60 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" "${json[@]}" "{\"title\":\"r021-$i\"}" "$BASE/api/lists/$LIST_ID/cards")" >> "$PRIVE/posts-021"
+    sleep 0.5
+  done) &
+POSTS_PID=$!
+t0="$(now)" # la recréation
 dc up -d --no-deps --no-build board > "$OUT/logs/board-recree.log" 2>&1 || die "recréation de board"
-wait_healthy board
-apres="$(adresse board)"
-[ "$avant" != "$apres" ] && ok "adresse de board changée" || ko "adresse de board inchangée : le cas n'est pas joué"
-t0="$(now)"
-until [ "$(code a GET /api/boards)" = 200 ]; do
-  awk -v d="$(elapsed "$t0")" 'BEGIN{exit !(d < 60)}' || break
+pret=""
+joint=""
+while awk -v d="$(elapsed "$t0")" 'BEGIN{exit !(d < 180)}'; do
+  # board répond-il, interrogé sans la gateway ? puis par la gateway.
+  if [ -z "$pret" ] && [ "$(dc exec -T web curl -s -m 1 -o /dev/null -w '%{http_code}' http://board:8080/api/boards < /dev/null)" = 401 ]; then pret="$(elapsed "$t0")"; fi
+  if [ "$(curl -s -m 1 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" "$BASE/api/boards")" = 200 ]; then joint="$(elapsed "$t0")"; break; fi
   sleep 0.5
 done
-au_plus "board recréé joint par la gateway" "$(elapsed "$t0")" 15
+apres="$(adresse board)"
+[ "$avant" != "$apres" ] && ok "adresse de board changée" || ko "adresse de board inchangée : le cas n'est pas joué"
+if [ -z "$pret" ] && [ "$(dc exec -T web curl -s -m 1 -o /dev/null -w '%{http_code}' http://board:8080/api/boards < /dev/null)" = 401 ]; then pret=$joint; fi
+[ -n "$pret" ] || ko "board jamais vu prêt sans la gateway : le délai n'est pas mesuré"
+[ -n "$joint" ] && ok "board recréé joint par la gateway $joint s après la recréation (board répond après ${pret:-$joint} s)" || ko "board recréé jamais joint par la gateway"
+au_plus "board recréé joint, depuis la recréation, démarrage de board déduit" "$(awk -v j="${joint:-999}" -v p="${pret:-${joint:-0}}" 'BEGIN{printf "%.2f", j - p}')" 15
+touch "$PRIVE/fin-021"
+wait "$POSTS_PID"
+wait_healthy board
+expect "POST après la recréation" "$(code a POST "/api/lists/$LIST_ID/cards" "${json[@]}" '{"title":"r021-fin"}')" 201
+expect "POST exécutés deux fois" "$(sql "select count(*) from (select title from taskora.card where title like 'r021-%' group by title having count(*) > 1) d")" 0
+expect "cartes créées = réponses 201" "$(sql "select count(*) from taskora.card where title like 'r021-%'")" "$(($(grep -c ' 201$' "$PRIVE/posts-021") + 1))"
+log "POST pendant la recréation : $(awk '{print $2}' "$PRIVE/posts-021" | sort | uniq -c | tr '\n' ' ')"
 docker rm -f "$P-bouchon" > /dev/null 2>&1
 
 log "--- E9 : activation puis arrêt"
@@ -547,7 +719,7 @@ au_plus "P1 détection et retour" "$(elapsed "$t0")" 30
 expect "P1 code" "$RC" 1
 dit "P1 cause" "la gateway ne répond pas en 3 s"
 dit "P1 retour" "de nouveau relayé aux tranches"
-dit "P1 libération proposée" "docker compose kill gateway"
+dit "P1 libération proposée" "docker compose --profile gateway kill gateway"
 expect "P1 amont" "$(amont API_GATEWAY_UPSTREAM)" legacy
 expect "P1 /api/ répond" "$(statut /api/boards)" 401
 docker unpause "$(cid gateway)" > /dev/null
@@ -571,8 +743,19 @@ sleep 12
 
 log "--- P3 journal illisible : rouge et retour"
 commuter API_GATEWAY_UPSTREAM=gateway:8080 || die "P3 commutation"
-ARGS=(chaud)
+wait_healthy gateway
+sleep 3
+ARGS=(chaud 2026-01-01T00:00:00Z)
 gs check-gateway.sh REH_LOGS=gateway
+expect "P3 contrôle tardif, code" "$RC" 1
+dit "P3 contrôle tardif : retour seulement annoncé" "contrôle tardif : aucun retour automatique"
+absent "P3 contrôle tardif sans retour" "== RETOUR ARRIERE"
+expect "P3 contrôle tardif, amont" "$(amont API_GATEWAY_UPSTREAM)" gateway:8080
+sleep 2
+ARGS=(chaud "$(utc)")
+sleep 1
+gs check-gateway.sh REH_LOGS=gateway
+expect "P3 aucun autre rouge" "$(grep -c '^ROUGE' "$G")" 1
 expect "P3 code" "$RC" 1
 dit "P3 lecture en échec = rouge" "journal de la gateway illisible"
 dit "P3 retour" "de nouveau relayé aux tranches"
