@@ -1377,6 +1377,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 4. Conséquence en `legacy` : `api` est résolu à la requête (10 s) et non plus au démarrage de nginx, comme les autres amonts. Une recréation d'`api` n'exige plus de rechargement.
 5. `/uploads/` et l'écoute 8088 (claim, notifications, import, stockage) lisent toujours leurs amonts directs : aucun appel interne ne passe par la gateway.
 6. `set API_GATEWAY_UPSTREAM=gateway:8080` exige `UP` sur `http://gateway:8080/actuator/health` (3 s), avant toute écriture. `legacy` n'exige rien.
+7. `set` ne rend la main que lorsque plus aucun ancien worker n'accepte de connexion.
+8. `proxy_connect_timeout 5s` sur les 15 emplacements de `/api/`, en `legacy` comme avec la gateway (P-G1-7, Paul, 27/12/2026). Dans les 10 s qui suivent l'arrêt d'un conteneur, nginx vise encore son adresse en cache : 504 au bout de 5 s ; ensuite, 502 immédiat. La directive n'accepte pas de variable, d'où l'effet en `legacy`. Seule l'ouverture de la connexion est bornée ; les délais de lecture et d'envoi ne changent pas. `/uploads/` garde le délai par défaut.
 
 ### G-ADR-11 — Corps de requête mal formé (G1)
 1. Un corps que Netty ne sait pas décoder, ou qui s'arrête avant sa fin, est une **erreur** du flux, jamais une fin de corps. La connexion vers l'amont est fermée sans bloc final ; le client reçoit 400 au corps vide si la réponse n'a pas commencé, sinon la connexion est fermée.
@@ -1413,6 +1415,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 1. `mem_limit` et `memswap_limit` égaux, à 1,3 × le pic de SC-GW-022. Point de départ : 512 Mio, `MaxRAMPercentage=40`, `-XX:MaxDirectMemorySize=128m` ; à 75 %, tas et tampons directs peuvent dépasser la limite ensemble. Valeurs finales à inscrire ici, dans le Dockerfile et dans compose en même temps.
 2. Arrêt progressif : `server.shutdown=graceful` (30 s) et `stop_grace_period: 35s` dans compose.
 3. `web` ne dépend pas de `gateway` dans compose : nginx démarre sans elle.
+4. Mesures du 24/12/2026 (exécuteur GitHub, run 51621417809, commit `57d217b`) : pic du cgroup à 289 710 080 octets, 53 % de 512 Mio ; 0 redémarrage, 0 `OutOfMemoryError`. La règle des 1,3 × donne 384 Mio ; `mem_limit` reste à 512 Mio jusqu'au relevé de la répétition RB0 à RB9, qui fixe la valeur finale. Écart de latence le plus grand : 4 ms en p95, 5 ms en p99 (NF-GW-1 : 5 et 15 ms).
+   À la même mesure, avec 10 envois simultanés autorisés au lieu de 4, `attachment` atteint sa limite de 1 Gio (pic relevé : 1 103 257 600 octets), sans arrêt : à examiner hors de G1 avant de relever cette concurrence.
 
 ### G-ADR-16 — `kid` et JWKS (G1, à confirmer : P-G1-2)
 1. `security-jwt` ignore `kid` : un jeton est accepté avec ou sans, si la signature correspond à la clé unique. Même règle que dans les services.
