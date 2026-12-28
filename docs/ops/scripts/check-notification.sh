@@ -40,6 +40,7 @@ if ! r=$(curl -s -m 5 "$BASE/api/notifications/sonde/amont"); then bad "réponda
 elif grep -q 'Ressource introuvable\.' <<< "$r"; then echo "répondant : notification"
 else bad "la réponse ne vient pas de notification-service"; fi
 
+import_attendre "$T0"
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
 # Chemins affichés : un segment numérique devient N, tout segment qui n'est pas un mot de route connu devient X
@@ -50,15 +51,19 @@ masque() {
       for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
       print $1, p, $3 }'
 }
-x=$(n '" 5[0-9]{2} ')
+occ=$(import_occupe <<< "$W")
+x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 echo "requêtes web : $q ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifications[^"]*" [0-9]{3} ') requêtes, 404 : $(n ' /api/notifications[^"]*" 404 ')"
+echo "503 « import en cours » (à part) : $occ"
+! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   printf '%s\n' "$l" | grep -cE "$2"
 }
 en=$(compte notification ' ERROR '); eb=$(compte board ' ERROR '); ei=$(compte identity ' ERROR ')

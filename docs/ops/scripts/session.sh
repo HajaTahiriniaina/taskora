@@ -25,19 +25,48 @@ amonts() { docker compose exec -T web taskora-upstream show; }
 # Nombre de 503 « un autre import est en cours » dans un journal de web lu sur l'entrée. Signature
 # d'ImportSlotFilter seul : route exacte, 503, corps de 69 octets (ce message), rendu après 20 s d'attente.
 # Tout autre 503 (autre route, autre corps, réponse immédiate) n'est pas compté ici et reste un 5xx.
-import_releve() { # « nombre suivi » : suivi = 1 si un 201 ou un 400 de la route vient après le dernier de ces 503
-  awk '/^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" 503 69 "/ && match($0, / rt=[0-9]+\.[0-9]+$/) &&
-    substr($0, RSTART + 4) + 0 >= 20 { k++; suivi = 0; next }
+import_releve() { # « nombre suivi rafale » : suivi = 1 si un 201 ou un 400 de la route vient après le dernier de
+  # ces 503 ; rafale = le plus grand nombre de ces 503 en moins d'une heure (heure du journal de web).
+  awk 'function instant(   d, a, m) { # secondes ; 0 si la ligne ne porte pas de date (elles comptent ensemble)
+      if (!match($0, /\[[0-9]+\/[A-Za-z]+\/[0-9]+:[0-9]+:[0-9]+:[0-9]+/)) return 0
+      split(substr($0, RSTART + 1, RLENGTH - 1), d, /[\/:]/)
+      m = (index("JanFebMarAprMayJunJulAugSepOctNovDec", d[2]) + 2) / 3
+      a = d[3] - (m <= 2); m += (m <= 2 ? 9 : -3)
+      return (a * 365 + int(a / 4) - int(a / 100) + int(a / 400) + int((153 * m + 2) / 5) + d[1]) * 86400 + d[4] * 3600 + d[5] * 60 + d[6]
+    }
+    /^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" 503 69 "/ && match($0, / rt=[0-9]+\.[0-9]+$/) &&
+    substr($0, RSTART + 4) + 0 >= 20 { t[++k] = instant(); suivi = 0; next }
     /^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" (201|400) / { suivi = 1 }
-    END { print k + 0, suivi + 0 }'
+    END { for (i = 1; i <= k; i++) { c = 0
+        for (j = 1; j <= k; j++) if (t[j] >= t[i] && t[j] - t[i] < 3600) c++
+        if (c > r) r = c }
+      print k + 0, suivi + 0, r + 0 }'
 }
-import_occupe() { local r; r=$(import_releve) || return 1; echo "${r% *}"; }
+import_occupe() { local r; r=$(import_releve) || return 1; echo "${r%% *}"; }
 # Un import bloqué tient la place et donne à tous les suivants ce même 503, écarté des 5xx. Code 0 (bloqué) si
-# le journal de web en porte plus de 3, ou si aucun 201 ni 400 de l'import ne suit le dernier, ou s'il est illisible.
+# le journal de web en porte plus de 3 en une heure, ou si aucun 201 ni 400 de l'import ne suit le dernier, ou
+# s'il est illisible.
+IMPORT_BLOQUE_DIT="import bloqué : plus de 3 réponses 503 « import en cours » en une heure, ou aucun 201 ni 400 de l'import après la dernière"
 import_bloque() {
-  local r
+  local r n suivi rafale
   r=$(import_releve) || return 0
-  [ "${r% *}" -gt 3 ] || [[ "${r% *}" -gt 0 && "${r#* }" = 0 ]]
+  read -r n suivi rafale <<< "$r"
+  [ "$rafale" -gt 3 ] || [[ "$n" -gt 0 && "$suivi" = 0 ]]
+}
+# A chaud, un refus que ne suit encore aucun 201 ni 400 peut venir d'un import toujours en cours : avant que
+# l'appelant ne juge, le journal de web depuis $1 est relu toutes les 5 s, IMPORT_ATTENTE_S au plus (300, le
+# délai de lecture de web sur cette route). Journal illisible : rien n'est attendu, l'appelant le relit et rougit.
+import_attendre() { # DEPUIS
+  local fin w r n suivi rafale
+  fin=$((SECONDS + ${IMPORT_ATTENTE_S:-300}))
+  while [ "$SECONDS" -lt "$fin" ]; do
+    w=$(docker logs --since "$1" "$PROJET-web-1" 2>&1) || return 0
+    r=$(import_releve <<< "$w") || return 0
+    read -r n suivi rafale <<< "$r"
+    [ "$n" -gt 0 ] && [ "$suivi" = 0 ] && [ "$rafale" -le 3 ] || return 0
+    echo "import peut-être encore en cours : attente de sa fin ($((fin - SECONDS)) s au plus)" >&2
+    sleep 5
+  done
 }
 # Journal d'api (entrée) sans les refus d'un utilisateur (400, 409, 422) que Symfony journalise en « Uncaught PHP
 # Exception » de niveau 400 (ERROR de Monolog). Un 500 est CRITICAL : il reste.

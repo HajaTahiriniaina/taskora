@@ -45,6 +45,7 @@ if reseaux=$(docker inspect "$PROJET-notification-1" --format '{{range $k, $v :=
   [[ " $reseaux" == *" ${PROJET}_push_egress "* ]]; then echo "sortie réseau : attachée"
 else bad "réseau de sortie non attaché à notification (la rendre : plan T2 §6)"; fi
 
+import_attendre "$T0"
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
 masque() {
@@ -53,15 +54,19 @@ masque() {
       for (i = 2; i <= m; i++) { x = s[i]; if (x ~ /^[0-9]+$/) x = "N"; else if (x != "" && !(x in ok)) x = "X"; p = p "/" x }
       print $1, p, $3 }'
 }
-x=$(n '" 5[0-9]{2} ')
+occ=$(import_occupe <<< "$W")
+x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 echo "requêtes web : $q ; 5xx : $x ; sur /api/push : $(n ' /api/push[^"]*" [0-9]{3} ') requêtes, 400 : $(n ' /api/push[^"]*" 400 '), 404 : $(n ' /api/push[^"]*" 404 ')"
+echo "503 « import en cours » (à part) : $occ"
+! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   printf '%s\n' "$l" | grep -cE "$2"
 }
 en=$(compte notification ' ERROR ')

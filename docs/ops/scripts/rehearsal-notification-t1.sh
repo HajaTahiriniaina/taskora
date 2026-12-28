@@ -172,6 +172,16 @@ if [ -n "${REH_LOGS:-}" ] && [ "${1:-}" = logs ]; then
       ;;
   esac
 fi
+if [ -n "${REH_AJOUT:-}" ] && [ "${1:-}" = logs ] && [[ "$*" != *--until* ]]; then
+  case "${!#}" in
+    *-"$REH_AJOUT_DE"-1)
+      "$REEL" "$@"
+      rc=$?
+      printf '%s\n' "$REH_AJOUT"
+      exit "$rc"
+      ;;
+  esac
+fi
 if [ -n "${REH_ROUGE:-}" ] && [[ "$*" == "compose exec -T web curl "*"http://notification:8080/api/notifications" ]]; then
   printf 500
   exit 0
@@ -194,6 +204,7 @@ done
 export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.1 API_BIND=127.0.0.1 DB_BIND=127.0.0.1
 export BOARD_GRANT_COMMENT_FILES=on
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 # Les scripts de go écrivent sous $HOME/taskora-backups : HOME isolé.
@@ -475,6 +486,36 @@ ARGS=(essai)
 gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
 expect "contrôle avec docker logs de notification en échec, code" "$RC" 1
 dit "journal de service illisible jugé rouge" "notification illisible"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "contrôle avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
+# Ligne du journal public de web : le refus « un autre import est en cours » d'import-service, et l'import abouti.
+ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)" REH_AJOUT_DE=web
+expect "contrôle avec un 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "503 d'import en cours à part" "503 « import en cours » (à part) : 1"
+dit "503 retranché des 5xx" "; 5xx : 0 ;"
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$(ligne_import 503 20.100)" REH_AJOUT_DE=web
+expect "contrôle avec un 503 sans import abouti après lui, code" "$RC" 1
+dit "import bloqué vu" "ROUGE : import bloqué"
+ARGS=(t5 "$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)")
+gs check-t2.sh D="$D_BOARD_DIR" REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)" REH_AJOUT_DE=web
+dit "check-t2 : 503 d'import en cours retranché" "5xx hors EN1 des notifications: 0"
+ARGS=(t5 "$(date -u -d '1 hour ago' +%Y-%m-%dT%H:%M:%SZ 2> /dev/null || date -u -v-1H +%Y-%m-%dT%H:%M:%SZ)")
+gs check-t2.sh D="$D_BOARD_DIR" REH_AJOUT="$(ligne_import 503 20.100)" REH_AJOUT_DE=web
+dit "check-t2 : import bloqué non retranché" "5xx hors EN1 des notifications: 1"
+dit "check-t2 : import bloqué dit" "import bloqué"
 expect "répondant" "$(nombre 'Ressource introuvable\.' curl -s -m 5 "$BASE/api/notifications/sonde/amont")" 1
 latence "après (notification-service)"
 
