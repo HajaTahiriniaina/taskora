@@ -1,7 +1,8 @@
 #!/bin/bash
 # Répétition ENCHAINEE de la séance qui suit le déploiement commun, sur UNE pile jetable, avec les vrais
 # scripts, dans l'ordre et sans remise à zéro : DC, notification T3, attachment T1 à T4, import T1, puis retour
-# de la dernière tranche et reprise. s3 (émulateur), avec import. CI : .github/workflows/rehearsal-chaine.yml
+# de la dernière tranche et reprise ; puis la gateway (import T2 encore sur Symfony), son retour et sa reprise.
+# s3 (émulateur), avec import. CI : .github/workflows/rehearsal-chaine.yml
 #
 # L'état de départ est celui de rehearsal-deploiement-commun.sh (RB0), dont le début est repris tel quel :
 # il est extrait puis sourcé, avec une seule ligne ajoutée après la surcouche de répétition. Les services push
@@ -369,7 +370,91 @@ essai_i1
 controle check-import-t1.sh
 duree "retour et reprise d'I1" "$t_tr"
 
+# ------------------------------------------------------------------ preuve d'identity et de board-T1
+etape PREUVE "essai identity et board-T1, puis contrôle en lecture seule"
+t_tr=$SECONDS
+login() { curl -s -m 30 -o /dev/null -w '%{http_code}' -A "$UA" -H 'Content-Type: application/json' \
+  --data "$(jq -nc --arg p "$password" '{email:"alice-dc@exemple.test",password:$p}')" "$BASE/api/auth/login"; }
+patch() { code -X PATCH -H 'Content-Type: application/json' --data "$2" "$BASE$1"; }
+expect "preuve : connexion" "$(login)" 200
+expect "preuve : profil" "$(patch /api/me '{"name":"Alice"}')" 200
+expect "preuve : accueil" "$(code "$BASE/api/boards")" 200
+expect "preuve : tableau ouvert" "$(code "$BASE/api/boards/$board")" 200
+expect "preuve : tableau renommé" "$(patch "/api/boards/$board" '{"title":"Repetition renommee"}')" 200
+ARGS=(10)
+gs check-preuve-t1.sh
+expect "check-preuve-t1, code" "$RC" 0
+dit "check-preuve-t1" "PREUVE identity et board-T1 : CONFORME"
+duree "preuve identity et board-T1" "$t_tr"
+
+# ------------------------------------------------------------------ GATEWAY
+etape GATEWAY "registre de conformité, puis go-gateway (import T2 sur Symfony)"
+t_tr=$SECONDS
+expect "import T2 encore sur Symfony" "$(show | grep -cx 'IMPORT_T2_UPSTREAM=api:80')" 1
+# Geste de l'équipe après les essais : les lignes du registre, avec le T0 de chaque bascule. N1 et T2 datent
+# d'avant le DC (état de départ) ; T3 et I1 viennent d'être écrits par leurs go.
+[ -s "$DN/n1-T0.txt" ] || date -u +%Y-%m-%dT%H:%M:%SZ > "$DN/n1-T0.txt"
+{
+  for n in identity board-T1 board-T2 board-T3 board-T4 board-T5; do echo "CONFORME $n repetition"; done
+  echo "CONFORME notification-T1 T0=$(cat "$DN/n1-T0.txt") repetition"
+  echo "CONFORME notification-T2 T0=$(cat "$DN/nt2-T0.txt") repetition"
+  echo "CONFORME notification-T3 T0=$(cat "$DN/nt3-T0.txt") repetition"
+  echo "CONFORME import-T1 T0=$(cat "$DI/i1-T0.txt") repetition"
+} > "$OUT/outils/docs/ops/conformite-tranches.md"
+GOENV+=(COMMIT_ATTENDU="$COMMIT")
+# Les 502 des recréations et retours précédents sortent de la fenêtre jugée (en production : attendre 1 h).
+porte_gw() {
+  sleep 2
+  GW_PORTE_DEPUIS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  export GW_PORTE_DEPUIS
+  sleep 1
+  porte go-gateway.sh
+}
+essai_gw() { # suffixe : les gestes exigés par check-gateway.sh essai
+  local c att point
+  expect "essai $1 : connexion" "$(login)" 200
+  expect "essai $1 : profil" "$(patch /api/me '{"name":"Alice"}')" 200
+  expect "essai $1 : accueil" "$(code "$BASE/api/boards")" 200
+  c="$(carte "Essai gateway $1")" || { ko "essai $1 : carte"; return; }
+  expect "essai $1 : étiquette" "$(code -H 'Content-Type: application/json' --data "{\"name\":\"GW $1\",\"color\":\"#61bd4f\"}" "$BASE/api/boards/$board/labels")" 201
+  expect "essai $1 : commenter" "$(code -H 'Content-Type: application/json' --data '{"content":"essai"}' "$BASE/api/cards/$c/comments")" 201
+  att="$(joindre "$CARD" document.docx | jq -er .id)" || { ko "essai $1 : document"; return; }
+  affiche "essai $1 : télécharger" "$(code "$BASE/api/attachments/$att/content")"
+  expect "essai $1 : aperçu" "$(code "$BASE/api/attachments/$att/preview")" 200
+  expect "essai $1 : corbeille" "$(code -X DELETE "$BASE/api/cards/$c")" 204
+  expect "essai $1 : suppression définitive" "$(code -X DELETE "$BASE/api/trash/cards/$c")" 204
+  expect "essai $1 : tout lire" "$(code_b -X POST "$BASE/api/notifications/read-all")" 200
+  point="https://fcm.googleapis.com/fcm/send/reh-gw-$1-$(openssl rand -hex 8)"
+  (umask 077; jq -c --arg e "$point" '.endpoint=$e' "$PRIVE/sub.json" > "$PRIVE/sub-gw.json")
+  expect "essai $1 : appareil" "$(code_b -X POST -H 'Content-Type: application/json' --data @"$PRIVE/sub-gw.json" "$BASE/api/push/subscriptions")" 201
+  expect "essai $1 : appareil désactivé" "$(code_b -X DELETE -H 'Content-Type: application/json' --data "{\"endpoint\":\"$point\"}" "$BASE/api/push/subscriptions")" 204
+  expect "essai $1 : import" "$(code -F "file=@$OUT/exports/export.json;type=application/json" "$BASE/api/import/trello")" 201
+}
+porte_gw
+dit "gateway basculée" "GATEWAY BASCULEE, contrôles à chaud verts"
+dit "porte de répétition réelle" "répétition : réussie sur"
+dans_env "API_GATEWAY_UPSTREAM=gateway:8080"
+essai_gw aller
+controle check-gateway.sh
+duree "gateway" "$t_tr"
+
+etape RETOUR_GW "retour de la gateway, Symfony et les services servis par nginx, puis reprise"
+t_tr=$SECONDS
+gs retour-gateway.sh
+expect "retour de la gateway, code" "$RC" 0
+dans_env "API_GATEWAY_UPSTREAM=legacy"
+expect "amont après retour" "$(show | grep -cx 'API_GATEWAY_UPSTREAM=legacy')" 1
+essai_gw direct
+porte_gw
+dit "reprise" "GATEWAY BASCULEE, contrôles à chaud verts"
+dans_env "API_GATEWAY_UPSTREAM=gateway:8080"
+essai_gw reprise
+controle check-gateway.sh
+duree "retour et reprise de la gateway" "$t_tr"
+
 etape FIN "état final"
+expect "gateway routée" "$(show | grep -cx 'API_GATEWAY_UPSTREAM=gateway:8080')" 1
+expect "import T2 toujours sur Symfony" "$(show | grep -cx 'IMPORT_T2_UPSTREAM=api:80')" 1
 for k in NOTIFICATION_T3 ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 ATTACHMENT_T4 IMPORT_T1; do
   expect "$k basculée" "$(show | grep -cE "^${k}_UPSTREAM=(notification|attachment|import):8080$")" 1
 done
