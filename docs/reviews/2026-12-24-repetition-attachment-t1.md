@@ -2,7 +2,8 @@
 
 REPETITION_ATTACHMENT_T1=REUSSIE
 
-- **Run** : `rehearsal-attachment-t1` 52132704742 (PR #101), commit `364f6e2`, 27/12/2026. Six jobs verts : pilotes `s3` et `local`, trois passages chacun.
+- **Run en vigueur** : `rehearsal-attachment-t1` [`52258307658`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52258307658) (PR #101), commit `3983503`, 28/12 : six jobs verts, 136 contrôles par passage `s3` et 132 par passage `local`, 0 échec. Il ajoute : 503 « import en cours » retranché des 5xx et import bloqué rouge au contrôle de T1 ; dérogation dont la décision citée nomme M6 acceptée. Le tableau de mesures ci-dessous est celui du run du 27/12.
+- **Run des mesures** : `rehearsal-attachment-t1` 52132704742 (PR #101), commit `364f6e2`, 27/12/2026. Six jobs verts : pilotes `s3` et `local`, trois passages chacun.
 - **Pile jetable** du runner, images du commit joué, vrais scripts. Aucune action en production, aucun `.env` existant lu.
 - **S3** : MinIO (`bitnamilegacy/minio`, digest épinglé), clé propre à attachment, chiffrement AES256.
 
