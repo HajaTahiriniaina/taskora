@@ -24,6 +24,7 @@ import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.event.DomainEvent;
 import com.taskora.identity.domain.event.UserRegistered;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
+import com.taskora.identity.domain.exception.LegacyUserIdTakenException;
 import com.taskora.identity.domain.exception.PasswordTooLongException;
 import com.taskora.identity.domain.exception.ValidationException;
 import com.taskora.identity.domain.model.AvatarColor;
@@ -96,11 +97,11 @@ class RegisterUserServiceTest {
         });
     doAnswer(
             inv -> {
-              uow.assertActive("projection.upsert");
+              uow.assertActive("projection.insert");
               return null;
             })
         .when(projection)
-        .upsert(any());
+        .insert(any());
     doAnswer(
             inv -> {
               uow.assertActive("outbox.appendInvitationClaim");
@@ -237,7 +238,10 @@ class RegisterUserServiceTest {
   void oneUnitOfWorkWithThreeOutboxMessages() {
     registerCamille();
     assertThat(uow.transactions).isEqualTo(1);
-    verify(projection).upsert(any());
+    ArgumentCaptor<User> projected = ArgumentCaptor.forClass(User.class);
+    verify(projection).insert(projected.capture());
+    assertThat(projected.getValue().id()).isEqualTo(new UserId(4));
+    verify(projection, never()).upsert(any());
 
     ArgumentCaptor<InvitationClaim> claims = ArgumentCaptor.forClass(InvitationClaim.class);
     ArgumentCaptor<Instant> due = ArgumentCaptor.forClass(Instant.class);
@@ -298,12 +302,23 @@ class RegisterUserServiceTest {
               throw new IllegalStateException("projection");
             })
         .when(projection)
-        .upsert(any());
+        .insert(any());
     assertThatThrownBy(this::registerCamille)
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("projection");
     verifyNoInteractions(delivery);
     verify(tokens, never()).issue(any());
+  }
+
+  @Test
+  @DisplayName(
+      "SC-IDENT-001 A9 — id déjà pris dans taskora.user → LegacyUserIdTakenException propagée, ni livraison ni jeton")
+  void legacyIdTaken() {
+    LegacyUserIdTakenException taken = new LegacyUserIdTakenException(new UserId(4));
+    doThrow(taken).when(projection).insert(any());
+    assertThatThrownBy(this::registerCamille).isSameAs(taken);
+    verify(projection, never()).upsert(any());
+    verifyNoInteractions(outbox, delivery, tokens);
   }
 
   @Test

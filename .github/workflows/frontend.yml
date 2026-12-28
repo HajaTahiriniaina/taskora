@@ -506,8 +506,10 @@ jobs:
           done
           $COMPOSE ps
 
-      # Même ajustement que board-compat : sur une base neuve, identity commencerait à l'id 1 et sa
-      # projection pourrait écraser un compte créé par Symfony.
+      # Sur une base neuve, identity commencerait à l'id 1 et son inscription serait refusée (503) si
+      # Symfony avait déjà donné l'id. Ce réglage ne couvre que des inscriptions d'identity faites avant
+      # celles de Symfony ; des inscriptions alternées demandent l'inverse (compteur de taskora.user,
+      # comme identity-compat, board-compat et attachment-compat).
       - name: Aligner l'allocation des ids d'identity (après reprise)
         working-directory: .
         run: |

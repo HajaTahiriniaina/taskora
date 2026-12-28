@@ -177,6 +177,24 @@ jobs:
           done
           $COMPOSE ps
 
+      # Banc d'essai seulement : Symfony (comptes des tests) et identity (IdentityTokenCompatTest)
+      # inscrivent sur la même base, avec deux compteurs indépendants (en production, un seul des deux
+      # inscrit à la fois). identity insère son id dans taskora.user et refuse (503) un id déjà pris par
+      # Symfony. Symfony part donc de 1000000, avant toute inscription : les inserts d'identity, plus bas,
+      # ne font jamais monter ce compteur. Base seule touchée (identity, board et web ni recréés ni
+      # redémarrés) ; elle n'est pas recréée ensuite : le compteur tient pour les pilotes S3 et local.
+      - name: Séparer les ids de Symfony et d'identity
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          echo 'ALTER TABLE user AUTO_INCREMENT = 1000000;' | sql
+          next="$(echo "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user';" | sql)"
+          if [ "$next" != 1000000 ]; then
+            echo "::error::Compteur de taskora.user non ajusté (lu : '$next', attendu : 1000000)"
+            exit 1
+          fi
+          echo "Prochain id de Symfony : $next"
+
       # identity, board et web ne sont jamais recréés ni redémarrés pendant les passes (AT3 point 6,
       # AT9.1) ; les amonts initiaux servent de référence aux commutations de T1.
       - name: Relever l'état d'identity, de board, de web et des amonts
@@ -431,6 +449,22 @@ jobs:
           docker/compat-runner/compat-run.sh t4-c4-local local "$T4_SWITCHED" $T4_PROPS -Dcompat.t4.upstream=symfony
           docker/compat-runner/attachment-stack.sh outbox-t4
           docker/compat-runner/attachment-stack.sh unchanged-t4 local
+
+      # Effet constaté après les passes (comptages seuls) : des comptes des deux côtés, chacun dans sa
+      # plage. Seulement si tout a réussi : identity a alors inscrit (IdentityTokenCompatTest, miroirs T1).
+      - name: Contrôler la séparation des ids
+        run: |
+          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
+          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
+          seen="$(echo "SELECT CONCAT_WS(' ',
+            (SELECT COUNT(*) > 0 FROM identity.user_account WHERE id < 1000000),
+            (SELECT COUNT(*) FROM identity.user_account WHERE id >= 1000000),
+            (SELECT COUNT(*) > 0 FROM user WHERE id >= 1000000));" | sql)"
+          if [ "$seen" != "1 0 1" ]; then
+            echo "::error::Séparation des ids non constatée (lu : '$seen', attendu : '1 0 1')"
+            exit 1
+          fi
+          echo "Séparation des ids constatée."
 
       # Passe 4 (AT3 point 6.4) : l'oracle PHP versionné a été produit par les sources Symfony actuelles.
       - name: Garde de dérive de l'oracle PHP
