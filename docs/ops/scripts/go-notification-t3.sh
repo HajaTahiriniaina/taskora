@@ -160,10 +160,20 @@ echo "appels de board servis par Symfony via web:8088 : $n"
 p=$(dbq 'select concat((select count(*) from board.outbox_message where status="PENDING" and timestampdiff(second,available_at,utc_timestamp())>60),"/",(select count(*) from board.outbox_message where status="FAILED"))')
 [ "$p" = "0/0" ] || stop "outbox de board (en retard/en échec) : $p, attendu 0/0"
 heure_propre
+# check-t2 compte les 503 « un autre import est en cours » parmi les 5xx : comptés avant et après son relevé,
+# dont le total doit leur être exactement égal (un 503 arrivé entre les deux lectures rend la porte rouge).
+occupes_web() {
+  local l
+  l=$(docker logs --since "$DEPUIS" "$PROJET-web-1" 2>&1) || { echo illisible; return; }
+  import_occupe <<< "$l"
+}
+o1=$(occupes_web)
 R=$(D="$BOARD_D" bash "$OPS/check-t2.sh" t5 "$DEPUIS")
 echo "$R"
+o2=$(occupes_web)
+[ "$o1" = "$o2" ] && [ "$o1" != illisible ] || stop "journal de web illisible, ou en mouvement : relancer"
 porte() { grep -qE -- "$1" <<< "$R" || stop "état non conforme depuis $DEPUIS : $2 (relevé ci-dessus) : transmettre cette sortie"; }
-porte '^5xx hors EN1 des notifications: 0$' "réponses 5xx, ou journal de web illisible"
+porte "^5xx hors EN1 des notifications: $o1\$" "réponses 5xx, ou journal de web illisible"
 porte '^ERROR: board 0 identity 0 notification 0 api ' "lignes ERROR dans board, identity ou notification, ou journal illisible"
 porte '^FAILED total=0$' "envois en échec (outbox FAILED), ou base illisible"
 porte '^verify=check exit=0$' "vérification des données de board (verify=check) en échec"
