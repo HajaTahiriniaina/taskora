@@ -7,13 +7,15 @@
 #   RB1 variables, refus des commits sans les protections, construction, pré-contrôle, DRY : rien n'est recréé
 #   RB2 panne à chaque étape du déploiement, sauvegarde non restaurable : état de départ retrouvé
 #   RB3 double Ctrl-C ; Ctrl-C pendant « compose up » ; retour impossible sur board puis complété
-#   RB4 arrêt brutal au milieu, reprise, retour avec web arrêté (amonts lus dans le volume, ou refus)
+#   RB4 arrêt brutal pendant la preuve de restauration (copie de la base retirée par le retour) puis au
+#       milieu, reprise, retour avec web arrêté, puis le correctif rejoué (verifier, retour-board, board)
 #   RB5 déploiement complet sous trafic : coupures mesurées, réponses inattendues gardées, contrôles finaux
 #
 # Aucun secret réel, aucun .env existant lu : tout est généré ici. Aucune sortie Internet des services
 # (réseaux de sortie rendus internes). S3 : émulateur s3mock sur le réseau « backend ».
 # Variables : REH_STOCKAGE=s3|local (s3), REH_IMPORT=avec-import|sans-import (avec-import), REH_COMMIT (HEAD),
-# REH_DEPART (a2b018a), REH_COMMIT_NOTIF (30e0049), REH_CORRECTIF (#109), REH_NOTIF_FIX (#110), REH_PANNES (liste d'étapes), OUT, REH_PROJECT, KEEP=1.
+# REH_DEPART (a2b018a), REH_COMMIT_NOTIF (30e0049), REH_PANNES (liste d'étapes), OUT, REH_PROJECT, KEEP=1.
+# Le commit déployé est joué tel quel (#109 et #110 sont dans main), sans commit synthétique.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
@@ -104,6 +106,8 @@ cleanup() {
       local c v n
       c=$(docker ps -aq --filter "label=com.docker.compose.project=$P")
       [ -z "$c" ] || docker rm -f $c > /dev/null 2>&1
+      # Le MariaDB jetable de la preuve de restauration n'est pas un conteneur compose : par son nom exact.
+      [ -z "$(docker ps -aq --filter "name=^$P-dc-restauration\$")" ] || docker rm -f "$P-dc-restauration" > /dev/null 2>&1
       v=$(docker volume ls -q --filter "label=com.docker.compose.project=$P")
       [ -z "$v" ] || docker volume rm $v > /dev/null 2>&1
       n=$(docker network ls -q --filter "label=com.docker.compose.project=$P")
@@ -131,31 +135,6 @@ trap 'exit 130' INT TERM
 COMMIT=$(git -C "$REPO" rev-parse --verify "${REH_COMMIT:-HEAD}^{commit}") || die "commit à déployer introuvable"
 DEPART=$(git -C "$REPO" rev-parse --verify "${REH_DEPART:-a2b018a}^{commit}") || die "commit de départ introuvable (historique complet requis)"
 NOTIF=$(git -C "$REPO" rev-parse --verify "${REH_COMMIT_NOTIF:-30e0049}^{commit}") || die "commit de notification introuvable"
-CORRECTIF=$(git -C "$REPO" rev-parse --verify "${REH_CORRECTIF:-1c4748eb60af8a35209b0db541ab8e0ef6498d20}^{commit}") || die "commit du correctif (#109) introuvable"
-NOTIF_FIX=$(git -C "$REPO" rev-parse --verify "${REH_NOTIF_FIX:-3fd0e60e2e7ba715ab2a9bfc5193f3cf86cd0374}^{commit}") || die "commit de #110 introuvable"
-BRUT=$COMMIT
-# Tant que #109 et #110 ne sont pas dans main, le commit déployé par la répétition est « commit + leurs deux
-# fichiers » (dc-precontrole refuse le commit sans eux). Sans effet une fois fusionnées.
-completer() {
-  local paire sha f base change=0 tree
-  GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" read-tree "$COMMIT" || return 1
-  for paire in "$CORRECTIF:frontend/nginx.conf" "$NOTIF_FIX:services/notification-service/src/main/resources/application.yml"; do
-    sha=${paire%%:*}
-    f=${paire#*:}
-    ! git -C "$REPO" merge-base --is-ancestor "$sha" "$COMMIT" || continue
-    base=$(git -C "$REPO" merge-base "$COMMIT" "$sha") || return 1
-    git -C "$REPO" diff "$base" "$sha" -- "$f" > "$PRIVE/apport.patch" && [ -s "$PRIVE/apport.patch" ] || return 1
-    ! GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" apply --cached --reverse --check "$PRIVE/apport.patch" 2> /dev/null || continue
-    GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" apply --cached -3 "$PRIVE/apport.patch" || return 1
-    change=1
-    log "apport ajouté au commit répété : $f de ${sha:0:12}"
-  done
-  [ "$change" = 1 ] || return 0
-  tree=$(GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" write-tree) || return 1
-  COMMIT=$(GIT_AUTHOR_NAME=repetition GIT_AUTHOR_EMAIL=repetition@exemple.test GIT_COMMITTER_NAME=repetition \
-    GIT_COMMITTER_EMAIL=repetition@exemple.test git -C "$REPO" commit-tree "$tree" -p "$COMMIT" -m "repetition: apports de #109 et #110")
-}
-completer || die "apports de #109 et #110 non ajoutés"
 # Commit sans #107 (ni le reste) : l'arbre de départ, un cran plus loin.
 SANS_107=$(GIT_AUTHOR_NAME=repetition GIT_AUTHOR_EMAIL=repetition@exemple.test GIT_COMMITTER_NAME=repetition \
   GIT_COMMITTER_EMAIL=repetition@exemple.test git -C "$REPO" commit-tree "$DEPART^{tree}" -p "$DEPART" -m "repetition: sans protections") || die "commit témoin"
@@ -310,10 +289,9 @@ DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 ENV_OPS=(env -u COMPOSE_FILE HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH"
   TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PROD" TASKORA_URL="$BASE")
 mkdir -p "$OUT/correctif"
-for f in correctif-corps.sh correctif-corps-board.yml; do
-  git -C "$REPO" show "$CORRECTIF:docs/ops/scripts/$f" > "$OUT/correctif/$f" || die "script du correctif : $f"
+for f in correctif-corps.sh correctif-corps-board.yml session.sh; do
+  cp "$OPS/$f" "$OUT/correctif/$f" || die "script du correctif : $f"
 done
-cp "$OPS/session.sh" "$OUT/correctif/session.sh" || die "session.sh"
 correctif() { # correctif MODE
   local j="$OUT/logs/correctif-$1.log"
   "${ENV_OPS[@]}" bash "$OUT/correctif/correctif-corps.sh" "$1" >> "$j" 2>&1 < /dev/null || { sed 's/^/    | /' "$j"; die "correctif-corps.sh $1"; }
@@ -345,7 +323,8 @@ as_a "/api/cards/$CARD/assignees" "{\"userId\":$BOB}" > /dev/null || die "membre
 ok "jeu de référence créé par les services de départ"
 
 # ------------------------------------------------------------------ outils des étapes suivantes
-GOENV=("${ENV_OPS[@]}" PRECONTROLE_MIN_H=0 DC_DEPART="$DEPART")
+# Lancements du MariaDB jetable, notés par le bouchon « docker » (arguments sans secret).
+GOENV=("${ENV_OPS[@]}" PRECONTROLE_MIN_H=0 DC_DEPART="$DEPART" REH_RUN_JETABLE="$M/jetable.txt")
 # Ctrl-C pendant « compose up » : le « up » du service nommé attend 8 s avant de partir et note qu'il a survécu.
 cat > "$OUT/shims/docker" << EOF
 #!/bin/bash
@@ -361,6 +340,9 @@ if [ -n "${REH_UP_LENT:-}" ] && [ ! -e "$REH_UP_LENT" ] && [ "${1:-}" = compose 
       echo survecu >> "$REH_UP_LENT"
       ;;
   esac
+fi
+if [ -n "${REH_RUN_JETABLE:-}" ] && [ "${1:-}" = run ]; then
+  case " $* " in *-dc-restauration" "*) echo "$*" >> "$REH_RUN_JETABLE" ;; esac
 fi
 exec "$reel" "$@"
 EOF
@@ -474,12 +456,6 @@ expect "commit sans les protections, code" "$RC" 1
 dit "commit sans #107 refusé" "ne contient pas #107"
 dit "commit sans #110 refusé" "ne contient pas #110"
 dit "commit sans la limite de 2 Mo refusé" "n'a pas la limite de 2 Mo"
-if [ "$BRUT" != "$COMMIT" ]; then
-  ARGS=("$BRUT" "$STOCKAGE" "$IMPORT")
-  gs dc-precontrole.sh
-  expect "commit sans les apports de #109 et #110, code" "$RC" 1
-  grep -qF -e "ne contient pas #110" -e "n'a pas la limite de 2 Mo" "$G" && ok "commit sans ces apports refusé" || ko "commit sans ces apports accepté"
-fi
 correctif retour-nginx
 ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
 gs dc-precontrole.sh
@@ -501,6 +477,7 @@ expect "conteneurs après construction" "$(docker ps -aq --filter "label=com.doc
 ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
 gs dc-precontrole.sh
 expect "pré-contrôle, code" "$RC" 0
+dit "pré-contrôle : taille de la base et bornes du jetable" "MariaDB jetable : tmpfs"
 ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
 gs dc-deployer.sh
 expect "sans compte rendu de répétition, code" "$RC" 1
@@ -595,7 +572,20 @@ dit "retour relancé : complet" "RETOUR COMPLET"
 etat_de_depart "retour relancé"
 
 # ------------------------------------------------------------------ RB4 : arrêt brutal, reprise, retour
-etape RB4 "arrêt brutal après api, reprise, puis retour à la demande"
+etape RB4 "arrêts brutaux (preuve de restauration, après api), reprise, retour à la demande, correctif rejoué"
+jetables() { docker ps -aq --filter "name=^$P-dc-restauration\$" | wc -l | tr -d ' '; }
+deployer DC_PANNE=restauration:coupure
+expect "arrêt brutal pendant la restauration, code" "$RC" 137
+expect "arrêt brutal : la copie de la base reste dans le jetable" "$(jetables)" 1
+ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
+gs dc-precontrole.sh
+expect "pré-contrôle avec un jetable laissé, code" "$RC" 1
+dit "pré-contrôle : jetable signalé" "le conteneur $P-dc-restauration existe"
+gs dc-retour.sh
+expect "retour après arrêt brutal pendant la restauration, code" "$RC" 0
+dit "jetable retiré par le retour" "$P-dc-restauration retiré"
+expect "plus de copie de la base" "$(jetables)" 0
+etat_de_depart "arrêt brutal pendant la restauration"
 deployer DC_PANNE=api:coupure
 expect "arrêt brutal, code" "$RC" 137
 [ "$(image_de api)" != "$API_AVANT" ] && ok "arrêt brutal : api recréée, rien n'est revenu seul" || ko "arrêt brutal : état inattendu"
@@ -619,6 +609,21 @@ expect "retour à la demande, web arrêté, code" "$RC" 0
 dit "web arrêté : amonts lus dans le volume" "amonts lus dans le volume"
 etat_de_depart "retour à la demande"
 expect "écriture par board après retour" "$(comment apres-retour)" 201
+# Après un retour de DC, le correctif doit rester maniable par son propre script (non modifié).
+note() { grep -cF -- "$2" "$OUT/logs/correctif-$1.log" 2> /dev/null; }
+correctif verifier
+expect "après retour de DC, verifier : A en place" "$(note verifier 'A : en place')" 1
+expect "après retour de DC, verifier : B en place" "$(note verifier 'B : en place')" 1
+correctif retour-board
+expect "après retour de DC, retour-board" "$(note retour-board 'B RETIREE')" 1
+expect "board sans les variables du correctif" "$(variables_correctif)" 0
+correctif board
+expect "après retour de DC, board reposé" "$(note board 'B EN PLACE')" 2
+wait_healthy board
+wait_route /api/boards
+expect "variables du correctif de nouveau posées" "$(variables_correctif)" 2
+etat_de_depart "correctif rejoué après le retour de DC"
+expect "écriture par board après le correctif rejoué" "$(comment apres-correctif)" 201
 
 # ------------------------------------------------------------------ RB5 : déploiement complet sous trafic
 etape RB5 "déploiement complet sous trafic"
@@ -716,6 +721,9 @@ expect "base et convertisseur non recréés" "$(depart_ids | cksum)" "$(tail -2 
 expect "checkout sur le commit déployé" "$(git -C "$PROD" rev-parse HEAD)" "$COMMIT"
 expect "fichier non suivi préservé" "$(cksum < "$PROD/note-non-suivie.txt")" "$(printf 'fichier non suivi à préserver\n' | cksum)"
 expect "révision de l'image d'attachment (porte de T4)" "$(docker image inspect "$(image_de attachment)" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" "$COMMIT"
+l=$(head -n 1 "$M/jetable.txt")
+case "$l" in *"--memory "*"--memory-swap "*":size="*) ok "MariaDB jetable lancé avec mémoire et tmpfs bornés" ;; *) ko "MariaDB jetable sans bornes : ${l:-non lancé}" ;; esac
+expect "MariaDB jetable absent après DC" "$(jetables)" 0
 expect "limite mémoire de board" "$(docker inspect "$(cid board)" --format '{{.HostConfig.Memory}}')" 1073741824
 [ -s "$D_DC/dc-fin.txt" ] && [ -s "$OUT/home/taskora-backups/bascule-notification/dc-fin.txt" ] && ok "dc-fin.txt écrit" || ko "dc-fin.txt absent"
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)

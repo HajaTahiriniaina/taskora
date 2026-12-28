@@ -16,7 +16,10 @@ on:
       - docs/ops/scripts/rehearsal-deploiement-commun.sh
       - docs/ops/scripts/commun-dc.sh
       - docs/ops/scripts/dc-*.sh
-      - docs/ops/scripts/test-dc-variables.sh
+      - docs/ops/scripts/test-dc-*.sh
+      - docs/ops/scripts/correctif-corps.sh
+      - docs/ops/scripts/correctif-corps-board.yml
+      - docs/ops/plan-deploiement-commun.md
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
       - docker-compose*.yml
@@ -42,13 +45,19 @@ jobs:
           persist-credentials: false
       - name: Lint (shellcheck, actionlint)
         run: |
-          shellcheck -x -S warning docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables}.sh
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables,test-dc-gardes,test-dc-plan}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-deploiement-commun.yml
       - name: Aucun tube vers un grep à arrêt anticipé (SIGPIPE sous pipefail)
         run: |
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-deploiement-commun,commun-dc,dc-variables,dc-precontrole,dc-construire,dc-deployer,dc-retour,test-dc-variables,test-dc-gardes,test-dc-plan}.sh
       - name: Script des variables
         run: docs/ops/scripts/test-dc-variables.sh
+      - name: Gardes des scripts (bouchons, sans Docker)
+        run: docs/ops/scripts/test-dc-gardes.sh
+      - name: Blocs à coller du plan, dans zsh
+        run: |
+          command -v zsh > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          docs/ops/scripts/test-dc-plan.sh
 
   rehearsal:
     name: rehearsal (${{ matrix.stockage }}, ${{ matrix.import }})
