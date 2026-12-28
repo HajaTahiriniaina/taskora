@@ -7,7 +7,8 @@
 #   essai : à lancer APRES l'essai réel ; exige en plus sa trace (un export importé, CE tableau ouvert, un
 #           export refusé, « Vérifier » avec de faux identifiants refusé). T0 par défaut : celui de la
 #           dernière bascule ($D/i1-T0.txt).
-# Les 503 « un autre import est en cours » (import_occupe, session.sh) sont affichés à part, sans rougir.
+# Les 503 « un autre import est en cours » (import_occupe, session.sh) sont affichés à part, sans rougir, sauf import
+# bloqué (import_bloque) : plus de 3, ou aucun 201 ni 400 de l'import après le dernier.
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -65,12 +66,14 @@ x=$(($(n '" 5[0-9]{2} ') - occ))
 q=$(n '" [0-9]{3} ')
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 echo "503 « import en cours » (à part) : $occ"
+! import_bloque <<< "$W" || bad "import bloqué : plus de 3 réponses 503 « import en cours », ou aucun 201 ni 400 de l'import après la dernière"
 echo "requêtes web : $q ; 5xx : $x ; sur /api/import : $(n ' /api/import/[^"]*" [0-9]{3} ') requêtes, 201 : $(n ' /api/import/trello[^"]*" 201 '), 400 : $(n ' /api/import/[^"]*" 400 ')"
 [ "$x" = 0 ] || { bad "$x réponses 5xx"; printf '%s\n' "$W" | grep -E '" 5[0-9]{2} ' | sed -nE 's/^.*"([A-Z]+) ([^ ?]+)[^"]*" (5[0-9]{2}).*/\1 \2 \3/p' | masque | sort | uniq -c | head; }
 
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   printf '%s\n' "$l" | grep -cE "$2"
 }
 em=$(compte import ' ERROR ')

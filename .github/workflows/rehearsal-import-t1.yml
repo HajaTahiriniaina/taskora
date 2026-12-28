@@ -22,6 +22,8 @@ on:
       - services/import-service/**
       - services/pom.xml
       - frontend/**
+      - backend/**
+      - docker-compose.yml
   pull_request:
     paths:
       - docs/ops/scripts/rehearsal-import-t1.sh
@@ -36,6 +38,8 @@ on:
       - services/import-service/**
       - services/pom.xml
       - frontend/**
+      - backend/**
+      - docker-compose.yml
 
 permissions: {}
 

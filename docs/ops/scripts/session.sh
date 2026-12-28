@@ -25,9 +25,24 @@ amonts() { docker compose exec -T web taskora-upstream show; }
 # Nombre de 503 « un autre import est en cours » dans un journal de web lu sur l'entrée. Signature
 # d'ImportSlotFilter seul : route exacte, 503, corps de 69 octets (ce message), rendu après 20 s d'attente.
 # Tout autre 503 (autre route, autre corps, réponse immédiate) n'est pas compté ici et reste un 5xx.
-import_occupe() {
+import_releve() { # « nombre suivi » : suivi = 1 si un 201 ou un 400 de la route vient après le dernier de ces 503
   awk '/^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" 503 69 "/ && match($0, / rt=[0-9]+\.[0-9]+$/) &&
-    substr($0, RSTART + 4) + 0 >= 20 { k++ } END { print k + 0 }'
+    substr($0, RSTART + 4) + 0 >= 20 { k++; suivi = 0; next }
+    /^[^"]*\] "POST \/api\/import\/trello HTTP\/[0-9.]+" (201|400) / { suivi = 1 }
+    END { print k + 0, suivi + 0 }'
+}
+import_occupe() { local r; r=$(import_releve) || return 1; echo "${r% *}"; }
+# Un import bloqué tient la place et donne à tous les suivants ce même 503, écarté des 5xx. Code 0 (bloqué) si
+# le journal de web en porte plus de 3, ou si aucun 201 ni 400 de l'import ne suit le dernier, ou s'il est illisible.
+import_bloque() {
+  local r
+  r=$(import_releve) || return 0
+  [ "${r% *}" -gt 3 ] || [[ "${r% *}" -gt 0 && "${r#* }" = 0 ]]
+}
+# Journal d'api (entrée) sans les refus d'un utilisateur (400, 409, 422) que Symfony journalise en « Uncaught PHP
+# Exception » de niveau 400 (ERROR de Monolog). Un 500 est CRITICAL : il reste.
+sans_4xx() {
+  awk '!(index($0, "\"message\":\"Uncaught PHP Exception ") && index($0, "\"level\":400,\"level_name\":\"ERROR\",\"channel\":\"request\","))'
 }
 # hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
 # du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
@@ -55,7 +70,7 @@ attente_outbox() { # attente_outbox SECONDES_MAX ; code 0 si board PENDING=0, FA
     [ "$p" = 0 ] && [ "$f" = 0 ] && [ "$c" = 0 ] && return 0; n=$((n + 5)); sleep 5; done; return 1; }
 claim() { # claim sans effet (userId inconnu) : l'amont de T1 se lit dans le journal de l'écoute 8088
   EID=$(uuidgen | tr 'A-Z' 'a-z')
-  docker compose exec -T -e EID="$EID" api sh -c 'curl -s -w " %{http_code}\n" -X POST -H "Content-Type: application/json" -H "X-Internal-Secret: $INTERNAL_SECRET_IDENTITY_TO_BOARD" -d "{\"eventId\":\"$EID\",\"userId\":2147483000,\"email\":\"sonde@exemple.test\"}" http://web:8088/internal/invitations/claim'
+  docker compose exec -T -e EID="$EID" api sh -c 'printf "X-Internal-Secret: %s\n" "$INTERNAL_SECRET_IDENTITY_TO_BOARD" | curl -s -w " %{http_code}\n" -X POST -H "Content-Type: application/json" -H @- -d "{\"eventId\":\"$EID\",\"userId\":2147483000,\"email\":\"sonde@exemple.test\"}" http://web:8088/internal/invitations/claim'
   docker compose logs --no-color --tail 20 web | grep 'upstream=' | tail -1; }
 
 SONDES=""

@@ -29,7 +29,7 @@ ids_import() {
 }
 # Valeur non secrète lue dans la configuration compose résolue ; la configuration entière n'est jamais affichée.
 config_jq() { docker compose --profile import config --format json 2> /dev/null | jq -r "$1"; }
-REP_CHEMINS="services/board-service services/import-service services/pom.xml frontend"
+REP_CHEMINS="services/board-service services/import-service services/pom.xml frontend backend docker-compose.yml"
 # Code 0 si ces chemins du checkout déployé sont ceux du commit $1. Commit inconnu ou git en échec : code 1.
 meme_code() {
   local s

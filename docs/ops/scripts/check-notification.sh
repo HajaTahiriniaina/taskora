@@ -59,6 +59,7 @@ echo "requêtes web : $q ; 5xx : $x ; sur /api/notifications : $(n ' /api/notifi
 # compte SERVICE MOTIF : « illisible » (donc rouge) si docker logs échoue ; un journal vide est normal ici.
 compte() {
   l=$(docker logs --since "$T0" "$PROJET-$1-1" 2>&1) || { echo illisible; return; }
+  if [ "$1" = api ]; then l=$(sans_4xx <<< "$l") || { echo illisible; return; }; fi
   printf '%s\n' "$l" | grep -cE "$2"
 }
 en=$(compte notification ' ERROR '); eb=$(compte board ' ERROR '); ei=$(compte identity ' ERROR ')
