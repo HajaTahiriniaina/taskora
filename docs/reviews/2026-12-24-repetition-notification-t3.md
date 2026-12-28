@@ -2,7 +2,8 @@
 
 REPETITION_T3=REUSSIE
 
-- Run GitHub Actions [`52132640047`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52132640047), workflow `rehearsal-notification-t3`, commit `078d068` (PR #100, `main` `f101a82` fusionné), joué le 27/12/2026 après les retouches de la revue : **trois passages verts sur trois** (140 contrôles chacun, 0 échec). Journaux : artefacts `rehearsal-notification-t3-1` à `-3` (14 jours).
+- Run GitHub Actions [`52244636502`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52244636502), workflow `rehearsal-notification-t3`, commit `42ec24e` (PR #100, `main` fusionnée avec le correctif des corps #109), joué le 28/12/2026 : **trois passages verts sur trois** (163 contrôles chacun, 0 échec). Journaux : artefacts `rehearsal-notification-t3-1` à `-3` (14 jours).
+- Passage du 27/12 : run [`52132640047`](https://github.com/HajaTahiriniaina/taskora/actions/runs/52132640047), commit `078d068`, 140 contrôles ; les mesures ci-dessous sont les siennes.
 - Passage précédent (24/12) : run [`51609907663`](https://github.com/HajaTahiriniaina/taskora/actions/runs/51609907663), commit `e027549`, 102 contrôles.
 - Script : [rehearsal-notification-t3.sh](../ops/scripts/rehearsal-notification-t3.sh). Pile jetable `taskora-notif-t3-rehearsal` sur le runner, secrets et clés générés, détruite à la fin (0 conteneur, volume ou réseau restant).
 - État de départ : images du commit joué, identity, board T1–T5, notification T1 et T2 basculées ; `board` appelle Symfony, `api` sans le second secret. Service push **simulé**.
