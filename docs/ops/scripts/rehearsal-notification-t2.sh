@@ -626,6 +626,14 @@ gs go-notification-t2.sh REH_AJOUT='"GET /api/reh HTTP/1.1" 502 0' REH_AJOUT_DE=
 arret_t1 "porte avec un 5xx dans la dernière heure" "1 réponses 5xx depuis"
 gs go-notification-t2.sh REH_AJOUT='2026-01-01 ERROR reh' REH_AJOUT_DE=board DRY=1
 arret_t1 "porte avec un ERROR de board dans la dernière heure" "lignes d'erreur depuis"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+gs go-notification-t2.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api DRY=1
+arret_t1 "porte avec un 500 d'api dans la dernière heure" "lignes d'erreur depuis"
+gs go-notification-t2.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api DRY=1
+dit "porte : un refus 400 d'api n'est pas une erreur" "identity 0 api 0"
+absent "porte : aucun arrêt pour ce refus" "lignes d'erreur depuis"
 # Ligne du journal public de web : le refus « un autre import est en cours » d'import-service, et l'import abouti.
 ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
 gs go-notification-t2.sh REH_AJOUT="$(ligne_import 503 20.100)
@@ -757,6 +765,12 @@ ARGS=(essai)
 gs check-notification-t2.sh REH_LOGS=echec REH_LOGS_DE=web
 refus "contrôle avec docker logs de web en échec" "journal de web illisible"
 dit "NON CONFORME donne le retour arrière" "Retour arrière : "
+ARGS=(chaud)
+gs check-notification-t2.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(chaud)
+gs check-notification-t2.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+refus "contrôle avec un 500 d'api" "erreurs dans les journaux"
 appareil parti parti
 expect "abonnement à un point expiré" "$(abonner parti)" 201
 expect "test : 410 du service push" "$(par_point POST /api/push/test parti)/$(nb_appareils parti)" 400/0

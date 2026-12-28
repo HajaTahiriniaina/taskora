@@ -486,6 +486,16 @@ ARGS=(essai)
 gs check-notification.sh REH_LOGS=echec REH_LOGS_DE=notification
 expect "contrôle avec docker logs de notification en échec, code" "$RC" 1
 dit "journal de service illisible jugé rouge" "notification illisible"
+# Ligne de journal d'api telle que Symfony l'écrit : refus d'un utilisateur (400, 409, 422 : niveau 400), puis 500.
+REFUS_4XX='{"message":"Uncaught PHP Exception Reh\\HttpException: \"refus\" at Reh.php line 1","context":{},"level":400,"level_name":"ERROR","channel":"request","datetime":"reh"}'
+ERREUR_500='{"message":"Uncaught PHP Exception RuntimeException: \"panne\" at Reh.php line 1","context":{},"level":500,"level_name":"CRITICAL","channel":"request","datetime":"reh"}'
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$REFUS_4XX" REH_AJOUT_DE=api
+expect "contrôle avec un refus 400 d'api, code" "$RC" 0
+ARGS=(essai)
+gs check-notification.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
+expect "contrôle avec un 500 d'api, code" "$RC" 1
+dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
 # Ligne du journal public de web : le refus « un autre import est en cours » d'import-service, et l'import abouti.
 ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
 ARGS=(essai)

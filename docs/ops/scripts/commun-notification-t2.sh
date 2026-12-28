@@ -70,7 +70,10 @@ heure_t1() {
   x=$(($(grep -cE '" 5[0-9]{2} ' <<< "$w") - occ))
   for s in notification board identity api; do
     l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs) : $T1_STOP"
-    if [ "$s" = api ]; then e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"; else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
+    if [ "$s" = api ]; then
+      l=$(sans_4xx <<< "$l") || stop "journal d'api illisible : $T1_STOP"
+      e="$e $s $(grep -cE 'Uncaught|CRITICAL' <<< "$l")"
+    else e="$e $s $(grep -c ' ERROR ' <<< "$l")"; fi
   done
   echo "depuis $d : $q requêtes web, 5xx : $x ; ERROR :$e"
   echo "503 « import en cours » (à part) : $occ"
