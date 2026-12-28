@@ -1,9 +1,11 @@
 package com.taskora.gateway.adapter.in.web;
 
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -17,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 import reactor.core.publisher.Mono;
+import reactor.netty.channel.AbortedException;
 import reactor.netty.http.server.HttpServerResponse;
 
 /**
@@ -48,17 +51,23 @@ public final class UpstreamErrorHandler implements WebExceptionHandler, Ordered 
       return abort(exchange, error);
     }
     // L'écriture peut échouer à son tour : Netty a déjà répondu (corps de requête mal formé).
-    return reply(response, error).onErrorResume(failure -> abort(exchange, failure));
+    return reply(exchange, error).onErrorResume(failure -> abort(exchange, failure));
   }
 
-  private static Mono<Void> reply(ServerHttpResponse response, Throwable error) {
+  private static Mono<Void> reply(ServerWebExchange exchange, Throwable error) {
+    ServerHttpResponse response = exchange.getResponse();
     if (error instanceof ResponseStatusException status
         && status.getStatusCode().is4xxClientError()) {
       response.setStatusCode(status.getStatusCode());
       return response.setComplete();
     }
     HttpStatusCode status = statusOf(error);
-    LOG.warn("Erreur amont {} : {}", status.value(), rootCauseName(error));
+    // Un abandon du client n'accuse pas l'amont dans la surveillance.
+    if (isClientAbort(exchange, error)) {
+      LOG.info("Abandon du client : {}", rootCauseName(error));
+    } else {
+      LOG.warn("Erreur amont {} : {}", status.value(), rootCauseName(error));
+    }
     response.setStatusCode(status);
     response.getHeaders().set("Content-Type", "application/json");
     response.getHeaders().setContentLength(BODY.length);
@@ -77,6 +86,22 @@ public final class UpstreamErrorHandler implements WebExceptionHandler, Ordered 
       server.withConnection(connection -> connection.channel().close());
     }
     return Mono.empty();
+  }
+
+  /** Coupure de connexion alors que celle du client est déjà fermée. */
+  private static boolean isClientAbort(ServerWebExchange exchange, Throwable error) {
+    String message = error instanceof IOException ? error.getMessage() : null;
+    boolean interrupted =
+        error instanceof AbortedException
+            || message != null
+                && (message.contains("Connection reset") || message.contains("Broken pipe"));
+    Object nativeResponse = ServerHttpResponseDecorator.getNativeResponse(exchange.getResponse());
+    if (!interrupted || !(nativeResponse instanceof HttpServerResponse server)) {
+      return false;
+    }
+    AtomicBoolean closed = new AtomicBoolean();
+    server.withConnection(connection -> closed.set(!connection.channel().isActive()));
+    return closed.get();
   }
 
   private static HttpStatusCode statusOf(Throwable error) {

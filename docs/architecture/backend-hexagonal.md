@@ -1096,7 +1096,7 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
 - **Contexte** : T4 reprend `inspect`, `release` et `thumbnail` au contrat de Symfony ([ordre de travail T4](../specs/phase-4-attachment-workorder-t4.md)). D-ATT-5 = b. Aucune migration Flyway, aucun droit nouveau.
 - **Décision** :
   1. **Sécurité** : chaîne `/internal/**` séparée, `@Order(1)`, `InternalSecretFilter` sur le modèle de board et de N-ADR-13 ; `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` seul, en temps constant ; 401 pour tout chemin avant lecture du corps ; jamais de JWT. La chaîne `/api/**` et `/uploads/**` ne change pas.
-  2. **Inspection** : lecture séquentielle par `ObjectStoragePort.info`, échéance globale de 2,5 s (DV-31). Rejeté : lecture parallèle (un groupe de fils de plus pour 50 `HEAD` au plus, sans besoin mesuré). `LocalObjectStorage.info` applique `MimeRefinement` ; en S3, le type enregistré est rendu tel quel.
+  2. **Inspection** : lecture séquentielle par `ObjectStoragePort.info`, échéance globale de 2,5 s, vérifiée entre deux clés (DV-31). Rejeté : lecture parallèle (un groupe de fils de plus pour 50 `HEAD` au plus, sans besoin mesuré). `LocalObjectStorage.info` applique `MimeRefinement` ; en S3, le type enregistré est rendu tel quel.
   3. **Libération** : reçu lu, suppression, reçu écrit après, par `application.tx`. Table de reçus propre au service : la suppression est idempotente par nature et les clés ne sont jamais réutilisées. Rejeté : lire ou écrire `taskora.internal_event_receipt` (droit nouveau, sans gain).
   4. **DV-6 confirmée** : une clé hors `KeyPattern` n'atteint jamais un adaptateur ; elle est comptée dans `skipped`. Contrepartie : un fichier à ancienne clé non conforme resterait orphelin, d'où `V-ATT1` = 0 comme condition de bascule.
   5. **Suppression locale** : toutes les clés sont essayées, les erreurs agrégées comme en S3 (mineur 8 d'A-ATT-12), puis 500 et rejeu (DV-30).
@@ -1104,6 +1104,16 @@ DV-23 (502 au message explicite, D-ATT-8 = b, décidée) ; DV-24 (original absen
   7. **board** : propriétés séparées `board.storage.*` ; les deux variables vides → Symfony direct ; une seule → refus de démarrer ; les trois clients changent ensemble. Destination d'outbox inchangée. **Symfony** : second secret accepté sur ces trois endpoints seulement. **nginx** : trois emplacements de plus sur 8088, délais juste au-dessus de ceux de board.
   8. **Ordre de déploiement** : `attachment`, `api`, `web`, sondes sans effet, `board` (une recréation, commune avec notification T3 si possible), bascule. Un 401 sur `release` est définitif pour l'outbox : `board` ne reçoit le nouveau secret qu'après la preuve que les deux amonts l'acceptent.
 - **Conséquences** : SC-ATTACH-060 à 069, volets T4 de 028 et 032 ; quatre lots de code et un lot d'infrastructure, sans effet tant que les variables de board sont vides ; un test et deux scripts existants à modifier avec l'accord de Paul ; demande CI [attachment-t4.md](../ci/requests/attachment-t4.md).
+
+### A-ATT-27 — Mineurs de T4 levés avant la bascule, révision de l'image (BackAli, 27/12/2026)
+- **Contexte** : mineurs 1, 2 et 4 de la [revue de T4](../reviews/2026-12-23-attachment-t4.md) ; l'image en service doit prouver qu'elle les contient. Contrat inchangé.
+- **Décision** :
+  1. **Pilote local** : `download` et `openStream` passent par `realFile`, comme `read` (DV-9) ; un lien qui sort de la racine vaut « objet absent ».
+  2. **En-tête d'abord** : l'original n'est téléchargé que si l'en-tête, lu en flux puis abandonné (`abort`, jamais vidangé), est du type de la ligne et donne un plan de miniature. Une image corrompue après l'en-tête reste retéléchargée (parité). Contrepartie : une lecture partielle de plus par miniature produite.
+  3. **Un seul budget d'attente de 3 s** pour l'appel interne : place, lectures et attente d'un décodeur le consomment ; épuisé → `null`, sauf après le téléchargement : l'original est alors décodé si un décodeur est libre tout de suite (`attenteMax` nulle, aucune attente ; décision de Paul du 28/12/2026). `ThumbnailGeneratorPort.generate(source, plan, attenteMax)`, méthode par défaut ; les envois gardent 30 s.
+  4. **Révision** : étiquette `org.opencontainers.image.revision`, argument de construction `SOURCE_REVISION`, `unknown` s'il manque ou est vide. Un script de bascule refuse `unknown`.
+- **Limite** : ni un transfert S3 lent (lecture, ou `put` de la miniature), ni un décodage commencé, ni l'écriture de `thumb_key` ne sont interrompus ; le budget est contrôlé entre les étapes. Un dépassement des 5 s de nginx reste possible dans ces cas ; board a déjà servi l'original à 4 s.
+- **Original lent** (revue, m1 ; tranché par Paul le 28/12/2026) : un original dont le téléchargement dépasse le budget est décodé si un décodeur est libre à ce moment-là ; il obtient sa miniature si l'image est décodable et le `put` réussi. Restent sans miniature : décodeurs occupés à cet instant (l'original est retéléchargé à l'appel suivant), et attente d'une place plus lecture de l'en-tête de 3 s ou plus (aucun téléchargement). Temps ajouté à l'appel : aucune attente, seulement un décodage, un encodage et un `put`, sous la même place, puis l'écriture de `thumb_key` (et, en cas de course perdue, relecture et suppression). Le décodage est borné par la taille de l'image (60 Mpx ; 12,6 Mpx en WebP et JPEG progressif), non par une durée : 2 s au plus mesurées sur un Mac M1 le 28/12/2026, à confirmer en conteneur. Le `put` n'a que les délais S3 (300 s par tentative, avec rejeux).
 
 ## 12. Décisions d'architecture de notification-service (phase 5)
 
@@ -1367,6 +1377,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 4. Conséquence en `legacy` : `api` est résolu à la requête (10 s) et non plus au démarrage de nginx, comme les autres amonts. Une recréation d'`api` n'exige plus de rechargement.
 5. `/uploads/` et l'écoute 8088 (claim, notifications, import, stockage) lisent toujours leurs amonts directs : aucun appel interne ne passe par la gateway.
 6. `set API_GATEWAY_UPSTREAM=gateway:8080` exige `UP` sur `http://gateway:8080/actuator/health` (3 s), avant toute écriture. `legacy` n'exige rien.
+7. `set` ne rend la main que lorsque plus aucun ancien worker n'accepte de connexion.
+8. `proxy_connect_timeout 5s` sur les 15 emplacements de `/api/`, en `legacy` comme avec la gateway (P-G1-7, Paul, 27/12/2026). Dans les 10 s qui suivent l'arrêt d'un conteneur, nginx vise encore son adresse en cache : 504 au bout de 5 s ; ensuite, 502 immédiat. La directive n'accepte pas de variable, d'où l'effet en `legacy`. Seule l'ouverture de la connexion est bornée ; les délais de lecture et d'envoi ne changent pas. `/uploads/` garde le délai par défaut.
 
 ### G-ADR-11 — Corps de requête mal formé (G1)
 1. Un corps que Netty ne sait pas décoder, ou qui s'arrête avant sa fin, est une **erreur** du flux, jamais une fin de corps. La connexion vers l'amont est fermée sans bloc final ; le client reçoit 400 au corps vide si la réponse n'a pas commencé, sinon la connexion est fermée.
@@ -1403,6 +1415,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 1. `mem_limit` et `memswap_limit` égaux, à 1,3 × le pic de SC-GW-022. Point de départ : 512 Mio, `MaxRAMPercentage=40`, `-XX:MaxDirectMemorySize=128m` ; à 75 %, tas et tampons directs peuvent dépasser la limite ensemble. Valeurs finales à inscrire ici, dans le Dockerfile et dans compose en même temps.
 2. Arrêt progressif : `server.shutdown=graceful` (30 s) et `stop_grace_period: 35s` dans compose.
 3. `web` ne dépend pas de `gateway` dans compose : nginx démarre sans elle.
+4. Mesures du 24/12/2026 (exécuteur GitHub, run 51621417809, commit `57d217b`) : pic du cgroup à 289 710 080 octets, 53 % de 512 Mio ; 0 redémarrage, 0 `OutOfMemoryError`. La règle des 1,3 × donne 384 Mio ; `mem_limit` reste à 512 Mio jusqu'au relevé de la répétition RB0 à RB9, qui fixe la valeur finale. Écart de latence le plus grand : 4 ms en p95, 5 ms en p99 (NF-GW-1 : 5 et 15 ms).
+   À la même mesure, avec 10 envois simultanés autorisés au lieu de 4, `attachment` atteint sa limite de 1 Gio (pic relevé : 1 103 257 600 octets), sans arrêt : à examiner hors de G1 avant de relever cette concurrence.
 
 ### G-ADR-16 — `kid` et JWKS (G1, à confirmer : P-G1-2)
 1. `security-jwt` ignore `kid` : un jeton est accepté avec ou sans, si la signature correspond à la clé unique. Même règle que dans les services.

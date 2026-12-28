@@ -441,10 +441,14 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **Import T1** : un 503 de `POST /api/import/trello` dû à un import déjà en cours est compté à part ; les autres 5xx restent rouges. Répétition rejouée sur `main` avec import T2.
 - **Attachment T1** : M2 non mesurée en S3, acceptée (sans utilité pour T1). M3 ou M6 non nulles bloquent ; dérogation seulement avec la référence d'une décision écrite, affichée par le script.
 - **Attachment T4** : mineurs 1, 2 et 4 corrigés avant le déploiement commun ; l'image en service doit prouver qu'elle les contient. `STORAGE_INTERNAL_URL` est posée dès le déploiement commun.
+- **DV-31 précisée** (attachment T4) : l'échéance de 2,5 s d'`inspect` est vérifiée entre deux clés seulement ; un appel au stockage isolé peut durer jusqu'aux délais S3. board abandonne à 3 s et rend 503, sans rien écrire ; l'inspection, en lecture seule, se termine sans destinataire. Comportement inchangé.
 - **Filtre de formulaires** : coupé dans identity et board, comme dans les autres services. **Identity** : une inscription n'écrase jamais une ligne existante (`INSERT` seul).
 - **SC-NOTIF-003** : critique ; test nommé écrit avant la fin de la migration, sans bloquer T3.
 
 ## 2026-12-28 : corps lus avant l'authentification, accès Internet d'import (Paul)
-- **board, `POST` multipart authentifié** : 400 « JSON invalide. », alors que Symfony verrait un corps vide. Écart accepté : le front n'envoie que du JSON.
-- **nginx** : corps limité à 2 Mo sur les routes de board et de notification (PR #109, pas encore fusionnée à cette date).
-- **import-service** : accord de l'utilisateur, rapporté par Paul, pour son accès Internet, afin de joindre Trello.
+- **board, `POST` multipart authentifié** : 400 « JSON invalide. », alors que Symfony verrait un corps vide. Écart accepté : le front n'envoie que du JSON. Même écart accepté sur notification (`POST /api/push/test` et `/api/push/subscriptions`).
+- **nginx** : corps limité à 2 Mo sur les routes de board et de notification (PR #109).
+- **import-service** : accès Internet accordé par l'utilisateur. Question posée : « Autorisez-vous le service d'import à accéder à Internet pour joindre Trello ? » ; réponse, transmise par la session de coordination : « Oui ».
+
+## 2026-12-28 : décisions de Paul
+- **Attachment T4, original à lecture lente** (PR #106, A-ATT-27 point 3) : quand le téléchargement S3 a consommé le budget de 3 s, l'original déjà téléchargé est décodé quand même **si un décodeur est libre tout de suite**, sans aucune attente ; sinon, `null` comme avant. But : une image à lecture lente finit par avoir sa miniature, au lieu d'être retéléchargée à chaque appel. Un budget épuisé avant le téléchargement donne toujours `null`, sans téléchargement.

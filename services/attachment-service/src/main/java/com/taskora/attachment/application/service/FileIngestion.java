@@ -24,8 +24,10 @@ import java.io.UncheckedIOException;
 import java.lang.System.Logger.Level;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.YearMonth;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -116,7 +118,7 @@ public final class FileIngestion {
   }
 
   /**
-   * Miniature d'une image locale, écrite sous une nouvelle clé (T2, et à la demande en T4).
+   * Miniature d'une image locale, écrite sous une nouvelle clé (envois de T2).
    *
    * @param source image locale
    * @param size taille du fichier
@@ -124,12 +126,36 @@ public final class FileIngestion {
    * @return clé écrite, ou nulle
    */
   @Nullable String thumbnail(Path source, long size, ImageDimensions dimensions) {
+    return thumbnail(source, size, dimensions, plan -> thumbnails.generate(source, plan));
+  }
+
+  /**
+   * Comme {@link #thumbnail(Path, long, ImageDimensions)}, à la demande (T4) : l'attente d'un
+   * décodeur est bornée (A-ATT-27 point 3).
+   *
+   * @param source image locale
+   * @param size taille du fichier
+   * @param dimensions dimensions de l'en-tête
+   * @param decoderWait attente maximale d'un décodeur
+   * @return clé écrite, ou nulle
+   */
+  @Nullable String thumbnail(
+      Path source, long size, ImageDimensions dimensions, Duration decoderWait) {
+    return thumbnail(
+        source, size, dimensions, plan -> thumbnails.generate(source, plan, decoderWait));
+  }
+
+  private @Nullable String thumbnail(
+      Path source,
+      long size,
+      ImageDimensions dimensions,
+      Function<ThumbnailPlan, Optional<Path>> generate) {
     Optional<ThumbnailPlan> plan =
         ThumbnailRule.plan(dimensions, size, orientation(source, dimensions));
     if (plan.isEmpty()) {
       return null;
     }
-    Optional<Path> webp = thumbnails.generate(source, plan.get());
+    Optional<Path> webp = generate.apply(plan.get());
     if (webp.isEmpty()) {
       return null;
     }

@@ -117,7 +117,7 @@ Validation : intégration — Acceptation : jamais d'envoi à `api:80` sans fich
 #### SC-GW-020 — Gateway arrêtée ou bloquée (critique)
 Étant donné `API_GATEWAY_UPSTREAM=gateway:8080` et la gateway arrêtée
 Quand on appelle `/api/**`, `/uploads/**`, la page d'accueil et l'écoute 8088, puis qu'on redémarre `web`
-Alors `/api/**` répond 502 de nginx, sans repli ni rejeu ; le reste est servi ; `web` redémarre ; `set API_GATEWAY_UPSTREAM=legacy` rétablit tout en moins de 5 s
+Alors `/api/**` répond 502 ou 504 de nginx en 10 s au plus, sans repli ni rejeu (P-G1-7 ; 504 seulement tant que nginx vise l'adresse en cache d'un conteneur retiré) ; le reste est servi ; `web` redémarre ; `set API_GATEWAY_UPSTREAM=legacy` rétablit tout en moins de 5 s
 Validation : CI (`nginx-routing-gateway.sh`), répétition — Acceptation : 100 % des cas
 
 #### SC-GW-021 — Une requête, une exécution (critique)
@@ -180,6 +180,7 @@ Le miroir compare, pour le corpus compat de chaque service, statut, corps et en-
 | **GD-2** | service arrêté ou trop lent : page HTML 502 ou 504 de nginx | même statut, JSON `{"error":"Erreur interne du serveur."}` |
 | **GD-3** | caractères `\`, `^`, `"`, `<`, `>` ou accent grave dans le chemin : relayés | 400 (déjà accepté pour `\` et `^` le 22/12) |
 | **GD-4** | chemin brut qui ne commence pas par `/api/` (`//api/boards`, `/x/../api/boards`) : relayé | 404 |
+| **GD-5** | 401 d'une route protégée servie par attachment ou par Symfony (tranche en `legacy`, amont par défaut) : sans `X-Content-Type-Options` | même 401, avec `X-Content-Type-Options: nosniff`, posé par la gateway comme par identity, board, notification et import. Les routes publiques, relayées, ne changent pas (P-G1-8) |
 
 Aucun de ces écarts n'est atteint par l'application avec un jeton valide.
 Validation : compat
@@ -241,7 +242,13 @@ Seuils : 0 × 5xx et ≤ 5 sondes sans réponse par route à chaque commutation.
 ### 8.4 Retour arrière
 `docker compose exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy`. Rien d'autre : aucune donnée, aucun service recréé, les clés de tranche gardent leur valeur. La commande marche gateway arrêtée.
 - Toute mise à jour de la gateway suit le même chemin : `legacy`, recréation, `UP`, `gateway:8080`.
-- Retour à l'**ancienne image** de `web` (à éviter) : elle refuse un fichier à clés inconnues. Repasser en `legacy`, puis remettre `upstreams.conf.avant-g1`, seulement si aucune tranche n'a changé depuis. Sinon, retirer les deux lignes ajoutées.
+- Retour à l'**ancienne image** de `web` (à éviter) : elle refuse un fichier à clés inconnues. Repasser en `legacy`, puis remettre `upstreams.conf.avant-g1`, seulement si aucune tranche n'a changé depuis. Sinon, retirer du fichier les seules lignes que l'ancienne image ne connaît pas : `$upstream_api_gateway` et `$gateway_login_limit`, plus `$upstream_import_t1` et `$upstream_import_t2` pour une image d'avant import (`a2b018a`). **Jamais `init --from-env`** : il remplacerait les amonts en service par ceux de l'environnement. Pour une image d'avant import, `IMPORT_T1` et `IMPORT_T2` doivent d'abord être à `api:80`. Commande, juste avant de remettre l'ancienne image (la nouvelle image, si elle redémarre entre-temps, rajoute les lignes : recommencer alors) :
+  ```
+  docker compose run --rm --no-deps -T --entrypoint sh web -c '
+    cd /etc/nginx/taskora-upstreams && cp -p upstreams.conf upstreams.conf.avant-retour &&
+    sed -i -e "/upstream_import_t[12] /d" -e "/upstream_api_gateway /d" -e "/gateway_login_limit /d" upstreams.conf && cat upstreams.conf'
+  ```
+  Pour une image qui connaît import, omettre la première expression. Attendu : les lignes restantes sont inchangées ; l'ancienne image démarre et son `show` rend les valeurs d'avant.
 
 ### 8.5 E9, dans un second temps
 Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit des IP distinctes (U-G1-3), front prêt pour le 429, puis `set GATEWAY_LOGIN_LIMIT=on`. Arrêt immédiat par `off`.
@@ -296,3 +303,46 @@ Commutation séparée, jamais le même jour que 8.3 : contrôler que nginx voit 
 ## Clôture de GT1, GC1 et GC2 (Paul, 23/12/2026)
 - Contre-revue B2 acceptée (`eecddab`), CI de la PR #89 verte avec le job d'image corrigé (`2dc6a9b`). Fusion autorisée ; elle ne vaut pas mise en service.
 - **Avant la mise en service** (lots GT2 et INF) : pipelining, en-têtes ajoutés et pile journalisée par coupure ; libellé unique au journal pour le compteur commun ; `-Dio.netty.transport.noNative=true` dans `JAVA_TOOL_OPTIONS` ; ne jamais relayer `/index.php/…`.
+
+## Ordre de reprise du 24/12/2026 (BackAli, branche `feat/gateway-inf`)
+PR #81, #82 et #89 fusionnées : les lots GT2, INF et CI sont ouverts. Tout reste dormant (`legacy`, profil non activé). Tests commités avant le code, par étape.
+
+### R1. Points à reprendre avant la mise en service
+| Point | Exigence | Scénario |
+|---|---|---|
+| Requêtes en pipeline | Une requête mal formée qui suit des requêtes valides sur la même connexion ne coupe jamais leurs réponses : chacune est reçue entière et dans l'ordre, puis la requête fautive reçoit 400 (corps vide) et la connexion est fermée. La requête fautive n'atteint jamais l'amont complète (SC-GW-016) ; chaque requête valide y est vue une seule fois. Si une réponse en attente ne vient jamais, les délais existants s'appliquent, sans attente infinie | SC-GW-016, 017, 021 |
+| En-têtes ajoutés | `User-Agent` et `Accept` absents de la requête du client restent absents vers l'amont ; présents, ils passent à l'identique. `X-Forwarded-For` **reste** allongé de l'adresse du pair : `ResponseTransparencyTest#forwardedChainFromNginxIsPreserved` l'exige, aucun service ne lit cet en-tête, et ce test n'est pas au §6 | SC-GW-002 |
+| Pile journalisée | Un abandon du client ou une coupure de l'amont n'écrit aucune pile d'exception ; une ligne courte au plus par échange, sans chaîne de requête. Une erreur inattendue reste visible, sans secret | SC-GW-011, 024 |
+| Libellé du compteur commun | 429 d'un e-mail illisible et d'un e-mail non ASCII : `email=#commun` dans les deux cas | SC-GW-011, 026 |
+| Transport | `-Dio.netty.transport.noNative=true` dans `JAVA_TOOL_OPTIONS` de l'image, avec `MaxRAMPercentage=40` et `-XX:MaxDirectMemorySize=128m` (G-ADR-15) ; aucune bibliothèque native extraite dans `/tmp` | SC-GW-022 |
+
+### R2. Précisions du lot INF
+- `nginx.conf` : une `map $route_…` par cible, exactement deux lignes (`default $upstream_api_gateway; legacy <amont actuel>;`). Aucun emplacement `/index.php`, aucun relais de `/internal/**` vers la gateway, écoute 8088 et `/uploads/` inchangées.
+- `legacy` : mêmes amonts, en-têtes, limites et délais qu'avant. Preuve : les scripts `nginx-routing-*.sh` et `nginx-public-log.sh` existants passent **sans modification**.
+- `taskora-upstream` : le contrôle de santé ne vaut que pour un passage à `gateway:8080`, avant toute écriture.
+- La clé `GATEWAY_LOGIN_LIMIT` est livrée à `off` ; compose n'accorde que l'autorisation.
+
+### R3. Validations à travers la pile (CI GitHub seulement)
+`gateway-compat` (passes A à D), `gateway-e2e`, mesures SC-GW-022 et 023. SC-GW-010 est joué en CI par la passe de retour (A puis B puis D, données écrites avant et relues après) ; la répétition RB0 à RB9 reste à faire et le ferme.
+Les mesures sur un exécuteur GitHub servent de référence pour l'écart avec et sans gateway ; les valeurs absolues seront relevées à nouveau en répétition.
+
+### R4. Questions pour Paul (27/12/2026)
+| Réf. | Question | Recommandation |
+|---|---|---|
+| **P-G1-7** | SC-GW-020 : dans les 10 s qui suivent l'arrêt de la gateway, nginx vise encore l'adresse en cache et la requête attend plus de 10 s (run 52119741625) ; ensuite, 502 immédiat. La borne de 10 s vient du test, le scénario ne demande qu'un 502 ; la réponse finale dans cette fenêtre n'est pas mesurée (nginx coupe à 60 s par défaut). Le même délai doit exister aujourd'hui pour tout service arrêté (déduit, non mesuré) ; `/uploads/` n'est pas concerné par la proposition. `proxy_connect_timeout` n'accepte pas de variable : le borner change aussi `legacy`, et nginx répond alors 504 et non 502 | **Oui** : `proxy_connect_timeout 5s` sur les 15 emplacements, et SC-GW-020 accepte 502 ou 504 en 10 s au plus. Seul effet en `legacy` : un service injoignable échoue plus vite. En attendant, le test reste rouge |
+| **P-G1-8** | Les 401 de la gateway portent `X-Content-Type-Options: nosniff`, comme identity, board, notification et import. Ceux d'attachment (`SecurityConfig` sans en-têtes) et de Symfony ne l'ont pas : l'en-tête s'ajoute donc sur leurs routes protégées | **Oui**, écart nommé GD-5 : un en-tête de protection en plus, sans effet pour l'application |
+
+**Décisions de Paul (27/12/2026)** : P-G1-7 = oui, P-G1-8 = oui (GD-5, §7 SC-GW-029). `mem_limit` reste à 512 Mio jusqu'à la répétition.
+
+Limite connue : une gateway **bloquée** (processus figé) accepte encore les connexions ; `/api/**` attend alors jusqu'au délai de lecture (300 s). SC-GW-020 n'exige dans ce cas que le reste servi et le retour à `legacy` en moins de 5 s.
+
+### R5. Effets sur la production sans gateway (image `web` déployée en `legacy`)
+| Changement | Effet attendu | Preuve exigée |
+|---|---|---|
+| `api` résolu à la requête (G-ADR-10) | `web` démarre sans `api` (502 sur l'API, page d'accueil servie) ; `api` recréé avec une autre adresse est retrouvé sans rechargement | CI, `nginx-routing-legacy.sh` |
+| `proxy_connect_timeout 5s` | un amont arrêté donne 504 (adresse encore en cache) puis 502, en 10 s au plus ; un amont lent à **répondre** garde ses 300 s | idem |
+| `set` attend les anciens workers | une requête longue n'est ni coupée ni attendue ; aucun ancien amont après le retour de `set` | idem |
+| Import Trello limité à 21 Mio par nginx (déjà sur `main`, I-ADR-6) | au-delà, 413 HTML de nginx au lieu du 400 JSON de Symfony ; le front affiche son message générique | lecture, `nginx-routing-import.sh` |
+| Fichier d'amonts de `a2b018a` (15 clés) | repris tel quel, quatre clés ajoutées (`IMPORT_*` à `api:80`, `legacy`, `off`), environnement ignoré ; aucune valeur existante ne revient à `api:80` | CI, `taskora-upstream-migration.sh`, fichier écrit par le script de `a2b018a` lui-même |
+
+Déploiement de `web` : étiqueter l'image en service (`docker tag taskora-web:latest taskora-web:avant-g1`), construire la nouvelle (`docker compose build web`), copier `upstreams.conf` dans le volume, relever `show`, puis recréer avec `docker compose up -d --no-deps --no-build web`. Sans `--no-deps`, compose peut recréer `api` et `database`, dont la configuration a changé depuis `a2b018a`. Après : `show` rend les 15 valeurs relevées, plus les quatre clés ajoutées.
