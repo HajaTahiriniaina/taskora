@@ -230,6 +230,7 @@ fi
 export WEB_PORT="$W_PORT" API_PORT="$A_PORT" DB_PORT="$D_PORT" WEB_BIND=127.0.0.1 API_BIND=127.0.0.1 DB_BIND=127.0.0.1
 export BOARD_GRANT_COMMENT_FILES=on
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$F" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0 ATT_MARGE=0
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 # Les scripts de go écrivent sous $HOME/taskora-backups : HOME isolé.
@@ -414,6 +415,10 @@ printf '\n- **D-REH-M3-MUET** : décision factice sur un autre sujet (M30, M36).
 gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M3-MUET
 expect "décision qui ne nomme ni M3 ni M6, code" "$RC" 1
 dit "décision hors sujet refusée" "ne nomme ni M3 ni M6"
+printf '\n- **D-REH-M6** : décision factice de répétition, M6 acceptée.\n' >> "$F/docs/specs/decisions.md"
+gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M6
+expect "décision qui nomme M6, code" "$RC" 0
+dit "décision M6 acceptée" "DEROGATION_M3_M6=D-REH-M6"
 printf '\n- **D-REH-M3** : décision factice de répétition, M3 acceptée.\n' >> "$F/docs/specs/decisions.md"
 gs mesures-attachment-t1.sh DEROGATION_M3_M6=D-REH-M3
 expect "dérogation référencée, code" "$RC" 0
@@ -635,6 +640,18 @@ ARGS=(chaud)
 gs check-attachment-t1.sh REH_AJOUT="$ERREUR_500" REH_AJOUT_DE=api
 expect "contrôle avec un 500 d'api, code" "$RC" 1
 dit "500 d'api compté" "api (Uncaught, CRITICAL) 1"
+# 503 « import en cours » (import d'une pile dont T1 d'import est basculée) : retranché, sauf import bloqué.
+ligne_import() { printf '10.0.0.1 - - [%s] "POST /api/import/trello HTTP/1.1" %s 69 "-" "reh" rt=%s' "$(date -u '+%d/%b/%Y:%H:%M:%S +0000')" "$1" "$2"; }
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$(ligne_import 503 20.100)
+$(ligne_import 201 0.200)" REH_AJOUT_DE=web
+expect "contrôle avec un 503 d'import en cours suivi d'un 201, code" "$RC" 0
+dit "503 d'import en cours à part" "503 « import en cours » (à part) : 1"
+dit "503 retranché des 5xx" "; 5xx : 0 ;"
+ARGS=(chaud)
+gs check-attachment-t1.sh REH_AJOUT="$(ligne_import 503 20.100)" REH_AJOUT_DE=web
+expect "contrôle avec un 503 sans import abouti après lui, code" "$RC" 1
+dit "import bloqué vu" "ROUGE : import bloqué"
 gs go-attachment-t1.sh
 expect "go rejoué avec T1 routée, code" "$RC" 1
 dit "go rejoué refusé" "amont attendu absent : ATTACHMENT_T1_UPSTREAM=api:80"
