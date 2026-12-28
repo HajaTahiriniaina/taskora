@@ -2,6 +2,7 @@
 # Gardes des portes de la chaîne qui suit le déploiement commun, avec des bouchons (aucun Docker). macOS :
 # bash 3.2 et date BSD. Usage : test-gardes-chaine.sh   ; code 0 si tout est vert.
 # shellcheck disable=SC2016 # motifs littéraux
+# shellcheck disable=SC2034 # PROJET, IMPORT_MARGE, WEB, BOARD et IMP sont lus par le bloc évalué
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 ko=0
