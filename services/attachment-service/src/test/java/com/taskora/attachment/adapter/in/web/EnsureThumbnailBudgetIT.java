@@ -19,6 +19,7 @@ import java.io.RandomAccessFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +50,9 @@ import org.springframework.test.context.DynamicPropertySource;
  * <p>Les deux décodeurs partagés sont occupés par deux décodages de tubes nommés : l'ouverture en
  * écriture ne rend la main que lorsque le décodeur a ouvert le tube, et sa lecture reste bloquée
  * tant que cette écriture n'est pas fermée.
+ *
+ * <p>Original lent (décision de Paul du 28/12/2026) : un téléchargement plus long que le budget est
+ * simulé par la sonde du stockage, appelée avant le vrai {@code download}.
  */
 class EnsureThumbnailBudgetIT extends T4WebTestBase {
   private static final String NULL_KEY = "{\"thumbKey\":null}";
@@ -148,6 +153,27 @@ class EnsureThumbnailBudgetIT extends T4WebTestBase {
     } catch (TimeoutException e) {
       return false;
     }
+  }
+
+  /**
+   * Latence simulée de 3,5 s sur le téléchargement de l'original, au-delà du budget de 3 s : le
+   * temps est l'objet du test.
+   *
+   * @return instant de fin de la latence ({@code System.nanoTime}), 0 tant qu'elle n'a pas eu lieu
+   */
+  private static AtomicLong slowDownload() {
+    AtomicLong end = new AtomicLong();
+    T4Storage.probe(method -> {
+      if ("download".equals(method)) {
+        try {
+          new CountDownLatch(1).await(3500, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+          Thread.currentThread().interrupt();
+        }
+        end.set(System.nanoTime());
+      }
+    });
+    return end;
   }
 
   private static void assertNullKey(Resp r) {
@@ -252,5 +278,66 @@ class EnsureThumbnailBudgetIT extends T4WebTestBase {
     // L'envoi prend un identifiant automatique dans la plage que T4Data attribue : ligne retirée.
     AttachmentDatabase.rootExecute(
         List.of("DELETE FROM taskora.attachment WHERE id = " + r.json().get("id").asInt()));
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-065 A-ATT-27 original à lecture lente, décodeurs libres : miniature rendue et"
+          + " écrite, puis rendue sans accès au stockage")
+  void slowDownloadStillGetsItsThumbnailWhenADecoderIsFree() throws Exception {
+    warmUp();
+    Pic pic = fresh();
+    Set<String> tmp = T3Data.temporaryFiles();
+    T4Storage.reset();
+    AtomicLong downloaded = slowDownload();
+
+    Resp first = async(pic).get(30, TimeUnit.SECONDS);
+
+    assertThat(downloaded).as("téléchargement lent joué").doesNotHaveValue(0);
+    assertThat(first.status()).as("corps %s", first.text()).isEqualTo(200);
+    assertThat(first.json().get("thumbKey").isNull()).as("corps %s", first.text()).isFalse();
+    String key = first.json().get("thumbKey").asString();
+    assertThat(T4Data.thumbKey(pic.id())).isEqualTo(key);
+    assertThat(storage().keys()).contains(key);
+    assertThat(T3Data.temporaryFiles()).isEqualTo(tmp);
+
+    T4Storage.reset();
+    Resp second = ensure(pic.id());
+
+    assertThat(second.status()).as("corps %s", second.text()).isEqualTo(200);
+    assertThat(second.json().get("thumbKey").asString()).isEqualTo(key);
+    assertThat(T4Storage.calls()).as("aucun accès au stockage").isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "SC-ATTACH-065 A-ATT-27 original à lecture lente, décodeurs occupés : null sans attente après"
+          + " le téléchargement, sans écriture")
+  void slowDownloadWithBusyDecodersAnswersNullWithoutWaiting() throws Exception {
+    warmUp();
+    Pic pic = fresh();
+    Map<String, Object> row = T2Data.row(pic.id());
+    Set<String> before = storage().keys();
+    Set<String> tmp = T3Data.temporaryFiles();
+    occupyDecoders();
+    T4Storage.reset();
+    AtomicLong downloaded = slowDownload();
+    AtomicLong answered = new AtomicLong();
+
+    Resp r =
+        async(pic)
+            .whenComplete((response, error) -> answered.set(System.nanoTime()))
+            .get(30, TimeUnit.SECONDS);
+
+    assertNullKey(r);
+    assertThat(downloaded).as("téléchargement lent joué").doesNotHaveValue(0);
+    // Borne large : elle n'écarte que la reprise d'une attente (3 s ou 30 s).
+    assertThat(Duration.ofNanos(answered.get() - downloaded.get()))
+        .as("temps entre la fin du téléchargement et la réponse")
+        .isLessThan(Duration.ofMillis(2500));
+    assertThat(T4Storage.calls()).extracting(T4Storage.Call::method).doesNotContain("put");
+    assertThat(T2Data.row(pic.id())).isEqualTo(row);
+    assertThat(storage().keys()).isEqualTo(before);
+    assertThat(T3Data.temporaryFiles()).isEqualTo(tmp);
   }
 }
