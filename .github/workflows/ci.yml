@@ -127,9 +127,10 @@ jobs:
           # modification d'attachment-service ou de notification-service.
           frontend_e2e_attachment_notif="$(match '^(frontend/|services/attachment-service/|services/notification-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|\.github/workflows/frontend-e2e-attachment-notif\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # gateway (phase 7, demande gateway-g0 §1) : la table de routage de SC-GW-001 est générée depuis
-          # frontend/nginx.conf et taskora-upstream. Une seule zone pour gateway-service et gateway-security
-          # (ce dernier jamais sur push).
-          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/docker/taskora-upstream$|\.github/workflows/gateway-(service|security)\.yml$)|^\.github/actions/maven-mirror/')"
+          # frontend/nginx.conf et taskora-upstream. G1 (gateway-g1 GG1-5) : compose, image web, scripts de
+          # nginx et outillage de la gateway. Une seule zone pour gateway-service, gateway-security et
+          # gateway-compat (ces deux derniers jamais sur push).
+          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
           # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1),
@@ -358,11 +359,18 @@ jobs:
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
+  gateway-compat:
+    needs: changes
+    if: needs.changes.outputs.gateway == 'true' && github.event_name != 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gateway-compat.yml
+
   # Seul check requis par la protection de branche. Toujours exécuté (même après un échec ou une
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, import-service, import-security, import-compat, frontend, frontend-e2e-attachment-notif, gateway-service, gateway-security]
+    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, import-service, import-security, import-compat, frontend, frontend-e2e-attachment-notif, gateway-service, gateway-security, gateway-compat]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

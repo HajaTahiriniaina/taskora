@@ -4,10 +4,14 @@ import static com.taskora.board.compat.CompatStack.SYMFONY;
 import static com.taskora.board.compat.CompatStack.json;
 import static com.taskora.board.compat.CompatStack.send;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.taskora.board.compat.CompatStack.Account;
 import com.taskora.board.compat.T2Compat.Side;
 import io.restassured.response.Response;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
@@ -455,13 +459,20 @@ class T2MirrorCompatibilityTest {
 
           // Corbeille de cartes
           r.record("corbeille 3", delete(s, alice, "/api/cards/" + c[2]));
+          // Symfony trie la corbeille par deletedAt seul (à la seconde), board-service départage
+          // par
+          // id : les deux suppressions doivent tomber dans deux secondes distinctes.
+          awaitNextSecond();
           r.record("fiche en corbeille", get(s, alice, "/api/cards/" + c[2]));
           r.record("corbeille 3 encore", delete(s, alice, "/api/cards/" + c[2]));
           r.record(
               "modifier en corbeille", patch(s, alice, "/api/cards/" + c[2], MIRROR_BODIES.get(4)));
           r.record("corbeille 5", delete(s, bob, "/api/cards/" + c[4]));
           r.record("page après corbeille", get(s, alice, list0));
-          r.record("corbeille du tableau", get(s, alice, "/api/boards/" + s.board() + "/trash"));
+          Response trash =
+              r.record(
+                  "corbeille du tableau", get(s, alice, "/api/boards/" + s.board() + "/trash"));
+          assertNewestFirst(json(trash).get("cards"), c[4], c[2]);
           r.record("restaurer 3", post(s, alice, "/api/trash/cards/" + c[2] + "/restore", null));
           r.record(
               "restaurer 3 encore", post(s, alice, "/api/trash/cards/" + c[2] + "/restore", null));
@@ -517,6 +528,29 @@ class T2MirrorCompatibilityTest {
           r.record("sans corps utile", post(s, alice, "/api/cards/" + card + "/move", "{}"));
           r.record("fiche", get(s, alice, "/api/cards/" + card));
         });
+  }
+
+  // ------------------------------------------------------------------ corbeille
+
+  /**
+   * Attend que la seconde courante soit passée (changement constaté sur l'horloge de l'hôte, que
+   * les conteneurs partagent) : ce qui est écrit ensuite porte une seconde strictement postérieure.
+   */
+  private static void awaitNextSecond() {
+    long second = Instant.now().getEpochSecond();
+    await()
+        .atMost(Duration.ofSeconds(5))
+        .pollInterval(Duration.ofMillis(20))
+        .until(() -> Instant.now().getEpochSecond() > second);
+  }
+
+  /** Deux cartes de la corbeille, secondes distinctes, la plus récente en tête. */
+  private static void assertNewestFirst(JsonNode cards, int newest, int oldest) {
+    assertThat(cards).hasSize(2);
+    assertThat(cards.get(0).get("id").asInt()).isEqualTo(newest);
+    assertThat(cards.get(1).get("id").asInt()).isEqualTo(oldest);
+    assertThat(OffsetDateTime.parse(cards.get(0).get("deletedAt").asString()))
+        .isAfter(OffsetDateTime.parse(cards.get(1).get("deletedAt").asString()));
   }
 
   // ------------------------------------------------------------------ appels

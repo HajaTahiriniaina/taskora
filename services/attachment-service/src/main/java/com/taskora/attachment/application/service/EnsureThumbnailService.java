@@ -2,6 +2,7 @@ package com.taskora.attachment.application.service;
 
 import com.taskora.attachment.application.port.in.EnsureThumbnailUseCase;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
+import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.ThumbnailCandidateQueryPort;
 import com.taskora.attachment.application.port.out.ThumbnailCandidateQueryPort.Candidate;
 import com.taskora.attachment.application.port.out.ThumbnailKeyWritePort;
@@ -9,9 +10,12 @@ import com.taskora.attachment.application.port.out.UnitOfWorkPort;
 import com.taskora.attachment.application.tx.ThumbnailKeyTransactions;
 import com.taskora.attachment.domain.exception.ResourceNotFoundException;
 import com.taskora.attachment.domain.model.ImageDimensions;
+import com.taskora.attachment.domain.model.ImageHeaderProbe;
 import com.taskora.attachment.domain.model.KeyPattern;
 import com.taskora.attachment.domain.model.StorageKey;
 import com.taskora.attachment.domain.model.TemporaryFileLayout;
+import com.taskora.attachment.domain.model.ThumbnailRule;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.System.Logger.Level;
@@ -29,9 +33,9 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
  * Miniature à la demande ({@code Uploads::thumbnailFor}, A-ATT-26 point 6) : ligne, miniature
- * connue, place, original en fichier temporaire, miniature de T2, puis mise à jour conditionnelle
- * de {@code thumb_key}. Le stockage et le décodage ne sont appelés que hors transaction. Les
- * journaux ne portent ni nom ni clé.
+ * connue, place, en-tête lu en flux, original en fichier temporaire, miniature de T2, puis mise à
+ * jour conditionnelle de {@code thumb_key}. Le stockage et le décodage ne sont appelés que hors
+ * transaction. Les journaux ne portent ni nom ni clé.
  */
 public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
   private static final System.Logger LOG = System.getLogger(EnsureThumbnailService.class.getName());
@@ -60,7 +64,7 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
    * @param ingestion miniature de T2
    * @param unitOfWork unité de travail (ouverte depuis {@code application.tx} seulement)
    * @param concurrency places (2)
-   * @param wait attente d'une place (3 s)
+   * @param wait budget d'attente de l'appel : place, lectures et décodeur (3 s)
    */
   public EnsureThumbnailService(
       ThumbnailCandidateQueryPort candidates,
@@ -100,14 +104,21 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
   }
 
   /**
-   * Produit et écrit la miniature, sous une place rendue sur tous les chemins ; aucune place, ou
-   * tout échec du stockage ou du décodage, donne une valeur nulle (parité, DV-29).
+   * Produit et écrit la miniature, sous une place rendue sur tous les chemins ; aucune place, un
+   * budget d'attente épuisé avant le téléchargement, ou tout échec du stockage ou du décodage,
+   * donne une valeur nulle (parité, DV-29). Épuisé après le téléchargement, l'original n'est décodé
+   * que si un décodeur est libre tout de suite, sans attente. Le budget est contrôlé entre les
+   * étapes : ni un transfert ni un décodage commencés ne sont interrompus (A-ATT-27).
    */
   private @Nullable String produce(StorageKey original, int imageType) {
-    if (!takeSlot()) {
+    long deadline = System.nanoTime() + wait.toNanos();
+    if (!takeSlot(deadline)) {
       return null;
     }
     try {
+      if (!thumbnailPossible(original, imageType) || left(deadline).isZero()) {
+        return null;
+      }
       Path copy = createTemporaryFile();
       try {
         storage.download(original, copy);
@@ -116,7 +127,7 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
             FileIngestion.probe(copy).filter(d -> d.imageType() == imageType);
         return dimensions.isEmpty()
             ? null
-            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get());
+            : ingestion.thumbnail(copy, Files.size(copy), dimensions.get(), left(deadline));
       } finally {
         deleteTemporaryFile(copy);
       }
@@ -128,9 +139,30 @@ public final class EnsureThumbnailService implements EnsureThumbnailUseCase {
     }
   }
 
-  private boolean takeSlot() {
+  /**
+   * Lit le seul en-tête en flux : même type que la ligne et plan de miniature possible. Le flux est
+   * abandonné, jamais vidangé ni fermé avant : en S3, {@code close} peut lire tout l'objet.
+   */
+  private boolean thumbnailPossible(StorageKey original, int imageType) throws IOException {
+    ObjectStream object = storage.read(original);
     try {
-      return slots.tryAcquire(wait.toNanos(), TimeUnit.NANOSECONDS);
+      return ImageHeaderProbe.probe(new BufferedInputStream(object.body()))
+          .filter(d -> d.imageType() == imageType)
+          .flatMap(d -> ThumbnailRule.plan(d, object.size(), 1))
+          .isPresent();
+    } finally {
+      object.abort();
+    }
+  }
+
+  /** Reste du budget, nul une fois l'échéance atteinte (comparaison par différence). */
+  private static Duration left(long deadline) {
+    return Duration.ofNanos(Math.max(0L, deadline - System.nanoTime()));
+  }
+
+  private boolean takeSlot(long deadline) {
+    try {
+      return slots.tryAcquire(left(deadline).toNanos(), TimeUnit.NANOSECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return false;

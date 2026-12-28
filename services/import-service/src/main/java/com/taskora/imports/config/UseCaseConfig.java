@@ -29,6 +29,7 @@ import com.taskora.imports.application.tx.FileOutcomeTransactions;
 import com.taskora.imports.domain.trello.TrelloExportParser;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -78,14 +79,14 @@ public class UseCaseConfig {
   }
 
   @Bean
-  TrelloImportFilePort trelloImportFiles(JdbcClient jdbc) {
+  TrelloImportFilePort trelloImportFiles(JdbcOperations jdbc) {
     return new JdbcTrelloImportFile(jdbc);
   }
 
   @Bean
   TransferFilesService transferFiles(
       ImportProperties properties,
-      JdbcClient jdbc,
+      JdbcOperations jdbc,
       PlatformTransactionManager transactionManager,
       TrelloImportFilePort files,
       TrelloClientPort trello,
@@ -113,7 +114,7 @@ public class UseCaseConfig {
   @Bean
   AbandonFilesService abandonFiles(
       ImportProperties properties,
-      JdbcClient jdbc,
+      JdbcOperations jdbc,
       PlatformTransactionManager transactionManager,
       TrelloImportFilePort files,
       MonotonicClockPort clock,

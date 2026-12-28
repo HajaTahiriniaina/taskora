@@ -3,6 +3,7 @@ package com.taskora.identity.adapter.in.web;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
 import com.taskora.identity.domain.exception.InvalidCredentialsException;
 import com.taskora.identity.domain.exception.InvalidCurrentPasswordException;
+import com.taskora.identity.domain.exception.LegacyUserIdTakenException;
 import com.taskora.identity.domain.exception.PasswordTooLongException;
 import com.taskora.identity.domain.exception.TokenRejectedException;
 import com.taskora.identity.domain.exception.ValidationException;
@@ -53,6 +54,14 @@ public class ApiErrorHandler {
   @ExceptionHandler(EmailAlreadyUsedException.class)
   public ResponseEntity<Map<String, String>> emailAlreadyUsed() {
     return error(HttpStatus.CONFLICT, ErrorMessages.EMAIL_ALREADY_USED);
+  }
+
+  /** Id déjà pris dans taskora.user (A9) : rien n'est écrit, un nouvel essai prend le suivant. */
+  @ExceptionHandler(LegacyUserIdTakenException.class)
+  public ResponseEntity<Map<String, String>> legacyUserIdTaken(LegacyUserIdTakenException e) {
+    LOG.error(
+        "Inscription refusée : l'identifiant {} est déjà pris dans taskora.user", e.id().value());
+    return error(HttpStatus.SERVICE_UNAVAILABLE, ErrorMessages.REGISTRATION_UNAVAILABLE);
   }
 
   @ExceptionHandler(InvalidCredentialsException.class)
