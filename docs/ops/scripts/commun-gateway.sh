@@ -7,7 +7,88 @@
 PILE="web api board identity database converter notification attachment import gateway"
 # Une route par famille, sans jeton : la gateway juge elle-même les routes protégées, /api/health la traverse.
 ROUTES_SONDE="/api/health /api/me /api/boards /api/notifications /api/push /api/attachments/999999999/content /api/boards/999999999/trello-files"
+# Ce que la répétition a joué et que le go déploie ; les scripts sont comparés à part (worktree des scripts).
+REP_CHEMINS="services/gateway services/security-jwt services/config services/pom.xml services/mvnw services/.mvn docker-compose.yml frontend/nginx.conf frontend/docker"
+D_ATTACH="${D_ATTACH:-$HOME/taskora-backups/bascule-attachment}"
+D_NOTIF="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
+D_IMPORT="${D_IMPORT:-$HOME/taskora-backups/bascule-import}"
 RETOUR_CMD="cd $CHECKOUT && docker compose exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy"
+
+# Preuve de conformité de chaque tranche. Attachment : marque atN-conforme.txt posée par son contrôle
+# d'essai, égale au T0 de la bascule en cours. Les autres scripts n'en posent pas : ligne « CONFORME » du
+# registre versionné, portant le T0 de la bascule quand un script l'a enregistré. Code 1 au moindre manque.
+inscrite() { # préfixe exact, suivi d'au moins une référence
+  awk -v p="$1 " 'index($0, p) == 1 && length($0) > length(p) { v = 1 } END { exit !v }' "$OPS/../conformite-tranches.md" 2> /dev/null
+}
+conformite_tranches() {
+  local n t x r=0
+  for n in 1 2 3 4; do
+    t=$(cat "$D_ATTACH/at$n-T0.txt" 2> /dev/null)
+    [ -n "$t" ] && [ "$(cat "$D_ATTACH/at$n-conforme.txt" 2> /dev/null)" = "$t" ] ||
+      { echo "tranche non conforme : attachment-T$n (marque at$n-conforme.txt absente ou d'une autre bascule)"; r=1; }
+  done
+  for x in identity board-T1 board-T2 board-T3 board-T4 board-T5; do
+    inscrite "CONFORME $x" || { echo "tranche non conforme : $x (absente de docs/ops/conformite-tranches.md)"; r=1; }
+  done
+  for x in "notification-T1 $D_NOTIF/n1-T0.txt" "notification-T2 $D_NOTIF/nt2-T0.txt" \
+    "notification-T3 $D_NOTIF/nt3-T0.txt" "import-T1 $D_IMPORT/i1-T0.txt"; do
+    t=$(cat "${x#* }" 2> /dev/null)
+    [ -n "$t" ] && inscrite "CONFORME ${x%% *} T0=$t" ||
+      { echo "tranche non conforme : ${x%% *} (T0 de sa bascule absent, ou non inscrit dans docs/ops/conformite-tranches.md)"; r=1; }
+  done
+  [ "$r" != 0 ] || echo "tranches : 14 preuves de conformité"
+  return "$r"
+}
+
+# Le checkout est au commit attendu, sans rien de modifié ni d'ajouté dans ce qui entre dans la bascule.
+sources_attendues() {
+  local h s
+  [[ "${COMMIT_ATTENDU:-}" =~ ^[0-9a-f]{40}$ ]] || stop "COMMIT_ATTENDU=<40 hexa> obligatoire : le commit à déployer"
+  h=$(git -C "$CHECKOUT" rev-parse HEAD) || stop "git illisible dans $CHECKOUT"
+  [ "$h" = "$COMMIT_ATTENDU" ] || stop "le checkout n'est pas au commit attendu (HEAD $h)"
+  # shellcheck disable=SC2086 # liste de chemins sans espace
+  s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- $REP_CHEMINS) || stop "git status en échec"
+  [ -z "$s" ] || stop "sources modifiées ou non suivies dans $CHECKOUT ($(grep -c . <<< "$s") entrées)"
+  echo "sources : commit $h, propres"
+}
+
+# Un compte rendu « REPETITION_GATEWAY=REUSSIE » dont le commit joué porte le même code et les mêmes scripts.
+repetition() {
+  local f c reussie=0
+  for f in "$OPS"/../../reviews/*repetition-gateway*.md; do
+    [ -f "$f" ] && grep -qx 'REPETITION_GATEWAY=REUSSIE' "$f" || continue
+    reussie=1
+    for c in $(sed -n 's/^REPETITION_GATEWAY_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$f"); do
+      # shellcheck disable=SC2086
+      if git -C "$CHECKOUT" diff --quiet "$c" -- $REP_CHEMINS 2> /dev/null &&
+        git -C "$OPS" diff --quiet "$c" -- ':/docs/ops/scripts' 2> /dev/null; then
+        echo "répétition : réussie sur $c, même code et mêmes scripts"
+        return 0
+      fi
+    done
+  done
+  [ "$reussie" = 0 ] || stop "la répétition réussie ne porte pas sur le code déployé : la rejouer sur ce commit"
+  stop "aucun compte rendu de répétition RB0 à RB9 réussie"
+}
+
+# invariants_nuls SERVICE JOURNAL : compteurs qui doivent valoir zéro dans la référence. Le premier qui ne
+# le vaut pas (ou manque) est nommé dans INVARIANT.
+invariants_nuls() {
+  local v liste
+  case "$1" in
+    board) liste="V8.outbox_failed" ;;
+    attachment) liste="V-ATT1.storage_key_hors_motif V-ATT1.thumb_key_hors_motif V-ATT1.preview_key_hors_motif V-ATT5.outbox_failed" ;;
+    notification) liste="V-N1.type_inconnu V-N2.carte_sans_tableau V-N2.carte_autre_tableau V-N3.hachage_faux V-N4.endpoint_hors_liste V-N4.cles_hors_motif V-N6.en_attente_en_retard V-N6.echecs" ;;
+    import) liste="V-I3.statut_inconnu V-I4.url_hors_motif V-I7.prises_expirees" ;;
+    *) INVARIANT="service inconnu"; return 1 ;;
+  esac
+  for v in $liste; do
+    grep -qx "$v=0" "$2" || { INVARIANT=$v; return 1; }
+  done
+}
+
+# Étiquette org.opencontainers.image.revision relue sur le conteneur en service.
+revision_gw() { docker inspect "$PROJET-gateway-1" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2> /dev/null; }
 
 # routee : code 0 si tout /api/ passe par la gateway, 1 sinon, 2 si les amonts sont illisibles.
 routee() {
@@ -110,6 +191,7 @@ journaux_gw() {
   fi
   for s in notification board identity attachment import api; do
     if ! l=$(docker logs --since "$d" "$PROJET-$s-1" 2>&1); then n=illisible
+    elif [ "$s" = api ] && ! l=$(sans_4xx <<< "$l"); then n=illisible
     elif [ "$s" = api ]; then n=$(grep -cE 'Uncaught|CRITICAL' <<< "$l")
     else n=$(grep -cE ' ERROR |java\.lang\.OutOfMemoryError' <<< "$l"); fi
     e="$e $s $n"

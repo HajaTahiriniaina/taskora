@@ -34,7 +34,7 @@ echo "après retour : /api/health $h, /api/boards sans jeton $b"
 echo "tout /api/ est de nouveau relayé aux tranches par nginx."
 if ! sonde_gateway; then
   echo "La gateway ne répond pas (arrêtée ou figée). Les requêtes parties avant le retour peuvent attendre"
-  echo "jusqu'à 300 s ; pour les libérer (elles recevront 502) : docker compose kill gateway"
+  echo "jusqu'à 300 s ; pour les libérer (elles recevront 502) : docker compose --profile gateway kill gateway"
 fi
 [ "$h" = 200 ] && [ "$b" = 401 ] || { echo "RETOUR fait mais /api/ ne répond pas comme attendu : transmettre cette sortie"; exit 1; }
 echo "Puis, vous seul : API_GATEWAY_UPSTREAM=legacy dans le .env racine."

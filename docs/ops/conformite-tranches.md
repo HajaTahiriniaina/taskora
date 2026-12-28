@@ -1,0 +1,16 @@
+# Conformité des tranches basculées
+
+Lu par `go-gateway.sh` (porte 2) pour les tranches dont le script ne pose pas de marque. Attachment T1 à T4 n'est pas ici : ses marques `atN-conforme.txt` font foi.
+
+Une ligne s'ajoute **après** l'essai réel et le contrôle vert de la tranche, jamais avant. Forme : `CONFORME <tranche> <référence>` ; pour les tranches dont la bascule enregistre son instant (notification, import) : `CONFORME <tranche> T0=<instant du fichier T0> <référence>`. Une nouvelle bascule change T0 : la ligne est à refaire.
+
+Absentes à ce jour : `notification-T3` et `import-T1` (non basculées). La gateway ne part pas sans elles.
+
+CONFORME identity reviews/2026-12-07-bascule-identity-t1.md
+CONFORME board-T1 reviews/2026-12-07-bascule-identity-t1.md, tranches suivantes basculées ensuite
+CONFORME board-T2 ops/reprise-2026-12-23.md
+CONFORME board-T3 ops/reprise-2026-12-23.md
+CONFORME board-T4 ops/reprise-2026-12-23.md
+CONFORME board-T5 specs/decisions.md, D-SURV-ESSAI
+CONFORME notification-T1 T0=2026-12-24T09:40:57Z ops/reprise-2026-12-23.md
+CONFORME notification-T2 T0=2026-12-27T12:46:50Z ops/reprise-2026-12-23.md

@@ -2,11 +2,13 @@
 # Bascule de la gateway (phase 7, G1) : tout /api/ passe par elle. Une seule clé : API_GATEWAY_UPSTREAM.
 # Plan : docs/ops/plan-deploiement-gateway.md. Après le déploiement commun, notification T3, attachment T1 à
 # T4 et import T1. A lancer par l'utilisateur, dans un terminal : bash go-gateway.sh
+# COMMIT_ATTENDU=<40 hexa> (obligatoire) : commit du checkout de production, sources propres ; l'image de la
+# gateway est étiquetée avec lui (SOURCE_REVISION) et l'étiquette est relue sur le conteneur.
 # DRY=1     : portes seulement (lecture), sans construction, sauvegarde ni commutation.
 # PREPARE=1 : portes, puis construction et démarrage de la gateway NON ROUTEE, sans commutation.
+# Toute la sortie est aussi gardée dans $D/go-<date>.log.
 # S'arrête avant toute commutation si une porte est rouge. Après la commutation, une gateway muette, un
 # contrôle rouge ou une interruption du script (même un double Ctrl-C) remet API_GATEWAY_UPSTREAM=legacy.
-# SANS_REPETITION=1 : dispense explicite de la répétition RB0 à RB9.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 export D="${D_GATEWAY:-$HOME/taskora-backups/bascule-gateway}"
@@ -16,6 +18,34 @@ stop() { echo "ARRET : $* (rien n'a été commuté)"; exit 1; }
 # shellcheck source=commun-gateway.sh
 . "$OPS/commun-gateway.sh" || stop "commun-gateway.sh"
 mkdir -p "$D" && chmod 700 "$D" || stop "dossier de travail"
+
+# Journal sur disque. tee ignore les signaux et le tube fermé : la sortie du go, retour compris, y reste même
+# si le terminal ou le tube de l'appelant disparaît.
+JOURNAL="$D/go-$(date -u +%Y%m%d-%H%M%S)-$$.log"
+TUBE="$D/.tube-$$"
+(umask 077; : > "$JOURNAL") && mkfifo -m 600 "$TUBE" || stop "journal du go"
+(
+  trap '' INT TERM HUP QUIT PIPE
+  exec tee -a "$JOURNAL" < "$TUBE"
+) &
+TEE=$!
+exec 3>&1 4>&2 > "$TUBE" 2>&1
+rm -f "$TUBE"
+COMMUTE=0
+SONDES=""
+# Le retour ne doit pas être interrompu : signaux ignorés ici et dans retour-gateway.sh.
+sortie() {
+  local rc=$?
+  trap - EXIT
+  trap '' INT TERM HUP PIPE
+  [ -z "$SONDES" ] || sonde_stop
+  [ "$COMMUTE" = 0 ] || bash "$OPS/retour-gateway.sh"
+  exec 1>&3 2>&4 3>&- 4>&-
+  wait "$TEE" 2> /dev/null
+  exit "$rc"
+}
+trap sortie EXIT
+echo "journal de ce go : $JOURNAL"
 
 echo "== 1. Pré-contrôle (services, redémarrages, disque)"
 SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"
@@ -34,18 +64,17 @@ for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_U
 done
 grep '^IMPORT_T2_UPSTREAM=' <<< "$A" || stop "amont d'import T2 illisible"
 echo "amonts conformes"
+conformite_tranches || stop "preuve de conformité manquante (plan §1)"
 
-echo "== 3. Profils du démarrage habituel et répétition"
-# Sans le profil gateway dans le .env racine, un « down » puis « up -d » laisserait tout /api/ en 502
-# (U-G1-2). Seuls des noms de services sont lus.
-S=$(env -u COMPOSE_PROFILES docker compose config --services 2> /dev/null) && [ -n "$S" ] || stop "configuration compose illisible"
-for s in identity board notification attachment import gateway; do
-  grep -qx "$s" <<< "$S" || stop "profil absent de COMPOSE_PROFILES dans le .env racine : $s (plan §2)"
-done
-echo "COMPOSE_PROFILES : les six services sont du démarrage habituel"
-if grep -qx 'REPETITION_GATEWAY=REUSSIE' "$OPS"/../../reviews/*repetition-gateway*.md 2> /dev/null; then echo "répétition gateway : réussie (compte rendu)"
-elif [ "${SANS_REPETITION:-0}" = 1 ]; then echo "répétition gateway : DISPENSEE (SANS_REPETITION=1)"
-else stop "aucun compte rendu de répétition RB0 à RB9 réussie (dispense explicite : SANS_REPETITION=1)"; fi
+echo "== 3. Image attendue, redémarrage de la gateway et répétition"
+sources_attendues
+command -v jq > /dev/null || stop "outil absent : jq"
+# COMPOSE_PROFILES n'est pas touchée : la gateway est démarrée par son profil, et c'est sa politique de
+# redémarrage qui la fait revenir avec Docker. La configuration résolue contient des secrets : jamais affichée.
+r=$(docker compose --profile gateway config --format json 2> /dev/null | jq -r '.services.gateway.restart') || stop "configuration compose illisible"
+[ "$r" = unless-stopped ] || stop "la gateway n'a pas de redémarrage automatique (restart: $r, attendu unless-stopped)"
+echo "gateway : redémarrage automatique avec Docker (unless-stopped)"
+repetition
 m=$(docker info --format '{{.MemTotal}}' 2> /dev/null) || m=""
 case "$m" in '' | *[!0-9]*) stop "mémoire allouée à Docker illisible" ;; esac
 echo "mémoire allouée à Docker : $((m / 1048576)) Mio (la gateway en ajoute 512 au plus)"
@@ -61,7 +90,10 @@ x=$(($(grep -cE '" 5[0-9]{2} ' <<< "$w") - $(grep -cE '"POST /api/import/trello 
 [ "$x" = 0 ] || stop "$x réponses 5xx depuis $DEPUIS"
 for s in notification board identity attachment import api; do
   l=$(docker logs --since "$DEPUIS" "$PROJET-$s-1" 2>&1) || stop "journal de $s illisible (docker logs)"
-  if [ "$s" = api ]; then n=$(grep -cE 'Uncaught|CRITICAL' <<< "$l"); else n=$(grep -cE ' ERROR |java\.lang\.OutOfMemoryError' <<< "$l"); fi
+  if [ "$s" = api ]; then
+    l=$(sans_4xx <<< "$l") || stop "journal d'api illisible"
+    n=$(grep -cE 'Uncaught|CRITICAL' <<< "$l")
+  else n=$(grep -cE ' ERROR |java\.lang\.OutOfMemoryError' <<< "$l"); fi
   [ "$n" = 0 ] || stop "$n lignes d'erreur dans $s depuis $DEPUIS"
 done
 f=$(dbq 'select (select count(*) from board.outbox_message where status="FAILED")+(select count(*) from identity.outbox_message where status="FAILED")+(select count(*) from notification.push_delivery where status="FAILED")')
@@ -70,7 +102,7 @@ echo "depuis $DEPUIS : 0 réponse 5xx, 0 ERROR, 0 envoi en échec"
 [ "${DRY:-0}" = 1 ] && { echo "DRY : portes vertes, arrêt avant construction"; exit 0; }
 
 echo "== 5. Gateway construite et démarrée, NON routée"
-docker compose --profile gateway build gateway || stop "construction de la gateway"
+SOURCE_REVISION="$COMMIT_ATTENDU" docker compose --profile gateway build gateway || stop "construction de la gateway"
 # Recréée pour qu'elle relise le fichier d'amonts et écrive ses amonts effectifs ; elle ne sert rien encore.
 docker compose --profile gateway up -d --no-deps --no-build --force-recreate gateway || stop "démarrage de la gateway"
 fin=$((SECONDS + 180))
@@ -78,6 +110,12 @@ until [ "$(docker inspect "$PROJET-gateway-1" --format '{{.State.Health.Status}}
   [ "$SECONDS" -lt "$fin" ] || stop "gateway pas « healthy » après 3 min (docker compose logs gateway)"
   sleep 2
 done
+rev=$(revision_gw) || stop "étiquette de la gateway en service illisible"
+[ "$rev" = "$COMMIT_ATTENDU" ] || stop "révision de la gateway en service : $rev, attendu $COMMIT_ATTENDU"
+r=$(docker inspect "$PROJET-gateway-1" --format '{{.HostConfig.RestartPolicy.Name}}') || stop "gateway illisible"
+[ "$r" = unless-stopped ] || stop "la gateway en service n'a pas de redémarrage automatique (restart: $r)"
+echo "$rev" > "$D/gw-commit.txt" || stop "commit non enregistré"
+echo "image en service : révision $rev"
 sonde_gateway || stop "la gateway ne répond pas depuis web"
 G=$(docker logs "$PROJET-gateway-1" 2>&1) || stop "journal de la gateway illisible"
 ligne=$(grep 'Amonts effectifs : ' <<< "$G" | tail -1)
@@ -106,20 +144,15 @@ for s in $VERIFS; do
   verif baseline "$s" "$D/verify-gw-$s" "$D/verify-baseline-gw-$s.log"
   rc=$?
   [ "$rc" = 0 ] && [ -s "$D/verify-gw-$s/baseline.json" ] || stop "référence verify de $s en échec (code $rc, $D/verify-baseline-gw-$s.log)"
-  echo "référence verify de $s prise"
+  invariants_nuls "$s" "$D/verify-baseline-gw-$s.log" || stop "invariant non nul : $s $INVARIANT"
+  echo "référence verify de $s prise, invariants attendus à zéro"
 done
 
 echo "== 7. Bascule : API_GATEWAY_UPSTREAM=gateway:8080"
 # shellcheck disable=SC2086 # liste de routes à découper
 sonde_start gw $ROUTES_SONDE
-COMMUTE=0
-# Le retour ne doit pas être interrompu : signaux ignorés ici et dans retour-gateway.sh.
-sortie() {
-  trap '' INT TERM HUP PIPE
-  sonde_stop
-  [ "$COMMUTE" = 0 ] || bash "$OPS/retour-gateway.sh"
-}
-trap sortie EXIT
+# Tube fermé (sortie vers « head », terminal disparu) : ne tue pas le script entre commutation et contrôles.
+trap '' PIPE
 trap 'trap "" INT TERM HUP; exit 130' INT TERM HUP
 sleep 5
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)

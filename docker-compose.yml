@@ -626,6 +626,8 @@ services:
       # Vide hors CI : seul Maven Central est utilisé (docs/ci/README.md).
       args:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+        # Étiquette org.opencontainers.image.revision ; « unknown » si non fournie, refusé par go-gateway.sh.
+        SOURCE_REVISION: ${SOURCE_REVISION:-unknown}
     profiles: [gateway]
     restart: unless-stopped
     user: "10001"

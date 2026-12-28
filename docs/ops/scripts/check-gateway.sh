@@ -6,6 +6,8 @@
 #   essai : APRES l'essai utilisateur ; chaud, traces de l'essai par écran et verify des quatre services
 # T0 par défaut : celui de la dernière bascule ($D/gw-T0.txt).
 # Rouge, la gateway étant routée : retour-gateway.sh est lancé (RETOUR_AUTO=0 pour l'empêcher).
+# « chaud » lancé plus de CHAUD_FRAICHEUR_S (900 s) après T0 : il juge une longue période de journaux ; si la
+# gateway et /api/ répondent, le retour est seulement annoncé.
 # Code de sortie : 0 = conforme, 1 = au moins un critère rouge (ou usage), 2 = seul l'essai est incomplet.
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -56,6 +58,17 @@ sonde_publique || { sleep 2 && sonde_publique; } || bad "/api/ ne répond pas co
 
 [ -n "$T0" ] || { echo "T0 absent : pas de bascule enregistrée dans $D"; exit 1; }
 echo "depuis $T0"
+if [ "$MODE" = chaud ] && [ "$ko" = 0 ]; then
+  age=$(perl -MTime::Local=timegm -e '$ARGV[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)Z$/ or exit 1; print time - timegm($6, $5, $4, $3, $2 - 1, $1)' "$T0") || age=""
+  if [ -n "$age" ] && [ "$age" -gt "${CHAUD_FRAICHEUR_S:-900}" ]; then
+    RETOUR_AUTO=0
+    echo "contrôle tardif : aucun retour automatique ($age s après T0)"
+  fi
+fi
+rev=$(revision_gw) || rev=illisible
+att=$(cat "$D/gw-commit.txt" 2> /dev/null)
+echo "gateway : révision $rev"
+[ -n "$att" ] && [ "$rev" = "$att" ] || bad "l'image en service n'est pas celle de la bascule (attendu ${att:-inconnu})"
 # shellcheck disable=SC2086 # liste de services à découper
 etat_conteneurs $PILE || bad "un conteneur n'est pas en marche, sain et sans redémarrage"
 if A=$(amonts) && [ -n "$A" ]; then
