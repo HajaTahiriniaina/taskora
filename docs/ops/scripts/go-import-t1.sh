@@ -230,6 +230,7 @@ else bad "identifiants des conteneurs illisibles"; fi
 P=$(sonde_bilan i1)
 echo "$P"
 echo "$P" | awk '{split($2,t,"=");split($3,a,"=");split($4,b,"="); if (t[2]+0==0||a[2]>5||b[2]>0) x=1} END{if (NR==0) x=1; exit x}' || bad "sondes"
+[ "$ko" = 0 ] || export IMPORT_ATTENTE_S=0 # rouge acquis : le retour arrière n\'attend pas la fin d\'un import
 bash "$OPS/check-import-t1.sh" chaud "$T0" || bad "contrôle à chaud"
 [ "$ko" = 0 ] || exit 1 # le retour arrière est fait par le trap
 COMMUTE=0
