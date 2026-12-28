@@ -11,43 +11,49 @@ Une seule clé change : `API_GATEWAY_UPSTREAM` (`legacy` puis `gateway:8080`). A
 | # | Préalable | Contrôlé par |
 |---|---|---|
 | 1 | Déploiement commun fait avec une image de `web` qui connaît `API_GATEWAY_UPSTREAM` et un checkout qui contient `services/gateway` | `go`, portes 2 et 3 |
-| 2 | Notification T1 à T3, attachment T1 à T4, import T1 basculées et conformes ; board T1 à T5 et identity. Import T2 : `api:80` ou `import:8080` | porte 2 |
+| 2 | Notification T1 à T3, attachment T1 à T4, import T1 basculées et **prouvées conformes** ; board T1 à T5 et identity. Import T2 : `api:80` ou `import:8080`. Preuves : marques `atN-conforme.txt` (attachment) ; lignes de [conformite-tranches.md](conformite-tranches.md) pour les autres, portant le T0 de la bascule pour notification et import | porte 2 |
 | 3 | `GATEWAY_LOGIN_LIMIT=off` (E9 se commute un autre jour, workorder §8.5) | porte 2 |
-| 4 | `COMPOSE_PROFILES` posée dans le `.env` racine (§2) | porte 3 |
-| 5 | Compte rendu `docs/reviews/<date>-repetition-gateway.md` avec la ligne `REPETITION_GATEWAY=REUSSIE` (dispense : `SANS_REPETITION=1`) | porte 3 |
+| 4 | `COMMIT_ATTENDU` : checkout de production à ce commit, sources propres ; image étiquetée avec lui (`SOURCE_REVISION`), étiquette relue sur le conteneur ; `unknown` refusé | portes 3 et 5 |
+| 5 | Compte rendu `docs/reviews/<date>-repetition-gateway.md` portant `REPETITION_GATEWAY=REUSSIE` et `REPETITION_GATEWAY_COMMIT=<commit joué>`, ce commit ayant le même code et les mêmes scripts que le déploiement. Aucune dispense | porte 3 |
+| 5 bis | Parcours e2e absents (§8) écrits et verts **avant** la bascule (décision de Paul, 28/12) | revue, non jugé par le script |
 | 6 | Services sains, 0 redémarrage, démon Docker stable depuis 24 h, 5 Gio libres ; dernière heure : 0 réponse 5xx, 0 `ERROR`, 0 envoi `FAILED` | portes 1 et 4 |
 | 7 | Mémoire de Docker : la gateway ajoute au plus 512 Mio aux besoins du déploiement commun (10 Gio alloués avec import) ; la prise des références `verify` démarre en plus un conteneur à la fois (jusqu'à 1536 Mio pour import) | affichée par la porte 3, **non jugée** |
 | 8 | Accord de l'utilisateur (U-G1-1 : essai réel, sans attente fixe, D-SURV-ESSAI) | — |
 
-## 2. Variables du `.env` racine (l'utilisateur seul)
+## 2. Variables du `.env` racine (l'utilisateur seul) et redémarrage du Mac
 
 | Variable | Valeur | Quand |
 |---|---|---|
-| `COMPOSE_PROFILES` | `identity,board,notification,attachment,import,gateway` | **avant** le go |
+| `COMPOSE_PROFILES` | **inchangée** : ne pas y ajouter `gateway` | — |
 | `COMPOSE_FILE` | inchangée (celle posée par le déploiement commun : stockage, sorties) | — |
 | `API_GATEWAY_UPSTREAM` | `gateway:8080` après la bascule ; `legacy` après un retour | après |
 
-Pourquoi `COMPOSE_PROFILES` : sans le profil `gateway`, un `docker compose down` puis `up -d` laisserait tout `/api/` en 502. La porte 3 ne lit que les noms de services (`docker compose config --services`), jamais le `.env`. `API_GATEWAY_UPSTREAM` du `.env` ne commute rien : elle ne sert qu'à créer le fichier d'amonts d'un volume neuf.
+La gateway est créée par son profil : `docker compose --profile gateway up -d --no-deps gateway`. `API_GATEWAY_UPSTREAM` du `.env` ne commute rien : elle ne sert qu'à créer le fichier d'amonts d'un volume neuf.
 
-Attention : avec `COMPOSE_PROFILES`, un `docker compose up -d` **sans nom de service** vise aussi `db-init` et peut recréer `database` (sa configuration diffère depuis le déploiement commun, plan DC §2). Aucun de ces scripts ne le fait ; à la main, garder `--no-deps <service>`.
+**Après un redémarrage du Mac** : le conteneur `gateway` a `restart: unless-stopped` (porte 3 et porte 5), Docker le relance donc seul avec `web` et les services, sans profil ; le choix `gateway:8080` est gardé sur le volume. Tant que la gateway n'est pas `healthy` (environ 40 s), `/api/` répond 502 ou 503. Deux cas ne le relancent pas : un conteneur arrêté à la main avant le redémarrage, ou supprimé (`docker compose down`, nettoyage). Alors `/api/` répond 502 ou 504 jusqu'à la commande ci-dessus, lancée depuis le checkout de production, ou jusqu'au retour arrière (§5). Après un redémarrage, lancer `check-gateway.sh sonde`.
 
 ## 3. Ordre
 
 Depuis un worktree à jour (jamais depuis le checkout de production) :
 
+`COMMIT_ATTENDU` est le commit du checkout de production, en 40 caractères (celui que la répétition a joué, ou un commit de même code). `DRY=1` ne lit que les portes. `PREPARE=1`, facultatif et à l'avance, construit et démarre la gateway sans la router. La troisième commande bascule ; la dernière se lance après l'essai (§4).
+
 ```bash
-DRY=1 bash docs/ops/scripts/go-gateway.sh        # portes, lecture seule
-PREPARE=1 bash docs/ops/scripts/go-gateway.sh    # facultatif, à l'avance : construit et démarre la gateway, non routée
-bash docs/ops/scripts/go-gateway.sh              # la bascule
-bash docs/ops/scripts/check-gateway.sh essai     # après l'essai (§4)
+export COMMIT_ATTENDU="$(git -C /Users/macos/Sites/TrelloScoplan rev-parse HEAD)"
+DRY=1 bash docs/ops/scripts/go-gateway.sh
+PREPARE=1 bash docs/ops/scripts/go-gateway.sh
+bash docs/ops/scripts/go-gateway.sh
+bash docs/ops/scripts/check-gateway.sh essai
 ```
+
+Toute la sortie du go est gardée dans `~/taskora-backups/bascule-gateway/go-<date>.log`, même si le terminal se ferme.
 
 Ce que fait `go-gateway.sh` :
 1. portes 1 à 4 (§1) ;
-2. construit la gateway, la (re)crée **non routée** (`up -d --no-deps --no-build`), attend `healthy`, exige que ses 15 amonts effectifs soient ceux de `web` ;
-3. sauvegarde complète, identifiants des conteneurs, amonts, réponses 401 anonymes d'une route par famille (référence), `verify=baseline` de board, attachment, notification et import ;
+2. construit la gateway avec `SOURCE_REVISION`, la (re)crée **non routée** (`docker compose --profile gateway up -d --no-deps gateway`), attend `healthy`, relit l'étiquette et la politique de redémarrage, exige que ses 15 amonts effectifs soient ceux de `web` ;
+3. sauvegarde complète, identifiants des conteneurs, amonts, réponses 401 anonymes d'une route par famille (référence), `verify=baseline` de board, attachment, notification et import, avec leurs invariants attendus à zéro (`invariants_nuls`, `commun-gateway.sh`) ;
 4. `taskora-upstream set API_GATEWAY_UPSTREAM=gateway:8080` (refusé si la gateway n'est pas `UP`), puis 60 s avec des sondes à 10/s et une sonde courte de la gateway toutes les 3 s ;
-5. contrôles à chaud (`check-gateway.sh chaud`) : sonde courte, conteneurs, amonts, 401 identiques à la référence, 0 réponse 5xx, 0 `ERROR`, aucune erreur d'amont de la gateway, pic mémoire sous 80 % de `mem_limit`, 0 envoi `FAILED`.
+5. contrôles à chaud (`check-gateway.sh chaud`) : sonde courte, étiquette de l'image, conteneurs, amonts, 401 identiques à la référence, 0 réponse 5xx, 0 `ERROR`, aucune erreur d'amont de la gateway, pic mémoire sous 80 % de `mem_limit`, 0 envoi `FAILED`.
 
 ## 4. Essai utilisateur, écran par écran
 
@@ -75,13 +81,17 @@ Le contrôle `essai` ajoute à `chaud` les `verify=check` des quatre services. U
 
 ```bash
 bash docs/ops/scripts/retour-gateway.sh
-# à défaut, depuis le checkout de production :
+```
+
+À défaut, depuis le checkout de production :
+
+```bash
 docker compose exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy
 ```
 
 Une commande, gateway arrêtée ou non ; les clés de tranche gardent leur valeur.
 
-**Automatique** : `go-gateway.sh` après la commutation (contrôle rouge, gateway muette, Ctrl-C même double, terminal fermé) ; `check-gateway.sh` sur tout rouge tant que la gateway est routée (`RETOUR_AUTO=0` pour seulement l'annoncer). Une lecture en échec (journal, amonts, base, mémoire) est rouge.
+**Automatique** : `go-gateway.sh` après la commutation (contrôle rouge, gateway muette, Ctrl-C même double, terminal fermé) ; `check-gateway.sh` sur tout rouge tant que la gateway est routée (`RETOUR_AUTO=0` pour seulement l'annoncer). Une lecture en échec (journal, amonts, base, mémoire) est rouge. Exception : `chaud` lancé plus de 15 min après T0 annonce seulement le retour si la gateway et `/api/` répondent. Les refus 400, 409 et 422 d'un utilisateur, journalisés « Uncaught » par Symfony, sont écartés (`sans_4xx`).
 
 ### Critères de retour
 - un 502, 503 ou 504 émis par la gateway sans service arrêté, toute réponse 5xx (hors 503 « import déjà en cours ») ;
@@ -90,7 +100,7 @@ Une commande, gateway arrêtée ou non ; les clés de tranche gardent leur valeu
 - un invariant `verify` en hausse, un envoi `FAILED`, une ligne `ERROR`, un autre amont modifié.
 
 ### Gateway figée sans être arrêtée
-Un processus figé accepte encore les connexions : `/api/` attend alors jusqu'au délai de lecture de nginx (300 s), sans 502, et Docker ne redémarre pas un conteneur `unhealthy`. Détection : `bash docs/ops/scripts/check-gateway.sh sonde` (quelques secondes, retour automatique). **Rien ne surveille en continu après le contrôle** : à la moindre page qui tourne sans fin, lancer la sonde. Les requêtes parties avant le retour restent en attente ; `docker compose kill gateway` les libère (502), après le retour. Une écriture en attente a pu ou non être exécutée.
+Un processus figé accepte encore les connexions : `/api/` attend alors jusqu'au délai de lecture de nginx (300 s), sans 502, et Docker ne redémarre pas un conteneur `unhealthy`. Détection : `bash docs/ops/scripts/check-gateway.sh sonde` (quelques secondes, retour automatique). **Limite connue, acceptée (Paul, 28/12) : sonde à la demande seulement.** Rien ne surveille en continu après le contrôle : à la moindre page qui tourne sans fin, lancer la sonde. Les requêtes parties avant le retour restent en attente ; `docker compose --profile gateway kill gateway` les libère (502), après le retour. Une écriture en attente a pu ou non être exécutée.
 
 Toute mise à jour de la gateway suit : `legacy`, recréation, `healthy`, `gateway:8080`.
 
@@ -112,17 +122,19 @@ Les valeurs mesurées en répétition sont dans le résumé du workflow `rehears
 
 | Étape | Contenu |
 |---|---|
-| RB0 | pile du commit joué, toutes les tranches basculées, jeu de données |
-| RB1 | portes (refus : profil absent, compte rendu absent, tranche non basculée, E9 actif), `DRY`, `PREPARE` |
-| RB2, RB3 | bascule avec sondes authentifiées (0 hors 200, au plus 5 sans réponse par route) ; essai par l'API, contrôle |
-| RB4, RB5, RB6 | retour (SC-GW-010), données relues, 401 identiques ; mêmes gestes en direct ; `verify` des quatre services |
-| RB7 | seconde bascule ; commutation d'une tranche (SC-GW-028) ; envoi de 100 Mio et création pendant une commutation, un rechargement de `web`, un arrêt de la gateway (SC-GW-027) ; `board` recréé avec une autre adresse (SC-GW-021) ; E9 |
+| RB0 | pile du commit joué, toutes les tranches basculées, jeu de données ; blocs de ce plan collables en zsh |
+| RB1 | portes et refus (tranche sans preuve, compte rendu absent ou d'un autre code, commit absent ou faux, sources modifiées, pas de redémarrage automatique, image `unknown`, tranche non basculée, E9 actif), `DRY`, `PREPARE` |
+| RB2, RB3 | bascule avec sondes authentifiées (0 hors 200, au plus 5 sans réponse par route) ; essai par l'API, contrôle ; 413 JSON au-delà de 2 Mo sur board et notification, sans atteindre la gateway |
+| RB4, RB5, RB6 | retour (SC-GW-010), carte écrite par la gateway relue en direct, 401 identiques ; mêmes gestes en direct ; `verify` des quatre services ; invariant non nul = arrêt |
+| RB7 | seconde bascule à la sortie coupée, journal relu ; commutation d'une tranche (SC-GW-028) ; écritures et lecture en vol pendant une commutation, un rechargement de `web`, un arrêt de la gateway, terminées en 30 s au plus (SC-GW-027) ; `board` recréé avec une autre adresse, délai depuis la recréation (démarrage de `board` déduit, 15 s au plus), aucun POST exécuté deux fois (SC-GW-021) ; E9 |
 | RB8, RB9 | journaux sans secret, jeton ni e-mail ; nettoyage |
-| PANNES | gateway figée ; arrêtée avec `web` redémarré ; journal illisible ; fichier d'amonts illisible au démarrage ; script interrompu (simple et double Ctrl-C) |
+| PANNES | gateway figée ; arrêtée avec `web` redémarré ; contrôle tardif sans retour ; journal illisible sur un T0 neuf ; fichier d'amonts illisible au démarrage ; script interrompu (simple et double Ctrl-C) |
 
-Le job `gateway-memory` du même workflow rejoue la charge de SC-GW-022 et affiche le `mem_limit` conseillé (1,3 × pic). Compose reste à 512 Mio tant que la valeur n'est pas décidée et reportée dans G-ADR-15.
+Une répétition verte écrit `compte-rendu.md` (les deux lignes exigées par la porte 3), à reporter dans `docs/reviews/`.
 
-## 8. Parcours e2e encore absents (avant ou après la mise en service : à trancher)
+Le job `gateway-memory` du même workflow rejoue la charge de SC-GW-022 et affiche le `mem_limit` conseillé (1,3 × pic). `mem_limit` reste à 512 Mio (décision de Paul, 28/12 : 384 Mio n'est pas mesuré).
+
+## 8. Parcours e2e encore absents (à écrire avant la bascule, décision de Paul du 28/12)
 
 Aucune suite Playwright n'appelle ces familles ; elles ne sont prouvées que par les tests des services, `gateway-compat` et cette répétition (API, sans navigateur). `import T2` n'a même pas de geste dans la répétition (lecture de `trello-files` sur Symfony seulement).
 
