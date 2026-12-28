@@ -65,16 +65,10 @@ fi
 | Variable du `.env` racine (vous seul) | Valeur |
 |---|---|
 | `INTERNAL_SECRET_IMPORT_TO_ATTACHMENT` | posée au déploiement commun (lue par `import` et `attachment`) |
-| `ATTACHMENT_GRANT_TRELLO_FILES` | `on`, **à laisser** : tout rejeu de `db-init` sans lui retire les droits |
+| `ATTACHMENT_GRANT_TRELLO_FILES` | `on`, posé par le déploiement commun, **à laisser** : tout rejeu de `db-init` sans lui retire les droits |
 | `IMPORT_T2_UPSTREAM` | absente ou `api:80` avant ; `import:8080` après |
 
-Après la sauvegarde, et sans rejouer `db-init` sur des services en marche, les deux droits additifs (depuis le checkout de production, le mot de passe reste dans le conteneur) :
-
-```
-docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "GRANT SELECT (description, cover_attachment_id), UPDATE (description, cover_attachment_id, cover) ON taskora.card TO \`attachment\`@\`%\`; GRANT SELECT (id, card_id, content), UPDATE (content) ON taskora.comment TO \`attachment\`@\`%\`"'
-```
-
-Si le nom de la base n'est pas `taskora` (`DB_NAME`), l'adapter. Sans ces droits, toute copie échoue en 500 et rien n'est écrit. Le go vérifie les neuf droits par colonne.
+**Aucun `GRANT` à la main.** Les droits par colonne sur `card` et `comment` pour `attachment` sont accordés par `db-init` au déploiement commun. Le go contrôle seulement que les neuf droits sont là et que la variable vaut `on` : s'il est rouge sur ce point, ne rien ajouter à la main, transmettre la ligne `ARRET`.
 
 ## 4. Bascule
 
