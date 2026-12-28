@@ -327,6 +327,7 @@ export BOARD_GRANT_COMMENT_FILES=on
 # État d'avant le déploiement commun : board appelle Symfony, api ne connaît pas le second secret.
 export NOTIFICATION_INTERNAL_URL="" REH_API_T3_SECRET=""
 export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127.0.0.1:$W_PORT" PRECONTROLE_MIN_H=0
+export IMPORT_ATTENTE_S=2 # attente d'un import en cours, bornée court en répétition
 BASE="$TASKORA_URL"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH")
