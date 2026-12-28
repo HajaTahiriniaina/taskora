@@ -20,6 +20,8 @@ on:
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
       - docker-compose*.yml
+      - frontend/nginx.conf
+      - frontend/docker/**
       - .github/workflows/rehearsal-deploiement-commun.yml
 
 permissions: {}
@@ -91,7 +93,7 @@ jobs:
           OUT: ${{ runner.temp }}/rehearsal-dc
         run: |
           [ -f "$OUT/journal.txt" ] || exit 0
-          { echo '```'; grep -E ' (OK|ECHEC) |===|COUPURE|DUREE|MEMOIRE|DISQUE|^RB|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; grep -E ' (OK|ECHEC) |===|COUPURE|INATTENDU|DUREE|MEMOIRE|DISQUE|^RB|^échecs' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Journaux
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -101,4 +103,5 @@ jobs:
             ${{ runner.temp }}/rehearsal-dc/journal.txt
             ${{ runner.temp }}/rehearsal-dc/resultats.txt
             ${{ runner.temp }}/rehearsal-dc/logs
+            ${{ runner.temp }}/rehearsal-dc/mesures
           retention-days: 14

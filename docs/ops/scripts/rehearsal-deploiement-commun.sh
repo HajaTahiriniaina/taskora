@@ -2,18 +2,18 @@
 # Répétition du déploiement commun (DC) sur PILE JETABLE, jamais « taskora ». Plan :
 # docs/ops/plan-deploiement-commun.md. CI : .github/workflows/rehearsal-deploiement-commun.yml
 #
-#   RB0 état de la production : images construites à a2b018a (notification : au commit de N2), amonts,
-#       droits, .env ; jeu de référence
-#   RB1 variables, construction, pré-contrôle, DRY : rien n'est recréé
-#   RB2 panne à chaque étape du déploiement : retour automatique, état de départ retrouvé
-#   RB3 double Ctrl-C ; retour arrière impossible sur board (api et web gardés) puis complété
-#   RB4 arrêt brutal au milieu, reprise jusqu'au bout, puis retour arrière à la demande
-#   RB5 déploiement complet sous trafic : coupures mesurées, contrôles finaux
+#   RB0 état de la production : images construites à a2b018a (notification : sources de la production, 30e0049),
+#       amonts, droits, .env, correctif « corps lu avant l'authentification » posé par ses propres scripts (#109)
+#   RB1 variables, refus des commits sans les protections, construction, pré-contrôle, DRY : rien n'est recréé
+#   RB2 panne à chaque étape du déploiement, sauvegarde non restaurable : état de départ retrouvé
+#   RB3 double Ctrl-C ; Ctrl-C pendant « compose up » ; retour impossible sur board puis complété
+#   RB4 arrêt brutal au milieu, reprise, retour avec web arrêté (amonts lus dans le volume, ou refus)
+#   RB5 déploiement complet sous trafic : coupures mesurées, réponses inattendues gardées, contrôles finaux
 #
 # Aucun secret réel, aucun .env existant lu : tout est généré ici. Aucune sortie Internet des services
 # (réseaux de sortie rendus internes). S3 : émulateur s3mock sur le réseau « backend ».
 # Variables : REH_STOCKAGE=s3|local (s3), REH_IMPORT=avec-import|sans-import (avec-import), REH_COMMIT (HEAD),
-# REH_DEPART (a2b018a), REH_COMMIT_NOTIF (0721bc3), REH_PANNES (liste d'étapes), OUT, REH_PROJECT, KEEP=1.
+# REH_DEPART (a2b018a), REH_COMMIT_NOTIF (30e0049), REH_CORRECTIF (#109), REH_NOTIF_FIX (#110), REH_PANNES (liste d'étapes), OUT, REH_PROJECT, KEEP=1.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
@@ -111,9 +111,9 @@ cleanup() {
     fi
   fi
   # Les journaux publiés ne portent aucun secret généré : toute fuite est un échec.
-  if [ -s "$PRIVE/secrets" ] && grep -rqF -f "$PRIVE/secrets" "$OUT/logs" "$OUT/journal.txt" 2> /dev/null; then
+  if [ -s "$PRIVE/secrets" ] && grep -rqF -f "$PRIVE/secrets" "$OUT/logs" "$M" "$OUT/journal.txt" 2> /dev/null; then
     echo "FUITE : un secret généré figure dans les journaux ; journaux supprimés" | tee -a "$OUT/resultats.txt"
-    rm -rf "${OUT:?}/logs"
+    rm -rf "${OUT:?}/logs" "${M:?}"
     FAILS=$((FAILS + 1))
   fi
   rm -rf "${PRIVE:?}"
@@ -130,7 +130,35 @@ trap 'exit 130' INT TERM
 [ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$P")" ] || die "des conteneurs du projet $P existent déjà"
 COMMIT=$(git -C "$REPO" rev-parse --verify "${REH_COMMIT:-HEAD}^{commit}") || die "commit à déployer introuvable"
 DEPART=$(git -C "$REPO" rev-parse --verify "${REH_DEPART:-a2b018a}^{commit}") || die "commit de départ introuvable (historique complet requis)"
-NOTIF=$(git -C "$REPO" rev-parse --verify "${REH_COMMIT_NOTIF:-0721bc3}^{commit}") || die "commit de notification introuvable"
+NOTIF=$(git -C "$REPO" rev-parse --verify "${REH_COMMIT_NOTIF:-30e0049}^{commit}") || die "commit de notification introuvable"
+CORRECTIF=$(git -C "$REPO" rev-parse --verify "${REH_CORRECTIF:-1c4748eb60af8a35209b0db541ab8e0ef6498d20}^{commit}") || die "commit du correctif (#109) introuvable"
+NOTIF_FIX=$(git -C "$REPO" rev-parse --verify "${REH_NOTIF_FIX:-3fd0e60e2e7ba715ab2a9bfc5193f3cf86cd0374}^{commit}") || die "commit de #110 introuvable"
+BRUT=$COMMIT
+# Tant que #109 et #110 ne sont pas dans main, le commit déployé par la répétition est « commit + leurs deux
+# fichiers » (dc-precontrole refuse le commit sans eux). Sans effet une fois fusionnées.
+completer() {
+  local paire sha f base change=0 tree
+  GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" read-tree "$COMMIT" || return 1
+  for paire in "$CORRECTIF:frontend/nginx.conf" "$NOTIF_FIX:services/notification-service/src/main/resources/application.yml"; do
+    sha=${paire%%:*}
+    f=${paire#*:}
+    ! git -C "$REPO" merge-base --is-ancestor "$sha" "$COMMIT" || continue
+    base=$(git -C "$REPO" merge-base "$COMMIT" "$sha") || return 1
+    git -C "$REPO" diff "$base" "$sha" -- "$f" > "$PRIVE/apport.patch" && [ -s "$PRIVE/apport.patch" ] || return 1
+    ! GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" apply --cached --reverse --check "$PRIVE/apport.patch" 2> /dev/null || continue
+    GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" apply --cached -3 "$PRIVE/apport.patch" || return 1
+    change=1
+    log "apport ajouté au commit répété : $f de ${sha:0:12}"
+  done
+  [ "$change" = 1 ] || return 0
+  tree=$(GIT_INDEX_FILE="$PRIVE/index" git -C "$REPO" write-tree) || return 1
+  COMMIT=$(GIT_AUTHOR_NAME=repetition GIT_AUTHOR_EMAIL=repetition@exemple.test GIT_COMMITTER_NAME=repetition \
+    GIT_COMMITTER_EMAIL=repetition@exemple.test git -C "$REPO" commit-tree "$tree" -p "$COMMIT" -m "repetition: apports de #109 et #110")
+}
+completer || die "apports de #109 et #110 non ajoutés"
+# Commit sans #107 (ni le reste) : l'arbre de départ, un cran plus loin.
+SANS_107=$(GIT_AUTHOR_NAME=repetition GIT_AUTHOR_EMAIL=repetition@exemple.test GIT_COMMITTER_NAME=repetition \
+  GIT_COMMITTER_EMAIL=repetition@exemple.test git -C "$REPO" commit-tree "$DEPART^{tree}" -p "$DEPART" -m "repetition: sans protections") || die "commit témoin"
 log "départ ${DEPART:0:12} (notification ${NOTIF:0:12}), à déployer ${COMMIT:0:12} ; stockage $STOCKAGE ; $IMPORT"
 git clone -q "$REPO" "$OUT/outils" && git -C "$OUT/outils" checkout -q --detach "$(git -C "$REPO" rev-parse HEAD)" || die "copie du dépôt (scripts)"
 git clone -q "$REPO" "$PROD" && git -C "$PROD" checkout -q --detach "$DEPART" || die "checkout de « production »"
@@ -277,6 +305,29 @@ docker exec "$(cid web)" taskora-upstream set IDENTITY_UPSTREAM=identity:8080 BO
   NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 > /dev/null 2>&1 || die "amonts de départ"
 wait_route /api/health
 
+# ------------------------------------------------------------------ correctif #109, comme en production
+DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
+ENV_OPS=(env -u COMPOSE_FILE HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH"
+  TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PROD" TASKORA_URL="$BASE")
+mkdir -p "$OUT/correctif"
+for f in correctif-corps.sh correctif-corps-board.yml; do
+  git -C "$REPO" show "$CORRECTIF:docs/ops/scripts/$f" > "$OUT/correctif/$f" || die "script du correctif : $f"
+done
+cp "$OPS/session.sh" "$OUT/correctif/session.sh" || die "session.sh"
+correctif() { # correctif MODE
+  local j="$OUT/logs/correctif-$1.log"
+  "${ENV_OPS[@]}" bash "$OUT/correctif/correctif-corps.sh" "$1" >> "$j" 2>&1 < /dev/null || { sed 's/^/    | /' "$j"; die "correctif-corps.sh $1"; }
+  sed 's/^/    | /' "$j"
+}
+correctif nginx
+correctif board
+wait_route_401=$((SECONDS + 120))
+until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/boards")" = 401 ]; do
+  [ "$SECONDS" -lt "$wait_route_401" ] || die "board injoignable après le correctif"
+  sleep 1
+done
+ok "correctif #109 en place (limite nginx, board avec sa surcouche)"
+
 # ------------------------------------------------------------------ jeu de référence (API publique)
 password="reh-$(openssl rand -hex 16)"
 register() { curl -fsS -m 30 -H 'Content-Type: application/json' \
@@ -294,9 +345,26 @@ as_a "/api/cards/$CARD/assignees" "{\"userId\":$BOB}" > /dev/null || die "membre
 ok "jeu de référence créé par les services de départ"
 
 # ------------------------------------------------------------------ outils des étapes suivantes
-DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
-GOENV=(env -u COMPOSE_FILE HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH"
-  TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PROD" TASKORA_URL="$BASE" PRECONTROLE_MIN_H=0 DC_DEPART="$DEPART")
+GOENV=("${ENV_OPS[@]}" PRECONTROLE_MIN_H=0 DC_DEPART="$DEPART")
+# Ctrl-C pendant « compose up » : le « up » du service nommé attend 8 s avant de partir et note qu'il a survécu.
+cat > "$OUT/shims/docker" << EOF
+#!/bin/bash
+reel=$(command -v docker)
+EOF
+cat >> "$OUT/shims/docker" << 'EOF'
+if [ -n "${REH_UP_LENT:-}" ] && [ ! -e "$REH_UP_LENT" ] && [ "${1:-}" = compose ] && [ "${!#}" = "${REH_UP_SERVICE:-}" ]; then
+  case " $* " in
+    *" --dry-run "*) ;;
+    *" up -d --no-deps --no-build "*)
+      echo debut > "$REH_UP_LENT"
+      sleep 8
+      echo survecu >> "$REH_UP_LENT"
+      ;;
+  esac
+fi
+exec "$reel" "$@"
+EOF
+chmod +x "$OUT/shims/docker"
 D_DC="$OUT/home/taskora-backups/deploiement-commun"
 NUM=0
 ARGS=()
@@ -319,6 +387,15 @@ gs() { # script [VAR=val...] : joue un script avec ARGS ; sortie dans $G ; code 
 }
 dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
 
+conf_web() { docker exec "$(cid web)" cat /etc/nginx/conf.d/default.conf; }
+fichier_amonts() { docker exec "$(cid web)" cat /etc/nginx/taskora-upstreams/upstreams.conf; }
+variables_correctif() { docker inspect "$(cid board)" --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -cE '^SPRING_(MVC_FORMCONTENT_FILTER|SERVLET_MULTIPART)_ENABLED=false$'; }
+annonce_board() { docker exec "$(cid web)" curl -s -m 5 -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/x-www-form-urlencoded' -H 'Content-Length: 5000000' --data-binary '' http://board:8080/api/boards/1; }
+annonce_web() { curl -s -m 5 -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/x-www-form-urlencoded' -H 'Content-Length: 3000000' --data-binary '' "$BASE/api/boards/1"; }
+corps_annonces() { # libellé
+  expect "$1 : corps annoncé sans jeton, board:8080" "$(annonce_board)" 401
+  expect "$1 : corps annoncé sans jeton, extérieur" "$(annonce_web)" 413
+}
 depart_ids() { local s; for s in database converter; do docker inspect "$(cid "$s")" --format "$s {{.Id}} {{.State.StartedAt}}"; done; }
 photo() { # images des cinq services, amonts, commit, .env, fichiers non suivis
   local s
@@ -327,6 +404,9 @@ photo() { # images des cinq services, amonts, commit, .env, fichiers non suivis
   git -C "$PROD" rev-parse HEAD
   cksum < "$PROD/.env"
   cksum < "$PROD/note-non-suivie.txt"
+  echo "default.conf $(conf_web | cksum)"
+  echo "fichier-amonts $(fichier_amonts | cksum)"
+  echo "board-correctif variables=$(variables_correctif) surcouche=$(docker inspect "$(cid board)" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' | tr ',' '\n' | grep -c 'board\.override\.yml')"
   depart_ids
 }
 etat_de_depart() { # libellé : tout est revenu comme avant DC
@@ -343,6 +423,7 @@ etat_de_depart() { # libellé : tout est revenu comme avant DC
     [ -z "$(docker ps -aq --filter "name=^$P-$s-1\$")" ] && ok "$1 : $s retiré" || ko "$1 : conteneur $s encore présent"
   done
   [ -z "$(git -C "$PROD" status --porcelain --untracked-files=no)" ] && ok "$1 : checkout propre" || ko "$1 : fichiers suivis modifiés"
+  corps_annonces "$1"
 }
 comment() { curl -s -m 10 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" -H 'Content-Type: application/json' --data "{\"content\":\"$1\"}" "$BASE/api/cards/$CARD/comments"; }
 
@@ -385,6 +466,27 @@ if [ "$STOCKAGE" = s3 ]; then # ce que l'utilisateur ajoute à la main
   } >> "$PROD/.env"
 fi
 photo > "$M/depart.txt" # le .env porte désormais les variables de DC : il ne doit plus changer
+corps_annonces "départ"
+
+ARGS=("$SANS_107" "$STOCKAGE" "$IMPORT")
+gs dc-precontrole.sh
+expect "commit sans les protections, code" "$RC" 1
+dit "commit sans #107 refusé" "ne contient pas #107"
+dit "commit sans #110 refusé" "ne contient pas #110"
+dit "commit sans la limite de 2 Mo refusé" "n'a pas la limite de 2 Mo"
+if [ "$BRUT" != "$COMMIT" ]; then
+  ARGS=("$BRUT" "$STOCKAGE" "$IMPORT")
+  gs dc-precontrole.sh
+  expect "commit sans les apports de #109 et #110, code" "$RC" 1
+  grep -qF -e "ne contient pas #110" -e "n'a pas la limite de 2 Mo" "$G" && ok "commit sans ces apports refusé" || ko "commit sans ces apports accepté"
+fi
+correctif retour-nginx
+ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
+gs dc-precontrole.sh
+expect "web sans la limite, code" "$RC" 1
+dit "web sans la limite : relevé rouge" "web sans la limite du correctif"
+correctif nginx
+photo > "$M/depart.txt"
 
 ARGS=("$COMMIT" "$STOCKAGE" "$IMPORT")
 gs dc-precontrole.sh
@@ -433,6 +535,13 @@ for e in ${REH_PANNES:-$ETAPES}; do
   log "DUREE cycle « $e » : $(elapsed "$t0") s"
 done
 
+deployer DC_PANNE=restauration
+expect "sauvegarde qui perd des lignes, code" "$RC" 1
+dit "sauvegarde qui perd des lignes : annoncée" "PANNE SIMULEE : restauration"
+dit "sauvegarde qui perd des lignes : refusée" "sauvegarde non prouvée restaurable"
+expect "MariaDB jetable retiré" "$(docker ps -aq --filter "name=^$P-dc-restauration\$" | wc -l | tr -d ' ')" 0
+etat_de_depart "sauvegarde non restaurable"
+
 # ------------------------------------------------------------------ RB3 : double Ctrl-C ; board sans retour
 etape RB3 "double Ctrl-C pendant le déploiement ; retour de board impossible puis complété"
 NUM=$((NUM + 1))
@@ -456,6 +565,26 @@ expect "double Ctrl-C, code" "$RC" 130
 dit "double Ctrl-C : retour confirmé" "RETOUR COMPLET"
 etat_de_depart "double Ctrl-C"
 
+NUM=$((NUM + 1))
+G="$OUT/logs/$(printf '%02d' "$NUM")-ctrl-c-pendant-up.log"
+"${GOENV[@]}" SANS_REPETITION=1 REH_UP_LENT="$M/up-board.txt" REH_UP_SERVICE=board REH_REPONSES=OUI,OUI,OUI,OUI \
+  python3 -I "$OUT/shims/tty.py" bash "$OPS/dc-deployer.sh" "$COMMIT" "$STOCKAGE" "$IMPORT" > "$G" 2>&1 < /dev/null &
+TTY=$!
+PIDS="$PIDS $TTY"
+end=$((SECONDS + 900))
+until [ -s "$M/up-board.txt" ]; do
+  [ "$SECONDS" -lt "$end" ] && kill -0 "$TTY" 2> /dev/null || { sed 's/^/    | /' "$G"; die "« compose up » de board non atteint"; }
+  sleep 1
+done
+kill -INT "$TTY"
+wait "$TTY"
+RC=$?
+sed 's/^/    | /' "$G"
+expect "Ctrl-C pendant compose up, code" "$RC" 130
+expect "Ctrl-C pendant compose up : le « up » n'a pas été coupé" "$(tail -n 1 "$M/up-board.txt")" survecu
+dit "Ctrl-C pendant compose up : retour confirmé" "RETOUR COMPLET"
+etat_de_depart "Ctrl-C pendant compose up"
+
 deployer DC_PANNE=controles DC_PANNE_RETOUR=board
 expect "retour de board impossible, code" "$RC" 1
 dit "retour partiel annoncé" "RETOUR PARTIEL"
@@ -474,31 +603,71 @@ deployer
 expect "reprise, code" "$RC" 0
 dit "reprise annoncée" "REPRISE"
 dit "reprise : terminée" "DEPLOIEMENT COMMUN TERMINE"
+VOL=$(docker inspect "$(cid web)" --format '{{range .Mounts}}{{if eq .Destination "/etc/nginx/taskora-upstreams"}}{{.Name}}{{end}}{{end}}')
+volume() { docker run --rm --network none -v "$VOL:/u" --entrypoint sh "$P-web:latest" -c "$1"; }
+docker stop "$(cid web)" > /dev/null || die "arrêt de web"
+volume 'cp -p /u/upstreams.conf /u/repetition.sauve && echo "# abime" >> /u/upstreams.conf' || die "fichier d'amonts non abîmé"
+ids_avant=$(docker ps -aq --filter "label=com.docker.compose.project=$P" | sort | cksum)
 gs dc-retour.sh
-expect "retour à la demande, code" "$RC" 0
+expect "amonts illisibles partout, code" "$RC" 1
+dit "amonts illisibles : refus" "amonts illisibles"
+expect "amonts illisibles : aucun conteneur touché" "$(docker ps -aq --filter "label=com.docker.compose.project=$P" | sort | cksum)" "$ids_avant"
+expect "amonts illisibles : checkout inchangé" "$(git -C "$PROD" rev-parse HEAD)" "$COMMIT"
+volume 'mv /u/repetition.sauve /u/upstreams.conf' || die "fichier d'amonts non remis"
+gs dc-retour.sh
+expect "retour à la demande, web arrêté, code" "$RC" 0
+dit "web arrêté : amonts lus dans le volume" "amonts lus dans le volume"
 etat_de_depart "retour à la demande"
 expect "écriture par board après retour" "$(comment apres-retour)" 201
 
 # ------------------------------------------------------------------ RB5 : déploiement complet sous trafic
 etape RB5 "déploiement complet sous trafic"
-read_loop() { # chemin fichier : environ 5 requêtes par seconde
+read_loop() { # chemin fichier : environ 5 requêtes par seconde ; heure et corps de toute réponse inattendue
+  local c corps="$PRIVE/corps-$(basename "$2")"
   while [ -f "$OUT/run" ]; do
     s="$(now)"
-    echo "$s $(curl -s -m 2 -o /dev/null -w '%{http_code}' -H @"$PRIVE/h-a" "$BASE$1")" >> "$2"
+    : > "$corps"
+    c=$(curl -s -m 2 -o "$corps" -w '%{http_code}' -H @"$PRIVE/h-a" "$BASE$1")
+    echo "$s $c" >> "$2"
+    [ "$c" = 200 ] ||
+      echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $s $1 code=$c corps=$(head -c 400 "$corps" | tr '\r\n' '  ')" >> "$M/inattendus.txt"
     sleep 0.2
   done
+}
+# Journal de web AVANT et APRES sa recréation : un fichier par conteneur, suivi tant qu'il existe.
+suivre_web() {
+  local id vu="" n=0
+  while [ -f "$OUT/run" ]; do
+    id=$(docker inspect "$(cid web)" --format '{{.Id}}' 2> /dev/null)
+    if [ -n "$id" ] && [ "$id" != "$vu" ]; then
+      n=$((n + 1))
+      vu=$id
+      docker logs -f --timestamps "$id" > "$M/web-$n.log" 2>&1 &
+    fi
+    sleep 0.1
+  done
+  # shellcheck disable=SC2046 # un PID par argument
+  kill $(jobs -p) 2> /dev/null
 }
 write_loop() {
   n=0
   while [ -f "$OUT/run" ]; do
     n=$((n + 1))
     s="$(now)"
-    echo "$s $(comment "trafic-$n")" >> "$M/sonde-commentaire.txt"
+    : > "$PRIVE/corps-commentaire"
+    c=$(curl -s -m 10 -o "$PRIVE/corps-commentaire" -w '%{http_code}' -H @"$PRIVE/h-a" -H 'Content-Type: application/json' \
+      --data "{\"content\":\"trafic-$n\"}" "$BASE/api/cards/$CARD/comments")
+    echo "$s $c" >> "$M/sonde-commentaire.txt"
+    [ "$c" = 201 ] ||
+      echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $s commentaire code=$c corps=$(head -c 400 "$PRIVE/corps-commentaire" | tr '\r\n' '  ')" >> "$M/inattendus.txt"
     sleep 1
   done
 }
 touch "$OUT/run"
 : > "$M/sonde-commentaire.txt"
+: > "$M/inattendus.txt"
+suivre_web &
+PIDS="$PIDS $!"
 ROUTES="page:/ sante:/api/health tableaux:/api/boards compte:/api/me notifications:/api/notifications/unread-count"
 for r in $ROUTES; do
   : > "$M/sonde-${r%%:*}.txt"
@@ -512,6 +681,8 @@ t0=$(now)
 deployer
 expect "déploiement complet, code" "$RC" 0
 dit "terminé" "DEPLOIEMENT COMMUN TERMINE"
+dit "sauvegarde prouvée restaurable" "restauration prouvée"
+dit "après DC : corps annoncé refusé" "401 sur board:8080, 413 de l'extérieur"
 log "DUREE déploiement (portes, sauvegarde, recréations, contrôles) : $(elapsed "$t0") s"
 sleep 20
 rm -f "${OUT:?}/run"
@@ -525,8 +696,22 @@ for r in $ROUTES commentaire:POST; do
   log "COUPURE ${r%%:*} : $l ; codes $(awk '{print $2}' "$f" | sort | uniq -c | awk '{printf "%s×%s ", $2, $1}')"
   case "$l" in *"fini_en_échec=non") ok "${r%%:*} : rétabli" ;; *) ko "${r%%:*} : encore en échec à la fin" ;; esac
 done
-expect "amonts inchangés hors clés d'import" "$(show | grep -v '^IMPORT_' | cksum)" "$(grep -E '^[A-Z0-9_]+_(UPSTREAM|FREEZE|OWNER)=' "$M/depart.txt" | grep -v '^IMPORT_' | cksum)"
+# Cause d'une réponse 4xx ou 5xx inattendue : la ligne du corps et celles de web au même moment, avant et après.
+while read -r quand _ chemin code _; do
+  log "INATTENDU $quand $chemin $code"
+done < <(grep -E ' code=[45]' "$M/inattendus.txt")
+grep -E ' code=[45]' "$M/inattendus.txt" | head -n 20 >> "$OUT/journal.txt"
+grep -hE '"[A-Z]+ /api/[^ ]* HTTP/1\.[01]" (400|5[0-9][0-9]) ' "$M"/web-*.log 2> /dev/null | head -n 20 |
+  while IFS= read -r l; do log "INATTENDU web : $l"; done
+[ -s "$M/web-2.log" ] && ok "journal de web gardé avant et après sa recréation" || ko "journal de web après recréation absent"
+CLES='^(IMPORT_T[12]_UPSTREAM|API_GATEWAY_UPSTREAM|GATEWAY_LOGIN_LIMIT)='
+expect "amonts inchangés hors clés ajoutées" "$(show | grep -vE "$CLES" | cksum)" "$(grep -E '^[A-Z0-9_]+_(UPSTREAM|FREEZE|OWNER)=' "$M/depart.txt" | grep -vE "$CLES" | cksum)"
 expect "clés d'import" "$(show | grep -c '^IMPORT_T[12]_UPSTREAM=api:80$')" 2
+expect "gateway non routée" "$(show | grep -cxE 'API_GATEWAY_UPSTREAM=legacy|GATEWAY_LOGIN_LIMIT=off')" 2
+expect "gateway non démarrée" "$(docker ps -aq --filter "name=^$P-gateway-1\$" | wc -l | tr -d ' ')" 0
+expect "fichier d'amonts : lignes de la production inchangées" \
+  "fichier-amonts $(fichier_amonts | grep -vE 'upstream_import_t[12] |upstream_api_gateway |gateway_login_limit ' | cksum)" "$(grep '^fichier-amonts ' "$M/depart.txt")"
+corps_annonces "après DC"
 expect "base et convertisseur non recréés" "$(depart_ids | cksum)" "$(tail -2 "$M/depart.txt" | cksum)"
 expect "checkout sur le commit déployé" "$(git -C "$PROD" rev-parse HEAD)" "$COMMIT"
 expect "fichier non suivi préservé" "$(cksum < "$PROD/note-non-suivie.txt")" "$(printf 'fichier non suivi à préserver\n' | cksum)"
