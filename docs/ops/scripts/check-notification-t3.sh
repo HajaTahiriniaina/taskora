@@ -43,6 +43,7 @@ if reseaux=$(docker inspect "$PROJET-notification-1" --format '{{range $k, $v :=
   [[ " $reseaux" == *" ${PROJET}_push_egress "* ]]; then echo "sortie réseau : attachée"
 else bad "réseau de sortie non attaché à notification"; fi
 
+import_attendre "$T0"
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { printf '%s\n' "$W" | grep -cE "$1"; }
 occ=$(import_occupe <<< "$W")
@@ -53,7 +54,7 @@ i200=$(n '"POST /internal/notifications HTTP/1\.1" 200 [0-9]+ upstream=[0-9.]+:8
 irefus=$(n '"POST /internal/notifications HTTP/1\.1" (401|403|404|413) ')
 echo "requêtes web : $q ; 5xx : $x ; appels de board servis par notification : $i200 ; refusés : $irefus"
 echo "503 « import en cours » (à part) : $occ"
-! import_bloque <<< "$W" || bad "import bloqué : plus de 3 réponses 503 « import en cours », ou aucun 201 ni 400 de l'import après la dernière"
+! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
 [ "$x" = 0 ] || bad "$x réponses 5xx"
 [ "$irefus" = 0 ] || bad "appel interne refusé : le message de board est perdu (outbox FAILED)"
 
