@@ -36,10 +36,14 @@ a=$(att_amont ATTACHMENT_T1_UPSTREAM) || a=illisible
 echo "ATTACHMENT_T1_UPSTREAM=$a"
 [ "$a" = attachment:8080 ] || bad "T1 n'est pas servie par attachment"
 
+import_attendre "$T0"
 W=$(docker logs --since "$T0" "$PROJET-web-1" 2>&1) || { bad "journal de web illisible (docker logs)"; W=""; }
 n() { grep -cE "$1" <<< "$W"; }
 q=$(n '" [0-9]{3} ')
-x=$(n '" 5[0-9]{2} ')
+occ=$(import_occupe <<< "$W")
+x=$(($(n '" 5[0-9]{2} ') - occ))
+echo "503 « import en cours » (à part) : $occ"
+! import_bloque <<< "$W" || bad "$IMPORT_BLOQUE_DIT"
 [ "$q" -ge 1 ] || bad "aucune requête dans le journal de web depuis T0 : rien n'est contrôlé"
 echo "requêtes web : $q ; 5xx : $x ; sur /uploads/ : $(n ' /uploads/[^"]*" [0-9]{3} ') requêtes, 403 : $(n ' /uploads/[^"]*" 403 '), 404 : $(n ' /uploads/[^"]*" 404 ') (sondes comprises)"
 [ "$x" = 0 ] || {
