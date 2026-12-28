@@ -154,6 +154,11 @@ if [ -n "${REH_MEMOIRE:-}" ] && [ "${1:-}" = info ]; then
   echo "$REH_MEMOIRE"
   exit 0
 fi
+# Une image sans étiquette (web ou api construits hors du déploiement commun).
+if [ -n "${REH_SANS:-}" ] && [ "${1:-}" = image ] && [ "${2:-}" = inspect ] && [ "${3:-}" = "$REH_SANS" ]; then
+  echo ""
+  exit 0
+fi
 # Les images construites ici n'ont pas l'étiquette de révision du déploiement commun.
 if [ -n "${REH_REVISION:-}" ] && [ "${1:-}" = image ] && [ "${2:-}" = inspect ]; then
   case "$*" in *image.revision*) echo "$REH_REVISION"; exit 0 ;; esac
@@ -255,7 +260,7 @@ lancer() { # nom script [VAR=val...] : joue un script de go dans son propre grou
   shift 2
   rm -f "$OUT/marque"
   # INT est ignoré dans un travail d'arrière-plan : rétabli avant exec pour simuler Ctrl-C.
-  "${GOENV[@]}" REH_MARQUE="$OUT/marque" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' bash "$OPS/$script" > "$G" 2>&1 &
+  "${GOENV[@]}" REH_MARQUE="$OUT/marque" "$@" perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = $SIG{HUP} = "DEFAULT"; exec @ARGV or die' bash "$OPS/$script" > "$G" 2>&1 &
   GO_PID=$!
 }
 attendre() { # description commande... : jusqu'à ce que la commande réussisse, script toujours en cours
@@ -443,6 +448,11 @@ porte_rouge "image d'un autre code" "ne porte pas le code" REH_REVISION="$(git -
 gs go-import-t2.sh DRY=1
 expect "toutes les portes, code" "$RC" 0
 expect "amont T2 après DRY" "$(amont IMPORT_T2_UPSTREAM)" api:80
+for s in web api; do dit "révision de $s prouvée" "$s : image au commit $HEAD_SHA"; done
+img="$(docker inspect -f '{{.Image}}' "$(cid web)")" || die "image de web"
+gs go-import-t2.sh DRY=1 REH_SANS="$img"
+expect "web sans étiquette, code" "$RC" 0
+dit "web sans étiquette, dit" "web : image sans étiquette de révision"
 routes "avant la bascule" symfony
 
 # ------------------------------------------------------------------ RB2 : bascule
@@ -451,6 +461,7 @@ gs go-import-t2.sh
 expect "bascule, code" "$RC" 0
 dit "bascule confirmée" "T2 D'IMPORT BASCULEE"
 RETOUR="$(sed -n 's/^Retour arrière : //p' "$G" | tail -1)"
+dit "consigne d'après retour annoncée" "ne pas recharger le tableau"
 [ -n "$RETOUR" ] || die "commande de retour absente"
 routes "après la bascule" import
 ARGS=(essai)
@@ -490,7 +501,12 @@ expect "la boucle du front aboutit" "$(cat "$OUT/rb4.code")" 0
 expect "en attente, copiés, en échec, total" "$(etat "$R4")" "200 0 10 0 10"
 n="$(pj "$R4")"
 log "pièces jointes : $n pour 10 fichiers"
-expect "aucune perte, un doublon au plus" "$([ "$n" -ge 10 ] && [ "$n" -le 11 ] && echo oui || echo non)" oui
+# Pièce par pièce : chacune sur sa carte, avec sa taille ; les lignes en trop sont des doublons.
+vu="$(sql "SELECT CONCAT_WS('|', c.title, a.name, a.size) FROM taskora.attachment a JOIN taskora.card c ON c.id = a.card_id WHERE c.board_id = $R4")" || vu=""
+attendues="$(for i in 0 1 2 3 4 5 6 7 8 9; do echo "Carte $((i % 5))|f$i.bin|2097152"; done)"
+expect "aucune perte : chaque pièce sur sa carte, entière" \
+  "$([ "$(sort -u <<< "$vu")" = "$(sort <<< "$attendues")" ] && echo oui || echo non)" oui
+expect "un doublon au plus" "$([ "$n" -ge 10 ] && [ "$n" -le 11 ] && echo oui || echo non)" oui
 routes "après le retour" symfony
 
 # ------------------------------------------------------------------ RB5 : écritures croisées
@@ -501,11 +517,13 @@ T_REF="$B"
 boucle "$T_REF" && expect "référence entièrement Symfony" "$SERVI" symfony || ko "référence : $CODE"
 ref="$(image "$T_REF")"
 expect "référence : lignes (cartes et pièces jointes)" "$(grep -c . <<< "$ref")" 8
+recus() { sql "SELECT COUNT(*) FROM attachment.import_file_receipt"; }
 for sens in api:80 import:8080; do
   autre=import:8080
   [ "$sens" = api:80 ] || autre=api:80
   importe croise
   C="$B"
+  r0="$(recus)"
   vers "$sens"
   (boucle "$C"; echo $? > "$OUT/rb5.code") &
   BOUCLE_PID=$!
@@ -516,6 +534,10 @@ for sens in api:80 import:8080; do
   BOUCLE_PID=""
   expect "départ $sens : boucle" "$(cat "$OUT/rb5.code")" 0
   expect "départ $sens : état" "$(etat "$C")" "200 0 8 0 8"
+  # Seul import-service laisse un reçu : entre 1 et 7 sur 8, les DEUX côtés ont copié.
+  d=$(($(recus) - r0))
+  log "départ $sens : $d fichiers sur 8 copiés par import-service"
+  expect "départ $sens : les deux côtés ont copié" "$([ "$d" -ge 1 ] && [ "$d" -le 7 ] && echo oui || echo non)" oui
   vu="$(image "$C")"
   # « 0 écart non nommé » (SC-IMPORT-023) : lignes comptées, un fichier copié deux fois est un écart.
   expect "départ $sens : lignes, doublons compris" "$(grep -c . <<< "$vu")" "$(grep -c . <<< "$ref")"
@@ -524,7 +546,7 @@ for sens in api:80 import:8080; do
 done
 
 # ------------------------------------------------------------------ RB6 : interruptions
-etape RB6 "bascule interrompue par deux Ctrl-C : retour confirmé"
+etape RB6 "bascule interrompue : deux Ctrl-C, puis terminal fermé seul : retour confirmé"
 vers api:80
 jeton login
 lancer double-interruption go-import-t2.sh REH_LENT="set IMPORT_T2_UPSTREAM=api:80"
@@ -536,12 +558,28 @@ fin_lancement
 expect "code" "$RC" 130
 dit "retour confirmé" "T2 d'import de nouveau servie par Symfony."
 expect "amont T2" "$(amont IMPORT_T2_UPSTREAM)" api:80
+lancer terminal-ferme go-import-t2.sh
+attendre "la commutation" commutee
+kill -HUP -- "-$GO_PID"
+fin_lancement
+expect "terminal fermé, code" "$RC" 130
+dit "terminal fermé : retour confirmé" "T2 d'import de nouveau servie par Symfony."
+expect "terminal fermé : amont T2" "$(amont IMPORT_T2_UPSTREAM)" api:80
 
 # ------------------------------------------------------------------ RB7 : porte rouge, puis seconde bascule
-etape RB7 "erreur au journal d'attachment : refus ; puis seconde bascule"
+etape RB7 "erreur au journal d'attachment : refus avant, retour automatique après ; puis seconde bascule"
 gs go-import-t2.sh REH_AJOUT=" ERROR simulee" REH_AJOUT_DE=attachment
 expect "porte d'état rouge, code" "$RC" 1
 expect "amont T2" "$(amont IMPORT_T2_UPSTREAM)" api:80
+# L'erreur n'apparaît qu'une fois T0 écrit, juste avant la commutation : le contrôle à chaud est rouge.
+rm -f "$D_IMPORT_DIR/i2-T0.txt"
+gs go-import-t2.sh REH_AJOUT=" INFO neutre" REH_AJOUT_DE=attachment REH_SUITE=" ERROR simulee" REH_SUITE_SI="$D_IMPORT_DIR/i2-T0.txt"
+expect "contrôle rouge après la commutation, code" "$RC" 1
+dit "contrôle rouge" "ROUGE : erreurs dans le journal de attachment"
+dit "retour automatique" "== RETOUR ARRIERE"
+dit "retour automatique confirmé" "T2 d'import de nouveau servie par Symfony."
+dit "retour automatique : consigne" "ne pas recharger le tableau"
+expect "retour automatique : amont T2" "$(amont IMPORT_T2_UPSTREAM)" api:80
 gs go-import-t2.sh
 expect "seconde bascule, code" "$RC" 0
 
@@ -567,18 +605,8 @@ done
 importe vingt
 ok "import de 20 Mio pendant les transferts"
 wait "${PIDS[@]}"
-kill "${RELEVE_PIDS[@]}" 2> /dev/null
-wait "${RELEVE_PIDS[@]}" 2> /dev/null
-RELEVE_PIDS=()
 for b in "${G4[@]}"; do
   expect "transfert $b" "$(cat "$OUT/gros-$b.code") $(etat "$b")" "0 200 0 2 0 2"
-done
-for s in import:1229 attachment:921; do
-  svc=${s%:*}
-  cg="$(cgroupe "$svc")"
-  e="$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}} {{.State.ExitCode}} {{.State.Running}}' "$(cid "$svc")")" || e=""
-  if m="$(juger_memoire "$svc" "${s#*:}" "$OUT/logs/$svc-memoire.txt" "$cg" "$e")"; then ok "$m"; else ko "$m"; fi
-  log "information, $svc : memory.events $(tr '\n' ' ' < "$cg/memory.events" 2> /dev/null || echo illisible)"
 done
 importe mille
 t0="$(now)"
@@ -586,6 +614,16 @@ appel DELETE "/api/boards/$B/trello-files"
 log "« Laisser sur Trello » sur 1 200 fichiers : $(elapsed "$t0") s, réponse $CODE"
 expect "1 200 fichiers laissés en un appel" "$CODE $SERVI $(jq -r .pending "$CORPS")" "200 import 0"
 expect "liens écrits, une fois chacun" "$(sql "SELECT SUM((CHAR_LENGTH(description) - CHAR_LENGTH(REPLACE(description, '- [f', ''))) DIV 4) FROM taskora.card WHERE board_id = $B")" 1200
+kill "${RELEVE_PIDS[@]}" 2> /dev/null
+wait "${RELEVE_PIDS[@]}" 2> /dev/null
+RELEVE_PIDS=()
+for s in import:1229 attachment:921; do
+  svc=${s%:*}
+  cg="$(cgroupe "$svc")"
+  e="$(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}} {{.State.ExitCode}} {{.State.Running}}' "$(cid "$svc")")" || e=""
+  if m="$(juger_memoire "$svc" "${s#*:}" "$OUT/logs/$svc-memoire.txt" "$cg" "$e")"; then ok "$m"; else ko "$m"; fi
+  log "information, $svc : memory.events $(tr '\n' ' ' < "$cg/memory.events" 2> /dev/null || echo illisible)"
+done
 
 # ------------------------------------------------------------------ journaux (RB9 : nettoyage, dans cleanup)
 etape JOURNAUX "aucun secret, jeton ni nom de fichier"
