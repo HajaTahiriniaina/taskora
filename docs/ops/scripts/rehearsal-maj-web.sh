@@ -63,7 +63,6 @@ unset COMPOSE_PROFILES
 PROFILS=(--profile identity --profile board --profile attachment --profile notification --profile import --profile gateway)
 dc() { (cd "$OUT/prod" && docker compose "${PROFILS[@]}" "$@"); }
 cid() { echo "$P-$1-1"; }
-health() { docker inspect -f '{{.State.Health.Status}}' "$(cid "$1")" 2> /dev/null; }
 show() { dc exec -T web taskora-upstream show < /dev/null; }
 commuter() { dc exec -T web taskora-upstream set "$@" < /dev/null > /dev/null 2>&1; }
 sql() { dc exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh "$1" < /dev/null; }
@@ -302,11 +301,8 @@ docker stop "$(cid converter)" > /dev/null || die "arrêt du convertisseur"
 gs precontrole "$SHA" DRY=1
 refus "pré-contrôle rouge" "pré-contrôle rouge"
 docker start "$(cid converter)" > /dev/null || die "redémarrage du convertisseur"
-end=$((SECONDS + 300))
-until [ "$(health converter)" = healthy ]; do
-  [ "$SECONDS" -lt "$end" ] || die "convertisseur pas sain"
-  sleep 2
-done
+# Sans contrôle de santé dans le compose : en marche suffit, comme pour le pré-contrôle.
+expect "convertisseur relancé" "$(docker inspect "$(cid converter)" --format '{{.State.Running}}')" true
 AUTRES="$(autres)"
 gs dry "$SHA" DRY=1
 expect "portes vertes, code" "$RC" 0
