@@ -473,3 +473,11 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 ## 2026-12-29 : Q-T2-3 favorable (D-QT23)
 - Trello ne redirige pas ses téléchargements sur les trois pièces essayées par l'utilisateur avec un vrai compte (bloc de `docs/ops/commandes-apres-dc.md` §8.1) : un classeur, une image et une présentation de 2024, chacun `statut 200` seul. Résultat transmis par le coordinateur ; ni adresse, ni nom de fichier, ni identifiant conservés ici.
 - Conséquence : la liste des hôtes d'import-service reste `trello.com` et `api.trello.com` ; `TRELLO_REDIRECTION=verifiee` peut être posé pour `go-import-t2.sh`. Si Trello redirigeait un jour, le fichier finirait en échec visible `Téléchargement impossible (réseau)`, sans envoi du jeton ailleurs.
+
+## 2026-12-29 : contrôle d'essai d'import T2 (D-I2-CONFORME)
+- 29/12/2026 : `check-import-t2.sh essai` : `CONTROLE essai : CONFORME`, transmis par le coordinateur. Bascule contrôlée : `T0=2026-12-29T10:58:04Z`. Essai : transferts 1, fichiers copiés par import-service 1, « Laisser sur Trello » 1. Toutes les tranches et la gateway sont basculées.
+
+## 2026-12-29 : retrait de Symfony sans délai de conservation (D-RETRAIT-SYMFONY)
+- Décision de l'utilisateur, transmise par le coordinateur : « Pas besoin de conserver le projet Symfony vu que c'est encore en développement local. »
+- Les délais de conservation (4 h après G2, 7 jours sans route vers `api:80`, image gardée 30 jours) tombent. Restent exigés : inventaire de ce qui dépend encore de Symfony, étiquette git avant le retrait de `backend/`, répétition en CI, sauvegarde de la base prouvée avant le geste de production.
+- Hors de cette décision : les tables de Symfony (F4) et tout volume de données, conservés.
