@@ -33,7 +33,13 @@ La gateway ne sert pas l'écoute 8088 : aucun changement demandé. À adapter av
 - Passe E de `import-compat`, après IT2-1 et IT2-2 : `IMPORT_T2_UPSTREAM=import:8080`, 6 routes, puis retour (SC-IMPORT-066). Le transfert réel n'y est pas jouable : le client refuse toute adresse privée, donc tout Trello simulé dans la pile. À décider pour la répétition : simulateur sur une adresse publique factice (réseau Docker en `198.41.0.0/24` par exemple, aucune sortie), plutôt qu'un réglage qui affaiblirait la liste blanche.
 
 ## IT2-4. Mesure de mémoire et répétition
-4 transferts simultanés de fichiers de 100 Mio pendant un import de 20 Mio : aucun arrêt 137, `import` ≤ 1 229 Mio, `attachment` ≤ 90 % de sa limite. Répétition RB0–RB9 avec RB4 (retour arrière pendant une copie, SC-IMPORT-024) et RB5 (écritures croisées, SC-IMPORT-023).
+4 transferts simultanés de fichiers de 100 Mio pendant un import de 20 Mio. Critère (décision de Paul du 28/12/2026, [decisions.md](../../specs/decisions.md)) :
+- mémoire **anonyme** (`anon` de `memory.stat`) : `import` ≤ 1 229 Mio, `attachment` ≤ 921 Mio (90 % de sa limite). Relevée en continu, maximum gardé : une lecture toutes les 20 ms (plus le temps de lecture) ; l'intervalle réel le plus long est affiché ;
+- `oom_kill` à 0 (`memory.events`), aucun code 137, aucun redémarrage ;
+- relevé vide, illisible (même une seule lecture), interrompu, ou avec un trou de plus d'1 s : rouge ;
+- `memory.peak` compte le cache de fichiers, que le noyau reprend : mesuré et affiché, sans juger.
+
+Jugement : [memoire-import-t2.sh](../../ops/scripts/memoire-import-t2.sh), test à bouchons `test-memoire-import-t2.sh`. Répétition RB0–RB9 avec RB4 (retour arrière pendant une copie, SC-IMPORT-024) et RB5 (écritures croisées, SC-IMPORT-023).
 
 ## IT2-5. Ce que les tests de service prouvent déjà, et ce qui reste (27/12/2026)
 | Scénario | Couvert en intégration, Symfony étant réécrit en SQL d'après le PHP | Reste, avec nginx ou compose |
