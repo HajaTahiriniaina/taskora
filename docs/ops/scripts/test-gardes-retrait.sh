@@ -35,6 +35,11 @@ echo apres > docker-compose.yml
 "${G[@]}" commit -q -am cible && "${G[@]}" push -q origin HEAD:main || exit 1
 CIBLE=$(git rev-parse HEAD)
 "${G[@]}" clone -q "$T/origin.git" "$T/prod" 2> /dev/null || exit 1
+RAPPORT="$T/src/docs/reviews/2000-01-01-repetition-retrait.md"
+mkdir -p "$T/src/docs/reviews" "$T/hors"
+rapport() { printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$1" > "$RAPPORT"; }
+rapport "$CIBLE"
+echo marque-hors-depot > "$T/hors/surcouche.yml"
 
 cat > "$T/shims/docker" << 'STUB'
 #!/bin/sh
@@ -82,7 +87,12 @@ case "$1" in
     esac ;;
   inspect)
     case "$a" in
-      *config_files*) echo "$STUB_PROD/docker-compose.yml"; exit 0 ;;
+      *config_files*)
+        case "$a" in *-api-1*) [ ! -f "$S/config-api-ko" ] || exit 1 ;; esac
+        if [ -f "$S/surcouche" ]; then echo "$STUB_PROD/docker-compose.yml,$(cat "$S/surcouche")"
+        else echo "$STUB_PROD/docker-compose.yml"; fi
+        exit 0 ;;
+      *image.revision*) cat "$S/rev-$(svc_de "$2")" 2> /dev/null; exit 0 ;;
     esac
     c=$2 s=$(svc_de "$2")
     if [ "$s" = api ] && [ "$(lu api marche)" = absent ]; then exit 1; fi
@@ -109,6 +119,12 @@ case "$1" in
     esac ;;
   exec)
     case "$a" in
+      *_URL*)
+        # La comparaison est jouée pour de vrai, avec les variables « du conteneur ».
+        shift 2
+        exec env -i NOTIFICATION_INTERNAL_URL="$(lu url-NOTIFICATION_INTERNAL_URL http://web:8088)" \
+          STORAGE_INTERNAL_URL="$(lu url-STORAGE_INTERNAL_URL http://web:8088)" \
+          INVITATION_CLAIM_URL="$(lu url-INVITATION_CLAIM_URL http://web:8088)" "$@" ;;
       *"-api-1 cat /proc/net/tcp"*) echo "  sl  local_address rem_address   st"; cat "$S/tcp" 2> /dev/null; exit 0 ;;
       *"-N -B"*) cat > /dev/null; printf 'CNT\ttaskora.a\t%s\nTAB\ttaskora.a\n' "$(lu restaurees 3)" ;;
       *) exit 0 ;;
@@ -116,7 +132,11 @@ case "$1" in
   compose)
     case "$a" in
       *"config -q"*) exit 0 ;;
-      *"config --format json"*) printf '{"services":{"web":{"environment":{"IDENTITY_UPSTREAM":"%s","API_GATEWAY_UPSTREAM":"gateway:8080"}}}}\n' "$(lu env-identity identity:8080)" ;;
+      *"config --format json"*)
+        # Checkout d'avant : les défauts de l'ancien compose désignent Symfony, sans rien dans le .env.
+        if grep -q avant "$STUB_PROD/docker-compose.yml"; then
+          echo '{"services":{"web":{"environment":{"IDENTITY_UPSTREAM":"api:80","BOARD_T1_UPSTREAM":"api:80","TRASH_PURGE_OWNER":"api","API_GATEWAY_UPSTREAM":"legacy"}}}}'
+        else printf '{"services":{"web":{"environment":{"IDENTITY_UPSTREAM":"%s","API_GATEWAY_UPSTREAM":"gateway:8080"}}}}\n' "$(lu env-identity identity:8080)"; fi ;;
       *"taskora-upstream show"*) cat "$S/amonts" ;;
       *"taskora-upstream set"*)
         for x in "$@"; do :; done
@@ -137,12 +157,15 @@ case "$1" in
         echo " Container $P-web-1  Running"; [ ! -f "$S/recree" ] || echo " Container $P-board-1  Recreate" ;;
       *--dry-run*"--no-deps"*)
         for x in "$@"; do :; done
+        [ ! -f "$S/simu-$x-ko" ] || exit 1
         echo " Container $P-$x-1  Recreate"; [ ! -f "$S/trop" ] || echo " Container $P-attachment-1  Recreate" ;;
       *--dry-run*) echo "simulation sans fin (dépendances à exécution unique)" >&2; exit 1 ;;
       *" up "*)
         for x in "$@"; do :; done
         case "$x" in
-          api) echo marche > "$S/api" ;;
+          api)
+            echo marche > "$S/api"
+            (IFS=:; for f in $COMPOSE_FILE; do echo "# $f"; cat "$f"; done) > "$S/retour-fichiers" ;;
           *) lu "latest-$x" "sha256:vieux-$x" > "$S/img-$x" ;;
         esac ;;
       *) exit 0 ;;
@@ -204,13 +227,14 @@ jouer() { # jouer "ARGS" [VAR=val...] ; sortie dans $O, code dans $R
     "$@" /bin/bash "$T/src/docs/ops/scripts/go-retrait.sh" $args 2>&1 < /dev/null)
   R=$?
 }
-changements() { grep -cE '^docker (build|tag|stop|start|rm) |^docker compose .* up -d|taskora-upstream set' "$S/appels" | tail -n 1; }
+changements() { grep -E '^docker (build|tag|stop|start|rm) |^docker compose .* up -d|taskora-upstream set' "$S/appels" | grep -vc -- --dry-run | tail -n 1; }
 simules() { grep -cE '^docker compose .*--dry-run' "$S/appels" | tail -n 1; }
 tete() { git -C "$T/prod" rev-parse HEAD; }
 img() { cat "$S/img-$1" 2> /dev/null || echo "sha256:vieux-$1"; }
 api_est() { cat "$S/api" 2> /dev/null || echo marche; }
 amont_api() { sed -n 's/^API_GATEWAY_UPSTREAM=//p' "$S/amonts"; }
 reussit() { expect "$1 : code" "$R" 0; dit "$1 : verdict" "$O" "$2"; }
+tait() { if grep -qF -- "$3" <<< "$2"; then bad "$1 : « $3 » affiché"; else ok "$1"; fi; }
 refuse() { expect "$1 : code" "$R" 1; dit "$1 : motif" "$O" "$2"; expect "$1 : rien de changé" "$(changements)" 0; }
 jusqua() { # jusqua GESTE : joue preparer puis les gestes, jusqu'à celui-ci compris
   neuf
@@ -263,23 +287,23 @@ sed -i '' 's/^BOARD_T2_UPSTREAM=.*/BOARD_T2_UPSTREAM=api:80/' "$S/amonts"
 jouer sauvegarde
 refuse "amont sur api:80" "amonts encore sur Symfony : BOARD_T2_UPSTREAM=api:80"
 amonts > "$S/amonts"
-echo api:80 > "$S/env-identity"
 jouer sauvegarde DRY=1
 reussit "sauvegarde DRY" "DRY : portes vertes"
-dit ".env : clé signalée" "$O" "A CHANGER PAR VOUS dans le .env racine (ligne à retirer, la valeur par défaut est la bonne) : IDENTITY_UPSTREAM"
-if grep -qF 'api:80' <<< "$(grep 'A CHANGER' <<< "$O")"; then bad ".env : une valeur est affichée"; else ok ".env : aucune valeur affichée"; fi
-rm "${S:?}/env-identity"
+tait "avant l'avance du checkout : aucun avis .env (les défauts de l'ancien compose ne sont pas le .env)" "$O" "A CHANGER"
 
 # ---------------------------------------------------------------- les cinq gestes
 jusqua preparer
 jouer sauvegarde
 reussit "geste 1" "GESTE 1 FAIT"
+dit "geste 1 : consigne" "$O" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
+tait "geste 1 : aucun avis .env" "$O" "A CHANGER"
 for f in dump-retrait-1.sql jwt-keys.tar upstreams.conf; do
   expect "geste 1 : $f non vide, en 0600" "$([ -s "$D/$f" ] && stat -f %Lp "$D/$f")" 600
 done
 expect "geste 1 : image d'api gardée" "$(cat "$S/avant-api")" sha256:vieux-api
 jouer gateway
 reussit "geste 2" "GESTE 2 FAIT"
+dit "geste 2 : consigne" "$O" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
 expect "geste 2 : image préparée" "$(img gateway)" sha256:neuf-gateway
 expect "geste 2 : checkout avancé" "$(tete)" "$CIBLE"
 expect "geste 2 : /api/ par la gateway à la fin" "$(amont_api)" gateway:8080
@@ -288,13 +312,16 @@ jouer gateway
 dit "geste 2 rejoué : déjà fait" "$O" "DEJA FAIT"
 jouer web
 reussit "geste 3" "GESTE 3 FAIT"
+dit "geste 3 : consigne" "$O" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
 expect "geste 3 : image préparée" "$(img web)" sha256:neuf-web
 dit "geste 3 : fichier d'amonts" "$O" "identique à l'octet près"
 jouer arret-api
 reussit "geste 4" "GESTE 4 FAIT"
+dit "geste 4 : consigne" "$O" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
 expect "geste 4 : api arrêté" "$(api_est)" arrete
 jouer supprime-api
 reussit "geste 5" "GESTE 5 FAIT"
+dit "geste 5 : consigne" "$O" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
 expect "geste 5 : api supprimé" "$(api_est)" absent
 dit "geste 5 : aucune recréation" "$O" "aucune recréation"
 expect "aucun « down », aucun volume supprimé" "$(grep -cE ' down|volume rm|docker rm (-[a-z]*v|--volumes)' "$S/appels")" 0
@@ -398,6 +425,179 @@ for sig in INT HUP; do
   expect "$sig pendant le geste 2 : état d'avant" "$(img gateway) $(tete) $(amont_api)" "sha256:vieux-gateway $DEPART gateway:8080"
 done
 
+# ---------------------------------------------------------------- avis .env : après l'avance du checkout seulement
+jusqua sauvegarde
+jouer gateway
+dit "geste 2, .env propre" "$O" "aucune clé de web ne désigne encore Symfony"
+tait "geste 2, .env propre : pas d'avis" "$O" "A CHANGER"
+jusqua sauvegarde
+echo api:80 > "$S/env-identity"
+jouer gateway
+dit "geste 2 : clé restée dans le .env signalée, elle seule" "$(grep 'A CHANGER' <<< "$O" | sed 's/ *$//')" \
+  "A CHANGER PAR VOUS dans le .env racine (ligne à retirer, la valeur par défaut est la bonne) : IDENTITY_UPSTREAM"
+tait "geste 2 : les défauts de l'ancien compose ne sont pas nommés" "$O" "BOARD_T1_UPSTREAM"
+tait ".env : aucune valeur affichée" "$(grep 'A CHANGER' <<< "$O")" "api:80"
+jouer web
+dit "geste 3 : clé toujours signalée" "$O" "A CHANGER PAR VOUS"
+
+# ---------------------------------------------------------------- MAJEUR 2 : retour du geste 5 prouvé avant « docker rm »
+jusqua preparer
+: > "$S/config-api-ko"
+: > "$S/appels"
+jouer sauvegarde
+refuse "fichiers compose d'api illisibles au geste 1" "fichiers compose d'api illisibles"
+jouer gateway
+dit "fichiers d'api illisibles : geste 1 non fait" "$O" "geste 1 (sauvegarde) non fait"
+jusqua preparer
+echo "$T/hors/absente.yml" > "$S/surcouche"
+: > "$S/appels"
+jouer sauvegarde
+refuse "surcouche introuvable au geste 1" "fichier compose d'api illisible"
+
+# surcouche hors du dépôt : copiée au geste 1, employée par le retour même si l'original a disparu
+jusqua preparer
+cp "$T/hors/surcouche.yml" "$T/hors/copie.yml"
+echo "$T/hors/copie.yml" > "$S/surcouche"
+for g in sauvegarde gateway web arret-api supprime-api; do
+  jouer "$g"
+  [ "$R" = 0 ] || bad "surcouche, geste $g : $O"
+done
+rm "${T:?}/hors/copie.yml"
+jouer "retour supprime-api"
+reussit "surcouche disparue : retour 5" "RETOUR CONFIRME (supprime-api)"
+f=$(cat "$S/retour-fichiers" 2> /dev/null)
+dit "retour 5 : surcouche employée" "$f" "marque-hors-depot"
+dit "retour 5 : compose d'avant le retrait" "$f" "avant"
+tait "retour 5 : pas le compose du retrait" "$f" "apres"
+
+jusqua arret-api
+: > "$S/simu-api-ko"
+jouer supprime-api
+refuse "retour d'api non simulable : geste 5 refusé" "retour impossible"
+expect "retour non simulable : api gardé, arrêté" "$(api_est)" arrete
+expect "retour non simulable : aucun « docker rm » d'api" "$(grep -c '^docker rm .*-api-1' "$S/appels")" 0
+jouer supprime-api DRY=1
+expect "retour non simulable, DRY : code" "$R" 1
+rm "${S:?}/simu-api-ko"
+jouer supprime-api DRY=1
+reussit "geste 5 DRY : retour prouvé" "DRY : portes vertes"
+rm -rf "${D:?}/compose-api"
+jouer supprime-api
+refuse "copies compose absentes : geste 5 refusé" "retour impossible"
+jusqua arret-api
+jouer supprime-api
+reussit "geste 5" "GESTE 5 FAIT"
+simu=$(grep -nE -- '--dry-run up -d --no-deps --no-build api$' "$S/appels" | head -n 1 | cut -d: -f1)
+suppr=$(grep -nE '^docker rm .*-api-1' "$S/appels" | head -n 1 | cut -d: -f1)
+expect "simulation du retour avant la suppression" "$([ -n "$simu" ] && [ -n "$suppr" ] && [ "$simu" -lt "$suppr" ] && echo oui)" oui
+
+# ---------------------------------------------------------------- avant le geste 4 : adresses internes
+jusqua web
+: > "$S/url-NOTIFICATION_INTERNAL_URL"
+jouer arret-api
+refuse "board sans NOTIFICATION_INTERNAL_URL" "board : NOTIFICATION_INTERNAL_URL"
+expect "adresse manquante : api en marche" "$(api_est)" marche
+jouer arret-api DRY=1
+expect "adresse manquante, DRY : code" "$R" 1
+rm "${S:?}/url-NOTIFICATION_INTERNAL_URL"
+echo http://valeur-a-taire:1 > "$S/url-STORAGE_INTERNAL_URL"
+jouer arret-api
+refuse "board, STORAGE_INTERNAL_URL ailleurs" "board : STORAGE_INTERNAL_URL"
+tait "adresse jamais affichée" "$O" "valeur-a-taire"
+rm "${S:?}/url-STORAGE_INTERNAL_URL"
+echo http://api:80 > "$S/url-INVITATION_CLAIM_URL"
+jouer arret-api
+refuse "identity, claim ailleurs que vers board" "identity : INVITATION_CLAIM_URL"
+tait "adresse du claim jamais affichée" "$O" "api:80"
+echo http://board:8080 > "$S/url-INVITATION_CLAIM_URL"
+jouer arret-api
+reussit "claim direct vers board accepté" "GESTE 4 FAIT"
+jusqua preparer
+: > "$S/url-STORAGE_INTERNAL_URL"
+jouer sauvegarde
+reussit "geste 1 : adresse manquante signalée sans bloquer" "GESTE 1 FAIT"
+dit "geste 1 : avertissement" "$O" "le geste 4 refusera"
+jouer "preparer $CIBLE"
+dit "préparer : avertissement" "$O" "le geste 4 refusera"
+
+# ---------------------------------------------------------------- DRY : état lu avant les gestes
+neuf
+echo "$DEPART" > "$S/rev-web"
+jouer "preparer $CIBLE" DRY=1
+reussit "DRY sur l'état de départ" "DRY : portes vertes"
+dit "DRY : checkout lu" "$O" "checkout de production : ${DEPART:0:12}"
+dit "DRY : code de web lu" "$O" "web : ${DEPART:0:12}"
+dit "DRY : image sans étiquette dite" "$O" "board : sans étiquette"
+dit "DRY : compte rendu accepté" "$O" "répétition : réussie sur $CIBLE"
+
+# ---------------------------------------------------------------- porte du compte rendu de répétition
+neuf
+rm "${RAPPORT:?}"
+jouer "preparer $CIBLE"
+refuse "sans compte rendu" "aucun compte rendu de répétition"
+printf 'REPETITION_RETRAIT_COMMIT=%s\n' "$CIBLE" > "$RAPPORT"
+jouer "preparer $CIBLE"
+refuse "compte rendu non réussi" "aucun compte rendu de répétition"
+rapport "$DEPART"
+jouer "preparer $CIBLE"
+refuse "compte rendu d'un autre code" "ne porte pas"
+rapport "$CIBLE"
+echo '# retouche' >> "$T/src/docs/ops/scripts/recette.sh"
+jouer "preparer $CIBLE"
+refuse "script changé depuis la répétition" "ne porte pas"
+"${G[@]}" -C "$T/src" checkout -q -- docs/ops/scripts/recette.sh
+# commit de fusion : le compte rendu nomme le commit répété, la cible est la fusion
+"${G[@]}" -C "$T/src" checkout -q -b lot "$CIBLE" && echo note > "$T/src/docs/note.md" &&
+  "${G[@]}" -C "$T/src" add docs/note.md && "${G[@]}" -C "$T/src" commit -q -m note &&
+  "${G[@]}" -C "$T/src" checkout -q --detach "$CIBLE" && "${G[@]}" -C "$T/src" merge -q --no-ff -m fusion lot &&
+  "${G[@]}" -C "$T/src" push -q origin HEAD:main || bad "fusion d'essai"
+FUSION=$("${G[@]}" -C "$T/src" rev-parse HEAD)
+"${G[@]}" -C "$T/prod" fetch -q origin
+jouer "preparer $FUSION" DRY=1
+reussit "commit de fusion accepté" "DRY : portes vertes"
+echo deux > "$T/src/frontend/Dockerfile"
+"${G[@]}" -C "$T/src" commit -q -am front && "${G[@]}" -C "$T/src" push -q origin HEAD:main || bad "commit d'essai"
+"${G[@]}" -C "$T/prod" fetch -q origin
+jouer "preparer $("${G[@]}" -C "$T/src" rev-parse HEAD)" DRY=1
+refuse "front changé depuis la répétition" "ne porte pas"
+"${G[@]}" -C "$T/src" checkout -q --detach "$CIBLE"
+
+# ---------------------------------------------------------------- workflows : zone des contrôles, journal sans secret
+W="$OPS/../../../.github/workflows"
+re=$(sed -n "s/^ *controles=\"\$(match '\(.*\)')\"\$/\1/p" "$W/ci.yml")
+expect ".env.example déclenche les contrôles" "$([ -n "$re" ] && grep -E "$re" <<< .env.example)" .env.example
+awk '/- name: Journaux des services Java en échec/ { f = 1 }
+  f && /^        run:/ { sub(/^        run: *\|?/, ""); print; g = 1; next }
+  g && /^          / { print substr($0, 11); next }
+  g && NF { exit }' "$W/controles.yml" > "$T/journal-ci.sh"
+printf '#!/bin/sh\necho "ligne de journal ${FUITE:-sans rien}"\n' > "$T/shims/compose-journal"
+chmod +x "$T/shims/compose-journal"
+journal_ci() { # journal_ci [valeur que le journal porte]
+  local n e=()
+  for n in INTERNAL_API_SECRET JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT \
+    INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD \
+    IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD; do e+=("$n=secret-factice-$n"); done
+  O=$(env -i PATH=/usr/bin:/bin RUNNER_TEMP="$T" COMPOSE="$T/shims/compose-journal" FUITE="${1:-}" "${e[@]}" \
+    /bin/bash -eo pipefail "$T/journal-ci.sh" 2>&1)
+  R=$?
+}
+journal_ci
+expect "journal sans secret : code" "$R" 0
+dit "journal sans secret : affiché" "$O" "ligne de journal"
+for n in DB_ROOT_PASSWORD INTERNAL_API_SECRET; do
+  journal_ci "secret-factice-$n"
+  expect "journal avec $n : code" "$R" 1
+  tait "journal avec $n : valeur jamais affichée" "$O" "secret-factice"
+done
+
+# ---------------------------------------------------------------- page : ce que l'utilisateur doit savoir
+PAGE_TXT=$(tr '\n' ' ' < "$OPS/../commandes-retrait-symfony.md")
+for x in "security add-generic-password -s taskora-recette -a ADRESSE -w" "5, 4, 3, 2" "24 h" "REDEMARRAGE_VOULU" \
+  "--remove-orphans" "compte de recette"; do
+  dit "page : « $x »" "$PAGE_TXT" "$x"
+done
+tait "page : ancien ordre de retour" "$PAGE_TXT" "5, puis 3, puis 2"
+
 # ---------------------------------------------------------------- page à coller dans zsh
 PAGE="$OPS/../commandes-retrait-symfony.md"
 mkdir -p "$T/blocs"
@@ -419,7 +619,7 @@ else
   done
   P="$T/Sites"
   mkdir -p "$P/TrelloScoplan" "$P/wt-dc-go" "$T/colle-shims" "$T/colle-home"
-  for c in docker git bash; do
+  for c in docker git bash security; do
     printf '#!/bin/sh\nprintf "%%s\\n" "%s $*" >> "%s"\n' "$c" "$T/colles" > "$T/colle-shims/$c"
     chmod +x "$T/colle-shims/$c"
   done
