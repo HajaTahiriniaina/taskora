@@ -83,7 +83,7 @@ jouer() {
   G=$(env "${voulu[@]}" PATH="$T/shims:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$T/home" \
     DOCKER_HOST=unix:///nonexistent STUB_BOOT="$boot" STUB_DEMON="$demon" \
     TASKORA_PROJECT="$PROJ" TASKORA_CHECKOUT="$T/checkout" TASKORA_URL=http://127.0.0.1:1 \
-    D_DC="$T/d" D_GATEWAY="$T/d/gw" D_IMPORT="$T/d/i" DC_DEPART="$TETE" \
+    D_DC="$T/d" D_GATEWAY="$T/d/gw" D_IMPORT="$T/d/i" \
     bash "$OPS/$SCRIPT" ${ARGS[@]+"${ARGS[@]}"} 2>&1 < /dev/null)
   R=$?
 }

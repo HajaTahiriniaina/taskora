@@ -358,8 +358,9 @@ echo "image $NOUVELLE prête, rien n'est encore changé"
 echo "== 8. Relevés et étiquette de retour"
 activite
 autres() {
-  local s l r=0
-  for s in api board identity database converter notification attachment import gateway; do
+  local s l r=0 a
+  a=$(api_la) || { echo "api illisible"; r=1; }
+  for s in $a board identity database converter notification attachment import gateway; do
     l=$(docker inspect "$PROJET-$s-1" --format '{{.Id}} {{.Image}} {{.State.StartedAt}} {{.RestartCount}}') || { l=illisible; r=1; }
     echo "$s $l"
   done

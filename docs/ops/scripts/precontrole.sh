@@ -86,7 +86,13 @@ say "disque libre: ${avail} Gio"
 [ "${avail:-0}" -ge 5 ] || fail "moins de 5 Gio libres"
 
 say "--- conteneurs du projet $PROJET (hors sonarqube, db-init et jwt-public, éteints par conception)"
-SERVICES="web board identity api database converter notification"
+SERVICES="web board identity database converter notification"
+# api (Symfony) : contrôlé tant qu'il tourne. Arrêté (retrait, geste 4) ou supprimé (geste 5), il ne bloque pas.
+if ! api_tous=$(docker ps -aq --filter "name=^$PROJET-api-1\$") || ! api_actif=$(docker ps -q --filter "name=^$PROJET-api-1\$"); then
+  fail "liste des conteneurs illisible (api)"
+  SERVICES="$SERVICES api"
+elif [ -n "$api_actif" ]; then SERVICES="$SERVICES api"
+elif [ -n "$api_tous" ]; then say "$PROJET-api-1 arrêté (retrait de Symfony)"; fi
 # Après un redémarrage, les services ajoutés par le déploiement commun doivent aussi être revenus.
 if [ -n "$VOULU" ]; then
   for s in attachment import gateway; do

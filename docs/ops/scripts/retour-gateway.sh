@@ -1,7 +1,7 @@
 #!/bin/bash
 # Retour arrière de la gateway : tout /api/ de nouveau relayé par nginx aux amonts des tranches.
 # Une seule clé : API_GATEWAY_UPSTREAM=legacy. Aucune donnée, aucun service recréé ; marche gateway arrêtée
-# ou figée. Appelé par go-gateway.sh et check-gateway.sh ; lançable seul : bash retour-gateway.sh
+# ou figée. Appelé par check-gateway.sh ; lançable seul : bash retour-gateway.sh
 # Ininterruptible : Ctrl-C (même double) et fermeture du terminal sont ignorés.
 # Code 0 : retour confirmé et /api/ répond ; 1 : à vérifier à la main.
 set -u -o pipefail
