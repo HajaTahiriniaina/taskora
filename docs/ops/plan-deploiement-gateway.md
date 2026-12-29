@@ -2,7 +2,7 @@
 
 Auteur : Manuel (DevOps), 28/12/2026. Statut : **plan et scripts, rien n'est lancé en production**. Références : [ordre de travail G1](../specs/phase-7-gateway-workorder-g1.md) (§8, R5), [enchaînement des bascules](plan-enchainement-bascules.md), [revue INF](../reviews/2026-12-27-gateway-inf.md), [decisions.md](../specs/decisions.md) (23 au 28/12).
 
-Scripts : [`go-gateway.sh`](scripts/go-gateway.sh), [`check-gateway.sh`](scripts/check-gateway.sh), [`retour-gateway.sh`](scripts/retour-gateway.sh) (fonctions : `commun-gateway.sh`, `session.sh`). Répétition : [`rehearsal-gateway.sh`](scripts/rehearsal-gateway.sh), workflow `rehearsal-gateway`.
+Blocs à coller : [commandes-gateway.md](commandes-gateway.md). Scripts : [`go-gateway.sh`](scripts/go-gateway.sh), [`check-gateway.sh`](scripts/check-gateway.sh), [`retour-gateway.sh`](scripts/retour-gateway.sh) (fonctions : `commun-gateway.sh`, `session.sh`). Répétition : [`rehearsal-gateway.sh`](scripts/rehearsal-gateway.sh), workflow `rehearsal-gateway`.
 
 Une seule clé change : `API_GATEWAY_UPSTREAM` (`legacy` puis `gateway:8080`). Aucune donnée, aucun service recréé à la bascule ; `/uploads/`, le statique et l'écoute interne 8088 ne passent pas par la gateway.
 
@@ -14,7 +14,7 @@ Une seule clé change : `API_GATEWAY_UPSTREAM` (`legacy` puis `gateway:8080`). A
 | 2 | Notification T1 à T3, attachment T1 à T4, import T1 basculées et **prouvées conformes** ; board T1 à T5 et identity. Import T2 : `api:80` ou `import:8080`. Preuves : marques `atN-conforme.txt` (attachment) ; lignes de [conformite-tranches.md](conformite-tranches.md) pour les autres, portant le T0 de la bascule pour notification et import | porte 2 |
 | 3 | `GATEWAY_LOGIN_LIMIT=off` (E9 se commute un autre jour, workorder §8.5) | porte 2 |
 | 4 | `COMMIT_ATTENDU` : checkout de production à ce commit, sources propres ; image étiquetée avec lui (`SOURCE_REVISION`), étiquette relue sur le conteneur ; `unknown` refusé | portes 3 et 5 |
-| 5 | Compte rendu `docs/reviews/<date>-repetition-gateway.md` portant `REPETITION_GATEWAY=REUSSIE` et `REPETITION_GATEWAY_COMMIT=<commit joué>`, ce commit ayant le même code et les mêmes scripts que le déploiement. Aucune dispense | porte 3 |
+| 5 | Compte rendu `docs/reviews/<date>-repetition-gateway.md` portant `REPETITION_GATEWAY=REUSSIE` et `REPETITION_GATEWAY_COMMIT=<commit joué>`, ce commit ayant le même code que le déploiement et les mêmes scripts **de la bascule** (`REP_SCRIPTS` de `commun-gateway.sh` : go, check, retour, commun-gateway, session, pré-contrôle). Aucune dispense | porte 3 |
 | 5 bis | Parcours e2e absents (§8) écrits et verts **avant** la bascule (décision de Paul, 28/12) | revue, non jugé par le script |
 | 6 | Services sains, 0 redémarrage, démon Docker stable depuis 24 h (ou redémarrage voulu déclaré, §3), 5 Gio libres ; dernière heure : 0 réponse 5xx, 0 `ERROR`, 0 envoi `FAILED` | portes 1 et 4 |
 | 7 | Mémoire de Docker : la gateway ajoute au plus 512 Mio aux besoins du déploiement commun (10 Gio alloués avec import) ; la prise des références `verify` démarre en plus un conteneur à la fois (jusqu'à 1536 Mio pour import) | affichée par la porte 3, **non jugée** |

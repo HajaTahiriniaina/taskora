@@ -8,6 +8,9 @@ PILE="web api board identity database converter notification attachment import g
 # Une route par famille, sans jeton : la gateway juge elle-même les routes protégées, /api/health la traverse.
 ROUTES_SONDE="/api/health /api/me /api/boards /api/notifications /api/push /api/attachments/999999999/content /api/boards/999999999/trello-files"
 # Ce que la répétition a joué et que le go déploie ; les scripts sont comparés à part (worktree des scripts).
+# Seuls les scripts que la bascule exécute : les trois entrées et ce qu'elles sourcent ou appellent
+# (liste vérifiée par test-gardes-gateway.sh). Les scripts des autres tranches n'invalident pas la répétition.
+REP_SCRIPTS="go-gateway.sh check-gateway.sh retour-gateway.sh commun-gateway.sh session.sh precontrole.sh"
 REP_CHEMINS="services/gateway services/security-jwt services/config services/pom.xml services/mvnw services/.mvn docker-compose.yml frontend/nginx.conf frontend/docker"
 D_ATTACH="${D_ATTACH:-$HOME/taskora-backups/bascule-attachment}"
 D_NOTIF="${D_NOTIF:-$HOME/taskora-backups/bascule-notification}"
@@ -61,16 +64,17 @@ sources_attendues() {
   echo "sources : commit $h, propres"
 }
 
-# Un compte rendu « REPETITION_GATEWAY=REUSSIE » dont le commit joué porte le même code et les mêmes scripts.
+# Un compte rendu « REPETITION_GATEWAY=REUSSIE » dont le commit joué porte le même code et les mêmes scripts
+# de la bascule (REP_SCRIPTS).
 repetition() {
   local f c reussie=0
   for f in "$OPS"/../../reviews/*repetition-gateway*.md; do
     [ -f "$f" ] && grep -qx 'REPETITION_GATEWAY=REUSSIE' "$f" || continue
     reussie=1
     for c in $(sed -n 's/^REPETITION_GATEWAY_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$f"); do
-      # shellcheck disable=SC2086
+      # shellcheck disable=SC2086 # listes de chemins sans espace
       if git -C "$CHECKOUT" diff --quiet "$c" -- $REP_CHEMINS 2> /dev/null &&
-        git -C "$OPS" diff --quiet "$c" -- ':/docs/ops/scripts' 2> /dev/null; then
+        git -C "$OPS" diff --quiet "$c" -- $REP_SCRIPTS 2> /dev/null; then
         echo "répétition : réussie sur $c, même code et mêmes scripts"
         return 0
       fi
