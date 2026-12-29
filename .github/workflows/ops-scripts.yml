@@ -9,6 +9,7 @@ on:
       - docs/ops/scripts/**
       - docs/ops/conformite-tranches.md
       - docs/ops/commandes-apres-dc.md
+      - docs/ops/commandes-maj-web.md
       - docs/ops/plan-deploiement-import-T1.md
       - docs/ops/plan-deploiement-import-T2.md
       - services/board-service/src/main/java/com/taskora/board/domain/model/LeftOnTrelloSection.java
@@ -37,9 +38,11 @@ jobs:
         run: |
           shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway,test-gardes-chaine,test-commandes-apres-dc}.sh
           shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
+          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway,test-gardes-chaine}.sh
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh
 
   tests:
     name: tests (macOS)
@@ -61,3 +64,5 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-gardes-chaine.sh
       - name: Blocs à coller après le déploiement commun, dans zsh
         run: /bin/bash docs/ops/scripts/test-commandes-apres-dc.sh
+      - name: Gardes de la mise à jour de web et blocs de sa page
+        run: /bin/bash docs/ops/scripts/test-gardes-maj-web.sh
