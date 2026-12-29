@@ -148,7 +148,7 @@ sortie() {
   trap '' INT TERM HUP PIPE
   sondes_arret
   if [ "$CHANGE" = 1 ]; then
-    revenir || rc=1
+    revenir
     [ "$rc" != 0 ] || rc=1
   fi
   [ -z "$VERROU" ] || { rm -f "$VERROU/pid"; rmdir "$VERROU" 2> /dev/null; }
@@ -219,7 +219,9 @@ for base in "$TETE" "$REV"; do
   [ -z "$x" ] || stop "changements hors de frontend/ et de la documentation depuis ${base:0:12} : $(tr '\n' ' ' <<< "$x")"
 done
 l=$(git -C "$SRC" diff --name-only --no-renames "$TETE" "$COMMIT") || stop "différences illisibles"
-s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- frontend backend services docker 'docker-compose*.yml') || stop "git status en échec"
+s=$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- frontend backend services docker) || stop "git status en échec"
+# Une surcouche compose locale non suivie n'est pas lue : seuls les fichiers de web en service le sont (§6).
+s="$s$(git -C "$CHECKOUT" status --porcelain --untracked-files=no -- 'docker-compose*.yml')" || stop "git status en échec"
 if [ -n "$l" ]; then
   # shellcheck disable=SC2086 # liste de chemins du dépôt, sans espace
   s="$s$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- $l)" || stop "git status en échec"

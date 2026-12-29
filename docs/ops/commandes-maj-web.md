@@ -9,8 +9,9 @@ Premier usage : le correctif du front (PR #120), message de refus d'import affic
 
 ## Ce qui se passe
 
-- L'image est construite à part (réseau requis), sans toucher au conteneur.
-- Seul `web` est recréé. **Coupure de tout le site** (pages et `/api/`) le temps que nginx redémarre : quelques secondes, mesurée et affichée par le script. Recharger la page si elle affiche une erreur.
+- L'image est construite à part (réseau requis ; quelques minutes au plus, non mesuré sur le Mac), sans toucher au conteneur.
+- Durée d'ensemble en répétition, construction comprise (couches en cache) : environ 25 s, dont 30 s d'observation raccourcies à 8 s ; compter 2 à 5 minutes sur le Mac.
+- Seul `web` est recréé. **Coupure de tout le site** (pages et `/api/`) le temps que nginx redémarre : mesurée et affichée par le script (0,3 à 0,4 s en répétition sur la CI ; compter quelques secondes au plus sur le Mac, non mesuré). Recharger la page si elle affiche une erreur.
 - Le checkout de production est ensuite **avancé au nouveau commit** : un `docker compose build` y reconstruit le front en service, et `go-import-t2.sh` ne voit pas une image d'un autre code que le checkout. Seuls `frontend/` et la documentation changent ; le script le vérifie.
 - Limite : après la mise à jour, une reprise de l'import T2 par `go-import-t2.sh` demandera que sa répétition soit rejouée sur ce commit.
 
