@@ -489,4 +489,97 @@ test.describe('Commentaires et mentions', () => {
       ]);
     },
   );
+
+  test(
+    'SC-COMMENT-007 / SC-COMMENT-008 — texte non HTML stocké tel quel et rendu en Markdown, mention choisie au clavier (Entrée) ; supprimer un commentaire garde les fichiers des autres ; pièce jointe d’un commentaire renommée, contenu intact',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const bea = await createBoardAccount(request, 'SC-COMMENT-007-D', 'Bea');
+      const eli = await createBoardAccount(request, 'SC-COMMENT-007-D', 'Eli');
+      const { board, lists } = await boardWithLists(request, bea, ['Jalons']);
+      await addMember(request, bea, board.id, eli);
+      const card = await createCard(request, bea, lists[0].id, 'Commentée');
+      const markdown = 't4-secret-b2 texte brut **gras** été 🙂';
+      const rendered = 't4-secret-b2 texte brut gras été 🙂';
+
+      await openCardByUrl(page, bea, board.id, card.id);
+      const box = await openComposer(page);
+      await box.pressSequentially('Revue t4-secret-b1 @Eli');
+      const list = cardModal(page).getByRole('listbox', { name: 'Mentionner un membre' });
+      await expect(list.getByRole('option')).toHaveCount(1);
+      await expect(list.getByRole('option')).toContainText(eli.name);
+      await box.press('Enter');
+      await expect(box.locator('[data-type="mention"]')).toHaveText(`@${eli.name}`);
+      await box.pressSequentially('— été 東京 🚀');
+      const stored = await editorUpload(page, () =>
+        dropTextFile(box, 't4-b-garde.txt', 't4 garde'),
+      );
+      await expect(box.getByRole('link', { name: '📎 t4-b-garde.txt' })).toHaveAttribute(
+        'href',
+        stored.url,
+      );
+      const response = await sendWithShortcut(page, card.id);
+      const sent = (sentBody(response) as { content: string }).content;
+      expect(sent).toContain(`data-id="${eli.user.id}"`);
+      expect(sent).toContain('>📎 t4-b-garde.txt</a>');
+      const html = (await response.json()) as CommentCreatedDto;
+      expect(html.attachments.map((a) => [a.name, a.url, a.commentId])).toEqual([
+        ['t4-b-garde.txt', stored.url, html.id],
+      ]);
+      const keep = html.attachments[0].id;
+
+      await afterSecondOf(html.createdAt);
+      const plain = await postComment(request, bea, card.id, markdown);
+      expect(plain.content, 'texte non HTML stocké tel quel').toBe(markdown);
+      const gone = await storeFile(request, bea, textContent('t4-b-retire.txt', 't4 retire'));
+      await afterSecondOf(plain.createdAt);
+      const dropped = await postComment(
+        request,
+        bea,
+        card.id,
+        `<p>À retirer t4-secret-b3 ✂️</p><p><a href="${gone.url}">📎 t4-b-retire.txt</a></p>`,
+      );
+      expect(dropped.attachments.map((a) => a.name)).toEqual(['t4-b-retire.txt']);
+
+      // Relu après rechargement : ordre, Markdown rendu, mention et emoji.
+      const before = await gotoCard(page, board.id, card.id);
+      expect(before.comments.map((c) => c.id)).toEqual([dropped.id, plain.id, html.id]);
+      expect(before).toMatchObject({ attachmentCount: 2, commentCount: 3 });
+      await expect(commentArticle(page, plain.id).locator('.bubble')).toHaveText(rendered);
+      await expect(commentArticle(page, plain.id).locator('.bubble strong')).toHaveText('gras');
+      await expect(commentArticle(page, html.id)).toContainText(`@${eli.name}`);
+      await expect(commentArticle(page, html.id)).toContainText('— été 東京 🚀');
+      await expect(attachmentNames(page)).toHaveText(['t4-b-retire.txt', 't4-b-garde.txt']);
+
+      // Supprimer un commentaire : son fichier disparaît, celui d'un autre commentaire reste.
+      await t4Action(page, 'DELETE', `/api/comments/${dropped.id}`, 204, () =>
+        deleteCommentButton(commentArticle(page, dropped.id)).click(),
+      );
+      await expect(commentArticle(page, dropped.id)).toHaveCount(0);
+      await expect(attachmentNames(page)).toHaveText(['t4-b-garde.txt']);
+      expect(await attachmentText(request, bea, keep)).toBe('t4 garde');
+
+      // Renommer la pièce jointe d'un commentaire : extension conservée, lien et contenu intacts.
+      const renamed = await api<{ name: string }>(
+        request,
+        bea,
+        'PATCH',
+        `/api/attachments/${keep}`,
+        200,
+        { name: 't4-b-renomme' },
+      );
+      expect(renamed.name, 'extension conservée').toBe('t4-b-renomme.txt');
+      const after = await gotoCard(page, board.id, card.id);
+      expect(after.comments.map((c) => c.id)).toEqual([plain.id, html.id]);
+      expect(after.attachments.map((a) => [a.id, a.name, a.commentId])).toEqual([
+        [keep, 't4-b-renomme.txt', html.id],
+      ]);
+      await expect(attachmentNames(page)).toHaveText(['t4-b-renomme.txt']);
+      await expect(commentArticle(page, plain.id).locator('.bubble')).toHaveText(rendered);
+      await expect(
+        commentArticle(page, html.id).getByRole('link', { name: '📎 t4-b-garde.txt' }),
+      ).toHaveAttribute('href', stored.url);
+      expect(await attachmentText(request, bea, keep)).toBe('t4 garde');
+    },
+  );
 });

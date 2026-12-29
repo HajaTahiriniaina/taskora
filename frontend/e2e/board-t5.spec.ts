@@ -12,6 +12,7 @@ import {
 } from './support/boards';
 import {
   api,
+  attach,
   boardTrash,
   byT5,
   call,
@@ -22,6 +23,7 @@ import {
   sliceOf,
   t2Backend,
   test,
+  textFile,
   TrashDto,
 } from './support/cards';
 import { storeSession } from './support/session';
@@ -230,6 +232,7 @@ test.describe('Suppression définitive (T5)', () => {
       const first = await createCard(request, alice, target.id, secret('carte-un'));
       const lonely = await createCard(request, alice, target.id, secret('carte-seule'));
       const third = await createCard(request, alice, target.id, secret('carte-trois'));
+      await attach(request, alice, third.id, textFile(secretFile('pj-liste')));
       const safe = await createCard(request, alice, witness.id, secret('carte-temoin'));
       // E30 : une carte mise à la corbeille seule, avant la liste, est emportée avec elle.
       await api(request, alice, 'DELETE', `/api/cards/${lonely.id}`, 204);
@@ -275,6 +278,16 @@ test.describe('Suppression définitive (T5)', () => {
       });
       await expectError(await purge(request, alice, 'cards', lonely.id), 404, NOT_IN_TRASH);
       await expectError(await purge(request, alice, 'lists', target.id), 404, NOT_IN_TRASH);
+      for (const url of [`/api/trash/lists/${target.id}`, `/api/trash/cards/${third.id}`]) {
+        await expectError(await call(request, alice, 'POST', `${url}/restore`), 404, NOT_IN_TRASH);
+      }
+      expect((await apiBoards(request, alice)).map((b) => b.id)).toContain(board.id);
+
+      // Relue à l'écran après rechargement : la corbeille du tableau ne propose plus rien.
+      await openBoard(page, carla, board.id);
+      await openBoardTrash(page, board.id);
+      await expect(trashRow(page, target.title)).toHaveCount(0);
+      await expect(trashRow(page, lonely.title)).toHaveCount(0);
 
       // L'autre liste et sa carte sont intactes.
       expect((await getCard(request, alice, safe.id)).title).toBe(safe.title);

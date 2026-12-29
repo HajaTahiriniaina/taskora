@@ -741,4 +741,149 @@ test.describe('Champs personnalisés', () => {
       expect(historyAfter).toEqual(historyBefore);
     },
   );
+
+  test(
+    'SC-CARD-012 / SC-CARD-020 / SC-CARD-022 — valeurs limites relues après rechargement : -1.5e-7, texte de 2 000 points de code finissant par un emoji, option orpheline, checklist « supprimer le 2e puis ajouter », étiquette non ASCII renommée, filtres',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const bea = await createBoardAccount(request, 'SC-CARD-020-L', 'Bea');
+      const { board, lists } = await boardWithLists(request, bea, ['Jalons']);
+      const [charlie, delta] = await createCards(request, bea, lists[0].id, ['Charlie', 'Delta']);
+      const token = `lim${suffix()}`;
+      const chars = Array.from(`${token} Données synthétiques — `);
+      const pattern = Array.from('àéîõü東京ß ');
+      while (chars.length < 1999) chars.push(pattern[chars.length % pattern.length]);
+      const text = `${chars.join('')}🚀`;
+      expect(codePoints(text)).toBe(2000);
+      const team = await createLabel(request, bea, board.id, {
+        color: '#22c55e',
+        name: 'Équipe 東京',
+      });
+      const status = await createField(request, bea, board.id, {
+        name: 'Statut',
+        options: [
+          { color: '#22c55e', id: 'pret0001', label: 'Prêt ✅' },
+          { color: '#ef4444', id: 'bloq0002', label: 'Bloqué' },
+        ],
+        type: 'select',
+      });
+      const measure = await createField(request, bea, board.id, { name: 'Mesure', type: 'number' });
+      const note = await createField(request, bea, board.id, { name: 'Commentaire', type: 'text' });
+      await patchCard(request, bea, charlie.id, { labelIds: [team.id] });
+      await setValue(request, bea, delta.id, status.id, 'pret0001');
+
+      await openCardByUrl(page, bea, board.id, charlie.id);
+      const valueUrl = (fieldId: number) => `/api/cards/${charlie.id}/custom-fields/${fieldId}`;
+      const steps: [number, string, unknown, () => Promise<unknown>][] = [
+        [measure.id, '-1.5e-7', -1.5e-7, () => typeValue(page, measure.id, '-1.5e-7')],
+        [note.id, text, text, () => typeValue(page, note.id, text)],
+        [
+          status.id,
+          'bloq0002',
+          'bloq0002',
+          () => fieldInput(page, status.id).selectOption({ label: 'Bloqué' }),
+        ],
+      ];
+      for (const [fieldId, sent, stored, action] of steps) {
+        const response = await t3Action(page, 'PUT', valueUrl(fieldId), 200, action);
+        expect(sentBody(response)).toEqual({ value: sent });
+        const detail = (await response.json()) as CardDetailDto;
+        expect(detail.customValues[String(fieldId)]).toEqual(stored);
+      }
+
+      // Checklist : trois éléments, suppression du 2e, ajout en position 3 (E25), coche.
+      const input = cardModal(page).getByPlaceholder('Ajouter un élément…');
+      const add = async (content: string) => {
+        await input.fill(content);
+        const response = await t3Action(
+          page,
+          'POST',
+          `/api/cards/${charlie.id}/checklist`,
+          201,
+          () => input.press('Enter'),
+        );
+        return (await response.json()) as ChecklistItemDto;
+      };
+      await add('Un');
+      const two = await add('Deux');
+      await add('Trois');
+      await t3Action(page, 'DELETE', `/api/checklist/${two.id}`, 204, () =>
+        checklistRows(page)
+          .filter({ hasText: 'Deux' })
+          .getByRole('button', { name: 'Supprimer' })
+          .click(),
+      );
+      await add('Quatre');
+      await t3Action(page, 'PATCH', /^\/api\/checklist\/\d+$/, 200, () =>
+        checklistBox(page, 'Un').check(),
+      );
+
+      // Option « Bloqué » retirée et étiquette renommée depuis les paramètres du tableau.
+      await openBoard(page, bea, board.id);
+      let drawer = await openSettingsTab(page, 'Champs');
+      await t3Action(page, 'PATCH', `/api/custom-fields/${status.id}`, 200, () =>
+        optionChips(fieldBlock(drawer, 'Liste déroulante'))
+          .filter({ hasText: 'Bloqué' })
+          .getByRole('button', { name: 'Retirer' })
+          .click(),
+      );
+      await closeSettings(page);
+      drawer = await openSettingsTab(page, 'Étiquettes');
+      await drawer
+        .getByRole('listitem')
+        .filter({ has: page.getByText('Équipe 東京', { exact: true }) })
+        .getByRole('button', { name: 'Modifier' })
+        .click();
+      const edit = drawer.locator('.label-edit');
+      await edit.getByRole('textbox').fill('Équipe Ōsaka');
+      await t3Action(page, 'PATCH', `/api/labels/${team.id}`, 200, () =>
+        edit.getByRole('button', { name: 'Enregistrer' }).click(),
+      );
+
+      // Relecture après rechargement : tuile, fiche et API.
+      await gotoBoard(page, board.id);
+      await expect(tileLabels(page, 'Charlie')).toHaveText(['Équipe Ōsaka']);
+      await expect(tileChecklist(page, 'Charlie')).toHaveText('1/3');
+      const detail = await gotoCard(page, board.id, charlie.id);
+      expect(detail.customValues[String(measure.id)]).toBe(-1.5e-7);
+      expect(detail.customValues[String(note.id)]).toBe(text);
+      expect(detail.customValues[String(status.id)]).toBe('bloq0002');
+      expect(detail.checklist.map((i) => [i.content, i.done, i.position])).toEqual([
+        ['Un', true, 0],
+        ['Trois', false, 2],
+        ['Quatre', false, 3],
+      ]);
+      await expect(fieldInput(page, measure.id)).toHaveValue('-1.5e-7');
+      await expect(fieldInput(page, note.id)).toHaveValue(text);
+      await expect(fieldInput(page, status.id).locator('option')).toHaveText(['—', 'Prêt ✅']);
+      await expect(checklistRows(page)).toHaveText(['Un', 'Trois', 'Quatre']);
+      await expect(checklistBox(page, 'Un')).toBeChecked();
+      await expect(checklistProgress(page)).toHaveText('33%');
+      await expect(cardModal(page).locator('span.label')).toHaveText(['Équipe Ōsaka']);
+
+      // Filtres : texte non ASCII, option encore définie, option orpheline.
+      const filtered = async (query: Record<string, string>) => {
+        const pages = await api<Record<string, { items: { title: string }[] }>>(
+          request,
+          bea,
+          'GET',
+          `/api/boards/${board.id}/cards?${new URLSearchParams({ lists: String(lists[0].id), ...query })}`,
+          200,
+        );
+        return Object.values(pages).flatMap((p) => p.items.map((c) => c.title));
+      };
+      expect(await filtered({ q: token })).toEqual(['Charlie']);
+      expect(await filtered({ [`cf[${status.id}]`]: 'pret0001' })).toEqual(['Delta']);
+      expect(await filtered({ [`cf[${status.id}]`]: 'bloq0002' })).toEqual(['Charlie']);
+
+      // Valeur modifiée après tout cela, puis relue.
+      await t3Action(page, 'PUT', valueUrl(measure.id), 200, () =>
+        typeValue(page, measure.id, '42'),
+      );
+      expect((await gotoCard(page, board.id, charlie.id)).customValues[String(measure.id)]).toBe(
+        42,
+      );
+      await expect(fieldInput(page, measure.id)).toHaveValue('42');
+    },
+  );
 });

@@ -1,6 +1,14 @@
 import { expect } from '@playwright/test';
 
-import { createBoardAccount, dismissToast, expectToast, suffix, waitApi } from './support/boards';
+import {
+  boardTile,
+  createBoardAccount,
+  dismissToast,
+  expectT1Upstream,
+  expectToast,
+  suffix,
+  waitApi,
+} from './support/boards';
 import {
   activities,
   activitiesOfType,
@@ -24,7 +32,10 @@ import {
   expectNoMarker,
   expectNotificationsExactly,
   expectT2Upstream,
+  filePayload,
   getCard,
+  gotoBoard,
+  gotoCard,
   headings,
   openBoard,
   openCardByUrl,
@@ -36,6 +47,7 @@ import {
   textFile,
   waitNotifications,
 } from './support/cards';
+import { storeSession } from './support/session';
 
 // Cycle de vie, déplacement, assignation et étiquettes des cartes (docs/specs/cards.md), tranche T2.
 
@@ -610,6 +622,137 @@ test.describe('Cartes — cycle de vie', () => {
         ['label_added', { color: '#ef4444', name: 'Première' }],
         ['label_removed', { color: '#22c55e', name: 'Seconde' }],
       ]);
+    },
+  );
+});
+
+test.describe('Cartes — parcours depuis l’accueil', () => {
+  test(
+    'SC-BOARD-023 — accueil → nouveau tableau → carte → pièce jointe : compteurs de l’accueil, relecture après rechargement, renommage, numérotation poursuivie',
+    { tag: '@board' },
+    async ({ page, request }) => {
+      const alice = await createBoardAccount(request, 'SC-BOARD-023', 'Alice');
+      const boardTitle = `E2E Parcours ${suffix()}`;
+      const counters = (cards: number) =>
+        expect(boardTile(page, boardTitle)).toContainText(`4 listes · ${cards} cartes`);
+      /** Recharge l'accueil et vérifie le compteur servi puis affiché. */
+      const reloadHome = async (boardId: number, cards: number) => {
+        const home = waitApi(page, 'GET', '/api/boards');
+        await page.reload();
+        const response = await home;
+        expect(response.status()).toBe(200);
+        expectT1Upstream(response);
+        const boards = (await response.json()) as { cardCount: number; id: number }[];
+        expect(boards.find((b) => b.id === boardId)?.cardCount).toBe(cards);
+        await counters(cards);
+      };
+      const backHome = async (boardId: number, cards: number) => {
+        await page.getByRole('link', { name: 'Retour aux tableaux' }).click();
+        await expect(page).toHaveURL(/\/boards$/);
+        await counters(cards);
+        await reloadHome(boardId, cards);
+      };
+      /** Ajoute une carte par la colonne « À faire ». */
+      const addCard = async (title: string) => {
+        const target = column(page, 'À faire');
+        await target.getByRole('button', { name: 'Ajouter une carte' }).click();
+        await target.getByRole('textbox').fill(title);
+        const created = waitApi(page, 'POST', /^\/api\/lists\/\d+\/cards$/);
+        await target.getByRole('textbox').press('Enter');
+        const response = await created;
+        expect(response.status()).toBe(201);
+        expectT2Upstream(response);
+        await target.getByRole('button', { name: 'Annuler' }).click();
+        return (await response.json()) as CardDetailDto;
+      };
+
+      await storeSession(page, alice);
+      await page.goto('/boards');
+      await page.getByRole('button', { name: 'Nouveau tableau' }).click();
+      await page.getByLabel('Titre du tableau').fill(boardTitle);
+      const createdBoard = waitApi(page, 'POST', '/api/boards');
+      await page.getByRole('button', { name: 'Créer le tableau' }).click();
+      const boardResponse = await createdBoard;
+      expect(boardResponse.status()).toBe(201);
+      expectT1Upstream(boardResponse);
+      const board = (await boardResponse.json()) as { id: number };
+      await expectToast(page, 'Tableau créé 🎉');
+
+      const card = await addCard('Carte du parcours');
+      expect(card.number, 'première carte du tableau neuf').toBe(1);
+      await expect(cardHeadings(column(page, 'À faire'))).toHaveText(['#1 Carte du parcours']);
+      await backHome(board.id, 1);
+
+      // Pièce jointe depuis la fiche : l'historique se met à jour sans rechargement.
+      const attachment = 'devis.txt';
+      await gotoBoard(page, board.id);
+      await openCardFromBoard(page, card.id, 'Carte du parcours');
+      const modal = cardModal(page);
+      const uploaded = waitApi(page, 'POST', `/api/cards/${card.id}/attachments`);
+      const refreshed = page.waitForResponse(
+        async (r) =>
+          new URL(r.url()).pathname === `/api/cards/${card.id}/activity` &&
+          ((await r.json()) as { items: { type: string }[] }).items.some(
+            (a) => a.type === 'attachment',
+          ),
+      );
+      const chooser = page.waitForEvent('filechooser');
+      await modal.getByRole('button', { name: 'Pièce jointe' }).click();
+      await (await chooser).setFiles(filePayload(textFile(attachment)));
+      const upload = await uploaded;
+      expect(upload.status()).toBe(201);
+      expectNoMarker(upload);
+      expectT2Upstream(await refreshed);
+      await expect(modal.getByRole('link', { exact: true, name: attachment })).toBeVisible();
+      await expect(modal).toContainText(`a joint ${attachment} à cette carte`);
+
+      // Relu après rechargement de la fiche.
+      const detail = await gotoCard(page, board.id, card.id);
+      expect(detail.attachmentCount).toBe(1);
+      expect(detail.attachments.map((a) => a.name)).toEqual([attachment]);
+      await expect(modal.getByRole('link', { exact: true, name: attachment })).toBeVisible();
+      await expect(modal).toContainText(`a joint ${attachment} à cette carte`);
+      expect(
+        (await activities(request, alice, card.id)).map((a) => [a.type, a.data, a.actor.id]),
+      ).toEqual([
+        ['attachment', { name: attachment }, alice.user.id],
+        ['created', { list: 'À faire' }, alice.user.id],
+      ]);
+      await modal.getByRole('button', { exact: true, name: 'Fermer' }).click();
+      await expect(cardTile(page, 'Carte du parcours').getByTitle('Pièces jointes')).toHaveText(
+        '1',
+      );
+
+      // Renommer, puis poursuivre la numérotation sur le même tableau.
+      await openCardFromBoard(page, card.id, 'Carte du parcours');
+      const renamed = `Carte relue ${suffix()}`;
+      const title = modal.getByRole('textbox', { name: 'Titre de la carte' });
+      await title.fill(renamed);
+      const patched = waitApi(page, 'PATCH', `/api/cards/${card.id}`);
+      await title.press('Enter');
+      const response = await patched;
+      expect(response.status()).toBe(200);
+      expectT2Upstream(response);
+      expect((await response.json()) as CardDetailDto).toMatchObject({
+        attachmentCount: 1,
+        number: 1,
+        title: renamed,
+      });
+      await modal.getByRole('button', { exact: true, name: 'Fermer' }).click();
+
+      const added = await addCard('Carte suivante');
+      expect(added.number, 'numéro suivant, sans collision').toBe(2);
+      expect(added.position).toBe(1);
+      await reloadBoard(page, board.id);
+      await expect(cardHeadings(column(page, 'À faire'))).toHaveText([
+        `#1 ${renamed}`,
+        '#2 Carte suivante',
+      ]);
+      await openCardFromBoard(page, card.id, renamed);
+      await expect(title).toHaveValue(renamed);
+      await expect(modal.getByRole('link', { exact: true, name: attachment })).toBeVisible();
+      await modal.getByRole('button', { exact: true, name: 'Fermer' }).click();
+      await backHome(board.id, 2);
     },
   );
 });
