@@ -135,9 +135,16 @@ class SymfonyBoardRecorder {
       if ("select".equals(v.getKey())) {
         field.put("options", List.of("Bas", "Élevé", "a/b"));
       }
-      int fieldId = id("alice", b + "/custom-fields", field);
+      JsonNode definition = created("alice", b + "/custom-fields", field);
+      int fieldId = definition.get("id").asInt();
       ids.put("field_" + v.getKey(), fieldId);
-      send("alice", "PUT", c + "/custom-fields/" + fieldId, Map.of("value", v.getValue()));
+      Object value = v.getValue();
+      if ("select".equals(v.getKey())) {
+        // Une valeur de liste est l'identifiant de l'option, attribué par Symfony.
+        value = definition.get("options").get(1).get("id").asString();
+        ids.put("option_select", (String) value);
+      }
+      send("alice", "PUT", c + "/custom-fields/" + fieldId, Map.of("value", value));
     }
 
     send("alice", "POST", c + "/checklist", Map.of("content", "À faire é"));
@@ -177,18 +184,25 @@ class SymfonyBoardRecorder {
     send("alice", "DELETE", "/api/boards/" + gone, null);
   }
 
-  /** Recule d'un jour les horodatages semés : aucun ne coïncide avec ceux du corpus. */
+  /**
+   * Recule d'au moins un jour les horodatages semés (aucun ne coïncide avec ceux du corpus), et
+   * d'une durée propre à chaque identifiant : aucun ex aequo, donc aucun ordre laissé au hasard.
+   */
   private static void backdate(Connection db) throws Exception {
     List<String> updates = new ArrayList<>();
     try (Statement s = db.createStatement();
         ResultSet rs =
             s.executeQuery(
-                "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS"
-                    + " WHERE TABLE_SCHEMA = 'taskora' AND DATA_TYPE = 'datetime'"
-                    + " AND TABLE_NAME <> 'doctrine_migration_versions'"
-                    + " AND COLUMN_NAME <> 'due_date'")) {
+                "SELECT c.TABLE_NAME, c.COLUMN_NAME, EXISTS(SELECT 1 FROM"
+                    + " information_schema.COLUMNS i WHERE i.TABLE_SCHEMA = c.TABLE_SCHEMA AND"
+                    + " i.TABLE_NAME = c.TABLE_NAME AND i.COLUMN_NAME = 'id')"
+                    + " FROM information_schema.COLUMNS c"
+                    + " WHERE c.TABLE_SCHEMA = 'taskora' AND c.DATA_TYPE = 'datetime'"
+                    + " AND c.TABLE_NAME <> 'doctrine_migration_versions'"
+                    + " AND c.COLUMN_NAME <> 'due_date'")) {
       while (rs.next()) {
         String column = "`" + rs.getString(2) + "`";
+        String spread = rs.getBoolean(3) ? " - INTERVAL (100000 - id) SECOND" : "";
         updates.add(
             "UPDATE `"
                 + rs.getString(1)
@@ -196,7 +210,8 @@ class SymfonyBoardRecorder {
                 + column
                 + " = "
                 + column
-                + " - INTERVAL 1 DAY");
+                + " - INTERVAL 1 DAY"
+                + spread);
       }
     }
     try (Statement s = db.createStatement()) {

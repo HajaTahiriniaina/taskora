@@ -119,6 +119,17 @@ class SymfonyNotificationRecorder {
     try (Connection db =
         DriverManager.getConnection(
             Golden.property("contract.db.url"), "root", System.getenv("CONTRACT_DB_PASSWORD"))) {
+      // Aucun ex aequo dans le jeu figé : entre deux dates égales, Symfony n'a pas d'ordre défini
+      // et
+      // notification-service rend id décroissant (N-DV-8, décision R-N8, couverte à part).
+      try (var s = db.createStatement()) {
+        for (String table : List.of("notification", "push_subscription")) {
+          s.execute(
+              "UPDATE taskora."
+                  + table
+                  + " SET created_at = created_at - INTERVAL (1000 - id) MINUTE");
+        }
+      }
       ObjectNode golden = Golden.JSON.createObjectNode();
       golden.set("actors", actors);
       golden.set("ids", ids);

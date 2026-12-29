@@ -101,7 +101,7 @@ jobs:
           YAML
           compose="docker compose --env-file /dev/null -p $PROJECT -f docker-compose.yml -f docker-compose.attachment-ci.yml -f docker-compose.notification-vapid-ci.yml -f $RUNNER_TEMP/ports.yml --profile identity --profile board --profile attachment"
           echo "COMPOSE=$compose" >> "$GITHUB_ENV"
-          echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-ci.yml:docker-compose.notification-vapid-ci.yml:$RUNNER_TEMP/ports.yml" >> "$GITHUB_ENV"
+          echo "COMPOSE_FILE=$GITHUB_WORKSPACE/docker-compose.yml:$GITHUB_WORKSPACE/docker-compose.attachment-ci.yml:$GITHUB_WORKSPACE/docker-compose.notification-vapid-ci.yml:$RUNNER_TEMP/ports.yml" >> "$GITHUB_ENV"
           echo "COMPOSE_PROFILES=identity,board,attachment" >> "$GITHUB_ENV"
           $compose up -d --build database api s3
           deadline=$((SECONDS + 600))

@@ -115,7 +115,7 @@ final class BoardCorpus {
     get(pass, "alice", board + "/cards?q=Riche");
     get(pass, "alice", board + "/cards?q=%C3%A9");
     get(pass, "alice", board + "/cards?cf%5B" + id("field_text") + "%5D=texte");
-    get(pass, "alice", board + "/cards?cf%5B" + id("field_select") + "%5D=%C3%89lev%C3%A9");
+    get(pass, "alice", board + "/cards?cf%5B" + id("field_select") + "%5D=" + id("option_select"));
     get(pass, "alice", card);
     get(pass, "bruno", card);
     get(pass, "alice", card + "/activity");
