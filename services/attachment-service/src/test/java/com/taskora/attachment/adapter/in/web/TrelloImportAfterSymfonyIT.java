@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
  * donne le résultat de {@code TrelloFileTransfer}, dont le motif est lu dans le PHP.
  */
 class TrelloImportAfterSymfonyIT extends TrelloImportTestBase {
-  private static final Path SYMFONY = Path.of("../../backend/src/Service/TrelloFileTransfer.php");
+  private static final Path SYMFONY = Path.of("src/test/resources/php-source/src/Service/TrelloFileTransfer.php");
   private static final String SYMFONY_KEY = "2026/11/symfony/plan.png";
   private static final String CARDS = "https://trello.com/1/cards/" + "a".repeat(24);
 
