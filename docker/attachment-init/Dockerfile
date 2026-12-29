@@ -1,6 +1,6 @@
 # Outillage jetable du profil attachment (avis de Manuel §1.5 et §3 ; AT3 points 2 et 3) :
 #   jwt-keys     crée la paire de clés JWT si elle manque (retrait de Symfony, voir jwt-keys.sh ; câblage
-#                en compose : jwt-keys.compose.yml, repris au lot R4) ;
+#                en compose : service jwt-keys de docker-compose.yml) ;
 #   jwt-public   copie public.pem du volume jwt_keys vers le volume jwt_public (attachment ne monte
 #                jamais jwt_keys, qui contient aussi private.pem en mode 644) ;
 #   uploads-acl  ACL POSIX (surcouche attachment-local) : l'uid 10003 d'attachment-service lit, écrit et

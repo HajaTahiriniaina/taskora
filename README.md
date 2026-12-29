@@ -5,39 +5,31 @@ SaaS de gestion de projet en kanban (type Trello) : tableaux, listes, cartes en 
 | Couche      | Technologie                                   |
 |-------------|-----------------------------------------------|
 | Frontend    | Angular 22 (standalone, signals, zoneless), Angular CDK drag & drop |
-| Backend     | Symfony 8.1 (PHP 8.4), Doctrine ORM 3, JWT (LexikJWT) |
+| Backend     | Microservices Spring Boot hexagonaux (Java 25) : identity, board, attachment, notification, import, derrière une gateway ; JWT RS256 |
 | Base        | MariaDB 11.8 LTS                              |
-| Serveurs    | FrankenPHP (API), nginx (SPA + proxy `/api`)  |
+| Serveurs    | nginx (SPA + proxy `/api`), Gotenberg (aperçus) |
 
 ## Démarrage
 
 ```bash
-cp .env.example .env                 # optionnel : ports, mots de passe de la base
-cp backend/.env.dist backend/.env    # configuration Symfony (S3, secrets…)
+cp .env.example .env    # puis remplacer chaque « change_me_… » (openssl rand -hex 32)
 docker compose up -d --build
 ```
 
-- Application : http://localhost:8080
-- API : http://127.0.0.1:8081/api (publiée sur la boucle locale uniquement ; aussi accessible via http://localhost:8080/api)
-- MariaDB : 127.0.0.1:3307 (`taskora` / `taskora`)
+- Application : http://localhost:8080 (API : http://localhost:8080/api)
+- MariaDB : 127.0.0.1:3307
 
-Ports publiés : tous se règlent dans le `.env` racine (modèle `.env.example`), puis `docker compose up -d` :
+Sur une base neuve, le schéma vient de `docker/mariadb/initdb.d/` ; `db-init` crée les schémas et les comptes des services, `jwt-keys` la paire de clés (volume `jwt_keys`).
 
 | Service | Port | Adresse d'écoute | Défaut |
 |---|---|---|---|
 | Application (nginx) | `WEB_PORT` | `WEB_BIND` | `0.0.0.0:8080` (tout le réseau) |
-| API Symfony | `API_PORT` | `API_BIND` | `127.0.0.1:8081` (garder la boucle locale : `/internal/*`) |
 | MariaDB | `DB_PORT` | `DB_BIND` | `127.0.0.1:3307` |
-| identity-service (`docker-compose.identity-dev.yml`) | `IDENTITY_PORT` | `IDENTITY_BIND` | `127.0.0.1:8082` |
 | SonarQube (profil `quality`) | `SONAR_PORT` | `SONAR_BIND` | `127.0.0.1:9000` |
 
-Le proxy de `ng serve` (`frontend/proxy.conf.mjs`) lit lui aussi `API_PORT` / `API_BIND` dans le `.env` racine.
+nginx envoie `/api/` à la gateway (`API_GATEWAY_UPSTREAM=gateway:8080`). En secours, `legacy` fait servir les services directement : `docker compose exec web taskora-upstream set API_GATEWAY_UPSTREAM=legacy`. Retrait de Symfony d'une installation existante : [docs/ops/commandes-retrait-symfony.md](docs/ops/commandes-retrait-symfony.md).
 
-Profils compose : `--profile identity` ajoute identity-service (migration en cours, `db-init` crée son schéma et son compte), `--profile quality` ajoute SonarQube (http://127.0.0.1:9000). L'amont nginx de `/api/auth/` et `/api/me` se choisit par `IDENTITY_UPSTREAM` (`api:80` par défaut, Symfony) puis `docker compose up -d web`, sans reconstruction.
-
-CI GitHub Actions (`.github/workflows/`) : identity-service (build, qualité, Sonar, image, sécurité OWASP, compatibilité), backend PHPUnit, frontend (build). Secrets à créer dans GitHub : `NVD_API_KEY`, `SONAR_TOKEN` (+ variable `SONAR_HOST_URL`). Détails : [docs/ci/README.md](docs/ci/README.md).
-
-Au démarrage, le conteneur `api` attend la base, génère les clés JWT (volume `jwt_keys`) et applique les migrations. Les images des textes et les pièces jointes sont stockées sur **Amazon S3** (ou dans le volume `uploads` tant que S3 n’est pas configuré, voir ci-dessous).
+CI GitHub Actions (`.github/workflows/`) : build, tests, Sonar, image et sécurité par service, e2e de toute la pile, contrôles compose et nginx. Secrets à créer dans GitHub : `NVD_API_KEY`, `SONAR_TOKEN` (+ variable `SONAR_HOST_URL`). Détails : [docs/ci/README.md](docs/ci/README.md).
 
 ## Fonctionnalités
 
@@ -47,15 +39,15 @@ Au démarrage, le conteneur `api` attend la base, génère les clés JWT (volume
 - **Cartes** : glisser-déposer entre listes, description, étiquettes, membres assignés, échéance, priorité, couverture, checklist, commentaires avec @mentions.
 - **Fiche carte** en deux colonnes : détails à gauche, « Commentaires et activité » à droite (défilement indépendant, empilées sur mobile). Le fil mélange commentaires et **historique** : création, renommage, description, déplacements, terminé / rouvert, date limite, priorité, couverture, étiquettes, membres, checklist, champs personnalisés. « Masquer les détails » cache l’historique (préférence mémorisée), « Répondre » mentionne l’auteur. API : `GET /api/cards/{id}/activity?before=&limit=` (pagination par curseur).
 - **Texte riche** (descriptions et commentaires, éditeur Tiptap) : titres, gras, italique, souligné, barré, couleur du texte, surlignage, listes à puces / numérotées / de tâches, alignement, liens, images et fichiers (bouton, coller ou glisser-déposer, ≤ 100 Mo), citations, blocs de code, séparateurs. ⌘/Ctrl + Entrée pour enregistrer ou envoyer. Les anciens textes et les imports Trello en Markdown sont affichés mis en forme et convertis à la première modification.
-  Sécurité : HTML nettoyé à l’écriture côté serveur (Symfony HtmlSanitizer, styles limités à couleur / fond / alignement) et à l’affichage (DOMPurify) ; type des fichiers détecté sur leur contenu, servis avec `nosniff` et une CSP stricte.
+  Sécurité : HTML nettoyé à l’écriture côté serveur (liste fermée, styles limités à couleur / fond / alignement) et à l’affichage (DOMPurify) ; type des fichiers détecté sur leur contenu, servis avec `nosniff` et une CSP stricte.
 - **Pièces jointes** : tout type de fichier (100 Mo max) ajouté par le bouton « Pièce jointe », en glissant des fichiers sur la carte ouverte ou directement sur une carte du tableau (barre de progression). Les fichiers et images postés dans un commentaire sont ajoutés automatiquement à la liste, avec un lien vers le commentaire. Aperçu des images, badge de type, renommage, téléchargement sous le nom d’origine (accents conservés), compteur 📎 sur les cartes, historique dans l’activité.
 - **Import Trello avec les fichiers** : dans la fenêtre d’import, cochez « Copier les pièces jointes dans Taskora » et collez une clé d’API et un jeton Trello **en lecture seule** (la fenêtre explique comment les créer en 2 minutes). Les fichiers déposés sur Trello deviennent des pièces jointes des cartes (auteur et date d’origine, couvertures retrouvées), les liens vers ces fichiers et vers les autres cartes du tableau dans les descriptions et commentaires pointent vers Taskora. La copie tourne en arrière-plan avec une barre de progression sur le tableau (pause / reprise, nouvel essai des échecs, ou « Laisser sur Trello »). La clé et le jeton restent dans la mémoire de l’onglet : ils ne sont jamais enregistrés côté serveur.
 - **Archives** : « Archiver la carte » (menu « ⋯ » d’une carte) ou « Archiver la liste » (menu d’une liste) retire la carte ou la liste entière du tableau (compteurs, filtres et recherches l’ignorent) sans la supprimer. Tout se retrouve dans le menu du tableau (icône archive ou Paramètres → Archives) : listes archivées (restauration à la fin du tableau avec leurs cartes, suppression définitive), cartes archivées (recherche par titre, description ou #numéro, ouverture, restauration en bas de leur liste, suppression définitive). Les cartes et listes archivées dans Trello sont importées archivées. Supprimer une liste supprime aussi les fichiers de ses cartes sur S3.
-- **Corbeille** : supprimer un tableau, une liste ou une carte les place dans une corbeille pendant 30 jours. Les listes et cartes se restaurent depuis Paramètres → Corbeille du tableau (suppression définitive réservée aux administrateurs), les tableaux depuis le bouton « Corbeille » de l’accueil (propriétaire). Passé 30 jours, l’API les efface définitivement avec leurs fichiers S3 (`app:trash:purge`, lancé toutes les 6 h par le conteneur `api`).
-- **Notifications du navigateur (Web Push)** : Profil → « Activer les notifications » (ou le bandeau du panneau 🔔). Les assignations, mentions, commentaires, échéances et déplacements arrivent en bannière même Taskora fermé ; un clic ouvre la carte. Liste des appareils notifiés, bouton de test, désabonnement à la déconnexion. Aucun service tiers : clés VAPID dans `backend/.env` (`app:push:keys` pour en générer), envoi après la réponse HTTP, appareils expirés supprimés automatiquement. HTTPS obligatoire en production ; sur iPhone/iPad, ajouter Taskora à l’écran d’accueil (manifeste fourni). Prévu pour accueillir plus tard les mobiles (FCM).
+- **Corbeille** : supprimer un tableau, une liste ou une carte les place dans une corbeille pendant 30 jours. Les listes et cartes se restaurent depuis Paramètres → Corbeille du tableau (suppression définitive réservée aux administrateurs), les tableaux depuis le bouton « Corbeille » de l’accueil (propriétaire). Passé 30 jours, board-service les efface définitivement avec leurs fichiers (toutes les 6 h).
+- **Notifications du navigateur (Web Push)** : Profil → « Activer les notifications » (ou le bandeau du panneau 🔔). Les assignations, mentions, commentaires, échéances et déplacements arrivent en bannière même Taskora fermé ; un clic ouvre la carte. Liste des appareils notifiés, bouton de test, désabonnement à la déconnexion. Aucun service tiers : clés VAPID dans le `.env` (`NOTIFICATION_VAPID_*`, voir ci-dessous), appareils expirés supprimés automatiquement. HTTPS obligatoire en production ; sur iPhone/iPad, ajouter Taskora à l’écran d’accueil (manifeste fourni). Prévu pour accueillir plus tard les mobiles (FCM).
 - **Couverture image** : n’importe quelle image jointe peut servir de couverture (bouton sur la pièce jointe, dans la visionneuse ou le menu Couverture, qui permet aussi d’importer une image). Une miniature WebP de 640 px est générée pour que le tableau reste léger.
 - **Visionneuses intégrées** (clic sur une pièce jointe, ← → pour naviguer, Échap pour fermer) : images, PDF, Word / PowerPoint / Writer / Impress (DOC, DOCX, ODT, RTF, PPT, PPTX, ODP… convertis en PDF par le service `converter`), Excel / Calc / CSV (onglets de feuilles, tableau, ou vue « Mise en page »), texte et code, JSON (arbre repliable), e-mails EML (en-têtes, pièces jointes, HTML nettoyé dans un cadre isolé sans scripts, images distantes bloquées par défaut).
-  Le service `converter` (Gotenberg / LibreOffice) n’est joignable que par l’API, sur un réseau Docker interne sans accès à Internet ni à la base ; chaque document n’est converti qu’une fois (PDF conservé sur S3).
+  Le service `converter` (Gotenberg / LibreOffice) n’est joignable que par attachment-service, sur un réseau Docker interne sans accès à Internet ni à la base ; chaque document n’est converti qu’une fois (PDF conservé sur S3).
   Sécurité : seuls les images (PNG/JPEG/GIF/WebP, contenu vérifié) et les PDF s’affichent dans le navigateur ; tout le reste (HTML, SVG, scripts, faux « .png »…) est forcé en téléchargement (`Content-Disposition: attachment`, `application/octet-stream`). Supprimer une carte supprime ses fichiers sur S3.
 - **Champs personnalisés** par tableau : texte, nombre, date, case à cocher, liste déroulante (options colorées), lien ; affichables sur l’aperçu de la carte.
 - **Membres** : invitation par e-mail (ajout immédiat si le compte existe, sinon invitation en attente consommée à l’inscription), rôles propriétaire / admin / membre.
@@ -69,7 +61,7 @@ Au démarrage, le conteneur `api` attend la base, génère les clés JWT (volume
 - **Import Trello** : bouton « Importer depuis Trello » sur le tableau de bord (export JSON : menu du tableau Trello → Imprimer, exporter et partager → Exporter au format JSON), ou en ligne de commande :
 
 ```bash
-docker compose exec api php bin/console app:import-trello /chemin/export.json vous@email.com
+docker compose run --rm -v /chemin:/import:ro import --import.trello=/import/export.json --import.owner=vous@email.com
 ```
 
 Conservés : listes et cartes ouvertes **avec leur numéro Trello** (la numérotation continue ensuite après le plus grand numéro), ordre, descriptions, échéances, statut terminé, couvertures, étiquettes, checklists, commentaires (auteur et date d’origine, badge « Trello »), **historique d’activité** (création, déplacements, membres, pièces jointes, terminé, échéances, renommages), date de création, pièces jointes sous forme de liens.
@@ -87,39 +79,28 @@ La vue kanban reste fluide avec des milliers de cartes :
 - **Rendu** : une carte = un composant `OnPush` à inputs signals, mises à jour immuables (seule la carte modifiée est re-rendue), `content-visibility: auto` sur les cartes hors écran, application zoneless.
 - **SQL** : pages hydratées en 1 requête (assignés, étiquettes, champs perso) + 2 requêtes groupées pour les compteurs (fini le N+1), index `card(list_id, position)`, déplacement d’une carte en 2 `UPDATE` groupés quelle que soit la taille de la liste.
 
-Générer un tableau de test (ex. `--lists=300 --cards=9000` pour des centaines de colonnes) :
-
-```bash
-docker compose exec api php bin/console app:seed-demo vous@mail.com --lists=12 --cards=6000
-```
-
 ## Stockage des fichiers sur Amazon S3
 
-Les images des descriptions et commentaires et les pièces jointes sont envoyées sur S3. Le bucket reste **privé** : l’URL enregistrée est toujours `/uploads/AAAA/MM/<aléatoire>/<nom>`, et l’API répond par une redirection vers une URL S3 **signée valable 1 h** (ou vers `AWS_S3_PUBLIC_URL` si vous servez le bucket par CloudFront). Changer de stockage ne modifie donc aucun contenu.
+Les images des descriptions et commentaires et les pièces jointes sont gardées dans le volume `uploads`, ou sur S3. Le bucket reste **privé** : l’URL enregistrée est toujours `/uploads/AAAA/MM/<aléatoire>/<nom>`, et attachment-service répond par une redirection vers une URL **signée valable 1 h** (ou vers `AWS_S3_PUBLIC_URL`).
 
-1. Renseigner `backend/.env` (modèle : `backend/.env.dist`, fichier ignoré par Git et exclu de l’image Docker ; le conteneur `api` le lit via `env_file`) :
-
-```dotenv
-STORAGE_DRIVER=s3
-AWS_S3_BUCKET=mon-bucket-taskora
-AWS_S3_REGION=eu-west-3
-AWS_ACCESS_KEY_ID=AKIA...
-AWS_SECRET_ACCESS_KEY=...
-AWS_S3_PREFIX=taskora/        # optionnel
-```
-
-2. Redémarrer l’API puis vérifier (écriture, lecture, URL signée, suppression d’un fichier test) :
+1. Renseigner le `.env` racine (`STORAGE_DRIVER=s3`, `AWS_S3_BUCKET`, `AWS_S3_REGION`, `ATTACHMENT_AWS_ACCESS_KEY_ID`, `ATTACHMENT_AWS_SECRET_ACCESS_KEY`, `AWS_S3_PREFIX` facultatif) et ajouter `docker-compose.attachment-s3.yml` à `COMPOSE_FILE` à la place de `docker-compose.attachment-local.yml`.
+2. Vérifier (écriture, lecture, URL signée, suppression d’un fichier test) puis redémarrer :
 
 ```bash
-docker compose up -d api
-docker compose exec api php bin/console app:storage:check
+docker compose run --rm --no-deps attachment --attachment.storage-check
+docker compose up -d attachment
 ```
 
-3. Copier sur S3 les images déjà envoyées en local (les URL ne changent pas ; `--delete-local` pour supprimer les copies locales ensuite) :
+## Clés VAPID (notifications du navigateur)
 
 ```bash
-docker compose exec api php bin/console app:storage:migrate
+openssl ecparam -name prime256v1 -genkey -noout -out vapid.pem
+openssl ec -in vapid.pem -pubout -outform DER 2>/dev/null | tail -c 65 | openssl base64 -A | tr '+/' '-_' | tr -d '='
+openssl ec -in vapid.pem -outform DER 2>/dev/null | dd bs=1 skip=7 count=32 2>/dev/null | openssl base64 -A | tr '+/' '-_' | tr -d '='
+rm vapid.pem
 ```
+
+La première valeur va dans `NOTIFICATION_VAPID_PUBLIC_KEY`, la seconde dans `NOTIFICATION_VAPID_PRIVATE_KEY` ; `NOTIFICATION_VAPID_SUBJECT` est une adresse `mailto:`. Ne pas les changer ensuite : les appareils abonnés ne recevraient plus rien.
 
 Droits IAM minimaux pour la clé (remplacer le bucket / préfixe) :
 
@@ -138,7 +119,7 @@ Droits IAM minimaux pour la clé (remplacer le bucket / préfixe) :
 }
 ```
 
-Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). Sans `AWS_ACCESS_KEY_ID`, la chaîne d’identifiants AWS par défaut est utilisée (rôle IAM sur EC2/ECS). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…).
+Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…).
 
 ## Comptes de démonstration (environnement local)
 
@@ -149,28 +130,14 @@ Créés pendant les tests, présents tant que le volume `db_data` existe (`docke
 | `alice12934@test.io` | `password123` | Sprint 1 (propriétaire), Démo charge 6000 cartes / 12 colonnes, Démo charge 9000 cartes / 300 colonnes |
 | `bob12934@test.io` | `password123` | Sprint 1 (membre) |
 
-Pour générer un tableau volumineux sur votre propre compte :
+## Développement local
+
+Services Java (JDK 25) : depuis `services/`, `./mvnw -pl <module> -am verify` (Testcontainers) ; les surcouches `docker-compose.*-dev.yml` publient un service sur la boucle locale.
+
+Frontend (Node ≥ 22.22 ou ≥ 24.15, requis par Angular 22), la pile étant démarrée :
 
 ```bash
-docker compose exec api php bin/console app:seed-demo votre@email.com --lists=300 --cards=9000
-```
-
-## Développement local (hors Docker)
-
-Backend (PHP 8.4.1+) :
-
-```bash
-cd backend && composer install
-docker compose up -d database
-php bin/console lexik:jwt:generate-keypair --skip-if-exists
-php bin/console doctrine:migrations:migrate -n
-symfony serve --port=8081
-```
-
-Frontend (Node ≥ 22.22 ou ≥ 24.15, requis par Angular 22) :
-
-```bash
-cd frontend && npm install && npx ng serve   # proxy /api → API_PORT du .env (8081 par défaut)
+cd frontend && npm install && npx ng serve   # proxy /api → web (WEB_PORT du .env, 8080 par défaut)
 ```
 
 ## API (extrait)

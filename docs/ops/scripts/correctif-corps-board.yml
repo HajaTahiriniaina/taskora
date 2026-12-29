@@ -1,7 +1,0 @@
-# Surcouche du correctif « corps lu avant l'authentification » (plan-correctif-corps.md) : même image de
-# board, filtre de formulaire et multipart coupés. Inutile dès qu'une image portant la PR #107 est posée.
-services:
-  board:
-    environment:
-      SPRING_MVC_FORMCONTENT_FILTER_ENABLED: "false"
-      SPRING_SERVLET_MULTIPART_ENABLED: "false"
