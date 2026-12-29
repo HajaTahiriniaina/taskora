@@ -371,7 +371,7 @@ rm -f "${T:?}/prod/go-maj-web.sh" "${T:?}/prod/session.sh"
 
 # ---------------------------------------------------------------- après la recréation (docker et curl bouchonnés)
 maj() { jouer "${1:-$FRONT}" DRY=0 MAJ_OBSERVATION_S=1 MAJ_ATTENTE_S=6 MAJ_BORNE_S=3 "${@:2}"; }
-retour() { jouer retour DRY=0 MAJ_ATTENTE_S=6 MAJ_BORNE_S=3 "$@"; }
+retour() { jouer retour DRY=0 MAJ_ATTENTE_S=6 MAJ_BORNE_S=3; }
 pret() { sain; : > "$S/build-ok"; }
 image() { cat "$S/web-image" 2> /dev/null || echo sha256:avant; }
 tete() { git -C "$T/prod" rev-parse HEAD; }
