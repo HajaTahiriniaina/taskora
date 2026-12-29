@@ -662,11 +662,16 @@ test.describe('Cartes — parcours depuis l’accueil', () => {
       await page.getByRole('button', { name: 'Nouveau tableau' }).click();
       await page.getByLabel('Titre du tableau').fill(boardTitle);
       const createdBoard = waitApi(page, 'POST', '/api/boards');
+      const shell = waitApi(page, 'GET', /^\/api\/boards\/\d+$/);
       await page.getByRole('button', { name: 'Créer le tableau' }).click();
       const boardResponse = await createdBoard;
       expect(boardResponse.status()).toBe(201);
       expectT1Upstream(boardResponse);
       const board = (await boardResponse.json()) as { id: number };
+      const shellResponse = await shell;
+      expect(new URL(shellResponse.url()).pathname).toBe(`/api/boards/${board.id}`);
+      expect(shellResponse.status()).toBe(200);
+      expectT1Upstream(shellResponse);
       await expectToast(page, 'Tableau créé 🎉');
 
       const card = await addCard('Carte du parcours');
@@ -734,6 +739,14 @@ test.describe('Cartes — parcours depuis l’accueil', () => {
       const added = await addCard('Carte suivante');
       expect(added.number, 'numéro suivant, sans collision').toBe(2);
       expect(added.position).toBe(1);
+      const stored = await api<{ items: { number: number }[] }>(
+        request,
+        alice,
+        'GET',
+        `/api/lists/${card.listId}/cards?limit=200`,
+        200,
+      );
+      expect(stored.items.map((c) => c.number)).toEqual([1, 2]);
       await reloadBoard(page, board.id);
       await expect(cardHeadings(column(page, 'À faire'))).toHaveText([
         `#1 ${renamed}`,

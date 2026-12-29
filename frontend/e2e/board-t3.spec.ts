@@ -734,7 +734,7 @@ test.describe('Champs personnalisés', () => {
   );
 
   test(
-    'SC-CARD-012 / SC-CARD-020 / SC-CARD-022 — valeurs limites relues après rechargement : -1.5e-7, texte de 2 000 points de code finissant par un emoji, option orpheline, checklist « supprimer le 2e puis ajouter », étiquette non ASCII renommée, filtres',
+    'SC-CARD-012 / SC-CARD-020 / SC-CARD-022 — valeurs limites relues après rechargement : -1.5e-7, saisie « 1e3 », texte de 2 000 points de code finissant par un emoji, option orpheline, checklist « supprimer le 2e puis ajouter », étiquette non ASCII renommée, filtres',
     { tag: '@board' },
     async ({ page, request }) => {
       const bea = await createBoardAccount(request, 'SC-CARD-020-L', 'Bea');
@@ -760,6 +760,7 @@ test.describe('Champs personnalisés', () => {
       });
       const measure = await createField(request, bea, board.id, { name: 'Mesure', type: 'number' });
       const note = await createField(request, bea, board.id, { name: 'Commentaire', type: 'text' });
+      const volume = await createField(request, bea, board.id, { name: 'Volume', type: 'number' });
       await patchCard(request, bea, charlie.id, { labelIds: [team.id] });
       await setValue(request, bea, delta.id, status.id, 'pret0001');
 
@@ -767,6 +768,7 @@ test.describe('Champs personnalisés', () => {
       const valueUrl = (fieldId: number) => `/api/cards/${charlie.id}/custom-fields/${fieldId}`;
       const steps: [number, string, unknown, () => Promise<unknown>][] = [
         [measure.id, '-1.5e-7', -1.5e-7, () => typeValue(page, measure.id, '-1.5e-7')],
+        [volume.id, '1e3', 1000, () => typeValue(page, volume.id, '1e3')],
         [note.id, text, text, () => typeValue(page, note.id, text)],
         [
           status.id,
@@ -837,6 +839,7 @@ test.describe('Champs personnalisés', () => {
       await expect(tileChecklist(page, 'Charlie')).toHaveText('1/3');
       const detail = await gotoCard(page, board.id, charlie.id);
       expect(detail.customValues[String(measure.id)]).toBe(-1.5e-7);
+      expect(detail.customValues[String(volume.id)]).toBe(1000);
       expect(detail.customValues[String(note.id)]).toBe(text);
       expect(detail.customValues[String(status.id)]).toBe('bloq0002');
       expect(detail.checklist.map((i) => [i.content, i.done, i.position])).toEqual([
@@ -845,6 +848,7 @@ test.describe('Champs personnalisés', () => {
         ['Quatre', false, 3],
       ]);
       await expect(fieldInput(page, measure.id)).toHaveValue('-1.5e-7');
+      await expect(fieldInput(page, volume.id)).toHaveValue('1000');
       await expect(fieldInput(page, note.id)).toHaveValue(text);
       await expect(fieldInput(page, status.id).locator('option')).toHaveText(['—', 'Prêt ✅']);
       await expect(checklistRows(page)).toHaveText(['Un', 'Trois', 'Quatre']);
