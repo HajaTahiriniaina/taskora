@@ -135,4 +135,8 @@ Pièces jointes, liens et couvertures écrits par import-service restent, ce son
 - Une description dépassant 8 Mio fait échouer « Laisser sur Trello » (Q-T2-6).
 - Une seule copie à la fois chez import-service et chez attachment-service : des transferts simultanés avancent à tour de rôle.
 - Derrière la gateway, le contrôle à chaud ne prouve pas quel service répond ; la preuve est le reçu de l'essai.
-- La répétition ne joue ni la gateway, ni le stockage S3, ni les disques lents de la production.
+- Derrière la gateway, un changement d'amont (bascule, retour manuel ou automatique) ne prend effet qu'à sa relecture, 2 s au plus après la commande ([mesures](../reviews/2026-12-29-repetition-import-t2-gateway.md)). La consigne des 2 minutes reste inchangée.
+- **Après la bascule de T2, avec la gateway : n'utiliser que `check-gateway.sh sonde`.** `essai` (et `chaud` dans les 15 minutes après la bascule de la gateway) compare les amonts à ceux d'avant celle-ci : il est rouge et retire la gateway.
+- Remettre la gateway après un retour exige la ligne `CONFORME import-T2 T0=…` au registre du dossier des scripts (PR, puis mise à jour du dossier), même si T2 a été basculée après elle.
+- import-service n'émet aucun en-tête `Retry-After` : sur T2, le délai avant une nouvelle passe est le champ `retryAfter` d'une réponse 200.
+- La [répétition derrière la gateway](scripts/rehearsal-import-t2-gateway.sh) (workflow `rehearsal-import-t2-gateway`) joue la gateway ; aucune répétition ne joue le stockage S3, ni les disques lents de la production.

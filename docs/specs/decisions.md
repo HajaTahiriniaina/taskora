@@ -466,3 +466,10 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - 29/12/2026 : `check-import-t1.sh essai` : `CONTROLE essai : CONFORME`, sortie transmise par le coordinateur. Bascule contrôlée : `T0=2026-12-29T05:49:39Z`.
 - Web : 1774 requêtes, 5xx 0 ; `/api/import` : 201 : 1, 400 : 1. `ERROR` : tous à 0. V-I1, V-I3, V-I4 et V-I7 à 0 ; `verify=check` d'import et de board : code 0.
 - Essai : exports importés 1, dont par import-service 1 ; tableaux importés ouverts 1 ; exports refusés 1 ; « Vérifier » refusé (422) 1.
+
+## 2026-12-29 : contrôle d'essai de la gateway (D-GW-CONFORME)
+- 29/12/2026 : gateway basculée, `T0=2026-12-29T07:32:01Z` ; `check-gateway.sh essai` : `CONTROLE essai : CONFORME` vers 07:40 UTC, transmis par le coordinateur.
+
+## 2026-12-29 : Q-T2-3 favorable (D-QT23)
+- Trello ne redirige pas ses téléchargements sur les trois pièces essayées par l'utilisateur avec un vrai compte (bloc de `docs/ops/commandes-apres-dc.md` §8.1) : un classeur, une image et une présentation de 2024, chacun `statut 200` seul. Résultat transmis par le coordinateur ; ni adresse, ni nom de fichier, ni identifiant conservés ici.
+- Conséquence : la liste des hôtes d'import-service reste `trello.com` et `api.trello.com` ; `TRELLO_REDIRECTION=verifiee` peut être posé pour `go-import-t2.sh`. Si Trello redirigeait un jour, le fichier finirait en échec visible `Téléchargement impossible (réseau)`, sans envoi du jeton ailleurs.

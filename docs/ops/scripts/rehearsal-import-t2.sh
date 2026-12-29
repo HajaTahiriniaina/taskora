@@ -7,6 +7,9 @@
 # import T2 sur Symfony. Les marques des tranches précédentes sont posées par la répétition.
 # Trello : SIMULÉ, réseau interne (aucune route vers Internet) sur une plage que le service juge publique.
 # Variables facultatives : OUT, REH_PROJECT (préfixe taskora-import-t2-rehearsal), REH_*_PORT, KEEP=1.
+# REH_GATEWAY=1 : la même bascule derrière la gateway (rehearsal-import-t2-gateway.sh, qui remplace RB1 à
+# RB8), avec REH_PROD_COMMIT (code et images de production) et REH_OPS_COMMIT (scripts lancés par
+# l'utilisateur).
 # Code de sortie : 0 tous les critères tenus, 1 sinon.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
@@ -93,6 +96,10 @@ cleanup() {
   for p in ${RELEVE_PIDS[@]+"${RELEVE_PIDS[@]}"}; do kill "$p" 2> /dev/null; done
   fin_etape
   if [ "$STARTED" = 1 ]; then
+    if [ "$GW" = 1 ]; then
+      docker unpause "$(cid attachment)" "$(cid board)" > /dev/null 2>&1
+      docker rm -f "$P-bouchon" > /dev/null 2>&1
+    fi
     dc logs --no-color --timestamps > "$OUT/logs/compose.log" 2>&1
     if [ "${KEEP:-0}" != 1 ]; then
       RB=RB9
@@ -118,10 +125,13 @@ trap 'exit 130' INT TERM
 # ------------------------------------------------------------------ RB0 : pile
 log "=== pile neuve $P"
 [ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
-HEAD_SHA="$(git -C "$REPO" rev-parse HEAD)" || die "commit joué illisible"
+GW="${REH_GATEWAY:-0}"
+# HEAD_SHA : le code du checkout de production et de ses images ; OPS_SHA : les scripts.
+HEAD_SHA="$(git -C "$REPO" rev-parse --verify "${REH_PROD_COMMIT:-HEAD}^{commit}")" || die "commit joué illisible"
+OPS_SHA="$(git -C "$REPO" rev-parse --verify "${REH_OPS_COMMIT:-HEAD}^{commit}")" || die "commit des scripts illisible"
 git clone -q "$REPO" "$OUT/prod" && git -C "$OUT/prod" checkout -q --detach "$HEAD_SHA" || die "checkout"
-git clone -q "$REPO" "$OUT/outils" && git -C "$OUT/outils" checkout -q --detach "$HEAD_SHA" || die "copie du dépôt"
-rm -f "$OUT"/outils/docs/reviews/*repetition-import-t2*.md
+git clone -q "$REPO" "$OUT/outils" && git -C "$OUT/outils" checkout -q --detach "$OPS_SHA" || die "copie du dépôt"
+[ "$GW" = 1 ] || rm -f "$OUT"/outils/docs/reviews/*repetition-import-t2*.md
 OPS="$OUT/outils/docs/ops/scripts"
 
 if [ "$(uname)" = Linux ]; then
@@ -211,6 +221,10 @@ export TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$OUT/prod" TASKORA_URL="http://127
 export IMPORT_ATTENTE_S=2
 BASE="$TASKORA_URL"
 PROFILS=(--profile identity --profile board --profile notification --profile attachment --profile import)
+if [ "${GW:-0}" = 1 ]; then
+  PROFILS+=(--profile gateway)
+  export NOTIFICATION_INTERNAL_URL=http://web:8088
+fi
 GOENV=(env HOME="$OUT/home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" PATH="$OUT/shims:$PATH" REH_REVISION="$HEAD_SHA" TRELLO_REDIRECTION=verifiee)
 D_IMPORT_DIR="$OUT/home/taskora-backups/bascule-import"
 D_ATTACH_DIR="$OUT/home/taskora-backups/bascule-attachment"
@@ -375,6 +389,10 @@ http {
     location ~ /download/petit- { if ($connu = 0) { return 401; } root /reh; try_files /petit.bin =404; }
     location ~ /download/gros- { if ($connu = 0) { return 401; } root /reh; try_files /gros.bin =404; }
     location ~ /download/lent- { if ($connu = 0) { return 401; } limit_rate 256k; root /reh; try_files /lent.bin =404; }
+    # Répétition derrière la gateway : environ 42 s pour 2 Mio ; absent puis présent ; limite de débit.
+    location ~ /download/treslent- { if ($connu = 0) { return 401; } limit_rate 48k; root /reh; try_files /lent.bin =404; }
+    location ~ /download/retard- { if ($connu = 0) { return 401; } root /reh; try_files /retard.bin =404; }
+    location ~ /download/quota- { add_header Retry-After 30 always; return 429; }
     location / { return 404; }
   }
 }
@@ -429,6 +447,12 @@ jeton register
 D_BOARD_DIR="$OUT/home/taskora-backups/bascule-board-2026-12"
 "${GOENV[@]}" D="$D_BOARD_DIR" bash -c '. "$1/session.sh" && verify_baseline t5' sh "$OPS" > "$OUT/logs/board-baseline.log" 2>&1
 grep -qx 'exit=0' "$OUT/logs/board-baseline.log" && [ -s "$D_BOARD_DIR/verify-t5/baseline.json" ] && ok "référence verify de board" || { tail -20 "$OUT/logs/board-baseline.log"; die "référence verify de board"; }
+
+if [ "$GW" = 1 ]; then
+  # shellcheck source=rehearsal-import-t2-gateway.sh
+  . "$REPO/docs/ops/scripts/rehearsal-import-t2-gateway.sh"
+  exit 0
+fi
 
 # ------------------------------------------------------------------ RB1 : portes
 etape RB1 "portes de la bascule"
