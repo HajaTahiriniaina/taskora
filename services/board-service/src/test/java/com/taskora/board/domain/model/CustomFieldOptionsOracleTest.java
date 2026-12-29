@@ -3,7 +3,7 @@ package com.taskora.board.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.adapter.out.json.JacksonRequestBodyParser;
-import com.taskora.board.compat.T3MirrorCompatibilityTest;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.domain.exception.ValidationException;
 import com.taskora.board.support.T3Oracle;
 import com.taskora.board.support.T3Oracle.OptionCase;
@@ -99,7 +99,7 @@ class CustomFieldOptionsOracleTest {
       "§1.6 — E22-T3-options est une clé décidée ; les entrées divergentes existent ; Symfony"
           + " n'a jamais répondu 5xx sur ce corpus")
   void divergenceMapIsConsistent() {
-    assertThat(T3MirrorCompatibilityTest.T3_INTENTIONAL_DIVERGENCES).containsKey(KEY);
+    assertThat(IntentionalDivergences.T3_INTENTIONAL_DIVERGENCES).containsKey(KEY);
     Set<String> ids = new HashSet<>();
     T3Oracle.optionCases().forEach(c -> ids.add(c.id()));
     assertThat(ids).containsAll(DIVERGENT_ENTRIES.keySet());

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.taskora.board.adapter.out.html.JsoupCommentHtml;
 import com.taskora.board.adapter.out.html.OwaspRichTextSanitizer;
-import com.taskora.board.compat.T4MirrorCompatibilityTest;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.domain.event.NotificationTexts;
 import com.taskora.board.domain.exception.ValidationException;
 import com.taskora.board.support.LotBHtmlTrees;
@@ -50,7 +50,7 @@ import tools.jackson.databind.JsonNode;
  * CommentFiles#toCreate} → {@link PhpJsonEncoder} pour {@code activity.data} (R5).
  *
  * <p>Écarts admis : seulement les entrées de {@link #DIVERGENT_ENTRIES} (ordre de travail T4 §1.6,
- * clés de {@code T4MirrorCompatibilityTest.T4_INTENTIONAL_DIVERGENCES}) ; pour elles, le
+ * clés de {@code IntentionalDivergences.T4_INTENTIONAL_DIVERGENCES}) ; pour elles, le
  * comportement DÉCIDÉ de board-service est vérifié à la place de celui de Symfony.
  */
 class CommentDerivedValuesTest {
@@ -223,7 +223,7 @@ class CommentDerivedValuesTest {
     assertThat(DIVERGENT_ENTRIES)
         .containsOnlyKeys("fil-026", "fil-027", "fil-033")
         .containsValues("CASSE-DE-CLE-T4", "H1-T4-nom-type-taille");
-    assertThat(T4MirrorCompatibilityTest.T4_INTENTIONAL_DIVERGENCES.keySet())
+    assertThat(IntentionalDivergences.T4_INTENTIONAL_DIVERGENCES.keySet())
         .as("chaque écart admis est une divergence décidée (§1.6)")
         .containsAll(DIVERGENT_ENTRIES.values());
     for (String id : DIVERGENT_ENTRIES.keySet()) {

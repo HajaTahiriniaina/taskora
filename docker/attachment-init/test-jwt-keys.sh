@@ -101,6 +101,9 @@ for only in private public; do
   [ "$code" != 0 ] || ko "seule $only.pem : succès"
   [ "$(listing)" = "$only.pem " ] || ko "seule $only.pem : contenu « $(listing) »"
   [ "$(sums)" = "$before" ] || ko "seule $only.pem : fichier modifié"
+  # Installation neuve interrompue : il n'y a pas de sauvegarde, le message dit quoi faire.
+  grep -F "installation neuve interrompue" "$work/out" >/dev/null || ko "seule $only.pem : reprise d'une installation neuve non dite"
+  grep -F "sauvegarde" "$work/out" >/dev/null || ko "seule $only.pem : sauvegarde non citée"
 done
 
 # Deux fichiers dont un vide : échec, rien n'est écrit.
@@ -141,6 +144,7 @@ FAULT=
 [ "$code" != 0 ] || ko "écriture concurrente : succès"
 [ "$(listing)" = "public.pem " ] || ko "écriture concurrente : contenu « $(listing) »"
 [ "$(cat "$dir/public.pem" 2>/dev/null)" = "cle d'un autre" ] || ko "écriture concurrente : clé écrasée"
+grep -F "relancer jwt-keys" "$work/out" >/dev/null || ko "écriture concurrente : reprise non dite"
 
 # La phrase : ni en argument, ni dans les sorties.
 [ -s "$work/argv" ] || ko "openssl espion jamais appelé"

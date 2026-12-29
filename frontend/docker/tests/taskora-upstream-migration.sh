@@ -464,6 +464,42 @@ case_old_15() { # vrai fichier de a2b018a : des clés manquent, mais la migratio
   refused_start "15 clés de a2b018a" ATTACHMENT_T1_UPSTREAM NOTIFICATION_T3_UPSTREAM
 }
 
+# ---------------------------------------------------------------- « api:080 », « api:0080 » : Symfony aussi
+# Même règle que la gateway : l'hôte « api » avec un port qui vaut 80, quelle que soit son écriture.
+refused_zero() { # libellé, valeur ; sortie attendue dans OUT
+  has "$OUT" "BOARD_T1_UPSTREAM=$2 refusé : Symfony est retiré. Correction : BOARD_T1_UPSTREAM=board:8080" "$1"
+}
+case_leading_zeros() {
+  local volume="$PREFIX-vreparer" bad before
+  for bad in api:080 api:0080; do
+    new_volume "$volume"
+    one_off "$volume" -e "BOARD_T1_UPSTREAM=$bad" -- init
+    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 volume neuf : BOARD_T1_UPSTREAM=$bad accepté"
+    refused_zero "SC-RETRAIT-011 volume neuf" "$bad"
+    empty_volume "$volume" || fail "SC-RETRAIT-011 volume neuf : fichier écrit malgré $bad"
+    # shellcheck disable=SC2046
+    gen $(with "BOARD_T1_UPSTREAM=$bad") | seed "$volume"
+    before="$(stamp "$volume")"
+    one_off "$volume" -- show
+    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « show » accepte un fichier à $bad"
+    refused_zero "SC-RETRAIT-011 ancien fichier" "$bad"
+    has "$OUT" "init --replace-api" "SC-RETRAIT-011 ancien fichier à $bad"
+    [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 : fichier à $bad modifié"
+    one_off "$volume" -- init --replace-api
+    [ "$RC" = 0 ] || fail "SC-RETRAIT-011 : « init --replace-api » ne répare pas $bad : $OUT"
+    # shellcheck disable=SC2046
+    [ "$(file_of "$volume")" = "$(gen $(with))" ] || fail "SC-RETRAIT-011 : fichier réparé inattendu ($bad)"
+    one_off "$volume" -- set "BOARD_T1_UPSTREAM=$bad"
+    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « set » accepte $bad"
+    refused_zero "SC-RETRAIT-011 set" "$bad"
+  done
+  # Un autre port sur « api » reste une valeur invalide ordinaire.
+  one_off "$volume" -- set BOARD_T1_UPSTREAM=api:8000
+  [ "$RC" != 0 ] || fail "liste fermée : BOARD_T1_UPSTREAM=api:8000 accepté"
+  has "$OUT" "valeur invalide pour BOARD_T1_UPSTREAM" "liste fermée (api:8000)"
+  echo "zeros OK : api:080 et api:0080 refusés comme api:80, et réparés."
+}
+
 # ---------------------------------------------------------------- « init --replace-api »
 # Fichier à réparer déjà posé sur $PREFIX-vreparer : libellé, "clés remplacées", paires attendues.
 repaired() {
@@ -697,6 +733,7 @@ run_case case_old_full
 run_case case_old_one
 run_case case_old_purge
 run_case case_old_15
+run_case case_leading_zeros
 run_case case_repair_full
 run_case case_repair_kept
 run_case case_repair_purge
