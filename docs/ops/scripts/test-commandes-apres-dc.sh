@@ -3,6 +3,8 @@
 # comprenne autrement (mêmes règles que test-dc-plan.sh), puis collage réel dans « zsh -i » avec des bouchons
 # pour docker, git et bash : aucun script n'est exécuté. Usage : test-commandes-apres-dc.sh   ; code 0 si vert.
 set -u -o pipefail
+# Locale fixée : en « C », un libellé avec « û » ou « ë » échappe au relevé des « … » (vert ici, rouge en CI).
+export LC_ALL=en_US.UTF-8
 OPS=$(cd "$(dirname "$0")" && pwd)
 PLAN="$OPS/../commandes-apres-dc.md"
 T=$(mktemp -d "${TMPDIR:-/tmp}/test-apres-dc.XXXXXX") || exit 1
