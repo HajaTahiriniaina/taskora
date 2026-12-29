@@ -190,7 +190,9 @@ echo "commit $COMMIT, dans origin/main"
 if [ "$(etat_lit phase)" = change ]; then
   echo "reprise : un essai précédent a été coupé (commit $(etat_lit commit))"
   [ "${DRY:-0}" != 1 ] || stop "état inachevé : relancer sans DRY (retour d'abord), ou $RETOUR_SCRIPT"
-  revenir || { echo "ARRET : retour de l'essai coupé non confirmé"; exit 1; }
+  # En sous-shell : « revenir » ignore les signaux, ce qui ne doit pas durer pour la suite (Ctrl-C sans effet,
+  # et sondes impossibles à arrêter, le script ne se terminant plus).
+  (revenir) || { echo "ARRET : retour de l'essai coupé non confirmé"; exit 1; }
 fi
 if [ "$(etat_lit phase)" = fini ] && [ "$(etat_lit commit)" = "$COMMIT" ] &&
   [ "$(image_de_web)" = "$(etat_lit img_apres)" ] && [ "$(git -C "$CHECKOUT" rev-parse HEAD)" = "$COMMIT" ]; then
