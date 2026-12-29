@@ -133,7 +133,9 @@ class SymfonyBoardRecorder {
       field.put("name", "Champ " + v.getKey());
       field.put("type", v.getKey());
       if ("select".equals(v.getKey())) {
-        field.put("options", List.of("Bas", "Élevé", "a/b"));
+        field.put(
+            "options",
+            List.of(Map.of("label", "Bas"), Map.of("label", "Élevé"), Map.of("label", "a/b")));
       }
       JsonNode definition = created("alice", b + "/custom-fields", field);
       int fieldId = definition.get("id").asInt();

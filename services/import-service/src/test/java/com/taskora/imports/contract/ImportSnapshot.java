@@ -1,37 +1,35 @@
 package com.taskora.imports.contract;
 
+import com.taskora.imports.support.PhpOracle;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Les lignes d'un tableau importé (toutes les tables d'IF2), normalisées comme le miroir de
- * SC-IMPORT-019 : identifiants remplacés par le rang ou le numéro de carte, importateur et dates «
- * maintenant » de l'import.
+ * Ce qu'un import écrit, dans la forme de la projection de l'oracle PHP (celle de {@code
+ * CommandProjection}) : lu dans les tables de Symfony à l'enregistrement, déduit de la commande
+ * envoyée à board-service au rejeu. Références par rang ou par numéro de carte, liens internes en
+ * {@code /boards/@B?card=@C<numéro>}, dates de l'import en {@code <now>}.
  */
 final class ImportSnapshot {
-  private static final tools.jackson.databind.json.JsonMapper JSON = Golden.JSON;
   private static final Pattern LINK = Pattern.compile("/boards/([0-9]+)\\?card=([0-9]+)");
   private static final Pattern WALL =
       Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}");
-  private static final Pattern ATOM =
-      Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{2}:[0-9]{2}");
   private static final DateTimeFormatter WALL_FORMAT =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -46,118 +44,240 @@ final class ImportSnapshot {
     }
   }
 
-  /** Jetons des identifiants d'un tableau, par nature. */
-  private static final class Ids {
-    private final Map<String, Map<Long, String>> byKind = new HashMap<>();
-    private final Window window;
-    private final long boardId;
+  private static final List<String> SECTIONS =
+      List.of(
+          "board",
+          "members",
+          "labels",
+          "lists",
+          "cards",
+          "checklist",
+          "comments",
+          "activities",
+          "files");
 
-    Ids(long boardId, Window window) {
-      this.boardId = boardId;
-      this.window = window;
-    }
+  /** Sections sans ordre porté par une référence : triées avant comparaison. */
+  private static final List<String> UNORDERED =
+      List.of("cards", "checklist", "comments", "activities", "files");
 
-    void put(String kind, long id, String token) {
-      byKind.computeIfAbsent(kind, k -> new HashMap<>()).put(id, token);
-    }
+  private ImportSnapshot() {}
 
-    /** Un identifiant inconnu reste visible, précédé de « ? » : la comparaison échoue. */
-    String token(String kind, long id) {
-      String found = byKind.getOrDefault(kind, Map.of()).get(id);
-      if (found != null) {
-        return found;
+  /** Met dans la forme comparée les sections issues de la base ou de la commande. */
+  static ObjectNode normalize(Map<String, Object> projection, Window window) {
+    ObjectNode out = Golden.JSON.createObjectNode();
+    for (String section : SECTIONS) {
+      JsonNode value = dates(Golden.JSON.valueToTree(projection.get(section)), window);
+      if (UNORDERED.contains(section)) {
+        List<JsonNode> rows = new ArrayList<>();
+        value.forEach(rows::add);
+        rows.sort(java.util.Comparator.comparing(JsonNode::toString));
+        var sorted = out.putArray(section);
+        rows.forEach(sorted::add);
+      } else {
+        out.set(section, value);
       }
-      return "user".equals(kind) ? "user:" + id : "?" + kind + ":" + id;
     }
-
-    String text(String value) {
-      if (WALL.matcher(value).matches()) {
-        Instant instant =
-            LocalDateTime.parse(value, WALL_FORMAT).atZone(ZoneId.of("Europe/Paris")).toInstant();
-        return window.holds(instant) ? "<now>" : value;
-      }
-      if (ATOM.matcher(value).matches()) {
-        return window.holds(OffsetDateTime.parse(value).toInstant()) ? "<now>" : value;
-      }
-      Matcher m = LINK.matcher(value);
-      StringBuilder out = new StringBuilder();
-      while (m.find()) {
-        long board = Long.parseLong(m.group(1));
-        String replaced =
-            "/boards/"
-                + (board == boardId ? "B" : "?" + board)
-                + "?card="
-                + token("card", Long.parseLong(m.group(2)));
-        m.appendReplacement(out, Matcher.quoteReplacement(replaced));
-      }
-      m.appendTail(out);
-      return out.toString();
-    }
+    return out;
   }
 
-  private static final String OF_CARD = " t JOIN card c ON c.id = t.card_id WHERE c.board_id = ?";
+  private static JsonNode dates(JsonNode node, Window window) {
+    if (node.isString() && WALL.matcher(node.asString()).matches()) {
+      Instant instant =
+          LocalDateTime.parse(node.asString(), WALL_FORMAT)
+              .atZone(ZoneId.of("Europe/Paris"))
+              .toInstant();
+      return window.holds(instant) ? Golden.JSON.getNodeFactory().stringNode("<now>") : node;
+    }
+    if (node.isArray()) {
+      var out = Golden.JSON.createArrayNode();
+      node.forEach(n -> out.add(dates(n, window)));
+      return out;
+    }
+    if (node.isObject()) {
+      var out = Golden.JSON.createObjectNode();
+      node.propertyNames().forEach(n -> out.set(n, dates(node.get(n), window)));
+      return out;
+    }
+    return node;
+  }
 
-  /** Relit le tableau {@code boardId} importé par {@code importer} pendant {@code window}. */
-  static JsonNode read(Connection db, long boardId, long importer, Window window)
-      throws SQLException {
-    Ids ids = new Ids(boardId, window);
-    ids.put("board", boardId, "B");
-    ids.put("user", importer, "owner");
-
-    Map<String, List<Map<String, String>>> raw = new LinkedHashMap<>();
-    raw.put("board", q(db, "SELECT * FROM board WHERE id = ?", boardId));
-    raw.put(
-        "board_member",
-        q(db, "SELECT * FROM board_member WHERE board_id = ? ORDER BY id", boardId));
-    raw.put("label", q(db, "SELECT * FROM label WHERE board_id = ? ORDER BY id", boardId));
-    raw.put(
-        "board_list", q(db, "SELECT * FROM board_list WHERE board_id = ? ORDER BY id", boardId));
-    raw.put("card", q(db, "SELECT * FROM card WHERE board_id = ? ORDER BY number", boardId));
-    raw.put(
-        "card_label",
-        q(db, "SELECT t.* FROM card_label" + OF_CARD + " ORDER BY c.number, t.label_id", boardId));
-    raw.put(
-        "card_assignee",
-        q(
-            db,
-            "SELECT t.* FROM card_assignee" + OF_CARD + " ORDER BY c.number, t.user_id",
-            boardId));
-    raw.put(
-        "checklist_item",
-        q(
-            db,
-            "SELECT t.* FROM checklist_item" + OF_CARD + " ORDER BY c.number, t.position, t.id",
-            boardId));
-    raw.put(
-        "comment",
-        q(db, "SELECT t.* FROM comment" + OF_CARD + " ORDER BY c.number, t.id", boardId));
-    raw.put(
-        "activity",
-        q(db, "SELECT t.* FROM activity" + OF_CARD + " ORDER BY c.number, t.id", boardId));
-    raw.put(
-        "trello_import_file",
-        q(
-            db,
-            "SELECT t.* FROM trello_import_file t JOIN card c ON c.id = t.card_id"
-                + " WHERE t.board_id = ? ORDER BY c.number, t.id",
-            boardId));
-    raw.put(
-        "attachment", q(db, "SELECT t.* FROM attachment" + OF_CARD + " ORDER BY t.id", boardId));
+  /** Projection des lignes du tableau {@code board} ; les liens réécrits y sont comptés. */
+  static Map<String, Object> read(Connection db, long board, int[] links) throws SQLException {
+    Map<Long, Long> numbers = new HashMap<>();
+    for (Map<String, String> card :
+        q(db, "SELECT id, number FROM card WHERE board_id = ?", board)) {
+      numbers.put(number(card, "id"), number(card, "number"));
+    }
+    java.util.function.Function<String, String> text =
+        value -> {
+          if (value == null) {
+            return null;
+          }
+          return LINK.matcher(value)
+              .replaceAll(m -> {
+                links[0]++;
+                Long card = numbers.get(Long.parseLong(m.group(2)));
+                boolean same = Long.parseLong(m.group(1)) == board && card != null;
+                return same ? "/boards/@B?card=@C" + card : "?" + m.group();
+              });
+        };
     for (String table : List.of("custom_field", "invitation", "notification")) {
-      raw.put(table, q(db, "SELECT * FROM " + table + " WHERE board_id = ? ORDER BY id", boardId));
+      if (!q(db, "SELECT id FROM " + table + " WHERE board_id = ?", board).isEmpty()) {
+        throw new IllegalStateException("Symfony a écrit dans " + table);
+      }
     }
 
-    index(ids, "label", raw.get("label"), "E");
-    index(ids, "list", raw.get("board_list"), "L");
-    index(ids, "comment", raw.get("comment"), "M");
-    index(ids, "checklist", raw.get("checklist_item"), "K");
-    index(ids, "activity", raw.get("activity"), "A");
-    index(ids, "file", raw.get("trello_import_file"), "F");
-    for (Map<String, String> card : raw.get("card")) {
-      ids.put("card", Long.parseLong(card.get("id")), "C" + card.get("number"));
-    }
+    Map<String, Object> out = new LinkedHashMap<>();
+    Map<String, String> b = q(db, "SELECT * FROM board WHERE id = ?", board).getFirst();
+    out.put(
+        "board",
+        map(
+            "title", b.get("title"),
+            "description", b.get("description"),
+            "background", b.get("background"),
+            "card_seq", number(b, "card_seq"),
+            "owner_id", number(b, "owner_id")));
+    out.put(
+        "members",
+        q(db, "SELECT user_id FROM board_member WHERE board_id = ? ORDER BY id", board).stream()
+            .map(r -> number(r, "user_id"))
+            .toList());
+    List<Map<String, String>> labels =
+        q(db, "SELECT * FROM label WHERE board_id = ? ORDER BY id", board);
+    out.put(
+        "labels",
+        labels.stream().map(r -> map("name", r.get("name"), "color", r.get("color"))).toList());
+    List<Map<String, String>> lists =
+        q(db, "SELECT * FROM board_list WHERE board_id = ? ORDER BY id", board);
+    out.put(
+        "lists",
+        lists.stream()
+            .map(r ->
+                map(
+                    "title", r.get("title"),
+                    "position", number(r, "position"),
+                    "archived_at", r.get("archived_at")))
+            .toList());
+    Map<Long, Long> listIndex = index(lists);
+    Map<Long, Long> labelIndex = index(labels);
 
-    return tables(ids, raw);
+    List<Object> cards = new ArrayList<>();
+    for (Map<String, String> c : q(db, "SELECT * FROM card WHERE board_id = ?", board)) {
+      long id = number(c, "id");
+      List<Long> tags = new ArrayList<>();
+      for (var r : q(db, "SELECT label_id FROM card_label WHERE card_id = ?", id)) {
+        tags.add(labelIndex.get(number(r, "label_id")));
+      }
+      Collections.sort(tags);
+      List<Long> assignees = new ArrayList<>();
+      for (var r : q(db, "SELECT user_id FROM card_assignee WHERE card_id = ?", id)) {
+        assignees.add(number(r, "user_id"));
+      }
+      Collections.sort(assignees);
+      cards.add(
+          map(
+              "number", number(c, "number"),
+              "title", c.get("title"),
+              "description", text.apply(c.get("description")),
+              "position", number(c, "position"),
+              "due_date", c.get("due_date"),
+              "completed", number(c, "completed"),
+              "archived_at", c.get("archived_at"),
+              "cover", c.get("cover"),
+              "created_at", c.get("created_at"),
+              "list", listIndex.get(number(c, "list_id")),
+              "labels", tags,
+              "assignees", assignees));
+    }
+    out.put("cards", cards);
+    String ofCard = " t JOIN card c ON c.id = t.card_id WHERE c.board_id = ?";
+    out.put(
+        "checklist",
+        q(db, "SELECT c.number AS card, t.* FROM checklist_item" + ofCard, board).stream()
+            .map(r ->
+                map(
+                    "card", number(r, "card"),
+                    "content", r.get("content"),
+                    "done", number(r, "done"),
+                    "position", number(r, "position")))
+            .toList());
+    out.put(
+        "comments",
+        q(db, "SELECT c.number AS card, t.* FROM comment" + ofCard + " ORDER BY t.id", board)
+            .stream()
+            .map(r ->
+                map(
+                    "card", number(r, "card"),
+                    "author_id", optional(r, "author_id"),
+                    "external_author", r.get("external_author"),
+                    "content", text.apply(r.get("content")),
+                    "created_at", r.get("created_at")))
+            .toList());
+    out.put(
+        "activities",
+        q(db, "SELECT c.number AS card, t.* FROM activity" + ofCard + " ORDER BY t.id", board)
+            .stream()
+            .map(r ->
+                map(
+                    "card", number(r, "card"),
+                    "actor_id", optional(r, "actor_id"),
+                    "external_actor", r.get("external_actor"),
+                    "type", r.get("type"),
+                    "data", data(r.get("data")),
+                    "created_at", r.get("created_at")))
+            .toList());
+    out.put(
+        "files",
+        q(
+                db,
+                "SELECT c.number AS card, t.* FROM trello_import_file t JOIN card c ON c.id ="
+                    + " t.card_id WHERE t.board_id = ?",
+                board)
+            .stream()
+            .map(r ->
+                map(
+                    "card", number(r, "card"),
+                    "trello_id", r.get("trello_id"),
+                    "url", r.get("url"),
+                    "name", r.get("name"),
+                    "bytes", number(r, "bytes"),
+                    "date", r.get("date"),
+                    "uploader_id", optional(r, "uploader_id"),
+                    "cover", number(r, "cover"),
+                    "status", r.get("status")))
+            .toList());
+    return out;
+  }
+
+  private static Object data(String json) {
+    return json == null
+        ? Map.of()
+        : PhpOracle.javaEmptyAsMap(Golden.JSON.readTree(json.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  private static Map<Long, Long> index(List<Map<String, String>> rows) {
+    Map<Long, Long> out = new HashMap<>();
+    for (int i = 0; i < rows.size(); i++) {
+      out.put(number(rows.get(i), "id"), (long) i);
+    }
+    return out;
+  }
+
+  private static long number(Map<String, String> row, String column) {
+    String value = row.get(column);
+    return "true".equals(value) ? 1 : "false".equals(value) ? 0 : Long.parseLong(value);
+  }
+
+  private static Long optional(Map<String, String> row, String column) {
+    return row.get(column) == null ? null : number(row, column);
+  }
+
+  private static Map<String, Object> map(Object... kv) {
+    Map<String, Object> m = new LinkedHashMap<>();
+    for (int i = 0; i < kv.length; i += 2) {
+      m.put((String) kv[i], kv[i + 1]);
+    }
+    return m;
   }
 
   private static List<Map<String, String>> q(Connection db, String sql, long boardId)
@@ -176,47 +296,5 @@ final class ImportSnapshot {
         return out;
       }
     }
-  }
-
-  private static void index(Ids ids, String kind, List<Map<String, String>> rows, String prefix) {
-    for (int i = 0; i < rows.size(); i++) {
-      ids.put(kind, Long.parseLong(rows.get(i).get("id")), prefix + i);
-    }
-  }
-
-  private static JsonNode tables(Ids ids, Map<String, List<Map<String, String>>> raw) {
-    Map<String, String> references =
-        Map.of(
-            "board_id", "board",
-            "list_id", "list",
-            "card_id", "card",
-            "label_id", "label",
-            "user_id", "user",
-            "owner_id", "user",
-            "author_id", "user",
-            "actor_id", "user",
-            "uploader_id", "user",
-            "created_by_id", "user");
-    ObjectNode out = JSON.createObjectNode();
-    raw.forEach((table, rows) -> {
-      ArrayNode array = out.putArray(table);
-      for (Map<String, String> row : rows) {
-        ObjectNode node = array.addObject();
-        row.forEach((column, value) -> {
-          if ("id".equals(column)) {
-            return;
-          }
-          String kind = "deleted_by_id".equals(column) ? "user" : references.get(column);
-          if (value == null) {
-            node.putNull(column);
-          } else if (kind != null) {
-            node.put(column, ids.token(kind, Long.parseLong(value)));
-          } else {
-            node.put(column, ids.text(value));
-          }
-        });
-      }
-    });
-    return out;
   }
 }

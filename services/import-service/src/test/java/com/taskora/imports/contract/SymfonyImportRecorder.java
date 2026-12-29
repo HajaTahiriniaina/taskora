@@ -65,7 +65,10 @@ class SymfonyImportRecorder {
         DriverManager.getConnection(
             Golden.property("contract.db.url"), "root", System.getenv("CONTRACT_DB_PASSWORD"))) {
       golden.set("dataset", Golden.dump(db));
-      golden.set("observations", ImportCorpus.run(symfony, token, actor.get("id").asLong(), db));
+      golden.set(
+          "observations",
+          ImportCorpus.run(
+              symfony, token, (created, links) -> ImportSnapshot.read(db, created, links)));
     }
     Golden.write("symfony-import.json", golden);
   }

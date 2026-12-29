@@ -1,10 +1,15 @@
 package com.taskora.identity.contract;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.taskora.identity.IdentityServiceApplication;
 import com.taskora.identity.application.port.in.ImportLegacyUsersUseCase;
-import com.taskora.identity.support.ApiTestBase;
 import com.taskora.identity.support.MariaDbContainerSupport;
+import com.taskora.identity.support.MutableClock;
+import com.taskora.identity.support.TestClockConfig;
+import com.taskora.identity.support.TestKeys;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -16,25 +21,69 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+import org.assertj.core.api.SoftAssertions;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * SC-RETRAIT-015 — comptes, empreintes et jeton <b>écrits par Symfony</b> (figés dans
  * contract-golden/symfony-identity.json), relus par identity-service seul. La clé publique est
  * celle de la pile d'enregistrement ; sa clé privée n'existe plus.
  */
-class SymfonyDataContractIT extends ApiTestBase {
+@SpringBootTest(
+    classes = IdentityServiceApplication.class,
+    webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
+@Import(TestClockConfig.class)
+@TestPropertySource(
+    properties = {
+      "identity.password.bcrypt-cost=4",
+      "identity.symfony.internal-url=http://127.0.0.1:9"
+    })
+class SymfonyDataContractIT {
+  private static final MutableClock CLOCK = TestClockConfig.CLOCK;
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final JsonNode GOLDEN = golden();
 
   @Autowired ImportLegacyUsersUseCase importer;
+  @Autowired MockMvc mvc;
+
+  @AfterAll
+  static void closeRootPool() {
+    MariaDbContainerSupport.closeRootPool();
+  }
+
+  private MvcResult login(String email, String password) throws Exception {
+    return mvc.perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.writeValueAsBytes(Map.of("email", email, "password", password))))
+        .andReturn();
+  }
+
+  private MvcResult me(String token) throws Exception {
+    return mvc.perform(get("/api/me").header("Authorization", "Bearer " + token)).andReturn();
+  }
+
+  private static JsonNode json(MvcResult result) {
+    return JSON.readTree(result.getResponse().getContentAsByteArray());
+  }
 
   private static JsonNode golden() {
     try (InputStream in =
@@ -51,11 +100,19 @@ class SymfonyDataContractIT extends ApiTestBase {
     Path pem = Files.createTempFile("symfony-public-", ".pem");
     pem.toFile().deleteOnExit();
     Files.writeString(pem, GOLDEN.get("publicKey").asString());
+    TestKeys keys = TestKeys.shared();
+    MariaDbContainerSupport.register(registry);
+    registry.add("identity.jwt.private-key-path", () -> keys.privatePem().toString());
     registry.add("identity.jwt.public-key-path", pem::toString);
+    registry.add("identity.jwt.passphrase", keys::passphrase);
+    registry.add("identity.jwt.ttl", () -> "604800");
+    registry.add("identity.outbox.relay.enabled", () -> "false");
+    registry.add("identity.symfony.internal-secret", () -> "test-internal-secret-0123456789abcdef");
   }
 
   @BeforeEach
   void importSymfonyRows() throws Exception {
+    MariaDbContainerSupport.reset();
     try (Connection c = MariaDbContainerSupport.rootConnection();
         PreparedStatement p =
             c.prepareStatement(
@@ -87,18 +144,21 @@ class SymfonyDataContractIT extends ApiTestBase {
         .asLong();
   }
 
+  /** Toutes les différences sont signalées, pas seulement la première. */
   private static void assertReply(String label, MvcResult actual, JsonNode expected) {
-    assertThat(actual.getResponse().getStatus())
+    var all = new SoftAssertions();
+    all.assertThat(actual.getResponse().getStatus())
         .as("%s : statut", label)
         .isEqualTo(expected.get("status").asInt());
     expected
         .get("headers")
         .properties()
         .forEach(h ->
-            assertThat(actual.getResponse().getHeader(h.getKey()))
+            all.assertThat(actual.getResponse().getHeader(h.getKey()))
                 .as("%s : %s", label, h.getKey())
                 .isEqualTo(h.getValue().asString()));
-    assertThat(json(actual)).as("%s : corps", label).isEqualTo(expected.get("body"));
+    all.assertThat(json(actual)).as("%s : corps", label).isEqualTo(expected.get("body"));
+    all.assertAll();
   }
 
   @Test

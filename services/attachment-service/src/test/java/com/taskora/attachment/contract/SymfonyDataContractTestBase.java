@@ -77,6 +77,11 @@ abstract class SymfonyDataContractTestBase extends T1WebTestBase {
     }
     try (Connection db = AttachmentDatabase.rootConnection()) {
       Golden.load(db, golden.get("dataset"));
+      // Les deux pilotes partagent la base et les identifiants d'événement : sans ceci, les
+      // libérations du second seraient des rejeux.
+      try (var s = db.createStatement()) {
+        s.execute("DELETE FROM attachment.internal_event_receipt");
+      }
       Golden.assertSame(
           golden.get("observations"),
           AttachmentCorpus.run(
