@@ -110,7 +110,7 @@ trap 'exit 130' INT TERM
 log "=== pile neuve $P (ports $W_PORT, $A_PORT, $D_PORT)"
 [ "$(nombre . docker ps -aq --filter "label=com.docker.compose.project=$P")" = 0 ] || die "des conteneurs du projet $P existent déjà (ou docker illisible)"
 SHA="$(git -C "$REPO" rev-parse HEAD)"
-G=(git -c user.name=reh -c user.email=reh@exemple.test -c commit.gpgsign=false)
+GITR=(git -c user.name=reh -c user.email=reh@exemple.test -c commit.gpgsign=false)
 git clone -q --bare "$REPO" "$OUT/origin.git" || die "dépôt distant jetable"
 vise() { git -C "$OUT/origin.git" update-ref refs/heads/main "$1"; }
 vise "$SHA" || die "main du dépôt jetable"
@@ -233,7 +233,7 @@ mkdir -p "$DI" && chmod 700 "$DI" && echo 2026-01-02T03:04:05Z > "$DI/i2-T0.txt"
 variante() {
   git -C "$OUT/src" checkout -q -B "v-$1" "$SHA" || return 1
   printf '%s\n' "$3" >> "$OUT/src/$2"
-  "${G[@]}" -C "$OUT/src" commit -q -am "$1" && git -C "$OUT/src" push -q origin "v-$1" || return 1
+  "${GITR[@]}" -C "$OUT/src" commit -q -am "$1" && git -C "$OUT/src" push -q origin "v-$1" || return 1
   git -C "$OUT/src" rev-parse HEAD
   git -C "$OUT/src" checkout -q --detach "$SHA"
 }
