@@ -181,7 +181,7 @@ jobs:
       # Secrets de CI éphémères, masqués, jamais affichés, tous distincts (U12).
       - name: Secrets éphémères
         run: |
-          names="JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD"
+          names="INTERNAL_API_SECRET JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD"
           seen=""
           for name in $names; do
             value="$(openssl rand -hex 32)"
@@ -227,6 +227,10 @@ jobs:
 
       - name: SC-IMPORT-050 — mesure
         run: python3 -I .github/scripts/import-memory.py measure "$RUNNER_TEMP/exports"
+
+      - name: Journaux des services Java en échec
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 60 identity board import
 
       # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
       - name: Arrêt de la pile
