@@ -352,8 +352,9 @@ for token in "" jeton-factice; do
   exact GET /api/health health "$token"
   exact HEAD /api/health health "$token"
   for method in POST PUT PATCH DELETE OPTIONS; do exact "$method" /api/health notfound "$token"; done
+  # Une extension de fichier statique sous /api/ reste une route de l'API.
   for path in /api/health/ /api/healthz /api/Health /api/internal /api/internal/x /api/boards/ /api/inconnu /api/ \
-    /api/notificationsX; do
+    /api/notificationsX /api/x.png /api/x.js /api/x.svg; do
     for method in GET HEAD POST PUT PATCH DELETE; do exact "$method" "$path" notfound "$token"; done
   done
 done

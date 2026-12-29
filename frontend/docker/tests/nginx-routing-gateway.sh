@@ -17,7 +17,10 @@
 # « legacy », nginx répond lui-même à /api/health et au reste de /api/ (SC-RETRAIT-009, réponse exacte) :
 #   SC-RETRAIT-009  en gateway, /api/health et les routes inconnues sont relayées, sans en-tête ajouté ;
 #   SC-RETRAIT-010  gateway arrêtée puis « legacy » : chaque famille à son service, le reste en 404 ;
-#   SC-RETRAIT-012  2 Mio relayés, un octet de plus → 413 au corps exact (trello-files, route inconnue).
+#   SC-RETRAIT-012  2 Mio relayés, un octet de plus → 413 au corps exact (trello-files, route inconnue) ; en
+#                   « legacy », route inconnue : 2 Mio → 404, un octet de plus → 413.
+# Une extension de fichier statique sous /api/ (x.png, x.js, x.svg) reste une route de l'API (SC-RETRAIT-009,
+# 010) ; les vrais fichiers statiques gardent leur cache d'un an.
 # « api » reste sur le réseau comme témoin : il ne doit plus rien recevoir.
 # Usage : nginx-routing-gateway.sh [préfixe des ressources jetables]
 # Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
@@ -70,6 +73,7 @@ server {
   listen 80;
   listen 8080;
   client_max_body_size 200m;
+  types { }
   default_type text/plain;
   access_log /dev/stdout seen;
   location = /actuator/health { return $CODE '\''$HEALTH'\''; }
@@ -111,7 +115,13 @@ start_web() {
   INTERNAL="http://127.0.0.1:$(port 8088)"
   # « / » est servi par nginx lui-même : ne dépend d'aucun amont.
   for _ in $(seq 1 60); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ] && return 0
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ]; then
+      # Fichiers statiques témoins, un par extension à cache long.
+      docker exec "$PREFIX-web" sh -c \
+        'for e in $1; do echo temoin > "/usr/share/nginx/html/temoin.$e"; done' sh "$STATIC_EXTENSIONS" \
+        || fail "fichiers statiques témoins non créés"
+      return 0
+    fi
     sleep 0.5
   done
   docker logs "$PREFIX-web" >&2 || true
@@ -214,7 +224,48 @@ untouched() { # libellé, « tranches » | amont unique
     || red "SC-RETRAIT-009 $1 : HEAD /api/health non relayée telle quelle"
 }
 
+# Chemins de l'API à extension de fichier statique : « nginx » en legacy (404 exact), relayés en gateway.
+EXTENSIONS=(
+  "GET /api/x.png"
+  "HEAD /api/x.png"
+  "GET /api/x.js"
+  "GET /api/x.svg"
+  "POST /api/x.svg"
+  "DELETE /api/x.js"
+)
+extensions() { # libellé, « tranches » (legacy) | amont unique
+  local entry method path out got
+  for entry in "${EXTENSIONS[@]}"; do
+    read -r method path <<< "$entry"
+    if [ "$2" = tranches ]; then
+      out="$(legacy_answer "$PORT" "$method" "$path" notfound)" \
+        || red "SC-RETRAIT-010 $1 : $method $path : $out"
+    else
+      got="$(slice_of "$BASE" "$method" "$path")"
+      if [ "$got" != "$2" ]; then
+        red "SC-RETRAIT-009 $1 : $method $path → « $got », attendu « $2 »"
+      elif ! relayed_untouched "$BASE" "$method" "$path"; then
+        red "SC-RETRAIT-009 $1 : $method $path relayée avec des en-têtes de nginx"
+      fi
+    fi
+  done
+}
+
+# Les vrais fichiers statiques : servis par nginx avec un cache d'un an, quel que soit le mode.
+static_cache() { # libellé
+  local e head
+  for e in $STATIC_EXTENSIONS; do
+    head="$(curl -s -D - -o /dev/null --max-time 10 "$BASE/temoin.$e" | tr -d '\r' || true)"
+    if ! grep -q '^HTTP/1.1 200 ' <<< "$head" || grep -qi '^X-Amont:' <<< "$head" \
+      || ! grep -qix 'Cache-Control: max-age=31536000' <<< "$head" \
+      || ! grep -qix 'Cache-Control: public, immutable' <<< "$head"; then
+      red "$1 : /temoin.$e sans son cache d'un an : $(tr '\n' ' ' <<< "$head")"
+    fi
+  done
+}
+
 unchanged_outside_api() { # libellé
+  static_cache "$1"
   expect "$1 /uploads/" GET /uploads/a.png attachment
   [ "$(curl -s --max-time 10 "$BASE/" || true)" = "$HOME_PAGE" ] || fail "$1 : page d'accueil changée"
   expect_status "$1 /internal/" POST "$BASE/internal/invitations/claim" 404
@@ -262,10 +313,17 @@ limits() { # libellé
 }
 # SC-RETRAIT-012 : 2 Mio relayés, un octet de plus → 413 au corps exact, sans rien relayer.
 TOO_LARGE='{"error":"Corps de requête trop volumineux."}'
-two_mib() { # libellé, méthode, chemin
+# Jusqu'à 2 Mio : 200 de l'amont, ou le 404 de nginx (« 404 » : route inconnue en legacy).
+two_mib() { # libellé, méthode, chemin, [404]
   local got body max=$((2 * 1024 * 1024))
-  got="$(sized "$2" "$3" "$max")"
-  [ "$got" = 200 ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio → $got, attendu 200"
+  if [ "${4:-}" = 404 ]; then
+    got="$(head -c "$max" /dev/zero | curl -s -w '\n%{http_code} %{content_type}' --max-time 60 -X "$2" --data-binary @- \
+      -H 'Content-Type: application/octet-stream' "$BASE$3" || true)"
+    [ "$got" = "$NOTFOUND_BODY"$'\n''404 application/json' ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio → « $got », attendu le 404"
+  else
+    got="$(sized "$2" "$3" "$max")"
+    [ "$got" = 200 ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio → $got, attendu 200"
+  fi
   body="$(head -c "$((max + 1))" /dev/zero | curl -s -w '\n%{http_code} %{content_type}' --max-time 60 -X "$2" --data-binary @- \
     -H 'Content-Type: application/octet-stream' "$BASE$3" || true)"
   [ "$body" = "$TOO_LARGE"$'\n''413 application/json' ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio + 1 → « $body »"
@@ -346,7 +404,11 @@ switched_checks() { # libellé, amont témoin, amont de GET /api/me
   freeze "$1" "$3"
   limits "$1"
   body_bounds "$1"
-  [ "$2" != gateway ] || two_mib "$1, route inconnue" POST /api/inconnu
+  local unknown under=
+  [ "$2" = gateway ] || under=404
+  for unknown in /api/inconnu /api/x.png; do
+    two_mib "$1, route inconnue" POST "$unknown" "$under"
+  done
   raw_uri_and_headers "$1" "$2"
   chunked_refused "$1" "$2"
   index_php_never_relayed "SC-GW-014 $1" "$2"
@@ -355,6 +417,7 @@ switched_checks() { # libellé, amont témoin, amont de GET /api/me
 # nginx.conf du dépôt et ENV : plus de Symfony.
 if grep -n 'api:80' "$ROOT/frontend/nginx.conf" >&2; then red "SC-RETRAIT-011 : « api:80 » reste dans nginx.conf"; fi
 
+STATIC_EXTENSIONS="js css woff woff2 svg png jpg ico"
 start_web
 HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 
@@ -371,12 +434,14 @@ for want in API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off IDENTITY_U
 done
 await_route gateway
 routes_to "SC-GW-014 volume neuf" gateway
+extensions "volume neuf" gateway
 echo "SC-GW-014 OK : volume neuf, toutes les routes /api/ vont à la gateway."
 
 # ---------------------------------------------------------------- SC-GW-014 : legacy, gateway, legacy
 set_keys API_GATEWAY_UPSTREAM=legacy
 await_route board
 routes_to "SC-GW-014 legacy" tranches
+extensions legacy tranches
 untouched legacy tranches
 switched_checks legacy board identity
 echo "SC-GW-014 : legacy, chaque route à l'amont de sa tranche, le reste répondu par nginx."
@@ -384,6 +449,7 @@ echo "SC-GW-014 : legacy, chaque route à l'amont de sa tranche, le reste répon
 set_keys API_GATEWAY_UPSTREAM=gateway:8080
 await_route gateway
 routes_to "SC-GW-014 gateway:8080" gateway
+extensions gateway:8080 gateway
 untouched gateway gateway
 switched_checks gateway:8080 gateway gateway
 echo "SC-GW-014 : gateway:8080, toutes les routes /api/ vont à la gateway ; le reste est inchangé."
@@ -391,6 +457,7 @@ echo "SC-GW-014 : gateway:8080, toutes les routes /api/ vont à la gateway ; le 
 set_keys API_GATEWAY_UPSTREAM=legacy
 await_route board
 routes_to "SC-GW-014 retour legacy" tranches
+extensions "retour legacy" tranches
 unchanged_outside_api "SC-GW-014 retour legacy"
 echo "SC-GW-014 OK : retour à legacy, amonts des tranches retrouvés."
 
@@ -603,7 +670,7 @@ fi
 # Requête longue (4 Mio à 200 Kio/s, environ 20 s : plus que les 10 s laissées à « set ») commencée avant la
 # commutation, dans les deux sens : aller (legacy vers gateway) et secours (gateway vers legacy).
 long_request() { # amont qui sert la requête longue, nouvelle valeur de API_GATEWAY_UPSTREAM, amont de /api/boards après
-  local from="$1" target="$2" after="$3" start elapsed others long_pid long_status=0
+  local from="$1" target="$2" after="$3" start elapsed others health healthy long_pid long_status=0
   LONG="$SCRIPTS/longue-$from"
   curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 "$BASE/api/cards/999/comments" > "$LONG.code" &
   long_pid=$!
@@ -619,6 +686,12 @@ long_request() { # amont qui sert la requête longue, nouvelle valeur de API_GAT
   [ "$elapsed" -le 10 ] || red "SC-GW-014/020 : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
   others="$(grep '^/api/boards ' <<< "$answers" | grep -cvx "/api/boards $after" || true)"
   [ "$others" = 0 ] || red "SC-GW-014/020 requête longue ($from) : $others nouvelle(s) requête(s) sur 8 hors de $after"
+  # /api/health : la gateway en « gateway:8080 », nginx lui-même en « legacy ».
+  health="$HEALTH_BODY"
+  [ "$after" != gateway ] || health=gateway
+  healthy="$(grep -cxF "/api/health $health" <<< "$answers" || true)"
+  [ "$healthy" = 8 ] \
+    || red "SC-GW-014/020 requête longue ($from) : $healthy réponse(s) de /api/health sur 8 de la nouvelle configuration"
   wait "$long_pid" || long_status=$?
   [ "$long_status" = 0 ] || red "SC-GW-014/020 : requête longue ($from) interrompue (curl $long_status)"
   [ "$(cat "$LONG.code")" = 200 ] || red "SC-GW-014/020 : requête longue ($from) → $(cat "$LONG.code"), attendu 200"

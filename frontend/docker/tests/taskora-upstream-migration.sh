@@ -12,9 +12,11 @@
 #             et la commande de réparation ; « show » et « set » refusent aussi ;
 #   reparer   « init --replace-api » : migration explicite, rejouable, environnement jamais lu ;
 #   refus     « init --replace-api » refusé (fichier absent ou invalide pour une autre raison) ;
+#   option    « init » avec une option inconnue (faute de frappe) : refus, rien d'écrit ;
 #   verrou    « init --replace-api » n'écrit rien tant que le verrou est pris ;
 #   migration (a, f, j, l, m) fichier d'une image antérieure aux valeurs admises : clés ajoutées à leur
 #             nouveau défaut ; (b) clé d'origine manquante : refus ;
+#             le WARN qui ajoute API_GATEWAY_UPSTREAM (ici et « --replace-api ») nomme le secours « legacy » ;
 #   prod      fichier de la production : repris sans réécriture (octets, inode, mtime), GATEWAY_LOGIN_LIMIT
 #             off puis on, relu par le script de l'image précédente (831a1c3, retour du geste 3).
 # Les cas vont tous au bout : la CI montre tous les échecs ensemble.
@@ -44,7 +46,7 @@ run_case() { # fonction et ses arguments, dans un sous-shell : un échec n'arrê
 }
 
 CONTAINERS="neuf neufenv set listes ancien reparer verrou migration prod"
-VOLUMES="neuf neufenv fromenv set listes ancien reparer refus verrou migration prod"
+VOLUMES="neuf neufenv fromenv set listes ancien reparer refus verrou option migration prod"
 WORK=
 cleanup() {
   local n
@@ -214,6 +216,19 @@ names_correction() { # sortie, clé, libellé
   has "$1" "$2=$bad" "$3"
   has "$1" "$2=$good" "$3"
   has "$1" Symfony "$3"
+}
+
+# Un WARN qui ajoute API_GATEWAY_UPSTREAM=gateway:8080 donne la commande du secours.
+FALLBACK="taskora-upstream set API_GATEWAY_UPSTREAM=legacy"
+names_fallback() { # sortie, libellé
+  grep -q "WARN.*$FALLBACK" <<< "$1" || fail "$2 : aucun WARN ne nomme « $FALLBACK » : $1"
+}
+lacks_gateway_key() { # volume
+  local content
+  content="$(file_of "$1")" || fail "fichier d'amonts illisible sur $1"
+  case "$content" in
+    *upstream_api_gateway*) return 1 ;;
+  esac
 }
 
 # ---------------------------------------------------------------- scripts d'images antérieures
@@ -445,8 +460,9 @@ case_old_15() { # vrai fichier de a2b018a : des clés manquent, mais la migratio
 # ---------------------------------------------------------------- « init --replace-api »
 # Fichier à réparer déjà posé sur $PREFIX-vreparer : libellé, "clés remplacées", paires attendues.
 repaired() {
-  local label="$1" replaced="$2" volume="$PREFIX-vreparer" name="$PREFIX-reparer" key before logs
+  local label="$1" replaced="$2" volume="$PREFIX-vreparer" name="$PREFIX-reparer" key before logs added=
   shift 2
+  if lacks_gateway_key "$volume"; then added=yes; fi
   one_off "$volume" "${HOSTILE[@]}" -e API_GATEWAY_UPSTREAM=gateway:8080 -- init --replace-api
   [ "$RC" = 0 ] || fail "SC-RETRAIT-011 $label : « init --replace-api » refusé : $OUT"
   # shellcheck disable=SC2046
@@ -454,6 +470,7 @@ repaired() {
     || fail "SC-RETRAIT-011 $label : fichier réparé inattendu : $(file_of "$volume" | tr '\n' ' ')"
   has "$OUT" WARN "SC-RETRAIT-011 $label"
   for key in $replaced; do has "$OUT" "$key" "SC-RETRAIT-011 $label (liste des changements)"; done
+  [ -z "$added" ] || names_fallback "$OUT" "SC-RETRAIT-011 $label"
   before="$(stamp "$volume")"
   one_off "$volume" "${HOSTILE[@]}" -- init --replace-api
   [ "$RC" = 0 ] || fail "SC-RETRAIT-011 $label : rejeu refusé : $OUT"
@@ -563,10 +580,32 @@ case_lock() {
   echo "verrou OK."
 }
 
+# ---------------------------------------------------------------- option inconnue d'« init »
+TYPO=--replace-apii
+case_option_absent() {
+  local volume="$PREFIX-voption"
+  new_volume "$volume"
+  one_off "$volume" -- init "$TYPO"
+  [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « init $TYPO » accepté (fichier absent)"
+  empty_volume "$volume" || fail "SC-RETRAIT-011 : « init $TYPO » écrit un fichier absent"
+  echo "option OK (fichier absent)."
+}
+case_option_present() { # libellé, clés du fichier
+  local volume="$PREFIX-voption" before
+  # shellcheck disable=SC2046
+  gen_only "$2" $(with) | seed "$volume"
+  before="$(stamp "$volume")"
+  one_off "$volume" "${HOSTILE[@]}" -- init "$TYPO"
+  [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « init $TYPO » accepté ($1)"
+  [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 : « init $TYPO » réécrit le fichier ($1)"
+  echo "option OK ($1)."
+}
+
 # ---------------------------------------------------------------- migration implicite (valeurs admises)
 migrated() { # libellé, "clé=valeur d'environnement ignorée", paires attendues ; fichier sur $PREFIX-vmigration
-  local label="$1" name="$PREFIX-migration" volume="$PREFIX-vmigration" ignored="$2" logs file
+  local label="$1" name="$PREFIX-migration" volume="$PREFIX-vmigration" ignored="$2" logs file added=
   shift 2
+  if lacks_gateway_key "$volume"; then added=yes; fi
   up "$name" "$volume" "${HOSTILE[@]}"
   serves "$name" || fail "$label : web ne démarre pas"
   [ "$(shown "$name")" = "$(line "$@")" ] || fail "$label : « $(shown "$name")», attendu « $(line "$@")»"
@@ -575,6 +614,7 @@ migrated() { # libellé, "clé=valeur d'environnement ignorée", paires attendue
   logs="$(docker logs "$name" 2>&1)"
   has "$logs" "MIGRÉ" "$label"
   has "$logs" "$ignored (environnement) IGNORÉ" "$label"
+  [ -z "$added" ] || names_fallback "$logs" "$label"
   loaded_by_nginx "$name" || fail "$label : nginx ne charge pas le fichier migré"
   file="$(stamp "$volume")"
   docker restart "$name" > /dev/null
@@ -661,6 +701,9 @@ run_case case_refuse_added_line
 run_case case_refuse_missing_key
 run_case case_refuse_other_value
 run_case case_lock
+run_case case_option_absent
+run_case case_option_present "fichier complet" "$KEYS_18 GATEWAY_LOGIN_LIMIT"
+run_case case_option_present "fichier à compléter" "$KEYS_7"
 run_case case_migrate "(a) 7 clés" "$KEYS_7" ATTACHMENT_T1_UPSTREAM=api:80
 run_case case_migrate "(f) 11 clés" "$KEYS_11" TRASH_PURGE_OWNER=api
 run_case case_migrate "(j) 12 clés, none gardé" "$KEYS_12" NOTIFICATION_T1_UPSTREAM=api:80 TRASH_PURGE_OWNER=none
