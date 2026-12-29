@@ -36,7 +36,7 @@ class SymfonyDataContractIT extends ApiTestBase {
     try (Connection db = BoardDatabase.rootConnection()) {
       Golden.load(db, golden.get("dataset"));
       Golden.assertSame(
-          e31(golden.get("observations")),
+          Golden.dRetraitLots(e31(golden.get("observations"))),
           BoardCorpus.run(
               "http://localhost:" + port, tokens, golden.get("ids"), golden.get("dataset"), db));
     }

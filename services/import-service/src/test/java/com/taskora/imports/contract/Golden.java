@@ -181,6 +181,29 @@ final class Golden {
     return node == null ? null : JSON.readTree(JSON.writeValueAsString(node));
   }
 
+  /** Valeur enregistrée de Symfony visée par la divergence D-RETRAIT-LOTS. */
+  static final String SYMFONY_CACHE_CONTROL = "no-cache, private";
+
+  /** Valeur des services, exigée à sa place : plus stricte, rien n'est gardé en cache. */
+  static final String SERVICE_CACHE_CONTROL = "no-cache, no-store, max-age=0, must-revalidate";
+
+  /**
+   * Divergence nommée D-RETRAIT-LOTS : là, et seulement là, où Symfony a enregistré {@code
+   * no-cache, private}, la valeur attendue est exactement celle des services. L'en-tête reste
+   * comparé, et l'enregistrement n'est pas modifié (copie).
+   */
+  static JsonNode dRetraitLots(JsonNode observations) {
+    JsonNode expected = observations.deepCopy();
+    for (var observation : expected.properties()) {
+      if (observation.getValue().get("headers") instanceof ObjectNode headers
+          && headers.has("cache-control")
+          && SYMFONY_CACHE_CONTROL.equals(headers.get("cache-control").asString())) {
+        headers.put("cache-control", SERVICE_CACHE_CONTROL);
+      }
+    }
+    return expected;
+  }
+
   /** Chaque observation enregistrée doit être reproduite, ni plus ni moins. */
   static void assertSame(JsonNode expected, JsonNode actual) {
     Set<String> labels = new LinkedHashSet<>(expected.propertyNames());

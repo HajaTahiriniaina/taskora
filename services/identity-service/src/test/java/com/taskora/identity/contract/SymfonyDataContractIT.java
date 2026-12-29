@@ -23,7 +23,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -144,23 +143,6 @@ class SymfonyDataContractIT {
         .asLong();
   }
 
-  /** Toutes les différences sont signalées, pas seulement la première. */
-  private static void assertReply(String label, MvcResult actual, JsonNode expected) {
-    var all = new SoftAssertions();
-    all.assertThat(actual.getResponse().getStatus())
-        .as("%s : statut", label)
-        .isEqualTo(expected.get("status").asInt());
-    expected
-        .get("headers")
-        .properties()
-        .forEach(h ->
-            all.assertThat(actual.getResponse().getHeader(h.getKey()))
-                .as("%s : %s", label, h.getKey())
-                .isEqualTo(h.getValue().asString()));
-    all.assertThat(json(actual)).as("%s : corps", label).isEqualTo(expected.get("body"));
-    all.assertAll();
-  }
-
   @Test
   @DisplayName(
       "SC-IDENT-023 — empreintes écrites par Symfony (ASCII, Unicode, 100 octets) : connexion 200"
@@ -174,7 +156,10 @@ class SymfonyDataContractIT {
       assertThat(json(r).get("user")).as(email).isEqualTo(u.get("loginUser"));
     }
     String first = GOLDEN.get("users").get(0).get("row").get("email").asString();
-    assertReply("mauvais mot de passe", login(first, "faux-mot-2"), GOLDEN.get("wrongPassword"));
+    ContractReply.assertReply(
+        "mauvais mot de passe",
+        login(first, "faux-mot-2").getResponse(),
+        GOLDEN.get("wrongPassword"));
   }
 
   @Test
@@ -184,7 +169,7 @@ class SymfonyDataContractIT {
   void symfonyTokenIsAccepted() throws Exception {
     for (JsonNode u : GOLDEN.get("users")) {
       CLOCK.set(Instant.ofEpochSecond(claim(u, "iat") + 60));
-      assertReply("GET /api/me", me(token(u)), u.get("me"));
+      ContractReply.assertReply("GET /api/me", me(token(u)).getResponse(), u.get("me"));
       CLOCK.set(Instant.ofEpochSecond(claim(u, "exp")));
       assertThat(me(token(u)).getResponse().getStatus()).as("expiré").isEqualTo(401);
     }

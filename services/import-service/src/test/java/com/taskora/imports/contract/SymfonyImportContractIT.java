@@ -56,7 +56,8 @@ class SymfonyImportContractIT extends ImportWebTestBase {
           }
         };
     Golden.assertSame(
-        golden.get("observations"), ImportCorpus.run("http://localhost:" + port, token, rows));
+        Golden.dRetraitLots(golden.get("observations")),
+        ImportCorpus.run("http://localhost:" + port, token, rows));
   }
 
   /** Le rapport comparé est celui de la réponse HTTP ; la projection n'en tire que les liens. */
