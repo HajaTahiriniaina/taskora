@@ -59,6 +59,14 @@ die() {
   exit 1
 }
 
+# Complément d'un WARN qui a ajouté API_GATEWAY_UPSTREAM (clés ajoutées en argument) : la commande du
+# secours.
+fallback_hint() {
+  case " $1 " in
+    *" API_GATEWAY_UPSTREAM "*) echo " Secours sans la gateway : taskora-upstream set API_GATEWAY_UPSTREAM=legacy" ;;
+  esac
+}
+
 nginx_var() {
   case "$1" in
     IDENTITY_UPSTREAM) echo upstream_identity ;;
@@ -209,7 +217,7 @@ migrate() {
   done
   write_file
   exec 9>&-
-  log "WARN : fichier d'amonts incomplet MIGRÉ ; clés ajoutées à leur défaut (jamais depuis l'environnement) :$missing."
+  log "WARN : fichier d'amonts incomplet MIGRÉ ; clés ajoutées à leur défaut (jamais depuis l'environnement) :$missing.$(fallback_hint "$missing")"
 }
 
 # init --replace-api : sous verrou, remplace les seules valeurs qui désignent Symfony et complète les
@@ -253,7 +261,7 @@ replace_api() {
     return 0
   fi
   write_file
-  log "WARN : fichier d'amonts réécrit ; valeurs remplacées :${replaced:- aucune} ; clés ajoutées à leur défaut :${missing:- aucune}."
+  log "WARN : fichier d'amonts réécrit ; valeurs remplacées :${replaced:- aucune} ; clés ajoutées à leur défaut :${missing:- aucune}.$(fallback_hint "$missing")"
 }
 
 show() {
@@ -279,6 +287,11 @@ workers() {
 # init [--from-env | --replace-api]. Les deux options servent à reprendre un web qui refuse de démarrer :
 #   docker compose run --rm --no-deps --entrypoint taskora-upstream web init <option>
 cmd_init() {
+  # Option inconnue (faute de frappe) ou en trop : refus avant toute écriture.
+  case "$#:${1:-}" in
+    0: | 1:--from-env | 1:--replace-api) ;;
+    *) die "option refusée : init $* ; rien n'est changé. Usage : taskora-upstream init [--from-env | --replace-api]" ;;
+  esac
   mkdir -p "$UPSTREAMS_DIR"
   if [ "${1:-}" = --replace-api ]; then
     replace_api
