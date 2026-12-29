@@ -262,10 +262,10 @@ compte_rendu "$SHA"
 gs sans-registre "$SHA" DRY=1
 refus "import T2 non inscrite" "import T2 non conforme"
 registre essai
-commuter IMPORT_T2_UPSTREAM=api:80
-gs t2-symfony "$SHA" DRY=1
-refus "import T2 non routée" "n'est pas routée vers import-service"
-commuter IMPORT_T2_UPSTREAM=import:8080
+# Depuis le retrait de Symfony, un amont d'import T2 non routé ne peut plus être posé : web refuse api:80. La
+# porte correspondante du script reste jouée avec des bouchons (test-gardes-maj-web.sh).
+commuter IMPORT_T2_UPSTREAM=api:80 && ko "web accepte IMPORT_T2_UPSTREAM=api:80" || ok "IMPORT_T2_UPSTREAM=api:80 refusé par web"
+expect "amont d'import T2 inchangé" "$(show | grep -cx 'IMPORT_T2_UPSTREAM=import:8080')" 1
 commuter API_GATEWAY_UPSTREAM=legacy
 gs gateway-legacy "$SHA" DRY=1
 refus "gateway non routée" "la gateway n'est pas routée"
