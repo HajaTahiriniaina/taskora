@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Effets sur la production SANS gateway (phase-7-gateway-workorder-g1.md R5) : image « web » en
-# « legacy » (API_GATEWAY_UPSTREAM jamais changée ici), aucun conteneur « gateway ».
-#   R5-a  web démarre alors qu'« api » n'existe pas : page d'accueil servie, /api/health en 502 en 10 s
-#         au plus ; « api » apparaît et répond sans rechargement ni redémarrage de web ;
-#   R5-b  « api » recréé avec une AUTRE adresse IP : retrouvé sans rechargement en 15 s au plus ;
-#   R5-c  amont arrêté (api, puis board) : 502 ou 504 de nginx en 10 s au plus tant que l'adresse est en
-#         cache, puis 502 ; les autres routes sont servies ;
-#   R5-d  amont qui accepte la connexion et répond après 8 s : 200 sur les 15 emplacements ; corps de
-#         requête envoyé en plus de 5 s : 200, reçu entier (le délai de connexion ne borne rien d'autre) ;
-#   R5-e  « set » d'une tranche (BOARD_T4) pendant une requête longue : « set » n'attend pas la requête,
-#         elle finit entière sur l'ancien amont, aucune nouvelle requête à l'ancien amont.
+# Effets sur la production SANS gateway (phase-7-gateway-workorder-g1.md R5 ; phase 8, lot R3) : « web » en
+# « legacy » (API_GATEWAY_UPSTREAM=legacy posé dans l'environnement du volume neuf, jamais changé ici),
+# aucun conteneur « gateway ». C'est le secours : chaque famille est servie par son service Java et nginx
+# répond lui-même au reste.
+#   R5-a  web démarre alors qu'aucun service n'existe : page d'accueil, /api/health (200) et route inconnue
+#         (404) servies par nginx, board en 502 en 10 s au plus ; board apparaît et répond sans
+#         rechargement ni redémarrage de web ;
+#   R5-b  board recréé avec une AUTRE adresse IP : retrouvé sans rechargement en 15 s au plus ;
+#   R5-c  amont arrêté (board, puis attachment) : 502 ou 504 de nginx en 10 s au plus tant que l'adresse est
+#         en cache, puis 502 ; les autres routes sont servies ;
+#   R5-d  amont qui accepte la connexion et répond après 8 s : 200 sur les 14 emplacements relayés ; corps
+#         de requête envoyé en plus de 5 s : 200, reçu entier (le délai de connexion ne borne rien d'autre) ;
+#   R5-e  « set » (gel d'identité) pendant une requête longue : « set » n'attend pas la requête, les
+#         nouvelles requêtes voient la nouvelle configuration, la requête longue finit entière ;
+#   SC-RETRAIT-009, 010  /api/health et 404 rendus par nginx : statut, corps à l'octet près, tous les
+#         en-têtes, HEAD sans corps, avec et sans jeton, rien reçu par un service ; aucun de ces en-têtes
+#         ajouté à une réponse relayée ; /content, toutes méthodes, à attachment.
 # (Le « set » de API_GATEWAY_UPSTREAM pendant une requête longue est dans nginx-routing-gateway.sh.)
 # Usage : nginx-routing-legacy.sh [préfixe des ressources jetables]
 # Images légères (nginx:1.29-alpine pour web, python:3.13-alpine pour les amonts factices) ; réseau,
@@ -32,9 +38,13 @@ red() {
   echo "ÉCHEC : $*" >&2
   RED=$((RED + 1))
 }
+# shellcheck source=fixtures/reponses-legacy.sh
+. "$ROOT/frontend/docker/tests/fixtures/reponses-legacy.sh"
+# shellcheck source=fixtures/tranches.sh
+. "$ROOT/frontend/docker/tests/fixtures/tranches.sh" # slice_of
 cleanup() {
   local name
-  for name in web api identity board attachment notification import holder; do
+  for name in web identity board attachment notification import holder; do
     docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true
   done
   docker volume rm -f "$PREFIX-v" > /dev/null 2>&1 || true
@@ -69,29 +79,29 @@ workers() {
 }
 set_keys() { docker exec "$PREFIX-web" taskora-upstream set "$@" > /dev/null || fail "set $* refusé"; }
 
-# Les 15 emplacements : « MÉTHODE chemin amont », board commuté (BOARD_T1 à T5), le reste sur api.
+# Les 15 emplacements : « MÉTHODE chemin amont » ; « nginx » : /api/health, répondu par nginx en legacy.
 ROUTES=(
-  "POST /api/auth/login api"
-  "GET /api/me api"
+  "POST /api/auth/login identity"
+  "GET /api/me identity"
   "GET /api/boards board"
   "GET /api/boards/1/lists board"
   "GET /api/boards/1/labels board"
   "GET /api/cards/1/comments board"
   "DELETE /api/trash/cards/1 board"
-  "GET /api/attachments/1/content api"
-  "POST /api/uploads api"
-  "GET /api/attachments/1/preview api"
-  "GET /api/notifications api"
-  "GET /api/push api"
-  "POST /api/import/trello api"
-  "GET /api/boards/1/trello-files api"
-  "GET /api/health api"
+  "GET /api/attachments/1/content attachment"
+  "POST /api/uploads attachment"
+  "GET /api/attachments/1/preview attachment"
+  "GET /api/notifications notification"
+  "GET /api/push notification"
+  "POST /api/import/trello import"
+  "GET /api/boards/1/trello-files import"
+  "GET /api/health nginx"
 )
 
 # Toutes les routes à la fois. Celles de « perdu » doivent donner une page d'erreur de nginx d'un des
 # codes admis en 10 s au plus ; les autres sont servies par leur amont.
 outage() { # libellé, amont arrêté, codes admis
-  local entry method path slice code time title i=0 max=0 wrong= dir
+  local entry method path slice want code time title i=0 max=0 wrong= dir
   dir="$(mktemp -d "$SCRIPTS/arret.XXXXXX")"
   for entry in "${ROUTES[@]}"; do
     read -r method path slice <<< "$entry"
@@ -107,7 +117,9 @@ outage() { # libellé, amont arrêté, codes admis
     code= time=
     read -r code time < "$dir/$i.mesure" || true
     if [ "$slice" != "$2" ]; then
-      [ "$code" = 200 ] && [ "$(cat "$dir/$i.corps")" = "$slice" ] \
+      want="$slice"
+      [ "$slice" != nginx ] || want="$HEALTH_BODY"
+      [ "$code" = 200 ] && [ "$(cat "$dir/$i.corps")" = "$want" ] \
         || wrong="$wrong | $method $path (servie par $slice) → $code"
       continue
     fi
@@ -158,13 +170,14 @@ warm() { # chemin : toutes les caches DNS des workers
   wait
 }
 
-# ---------------------------------------------------------------- R5-a : web sans api
-docker run -d --name "$PREFIX-web" --network "$NET" -p 127.0.0.1::80 \
+# ---------------------------------------------------------------- R5-a : web sans aucun service
+docker run -d --name "$PREFIX-web" --network "$NET" -p 127.0.0.1::80 -e API_GATEWAY_UPSTREAM=legacy \
   -v "$ROOT/frontend/nginx.conf":/etc/nginx/conf.d/default.conf:ro \
   -v "$SCRIPTS/taskora-upstream":/usr/local/bin/taskora-upstream:ro \
   -v "$SCRIPTS/15-taskora-upstreams.sh":/docker-entrypoint.d/15-taskora-upstreams.sh:ro \
   -v "$PREFIX-v":/etc/nginx/taskora-upstreams "$IMAGE" > /dev/null
-BASE="http://127.0.0.1:$(docker inspect -f '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$PREFIX-web")"
+PORT="$(docker inspect -f '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$PREFIX-web")"
+BASE="http://127.0.0.1:$PORT"
 started=no
 for _ in $(seq 1 60); do
   if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ]; then
@@ -175,68 +188,76 @@ for _ in $(seq 1 60); do
 done
 [ "$started" = yes ] || {
   docker logs "$PREFIX-web" >&2 || true
-  fail "R5-a : web ne démarre pas sans api"
+  fail "R5-a : web ne démarre pas sans service"
 }
 HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 state_before="$(web_state)"
 workers_before="$(workers)"
 shown="$(docker exec "$PREFIX-web" taskora-upstream show)"
-grep -qx "API_GATEWAY_UPSTREAM=legacy" <<< "$shown" || fail "R5 : web n'est pas en legacy"
-measure="$(curl -s -o "$SCRIPTS/sans-api" -w '%{http_code} %{time_total}' --max-time 45 "$BASE/api/health" || true)"
-read -r code time <<< "$measure"
-echo "R5-a : sans api, GET /api/health → $code en $time s."
-if [ "$code" != 502 ] || ! awk -v t="$time" 'BEGIN { exit !(t + 0 <= 10) }'; then
-  red "R5-a : 502 attendu en 10 s au plus sans api, obtenu $code en $time s"
+for want in API_GATEWAY_UPSTREAM=legacy IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 \
+  ATTACHMENT_T1_UPSTREAM=attachment:8080 NOTIFICATION_T1_UPSTREAM=notification:8080 \
+  IMPORT_T1_UPSTREAM=import:8080 TRASH_PURGE_OWNER=board; do
+  grep -qx "$want" <<< "$shown" || fail "R5 : volume neuf, « $want » attendu"
+done
+# nginx répond seul : curl d'abord (borné), puis la réponse exacte.
+measure="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/api/health" || true)"
+if [ "$measure" != 200 ]; then
+  red "SC-RETRAIT-009 sans aucun service : GET /api/health → $measure, attendu 200"
+else
+  out="$(legacy_answer "$PORT" GET /api/health health)" || red "SC-RETRAIT-009 sans aucun service : /api/health, $out"
+  out="$(legacy_answer "$PORT" GET /api/inconnu notfound)" || red "SC-RETRAIT-010 sans aucun service : /api/inconnu, $out"
 fi
-fake api 80
-await_body "R5-a api apparu" /api/health api 15
+measure="$(curl -s -o /dev/null -w '%{http_code} %{time_total}' --max-time 45 "$BASE/api/boards" || true)"
+read -r code time <<< "$measure"
+echo "R5-a : sans board, GET /api/boards → $code en $time s."
+if [ "$code" != 502 ] || ! awk -v t="$time" 'BEGIN { exit !(t + 0 <= 10) }'; then
+  red "R5-a : 502 attendu en 10 s au plus sans board, obtenu $code en $time s"
+fi
+fake board 8080
+await_body "R5-a board apparu" /api/boards board 15
 [ "$(web_state)" = "$state_before" ] || red "R5-a : web redémarré"
 [ "$(workers)" = "$workers_before" ] || red "R5-a : nginx rechargé"
 
-# ---------------------------------------------------------------- R5-b : api recréé, autre adresse
-warm /api/health
-old_ip="$(ip_of api)"
-docker rm -f "$PREFIX-api" > /dev/null
-# Occupe l'adresse libérée : « api » est forcément recréé ailleurs. N'écoute sur aucun port.
+# ---------------------------------------------------------------- R5-b : board recréé, autre adresse
+warm /api/boards
+old_ip="$(ip_of board)"
+docker rm -f "$PREFIX-board" > /dev/null
+# Occupe l'adresse libérée : « board » est forcément recréé ailleurs. N'écoute sur aucun port.
 docker run -d --name "$PREFIX-holder" --network "$NET" "$FAKE_IMAGE" sleep 3600 > /dev/null
-fake api 80
-new_ip="$(ip_of api)"
+fake board 8080
+new_ip="$(ip_of board)"
 [ -n "$old_ip" ] && [ -n "$new_ip" ] && [ "$old_ip" != "$new_ip" ] \
-  || fail "R5-b : l'adresse d'api n'a pas changé (« $old_ip » puis « $new_ip »)"
-echo "R5-b : api recréé, $old_ip puis $new_ip."
-await_body "R5-b api recréé" /api/health api 15
+  || fail "R5-b : l'adresse de board n'a pas changé (« $old_ip » puis « $new_ip »)"
+echo "R5-b : board recréé, $old_ip puis $new_ip."
+await_body "R5-b board recréé" /api/boards board 15
 [ "$(web_state)" = "$state_before" ] || red "R5-b : web redémarré"
 [ "$(workers)" = "$workers_before" ] || red "R5-b : nginx rechargé"
 docker rm -f "$PREFIX-holder" > /dev/null
 
 # ---------------------------------------------------------------- R5-c : amont arrêté
-fake board 8080
-set_keys BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
-  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
-for stopped in api board; do
-  other=board
-  [ "$stopped" = api ] || other=api
-  await_body "R5-c avant l'arrêt de $stopped" /api/health api 15
-  warm /api/health
+for name in identity attachment notification import; do fake "$name" 8080; done
+for stopped in board attachment; do
+  other=attachment
+  [ "$stopped" = board ] || other=board
+  await_body "R5-c avant l'arrêt de $stopped, board" /api/boards board 15
+  await_body "R5-c avant l'arrêt de $stopped, attachment" /api/attachments/1/content attachment 15
   warm /api/boards
+  warm /api/attachments/1/content
   docker stop -t 1 "$PREFIX-$stopped" > /dev/null
   outage "R5-c $stopped arrêté, aussitôt ($other en service)" "$stopped" "502 504"
   sleep 11
   outage "R5-c $stopped arrêté, après expiration du cache DNS" "$stopped" 502
-  if [ "$stopped" = api ]; then fake api 80; else fake board 8080; fi
-  # Attente du retour avant le cas suivant.
-  if [ "$stopped" = api ]; then
-    await_body "R5-c retour d'api" /api/health api 15
-  else
-    await_body "R5-c retour de board" /api/boards board 15
-  fi
+  fake "$stopped" 8080
 done
+await_body "R5-c retour de board" /api/boards board 15
+await_body "R5-c retour d'attachment" /api/attachments/1/content attachment 15
 
 # ---------------------------------------------------------------- R5-d : amont lent à répondre
 dir="$(mktemp -d "$SCRIPTS/lent.XXXXXX")"
 i=0
 for entry in "${ROUTES[@]}"; do
   read -r method path slice <<< "$entry"
+  [ "$slice" != nginx ] || continue
   i=$((i + 1))
   curl -s -X "$method" --max-time 60 -o "$dir/$i.corps" -w '%{http_code} %{time_total}' "$BASE$path?delai=8" \
     > "$dir/$i.mesure" &
@@ -246,6 +267,7 @@ i=0
 wrong=
 for entry in "${ROUTES[@]}"; do
   read -r method path slice <<< "$entry"
+  [ "$slice" != nginx ] || continue
   i=$((i + 1))
   code= time=
   read -r code time < "$dir/$i.mesure" || true
@@ -283,7 +305,7 @@ for path in /api/uploads /api/cards/1/comments; do
   [[ "$status" == "HTTP/1.1 200"* ]] && [ "$length" = 10 ] || red "R5-d : corps lent sur $path non servi entier"
 done
 
-# ---------------------------------------------------------------- R5-e : « set » d'une tranche
+# ---------------------------------------------------------------- R5-e : « set » pendant une requête longue
 # 4 Mio à 200 Kio/s (environ 20 s), sur l'emplacement de T4, servie par board.
 LONG="$SCRIPTS/longue"
 curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 \
@@ -295,32 +317,71 @@ for _ in $(seq 1 100); do
 done
 [ -s "$LONG.corps" ] || fail "R5-e : la requête longue ne commence pas"
 start="$(date +%s)"
-# « set » puis, dans le même shell du conteneur, 16 requêtes simultanées sur une nouvelle connexion.
+# « set » puis, dans le même shell du conteneur, 16 inscriptions simultanées sur une nouvelle connexion.
 answers="$(docker exec "$PREFIX-web" sh -c '
   d="$(mktemp -d)"
-  taskora-upstream set BOARD_T4_UPSTREAM=api:80 > /dev/null 2> "$d/err" || { cat "$d/err" >&2; exit 1; }
+  taskora-upstream set IDENTITY_WRITE_FREEZE=on > /dev/null 2> "$d/err" || { cat "$d/err" >&2; exit 1; }
   for i in $(seq 1 16); do
-    curl -s --noproxy "*" --max-time 10 "http://127.0.0.1/api/cards/1/comments?apres=$i" > "$d/$i" &
+    curl -s -o /dev/null -w "%{http_code}" -X POST --noproxy "*" --max-time 10 http://127.0.0.1/api/auth/register > "$d/$i" &
   done
   wait
-  for i in $(seq 1 16); do echo "$(cat "$d/$i")"; done
-  rm -rf "$d"')" || fail "R5-e : set BOARD_T4_UPSTREAM refusé"
+  for i in $(seq 1 16); do echo "$(cat "$d/$i")"; done')" || fail "R5-e : set IDENTITY_WRITE_FREEZE=on refusé"
 elapsed=$(($(date +%s) - start))
 kill -0 "$long_pid" 2> /dev/null || red "R5-e : requête longue déjà finie au retour de set (set l'a attendue ?)"
 [ "$elapsed" -le 10 ] || red "R5-e : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
-new="$(grep -cx api <<< "$answers" || true)"
-[ "$new" = 16 ] || red "R5-e : $new réponse(s) sur 16 du nouvel amont après le retour de set"
+new="$(grep -cx 503 <<< "$answers" || true)"
+[ "$new" = 16 ] || red "R5-e : $new réponse(s) 503 sur 16 après le retour de set (gel non appliqué)"
 long_status=0
 wait "$long_pid" || long_status=$?
 [ "$long_status" = 0 ] || red "R5-e : requête longue interrompue (curl $long_status)"
 [ "$(cat "$LONG.code")" = 200 ] || red "R5-e : requête longue → $(cat "$LONG.code"), attendu 200"
 [ "$(tr -d '\r' < "$LONG.entetes" | sed -n 's/^X-Amont: //p')" = board ] || red "R5-e : requête longue non servie par board"
 head -c 4194304 /dev/zero | cmp -s - "$LONG.corps" || red "R5-e : corps de la requête longue incomplet ou changé"
-sleep 1
-logs="$(docker logs "$PREFIX-board" 2>&1)"
-grep -qF "taille=4194304" <<< "$logs" || fail "R5-e : requête longue absente du journal de board"
-if grep -qF "apres=" <<< "$logs"; then red "R5-e : une requête postérieure à « set » a atteint l'ancien amont"; fi
+set_keys IDENTITY_WRITE_FREEZE=off
 echo "R5-e : cas joué (set et rafale en $elapsed s)."
 
+# ---------------------------------------------------------------- SC-RETRAIT-009 et 010 : réponses de nginx
+# « m=nginx-seul » : aucune de ces requêtes ne doit atteindre un service (la chaîne de requête ne compte pas
+# pour reconnaître /api/health).
+exact() { # méthode, chemin, health|notfound, jeton
+  local out
+  out="$(legacy_answer "$PORT" "$1" "$2?m=nginx-seul" "$3" "$4")" \
+    || red "SC-RETRAIT-009 $1 $2${4:+ avec jeton} : $out"
+}
+for token in "" jeton-factice; do
+  exact GET /api/health health "$token"
+  exact HEAD /api/health health "$token"
+  for method in POST PUT PATCH DELETE OPTIONS; do exact "$method" /api/health notfound "$token"; done
+  for path in /api/health/ /api/healthz /api/Health /api/internal /api/internal/x /api/boards/ /api/inconnu /api/ \
+    /api/notificationsX; do
+    for method in GET HEAD POST PUT PATCH DELETE; do exact "$method" "$path" notfound "$token"; done
+  done
+done
+out="$(legacy_answer "$PORT" GET /api/health health)" || red "SC-RETRAIT-009 sans chaîne de requête : $out"
+sleep 1
+for name in identity board attachment notification import; do
+  logs="$(docker logs "$PREFIX-$name" 2>&1)"
+  if grep -qF "nginx-seul" <<< "$logs"; then red "SC-RETRAIT-009 : une requête de nginx a atteint $name"; fi
+done
+echo "SC-RETRAIT-009/010 : réponses de nginx jouées."
+
+untouched=0
+for entry in "${ROUTES[@]}"; do
+  read -r method path slice <<< "$entry"
+  [ "$slice" != nginx ] || continue
+  relayed_untouched "$BASE" "$method" "$path" || {
+    red "SC-RETRAIT-009 : $method $path relayée avec des en-têtes de nginx, ou non relayée"
+    untouched=1
+  }
+done
+for method in GET HEAD POST PATCH DELETE; do
+  if ! relayed_untouched "$BASE" "$method" /api/attachments/1/content \
+    || [ "$(slice_of "$BASE" "$method" /api/attachments/1/content)" != attachment ]; then
+    red "SC-RETRAIT-010 : $method /api/attachments/1/content non servie par attachment"
+    untouched=1
+  fi
+done
+[ "$untouched" = 1 ] || echo "SC-RETRAIT-010 OK : réponses relayées sans en-tête ajouté ; /content à attachment."
+
 [ "$RED" = 0 ] || fail "$RED contrôle(s) en échec (voir ci-dessus)"
-echo "TOUS LES CAS OK (R5-a à R5-e : production sans gateway)."
+echo "TOUS LES CAS OK (R5-a à R5-e, SC-RETRAIT-009 et 010 : production sans gateway)."

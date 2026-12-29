@@ -13,6 +13,12 @@
 #   SC-GW-014/020  au retour de « set », aucune nouvelle connexion servie par l'ancienne configuration ;
 #              requête longue en cours : « set » réussit en 10 s au plus, elle aboutit entière ;
 #   SC-GW-014  « nginx -t » sans aucun « [warn] ».
+# Retrait de Symfony (phase 8, lot R3) : un volume neuf est à gateway:8080 et aux services Java ; en
+# « legacy », nginx répond lui-même à /api/health et au reste de /api/ (SC-RETRAIT-009, réponse exacte) :
+#   SC-RETRAIT-009  en gateway, /api/health et les routes inconnues sont relayées, sans en-tête ajouté ;
+#   SC-RETRAIT-010  gateway arrêtée puis « legacy » : chaque famille à son service, le reste en 404 ;
+#   SC-RETRAIT-012  2 Mio relayés, un octet de plus → 413 au corps exact (trello-files, route inconnue).
+# « api » reste sur le réseau comme témoin : il ne doit plus rien recevoir.
 # Usage : nginx-routing-gateway.sh [préfixe des ressources jetables]
 # Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
 # répondent leur nom ; réseau, conteneurs et volume jetables, supprimés à la fin. Aucune pile compose.
@@ -35,6 +41,10 @@ red() {
   echo "ÉCHEC : $*" >&2
   RED=$((RED + 1))
 }
+# shellcheck source=fixtures/reponses-legacy.sh
+. "$ROOT/frontend/docker/tests/fixtures/reponses-legacy.sh"
+# shellcheck source=fixtures/tranches.sh
+. "$ROOT/frontend/docker/tests/fixtures/tranches.sh" # slice_of
 cleanup() {
   for name in web gateway $SERVICES; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
   docker volume rm -f "$PREFIX-v" > /dev/null 2>&1 || true
@@ -63,13 +73,14 @@ server {
   default_type text/plain;
   access_log /dev/stdout seen;
   location = /actuator/health { return $CODE '\''$HEALTH'\''; }
-  location = /api/lent {
+  location = /api/cards/999/comments {
     alias /tmp/lent;
     default_type application/octet-stream;
     limit_rate 200k;
     add_header X-Amont $NAME always;
   }
   location / {
+    add_header X-Amont $NAME always;
     add_header X-Uri \$request_uri always;
     add_header X-Seen-Host \$http_host always;
     add_header X-Seen-Real-IP \$http_x_real_ip always;
@@ -106,12 +117,14 @@ start_web() {
   docker logs "$PREFIX-web" >&2 || true
   fail "web ne démarre pas"
 }
-await_health() { # amont attendu pour GET /api/health
+# /api/boards est relayée dans les deux modes : board en « legacy », gateway sinon. (/api/health ne l'est plus
+# en « legacy ».)
+await_route() { # amont attendu pour GET /api/boards
   for _ in $(seq 1 60); do
-    [ "$(curl -s --max-time 10 "$BASE/api/health" || true)" = "$1" ] && return 0
+    [ "$(curl -s --max-time 10 "$BASE/api/boards" || true)" = "$1" ] && return 0
     sleep 0.5
   done
-  fail "GET /api/health ne répond pas « $1 »"
+  fail "GET /api/boards ne répond pas « $1 »"
 }
 expect() { # libellé, méthode, chemin, amont attendu
   got="$(curl -s -g --path-as-is -X "$2" --max-time 10 "$BASE$3" || true)"
@@ -131,7 +144,8 @@ workers() {
   docker exec "$PREFIX-web" sh -c 'for p in /proc/[0-9]*; do [ "$(tr "\0" " " < $p/cmdline 2>/dev/null)" = "nginx: worker process " ] && echo ${p#/proc/}; done | sort | tr "\n" " "'
 }
 
-# Les 15 emplacements relayés : « MÉTHODE chemin amont-de-la-tranche » (clés commutées).
+# Les 15 emplacements relayés : « MÉTHODE chemin amont-de-la-tranche » ; « nginx » : /api/health, répondu par
+# nginx en « legacy ».
 ROUTES=(
   "POST /api/auth/login identity"
   "GET /api/me identity"
@@ -147,24 +161,57 @@ ROUTES=(
   "GET /api/push notification"
   "POST /api/import/trello import"
   "GET /api/boards/1/trello-files import"
-  "GET /api/health api"
+  "GET /api/health nginx"
 )
-# Voisins et compléments, tous sur l'amont par défaut en « legacy ».
+# Voisins et compléments : sur « location /api/ », donc 404 de nginx en « legacy », gateway sinon.
 DEFAULTS=(
-  "POST /api/attachments/1/content api"
-  "GET /api/notificationsX api"
-  "GET /api/boards/1/trello-files/x api"
-  "GET /api/import/trello/ api"
-  "GET /api/inconnu api"
+  "GET /api/notificationsX nginx"
+  "GET /api/boards/1/trello-files/x nginx"
+  "GET /api/import/trello/ nginx"
+  "GET /api/inconnu nginx"
+  "GET /api/internal/x nginx"
+  "GET /api/boards/ nginx"
+  "POST /api/health nginx"
 )
 
-routes_to() { # libellé, « tranches » | amont unique
+# /content : toutes les méthodes vers le même amont (HEAD : d'après l'en-tête).
+content_to() { # libellé, amont
+  local method got
+  for method in GET HEAD POST PATCH DELETE; do
+    got="$(slice_of "$BASE" "$method" /api/attachments/1/content)"
+    [ "$got" = "$2" ] || fail "$1 : $method /api/attachments/1/content → « $got », attendu « $2 »"
+  done
+}
+nginx_answers() { # libellé, méthode, chemin
+  local kind=notfound out
+  [ "$2 $3" != "GET /api/health" ] || kind=health
+  out="$(legacy_answer "$PORT" "$2" "$3" "$kind")" || fail "$1 (SC-RETRAIT-009) : $2 $3 : $out"
+}
+routes_to() { # libellé, « tranches » (legacy) | amont unique
   local entry method path slice
   for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
     read -r method path slice <<< "$entry"
-    [ "$2" = tranches ] || slice="$2"
-    expect "$1" "$method" "$path" "$slice"
+    if [ "$2" != tranches ]; then
+      expect "$1" "$method" "$path" "$2"
+    elif [ "$slice" = nginx ]; then
+      nginx_answers "$1" "$method" "$path"
+    else
+      expect "$1" "$method" "$path" "$slice"
+    fi
   done
+  if [ "$2" = tranches ]; then content_to "$1" attachment; else content_to "$1" "$2"; fi
+}
+# Aucun en-tête des réponses de nginx sur une réponse relayée.
+untouched() { # libellé, « tranches » | amont unique
+  local entry method path slice
+  for entry in "${ROUTES[@]}" "${DEFAULTS[@]}"; do
+    read -r method path slice <<< "$entry"
+    [ "$2" != tranches ] || [ "$slice" != nginx ] || continue
+    relayed_untouched "$BASE" "$method" "$path" \
+      || red "SC-RETRAIT-009 $1 : $method $path relayée avec des en-têtes de nginx, ou non relayée"
+  done
+  [ "$2" = tranches ] || relayed_untouched "$BASE" HEAD /api/health \
+    || red "SC-RETRAIT-009 $1 : HEAD /api/health non relayée telle quelle"
 }
 
 unchanged_outside_api() { # libellé
@@ -211,11 +258,28 @@ limits() { # libellé
   [ "$body" = '{"error":"Corps de requête trop volumineux."}' ] || fail "$1 : corps du 413 d'identité « $body »"
   limit "$1" POST /api/import/trello $((21 * 1024 * 1024))
   limit "$1" POST /api/uploads $((105 * 1024 * 1024))
+  limit "$1" POST /api/attachments/1/content $((105 * 1024 * 1024))
+}
+# SC-RETRAIT-012 : 2 Mio relayés, un octet de plus → 413 au corps exact, sans rien relayer.
+TOO_LARGE='{"error":"Corps de requête trop volumineux."}'
+two_mib() { # libellé, méthode, chemin
+  local got body max=$((2 * 1024 * 1024))
+  got="$(sized "$2" "$3" "$max")"
+  [ "$got" = 200 ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio → $got, attendu 200"
+  body="$(head -c "$((max + 1))" /dev/zero | curl -s -w '\n%{http_code} %{content_type}' --max-time 60 -X "$2" --data-binary @- \
+    -H 'Content-Type: application/octet-stream' "$BASE$3" || true)"
+  [ "$body" = "$TOO_LARGE"$'\n''413 application/json' ] || red "SC-RETRAIT-012 $1 : $2 $3, 2 Mio + 1 → « $body »"
+}
+body_bounds() { # libellé
+  two_mib "$1" POST /api/boards/1/trello-files
+  two_mib "$1" POST /api/boards/1/trello-files/transfer
+  two_mib "$1" POST /api/boards/1/trello-files/retry
 }
 
 raw_uri_and_headers() { # libellé
-  local uri head
-  for uri in '/api/boards/a%2Fb[1]?q[]=%2F&n=a+b%20c' '/api/cards/[1]/comments?x=%5B' '/api/inconnu//x?y=1&y=2'; do
+  local uri head last='/api/attachments/[1]/preview?y=1&y=2'
+  [ "${2:-}" != gateway ] || last='/api/inconnu//x?y=1&y=2'
+  for uri in '/api/boards/a%2Fb[1]?q[]=%2F&n=a+b%20c' '/api/cards/[1]/comments?x=%5B' "$last"; do
     head="$(curl -s -g --path-as-is -D - -o /dev/null --max-time 10 "$BASE$uri" | tr -d '\r')"
     [ "$(sed -n 's/^X-Uri: //p' <<< "$head")" = "$uri" ] || fail "$1 : URI « $uri » arrivée modifiée"
   done
@@ -231,7 +295,7 @@ raw_uri_and_headers() { # libellé
 # Aucun amont n'a journalisé le motif (une requête témoin prouve d'abord que le journal est à jour).
 never_received() { # libellé, motif, amont témoin
   local name logs
-  curl -s -o /dev/null --max-time 10 "$BASE/api/health?temoin=$RANDOM$RANDOM" || true
+  curl -s -o /dev/null --max-time 10 "$BASE/api/boards?temoin=$RANDOM$RANDOM" || true
   sleep 1
   logs="$(docker logs "$PREFIX-$3" 2>&1)"
   grep -q "temoin=" <<< "$logs" || fail "$1 : requête témoin absente du journal de $3"
@@ -281,42 +345,51 @@ switched_checks() { # libellé, amont témoin, amont de GET /api/me
   unchanged_outside_api "$1"
   freeze "$1" "$3"
   limits "$1"
-  raw_uri_and_headers "$1"
+  body_bounds "$1"
+  [ "$2" != gateway ] || two_mib "$1, route inconnue" POST /api/inconnu
+  raw_uri_and_headers "$1" "$2"
   chunked_refused "$1" "$2"
   index_php_never_relayed "SC-GW-014 $1" "$2"
 }
 
+# nginx.conf du dépôt et ENV : plus de Symfony.
+if grep -n 'api:80' "$ROOT/frontend/nginx.conf" >&2; then red "SC-RETRAIT-011 : « api:80 » reste dans nginx.conf"; fi
+
 start_web
-await_health api
 HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 
 # ---------------------------------------------------------------- SC-GW-014 / 015 : état initial
 shown="$(show)"
-grep -qx "API_GATEWAY_UPSTREAM=legacy" <<< "$shown" || fail "SC-GW-015 : volume neuf, API_GATEWAY_UPSTREAM=legacy absent"
-grep -qx "GATEWAY_LOGIN_LIMIT=off" <<< "$shown" || fail "SC-GW-015 : volume neuf, GATEWAY_LOGIN_LIMIT=off absent"
-routes_to "SC-GW-014 volume neuf" api
-echo "SC-GW-014 OK : volume neuf, toutes les routes /api/ vont à api:80."
-
-set_keys IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
-  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
+for want in API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off IDENTITY_UPSTREAM=identity:8080 \
+  BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
+  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
   ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080 \
   ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080 \
   NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 \
-  NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080
+  NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080; do
+  grep -qx "$want" <<< "$shown" || fail "SC-GW-015 : volume neuf, « $want » absent"
+done
+await_route gateway
+routes_to "SC-GW-014 volume neuf" gateway
+echo "SC-GW-014 OK : volume neuf, toutes les routes /api/ vont à la gateway."
 
 # ---------------------------------------------------------------- SC-GW-014 : legacy, gateway, legacy
+set_keys API_GATEWAY_UPSTREAM=legacy
+await_route board
 routes_to "SC-GW-014 legacy" tranches
-switched_checks legacy api identity
-echo "SC-GW-014 OK : legacy, chaque route à l'amont de sa tranche."
+untouched legacy tranches
+switched_checks legacy board identity
+echo "SC-GW-014 : legacy, chaque route à l'amont de sa tranche, le reste répondu par nginx."
 
 set_keys API_GATEWAY_UPSTREAM=gateway:8080
-await_health gateway
+await_route gateway
 routes_to "SC-GW-014 gateway:8080" gateway
+untouched gateway gateway
 switched_checks gateway:8080 gateway gateway
-echo "SC-GW-014 OK : gateway:8080, toutes les routes /api/ vont à la gateway ; le reste est inchangé."
+echo "SC-GW-014 : gateway:8080, toutes les routes /api/ vont à la gateway ; le reste est inchangé."
 
 set_keys API_GATEWAY_UPSTREAM=legacy
-await_health api
+await_route board
 routes_to "SC-GW-014 retour legacy" tranches
 unchanged_outside_api "SC-GW-014 retour legacy"
 echo "SC-GW-014 OK : retour à legacy, amonts des tranches retrouvés."
@@ -347,7 +420,7 @@ echo "SC-GW-015 OK : listes fermées de API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LI
 before_file="$(upstreams_file)"
 before_workers="$(workers)"
 docker exec "$PREFIX-web" sh -c 'echo "directive_inconnue_du_test;" > /etc/nginx/conf.d/zz-panne.conf'
-if out="$(docker exec "$PREFIX-web" taskora-upstream set BOARD_T4_UPSTREAM=api:80 2>&1)"; then
+if out="$(docker exec "$PREFIX-web" taskora-upstream set TRASH_PURGE_OWNER=none 2>&1)"; then
   fail "SC-GW-015 nginx -t en échec : « set » accepté"
 fi
 grep -qF "nginx -t en échec : ancien fichier restauré" <<< "$out" \
@@ -356,8 +429,8 @@ grep -qF "nginx -t en échec : ancien fichier restauré" <<< "$out" \
 sleep 0.5
 [ "$(workers)" = "$before_workers" ] || fail "SC-GW-015 nginx -t en échec : nginx rechargé"
 docker exec "$PREFIX-web" rm /etc/nginx/conf.d/zz-panne.conf
-set_keys BOARD_T4_UPSTREAM=api:80
-set_keys BOARD_T4_UPSTREAM=board:8080
+set_keys TRASH_PURGE_OWNER=none
+set_keys TRASH_PURGE_OWNER=board
 [ "$(upstreams_file)" = "$before_file" ] || fail "SC-GW-015 nginx -t en échec : « set » suivant incorrect"
 echo "SC-GW-015 OK : « nginx -t » en échec, ancien fichier restauré sans rechargement."
 
@@ -386,7 +459,7 @@ for _ in $(seq 1 30); do
   sleep 0.5
 done
 grep -qx "API_GATEWAY_UPSTREAM=gateway:8080" <<< "$(show)" || fail "SC-GW-015 : gateway UP, passage refusé"
-await_health gateway
+await_route gateway
 echo "SC-GW-015 OK : passage à gateway:8080 refusé sans santé UP, legacy toujours accepté."
 
 # ---------------------------------------------------------------- SC-GW-020 : gateway arrêtée, puis bloquée
@@ -394,7 +467,7 @@ back_to_legacy() { # libellé
   local start
   start="$(date +%s)"
   set_keys API_GATEWAY_UPSTREAM=legacy
-  routes_to "SC-GW-020 $1, retour" tranches
+  routes_to "SC-GW-020 / SC-RETRAIT-010 $1, retour" tranches
   [ $(($(date +%s) - start)) -lt 5 ] || fail "SC-GW-020 $1 : retour à legacy en 5 s ou plus"
 }
 
@@ -447,7 +520,7 @@ all_502() { # libellé, codes admis (« 502 » par défaut ; « 502 504 » tant 
 gateway_gone() { # libellé, commande docker qui retire le conteneur
   local label="$1"
   shift
-  await_health gateway
+  await_route gateway
   for _ in $(seq 1 32); do
     curl -s -o /dev/null --max-time 10 "$BASE/api/health" &
   done
@@ -462,9 +535,9 @@ gateway_gone "conteneur arrêté" stop -t 1
 fake gateway
 gateway_gone "conteneur supprimé" rm -f
 unchanged_outside_api "SC-GW-020 gateway arrêtée"
-# Commutation d'une tranche pendant la coupure : permise, la santé n'est pas contrôlée.
-set_keys BOARD_T4_UPSTREAM=api:80
-set_keys BOARD_T4_UPSTREAM=board:8080
+# Une autre commutation pendant la coupure : permise, la santé n'est pas contrôlée.
+set_keys GATEWAY_LOGIN_LIMIT=on
+set_keys GATEWAY_LOGIN_LIMIT=off
 start_web
 all_502 "après redémarrage de web"
 unchanged_outside_api "SC-GW-020 web redémarré"
@@ -476,7 +549,7 @@ for _ in $(seq 1 30); do
   docker exec "$PREFIX-web" taskora-upstream set API_GATEWAY_UPSTREAM=gateway:8080 > /dev/null 2>&1 && break
   sleep 0.5
 done
-await_health gateway
+await_route gateway
 docker pause "$PREFIX-gateway" > /dev/null
 unchanged_outside_api "SC-GW-020 gateway bloquée"
 back_to_legacy "gateway bloquée"
@@ -513,7 +586,7 @@ for n in $(seq 1 20); do
   wrong=
   while read -r path got; do
     total=$((total + 1))
-    if [ "$target" = gateway:8080 ]; then want=gateway; elif [ "$path" = /api/boards ]; then want=board; else want=api; fi
+    if [ "$target" = gateway:8080 ]; then want=gateway; elif [ "$path" = /api/boards ]; then want=board; else want="$HEALTH_BODY"; fi
     if [ "$got" != "$want" ]; then
       stale=$((stale + 1))
       wrong="$wrong $path=« $got »"
@@ -527,33 +600,41 @@ else
   red "SC-GW-014/020 : $stale réponse(s) sur $total (320 attendues) hors du nouvel amont après le retour de set"
 fi
 
-# Requête longue (4 Mio à 200 Kio/s, environ 20 s : plus que les 10 s laissées à « set ») commencée en
-# legacy, gateway en service pendant toute la commutation.
+# Requête longue (4 Mio à 200 Kio/s, environ 20 s : plus que les 10 s laissées à « set ») commencée avant la
+# commutation, dans les deux sens : aller (legacy vers gateway) et secours (gateway vers legacy).
+long_request() { # amont qui sert la requête longue, nouvelle valeur de API_GATEWAY_UPSTREAM, amont de /api/boards après
+  local from="$1" target="$2" after="$3" start elapsed others long_pid long_status=0
+  LONG="$SCRIPTS/longue-$from"
+  curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 "$BASE/api/cards/999/comments" > "$LONG.code" &
+  long_pid=$!
+  for _ in $(seq 1 100); do
+    [ -s "$LONG.corps" ] && break
+    sleep 0.1
+  done
+  [ -s "$LONG.corps" ] || fail "SC-GW-014/020 : la requête longue ne commence pas ($from)"
+  start="$(date +%s)"
+  answers="$(set_then_burst "$target")" || fail "SC-GW-014/020 : set $target refusé pendant une requête longue"
+  elapsed=$(($(date +%s) - start))
+  kill -0 "$long_pid" 2> /dev/null || red "SC-GW-014/020 : requête longue ($from) déjà finie au retour de set (set l'a attendue ?)"
+  [ "$elapsed" -le 10 ] || red "SC-GW-014/020 : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
+  others="$(grep '^/api/boards ' <<< "$answers" | grep -cvx "/api/boards $after" || true)"
+  [ "$others" = 0 ] || red "SC-GW-014/020 requête longue ($from) : $others nouvelle(s) requête(s) sur 8 hors de $after"
+  wait "$long_pid" || long_status=$?
+  [ "$long_status" = 0 ] || red "SC-GW-014/020 : requête longue ($from) interrompue (curl $long_status)"
+  [ "$(cat "$LONG.code")" = 200 ] || red "SC-GW-014/020 : requête longue ($from) → $(cat "$LONG.code"), attendu 200"
+  [ "$(tr -d '\r' < "$LONG.entetes" | sed -n 's/^X-Amont: //p')" = "$from" ] || red "SC-GW-014/020 : requête longue non servie par $from"
+  head -c 4194304 /dev/zero | cmp -s - "$LONG.corps" || red "SC-GW-014/020 : corps de la requête longue ($from) incomplet ou changé"
+  echo "SC-GW-014/020 : requête longue ($from) jouée (set $target et rafale en $elapsed s)."
+}
 set_keys API_GATEWAY_UPSTREAM=legacy
-await_health api
-LONG="$SCRIPTS/longue"
-curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 "$BASE/api/lent" > "$LONG.code" &
-long_pid=$!
-for _ in $(seq 1 100); do
-  [ -s "$LONG.corps" ] && break
-  sleep 0.1
-done
-[ -s "$LONG.corps" ] || fail "SC-GW-014/020 : la requête longue ne commence pas"
-start="$(date +%s)"
-answers="$(set_then_burst gateway:8080)" || fail "SC-GW-014/020 : set refusé pendant une requête longue"
-elapsed=$(($(date +%s) - start))
-kill -0 "$long_pid" 2> /dev/null || red "SC-GW-014/020 : requête longue déjà finie au retour de set (set l'a attendue ?)"
-[ "$elapsed" -le 10 ] || red "SC-GW-014/020 : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
-others="$(grep -cv ' gateway$' <<< "$answers" || true)"
-[ "$others" = 0 ] || red "SC-GW-014/020 requête longue en cours : $others nouvelle(s) requête(s) sur 16 hors de la gateway"
-long_status=0
-wait "$long_pid" || long_status=$?
-[ "$long_status" = 0 ] || red "SC-GW-014/020 : requête longue interrompue (curl $long_status)"
-[ "$(cat "$LONG.code")" = 200 ] || red "SC-GW-014/020 : requête longue → $(cat "$LONG.code"), attendu 200"
-[ "$(tr -d '\r' < "$LONG.entetes" | sed -n 's/^X-Amont: //p')" = api ] || red "SC-GW-014/020 : requête longue non servie par api"
-head -c 4194304 /dev/zero | cmp -s - "$LONG.corps" || red "SC-GW-014/020 : corps de la requête longue incomplet ou changé"
-set_keys API_GATEWAY_UPSTREAM=legacy
-echo "SC-GW-014/020 : cas de la requête longue joué (set et rafale en $elapsed s)."
+await_route board
+long_request board gateway:8080 gateway
+long_request gateway legacy board
+
+# Témoin « api » (ancien amont Symfony) : aucune requête reçue de tout le script.
+logs="$(docker logs "$PREFIX-api" 2>&1)"
+received="$(grep -E '^(GET|HEAD|POST|PUT|PATCH|DELETE) /' <<< "$logs" || true)"
+[ -z "$received" ] || red "SC-RETRAIT-010 : « api » a reçu : $(head -n 5 <<< "$received")"
 
 # nginx.conf du dépôt : aucun avertissement.
 test_output="$(docker exec "$PREFIX-web" nginx -t 2>&1)" || fail "SC-GW-014 : nginx -t en échec : $test_output"
