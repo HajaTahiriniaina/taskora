@@ -322,6 +322,19 @@ Les jeux figés des notifications et du tableau sont enregistrés sans horodatag
 égales, Symfony n'a pas d'ordre défini. L'ordre des ex aequo de notification-service (N-DV-8) reste vérifié
 par ses tests d'intégration.
 
+## 5 bis. Écart constaté par les rejeux, à décider
+
+`Cache-Control` : Symfony rend `no-cache, private` ; identity (connexion refusée en 401, `GET /api/me` en
+200) et import (201 et 400) rendent `no-cache, no-store, max-age=0, must-revalidate`. Statuts, corps, rapports
+et lignes sont identiques. Les miroirs d'identity et d'import ne comparaient pas cet en-tête, et aucune
+décision de `decisions.md` ne le couvre pour ces réponses. Les contrats figés le comparent :
+`identity.contract.SymfonyDataContractIT` et `SymfonyImportContractIT` restent rouges tant que la décision
+n'est pas prise (accepter l'écart et retirer l'en-tête de la comparaison, ou corriger les services).
+
+Pour SC-IMPORT-019, import-service n'écrit aucune ligne : le rejeu déduit les lignes de la commande envoyée à
+board-service et les compare à celles que Symfony a écrites. L'écriture de la commande par board-service
+reste prouvée par ses tests.
+
 ## 6. Ce que R4 pourra supprimer
 
 - Les paquets `src/test/java/com/taskora/{identity,board,attachment,notification,imports}/compat/`, le profil

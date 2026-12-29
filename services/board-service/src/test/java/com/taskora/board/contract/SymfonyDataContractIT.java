@@ -36,9 +36,33 @@ class SymfonyDataContractIT extends ApiTestBase {
     try (Connection db = BoardDatabase.rootConnection()) {
       Golden.load(db, golden.get("dataset"));
       Golden.assertSame(
-          golden.get("observations"),
+          e31(golden.get("observations")),
           BoardCorpus.run(
               "http://localhost:" + port, tokens, golden.get("ids"), golden.get("dataset"), db));
     }
+  }
+
+  /**
+   * Écart décidé E31 (B-ADR-11) : l'échéance est en UTC. La même heure murale que Symfony, avec le
+   * décalage {@code +00:00} au lieu de celui de Paris ; rien d'autre ne change.
+   */
+  private static JsonNode e31(JsonNode node) {
+    if (node.isArray()) {
+      var out = Golden.JSON.createArrayNode();
+      node.forEach(n -> out.add(e31(n)));
+      return out;
+    }
+    if (!node.isObject()) {
+      return node;
+    }
+    var out = Golden.JSON.createObjectNode();
+    for (var p : node.properties()) {
+      if ("dueDate".equals(p.getKey()) && p.getValue().isString()) {
+        out.put(p.getKey(), p.getValue().asString().replaceAll("\\+0[12]:00$", "+00:00"));
+      } else {
+        out.set(p.getKey(), e31(p.getValue()));
+      }
+    }
+    return out;
   }
 }
