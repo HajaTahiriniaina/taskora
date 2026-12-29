@@ -7,6 +7,7 @@ import com.taskora.gateway.compat.MirrorCorpus.Case;
 import com.taskora.gateway.compat.MirrorCorpus.Who;
 import com.taskora.gateway.domain.routing.Family;
 import com.taskora.gateway.domain.routing.RouteTable;
+import com.taskora.gateway.support.NginxRoutingOracle;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -119,6 +120,53 @@ class GatewayMirrorScopeTest {
     assertThat(CORPUS.stream().filter(c -> "GD-5".equals(c.gap())))
         .allMatch(c -> c.who() == Who.NONE || c.who() == Who.INVALID)
         .allMatch(c -> RouteTable.resolve(c.method(), c.path()).name().startsWith("ATTACHMENT_"));
+  }
+
+  private static String sample(String path) {
+    return FamilyRoutes.fill(path, 1, 1, 1, 1).replace("999999999", "1");
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-001 chaque route jouée sur la pile est de sa famille, chaque voisine sans service, et"
+          + " chaque emplacement de nginx.conf est joué")
+  void routesAndNeighboursMatchTheRoutingTable() {
+    assertThat(FamilyRoutes.BY_KEY.keySet())
+        .containsExactlyInAnyOrderElementsOf(
+            EnumSet.complementOf(
+                    EnumSet.of(
+                        Family.IDENTITY,
+                        Family.ATTACHMENT_T4,
+                        Family.NOTIFICATION_T3,
+                        Family.DEFAULT))
+                .stream()
+                .map(Family::key)
+                .toList());
+    NginxRoutingOracle nginx = NginxRoutingOracle.load();
+    FamilyRoutes.BY_KEY.forEach((key, paths) -> {
+      for (String path : paths) {
+        assertThat(RouteTable.resolve("GET", sample(path)).key()).as(path).isEqualTo(key);
+        assertThat(nginx.resolve("GET", sample(path))).as(path).isEqualTo(key);
+      }
+    });
+    for (String path : FamilyRoutes.NEIGHBOURS) {
+      assertThat(RouteTable.resolve("GET", sample(path))).as(path).isEqualTo(Family.DEFAULT);
+      assertThat(nginx.resolve("GET", sample(path))).as(path).isEqualTo(NginxRoutingOracle.DEFAULT);
+    }
+    Set<String> played =
+        FamilyRoutes.BY_KEY.values().stream()
+            .flatMap(List::stream)
+            .map(GatewayMirrorScopeTest::sample)
+            .collect(Collectors.toSet());
+    // Chemins développés des expressions de nginx.conf, sans les variantes limites de l'oracle.
+    assertThat(
+            nginx.corpus().stream()
+                .filter(p -> !p.matches(".*(X|/|/x|/x/y|zz|zz/1)$"))
+                .filter(p -> !"/api/me".equals(p))
+                .filter(p -> !NginxRoutingOracle.DEFAULT.equals(nginx.resolve("GET", p)))
+                .map(p -> p.replace("/abc/", "/1/")))
+        .as("routes de nginx.conf absentes de FamilyRoutes")
+        .isSubsetOf(played);
   }
 
   private static Seen seen(int status, String body, String... headers) {

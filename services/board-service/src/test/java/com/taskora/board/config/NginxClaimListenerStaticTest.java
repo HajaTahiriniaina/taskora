@@ -691,9 +691,7 @@ class NginxClaimListenerStaticTest {
           new Route("/api/cards/1/comments", "$route_board_t4", "$upstream_board_t4"),
           new Route("/api/trash/cards/1", "$route_board_t5", "$upstream_board_t5"),
           new Route(
-              "/api/attachments/1/content",
-              "$route_attachment_t1",
-              "$attachment_t1_content_upstream"),
+              "/api/attachments/1/content", "$route_attachment_t1", "$upstream_attachment_t1"),
           new Route("/api/uploads", "$route_attachment_t2", "$upstream_attachment_t2"),
           new Route(
               "/api/attachments/1/preview", "$route_attachment_t3", "$upstream_attachment_t3"),
@@ -701,7 +699,8 @@ class NginxClaimListenerStaticTest {
           new Route("/api/push", "$route_notification_t2", "$upstream_notification_t2"),
           new Route("/api/import/trello", "$route_import_t1", "$upstream_import_t1"),
           new Route("/api/boards/1/trello-files", "$route_import_t2", "$upstream_import_t2"),
-          new Route("/api/health", "$route_default", "api:80"));
+          // Reste de /api/ : en « legacy », nginx répond lui-même (aucun amont).
+          new Route("/api/health", "$route_default", "nginx"));
 
   private static List<Block> routeMaps() {
     return allBlocks(root).stream()
@@ -790,6 +789,51 @@ class NginxClaimListenerStaticTest {
     assertThat(countVariable(withoutComments(source), "upstream_api_gateway"))
         .as("$upstream_api_gateway : seulement la clé et le défaut des maps")
         .isEqualTo(2 * routeMaps().size());
+  }
+
+  @Test
+  @DisplayName(
+      "SC-RETRAIT-009, SC-RETRAIT-010 — legacy : nginx rend lui-même la santé et le 404 du reste de /api/, corps et en-têtes exacts")
+  void legacyRemainderIsAnsweredByNginx() {
+    List<Block> maps =
+        allBlocks(root).stream()
+            .filter(b -> !b.header().isEmpty() && "map".equals(b.header().getFirst()))
+            .filter(b -> "$legacy_api_answer".equals(b.header().getLast()))
+            .toList();
+    assertThat(maps).as("une seule map $legacy_api_answer").hasSize(1);
+    assertThat(maps.getFirst().header())
+        .containsExactly("map", "$route_default:$request_method:$uri", "$legacy_api_answer");
+    assertThat(maps.getFirst().children())
+        .containsExactly(
+            new Directive(List.of("default", "relay")),
+            new Directive(List.of("~^nginx:(?:GET|HEAD):/api/health$", "health")),
+            new Directive(List.of("~^nginx:", "not_found")));
+    Block rest = locationFor("/api/health");
+    assertThat(rest.headerText()).isEqualTo("location /api/");
+    assertThat(locationFor("/api/inconnu")).isEqualTo(rest);
+    assertNginxAnswer(rest, "health", "200", "{\"status\":\"ok\",\"app\":\"Taskora\"}");
+    assertNginxAnswer(rest, "not_found", "404", "{\"error\":\"Ressource introuvable.\"}");
+    assertThat(rest.directives("default_type"))
+        .extracting(Directive::args)
+        .containsExactly(List.of("application/json"));
+    assertThat(withoutComments(source)).as("Symfony est retiré").doesNotContain("api:80");
+  }
+
+  private static void assertNginxAnswer(Block location, String answer, String status, String body) {
+    List<Block> branches =
+        location.blocks("if").stream()
+            .filter(b -> b.headerText().equals("if ($legacy_api_answer = " + answer + ")"))
+            .toList();
+    assertThat(branches).as("branche %s", answer).hasSize(1);
+    Block branch = branches.getFirst();
+    assertThat(branch.directives("return"))
+        .extracting(Directive::args)
+        .containsExactly(List.of(status, body));
+    assertThat(branch.directives("add_header"))
+        .extracting(d -> d.args().subList(0, 2))
+        .containsExactlyInAnyOrder(
+            List.of("Cache-Control", "no-cache, private"),
+            List.of("X-Content-Type-Options", "nosniff"));
   }
 
   @Test
