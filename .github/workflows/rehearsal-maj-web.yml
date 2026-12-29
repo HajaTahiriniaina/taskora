@@ -1,0 +1,79 @@
+# Répétition de la mise à jour de web seul (docs/ops/scripts/go-maj-web.sh) sur une pile compose jetable du
+# runner, toutes les tranches et la gateway routées, avec l'e2e SC-IMPORT-003 sur l'image que le script
+# construit. A la demande, et sur les PR qui touchent ce qui est joué. Hors de ci.yml / ci-gate. Aucun
+# secret : valeurs jetables générées par le script.
+name: rehearsal-maj-web
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docs/ops/scripts/rehearsal-maj-web.sh
+      - docs/ops/scripts/go-maj-web.sh
+      - docs/ops/scripts/session.sh
+      - docs/ops/scripts/precontrole.sh
+      - frontend/**
+      - .github/workflows/rehearsal-maj-web.yml
+
+permissions: {}
+
+concurrency:
+  group: rehearsal-maj-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maj-web:
+    name: maj-web (pile routée)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Le script travaille sur des copies du dépôt : commit déployé et commit joué.
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Maven ne tourne que dans « docker build » : pas de JDK sur le runner.
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Lint (shellcheck, actionlint, tubes)
+        run: |
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-maj-web,go-maj-web}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-maj-web.yml
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-maj-web,go-maj-web}.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Playwright
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Répétition de la mise à jour de web
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-maj-web
+          REH_E2E: "1"
+        run: docs/ops/scripts/rehearsal-maj-web.sh
+      - name: Résultats
+        if: always()
+        env:
+          OUT: ${{ runner.temp }}/rehearsal-maj-web
+        run: |
+          [ -f "$OUT/journal.txt" ] || exit 0
+          { echo '```'; grep -E ' (OK|ECHEC) |===|^M|^FIN|^échecs|DUREE|coupure' "$OUT/journal.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Journaux
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal-maj-web
+          path: |
+            ${{ runner.temp }}/rehearsal-maj-web/journal.txt
+            ${{ runner.temp }}/rehearsal-maj-web/resultats.txt
+            ${{ runner.temp }}/rehearsal-maj-web/compte-rendu.md
+            ${{ runner.temp }}/rehearsal-maj-web/logs
+          retention-days: 14
