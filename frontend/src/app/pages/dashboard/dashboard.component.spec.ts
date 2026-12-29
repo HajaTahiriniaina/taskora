@@ -146,6 +146,25 @@ describe('DashboardComponent — refus d’import Trello', () => {
     expect(button(dialog(context.root), 'Importer').disabled).toBe(false);
   });
 
+  it.each<[string, object, string]>([
+    ['`error` objet', { error: { code: 1 }, message: INVALID_JSON }, INVALID_JSON],
+    ['`error` nombre', { error: 502, message: INVALID_JSON }, INVALID_JSON],
+    ['`error` tableau', { error: ['a'], message: INVALID_JSON }, INVALID_JSON],
+    ['`error` booléen', { error: false, message: INVALID_JSON }, INVALID_JSON],
+    ['`error` null', { error: null, message: INVALID_JSON }, INVALID_JSON],
+    ['`error` vide', { error: '', message: INVALID_JSON }, INVALID_JSON],
+    ['`error` blanc', { error: '   ', message: INVALID_JSON }, INVALID_JSON],
+    ['rien de textuel', { error: { code: 1 }, message: 12 }, DEFAULT_ERROR],
+    ['chaînes blanches', { error: ' ', message: '' }, DEFAULT_ERROR],
+  ])('SC-IMPORT-003 — message serveur, %s', async (_label, body, expected) => {
+    const context = await setup();
+    await openWithFile(context);
+
+    await refuse(context, body);
+
+    expect(importError(context.root)?.textContent?.trim()).toBe(expected);
+  });
+
   it('SC-IMPORT-003 — erreur réseau : message par défaut dans la fenêtre', async () => {
     const context = await setup();
     const { fixture, http, root } = context;
