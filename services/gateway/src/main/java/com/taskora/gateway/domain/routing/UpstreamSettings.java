@@ -3,11 +3,15 @@ package com.taskora.gateway.domain.routing;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.checkerframework.checker.nullness.qual.Nullable;
 
-/** Amonts par famille (valeurs {@code host:port}), {@code api:80} par défaut. */
+/**
+ * Amonts par famille (valeurs {@code host:port}) : le service Java de la famille par défaut, aucun
+ * pour {@link Family#DEFAULT}.
+ */
 public final class UpstreamSettings {
-  /** Amont par défaut : Symfony. */
-  public static final String DEFAULT_HOST_PORT = "api:80";
+  /** Ancienne valeur, que peut encore porter un fichier d'amonts : jamais prise. */
+  private static final String REFUSED_HOST_PORT = "api:80";
 
   private static final int MAX_PORT = 65_535;
   private static final Pattern FORMAT = Pattern.compile("^[a-z0-9.-]+:[0-9]{1,5}$");
@@ -21,10 +25,38 @@ public final class UpstreamSettings {
   /**
    * Réglages par défaut.
    *
-   * @return tous les amonts valent {@code api:80}
+   * @return chaque famille servie vaut son service Java
    */
   public static UpstreamSettings defaults() {
-    return new UpstreamSettings(new EnumMap<>(Family.class));
+    Map<Family, String> values = new EnumMap<>(Family.class);
+    for (Family family : Family.values()) {
+      String service = javaService(family);
+      if (service != null) {
+        values.put(family, service);
+      }
+    }
+    return new UpstreamSettings(values);
+  }
+
+  private static @Nullable String javaService(Family family) {
+    return switch (family) {
+      case IDENTITY -> "identity:8080";
+      case BOARD_T1, BOARD_T2, BOARD_T3, BOARD_T4, BOARD_T5 -> "board:8080";
+      case ATTACHMENT_T1, ATTACHMENT_T2, ATTACHMENT_T3, ATTACHMENT_T4 -> "attachment:8080";
+      case NOTIFICATION_T1, NOTIFICATION_T2, NOTIFICATION_T3 -> "notification:8080";
+      case IMPORT_T1, IMPORT_T2 -> "import:8080";
+      case DEFAULT -> null;
+    };
+  }
+
+  /**
+   * Indique si une valeur, bien que lisible, ne doit jamais devenir un amont.
+   *
+   * @param hostPort valeur lue dans le fichier d'amonts
+   * @return vrai pour {@code api:80} exactement
+   */
+  public static boolean isRefused(String hostPort) {
+    return REFUSED_HOST_PORT.equals(hostPort);
   }
 
   /**
@@ -66,9 +98,9 @@ public final class UpstreamSettings {
    * Amont d'une famille.
    *
    * @param family famille
-   * @return {@code host:port}, {@code api:80} si rien n'est réglé
+   * @return {@code host:port}, ou null pour {@link Family#DEFAULT}, qui n'a aucun amont
    */
-  public String hostPort(Family family) {
-    return values.getOrDefault(family, DEFAULT_HOST_PORT);
+  public @Nullable String hostPort(Family family) {
+    return values.get(family);
   }
 }

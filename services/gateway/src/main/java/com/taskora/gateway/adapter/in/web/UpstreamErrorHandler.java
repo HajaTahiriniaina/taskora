@@ -9,7 +9,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -70,9 +69,7 @@ public final class UpstreamErrorHandler implements WebExceptionHandler, Ordered 
     }
     response.setStatusCode(status);
     response.getHeaders().set("Content-Type", "application/json");
-    response.getHeaders().setContentLength(BODY.length);
-    DataBuffer buffer = response.bufferFactory().wrap(BODY);
-    return response.writeWith(Mono.just(buffer));
+    return ResponseBodies.write(response, BODY);
   }
 
   private static Mono<Void> abort(ServerWebExchange exchange, Throwable error) {

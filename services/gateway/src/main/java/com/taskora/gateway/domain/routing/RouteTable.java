@@ -52,7 +52,7 @@ public final class RouteTable {
   /**
    * Famille d'une requête.
    *
-   * @param method méthode HTTP en majuscules
+   * @param method méthode HTTP en majuscules (aucun emplacement ne la distingue)
    * @param rawPath chemin brut (sans chaîne de requête)
    * @return la famille ; {@link Family#DEFAULT} si aucun emplacement de tranche ne correspond
    */
@@ -63,16 +63,9 @@ public final class RouteTable {
     }
     for (Rule rule : REGEXES) {
       if (rule.pattern().matcher(path).find()) {
-        return rule.family() == Family.ATTACHMENT_T1 && !isReadMethod(method)
-            ? Family.DEFAULT
-            : rule.family();
+        return rule.family();
       }
     }
     return path.startsWith(AUTH_PREFIX) ? Family.IDENTITY : Family.DEFAULT;
-  }
-
-  /** Sur {@code /content}, seules GET et HEAD suivent l'amont de T1 (A-ATT-18). */
-  private static boolean isReadMethod(String method) {
-    return "GET".equals(method) || "HEAD".equals(method);
   }
 }

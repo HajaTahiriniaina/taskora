@@ -26,6 +26,7 @@ public final class UpstreamResolver implements ResolveUpstreamUseCase {
   @Override
   public ResolvedUpstream resolve(Family family) {
     String hostPort = settings.current().hostPort(family);
-    return new ResolvedUpstream(family, UpstreamSettings.hasUsablePort(hostPort) ? hostPort : null);
+    boolean usable = hostPort != null && UpstreamSettings.hasUsablePort(hostPort);
+    return new ResolvedUpstream(family, usable ? hostPort : null);
   }
 }
