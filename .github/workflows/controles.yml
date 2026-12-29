@@ -86,7 +86,7 @@ jobs:
         run: |
           # Variable vide au premier démarrage : initdb créerait sinon le compte import avant le contrôle.
           IMPORT_DB_PASSWORD='' $COMPOSE up -d --wait --wait-timeout 300 database
-          $COMPOSE run --rm --no-deps -T db-init
+          IMPORT_DB_PASSWORD='' $COMPOSE run --rm --no-deps -T db-init
       # (a) SC-IMPORT-033 : sans IMPORT_DB_PASSWORD, ni compte ni schéma ; avec, droits EXACTS
       # d'import-grants.sql, y compris après un second passage ; schéma taskora inchangé.
       - name: SC-IMPORT-033 — compte import (db-init rejoué)
@@ -241,7 +241,9 @@ jobs:
       # --env-file /dev/null : aucun .env lu. La surcouche import-egress n'est JAMAIS ajoutée ici.
       COMPOSE: >-
         docker compose --env-file /dev/null -p taskora-ci-import-mem
-        -f docker-compose.yml --profile board --profile import
+        -f docker-compose.yml --profile identity --profile board --profile import
+      # Pas de gateway dans cette mesure : nginx sert identity et board directement.
+      API_GATEWAY_UPSTREAM: legacy
       WEB_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
       IMPORT_ROUTING_MARKER: "on"
@@ -270,7 +272,7 @@ jobs:
       - name: Exports synthétiques (générés, jamais commités)
         run: python3 -I .github/scripts/import-memory.py generate "$RUNNER_TEMP/exports"
 
-      - name: Démarrer database, web, board et import
+      - name: Démarrer database, web, identity, board et import
         run: |
           set -euo pipefail
           $COMPOSE up -d --build database web
@@ -279,9 +281,9 @@ jobs:
             [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::web pas prêt après 10 min"; exit 1; }
             sleep 5
           done
-          $COMPOSE up -d --build board import
+          $COMPOSE up -d --build identity board import
           deadline=$((SECONDS + 300))
-          for svc in board import; do
+          for svc in identity board import; do
             until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$svc")")" = healthy ]; do
               [ "$SECONDS" -lt "$deadline" ] || { $COMPOSE ps; echo "::error::$svc pas « healthy »"; exit 1; }
               sleep 3

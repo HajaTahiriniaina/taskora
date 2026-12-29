@@ -212,7 +212,6 @@ echo "Filesystem 1G-blocks Used Available"
 EOF
 fi
 chmod +x "$OUT/shims/"*
-DR="$OUT/home/taskora-backups/retrait-symfony"
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 
 # Relevés « données » : contenu de taskora.* , clés JWT (empreintes), fichier d'amonts, volumes.

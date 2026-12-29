@@ -1,10 +1,11 @@
 #!/bin/bash
 # Répétition de go-maj-web.sh sur une PILE JETABLE, jamais « taskora » : toutes les tranches et la gateway
-# routées, images du commit déployé (16946a8), mise à jour vers le commit joué avec le VRAI script, lancé
-# depuis un clone des scripts. CI : .github/workflows/rehearsal-maj-web.yml
+# routées, images du commit joué, mise à jour vers un commit qui ne change que frontend/ avec le VRAI script,
+# lancé depuis un clone des scripts. Depuis le retrait de Symfony, le départ n'est plus le commit 16946a8 (il
+# diffère du dépôt par les services, ce que le script refuse). CI : .github/workflows/rehearsal-maj-web.yml
 # Cas : chaque porte rouge, configuration nginx refusée, web qui ne démarre pas, rouge injecté après la
 # recréation, double Ctrl-C, terminal fermé, arrêt brutal puis relance, succès, relance, retour à la main,
-# reprise ; e2e SC-IMPORT-003 sur l'image d'avant (rouge attendu) puis sur celle construite par le script.
+# reprise ; e2e SC-IMPORT-003 sur l'image construite par le script.
 # Variables facultatives : REH_DEPART, OUT, REH_PROJECT (préfixe taskora-mw-rehearsal obligatoire), REH_E2E=1
 # (dépendances et Chromium de frontend/ installés), KEEP=1. Secrets générés ici, jamais affichés ; aucun .env
 # existant lu. Sous Linux, sysctl, date et df (syntaxe macOS) sont remplacés par des doublures.
@@ -17,7 +18,6 @@ P="${REH_PROJECT:-taskora-mw-rehearsal}"
 W_PORT="${REH_WEB_PORT:-19890}"
 A_PORT="${REH_API_PORT:-19891}"
 D_PORT="${REH_DB_PORT:-19808}"
-DEPART="${REH_DEPART:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
 
 refuse() { echo "REFUS : $*" >&2; exit 1; }
 # ------------------------------------------------------------------ gardes, avant toute commande Docker
@@ -98,7 +98,7 @@ cleanup() {
   echo "===== RESULTATS" | tee -a "$OUT/journal.txt"
   tee -a "$OUT/journal.txt" < "$OUT/resultats.txt"
   echo "échecs : $FAILS ; journaux : $OUT" | tee -a "$OUT/journal.txt"
-  [ "$status" -ne 0 ] || [ "$FAILS" != 0 ] || printf 'REPETITION_MAJ_WEB=REUSSIE\nREPETITION_MAJ_WEB_COMMIT=%s\n' "$SHA" > "$OUT/compte-rendu.md"
+  [ "$status" -ne 0 ] || [ "$FAILS" != 0 ] || printf 'REPETITION_MAJ_WEB=REUSSIE\nREPETITION_MAJ_WEB_COMMIT=%s\n' "$JOUE" > "$OUT/compte-rendu.md"
   [ "$status" -ne 0 ] || [ "$FAILS" = 0 ] || status=1
   exit "$status"
 }
@@ -114,6 +114,13 @@ git clone -q --bare "$REPO" "$OUT/origin.git" || die "dépôt distant jetable"
 vise() { git -C "$OUT/origin.git" update-ref refs/heads/main "$1"; }
 vise "$SHA" || die "main du dépôt jetable"
 git clone -q "$OUT/origin.git" "$OUT/src" && git -C "$OUT/src" checkout -q --detach "$SHA" || die "clone des scripts"
+# Départ : le commit joué. Cible : le même, plus une ligne dans le front.
+DEPART=$SHA
+JOUE=$SHA
+printf '// repetition de la mise a jour de web\n' >> "$OUT/src/frontend/src/main.ts"
+"${GITR[@]}" -C "$OUT/src" commit -q -am cible && git -C "$OUT/src" push -q origin HEAD:refs/heads/cible || die "commit cible"
+SHA="$(git -C "$OUT/src" rev-parse HEAD)"
+vise "$SHA" || die "main du dépôt jetable"
 git clone -q "$OUT/origin.git" "$OUT/prod" && git -C "$OUT/prod" checkout -q --detach "$DEPART" || die "clone de production au commit $DEPART"
 rm -f "$OUT"/src/docs/reviews/*repetition-maj-web*.md
 SCRIPT="$OUT/src/docs/ops/scripts/go-maj-web.sh"
@@ -169,7 +176,7 @@ dc build > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "
 # Comme en production depuis le déploiement commun : l'image de web porte son commit.
 docker build --label "org.opencontainers.image.revision=$DEPART" -t "$P-web:latest" "$OUT/prod/frontend" > "$OUT/logs/build-web.log" 2>&1 || die "étiquette de web"
 STARTED=1
-dc up -d --no-build --wait --wait-timeout 900 database api converter web identity board notification attachment import > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
+dc up -d --no-build --wait --wait-timeout 900 database converter web identity board notification attachment import > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
 commuter IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
   BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
   NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 \
@@ -199,7 +206,7 @@ rev_web() { docker image inspect "$(web_image)" --format '{{index .Config.Labels
 tete() { git -C "$OUT/prod" rev-parse HEAD; }
 autres() {
   local s
-  for s in api board identity database converter notification attachment import gateway; do
+  for s in board identity database converter notification attachment import gateway; do
     docker inspect "$(cid "$s")" --format "$s {{.Id}} {{.State.StartedAt}} {{.RestartCount}}"
   done
 }
@@ -246,10 +253,6 @@ WEB_ID="$(web_id)"
 e2e() { # étiquette : SC-IMPORT-003 sur la pile ; code de Playwright
   (cd "$REPO/frontend" && E2E_BASE_URL="$BASE" CI=1 npx playwright test tranches/trello-import.spec.ts -g 'SC-IMPORT-003' --workers=1) > "$OUT/logs/e2e-$1.log" 2>&1
 }
-if [ "${REH_E2E:-0}" = 1 ]; then
-  e2e avant
-  expect "e2e SC-IMPORT-003 sur l'image d'avant, code (rouge attendu)" "$?" 1
-fi
 
 # ------------------------------------------------------------------ M1 : portes
 etape M1 "portes rouges : rien n'est touché"

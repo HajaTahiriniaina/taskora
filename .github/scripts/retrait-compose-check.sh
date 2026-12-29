@@ -39,7 +39,9 @@ check "seul jwt-keys écrit jwt_keys" \
 for s in identity board jwt-public; do
   check "$s attend jwt-keys" "$(a ".services[\"$s\"].depends_on[\"jwt-keys\"].condition")" "service_completed_successfully"
 done
-check "volumes gardés (noms)" "$(a '[.volumes | keys[] | select(. == "db_data" or . == "jwt_keys" or . == "uploads" or . == "web_upstreams")] | sort | join(",")')" "db_data,jwt_keys,uploads,web_upstreams"
+# uploads n'est monté que par la surcouche attachment-local (stockage local) : sans elle, compose ne le rend pas.
+local_="$("${DC[@]}" -f docker-compose.yml -f docker-compose.attachment-local.yml "${ALL[@]}" config --format json)"
+check "volumes gardés (noms)" "$(jq -r '[.volumes | keys[] | select(. == "db_data" or . == "jwt_keys" or . == "uploads" or . == "web_upstreams")] | sort | join(",")' <<< "$local_")" "db_data,jwt_keys,uploads,web_upstreams"
 
 # 4. U14 : identity ne référence aucune variable de bascule.
 hash() { "${DC[@]}" "${ALL[@]}" config --hash identity; }
