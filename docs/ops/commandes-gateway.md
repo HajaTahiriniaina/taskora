@@ -1,19 +1,18 @@
 # Gateway : commandes à coller
 
-À lancer après l'import T1, sans attendre l'import T2 (qui reste sur Symfony). Plan complet : [plan-deploiement-gateway.md](plan-deploiement-gateway.md). Production déployée au commit `16946a84b529a5e5fc88320e845e84dbbf310c60`.
+À lancer après l'import T1 (basculée et conforme), sans attendre l'import T2. Plan complet : [plan-deploiement-gateway.md](plan-deploiement-gateway.md). Production déployée au commit `16946a84b529a5e5fc88320e845e84dbbf310c60`.
 
 - Une application **Terminal**, une seule fenêtre. Un bloc = une commande, à coller seule, en lisant le résultat avant la suivante.
 - Au premier rouge, on s'arrête. Avant la bascule, un refus ne change rien ; après, le retour est automatique.
 - Si la fenêtre porte un `COMPOSE_FILE` exporté : `unset COMPOSE_FILE`.
 
-**Ordre, depuis la fin de l'import T1** :
+**Ordre** (import T1 est conforme et inscrite au registre, §2) :
 
-1. `check-import-t1.sh essai` affiche `CONTROLE essai : CONFORME` ; transmettre le T0 (§2).
-2. La PR qui ajoute la ligne `CONFORME import-T1` au registre est fusionnée, CI verte (§2).
-3. Mettre à jour le dossier des scripts et vérifier qu'il porte les scripts répétés (§3).
-4. Construire l'image si ce n'est pas déjà fait (§1), puis essai identity et board-T1 (§4).
-5. `DRY=1`, puis éventuellement `PREPARE=1`, puis la bascule et la ligne du `.env` (§5).
-6. Essai par écran (§6), puis `check-gateway.sh essai` (§7).
+1. Si l'import T2 a été basculé avant la gateway : son contrôle d'essai est `CONFORME` et sa ligne est au registre (§2). Sinon, rien à faire.
+2. La PR du registre fusionnée, CI verte, mettre à jour le dossier des scripts et vérifier qu'il porte les scripts répétés (§3).
+3. Construire l'image si ce n'est pas déjà fait (§1), puis essai identity et board-T1 (§4).
+4. `DRY=1`, puis éventuellement `PREPARE=1`, puis la bascule et la ligne du `.env` (§5).
+5. Essai par écran (§6), puis `check-gateway.sh essai` (§7).
 
 ## 1. Construire l'image à l'avance (possible dès maintenant)
 
@@ -36,7 +35,8 @@ docker image inspect taskora-gateway --format '{{index .Config.Labels "org.openc
 | Ligne | Quand | Qui |
 |---|---|---|
 | `CONFORME notification-T3 T0=… référence` | déjà inscrite (`T0=2026-12-28T17:47:35Z`) | rien à faire, sauf nouvelle bascule de T3 |
-| `CONFORME import-T1 T0=… référence` | dès que `check-import-t1.sh essai` affiche `CONTROLE essai : CONFORME` | l'utilisateur transmet le T0 ; l'agent DevOps (Manuel) ouvre la PR qui ajoute la ligne dans [conformite-tranches.md](conformite-tranches.md) |
+| `CONFORME import-T1 T0=… référence` | déjà inscrite (`T0=2026-12-29T05:49:39Z`) | rien à faire, sauf nouvelle bascule de T1 |
+| `CONFORME import-T2 T0=… référence` | seulement si l'import T2 est basculé **avant** la gateway, dès que `check-import-t2.sh essai` affiche `CONTROLE essai : CONFORME` (T0 : `bascule-import/i2-T0.txt`) | l'utilisateur transmet le T0 ; l'agent DevOps (Manuel) ouvre la PR qui ajoute la ligne dans [conformite-tranches.md](conformite-tranches.md) |
 
 Une tranche revenue en arrière puis basculée de nouveau change de T0 : la ligne est à refaire. Lire les T0 :
 
@@ -48,9 +48,13 @@ f="$HOME/taskora-backups/bascule-notification/nt3-T0.txt"; test -f "$f" && cat "
 f="$HOME/taskora-backups/bascule-import/i1-T0.txt"; test -f "$f" && cat "$f" || echo absent
 ```
 
+```bash
+f="$HOME/taskora-backups/bascule-import/i2-T0.txt"; test -f "$f" && cat "$f" || echo absent
+```
+
 ## 3. Dossier des scripts
 
-La porte de répétition compare les scripts de ce dossier à ceux **du commit qui a été répété** (`bb47b1de5f0e2ec96fe4be2fe1f8a4a0749b819e`, [compte rendu](../reviews/2026-12-29-repetition-gateway.md)) : `go-gateway.sh`, `check-gateway.sh`, `retour-gateway.sh`, `commun-gateway.sh`, `session.sh`, `precontrole.sh`. Un seul octet différent, et le go refuse : il faut alors rejouer `rehearsal-gateway`, ne pas contourner avec `SANS_REPETITION`. Après la fusion de la PR du registre :
+La porte de répétition compare les scripts de ce dossier à ceux **du commit qui a été répété** (`bb47b1de5f0e2ec96fe4be2fe1f8a4a0749b819e`, [compte rendu](../reviews/2026-12-29-repetition-gateway.md)) : `go-gateway.sh`, `check-gateway.sh`, `retour-gateway.sh`, `commun-gateway.sh`, `session.sh`, `precontrole.sh`. Un seul octet différent, et le go refuse : il faut alors rejouer `rehearsal-gateway` ; il n'existe aucune dispense. Après la fusion de la PR du registre :
 
 ```bash
 git -C /Users/macos/Sites/wt-dc-go fetch origin
@@ -96,7 +100,7 @@ Portes seules, rien n'est construit ni modifié :
 DRY=1 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-gateway.sh
 ```
 
-À voir : `tranches : 14 preuves de conformité`, `répétition : réussie sur …`, `DRY : portes vertes`. La porte 4 refuse s'il y a eu une réponse 5xx ou une ligne `ERROR` dans la dernière heure (recréations et retours compris) : attendre que l'heure soit passée.
+À voir : `tranches : 14 preuves de conformité` (15 si l'import T2 est routée), `répétition : réussie sur …`, `DRY : portes vertes`. La porte 4 refuse s'il y a eu une réponse 5xx ou une ligne `ERROR` dans la dernière heure (recréations et retours compris) : attendre que l'heure soit passée.
 
 Facultatif, à l'avance, une fois toutes les portes vertes : démarrer la gateway **sans la router**.
 
@@ -126,8 +130,8 @@ Recharger la page (Cmd+Maj+R). Chaque ligne est cherchée dans le journal de la 
 | Tableau | créer une carte ; créer une étiquette |
 | Carte | commenter ; joindre un `.docx` ; le télécharger ; ouvrir son aperçu |
 | Corbeille | mettre la carte à la corbeille, puis « Supprimer définitivement » |
-| Notifications | « tout marquer comme lu » |
-| Profil, notifications du navigateur | activer ce navigateur |
+| Notifications | d'abord, depuis un compte B, assigner A à une carte ; puis, sur le compte A, ouvrir la cloche et « Tout lire » (visible seulement s'il y a du non-lu) |
+| Profil, notifications du navigateur | « Mon profil » > « Activer les notifications » (si elles sont déjà actives, « Désactiver » d'abord) |
 | Import Trello | importer un export JSON, case de copie des pièces jointes décochée (tableau à supprimer ensuite) |
 
 ## 7. Contrôle, sonde et retour
