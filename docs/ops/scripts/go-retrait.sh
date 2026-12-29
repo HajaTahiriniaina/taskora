@@ -554,7 +554,9 @@ case "$GESTE" in
     commence supprime-api
     borne "$BORNE_UP" docker rm "$(cont api)" > /dev/null || rouge "suppression d'api"
     panne supprime-api
-    r=$(dcp --dry-run up -d --no-build 2>&1) || rouge "simulation de « up -d » en échec"
+    # Sans dépendances : simulé avec elles, « up -d » attend sans fin les services à exécution unique.
+    r=$(dcp --dry-run up -d --no-deps --no-build database converter web identity board attachment notification import gateway 2>&1) ||
+      rouge "simulation de « up -d » en échec"
     n=$(grep -E 'Recreate|Recreated' <<< "$r" | tr '\n' ' ')
     [ -z "$n" ] || rouge "un « up -d » recréerait : $n"
     echo "« up -d » (simulé) : aucune recréation"
