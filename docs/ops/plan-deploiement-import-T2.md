@@ -58,7 +58,7 @@ fi
 | `redirige vers :` un autre hôte, puis 200 | liste à compléter, voir ci-dessous |
 | 401, 404 ou message de curl | essai non concluant |
 
-**Si un autre hôte apparaît : ne pas basculer.** Transmettre le nom d'hôte : le code doit changer (ordre de travail, « Liste sûre si la réponse est oui »), donc nouveau déploiement et nouvelle répétition. Sinon, lancer le go avec `TRELLO_REDIRECTION=verifiee` ; c'est une attestation, le script ne peut pas la vérifier.
+**Si un autre hôte apparaît : ne pas basculer.** Transmettre le nom d'hôte : le code doit changer (ordre de travail, paragraphe *Liste sûre si la réponse est oui*), donc nouveau déploiement et nouvelle répétition. Sinon, lancer le go avec `TRELLO_REDIRECTION=verifiee` ; c'est une attestation, le script ne peut pas la vérifier.
 
 ## 3. Droits
 
