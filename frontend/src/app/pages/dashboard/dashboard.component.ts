@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -50,6 +51,7 @@ export class DashboardComponent implements OnInit {
   /** Trello import dialog */
   showImport = signal(false);
   importFile = signal<File | null>(null);
+  importError = signal<null | string>(null);
   copyFiles = signal(true);
   private trello = inject(TrelloTransferService);
   private dialog = inject(DialogService);
@@ -163,11 +165,13 @@ export class DashboardComponent implements OnInit {
 
   openImport() {
     this.importFile.set(null);
+    this.importError.set(null);
     this.showImport.set(true);
   }
 
   pickImportFile(input: HTMLInputElement) {
     this.importFile.set(input.files?.[0] ?? null);
+    this.importError.set(null);
     input.value = '';
   }
 
@@ -178,6 +182,7 @@ export class DashboardComponent implements OnInit {
   async importTrello() {
     const file = this.importFile();
     if (!file || this.importing()) return;
+    this.importError.set(null);
     const copy = this.copyFiles();
     if (copy && !(await this.access()!.verify())) return;
     this.importing.set(true);
@@ -200,7 +205,14 @@ export class DashboardComponent implements OnInit {
         this.router.navigate(['/boards', boardId]);
         if (copy && r.files) this.trello.start(boardId);
       },
-      error: () => this.importing.set(false),
+      error: (error: HttpErrorResponse) => {
+        this.importing.set(false);
+        // 401: the interceptor ends the session, nothing to show in the dialog.
+        if (error.status === 401) return;
+        this.importError.set(
+          error.error?.error ?? error.error?.message ?? 'Une erreur est survenue.',
+        );
+      },
     });
   }
 

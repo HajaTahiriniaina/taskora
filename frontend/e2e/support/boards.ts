@@ -238,7 +238,11 @@ export function waitApi(page: Page, method: string, path: RegExp | string) {
 
 /** Toast SweetAlert2 (role="alert") portant exactement ce texte. */
 export async function expectToast(page: Page, text: string): Promise<void> {
-  const toast = page.getByRole('alert').filter({ hasText: text });
+  // Le même texte peut aussi figurer dans une alerte de fenêtre : seuls les toasts sont visés.
+  const toast = page
+    .getByRole('alert')
+    .filter({ has: page.locator('.tk-toast-text') })
+    .filter({ hasText: text });
   // Les toasts sont affichés l'un après l'autre (file d'attente de ToastService).
   await expect(toast).toBeVisible({ timeout: 15_000 });
   // Texte exact du message (le toast contient aussi le bouton de fermeture).

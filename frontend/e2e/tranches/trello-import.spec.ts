@@ -96,12 +96,15 @@ test(
     const alice = await createBoardAccount(request, 'SC-IMPORT-003', 'Alice');
     const dialog = await openImport(page, alice);
     await copyFilesBox(dialog).uncheck();
+    // Alerte de l'import, distincte de celle de tk-trello-access.
+    const importError = dialog.getByTestId('import-error');
 
     for (const [name, content, message] of [
       ['illisible.json', 'ceci n’est pas du JSON', INVALID_JSON],
       ['sans-listes.json', JSON.stringify({ cards: [], name: 'Sans listes' }), NOT_AN_EXPORT],
     ]) {
       await chooseFile(dialog, name, content);
+      await expect(importError, 'alerte effacée au choix d’un autre fichier').toHaveCount(0);
       const refused = waitApi(page, 'POST', '/api/import/trello');
       await dialog.getByRole('button', { exact: true, name: 'Importer' }).click();
       const response = await refused;
@@ -110,8 +113,13 @@ test(
       expect(((await response.json()) as { error: string }).error).toBe(message);
       await expectToast(page, message);
       await expect(dialog).toBeVisible();
+      await expect(importError).toHaveRole('alert');
+      await expect(importError).toHaveText(message);
+      await expect(dialog.getByRole('button', { exact: true, name: 'Importer' })).toBeEnabled();
       await expect(page).toHaveURL(/\/boards$/);
     }
+    await chooseFile(dialog, 'corrige.json', sample().json);
+    await expect(importError).toHaveCount(0);
     expect(await boardCount(request, alice)).toBe(0);
   },
 );

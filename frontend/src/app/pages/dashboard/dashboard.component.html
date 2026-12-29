@@ -256,6 +256,9 @@
           <tk-trello-access />
         }
       </div>
+      @if (importError(); as e) {
+        <p class="import-error" role="alert" data-testid="import-error">{{ e }}</p>
+      }
       <footer>
         <button class="btn btn-ghost" (click)="showImport.set(false)" [disabled]="importing()">
           Annuler
