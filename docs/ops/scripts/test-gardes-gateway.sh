@@ -226,8 +226,14 @@ preuve_neuve() {
   printf 'IDENTITY_UPSTREAM=identity:8080\nBOARD_T1_UPSTREAM=board:8080\n' > "$B/amonts"
   echo "INFO rien" > "$B/identity"
   echo "INFO rien" > "$B/board"
-  printf 'HTTP/1.1 401 \r\nX-XSS-Protection: 0\r\nPragma: no-cache\r\n\r\n' > "$B/entetes"
+  # En-têtes réels du refus anonyme d'identity et de board : sans « Pragma », car leur point d'entrée pose déjà
+  # « Cache-Control » et Spring Security n'ajoute alors ni Pragma ni Expires.
+  entetes_spring > "$B/entetes"
   : > "$B/appels"
+}
+entetes_spring() {
+  printf '%s\r\n' 'HTTP/1.1 401 ' 'WWW-Authenticate: Bearer' 'Cache-Control: no-cache, private' \
+    'Content-Type: application/json' 'X-Content-Type-Options: nosniff' 'X-XSS-Protection: 0' 'X-Frame-Options: DENY' ''
 }
 preuve() {
   G=$(env B="$B" PATH="$B/shims:$PATH" HOME="$B" D="$B/d" TASKORA_PROJECT=taskora-gw-test \
@@ -271,6 +277,20 @@ preuve_neuve
 printf 'HTTP/1.1 401 \r\n\r\n' > "$B/entetes"
 preuve
 expect "preuve : réponses qui ne viennent pas des services Spring = rouge" "$R" 1
+preuve_neuve
+entetes_spring | grep -vE '^X-(Content-Type-Options|XSS-Protection|Frame-Options):' > "$B/entetes"
+preuve
+expect "preuve : refus de Symfony (mêmes Cache-Control et WWW-Authenticate) = rouge" "$R" 1
+for h in X-Content-Type-Options X-XSS-Protection X-Frame-Options; do
+  preuve_neuve
+  entetes_spring | grep -v "^$h:" > "$B/entetes"
+  preuve
+  expect "preuve : sans $h = rouge" "$R" 1
+done
+preuve_neuve
+entetes_spring | sed 's#^HTTP/1.1 401 #HTTP/1.1 200 #' > "$B/entetes"
+preuve
+expect "preuve : réponse anonyme acceptée (200) = rouge" "$R" 1
 
 # ---------------------------------------------------------------- blocs à coller de commandes-gateway.md
 PAGE="$OPS/../commandes-gateway.md"
