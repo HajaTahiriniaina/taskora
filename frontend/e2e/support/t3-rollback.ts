@@ -256,6 +256,16 @@ export async function snapshot(
   const tiles: Snapshot['screen']['tiles'] = {};
   for (const { title } of dataset.cards) {
     await expect(cardTile(page, title)).toBeVisible();
+    // Tuile en `content-visibility: auto` : `innerText` reste vide tant qu'elle n'est pas rendue.
+    await expect(cardTile(page, title).getByRole('heading', { level: 3 })).toContainText(title, {
+      useInnerText: true,
+    });
+    const { checklistDone, checklistTotal } = cards.find((c) => c.title === title)!;
+    if (checklistTotal > 0) {
+      await expect(tileChecklist(page, title)).toHaveText(`${checklistDone}/${checklistTotal}`, {
+        useInnerText: true,
+      });
+    }
     tiles[title] = {
       checklist: await tileChecklist(page, title).allInnerTexts(),
       chips: await tileChips(page, title).allInnerTexts(),
