@@ -2,6 +2,8 @@
 # SC-RETRAIT-005 — générateur de la paire de clés JWT (jwt-keys). Sans Docker ; joué aussi dans l'image
 # (busybox + OpenSSL d'Alpine). Usage : test-jwt-keys.sh [chemin du générateur]
 set -eu
+# Les appels à openssl du test lui-même ne doivent pas hériter d'un socket (voir le cas « stdin »).
+exec </dev/null
 
 here=$(cd "$(dirname "$0")" && pwd)
 generator="${1:-$here/jwt-keys.sh}"
@@ -21,6 +23,7 @@ mkdir "$work/bin"
 cat >"$work/bin/openssl" <<EOF
 #!/bin/sh
 printf '%s\n' "\$@" >>"$work/argv"
+if IFS= read -r line; then echo "\$line" >>"$work/stdin-seen"; fi
 case " \$* " in
   *" -pubout "*)
     case "\${FAULT:-}" in
@@ -44,7 +47,7 @@ new_dir() { dir="$work/$1"; mkdir "$dir"; }
 run() { # [phrase] ; sortie dans $work/out, code dans $code
   code=0
   JWT_KEYS_DIR="$dir" JWT_PASSPHRASE="${1-$secret}" FAULT="${FAULT:-}" PATH="$work/bin:$PATH" \
-    sh "$generator" >"$work/out" 2>&1 || code=$?
+    sh "$generator" <"${STDIN_FILE:-/dev/null}" >"$work/out" 2>&1 || code=$?
   cat "$work/out" >>"$work/log"
 }
 listing() { ls -A "$dir" | tr '\n' ' '; }
@@ -78,6 +81,16 @@ if [ "$code" = 0 ]; then
   [ "$(sums)" = "$before" ] || ko "paire présente : fichiers modifiés"
   [ "$(listing)" = "private.pem public.pem " ] || ko "paire présente : contenu « $(listing) »"
 fi
+
+# L'entrée standard de l'appelant n'atteint jamais openssl : « compose run » la transmet, et OpenSSL 4
+# refuse alors de déchiffrer la clé quand c'est un socket, malgré « -passin env: ».
+new_dir stdin
+echo "autre chose" >"$work/input"
+STDIN_FILE="$work/input"
+run
+STDIN_FILE=
+[ "$code" = 0 ] || ko "entrée standard non vide : code $code"
+[ ! -e "$work/stdin-seen" ] || ko "openssl reçoit l'entrée standard de l'appelant"
 
 # Un seul fichier : échec, rien n'est écrit.
 for only in private public; do
