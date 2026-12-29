@@ -31,7 +31,7 @@ class NginxRoutingOracleTest {
     assertThat(oracle.resolve("HEAD", "/api/attachments/1/content"))
         .isEqualTo("ATTACHMENT_T1_UPSTREAM");
     assertThat(oracle.resolve("POST", "/api/attachments/1/content"))
-        .isEqualTo(NginxRoutingOracle.DEFAULT);
+        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
     assertThat(oracle.resolve("GET", "/api/attachments/1/preview"))
         .isEqualTo("ATTACHMENT_T3_UPSTREAM");
     assertThat(oracle.resolve("POST", "/api/uploads")).isEqualTo("ATTACHMENT_T2_UPSTREAM");
@@ -92,5 +92,102 @@ class NginxRoutingOracleTest {
   void expandsAlternativesAndOptionalGroups() {
     assertThat(NginxRoutingOracle.expand("/api/(?:a|b)(/.*)?"))
         .contains("/api/a", "/api/b", "/api/a/", "/api/b/x/y");
+  }
+
+  /** Forme d'avant le retrait : « map » par méthode sur /content, reste de /api/ vers api:80. */
+  private static final String BEFORE_R3 =
+      """
+      map $request_method $attachment_t1_content_upstream {
+          default api:80;
+          GET     $upstream_attachment_t1;
+      }
+      map $upstream_api_gateway $route_attachment_t1 {
+          default $upstream_api_gateway;
+          legacy  $attachment_t1_content_upstream;
+      }
+      map $upstream_api_gateway $route_default {
+          default $upstream_api_gateway;
+          legacy  api:80;
+      }
+      server {
+          location ~ ^/api/attachments/[^/]+/content$ {
+              set $attachment_upstream "http://$route_attachment_t1";
+              proxy_pass $attachment_upstream;
+          }
+          location /api/ {
+              set $default_upstream "http://$route_default";
+              proxy_pass $default_upstream;
+          }
+      }
+      """;
+
+  /** Forme d'après : /content sur la variable de T1, nginx répond lui-même au reste en legacy. */
+  private static final String AFTER_R3 =
+      """
+      map $upstream_api_gateway $route_attachment_t1 {
+          default $upstream_api_gateway;
+          legacy  $upstream_attachment_t1;
+      }
+      server {
+          location ~ ^/api/attachments/[^/]+/content$ {
+              set $attachment_upstream "http://$route_attachment_t1";
+              proxy_pass $attachment_upstream;
+          }
+          location = /api/health {
+              default_type application/json;
+              if ($upstream_api_gateway = legacy) {
+                  return 200 '{"status":"ok","app":"Taskora"}';
+              }
+              set $health_upstream "http://$upstream_api_gateway";
+              proxy_pass $health_upstream;
+          }
+          location = /api/gone {
+              return 404 '{"error":"Ressource introuvable."}';
+          }
+          location /api/ {
+              if ($upstream_api_gateway = legacy) {
+                  return 404 '{"error":"Ressource introuvable."}';
+              }
+              set $default_upstream "http://$route_default";
+              proxy_pass $default_upstream;
+          }
+          location / {
+              return 404;
+          }
+      }
+      """;
+
+  @Test
+  @DisplayName(
+      "SC-RETRAIT-008, SC-RETRAIT-010 — l'oracle lit les formes d'avant et d'après : /content toutes méthodes vers T1, le reste sans famille")
+  void readsBothFormsOfTheConfiguration() {
+    for (String conf : new String[] {BEFORE_R3, AFTER_R3}) {
+      NginxRoutingOracle parsed = NginxRoutingOracle.parse(conf);
+      for (String method :
+          new String[] {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}) {
+        assertThat(parsed.resolve(method, "/api/attachments/1/content"))
+            .as(method)
+            .isEqualTo("ATTACHMENT_T1_UPSTREAM");
+      }
+      assertThat(parsed.resolve("GET", "/api/inconnu")).isEqualTo(NginxRoutingOracle.DEFAULT);
+      assertThat(parsed.resolve("GET", "/api/health")).isEqualTo(NginxRoutingOracle.DEFAULT);
+      assertThat(parsed.resolve("GET", "/api/gone")).isEqualTo(NginxRoutingOracle.DEFAULT);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-001 — une variable d'amont inconnue fait toujours échouer l'oracle, hors /api/ aussi un return")
+  void unknownUpstreamVariableStillFails() {
+    String unknown =
+        "server { location /api/ { set $x \"http://$upstream_inconnu\"; proxy_pass $x; } }";
+
+    org.assertj.core.api.Assertions.assertThatIllegalStateException()
+        .isThrownBy(() -> NginxRoutingOracle.parse(unknown))
+        .withMessageContaining("upstream_inconnu");
+
+    NginxRoutingOracle outside = NginxRoutingOracle.parse("server { location / { return 404; } }");
+    org.assertj.core.api.Assertions.assertThatIllegalStateException()
+        .isThrownBy(() -> outside.resolve("GET", "/autre"));
   }
 }

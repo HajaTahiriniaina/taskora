@@ -4,8 +4,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assumptions.assumeThat;
 
+import com.taskora.gateway.support.GatewayAnswers;
 import com.taskora.gateway.support.GatewayFixture;
 import com.taskora.gateway.support.RawHttp;
 import java.io.IOException;
@@ -138,20 +138,12 @@ class UpstreamFailureTest {
 
   @Test
   @DisplayName(
-      "SC-GW-009 — amont par défaut (api:80) injoignable sur une route publique : 502 au même corps, pas de forme Lexik")
-  void unreachableDefaultUpstreamGives502OnPublicRoutes() {
-    assumeThat(apiHostIsUnresolvable()).as("l'hôte « api » ne doit pas exister ici").isTrue();
-
-    assertGatewayError(RawHttp.send(port, "GET", "/api/health"), 502);
-  }
-
-  private static boolean apiHostIsUnresolvable() {
-    try {
-      java.net.InetAddress.getByName("api");
-      return false;
-    } catch (java.net.UnknownHostException e) {
-      return true;
-    }
+      "SC-GW-009, SC-RETRAIT-007, SC-RETRAIT-009 — plus d'amont par défaut : santé et route inconnue rendues par la gateway, aucun amont appelé")
+  void routesWithoutServiceNeedNoUpstream() {
+    GatewayAnswers.assertHealthy(
+        RawHttp.send(port, "GET", "/api/health"), "GET", "GET /api/health");
+    GatewayAnswers.assertNotFound(get("/api/inconnu"), "GET", "GET /api/inconnu");
+    assertThat(FIX.totalHits()).isZero();
   }
 
   @Test

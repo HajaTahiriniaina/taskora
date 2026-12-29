@@ -64,7 +64,8 @@ public class GatewayConfig {
 
   /**
    * Route unique : tout {@code /api/} ; l'amont est calculé par requête (UpstreamRoutingFilter),
-   * l'URI déclarée ici n'est jamais jointe. Le {@code Host} d'origine est conservé.
+   * l'URI déclarée ici n'est jamais jointe. Le {@code Host} d'origine est conservé. Les routes sans
+   * service n'y arrivent pas (UnroutedPathFilter).
    */
   @Bean
   RouteLocator apiRoute(RouteLocatorBuilder builder) {

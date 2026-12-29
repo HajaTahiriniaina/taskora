@@ -13,7 +13,7 @@ import reactor.core.publisher.Mono;
 /**
  * Détermine la famille de la requête. {@code /internal/**} et {@code /api/internal/**} (comparés
  * sur le chemin décodé et normalisé) ne vont jamais vers un service : leur famille est {@link
- * Family#DEFAULT}, l'amont par défaut donne son 404 (G-ADR-6 point 5).
+ * Family#DEFAULT}, que {@link UnroutedPathFilter} termine par un 404 (G-ADR-6 point 5).
  */
 @Component
 public final class InternalPathGuard implements WebFilter, Ordered {

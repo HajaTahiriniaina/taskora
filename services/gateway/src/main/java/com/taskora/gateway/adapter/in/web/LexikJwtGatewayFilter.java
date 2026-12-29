@@ -8,7 +8,6 @@ import com.taskora.security.jwt.LexikJwtValidator;
 import com.taskora.security.jwt.LexikTokenExtractor;
 import java.util.Optional;
 import org.springframework.core.Ordered;
-import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -67,9 +66,6 @@ public final class LexikJwtGatewayFilter implements WebFilter, Ordered {
     // Posé par Spring Security sur les services : la gateway, qui répond à leur place, le pose
     // aussi.
     response.getHeaders().set("X-Content-Type-Options", "nosniff");
-    byte[] body = error401.body();
-    response.getHeaders().setContentLength(body.length);
-    DataBuffer buffer = response.bufferFactory().wrap(body);
-    return response.writeWith(Mono.just(buffer));
+    return ResponseBodies.write(response, error401.body());
   }
 }

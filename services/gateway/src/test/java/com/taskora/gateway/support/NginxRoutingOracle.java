@@ -19,10 +19,9 @@ import java.util.regex.Pattern;
  * préfixe. Le corpus de chemins est GÉNÉRÉ à partir des expressions du fichier, jamais recopié.
  */
 public final class NginxRoutingOracle {
-  /** Route vers l'amont par défaut (api:80, Symfony). */
+  /** Route sans service : aucune famille (404, ou 200 de santé, émis sans amont). */
   public static final String DEFAULT = "DEFAULT";
 
-  private static final String CONTENT_MAP = "CONTENT_MAP";
   private static final String NOT_UPSTREAM = "NOT_UPSTREAM";
 
   private record Location(String modifier, String pattern, Pattern regex, String target) {}
@@ -85,7 +84,7 @@ public final class NginxRoutingOracle {
         continue;
       }
       Pattern regex = "~".equals(modifier) ? Pattern.compile(pattern) : null;
-      found.add(new Location(modifier, pattern, regex, target(body, text)));
+      found.add(new Location(modifier, pattern, regex, target(pattern, body, text)));
     }
     return new NginxRoutingOracle(found);
   }
@@ -115,18 +114,28 @@ public final class NginxRoutingOracle {
     return legacy.group(1) != null ? legacy.group(1) : legacy.group(2);
   }
 
-  private static String target(String body, String conf) {
+  /**
+   * Cible d'un emplacement. Sous /api/, ce qui ne vise aucune famille vaut {@link #DEFAULT} :
+   * {@code $route_default} quelle que soit sa branche {@code legacy}, {@code $upstream_api_gateway}
+   * seul, ou une réponse rendue par nginx ({@code return}). Les formes d'avant et d'après le
+   * retrait de Symfony sont lues toutes deux. Une variable d'amont inconnue échoue.
+   */
+  private static String target(String pattern, String body, String conf) {
     Matcher set = Pattern.compile("set\\s+\\$\\w+\\s+\"http://\\$([a-z0-9_]+)\"").matcher(body);
     if (set.find()) {
       String var = set.group(1);
+      if ("route_default".equals(var) || "upstream_api_gateway".equals(var)) {
+        return DEFAULT;
+      }
       if (var.startsWith("route_")) {
         var = legacyBranch(var, conf);
         if ("api:80".equals(var)) {
           return DEFAULT;
         }
       }
+      // Avant le retrait, une « map » par méthode ; après, la variable de T1 directement.
       if ("attachment_t1_content_upstream".equals(var)) {
-        return CONTENT_MAP;
+        return "ATTACHMENT_T1_UPSTREAM";
       }
       if ("upstream_identity".equals(var)) {
         return "IDENTITY_UPSTREAM";
@@ -138,7 +147,14 @@ public final class NginxRoutingOracle {
       }
       throw new IllegalStateException("variable d'amont inconnue : " + var);
     }
-    return body.contains("proxy_pass http://api:80") ? DEFAULT : NOT_UPSTREAM;
+    if (body.contains("proxy_pass http://api:80")) {
+      return DEFAULT;
+    }
+    boolean underApi = pattern.startsWith("/api") || pattern.startsWith("^/api");
+    boolean answeredByNginx =
+        !body.contains("proxy_pass")
+            && Pattern.compile("\\breturn\\s+[0-9]{3}\\b").matcher(body).find();
+    return underApi && answeredByNginx ? DEFAULT : NOT_UPSTREAM;
   }
 
   /** Clé d'amont (ex. BOARD_T2_UPSTREAM) ou {@link #DEFAULT} pour un chemin sous /api/. */
@@ -173,9 +189,6 @@ public final class NginxRoutingOracle {
           target = best.target;
         }
       }
-    }
-    if (CONTENT_MAP.equals(target)) {
-      return "GET".equals(method) || "HEAD".equals(method) ? "ATTACHMENT_T1_UPSTREAM" : DEFAULT;
     }
     if (target == null || NOT_UPSTREAM.equals(target)) {
       throw new IllegalStateException("chemin non relayé par nginx vers un amont : " + path);
