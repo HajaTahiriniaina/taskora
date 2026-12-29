@@ -349,6 +349,16 @@ dit "seul web recréé" "Container $P-web-1"
 dit "retour confirmé" "RETOUR CONFIRME"
 absent "pas de succès annoncé" "WEB MIS A JOUR"
 inchange "rouge après recréation"
+# journal PREFIXE : le dernier journal de web sauvegardé existe, n'est pas vide, en 0600.
+journal() {
+  local f
+  f=$(ls -t "$DM"/web-"$1"-*.log 2> /dev/null | head -n 1)
+  [ -n "$f" ] && [ -s "$f" ] && ok "journal de web sauvegardé ($1)" || { ko "journal de web absent ou vide ($1)"; return; }
+  expect "journal ($1) : droits" "$(ls -l "$f" | cut -c1-10)" "-rw-------"
+}
+journal avant
+journal retour
+dit "chemin du journal à l'écran" "journal de web sauvegardé : $DM/web-"
 
 # ------------------------------------------------------------------ M5 : interruptions
 lancer() { # nom MAJ_PANNE : script dans son propre groupe de processus, arrêté après la recréation
@@ -473,5 +483,29 @@ fi
 # Un « docker compose build » depuis le checkout avancé reconstruit le front en service, pas l'ancien.
 dc build web > "$OUT/logs/build-apres.log" 2>&1 || ko "compose build web"
 expect "après compose build : page de l'image = page servie" "$(docker run --rm --network none --entrypoint cat "$P-web:latest" /usr/share/nginx/html/index.html)" "$(curl -s -m 5 "$BASE/")"
+
+# ------------------------------------------------------------------ M9 : retour refusé, puis commande « à défaut »
+etape M9 "retour refusé sur un checkout inattendu, puis la commande « à défaut » jouée telle qu'affichée"
+ID_APRES="$(web_id)"
+git -C "$OUT/prod" checkout -q --detach "$HORS_PERIMETRE" || die "checkout d'essai"
+gs retour-refuse retour
+expect "retour, code" "$RC" 1
+dit "refus" "RETOUR REFUSE"
+expect "web non touché" "$(web_id)" "$ID_APRES"
+expect "checkout non touché" "$(tete)" "$HORS_PERIMETRE"
+git -C "$OUT/prod" checkout -q --detach "$SHA" || die "restauration du checkout"
+commande=$(sed -n 's/^à défaut : //p' "$OUT"/logs/*-succes.log | tail -n 1)
+[ -n "$commande" ] || die "commande « à défaut » absente"
+log "commande jouée : $commande"
+# Sans les variables compose de la répétition : la commande affichée doit se suffire, comme dans un terminal.
+env -u COMPOSE_FILE -u COMPOSE_PROJECT_NAME PATH="$OUT/shims:$PATH" bash -c "$commande" > "$OUT/logs/a-defaut.log" 2>&1 < /dev/null
+expect "commande « à défaut », code" "$?" 0
+end=$((SECONDS + 60))
+until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 200 ] || [ "$SECONDS" -ge "$end" ]; do sleep 1; done
+inchange "commande à défaut"
+gs apres-a-defaut "$SHA"
+expect "mise à jour après le retour à la main, code" "$RC" 0
+dit "verdict après le retour à la main" "WEB MIS A JOUR"
+reussi "après le retour à la main"
 etape FIN "état final"
 expect "gateway routée" "$(show | grep -cx 'API_GATEWAY_UPSTREAM=gateway:8080')" 1

@@ -62,33 +62,76 @@ vise() { git -C "$T/origin.git" update-ref refs/heads/main "$1"; }
 # ---------------------------------------------------------------- bouchons en tête du PATH
 cat > "$T/shims/docker" << 'STUB'
 #!/bin/sh
+# Etat du « conteneur » web dans $S : web-image (image en service), latest (étiquette), demarrage (compteur),
+# restarts. fige : mots (tag, up, show, logs) dont la commande ne rend jamais la main.
 S=${STUB_DIR:?}
 a="$*"
 echo "docker $a" >> "$S/appels"
+lu() { cat "$S/$1" 2> /dev/null || echo "$2"; }
+fige() { if grep -qw "$1" "$S/fige" 2> /dev/null; then exec sleep 60; fi; }
 case "$1" in
   version) exit 0 ;;
   info) echo 17179869184 ;;
   ps) exit 0 ;;
-  build) echo "construction simulee en echec"; exit 1 ;;
+  build)
+    [ -f "$S/build-ok" ] || { echo "construction simulee en echec"; exit 1; }
+    for x in "$@"; do case "$x" in taskora.commit=*) echo "${x#taskora.commit=}" > "$S/construite" ;; esac; done ;;
+  tag)
+    fige tag
+    case "$3" in
+      *:latest) case "$2" in *:retour-maj-*) echo sha256:avant ;; *) echo "$2" ;; esac > "$S/latest" ;;
+      *:retour-maj-*) [ ! -f "$S/dossier-ferme" ] || chmod 500 "$(cat "$S/dossier-ferme")" ;;
+    esac ;;
   image)
     case "$a" in
-      *revision*) case "$3" in *:maj-*) exit 1 ;; *) cat "$S/revision" ;; esac ;;
+      *revision*)
+        case "$3" in
+          *:maj-* | sha256:apres) [ -f "$S/construite" ] || exit 1; cat "$S/construite" ;;
+          *) cat "$S/revision" ;;
+        esac ;;
+      *:maj-*) echo sha256:apres ;;
+      *:retour-maj-*) echo sha256:avant ;;
       *) echo sha256:image ;;
+    esac ;;
+  logs)
+    case "$a" in
+      *-gateway-1*) echo '10.0.0.1 - - GET /api/boards 401 3ms' ;;
+      *--since*) echo '10.0.0.1 - - [x] "GET / HTTP/1.1" 200 12' ;;
+      *)
+        fige logs
+        [ ! -f "$S/logs-ko" ] || exit 1
+        echo x >> "$S/sauvegardes"
+        [ ! -f "$S/logs-ko-retour" ] || [ "$(grep -c x "$S/sauvegardes")" -lt 2 ] || exit 1
+        echo "ligne du journal de web $(lu web-image sha256:avant)" ;;
     esac ;;
   inspect)
     case "$a" in
-      *"{{.State.StartedAt}}") case "$a" in *"{{.Image}}"*) echo "x y z" ;; *) echo 2026-01-01T00:00:00.000000000Z ;; esac ;;
       *started=*) [ ! -f "$S/absent" ] || case "$2" in *-"$(cat "$S/absent")"-1) exit 1 ;; esac
         echo "/$2 started=x running=true restarts=0 health=healthy" ;;
       *config_files*) echo "$STUB_PROD/docker-compose.yml" ;;
       *Mounts*) echo volume_amonts ;;
-      *"{{.Image}}"*) echo sha256:avant ;;
+      *-web-1*)
+        n=$(lu restarts 0)
+        d=$(lu demarrage 1)
+        case "$a" in
+          *"{{.Image}}"*) lu web-image sha256:avant ;;
+          *running=*) echo "running=true restarts=$n" ;;
+          *StartedAt*) echo "true $n 2026-01-01T00:00:0$d.000000000Z" ;;
+          *State.Running*) echo "true $n" ;;
+          *) echo x ;;
+        esac ;;
+      *StartedAt*) case "$a" in *"{{.Image}}"*) echo "x y z" ;; *) echo 2026-01-01T00:00:00.000000000Z ;; esac ;;
       *) echo x ;;
+    esac ;;
+  run)
+    case "$a" in
+      *"--entrypoint taskora-upstream"*) cat "$S/amonts" ;;
+      *"--entrypoint cat"*) echo '<html><script src="main-abc.js"></script></html>' ;;
     esac ;;
   compose)
     case "$a" in
       *"config -q"*) [ ! -f "$S/config-ko" ] ;;
-      *"taskora-upstream show"*) [ -s "$S/amonts" ] && cat "$S/amonts" ;;
+      *"taskora-upstream show"*) fige show; [ -s "$S/amonts" ] && cat "$S/amonts" ;;
       *"/proc/net/tcp"*)
         [ ! -f "$S/tcp-ko" ] || exit 1
         echo "  sl  local_address rem_address   st"
@@ -96,17 +139,39 @@ case "$1" in
       *mariadb*)
         [ ! -f "$S/base-ko" ] || exit 1
         case "$a" in *file_claim*) cat "$S/prises" ;; *) echo 0 ;; esac ;;
+      *internal/imports*) printf 401 ;;
+      *--dry-run*) echo " Container $COMPOSE_PROJECT_NAME-web-1  Recreate" ;;
+      *" up "*)
+        fige up
+        lu latest sha256:avant > "$S/web-image"
+        echo $(($(lu demarrage 1) + 1)) > "$S/demarrage"
+        rm -f "${S:?}/restarts" ;;
       *) exit 0 ;;
     esac ;;
   *) exit 0 ;;
 esac
 STUB
+# curl : page et bundle. web-muet : plus rien ne répond. pendant : « restarts » ou « demarrage », joué pendant
+# les contrôles à chaud (sur le PATCH de 3 Mo), une seule fois.
 cat > "$T/shims/curl" << 'STUB'
 #!/bin/sh
+S=${STUB_DIR:-/nonexistent}
 for u in "$@"; do :; done
+code=""
+for x in "$@"; do [ "$x" != -w ] || code=1; done
+[ ! -f "$S/web-muet" ] || { [ -z "$code" ] || printf 000; exit 7; }
 case "$u" in
   */api/health) printf 200 ;;
   */api/boards) printf 401 ;;
+  */api/boards/1)
+    printf 413
+    case "$(cat "$S/pendant" 2> /dev/null)" in
+      restarts) echo 1 > "$S/restarts" ;;
+      demarrage) echo 9 > "$S/demarrage" ;;
+    esac
+    rm -f "${S:?}/pendant" ;;
+  */main-abc.js) printf 200 ;;
+  */) if [ -n "$code" ]; then printf 200; else echo '<html><script src="main-abc.js"></script></html>'; fi ;;
   *) printf 000 ;;
 esac
 STUB
@@ -127,6 +192,10 @@ sain() {
   echo "$DEPART" > "$S/revision"
   echo 0 > "$S/prises"
   rm -f "${S:?}/absent" "${S:?}/tcp" "${S:?}/tcp-ko" "${S:?}/base-ko" "${S:?}/config-ko" "${T:?}/d/maj-etat.txt"
+  chmod 700 "$T/d"
+  rm -f "${S:?}/web-image" "${S:?}/latest" "${S:?}/demarrage" "${S:?}/restarts" "${S:?}/construite" "${S:?}/build-ok" \
+    "${S:?}/fige" "${S:?}/web-muet" "${S:?}/pendant" "${S:?}/logs-ko" "${S:?}/logs-ko-retour" "${S:?}/sauvegardes" "${S:?}/dossier-ferme"
+  rm -f "${T:?}"/d/web-avant-*.log "${T:?}"/d/web-retour-*.log
   echo "$T0" > "$T/i2/i2-T0.txt"
   echo "CONFORME import-T2 T0=$T0 essai" > "$T/src/docs/ops/conformite-tranches.md"
   rapport "$FRONT"
@@ -298,6 +367,155 @@ O=$(env -i HOME="$T/home" PATH="$T/shims:/usr/bin:/bin" TASKORA_PROJECT="$PROJ" 
 dit "lancé depuis le checkout de production" "$O" "hors du checkout de production"
 rm -f "${T:?}/prod/go-maj-web.sh" "${T:?}/prod/session.sh"
 
+# ---------------------------------------------------------------- après la recréation (docker et curl bouchonnés)
+maj() { jouer "${1:-$FRONT}" DRY=0 MAJ_OBSERVATION_S=1 MAJ_ATTENTE_S=6 MAJ_BORNE_S=3 "${@:2}"; }
+retour() { jouer retour DRY=0 MAJ_ATTENTE_S=6 MAJ_BORNE_S=3 "$@"; }
+pret() { sain; : > "$S/build-ok"; }
+image() { cat "$S/web-image" 2> /dev/null || echo sha256:avant; }
+tete() { git -C "$T/prod" rev-parse HEAD; }
+# journaux PREFIXE : « nombre droits » des journaux de web sauvegardés (droits du dernier).
+journaux() {
+  local f n=0 d=""
+  for f in "$T"/d/web-"$1"-*.log; do
+    [ -f "$f" ] || continue
+    n=$((n + 1))
+    d=$(stat -f %Lp "$f")
+  done
+  echo "$n $d"
+}
+dernier() { local f d=""; for f in "$T"/d/web-"$1"-*.log; do [ ! -f "$f" ] || d=$f; done; echo "$d"; }
+revenu() { # libellé : image, étiquette latest et checkout d'avant
+  expect "$1 : image d'avant" "$(image)" sha256:avant
+  expect "$1 : latest d'avant" "$(cat "$S/latest")" sha256:avant
+  expect "$1 : checkout d'avant" "$(tete)" "$DEPART"
+}
+
+pret
+maj
+expect "succès : code" "$R" 0
+dit "succès : verdict" "$O" "WEB MIS A JOUR"
+dit "succès : coupure mesurée" "$O" "coupure mesurée : "
+expect "succès : image construite en service" "$(image)" sha256:apres
+expect "succès : checkout avancé" "$(tete)" "$FRONT"
+expect "M1 : journal de web sauvegardé avant la recréation, en 0600" "$(journaux avant)" "1 600"
+expect "M1 : contenu d'avant la recréation" "$(cat "$(dernier avant)" 2> /dev/null)" "ligne du journal de web sha256:avant"
+dit "M1 : chemin dit à l'écran" "$O" "journal de web sauvegardé : $T/d/web-avant-"
+# M2 : la commande « à défaut » affichée, jouée telle quelle avec les bouchons.
+commande=$(sed -n 's/^à défaut : //p' <<< "$O" | tail -n 1)
+dit "M2 : checkout avant l'image dans la commande affichée" "$commande" "git checkout --detach $DEPART && docker tag "
+(env -i HOME="$T/home" PATH="$T/shims:/usr/bin:/bin" STUB_DIR="$S" STUB_PROD="$T/prod" /bin/bash -c "$commande" > /dev/null 2>&1 < /dev/null)
+expect "M2 : commande affichée, code" "$?" 0
+revenu "M2 : commande affichée jouée"
+
+pret
+maj
+maj
+expect "relance après succès : code" "$R" 0
+dit "relance après succès : rien à faire" "$O" "DEJA TERMINE"
+
+pret
+maj
+retour
+expect "retour : code" "$R" 0
+dit "retour : confirmé" "$O" "RETOUR CONFIRME"
+revenu "retour"
+expect "M1 : journal de web sauvegardé avant le retour, en 0600" "$(journaux retour)" "1 600"
+expect "M1 : contenu d'avant le retour" "$(cat "$(dernier retour)" 2> /dev/null)" "ligne du journal de web sha256:apres"
+dit "M1 : chemin du retour dit à l'écran" "$O" "journal de web sauvegardé : $T/d/web-retour-"
+
+pret
+maj "$FRONT" MAJ_PANNE=apres-recreation
+expect "rouge après recréation : code" "$R" 1
+dit "rouge après recréation : retour" "$O" "RETOUR CONFIRME"
+revenu "rouge après recréation"
+expect "rouge après recréation : journaux avant et retour" "$(journaux avant) / $(journaux retour)" "1 600 / 1 600"
+
+pret
+maj "$FRONT" MAJ_PANNE=apres-recreation:coupure
+expect "arrêt brutal : code" "$R" 137
+expect "arrêt brutal : web laissé sur la nouvelle image" "$(image)" sha256:apres
+maj
+expect "relance : code" "$R" 0
+dit "relance : reprise" "$O" "reprise : un essai précédent a été coupé"
+dit "relance : retour d'abord" "$O" "RETOUR CONFIRME"
+dit "relance : puis succès" "$O" "WEB MIS A JOUR"
+expect "relance : image construite" "$(image)" sha256:apres
+
+# M1 : écriture ou lecture du journal en échec.
+pret
+: > "$S/logs-ko"
+maj
+expect "M1 : journal illisible, code" "$R" 1
+dit "M1 : journal illisible, arrêt" "$O" "ARRET : journal de web non sauvegardé"
+expect "M1 : journal illisible, pas de recréation" "$(grep -c ' up ' "$S/appels")" 0
+pret
+echo "$T/d" > "$S/dossier-ferme"
+maj
+chmod 700 "$T/d"
+expect "M1 : écriture impossible, code" "$R" 1
+dit "M1 : écriture impossible, arrêt" "$O" "ARRET : journal de web non sauvegardé"
+expect "M1 : écriture impossible, pas de recréation" "$(grep -c ' up ' "$S/appels")" 0
+pret
+: > "$S/logs-ko-retour"
+maj
+retour
+expect "M1 : sauvegarde en échec avant le retour, code" "$R" 0
+dit "M1 : sauvegarde en échec, dit" "$O" "journal de web NON sauvegardé"
+dit "M1 : sauvegarde en échec, le retour continue" "$O" "RETOUR CONFIRME"
+revenu "M1 : retour sans journal"
+
+# M3 : retour refusé sans rien toucher.
+refuse_retour() { # libellé
+  expect "$1 : code" "$R" 1
+  dit "$1 : refus dit" "$O" "RETOUR REFUSE"
+  expect "$1 : aucune commande qui change" "$(grep -cE '^docker tag| up -d| compose .* up ' "$S/appels")" 0
+  expect "$1 : image inchangée" "$(image)" sha256:apres
+}
+pret
+maj
+git -C "$T/prod" checkout -q --detach "$SERVICES"
+retour
+refuse_retour "M3 : checkout à un autre commit"
+expect "M3 : checkout à un autre commit, non touché" "$(tete)" "$SERVICES"
+pret
+maj
+mv "$T/prod/.git" "$T/prod-git"
+retour
+mv "$T/prod-git" "$T/prod/.git"
+refuse_retour "M3 : git illisible"
+pret
+maj
+git -C "$T/prod" checkout -q --detach "$DEPART"
+retour
+expect "M3 : checkout déjà au commit d'avant, retour admis" "$R" 0
+revenu "M3 : checkout déjà au commit d'avant"
+
+# m2 : redémarrage pendant l'observation, bornes de temps, rien ne prouve que web sert.
+for x in restarts demarrage; do
+  pret
+  echo "$x" > "$S/pendant"
+  maj
+  expect "m2 : redémarrage pendant l'observation ($x), code" "$R" 1
+  dit "m2 : redémarrage pendant l'observation ($x), rouge" "$O" "ROUGE : web a redémarré pendant l'observation"
+  revenu "m2 : redémarrage pendant l'observation ($x)"
+done
+for x in up tag show logs; do
+  pret
+  maj
+  echo "$x" > "$S/fige"
+  t=$SECONDS
+  retour
+  d=$((SECONDS - t))
+  if [ "$d" -lt 30 ]; then ok "m2 : docker figé ($x), retour borné (${d} s)"; else bad "m2 : docker figé ($x), retour non borné (${d} s)"; fi
+  dit "m2 : docker figé ($x), délai dit" "$O" "délai dépassé"
+done
+pret
+maj
+: > "$S/web-muet"
+retour
+expect "m2 : web muet, code" "$R" 1
+dit "m2 : web muet, message exact" "$O" "RIEN NE PROUVE QUE WEB SERT (conteneur : running=true restarts=0 ; /api/health : 000 ; / : 000). Le site est peut-être coupé"
+
 # ---------------------------------------------------------------- page à coller dans zsh
 PAGE="$OPS/../commandes-maj-web.md"
 mkdir -p "$T/blocs"
@@ -345,6 +563,9 @@ docker compose up -d --no-deps --no-build web"
 else
   bad "zsh absent : collage non vérifié"
 fi
+texte=$(cat "$PAGE")
+dit "page : silence pendant le retour (m1)" "$texte" "Personne ne doit importer ni téléverser pendant le retour"
+dit "page : essai de l'import T2 avant la mise à jour" "$texte" "Lancer \`check-import-t2.sh essai\` et faire enregistrer son résultat **AVANT** la mise à jour de web"
 
 rm -rf "${T:?}"
 [ "$ko" = 0 ] && echo "gardes maj-web : tout vert" || echo "gardes maj-web : ROUGE"
