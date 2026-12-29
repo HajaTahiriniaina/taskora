@@ -1,39 +1,23 @@
 openapi: 3.1.0
 info:
-  title: Taskora backend Symfony — endpoints internes transitoires (phases 1 et 3)
+  title: Taskora — effets internes que board-service délègue (notifications, stockage)
   version: 0.1.0
-  summary: Effets que board-service délègue à Symfony pendant la cohabitation (U7-a)
+  summary: Contrat commun, repris par notification-service et attachment-service
   description: |
-    **Non public.** Servis par le backend Symfony (`App\Controller\Internal*`), hors pare-feu `/api`, jamais routés
-    par nginx. Appelés par board-service (outbox ou appel synchrone court). Ils disparaissent quand
-    notification-service et attachment-service reprennent ces responsabilités (phases 4–5).
-    Règles communes (identiques à `/internal/invitations/claim`, ADR A10) :
-    - **un secret par appelant (U12)**, en-tête `X-Internal-Secret`, comparé par `hash_equals` :
-      `INTERNAL_SECRET_BOARD_TO_SYMFONY` pour les quatre endpoints de ce fichier (appelant : board-service) ;
-      `INTERNAL_API_SECRET` (existant, appelant : identity-service) pour `/internal/invitations/claim` **seulement**,
-      conservé jusqu'à la bascule de T1 (ensuite identity appelle board-service) ;
-      `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` est accepté **en plus** sur `/internal/notifications` **seulement**, pendant
-      la transition vers notification-service (D-NOTIF-4 = a, T3 ; variable vide → ignoré, SC-NOTIF-038). Le secret d'un appelant est refusé
-      (401) par les endpoints de l'autre. Variable vide ou absente, ou deux variables de même valeur → toujours 401
-      `{"error":"Accès interne refusé."}` (et journal `ERROR` sans valeur) ;
-    - corps : objet JSON, sinon 400 `JSON invalide.` ; erreurs `{"error"}` (ApiExceptionListener couvre `/internal`) ;
-    - idempotence par `eventId` quand l'endpoint a un effet : table `internal_event_receipt` (migration Doctrine
-      additive écrite à la main, board-migration.md §2.1), reçu écrit **dans la même transaction** que l'effet en base,
-      ou **après** l'effet quand celui-ci est hors base (stockage : `/internal/storage/release`) ;
-      un `eventId` déjà reçu → 200 sans effet ;
+    **Non public**, jamais routé par nginx vers l'extérieur. Appelés par board-service (outbox ou appel synchrone
+    court) sur `http://web:8088`, et servis par notification-service (`/internal/notifications`) et
+    attachment-service (miniature, inspection et libération du stockage). Les contrats de ces services renvoient
+    ici pour les corps, les réponses et les erreurs ; leurs règles de secret sont dans leurs propres fichiers.
+    Ce contrat était celui du backend Symfony (étiquette `archive/symfony-2026-12-29`) : les noms de secrets
+    `INTERNAL_SECRET_BOARD_TO_SYMFONY` et de schéma `boardToSymfony` restent jusqu'au lot R6.
+    - corps : objet JSON, sinon 400 `JSON invalide.` ; erreurs `{"error"}` ; secret refusé → 401
+      `{"error":"Accès interne refusé."}` ;
+    - idempotence par `eventId` quand l'endpoint a un effet : un `eventId` déjà reçu → 200 sans effet ;
     - jamais de donnée personnelle dans les journaux (identifiants numériques seulement).
-    Par tranche : T1 `/internal/notifications` ; T2 `/internal/attachments/{id}/thumbnail` ; T4 `/internal/storage/inspect` ;
-    T5 `/internal/storage/release`. `/internal/invitations/claim` : voir identity-service.internal.yaml.
-    **Phase 4, T4 (D-ATT-5 = b, SC-ATTACH-068)** : pendant la transition vers attachment-service,
-    `/internal/attachments/{id}/thumbnail`, `/internal/storage/inspect` et `/internal/storage/release` acceptent **en
-    plus** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, et eux seuls. Variable vide → ignorée ; égale à
-    `INTERNAL_SECRET_BOARD_TO_SYMFONY` → 401 pour les deux ; égale à un secret d'identity ou à
-    `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` → ignorée, l'ancien secret reste accepté ; `ERROR` sans valeur à chaque
-    fois. Ancien secret vide et nouveau posé → le nouveau seul est accepté. Board appelle alors `http://web:8088`.
     Architecture : docs/architecture/backend-hexagonal.md B-ADR-5, B-ADR-6, B-ADR-9.
 servers:
-  - url: http://api:80
-    description: Symfony sur le réseau Docker (`SYMFONY_INTERNAL_URL` de board-service)
+  - url: http://web:8088
+    description: Adresse fixe de nginx sur le réseau Docker
 security:
   - boardToSymfony: []
 paths:

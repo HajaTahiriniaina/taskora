@@ -1,6 +1,6 @@
 package com.taskora.board.application.port.out;
 
-/** Livraison d'un message {@code StorageKeysReleased} à Symfony (symfony.internal.yaml). */
+/** Livraison d'un message {@code StorageKeysReleased} à Symfony (effects.internal.yaml). */
 public interface StorageReleasePort {
 
   /**

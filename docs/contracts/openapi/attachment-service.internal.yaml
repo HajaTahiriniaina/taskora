@@ -6,7 +6,7 @@ info:
   description: |
     **Non public.** Tranche **T4** de la phase 4 (attachment-migration.md §6) ; listés dès T0,
     **précisés le 22/12/2026** (étape 0 de T4, ADR A-ATT-26, docs/specs/phase-4-attachment-workorder-t4.md), non servis avant T4.
-    **Même contrat** que [symfony.internal.yaml](symfony.internal.yaml) pour `ensureThumbnail`, `inspectStorageObjects`
+    **Même contrat** que [effects.internal.yaml](effects.internal.yaml) pour `ensureThumbnail`, `inspectStorageObjects`
     et `releaseStorageKeys` : corps de requête et réponses sont **référencés** depuis ce fichier, jamais recopiés.
     Seuls changent l'appelé et le secret (D-ATT-5 = b, décision du 08/12/2026) :
     - board-service appelle **toujours** l'adresse fixe `http://web:8088` (variable de board `STORAGE_INTERNAL_URL`,
@@ -18,7 +18,7 @@ info:
       (SC-ATTACH-068), **avant** que board-service ne l'envoie : un 401 sur `release` est définitif pour l'outbox.
     Ordre commun : secret (401, avant toute lecture du corps, requête SQL ou appel au stockage) → route (autre chemin
     ou autre méthode que `POST` → 404 `Ressource introuvable.`) → corps ou identifiant → effet. Corps, messages et
-    statuts d'erreur : ceux de symfony.internal.yaml. Corps vide : `inspect` → 400 `Le champ "keys" est obligatoire.`,
+    statuts d'erreur : ceux de effects.internal.yaml. Corps vide : `inspect` → 400 `Le champ "keys" est obligatoire.`,
     `release` → 400 `JSON invalide.` (comme Symfony).
     Règles propres à attachment-service (A-ATT-1, A-ATT-2) :
     - chaîne de sécurité `/internal/**` sur le chemin décodé et normalisé, refus par défaut (B-ADR-5 point 5) ; jamais
@@ -63,7 +63,7 @@ servers:
 security:
   - boardToAttachment: []
 x-tranche: T4
-x-same-contract-as: symfony.internal.yaml
+x-same-contract-as: effects.internal.yaml
 paths:
   /internal/attachments/{id}/thumbnail:
     post:
@@ -80,7 +80,7 @@ paths:
           schema: { type: integer, minimum: 1 }
       responses:
         '200':
-          description: Clé de la miniature (ou null) ; identique à `ensureThumbnail` de symfony.internal.yaml
+          description: Clé de la miniature (ou null) ; identique à `ensureThumbnail` de effects.internal.yaml
           content:
             application/json:
               schema:
@@ -91,10 +91,10 @@ paths:
                   thumbKey: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Denied' }
         '404':
-          description: Pièce jointe inexistante (identique à symfony.internal.yaml)
+          description: Pièce jointe inexistante (identique à effects.internal.yaml)
           content:
             application/json:
-              schema: { $ref: 'symfony.internal.yaml#/components/schemas/Error' }
+              schema: { $ref: 'effects.internal.yaml#/components/schemas/Error' }
               examples:
                 notFound: { value: { error: Ressource introuvable. } }
         '500': { $ref: '#/components/responses/Internal' }
@@ -109,8 +109,8 @@ paths:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody: { $ref: '#/components/requestBodies/Inspect' }
       responses:
-        '200': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/200' }
-        '400': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/400' }
+        '200': { $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/200' }
+        '400': { $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1inspect/post/responses/400' }
         '401': { $ref: '#/components/responses/Denied' }
         '500': { $ref: '#/components/responses/Internal' }
   /internal/storage/release:
@@ -124,8 +124,8 @@ paths:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody: { $ref: '#/components/requestBodies/Release' }
       responses:
-        '200': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/responses/200' }
-        '400': { $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/responses/400' }
+        '200': { $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1release/post/responses/200' }
+        '400': { $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1release/post/responses/400' }
         '401': { $ref: '#/components/responses/Denied' }
         '500': { $ref: '#/components/responses/Internal' }
 components:
@@ -144,11 +144,11 @@ components:
       schema: { type: string, minLength: 32 }
   requestBodies:
     Inspect:
-      $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1inspect/post/requestBody'
+      $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1inspect/post/requestBody'
     Release:
-      $ref: 'symfony.internal.yaml#/paths/~1internal~1storage~1release/post/requestBody'
+      $ref: 'effects.internal.yaml#/paths/~1internal~1storage~1release/post/requestBody'
   responses:
     Denied:
-      $ref: 'symfony.internal.yaml#/components/responses/Denied'
+      $ref: 'effects.internal.yaml#/components/responses/Denied'
     Internal:
-      $ref: 'symfony.internal.yaml#/components/responses/Internal'
+      $ref: 'effects.internal.yaml#/components/responses/Internal'

@@ -6,7 +6,7 @@ info:
   description: |
     **Non public.** Tranche **T3** de la phase 5, publiée le 22/12/2026 avant les tests (phase-5-notification-workorder-t3.md, N-ADR-13) ;
     non servie avant la livraison du code de T3.
-    **Même contrat** que [symfony.internal.yaml](symfony.internal.yaml) pour `createNotifications` : corps de requête
+    **Même contrat** que [effects.internal.yaml](effects.internal.yaml) pour `createNotifications` : corps de requête
     (`NotificationRequested/v1` de board-service.internal.yaml) et réponses sont **référencés**, jamais recopiés :
     mêmes validations, mêmes messages, mêmes statuts, même idempotence, même réponse `{created}` (NF10, SC-NOTIF-026).
     Seuls changent l'appelé et le secret (D-NOTIF-4 = a, décision du 14/12/2026) :
@@ -18,12 +18,12 @@ info:
     - secret **dédié** `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`, en-tête `X-Internal-Secret`, comparé en temps constant ;
       notification-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;
     - pendant la transition, Symfony accepte **aussi** `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` sur
-      `/internal/notifications` seulement (symfony.internal.yaml, SC-NOTIF-038).
+      `/internal/notifications` seulement (effects.internal.yaml, SC-NOTIF-038).
     Ordre des contrôles (comme Symfony, N-ADR-13) :
     1. secret : absent, vide ou autre → 401, pour **tout** chemin de `/internal/**`, avant lecture du corps et sans SQL ;
     2. chemin inconnu ou méthode non servie → 404 ;
     3. corps : vide, non-JSON ou non objet → 400 `JSON invalide.` (le corps vide n'est **pas** `{}` ici) ;
-    4. présence des champs, puis validité, dans l'ordre de symfony.internal.yaml ;
+    4. présence des champs, puis validité, dans l'ordre de effects.internal.yaml ;
     5. reçu déjà présent → 200 `{created:0}` ; tableau ou carte disparu → 200 `{created:0}`, reçu conservé.
     Sonde sans écriture : corps `{}` avec le bon secret → 400 `Le champ "eventId" est obligatoire.` ; un 401 signale un
     secret mal posé. L'outbox de board rejoue 404, 408, 429, 5xx et les erreurs réseau ; **tout autre 4xx est définitif**.
@@ -45,7 +45,7 @@ servers:
 security:
   - boardToNotification: []
 x-tranche: T3
-x-same-contract-as: symfony.internal.yaml
+x-same-contract-as: effects.internal.yaml
 x-divergences:
   EN9: { statut: 'décidée (famille EN6, retenue par Paul)', objet: '`eventId` suivi de `\n` → 200, saut de ligne coupé à l’écriture (reçu de 36 caractères)', valeur: '400 `Le champ "eventId" est invalide.`' }
 paths:
@@ -80,13 +80,13 @@ components:
       schema: { type: string, minLength: 32 }
   requestBodies:
     NotificationRequested:
-      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/requestBody'
+      $ref: 'effects.internal.yaml#/paths/~1internal~1notifications/post/requestBody'
   responses:
     Created:
-      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/responses/200'
+      $ref: 'effects.internal.yaml#/paths/~1internal~1notifications/post/responses/200'
     BadRequest:
-      $ref: 'symfony.internal.yaml#/paths/~1internal~1notifications/post/responses/400'
+      $ref: 'effects.internal.yaml#/paths/~1internal~1notifications/post/responses/400'
     Denied:
-      $ref: 'symfony.internal.yaml#/components/responses/Denied'
+      $ref: 'effects.internal.yaml#/components/responses/Denied'
     Internal:
-      $ref: 'symfony.internal.yaml#/components/responses/Internal'
+      $ref: 'effects.internal.yaml#/components/responses/Internal'

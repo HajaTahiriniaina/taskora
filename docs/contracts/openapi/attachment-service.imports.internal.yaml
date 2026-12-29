@@ -57,10 +57,10 @@ paths:
         '200': { description: "Rejeu : même clé et même cible ; rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFile' } } } }
         '201': { description: Pièce jointe créée, content: { application/json: { schema: { $ref: '#/components/schemas/ImportedFile' } } } }
         '400': { description: "`Le champ \"<nom>\" est invalide.` ou `Corps invalide.` ; jamais la valeur ; rien d'écrit", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '401': { $ref: 'symfony.internal.yaml#/components/responses/Denied' }
+        '401': { $ref: 'effects.internal.yaml#/components/responses/Denied' }
         '409': { description: "`Clé d'idempotence déjà utilisée pour un autre fichier.`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '413': { description: "`Fichier trop volumineux.` (plus de 100 Mio)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '500': { $ref: 'symfony.internal.yaml#/components/responses/Internal' }
+        '500': { $ref: 'effects.internal.yaml#/components/responses/Internal' }
         '503': { description: "`Une autre copie est en cours.` ; rien d'écrit, rejouable avec la même clé", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 components:
   securitySchemes:
