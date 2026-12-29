@@ -17,7 +17,7 @@ import org.yaml.snakeyaml.Yaml;
 /**
  * SC-NOTIF-008 — les contrats de notification-service listent les 10 opérations publiques et
  * l'opération interne avec leur {@code x-tranche} ; T0 n'en sert aucune ; les références vers
- * {@code symfony.internal.yaml} se résolvent.
+ * {@code effects.internal.yaml} se résolvent.
  *
  * <p>Vert dès l'étape 1 (justifié) : le test porte sur les contrats publiés par BackAli, pas sur du
  * code ; il les protège contre une modification involontaire.
@@ -81,14 +81,14 @@ class ContractCoverageTest {
 
   @Test
   @DisplayName(
-      "SC-NOTIF-008 — chaque référence vers symfony.internal.yaml se résout (pointeur JSON)")
+      "SC-NOTIF-008 — chaque référence vers effects.internal.yaml se résout (pointeur JSON)")
   void symfonyReferencesResolve() throws IOException {
     Map<String, Object> internal = load("notification-service.internal.yaml");
-    Map<String, Object> symfony = load("symfony.internal.yaml");
+    Map<String, Object> symfony = load("effects.internal.yaml");
     List<String> refs = new ArrayList<>();
     collectRefs(internal, refs);
     List<String> external =
-        refs.stream().filter(r -> r.startsWith("symfony.internal.yaml#")).toList();
+        refs.stream().filter(r -> r.startsWith("effects.internal.yaml#")).toList();
     assertThat(external).isNotEmpty();
     for (String ref : external) {
       assertThat(resolve(symfony, ref.substring(ref.indexOf('#') + 1))).as(ref).isNotNull();

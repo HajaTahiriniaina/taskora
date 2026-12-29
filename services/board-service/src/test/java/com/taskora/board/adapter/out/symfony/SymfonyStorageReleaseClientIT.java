@@ -32,7 +32,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * SC-TRASH-017 (côté client) — {@link SymfonyStorageReleaseClient} contre Symfony simulé (WireMock)
  * : {@code POST /internal/storage/release}, {@code X-Internal-Secret}, charge envoyée telle quelle,
- * conforme à {@code symfony.internal.yaml#releaseStorageKeys} ; 200 conforme → livré ; 400, 401,
+ * conforme à {@code effects.internal.yaml#releaseStorageKeys} ; 200 conforme → livré ; 400, 401,
  * 409 → échec définitif ; 404, 5xx, délai, panne réseau, 200 non conforme → rejouable ; connexion 1
  * s, réponse 20 s (B-ADR-17 point 7). Jamais d'exception, jamais de clé dans un message.
  */
