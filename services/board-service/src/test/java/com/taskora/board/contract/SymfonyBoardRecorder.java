@@ -127,7 +127,7 @@ class SymfonyBoardRecorder {
     values.put("date", "2027-02-28");
     values.put("checkbox", true);
     values.put("select", "Élevé");
-    values.put("url", "https://exemple.test/chemin?q=é#ancre");
+    values.put("url", "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre");
     for (var v : values.entrySet()) {
       Map<String, Object> field = new LinkedHashMap<>();
       field.put("name", "Champ " + v.getKey());
