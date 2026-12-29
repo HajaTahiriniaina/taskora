@@ -6,6 +6,10 @@
 #   docker/mariadb/tools/taskora-schema.sh --check    échoue (code 1, diff affiché) si le fichier
 #                                                     versionné diffère des migrations
 #   docker/mariadb/tools/taskora-schema.sh --output F écrit ailleurs (F absolu ou relatif au dépôt)
+#   docker/mariadb/tools/taskora-schema.sh --check-initdb
+#       charge initdb.d/05-taskora-schema.sql dans une base vide du même conteneur, puis compare son export
+#       (même normalisation) et ses versions Doctrine à ceux des migrations : code 1 et « DÉRIVE » si écart
+#   --initdb-file F   (avec --check-initdb) autre fichier à contrôler
 #
 # Mécanique (aucune stack compose, aucune base existante touchée) :
 #   1. image Symfony construite depuis backend/ (cache Docker), ou TASKORA_SCHEMA_API_IMAGE si fourni
@@ -25,17 +29,22 @@ REPO_ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 DEFAULT_OUTPUT="services/board-service/src/test/resources/schema/taskora-schema.sql"
 OUTPUT="$DEFAULT_OUTPUT"
 CHECK=0
+CHECK_INITDB=0
+INITDB_FILE="docker/mariadb/initdb.d/05-taskora-schema.sql"
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
+    --check-initdb) CHECK_INITDB=1 ;;
+    --initdb-file) shift; INITDB_FILE="${1:?--initdb-file exige un chemin}" ;;
     --output) shift; OUTPUT="${1:?--output exige un chemin}" ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "taskora-schema: option inconnue : $1" >&2; exit 2 ;;
   esac
   shift
 done
 case "$OUTPUT" in /*) ;; *) OUTPUT="$REPO_ROOT/$OUTPUT" ;; esac
+case "$INITDB_FILE" in /*) ;; *) INITDB_FILE="$REPO_ROOT/$INITDB_FILE" ;; esac
 
 log() { echo "taskora-schema: $*" >&2; }
 
@@ -96,9 +105,39 @@ last=$(printf '%s\n' "$versions" | tail -n 1 | sed 's/.*\\//')
 expected=$(find "$REPO_ROOT/backend/migrations" -maxdepth 1 -name 'Version*.php' | wc -l | tr -d ' ')
 [ "$count" = "$expected" ] || { log "migrations appliquées : $count, fichiers : $expected"; exit 1; }
 
+# Export normalisé d'une base du conteneur (sans les noms de base) sur la sortie standard.
+export_schema() {
+  docker exec "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --no-data --skip-comments --skip-add-locks --skip-set-charset --skip-disable-keys --single-transaction "$0"' "$1" \
+    > "$TMP_DIR/raw.sql"
+  # Retire les lignes /*!NNNNN …*/; et /*M!…*/ (spécifiques au client) et les compteurs AUTO_INCREMENT.
+  grep -v -E '^/\*M?!.*\*/;?[[:space:]]*$' "$TMP_DIR/raw.sql" \
+    | sed -E 's/ AUTO_INCREMENT=[0-9]+//' \
+    | cat -s
+}
+
+if [ "$CHECK_INITDB" = 1 ]; then
+  [ -s "$INITDB_FILE" ] || { log "fichier absent ou vide : ${INITDB_FILE#"$REPO_ROOT"/}"; exit 1; }
+  docker exec "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e "CREATE DATABASE neuve CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"'
+  docker exec -i "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot neuve' < "$INITDB_FILE" \
+    || { log "DÉRIVE : ${INITDB_FILE#"$REPO_ROOT"/} ne se charge pas dans une base vide."; exit 1; }
+  export_schema taskora > "$TMP_DIR/doctrine.sql"
+  export_schema neuve > "$TMP_DIR/initdb.sql"
+  neuve_versions=$(docker exec "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names neuve -e "SELECT version FROM doctrine_migration_versions ORDER BY version"')
+  tables=$(grep -c '^CREATE TABLE' "$TMP_DIR/doctrine.sql" || true)
+  [ "$tables" -gt 0 ] || { log "export Doctrine sans table"; exit 2; }
+  drift=0
+  diff -u "$TMP_DIR/doctrine.sql" "$TMP_DIR/initdb.sql" >&2 || drift=1
+  diff -u <(printf '%s\n' "$versions") <(printf '%s\n' "$neuve_versions") >&2 || drift=1
+  if [ "$drift" = 1 ]; then
+    log "DÉRIVE : ${INITDB_FILE#"$REPO_ROOT"/} ne correspond plus à backend/migrations."
+    exit 1
+  fi
+  log "à jour (${INITDB_FILE#"$REPO_ROOT"/}, $tables tables, $count versions)."
+  exit 0
+fi
+
 log "export du schéma ($count migrations)…"
-docker exec "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --no-data --skip-comments --skip-add-locks --skip-set-charset --skip-disable-keys --single-transaction taskora' \
-  > "$TMP_DIR/raw.sql"
+export_schema taskora > "$TMP_DIR/body.sql"
 
 {
   echo "-- Schéma \`taskora\` généré depuis backend/migrations ($count migrations Doctrine, dernière : $last)."
@@ -108,10 +147,7 @@ docker exec "$DB" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -u
   echo "SET FOREIGN_KEY_CHECKS = 0;"
   echo "CREATE DATABASE IF NOT EXISTS \`taskora\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
   echo "USE \`taskora\`;"
-  # Retire les lignes /*!NNNNN …*/; et /*M!…*/ (spécifiques au client) et les compteurs AUTO_INCREMENT.
-  grep -v -E '^/\*M?!.*\*/;?[[:space:]]*$' "$TMP_DIR/raw.sql" \
-    | sed -E 's/ AUTO_INCREMENT=[0-9]+//' \
-    | cat -s
+  cat "$TMP_DIR/body.sql"
   echo "SET FOREIGN_KEY_CHECKS = 1;"
 } > "$TMP_DIR/taskora-schema.sql"
 
