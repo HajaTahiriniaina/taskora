@@ -1,6 +1,6 @@
 # Après le déploiement commun : commandes à coller
 
-Chaîne : notification T3, attachment T1, T2, T3, T4, puis import T1. Import T2 et la gateway ne sont pas couverts ici.
+Chaîne : notification T3, attachment T1, T2, T3, T4, puis import T1, puis import T2 (§8, après le reste). La gateway n'est pas couverte ici.
 
 - Une application **Terminal**, une seule fenêtre du début à la fin. Un bloc = une commande, à coller seule.
 - Au premier rouge, on s'arrête. Un go rouge avant bascule ne change rien. Un rouge après bascule revient seul en arrière. Ne pas enchaîner la tranche suivante.
@@ -216,7 +216,78 @@ cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstre
 
 Après un retour, quelle que soit la tranche : remettre `api:80` sur la même ligne du `.env`, puis relancer le go quand la cause est corrigée.
 
-## 8. Durées
+## 8. Import T2 (transfert des fichiers Trello)
+
+A lancer après l'import T1, et seulement si elle est conforme. Détail : [plan T2](plan-deploiement-import-T2.md).
+
+**8.1. En premier, vous seul : Q-T2-3 (Trello redirige-t-il ses téléchargements ?).** Choisir une petite pièce jointe téléversée dans Trello, copier son adresse, coller ce bloc entier dans votre Terminal, répondre aux trois demandes :
+
+```zsh
+(
+set +x
+read -r "U?Adresse du fichier : "; read -rs "K?Clé Trello : "; echo; read -rs "T?Jeton Trello : "; echo
+if [[ ! $U =~ '^https://(api\.)?trello\.com/1/cards/[a-f0-9]{24}/attachments/[a-f0-9]{24}/download/[A-Za-z0-9._~%-]+$' ]]; then echo "Adresse inattendue : rien n'est envoyé."
+elif [[ ! $K =~ '^[a-f0-9]{32}$' || ! $T =~ '^[A-Za-z0-9]{32,}$' || ${#T} -gt 256 ]]; then echo "Clé ou jeton mal formé : rien n'est envoyé."
+else
+printf 'url = "%s"\nheader = "Authorization: OAuth oauth_consumer_key=\\"%s\\", oauth_token=\\"%s\\""\n' "$U" "$K" "$T" |
+curl -q -sSL --proto '=https' --proto-redir '=https' --max-redirs 3 --max-time 120 -o /dev/null -D - -K - |
+awk '{ sub(/\r$/, "") }
+/^HTTP\// { print "statut " $2 }
+tolower($1) == "location:" { u = $2; if (u ~ /^\/\//) u = "https:" u
+  if (u !~ /^[A-Za-z][A-Za-z0-9+.-]*:\/\//) { print "  redirige vers : adresse relative"; next }
+  sub(/^[^:]*:\/\//, "", u); sub(/[\/?#].*/, "", u); sub(/^.*@/, "", u); print "  redirige vers : " u }'
+fi
+)
+```
+
+A voir : `statut 200` seul, ou des redirections vers `trello.com` ou `api.trello.com` seulement, puis 200. Recommencer avec une image et un fichier ancien. **Si un autre hôte apparaît : ne pas basculer**, transmettre le nom d'hôte seul (tableau de lecture : plan T2 §2).
+
+**8.2. Avant le go.** La ligne `CONFORME import-T1 T0=… <référence>` est dans `docs/ops/conformite-tranches.md` du dossier `wt-dc-go`. Mettre ce dossier à jour, pour avoir les scripts T2 et le compte rendu de leur répétition :
+
+```bash
+git -C /Users/macos/Sites/wt-dc-go fetch origin
+```
+
+```bash
+git -C /Users/macos/Sites/wt-dc-go checkout --detach origin/main
+```
+
+**8.3. Portes seules, puis la bascule.**
+
+```bash
+DRY=1 TRELLO_REDIRECTION=verifiee bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-import-t2.sh
+```
+
+```bash
+TRELLO_REDIRECTION=verifiee bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-import-t2.sh
+```
+
+A voir : `sortie ouverte`, puis `T2 D'IMPORT BASCULEE, contrôles à chaud verts`. Si une ligne dit qu'une image est sans étiquette de révision, son code en service n'est pas prouvé : le signaler.
+`.env` : `IMPORT_T2_UPSTREAM=import:8080`.
+
+**8.4. Essai**, avec A, un compte Trello d'essai et deux exports dont les cartes ont des fichiers téléversés. Sur la page des tableaux, « Importer depuis Trello » ; la case « Copier les pièces jointes dans Taskora » est **cochée par défaut**.
+1. premier export : laisser la case cochée, saisir la clé, « Générer un jeton (lecture seule, valable 1 jour) », « Autoriser », coller le jeton, « Importer » ;
+2. attendre « Toutes les pièces jointes Trello » sans recharger, puis ouvrir une carte et son fichier ;
+3. revenir à la page des tableaux, second export, **décocher** la case, « Importer » ;
+4. sur le tableau : ne pas lancer la copie (si elle tourne, « Pause » d'abord), « Laisser sur Trello », puis, dans « Laisser les fichiers sur Trello ? », confirmer « Laisser sur Trello » ;
+5. s'il y a un échec affiché, « Réessayer ».
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-import-t2.sh essai
+```
+
+A voir : `CONTROLE essai : CONFORME`. Révoquer ensuite le jeton dans Trello.
+Retour :
+
+```bash
+cd /Users/macos/Sites/TrelloScoplan && docker compose exec -T web taskora-upstream set IMPORT_T2_UPSTREAM=api:80
+```
+
+Pendant 2 minutes après le retour : ne pas relancer la copie des pièces jointes (« Reprendre », « Copier maintenant », « Réessayer »), ne pas cliquer « Laisser sur Trello », ne pas recharger le tableau ; cela vaut aussi pour tout autre onglet ou administrateur.
+
+Puis remettre `IMPORT_T2_UPSTREAM=api:80` dans le `.env`.
+
+## 9. Durées
 
 Mesurées par la répétition enchaînée (CI, `rehearsal-chaine`, pile presque vide, essais par l'API : run 52331607782, vert, aucune attente entre les portes). Sur le Mac, la base et les images sont plus grosses : les valeurs « avec l'essai » sont des estimations.
 
