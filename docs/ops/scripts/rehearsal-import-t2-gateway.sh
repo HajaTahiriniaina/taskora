@@ -2,6 +2,7 @@
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 # shellcheck disable=SC2154 # variables et fonctions de rehearsal-import-t2.sh, qui charge ce fichier
+# shellcheck disable=SC2034 # ARGS et RELEVE_PIDS sont lues par ses fonctions
 # Bascule T2 d'import DERRIÈRE LA GATEWAY, comme en production : chargé par rehearsal-import-t2.sh quand
 # REH_GATEWAY=1, après son RB0 (pile, Trello simulé, amonts des tranches, référence de board). Le checkout
 # joué est au commit de production (REH_PROD_COMMIT), les scripts au commit d'où l'utilisateur les lance
@@ -13,7 +14,6 @@
 # 100 Mio, 422, mémoire de la gateway ; GW5 check-gateway, retour et remise de la gateway ; GW6 503 avec
 # Retry-After et 422 d'un bouchon, 503 réel d'import-service.
 
-DGW="$OUT/home/taskora-backups/bascule-gateway"
 DNOTIF="$OUT/home/taskora-backups/bascule-notification"
 REGISTRE="$OUT/outils/docs/ops/conformite-tranches.md"
 ENVF="$OUT/prod/.env"
@@ -25,7 +25,6 @@ amont_env() { # CLE VALEUR : la ligne que l'utilisateur écrit dans le .env (ici
     echo "$1=$2" >> "$ENVF.tmp" && mv "$ENVF.tmp" "$ENVF" || die ".env de la pile jetable"
 }
 env_web() { dc config --format json 2> /dev/null | jq -r ".services.web.environment.$1"; }
-journal_gw() { docker logs "$@" "$(cid gateway)" 2>&1; }
 gw_dit() { # libellé motif : lignes du journal de la gateway
   local n
   n="$(nombre "$2" docker logs "$(cid gateway)")"
@@ -33,12 +32,11 @@ gw_dit() { # libellé motif : lignes du journal de la gateway
 }
 routee() { expect "$1 : /api/ par la gateway" "$(amont API_GATEWAY_UPSTREAM)" gateway:8080; }
 sonde() { # libellé
-  gs_args sonde
+  ARGS=(sonde)
   gs check-gateway.sh
   expect "$1 : check-gateway.sh sonde, code" "$RC" 0
   dit "$1 : sonde verte" "CONTROLE sonde : CONFORME"
 }
-gs_args() { ARGS=("$@"); }
 ids_pile() {
   local s
   for s in web api board identity database converter notification attachment import gateway; do
@@ -89,7 +87,7 @@ essai_ecran() { # suffixe : transfert, copie, échec puis « Réessayer », « L
   importe "abandon-$1"
   appel DELETE "/api/boards/$B/trello-files"
   expect "essai $1 : « Laisser sur Trello »" "$CODE $SERVI $(jq -r .pending "$CORPS")" "200 import 0"
-  gs_args essai
+  ARGS=(essai)
   gs check-import-t2.sh
   expect "essai $1 : check-import-t2.sh essai, code" "$RC" 0
   dit "essai $1 : conforme" "CONTROLE essai : CONFORME"
@@ -173,7 +171,7 @@ for _ in 1 2 3; do
   relecture import:8080
 done
 awk -v m="$DELAI_MAX" 'BEGIN{exit !(m <= 5)}' && ok "délai de relecture au plus $DELAI_MAX s (au plus 5)" || ko "délai de relecture $DELAI_MAX s"
-log "journal de la gateway : $(journal_gw | grep -c 'Amont IMPORT_T2_UPSTREAM') changements d'amont de T2 lus"
+log "journal de la gateway : $(nombre 'Amont IMPORT_T2_UPSTREAM' docker logs "$(cid gateway)") changements d'amont de T2 lus"
 
 # ------------------------------------------------------------------ GW3 : retour, consigne, reprise
 etape GW3 "retour vers api:80 gateway routée, 2 minutes, reprise, rouge après commutation"
@@ -307,7 +305,7 @@ sonde "T2 basculée"
 expect "sonde sans effet : amonts" "$(show)" "$a"
 expect "sonde sans effet : conteneurs" "$(ids_pile)" "$i"
 # Danger à connaître : « chaud » et « essai » comparent les amonts à ceux d'avant la bascule de la gateway.
-gs_args chaud
+ARGS=(chaud)
 gs check-gateway.sh RETOUR_AUTO=0
 expect "check-gateway.sh chaud après T2, code (rouge attendu)" "$RC" 1
 dit "rouge à cause du seul amont changé depuis" "un autre amont a changé depuis la bascule"
