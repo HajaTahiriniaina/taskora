@@ -191,6 +191,15 @@ jouer "$FRONT"
 refus "fichier non suivi dans le checkout" "modifiées ou non suivies"
 rm -f "${T:?}/prod/services/non-suivi"
 sain
+echo sale >> "$T/prod/docker-compose.yml"
+jouer "$FRONT"
+refus "fichier compose modifié dans le checkout" "modifiées ou non suivies"
+sain
+echo local > "$T/prod/docker-compose.override.yml"
+jouer "$FRONT"
+expect "surcouche compose locale non suivie : sans effet" "$R" 0
+rm -f "${T:?}/prod/docker-compose.override.yml"
+sain
 sed 's/^IMPORT_T2_UPSTREAM=.*/IMPORT_T2_UPSTREAM=api:80/' <<< "$AMONTS_OK" > "$S/amonts"
 jouer "$FRONT"
 refus "import T2 non routée" "n'est pas routée vers import-service"
