@@ -21,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -152,6 +153,65 @@ class JavaServiceDefaultsTest {
                 write(FIX.upstreamsContent(Map.of("BOARD_T1_UPSTREAM", value))), POLL)) {
       assertThat(source.current().hostPort(Family.BOARD_T1)).isEqualTo(value);
       assertThat(warnings(logs)).isEmpty();
+    }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("keys")
+  @DisplayName("SC-RETRAIT-011 — le WARN d'une clé refusée donne une réparation qui marche")
+  void refusedKeyWarningGivesAWorkingRepair(String key) throws IOException {
+    try (LogCapture logs = new LogCapture();
+        UpstreamsFileSource source =
+            UpstreamsFileSource.watch(write(FIX.upstreamsContent(Map.of(key, "api:80"))), POLL)) {
+      assertThat(source.loaded()).isTrue();
+      // Texte seulement : « set » échoue tant que le fichier contient api:80.
+      assertThat(warnings(logs))
+          .singleElement()
+          .asString()
+          .contains("taskora-upstream web init --replace-api")
+          .contains(key)
+          .contains("api:80")
+          .contains(JavaServices.forKey(key))
+          .doesNotContain("taskora-upstream set");
+    }
+  }
+
+  static Stream<Arguments> equivalentSpellings() {
+    return keys().flatMap(key -> Stream.of("api:080", "api:0080").map(v -> Arguments.of(key, v)));
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("equivalentSpellings")
+  @DisplayName("SC-RETRAIT-011 — api:080 et api:0080 à la première lecture : refusés comme api:80")
+  void equivalentSpellingsAreRefusedAtFirstRead(String key, String value) throws IOException {
+    try (LogCapture logs = new LogCapture();
+        UpstreamsFileSource source =
+            UpstreamsFileSource.watch(write(FIX.upstreamsContent(Map.of(key, value))), POLL)) {
+      assertThat(source.loaded()).isTrue();
+      assertThat(source.current().hostPort(JavaServices.family(key)))
+          .isEqualTo(JavaServices.forKey(key));
+      assertThat(warnings(logs))
+          .singleElement()
+          .asString()
+          .contains(key)
+          .contains(value)
+          .contains(JavaServices.forKey(key));
+      assertOthersTakenFromTheFile(source, key);
+      assertThat(logs.all()).contains(key + "=" + JavaServices.forKey(key));
+    }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"api:8080", "api-bis:80", "board-api:80"})
+  @DisplayName("SC-RETRAIT-011 — contre-exemples : pris normalement à la première lecture")
+  void neighbouringValuesAreTakenAtFirstRead(String value) throws IOException {
+    for (String key : GatewayFixture.KEYS) {
+      try (LogCapture logs = new LogCapture();
+          UpstreamsFileSource source =
+              UpstreamsFileSource.watch(write(FIX.upstreamsContent(Map.of(key, value))), POLL)) {
+        assertThat(source.current().hostPort(JavaServices.family(key))).as(key).isEqualTo(value);
+        assertThat(warnings(logs)).as(key).isEmpty();
+      }
     }
   }
 }

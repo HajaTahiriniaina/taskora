@@ -17,7 +17,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -109,5 +111,51 @@ class RefusedApiUpstreamReloadTest {
       assertThat(served(key)).isEqualTo(key);
     }
     assertThat(recorder.targets()).doesNotContain("api:80");
+  }
+
+  static Stream<Arguments> equivalentSpellings() {
+    return keys().flatMap(key -> Stream.of("api:080", "api:0080").map(v -> Arguments.of(key, v)));
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @MethodSource("equivalentSpellings")
+  @DisplayName("SC-RETRAIT-011 — à chaud, api:080 et api:0080 refusés comme api:80, jamais amont")
+  void reloadRefusesEquivalentSpellings(String key, String value) {
+    boolean hasRoute = RouteSamples.BY_KEY.containsKey(key);
+
+    try (LogCapture logs = new LogCapture()) {
+      FIX.writeUpstreams(Map.of(key, value));
+
+      await()
+          .atMost(LIMIT)
+          .untilAsserted(() -> {
+            assertThat(source.current().hostPort(JavaServices.family(key)))
+                .isEqualTo(JavaServices.forKey(key));
+            assertThat(logs.events())
+                .anyMatch(e ->
+                    e.getLevel() == Level.WARN
+                        && e.getFormattedMessage().contains(key)
+                        && e.getFormattedMessage().contains(value)
+                        && e.getFormattedMessage().contains(JavaServices.forKey(key)));
+          });
+      if (hasRoute) {
+        assertThat(served(key)).isEqualTo(JavaServices.forKey(key));
+      }
+    }
+    assertThat(recorder.targets()).doesNotContain(value);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"api:8080", "api-bis:80", "board-api:80"})
+  @DisplayName("SC-RETRAIT-011 — contre-exemples : pris normalement à chaud")
+  void reloadTakesNeighbouringValues(String value) {
+    FIX.writeUpstreams(Map.of("BOARD_T1_UPSTREAM", value));
+
+    await()
+        .atMost(LIMIT)
+        .untilAsserted(() ->
+            assertThat(source.current().hostPort(JavaServices.family("BOARD_T1_UPSTREAM")))
+                .isEqualTo(value));
+    assertThat(served("BOARD_T1_UPSTREAM")).isEqualTo(value);
   }
 }
