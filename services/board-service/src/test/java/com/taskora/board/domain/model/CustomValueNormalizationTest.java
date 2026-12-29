@@ -295,7 +295,9 @@ public class CustomValueNormalizationTest {
           .forEach(e ->
               assertThat(e.getValue().asString())
                   .as("%s : backend modifié depuis la génération de l'oracle", e.getKey())
-                  .isEqualTo(T3Oracle.sha256(Path.of("../../backend").resolve(e.getKey()))));
+                  .isEqualTo(
+                      T3Oracle.sha256(
+                          Path.of("src/test/resources/php-source").resolve(e.getKey()))));
     }
   }
 

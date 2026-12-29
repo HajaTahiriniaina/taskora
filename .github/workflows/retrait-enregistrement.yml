@@ -1,0 +1,136 @@
+# Retrait de Symfony, lot R1b : fait écrire et répondre Symfony sur une pile jetable et publie les
+# contrats figés (artefacts contrat-*), à copier dans services/*/src/test/resources/contract-golden/.
+# Données synthétiques et secrets éphémères seulement. Supprimé avec Symfony (lot R4).
+name: retrait-enregistrement
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/retrait-enregistrement.yml
+      - services/*/src/test/java/com/taskora/*/contract/**
+      - services/*/src/test/resources/php-source/**
+
+permissions: {}
+
+jobs:
+  sources-php:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Copies de php-source identiques à backend/
+        run: |
+          set -euo pipefail
+          count=0
+          for root in services/*-service/src/test/resources/php-source; do
+            while IFS= read -r copy; do
+              cmp "backend/${copy#"$root"/}" "$copy"
+              count=$((count + 1))
+            done < <(find "$root" -type f)
+          done
+          [ "$count" -gt 0 ] || { echo "::error::aucune copie trouvée"; exit 1; }
+          echo "$count copies identiques à backend/."
+
+  enregistrement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: identity, module: identity-service, recorder: SymfonyIdentityRecorder, driver: s3 }
+          - { name: board, module: board-service, recorder: SymfonyBoardRecorder, driver: s3 }
+          - { name: notification, module: notification-service, recorder: SymfonyNotificationRecorder, driver: s3 }
+          - { name: import, module: import-service, recorder: SymfonyImportRecorder, driver: s3 }
+          - { name: attachment-s3, module: attachment-service, recorder: SymfonyAttachmentRecorder, driver: s3 }
+          - { name: attachment-local, module: attachment-service, recorder: SymfonyAttachmentRecorder, driver: local }
+    env:
+      PROJECT: taskora-ci-retrait
+      API_BIND: 127.0.0.1
+      ATTACHMENT_CI_STORAGE_DRIVER: ${{ matrix.driver }}
+      NOTIFICATION_VAPID_SUBJECT: mailto:ci@example.test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: services/**/pom.xml
+      - uses: ./.github/actions/maven-mirror
+
+      - name: Secrets éphémères
+        run: |
+          set -euo pipefail
+          for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_BOARD_TO_ATTACHMENT DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          b64u() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          key="$RUNNER_TEMP/vapid.pem"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$key"
+          public="$(openssl ec -in "$key" -pubout -outform DER 2> /dev/null | tail -c 65 | b64u)"
+          private="$(openssl ec -in "$key" -outform DER 2> /dev/null | dd bs=1 skip=7 count=32 2> /dev/null | b64u)"
+          rm "$key"
+          echo "::add-mask::$private"
+          echo "NOTIFICATION_VAPID_PUBLIC_KEY=$public" >> "$GITHUB_ENV"
+          echo "NOTIFICATION_VAPID_PRIVATE_KEY=$private" >> "$GITHUB_ENV"
+
+      # database et s3 sont sur un réseau interne : ports publiés ici, pour la seule pile jetable.
+      - name: Pile de Symfony (database, api, s3)
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ports.yml" <<'YAML'
+          services:
+            database:
+              networks: [default, backend]
+              ports: !override ["127.0.0.1:3307:3306"]
+            s3:
+              networks: [default, backend]
+              ports: ["127.0.0.1:9090:9090"]
+          YAML
+          compose="docker compose --env-file /dev/null -p $PROJECT -f docker-compose.yml -f docker-compose.attachment-ci.yml -f docker-compose.notification-vapid-ci.yml -f $RUNNER_TEMP/ports.yml --profile identity --profile board --profile attachment"
+          echo "COMPOSE=$compose" >> "$GITHUB_ENV"
+          echo "COMPOSE_FILE=$GITHUB_WORKSPACE/docker-compose.yml:$GITHUB_WORKSPACE/docker-compose.attachment-ci.yml:$GITHUB_WORKSPACE/docker-compose.notification-vapid-ci.yml:$RUNNER_TEMP/ports.yml" >> "$GITHUB_ENV"
+          echo "COMPOSE_PROFILES=identity,board,attachment" >> "$GITHUB_ENV"
+          $compose up -d --build database api s3
+          deadline=$((SECONDS + 600))
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($compose ps -q api)" 2> /dev/null)" = healthy ]; do
+            [ "$SECONDS" -lt "$deadline" ] || { $compose ps; echo "::error::api non prête"; exit 1; }
+            sleep 5
+          done
+          $compose exec -T api cat /app/config/jwt/public.pem > "$RUNNER_TEMP/public.pem"
+
+      - name: Enregistrer
+        working-directory: services
+        run: |
+          set -euo pipefail
+          export CONTRACT_DB_PASSWORD="$DB_ROOT_PASSWORD"
+          ./mvnw -B -ntp -pl ${{ matrix.module }} -am test -Djacoco.skip=true \
+            -Dtest=${{ matrix.recorder }} -Dsurefire.failIfNoSpecifiedTests=false \
+            -Dcontract.symfony.url=http://127.0.0.1:8081 \
+            -Dcontract.db.url=jdbc:mariadb://127.0.0.1:3307/taskora \
+            -Dcontract.s3.url=http://127.0.0.1:9090 \
+            -Dcontract.compose.project="$PROJECT" \
+            -Dcontract.driver=${{ matrix.driver }} \
+            -Dcontract.jwt.public="$RUNNER_TEMP/public.pem" \
+            -Dcontract.out="$RUNNER_TEMP/contract"
+          ls -l "$RUNNER_TEMP/contract"
+
+      - name: Publier le contrat enregistré
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contrat-${{ matrix.name }}
+          retention-days: 30
+          if-no-files-found: error
+          path: ${{ runner.temp }}/contract/

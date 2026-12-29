@@ -1,0 +1,3384 @@
+{
+  "actors" : {
+    "alice" : {
+      "id" : 1,
+      "email" : "alice@contrat-board.exemple.test"
+    },
+    "bruno" : {
+      "id" : 2,
+      "email" : "bruno@contrat-board.exemple.test"
+    },
+    "eve" : {
+      "id" : 3,
+      "email" : "eve@contrat-board.exemple.test"
+    }
+  },
+  "ids" : {
+    "board" : 1,
+    "list" : 5,
+    "card" : 1,
+    "card_archived" : 2,
+    "card_trashed" : 3,
+    "field_text" : 1,
+    "field_number" : 2,
+    "field_date" : 3,
+    "field_checkbox" : 4,
+    "field_select" : 5,
+    "option_select" : "36297007",
+    "field_url" : 6,
+    "item_open" : 1,
+    "comment_plain" : 1
+  },
+  "dataset" : {
+    "activity" : [ {
+      "id" : "1",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste \\u00e9\"}",
+      "created_at" : "2026-12-27 11:04:37",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "2",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste \\u00e9\"}",
+      "created_at" : "2026-12-27 11:04:38",
+      "card_id" : "2",
+      "actor_id" : "1"
+    }, {
+      "id" : "3",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste \\u00e9\"}",
+      "created_at" : "2026-12-27 11:04:39",
+      "card_id" : "3",
+      "actor_id" : "1"
+    }, {
+      "id" : "4",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste archiv\\u00e9e\"}",
+      "created_at" : "2026-12-27 11:04:40",
+      "card_id" : "4",
+      "actor_id" : "1"
+    }, {
+      "id" : "5",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste jet\\u00e9e\"}",
+      "created_at" : "2026-12-27 11:04:41",
+      "card_id" : "5",
+      "actor_id" : "1"
+    }, {
+      "id" : "6",
+      "external_actor" : null,
+      "type" : "description",
+      "data" : "[]",
+      "created_at" : "2026-12-27 11:04:42",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "7",
+      "external_actor" : null,
+      "type" : "due_set",
+      "data" : "{\"due\":\"2027-01-15T10:30:00+01:00\"}",
+      "created_at" : "2026-12-27 11:04:43",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "8",
+      "external_actor" : null,
+      "type" : "priority",
+      "data" : "{\"to\":\"high\"}",
+      "created_at" : "2026-12-27 11:04:44",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "9",
+      "external_actor" : null,
+      "type" : "label_added",
+      "data" : "{\"name\":\"\\u00c9tiquette \\u00e9\\/\",\"color\":\"#ff0000\"}",
+      "created_at" : "2026-12-27 11:04:45",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "10",
+      "external_actor" : null,
+      "type" : "member_added",
+      "data" : "{\"name\":\"Bruno \\u00dcnal\"}",
+      "created_at" : "2026-12-27 11:04:46",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "11",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ text\",\"value\":\"texte \\u00e9 \\\"<>&\\/ \\ud83c\\udf89\"}",
+      "created_at" : "2026-12-27 11:04:47",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "12",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ number\",\"value\":\"1.5E+22\"}",
+      "created_at" : "2026-12-27 11:04:48",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "13",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ date\",\"value\":\"28\\/02\\/2027\"}",
+      "created_at" : "2026-12-27 11:04:49",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "14",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ checkbox\",\"value\":\"Oui\"}",
+      "created_at" : "2026-12-27 11:04:50",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "15",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ select\",\"value\":\"\\u00c9lev\\u00e9\"}",
+      "created_at" : "2026-12-27 11:04:51",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "16",
+      "external_actor" : null,
+      "type" : "field_set",
+      "data" : "{\"field\":\"Champ url\",\"value\":\"https:\\/\\/exemple.test\\/chemin?q=%C3%A9&r=a\\/b#ancre\"}",
+      "created_at" : "2026-12-27 11:04:52",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "17",
+      "external_actor" : null,
+      "type" : "checklist_added",
+      "data" : "{\"item\":\"\\u00c0 faire \\u00e9\"}",
+      "created_at" : "2026-12-27 11:04:53",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "18",
+      "external_actor" : null,
+      "type" : "checklist_added",
+      "data" : "{\"item\":\"Fait\"}",
+      "created_at" : "2026-12-27 11:04:54",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "19",
+      "external_actor" : null,
+      "type" : "checklist_done",
+      "data" : "{\"item\":\"Fait\"}",
+      "created_at" : "2026-12-27 11:04:55",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "20",
+      "external_actor" : null,
+      "type" : "attachment",
+      "data" : "{\"name\":\"note \\u00e9.txt\"}",
+      "created_at" : "2026-12-27 11:04:57",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "21",
+      "external_actor" : null,
+      "type" : "archived",
+      "data" : "[]",
+      "created_at" : "2026-12-27 11:04:58",
+      "card_id" : "2",
+      "actor_id" : "1"
+    } ],
+    "attachment" : [ {
+      "id" : "1",
+      "name" : "note é.txt",
+      "storage_key" : "2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+      "mime_type" : "text/plain",
+      "size" : "20",
+      "created_at" : "2026-12-27 11:04:38",
+      "card_id" : "1",
+      "uploader_id" : "1",
+      "comment_id" : "3",
+      "thumb_key" : null,
+      "preview_key" : null
+    } ],
+    "board" : [ {
+      "id" : "1",
+      "title" : "Tableau figé é \"<>&'/",
+      "description" : "Décrit 🎉",
+      "background" : "aurora",
+      "created_at" : "2026-12-27 11:04:37",
+      "owner_id" : "1",
+      "card_seq" : "5",
+      "show_card_numbers" : "1",
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "2",
+      "title" : "Tableau jeté",
+      "description" : null,
+      "background" : "aurora",
+      "created_at" : "2026-12-27 11:04:39",
+      "owner_id" : "1",
+      "card_seq" : "0",
+      "show_card_numbers" : "1",
+      "deleted_at" : "2026-12-27 11:04:40",
+      "deleted_by_id" : "1"
+    } ],
+    "board_list" : [ {
+      "id" : "1",
+      "title" : "À faire",
+      "position" : "0",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "2",
+      "title" : "En cours",
+      "position" : "1",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "3",
+      "title" : "En revue",
+      "position" : "2",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "4",
+      "title" : "Terminé",
+      "position" : "3",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "5",
+      "title" : "Liste é",
+      "position" : "4",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "6",
+      "title" : "Liste archivée",
+      "position" : "5",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : "2026-12-27 11:04:43",
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "7",
+      "title" : "Liste jetée",
+      "position" : "6",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : "2026-12-27 11:04:44",
+      "deleted_by_id" : "1"
+    }, {
+      "id" : "8",
+      "title" : "À faire",
+      "position" : "0",
+      "color" : null,
+      "board_id" : "2",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "9",
+      "title" : "En cours",
+      "position" : "1",
+      "color" : null,
+      "board_id" : "2",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "10",
+      "title" : "En revue",
+      "position" : "2",
+      "color" : null,
+      "board_id" : "2",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "11",
+      "title" : "Terminé",
+      "position" : "3",
+      "color" : null,
+      "board_id" : "2",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    } ],
+    "board_member" : [ {
+      "id" : "1",
+      "role" : "owner",
+      "favorite" : "1",
+      "joined_at" : "2026-12-27 11:04:37",
+      "board_id" : "1",
+      "user_id" : "1"
+    }, {
+      "id" : "2",
+      "role" : "member",
+      "favorite" : "0",
+      "joined_at" : "2026-12-27 11:04:38",
+      "board_id" : "1",
+      "user_id" : "2"
+    }, {
+      "id" : "3",
+      "role" : "owner",
+      "favorite" : "0",
+      "joined_at" : "2026-12-27 11:04:40",
+      "board_id" : "2",
+      "user_id" : "1"
+    } ],
+    "card" : [ {
+      "id" : "1",
+      "title" : "Carte Riche",
+      "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+      "position" : "0",
+      "due_date" : "2027-01-15 10:30:00",
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "high",
+      "created_at" : "2026-12-27 11:04:37",
+      "list_id" : "5",
+      "created_by_id" : "1",
+      "number" : "1",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "2",
+      "title" : "Archivée",
+      "description" : null,
+      "position" : "-1",
+      "due_date" : null,
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "none",
+      "created_at" : "2026-12-27 11:04:38",
+      "list_id" : "5",
+      "created_by_id" : "1",
+      "number" : "2",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : "2026-12-27 11:04:39",
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "3",
+      "title" : "Jetée",
+      "description" : null,
+      "position" : "-1",
+      "due_date" : null,
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "none",
+      "created_at" : "2026-12-27 11:04:39",
+      "list_id" : "5",
+      "created_by_id" : "1",
+      "number" : "3",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : null,
+      "deleted_at" : "2026-12-27 11:04:40",
+      "deleted_by_id" : "1"
+    }, {
+      "id" : "4",
+      "title" : "Dans liste archivée",
+      "description" : null,
+      "position" : "0",
+      "due_date" : null,
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "none",
+      "created_at" : "2026-12-27 11:04:40",
+      "list_id" : "6",
+      "created_by_id" : "1",
+      "number" : "4",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "5",
+      "title" : "Dans liste jetée",
+      "description" : null,
+      "position" : "0",
+      "due_date" : null,
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "none",
+      "created_at" : "2026-12-27 11:04:41",
+      "list_id" : "7",
+      "created_by_id" : "1",
+      "number" : "5",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    } ],
+    "card_assignee" : [ {
+      "card_id" : "1",
+      "user_id" : "2"
+    } ],
+    "card_label" : [ {
+      "card_id" : "1",
+      "label_id" : "7"
+    } ],
+    "checklist_item" : [ {
+      "id" : "1",
+      "content" : "À faire é",
+      "done" : "0",
+      "position" : "0",
+      "card_id" : "1"
+    }, {
+      "id" : "2",
+      "content" : "Fait",
+      "done" : "1",
+      "position" : "1",
+      "card_id" : "1"
+    } ],
+    "comment" : [ {
+      "id" : "1",
+      "content" : "<p>Bonjour &#64;Bruno é 🎉 a/b \\ &#34;q&#34;</p>",
+      "created_at" : "2026-12-27 11:04:37",
+      "card_id" : "1",
+      "author_id" : "1",
+      "external_author" : null
+    }, {
+      "id" : "2",
+      "content" : "Texte non HTML <pas une balise",
+      "created_at" : "2026-12-27 11:04:38",
+      "card_id" : "1",
+      "author_id" : "2",
+      "external_author" : null
+    }, {
+      "id" : "3",
+      "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+      "created_at" : "2026-12-27 11:04:40",
+      "card_id" : "1",
+      "author_id" : "1",
+      "external_author" : null
+    } ],
+    "custom_field" : [ {
+      "id" : "1",
+      "name" : "Champ text",
+      "type" : "text",
+      "options" : "[]",
+      "show_on_card" : "1",
+      "position" : "0",
+      "board_id" : "1"
+    }, {
+      "id" : "2",
+      "name" : "Champ number",
+      "type" : "number",
+      "options" : "[]",
+      "show_on_card" : "1",
+      "position" : "1",
+      "board_id" : "1"
+    }, {
+      "id" : "3",
+      "name" : "Champ date",
+      "type" : "date",
+      "options" : "[]",
+      "show_on_card" : "1",
+      "position" : "2",
+      "board_id" : "1"
+    }, {
+      "id" : "4",
+      "name" : "Champ checkbox",
+      "type" : "checkbox",
+      "options" : "[]",
+      "show_on_card" : "1",
+      "position" : "3",
+      "board_id" : "1"
+    }, {
+      "id" : "5",
+      "name" : "Champ select",
+      "type" : "select",
+      "options" : "[{\"id\":\"1da2bbce\",\"label\":\"Bas\",\"color\":\"#94a3b8\"},{\"id\":\"36297007\",\"label\":\"\\u00c9lev\\u00e9\",\"color\":\"#94a3b8\"},{\"id\":\"f53e7b53\",\"label\":\"a\\/b\",\"color\":\"#94a3b8\"}]",
+      "show_on_card" : "1",
+      "position" : "4",
+      "board_id" : "1"
+    }, {
+      "id" : "6",
+      "name" : "Champ url",
+      "type" : "url",
+      "options" : "[]",
+      "show_on_card" : "1",
+      "position" : "5",
+      "board_id" : "1"
+    } ],
+    "custom_field_value" : [ {
+      "id" : "1",
+      "value" : "\"texte \\u00e9 \\\"<>&\\/ \\ud83c\\udf89\"",
+      "card_id" : "1",
+      "field_id" : "1"
+    }, {
+      "id" : "2",
+      "value" : "1.5e+22",
+      "card_id" : "1",
+      "field_id" : "2"
+    }, {
+      "id" : "3",
+      "value" : "\"2027-02-28\"",
+      "card_id" : "1",
+      "field_id" : "3"
+    }, {
+      "id" : "4",
+      "value" : "true",
+      "card_id" : "1",
+      "field_id" : "4"
+    }, {
+      "id" : "5",
+      "value" : "\"36297007\"",
+      "card_id" : "1",
+      "field_id" : "5"
+    }, {
+      "id" : "6",
+      "value" : "\"https:\\/\\/exemple.test\\/chemin?q=%C3%A9&r=a\\/b#ancre\"",
+      "card_id" : "1",
+      "field_id" : "6"
+    } ],
+    "internal_event_receipt" : [ ],
+    "invitation" : [ {
+      "id" : "1",
+      "email" : "invite@contrat-board.exemple.test",
+      "created_at" : "2026-12-27 11:04:37",
+      "board_id" : "1",
+      "invited_by_id" : "1"
+    } ],
+    "label" : [ {
+      "id" : "1",
+      "name" : "Urgent",
+      "color" : "#ef4444",
+      "board_id" : "1"
+    }, {
+      "id" : "2",
+      "name" : "Bug",
+      "color" : "#f97316",
+      "board_id" : "1"
+    }, {
+      "id" : "3",
+      "name" : "Feature",
+      "color" : "#6366f1",
+      "board_id" : "1"
+    }, {
+      "id" : "4",
+      "name" : "Design",
+      "color" : "#ec4899",
+      "board_id" : "1"
+    }, {
+      "id" : "5",
+      "name" : "Backend",
+      "color" : "#14b8a6",
+      "board_id" : "1"
+    }, {
+      "id" : "6",
+      "name" : "Idée",
+      "color" : "#eab308",
+      "board_id" : "1"
+    }, {
+      "id" : "7",
+      "name" : "Étiquette é/",
+      "color" : "#ff0000",
+      "board_id" : "1"
+    }, {
+      "id" : "8",
+      "name" : "Urgent",
+      "color" : "#ef4444",
+      "board_id" : "2"
+    }, {
+      "id" : "9",
+      "name" : "Bug",
+      "color" : "#f97316",
+      "board_id" : "2"
+    }, {
+      "id" : "10",
+      "name" : "Feature",
+      "color" : "#6366f1",
+      "board_id" : "2"
+    }, {
+      "id" : "11",
+      "name" : "Design",
+      "color" : "#ec4899",
+      "board_id" : "2"
+    }, {
+      "id" : "12",
+      "name" : "Backend",
+      "color" : "#14b8a6",
+      "board_id" : "2"
+    }, {
+      "id" : "13",
+      "name" : "Idée",
+      "color" : "#eab308",
+      "board_id" : "2"
+    } ],
+    "notification" : [ {
+      "id" : "1",
+      "type" : "board_invite",
+      "message" : "Alice Contrat vous a ajouté au tableau « Tableau figé é \"<>&'/ »",
+      "is_read" : "0",
+      "created_at" : "2026-12-27 11:04:37",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : null
+    }, {
+      "id" : "2",
+      "type" : "card_assigned",
+      "message" : "Alice Contrat vous a assigné la carte « Carte Riche »",
+      "is_read" : "0",
+      "created_at" : "2026-12-27 11:04:38",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    }, {
+      "id" : "3",
+      "type" : "card_comment",
+      "message" : "Alice Contrat a commenté « Carte Riche » : Bonjour @Bruno é 🎉 a/b \\ \"q\"",
+      "is_read" : "0",
+      "created_at" : "2026-12-27 11:04:39",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    }, {
+      "id" : "4",
+      "type" : "card_comment",
+      "message" : "Bruno Ünal a commenté « Carte Riche » : Texte non HTML",
+      "is_read" : "0",
+      "created_at" : "2026-12-27 11:04:40",
+      "recipient_id" : "1",
+      "actor_id" : "2",
+      "board_id" : "1",
+      "card_id" : "1"
+    }, {
+      "id" : "5",
+      "type" : "card_comment",
+      "message" : "Alice Contrat a commenté « Carte Riche » : note é.txt",
+      "is_read" : "0",
+      "created_at" : "2026-12-27 11:04:42",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    } ],
+    "push_subscription" : [ ],
+    "trello_import_file" : [ ],
+    "user" : [ {
+      "id" : "1",
+      "email" : "alice@contrat-board.exemple.test",
+      "name" : "Alice Contrat",
+      "password" : "$2y$13$Mi9ihQSjWLqYRhGALrCD/uj6lisvFopl5W2WfiyS6hMJhTJcA/8pi",
+      "avatar_color" : "#0ea5e9",
+      "roles" : "[]",
+      "created_at" : "2026-12-27 11:04:36"
+    }, {
+      "id" : "2",
+      "email" : "bruno@contrat-board.exemple.test",
+      "name" : "Bruno Ünal",
+      "password" : "$2y$13$HF9oEXg53LD4bZ4/ALbClu16WZGxGB7Gs9SFCq59y2IPqYBaDwbs.",
+      "avatar_color" : "#f59e0b",
+      "roles" : "[]",
+      "created_at" : "2026-12-27 11:04:37"
+    }, {
+      "id" : "3",
+      "email" : "eve@contrat-board.exemple.test",
+      "name" : "Ève Étrangère",
+      "password" : "$2y$13$a0GgvmH1myxn6j3G8oEvfe7r7IQjiO0rkwFrseJThtU4E7XnWhZGy",
+      "avatar_color" : "#ec4899",
+      "roles" : "[]",
+      "created_at" : "2026-12-27 11:04:38"
+    } ]
+  },
+  "observations" : {
+    "relecture | alice GET /api/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : true,
+        "role" : "owner",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 1,
+        "createdAt" : "2026-12-27T11:04:37+01:00"
+      } ]
+    },
+    "relecture | alice GET /api/boards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : true,
+        "role" : "owner",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 1,
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "trelloFiles" : 0,
+        "lists" : [ {
+          "id" : 1,
+          "title" : "À faire",
+          "position" : 0,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 2,
+          "title" : "En cours",
+          "position" : 1,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 3,
+          "title" : "En revue",
+          "position" : 2,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 4,
+          "title" : "Terminé",
+          "position" : 3,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 5,
+          "title" : "Liste é",
+          "position" : 4,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 1
+        } ],
+        "labels" : [ {
+          "id" : 1,
+          "name" : "Urgent",
+          "color" : "#ef4444"
+        }, {
+          "id" : 2,
+          "name" : "Bug",
+          "color" : "#f97316"
+        }, {
+          "id" : 3,
+          "name" : "Feature",
+          "color" : "#6366f1"
+        }, {
+          "id" : 4,
+          "name" : "Design",
+          "color" : "#ec4899"
+        }, {
+          "id" : 5,
+          "name" : "Backend",
+          "color" : "#14b8a6"
+        }, {
+          "id" : 6,
+          "name" : "Idée",
+          "color" : "#eab308"
+        }, {
+          "id" : 7,
+          "name" : "Étiquette é/",
+          "color" : "#ff0000"
+        } ],
+        "customFields" : [ {
+          "id" : 1,
+          "name" : "Champ text",
+          "type" : "text",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "name" : "Champ number",
+          "type" : "number",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 1
+        }, {
+          "id" : 3,
+          "name" : "Champ date",
+          "type" : "date",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 2
+        }, {
+          "id" : 4,
+          "name" : "Champ checkbox",
+          "type" : "checkbox",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 3
+        }, {
+          "id" : 5,
+          "name" : "Champ select",
+          "type" : "select",
+          "options" : [ {
+            "id" : "1da2bbce",
+            "label" : "Bas",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "36297007",
+            "label" : "Élevé",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "f53e7b53",
+            "label" : "a/b",
+            "color" : "#94a3b8"
+          } ],
+          "showOnCard" : true,
+          "position" : 4
+        }, {
+          "id" : 6,
+          "name" : "Champ url",
+          "type" : "url",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 5
+        } ],
+        "invitations" : [ {
+          "id" : 1,
+          "email" : "invite@contrat-board.exemple.test",
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ]
+      }
+    },
+    "relecture | bruno GET /api/boards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : false,
+        "role" : "member",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 1,
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "trelloFiles" : 0,
+        "lists" : [ {
+          "id" : 1,
+          "title" : "À faire",
+          "position" : 0,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 2,
+          "title" : "En cours",
+          "position" : 1,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 3,
+          "title" : "En revue",
+          "position" : 2,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 4,
+          "title" : "Terminé",
+          "position" : 3,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 5,
+          "title" : "Liste é",
+          "position" : 4,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 1
+        } ],
+        "labels" : [ {
+          "id" : 1,
+          "name" : "Urgent",
+          "color" : "#ef4444"
+        }, {
+          "id" : 2,
+          "name" : "Bug",
+          "color" : "#f97316"
+        }, {
+          "id" : 3,
+          "name" : "Feature",
+          "color" : "#6366f1"
+        }, {
+          "id" : 4,
+          "name" : "Design",
+          "color" : "#ec4899"
+        }, {
+          "id" : 5,
+          "name" : "Backend",
+          "color" : "#14b8a6"
+        }, {
+          "id" : 6,
+          "name" : "Idée",
+          "color" : "#eab308"
+        }, {
+          "id" : 7,
+          "name" : "Étiquette é/",
+          "color" : "#ff0000"
+        } ],
+        "customFields" : [ {
+          "id" : 1,
+          "name" : "Champ text",
+          "type" : "text",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "name" : "Champ number",
+          "type" : "number",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 1
+        }, {
+          "id" : 3,
+          "name" : "Champ date",
+          "type" : "date",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 2
+        }, {
+          "id" : 4,
+          "name" : "Champ checkbox",
+          "type" : "checkbox",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 3
+        }, {
+          "id" : 5,
+          "name" : "Champ select",
+          "type" : "select",
+          "options" : [ {
+            "id" : "1da2bbce",
+            "label" : "Bas",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "36297007",
+            "label" : "Élevé",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "f53e7b53",
+            "label" : "a/b",
+            "color" : "#94a3b8"
+          } ],
+          "showOnCard" : true,
+          "position" : 4
+        }, {
+          "id" : 6,
+          "name" : "Champ url",
+          "type" : "url",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 5
+        } ],
+        "invitations" : [ {
+          "id" : 1,
+          "email" : "invite@contrat-board.exemple.test",
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ]
+      }
+    },
+    "relecture | alice GET /api/boards/1/cards?q=Riche" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "relecture | alice GET /api/boards/1/cards?q=%C3%A9" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "relecture | alice GET /api/boards/1/cards?cf%5B1%5D=texte" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "relecture | alice GET /api/boards/1/cards?cf%5B5%5D=36297007" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "relecture | alice GET /api/cards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Carte Riche",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "2027-01-15T10:30:00+01:00",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 3,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 1,
+        "customValues" : {
+          "1" : "texte é \"<>&/ 🎉",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        }, {
+          "id" : 1,
+          "content" : "<p>Bonjour &#64;Bruno é 🎉 a/b \\ &#34;q&#34;</p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : false,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "relecture | bruno GET /api/cards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Carte Riche",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "2027-01-15T10:30:00+01:00",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 3,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 1,
+        "customValues" : {
+          "1" : "texte é \"<>&/ 🎉",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        }, {
+          "id" : 1,
+          "content" : "<p>Bonjour &#64;Bruno é 🎉 a/b \\ &#34;q&#34;</p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : false,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "relecture | alice GET /api/cards/1/activity" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ {
+          "id" : 20,
+          "type" : "attachment",
+          "data" : {
+            "name" : "note é.txt"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:57+01:00"
+        }, {
+          "id" : 19,
+          "type" : "checklist_done",
+          "data" : {
+            "item" : "Fait"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:55+01:00"
+        }, {
+          "id" : 18,
+          "type" : "checklist_added",
+          "data" : {
+            "item" : "Fait"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:54+01:00"
+        }, {
+          "id" : 17,
+          "type" : "checklist_added",
+          "data" : {
+            "item" : "À faire é"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:53+01:00"
+        }, {
+          "id" : 16,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ url",
+            "value" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:52+01:00"
+        }, {
+          "id" : 15,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ select",
+            "value" : "Élevé"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:51+01:00"
+        }, {
+          "id" : 14,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ checkbox",
+            "value" : "Oui"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:50+01:00"
+        }, {
+          "id" : 13,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ date",
+            "value" : "28/02/2027"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:49+01:00"
+        }, {
+          "id" : 12,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ number",
+            "value" : "1.5E+22"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:48+01:00"
+        }, {
+          "id" : 11,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ text",
+            "value" : "texte é \"<>&/ 🎉"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:47+01:00"
+        }, {
+          "id" : 10,
+          "type" : "member_added",
+          "data" : {
+            "name" : "Bruno Ünal"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:46+01:00"
+        }, {
+          "id" : 9,
+          "type" : "label_added",
+          "data" : {
+            "name" : "Étiquette é/",
+            "color" : "#ff0000"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:45+01:00"
+        }, {
+          "id" : 8,
+          "type" : "priority",
+          "data" : {
+            "to" : "high"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:44+01:00"
+        }, {
+          "id" : 7,
+          "type" : "due_set",
+          "data" : {
+            "due" : "2027-01-15T10:30:00+01:00"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:43+01:00"
+        }, {
+          "id" : 6,
+          "type" : "description",
+          "data" : { },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:42+01:00"
+        }, {
+          "id" : 1,
+          "type" : "created",
+          "data" : {
+            "list" : "Liste é"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "hasMore" : false
+      }
+    },
+    "relecture | alice GET /api/lists/5/cards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ {
+          "id" : 1,
+          "listId" : 5,
+          "number" : 1,
+          "title" : "Carte Riche",
+          "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+          "position" : 0,
+          "dueDate" : "2027-01-15T10:30:00+01:00",
+          "completed" : false,
+          "archivedAt" : null,
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "high",
+          "labelIds" : [ 7 ],
+          "assignees" : [ {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          } ],
+          "commentCount" : 3,
+          "attachmentCount" : 1,
+          "checklistTotal" : 2,
+          "checklistDone" : 1,
+          "customValues" : {
+            "1" : "texte é \"<>&/ 🎉",
+            "2" : 1.5E22,
+            "3" : "2027-02-28",
+            "4" : true,
+            "5" : "36297007",
+            "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "total" : 1,
+        "offset" : 0,
+        "hasMore" : false
+      }
+    },
+    "relecture | alice GET /api/boards/1/archived" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ {
+          "id" : 2,
+          "listId" : 5,
+          "number" : 2,
+          "title" : "Archivée",
+          "description" : null,
+          "position" : -1,
+          "dueDate" : null,
+          "completed" : false,
+          "archivedAt" : "2026-12-27T11:04:39+01:00",
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "none",
+          "labelIds" : [ ],
+          "assignees" : [ ],
+          "commentCount" : 0,
+          "attachmentCount" : 0,
+          "checklistTotal" : 0,
+          "checklistDone" : 0,
+          "customValues" : { },
+          "createdAt" : "2026-12-27T11:04:38+01:00",
+          "listTitle" : "Liste é"
+        } ],
+        "total" : 1,
+        "hasMore" : false
+      }
+    },
+    "relecture | alice GET /api/boards/1/archived-lists" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 6,
+        "title" : "Liste archivée",
+        "position" : 5,
+        "color" : null,
+        "archivedAt" : "2026-12-27T11:04:43+01:00",
+        "cardCount" : 1
+      } ]
+    },
+    "relecture | alice GET /api/boards/1/trash" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "retentionDays" : 30,
+        "lists" : [ {
+          "id" : 7,
+          "title" : "Liste jetée",
+          "position" : 6,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 1,
+          "deletedAt" : "2026-12-27T11:04:44+01:00",
+          "deletedBy" : "Alice Contrat",
+          "purgeAt" : "{exécution}+"
+        } ],
+        "cards" : [ {
+          "id" : 3,
+          "number" : 3,
+          "title" : "Jetée",
+          "listId" : 5,
+          "listTitle" : "Liste é",
+          "listDeleted" : false,
+          "archived" : false,
+          "deletedAt" : "2026-12-27T11:04:40+01:00",
+          "deletedBy" : "Alice Contrat",
+          "purgeAt" : "{exécution}+"
+        } ]
+      }
+    },
+    "relecture | alice GET /api/trash/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 2,
+        "title" : "Tableau jeté",
+        "background" : "aurora",
+        "deletedAt" : "2026-12-27T11:04:40+01:00",
+        "deletedBy" : "Alice Contrat",
+        "purgeAt" : "{exécution}+"
+      } ]
+    },
+    "relecture | eve GET /api/boards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Tableau introuvable."
+      }
+    },
+    "relecture | eve GET /api/cards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ressource introuvable."
+      }
+    },
+    "relecture | eve GET /api/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ ]
+    },
+    "relecture | sans jeton GET /api/boards/1" : {
+      "status" : 401,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json",
+        "www-authenticate" : "Bearer"
+      },
+      "body" : {
+        "code" : 401,
+        "message" : "JWT Token not found"
+      }
+    },
+    "écriture | alice POST /api/lists/5/cards" : {
+      "status" : 201,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 5000,
+        "listId" : 5,
+        "number" : 6,
+        "title" : "Après relecture",
+        "description" : null,
+        "position" : 1,
+        "dueDate" : null,
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "none",
+        "labelIds" : [ ],
+        "assignees" : [ ],
+        "commentCount" : 0,
+        "attachmentCount" : 0,
+        "checklistTotal" : 0,
+        "checklistDone" : 0,
+        "customValues" : { },
+        "createdAt" : "{exécution}+"
+      }
+    },
+    "écriture | bruno PATCH /api/checklist/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "content" : "À faire é",
+        "done" : true,
+        "position" : 0
+      }
+    },
+    "écriture | alice PUT /api/cards/1/custom-fields/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Carte Riche",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "2027-01-15T10:30:00+01:00",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 3,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 2,
+        "customValues" : {
+          "1" : "texte modifié é/\"",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        }, {
+          "id" : 1,
+          "content" : "<p>Bonjour &#64;Bruno é 🎉 a/b \\ &#34;q&#34;</p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "écriture | alice PATCH /api/cards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Titre modifié",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "{exécution}+",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 3,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 2,
+        "customValues" : {
+          "1" : "texte modifié é/\"",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        }, {
+          "id" : 1,
+          "content" : "<p>Bonjour &#64;Bruno é 🎉 a/b \\ &#34;q&#34;</p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "écriture | alice DELETE /api/comments/1" : {
+      "status" : 204,
+      "headers" : {
+        "cache-control" : "no-cache, private"
+      },
+      "body" : null
+    },
+    "écriture | alice POST /api/cards/2/restore" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 2,
+        "listId" : 5,
+        "number" : 2,
+        "title" : "Archivée",
+        "description" : null,
+        "position" : 2,
+        "dueDate" : null,
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "none",
+        "labelIds" : [ ],
+        "assignees" : [ ],
+        "commentCount" : 0,
+        "attachmentCount" : 0,
+        "checklistTotal" : 0,
+        "checklistDone" : 0,
+        "customValues" : { },
+        "createdAt" : "2026-12-27T11:04:38+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ ],
+        "checklist" : [ ],
+        "attachments" : [ ]
+      }
+    },
+    "écriture | alice POST /api/trash/cards/3/restore" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 3,
+        "listId" : 5,
+        "number" : 3,
+        "title" : "Jetée",
+        "description" : null,
+        "position" : 3,
+        "dueDate" : null,
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "none",
+        "labelIds" : [ ],
+        "assignees" : [ ],
+        "commentCount" : 0,
+        "attachmentCount" : 0,
+        "checklistTotal" : 0,
+        "checklistDone" : 0,
+        "customValues" : { },
+        "createdAt" : "2026-12-27T11:04:39+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ ],
+        "checklist" : [ ],
+        "attachments" : [ ]
+      }
+    },
+    "après écritures | alice GET /api/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : true,
+        "role" : "owner",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 4,
+        "createdAt" : "2026-12-27T11:04:37+01:00"
+      } ]
+    },
+    "après écritures | alice GET /api/boards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : true,
+        "role" : "owner",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 4,
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "trelloFiles" : 0,
+        "lists" : [ {
+          "id" : 1,
+          "title" : "À faire",
+          "position" : 0,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 2,
+          "title" : "En cours",
+          "position" : 1,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 3,
+          "title" : "En revue",
+          "position" : 2,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 4,
+          "title" : "Terminé",
+          "position" : 3,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 5,
+          "title" : "Liste é",
+          "position" : 4,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 4
+        } ],
+        "labels" : [ {
+          "id" : 1,
+          "name" : "Urgent",
+          "color" : "#ef4444"
+        }, {
+          "id" : 2,
+          "name" : "Bug",
+          "color" : "#f97316"
+        }, {
+          "id" : 3,
+          "name" : "Feature",
+          "color" : "#6366f1"
+        }, {
+          "id" : 4,
+          "name" : "Design",
+          "color" : "#ec4899"
+        }, {
+          "id" : 5,
+          "name" : "Backend",
+          "color" : "#14b8a6"
+        }, {
+          "id" : 6,
+          "name" : "Idée",
+          "color" : "#eab308"
+        }, {
+          "id" : 7,
+          "name" : "Étiquette é/",
+          "color" : "#ff0000"
+        } ],
+        "customFields" : [ {
+          "id" : 1,
+          "name" : "Champ text",
+          "type" : "text",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "name" : "Champ number",
+          "type" : "number",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 1
+        }, {
+          "id" : 3,
+          "name" : "Champ date",
+          "type" : "date",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 2
+        }, {
+          "id" : 4,
+          "name" : "Champ checkbox",
+          "type" : "checkbox",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 3
+        }, {
+          "id" : 5,
+          "name" : "Champ select",
+          "type" : "select",
+          "options" : [ {
+            "id" : "1da2bbce",
+            "label" : "Bas",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "36297007",
+            "label" : "Élevé",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "f53e7b53",
+            "label" : "a/b",
+            "color" : "#94a3b8"
+          } ],
+          "showOnCard" : true,
+          "position" : 4
+        }, {
+          "id" : 6,
+          "name" : "Champ url",
+          "type" : "url",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 5
+        } ],
+        "invitations" : [ {
+          "id" : 1,
+          "email" : "invite@contrat-board.exemple.test",
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ]
+      }
+    },
+    "après écritures | bruno GET /api/boards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : false,
+        "role" : "member",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 4,
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "trelloFiles" : 0,
+        "lists" : [ {
+          "id" : 1,
+          "title" : "À faire",
+          "position" : 0,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 2,
+          "title" : "En cours",
+          "position" : 1,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 3,
+          "title" : "En revue",
+          "position" : 2,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 4,
+          "title" : "Terminé",
+          "position" : 3,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 5,
+          "title" : "Liste é",
+          "position" : 4,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 4
+        } ],
+        "labels" : [ {
+          "id" : 1,
+          "name" : "Urgent",
+          "color" : "#ef4444"
+        }, {
+          "id" : 2,
+          "name" : "Bug",
+          "color" : "#f97316"
+        }, {
+          "id" : 3,
+          "name" : "Feature",
+          "color" : "#6366f1"
+        }, {
+          "id" : 4,
+          "name" : "Design",
+          "color" : "#ec4899"
+        }, {
+          "id" : 5,
+          "name" : "Backend",
+          "color" : "#14b8a6"
+        }, {
+          "id" : 6,
+          "name" : "Idée",
+          "color" : "#eab308"
+        }, {
+          "id" : 7,
+          "name" : "Étiquette é/",
+          "color" : "#ff0000"
+        } ],
+        "customFields" : [ {
+          "id" : 1,
+          "name" : "Champ text",
+          "type" : "text",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "name" : "Champ number",
+          "type" : "number",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 1
+        }, {
+          "id" : 3,
+          "name" : "Champ date",
+          "type" : "date",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 2
+        }, {
+          "id" : 4,
+          "name" : "Champ checkbox",
+          "type" : "checkbox",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 3
+        }, {
+          "id" : 5,
+          "name" : "Champ select",
+          "type" : "select",
+          "options" : [ {
+            "id" : "1da2bbce",
+            "label" : "Bas",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "36297007",
+            "label" : "Élevé",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "f53e7b53",
+            "label" : "a/b",
+            "color" : "#94a3b8"
+          } ],
+          "showOnCard" : true,
+          "position" : 4
+        }, {
+          "id" : 6,
+          "name" : "Champ url",
+          "type" : "url",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 5
+        } ],
+        "invitations" : [ {
+          "id" : 1,
+          "email" : "invite@contrat-board.exemple.test",
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ]
+      }
+    },
+    "après écritures | alice GET /api/boards/1/cards?q=Riche" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "après écritures | alice GET /api/boards/1/cards?q=%C3%A9" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "après écritures | alice GET /api/boards/1/cards?cf%5B1%5D=texte" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "après écritures | alice GET /api/boards/1/cards?cf%5B5%5D=36297007" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : { }
+    },
+    "après écritures | alice GET /api/cards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Titre modifié",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "{exécution}+",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 2,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 2,
+        "customValues" : {
+          "1" : "texte modifié é/\"",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "après écritures | bruno GET /api/cards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "listId" : 5,
+        "number" : 1,
+        "title" : "Titre modifié",
+        "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+        "position" : 0,
+        "dueDate" : "{exécution}+",
+        "completed" : false,
+        "archivedAt" : null,
+        "cover" : null,
+        "coverImage" : null,
+        "coverAttachmentId" : null,
+        "priority" : "high",
+        "labelIds" : [ 7 ],
+        "assignees" : [ {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b"
+        } ],
+        "commentCount" : 2,
+        "attachmentCount" : 1,
+        "checklistTotal" : 2,
+        "checklistDone" : 2,
+        "customValues" : {
+          "1" : "texte modifié é/\"",
+          "2" : 1.5E22,
+          "3" : "2027-02-28",
+          "4" : true,
+          "5" : "36297007",
+          "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+        },
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "listTitle" : "Liste é",
+        "listArchived" : false,
+        "createdBy" : {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9"
+        },
+        "comments" : [ {
+          "id" : 3,
+          "content" : "<p><a href=\"/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt\" rel=\"noopener noreferrer\" target=\"_blank\">note é.txt</a></p>",
+          "author" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:40+01:00"
+        }, {
+          "id" : 2,
+          "content" : "Texte non HTML <pas une balise",
+          "author" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "checklist" : [ {
+          "id" : 1,
+          "content" : "À faire é",
+          "done" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "content" : "Fait",
+          "done" : true,
+          "position" : 1
+        } ],
+        "attachments" : [ {
+          "id" : 1,
+          "name" : "note é.txt",
+          "url" : "/uploads/2026/12/d4599418388653db26f5ab4430500f8b/note.txt",
+          "mime" : "text/plain",
+          "size" : 20,
+          "image" : false,
+          "thumbUrl" : null,
+          "ext" : "txt",
+          "commentId" : 3,
+          "uploader" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        } ]
+      }
+    },
+    "après écritures | alice GET /api/cards/1/activity" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ {
+          "id" : 5004,
+          "type" : "due_set",
+          "data" : {
+            "due" : "{exécution}+"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "{exécution}+"
+        }, {
+          "id" : 5003,
+          "type" : "renamed",
+          "data" : {
+            "from" : "Carte Riche",
+            "to" : "Titre modifié"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "{exécution}+"
+        }, {
+          "id" : 5002,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ text",
+            "value" : "texte modifié é/\""
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "{exécution}+"
+        }, {
+          "id" : 5001,
+          "type" : "checklist_done",
+          "data" : {
+            "item" : "À faire é"
+          },
+          "actor" : {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          },
+          "createdAt" : "{exécution}+"
+        }, {
+          "id" : 20,
+          "type" : "attachment",
+          "data" : {
+            "name" : "note é.txt"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:57+01:00"
+        }, {
+          "id" : 19,
+          "type" : "checklist_done",
+          "data" : {
+            "item" : "Fait"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:55+01:00"
+        }, {
+          "id" : 18,
+          "type" : "checklist_added",
+          "data" : {
+            "item" : "Fait"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:54+01:00"
+        }, {
+          "id" : 17,
+          "type" : "checklist_added",
+          "data" : {
+            "item" : "À faire é"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:53+01:00"
+        }, {
+          "id" : 16,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ url",
+            "value" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:52+01:00"
+        }, {
+          "id" : 15,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ select",
+            "value" : "Élevé"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:51+01:00"
+        }, {
+          "id" : 14,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ checkbox",
+            "value" : "Oui"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:50+01:00"
+        }, {
+          "id" : 13,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ date",
+            "value" : "28/02/2027"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:49+01:00"
+        }, {
+          "id" : 12,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ number",
+            "value" : "1.5E+22"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:48+01:00"
+        }, {
+          "id" : 11,
+          "type" : "field_set",
+          "data" : {
+            "field" : "Champ text",
+            "value" : "texte é \"<>&/ 🎉"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:47+01:00"
+        }, {
+          "id" : 10,
+          "type" : "member_added",
+          "data" : {
+            "name" : "Bruno Ünal"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:46+01:00"
+        }, {
+          "id" : 9,
+          "type" : "label_added",
+          "data" : {
+            "name" : "Étiquette é/",
+            "color" : "#ff0000"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:45+01:00"
+        }, {
+          "id" : 8,
+          "type" : "priority",
+          "data" : {
+            "to" : "high"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:44+01:00"
+        }, {
+          "id" : 7,
+          "type" : "due_set",
+          "data" : {
+            "due" : "2027-01-15T10:30:00+01:00"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:43+01:00"
+        }, {
+          "id" : 6,
+          "type" : "description",
+          "data" : { },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:42+01:00"
+        }, {
+          "id" : 1,
+          "type" : "created",
+          "data" : {
+            "list" : "Liste é"
+          },
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat",
+            "email" : "alice@contrat-board.exemple.test",
+            "avatarColor" : "#0ea5e9"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ],
+        "hasMore" : false
+      }
+    },
+    "après écritures | alice GET /api/lists/5/cards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ {
+          "id" : 1,
+          "listId" : 5,
+          "number" : 1,
+          "title" : "Titre modifié",
+          "description" : "<p>Riche <strong>é</strong> <a href=\"https://exemple.test/a?x&#61;1&amp;y&#61;2\" rel=\"noopener noreferrer\" target=\"_blank\">lien</a> 🎉</p><ul><li>un</li></ul>",
+          "position" : 0,
+          "dueDate" : "{exécution}+",
+          "completed" : false,
+          "archivedAt" : null,
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "high",
+          "labelIds" : [ 7 ],
+          "assignees" : [ {
+            "id" : 2,
+            "name" : "Bruno Ünal",
+            "email" : "bruno@contrat-board.exemple.test",
+            "avatarColor" : "#f59e0b"
+          } ],
+          "commentCount" : 2,
+          "attachmentCount" : 1,
+          "checklistTotal" : 2,
+          "checklistDone" : 2,
+          "customValues" : {
+            "1" : "texte modifié é/\"",
+            "2" : 1.5E22,
+            "3" : "2027-02-28",
+            "4" : true,
+            "5" : "36297007",
+            "6" : "https://exemple.test/chemin?q=%C3%A9&r=a/b#ancre"
+          },
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 5000,
+          "listId" : 5,
+          "number" : 6,
+          "title" : "Après relecture",
+          "description" : null,
+          "position" : 1,
+          "dueDate" : null,
+          "completed" : false,
+          "archivedAt" : null,
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "none",
+          "labelIds" : [ ],
+          "assignees" : [ ],
+          "commentCount" : 0,
+          "attachmentCount" : 0,
+          "checklistTotal" : 0,
+          "checklistDone" : 0,
+          "customValues" : { },
+          "createdAt" : "{exécution}+"
+        }, {
+          "id" : 2,
+          "listId" : 5,
+          "number" : 2,
+          "title" : "Archivée",
+          "description" : null,
+          "position" : 2,
+          "dueDate" : null,
+          "completed" : false,
+          "archivedAt" : null,
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "none",
+          "labelIds" : [ ],
+          "assignees" : [ ],
+          "commentCount" : 0,
+          "attachmentCount" : 0,
+          "checklistTotal" : 0,
+          "checklistDone" : 0,
+          "customValues" : { },
+          "createdAt" : "2026-12-27T11:04:38+01:00"
+        }, {
+          "id" : 3,
+          "listId" : 5,
+          "number" : 3,
+          "title" : "Jetée",
+          "description" : null,
+          "position" : 3,
+          "dueDate" : null,
+          "completed" : false,
+          "archivedAt" : null,
+          "cover" : null,
+          "coverImage" : null,
+          "coverAttachmentId" : null,
+          "priority" : "none",
+          "labelIds" : [ ],
+          "assignees" : [ ],
+          "commentCount" : 0,
+          "attachmentCount" : 0,
+          "checklistTotal" : 0,
+          "checklistDone" : 0,
+          "customValues" : { },
+          "createdAt" : "2026-12-27T11:04:39+01:00"
+        } ],
+        "total" : 4,
+        "offset" : 0,
+        "hasMore" : false
+      }
+    },
+    "après écritures | alice GET /api/boards/1/archived" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "items" : [ ],
+        "total" : 0,
+        "hasMore" : false
+      }
+    },
+    "après écritures | alice GET /api/boards/1/archived-lists" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 6,
+        "title" : "Liste archivée",
+        "position" : 5,
+        "color" : null,
+        "archivedAt" : "2026-12-27T11:04:43+01:00",
+        "cardCount" : 1
+      } ]
+    },
+    "après écritures | alice GET /api/boards/1/trash" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "retentionDays" : 30,
+        "lists" : [ {
+          "id" : 7,
+          "title" : "Liste jetée",
+          "position" : 6,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 1,
+          "deletedAt" : "2026-12-27T11:04:44+01:00",
+          "deletedBy" : "Alice Contrat",
+          "purgeAt" : "{exécution}+"
+        } ],
+        "cards" : [ ]
+      }
+    },
+    "après écritures | alice GET /api/trash/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ {
+        "id" : 2,
+        "title" : "Tableau jeté",
+        "background" : "aurora",
+        "deletedAt" : "2026-12-27T11:04:40+01:00",
+        "deletedBy" : "Alice Contrat",
+        "purgeAt" : "{exécution}+"
+      } ]
+    },
+    "après écritures | eve GET /api/boards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Tableau introuvable."
+      }
+    },
+    "après écritures | eve GET /api/cards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ressource introuvable."
+      }
+    },
+    "après écritures | eve GET /api/boards" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : [ ]
+    },
+    "après écritures | sans jeton GET /api/boards/1" : {
+      "status" : 401,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json",
+        "www-authenticate" : "Bearer"
+      },
+      "body" : {
+        "code" : 401,
+        "message" : "JWT Token not found"
+      }
+    },
+    "écriture | alice DELETE /api/boards/1" : {
+      "status" : 204,
+      "headers" : {
+        "cache-control" : "no-cache, private"
+      },
+      "body" : null
+    },
+    "corbeille | bruno GET /api/boards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ce tableau est dans la corbeille."
+      }
+    },
+    "corbeille | bruno GET /api/cards/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Cet élément est dans la corbeille."
+      }
+    },
+    "corbeille | bruno GET /api/lists/5/cards" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Cet élément est dans la corbeille."
+      }
+    },
+    "écriture | alice POST /api/trash/boards/1/restore" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1
+      }
+    },
+    "restauré | bruno GET /api/boards/1" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "title" : "Tableau figé é \"<>&'/",
+        "description" : "Décrit 🎉",
+        "background" : "aurora",
+        "showCardNumbers" : true,
+        "favorite" : false,
+        "role" : "member",
+        "members" : [ {
+          "id" : 1,
+          "name" : "Alice Contrat",
+          "email" : "alice@contrat-board.exemple.test",
+          "avatarColor" : "#0ea5e9",
+          "role" : "owner",
+          "joinedAt" : "2026-12-27T11:04:37+01:00"
+        }, {
+          "id" : 2,
+          "name" : "Bruno Ünal",
+          "email" : "bruno@contrat-board.exemple.test",
+          "avatarColor" : "#f59e0b",
+          "role" : "member",
+          "joinedAt" : "2026-12-27T11:04:38+01:00"
+        } ],
+        "listCount" : 5,
+        "cardCount" : 4,
+        "createdAt" : "2026-12-27T11:04:37+01:00",
+        "trelloFiles" : 0,
+        "lists" : [ {
+          "id" : 1,
+          "title" : "À faire",
+          "position" : 0,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 2,
+          "title" : "En cours",
+          "position" : 1,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 3,
+          "title" : "En revue",
+          "position" : 2,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 4,
+          "title" : "Terminé",
+          "position" : 3,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 0
+        }, {
+          "id" : 5,
+          "title" : "Liste é",
+          "position" : 4,
+          "color" : null,
+          "archivedAt" : null,
+          "cardCount" : 4
+        } ],
+        "labels" : [ {
+          "id" : 1,
+          "name" : "Urgent",
+          "color" : "#ef4444"
+        }, {
+          "id" : 2,
+          "name" : "Bug",
+          "color" : "#f97316"
+        }, {
+          "id" : 3,
+          "name" : "Feature",
+          "color" : "#6366f1"
+        }, {
+          "id" : 4,
+          "name" : "Design",
+          "color" : "#ec4899"
+        }, {
+          "id" : 5,
+          "name" : "Backend",
+          "color" : "#14b8a6"
+        }, {
+          "id" : 6,
+          "name" : "Idée",
+          "color" : "#eab308"
+        }, {
+          "id" : 7,
+          "name" : "Étiquette é/",
+          "color" : "#ff0000"
+        } ],
+        "customFields" : [ {
+          "id" : 1,
+          "name" : "Champ text",
+          "type" : "text",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 0
+        }, {
+          "id" : 2,
+          "name" : "Champ number",
+          "type" : "number",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 1
+        }, {
+          "id" : 3,
+          "name" : "Champ date",
+          "type" : "date",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 2
+        }, {
+          "id" : 4,
+          "name" : "Champ checkbox",
+          "type" : "checkbox",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 3
+        }, {
+          "id" : 5,
+          "name" : "Champ select",
+          "type" : "select",
+          "options" : [ {
+            "id" : "1da2bbce",
+            "label" : "Bas",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "36297007",
+            "label" : "Élevé",
+            "color" : "#94a3b8"
+          }, {
+            "id" : "f53e7b53",
+            "label" : "a/b",
+            "color" : "#94a3b8"
+          } ],
+          "showOnCard" : true,
+          "position" : 4
+        }, {
+          "id" : 6,
+          "name" : "Champ url",
+          "type" : "url",
+          "options" : [ ],
+          "showOnCard" : true,
+          "position" : 5
+        } ],
+        "invitations" : [ {
+          "id" : 1,
+          "email" : "invite@contrat-board.exemple.test",
+          "createdAt" : "2026-12-27T11:04:37+01:00"
+        } ]
+      }
+    }
+  }
+}

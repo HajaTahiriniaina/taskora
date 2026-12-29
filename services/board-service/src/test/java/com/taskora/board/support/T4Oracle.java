@@ -28,7 +28,7 @@ public final class T4Oracle {
   public static final Path DIR = Path.of("src/test/resources/php-oracle");
 
   /** Racine du backend Symfony (empreintes des sources). */
-  public static final Path BACKEND = Path.of("../../backend");
+  public static final Path BACKEND = Path.of("src/test/resources/php-source");
 
   private static @Nullable JsonNode corpus;
   private static @Nullable JsonNode output;

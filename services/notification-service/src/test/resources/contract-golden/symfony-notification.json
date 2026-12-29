@@ -1,0 +1,916 @@
+{
+  "actors" : {
+    "alice" : {
+      "id" : 1,
+      "email" : "alice@contrat-notif.exemple.test"
+    },
+    "bruno" : {
+      "id" : 2,
+      "email" : "bruno@contrat-notif.exemple.test"
+    },
+    "eve" : {
+      "id" : 3,
+      "email" : "eve@contrat-notif.exemple.test"
+    }
+  },
+  "ids" : {
+    "device_bruno" : 1,
+    "first" : 1
+  },
+  "dataset" : {
+    "activity" : [ {
+      "id" : "1",
+      "external_actor" : null,
+      "type" : "created",
+      "data" : "{\"list\":\"Liste\"}",
+      "created_at" : "2026-12-29 14:28:11",
+      "card_id" : "1",
+      "actor_id" : "1"
+    }, {
+      "id" : "2",
+      "external_actor" : null,
+      "type" : "member_added",
+      "data" : "{\"name\":\"Bruno Contrat\"}",
+      "created_at" : "2026-12-29 14:28:11",
+      "card_id" : "1",
+      "actor_id" : "1"
+    } ],
+    "attachment" : [ ],
+    "board" : [ {
+      "id" : "1",
+      "title" : "Tableau é \"<>&'/ 🎉",
+      "description" : null,
+      "background" : "aurora",
+      "created_at" : "2026-12-29 14:28:11",
+      "owner_id" : "1",
+      "card_seq" : "1",
+      "show_card_numbers" : "1",
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    } ],
+    "board_list" : [ {
+      "id" : "1",
+      "title" : "À faire",
+      "position" : "0",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "2",
+      "title" : "En cours",
+      "position" : "1",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "3",
+      "title" : "En revue",
+      "position" : "2",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "4",
+      "title" : "Terminé",
+      "position" : "3",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    }, {
+      "id" : "5",
+      "title" : "Liste",
+      "position" : "4",
+      "color" : null,
+      "board_id" : "1",
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    } ],
+    "board_member" : [ {
+      "id" : "1",
+      "role" : "owner",
+      "favorite" : "0",
+      "joined_at" : "2026-12-29 14:28:11",
+      "board_id" : "1",
+      "user_id" : "1"
+    }, {
+      "id" : "2",
+      "role" : "member",
+      "favorite" : "0",
+      "joined_at" : "2026-12-29 14:28:11",
+      "board_id" : "1",
+      "user_id" : "2"
+    } ],
+    "card" : [ {
+      "id" : "1",
+      "title" : "Carte é/",
+      "description" : null,
+      "position" : "0",
+      "due_date" : null,
+      "completed" : "0",
+      "cover" : null,
+      "priority" : "none",
+      "created_at" : "2026-12-29 14:28:11",
+      "list_id" : "5",
+      "created_by_id" : "1",
+      "number" : "1",
+      "board_id" : "1",
+      "cover_attachment_id" : null,
+      "archived_at" : null,
+      "deleted_at" : null,
+      "deleted_by_id" : null
+    } ],
+    "card_assignee" : [ {
+      "card_id" : "1",
+      "user_id" : "2"
+    } ],
+    "card_label" : [ ],
+    "checklist_item" : [ ],
+    "comment" : [ {
+      "id" : "1",
+      "content" : "<p>Premier é 🎉 a/b</p>",
+      "created_at" : "2026-12-29 14:28:11",
+      "card_id" : "1",
+      "author_id" : "1",
+      "external_author" : null
+    }, {
+      "id" : "2",
+      "content" : "<p>long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long </p>",
+      "created_at" : "2026-12-29 14:28:11",
+      "card_id" : "1",
+      "author_id" : "1",
+      "external_author" : null
+    } ],
+    "custom_field" : [ ],
+    "custom_field_value" : [ ],
+    "internal_event_receipt" : [ ],
+    "invitation" : [ ],
+    "label" : [ {
+      "id" : "1",
+      "name" : "Urgent",
+      "color" : "#ef4444",
+      "board_id" : "1"
+    }, {
+      "id" : "2",
+      "name" : "Bug",
+      "color" : "#f97316",
+      "board_id" : "1"
+    }, {
+      "id" : "3",
+      "name" : "Feature",
+      "color" : "#6366f1",
+      "board_id" : "1"
+    }, {
+      "id" : "4",
+      "name" : "Design",
+      "color" : "#ec4899",
+      "board_id" : "1"
+    }, {
+      "id" : "5",
+      "name" : "Backend",
+      "color" : "#14b8a6",
+      "board_id" : "1"
+    }, {
+      "id" : "6",
+      "name" : "Idée",
+      "color" : "#eab308",
+      "board_id" : "1"
+    } ],
+    "notification" : [ {
+      "id" : "1",
+      "type" : "board_invite",
+      "message" : "Alice Contrat é \"<>& vous a ajouté au tableau « Tableau é \"<>&'/ 🎉 »",
+      "is_read" : "0",
+      "created_at" : "2026-12-28 21:49:11",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : null
+    }, {
+      "id" : "2",
+      "type" : "card_assigned",
+      "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+      "is_read" : "0",
+      "created_at" : "2026-12-28 21:50:11",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    }, {
+      "id" : "3",
+      "type" : "card_comment",
+      "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+      "is_read" : "0",
+      "created_at" : "2026-12-28 21:51:11",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    }, {
+      "id" : "4",
+      "type" : "card_comment",
+      "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+      "is_read" : "0",
+      "created_at" : "2026-12-28 21:52:11",
+      "recipient_id" : "2",
+      "actor_id" : "1",
+      "board_id" : "1",
+      "card_id" : "1"
+    } ],
+    "push_subscription" : [ {
+      "id" : "1",
+      "kind" : "web",
+      "endpoint" : "https://fcm.googleapis.com/fcm/send/contrat-bruno-2",
+      "endpoint_hash" : "c32e927d6707fc4d0f1f5793293fec803a59a367905e14cd2cb6e7a8944fb96f",
+      "p256dh" : "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA",
+      "auth" : "tBHItJI5svbpez7KI4CCXg",
+      "device" : "Second é",
+      "created_at" : "2026-12-28 21:49:11",
+      "last_success_at" : null,
+      "user_id" : "2"
+    }, {
+      "id" : "2",
+      "kind" : "web",
+      "endpoint" : "https://fcm.googleapis.com/fcm/send/contrat-bruno-1",
+      "endpoint_hash" : "3dbdbc43b0735d21cca1ca8a84cb403c264b5ca1463b0289f414d3feb4109653",
+      "p256dh" : "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA",
+      "auth" : "tBHItJI5svbpez7KI4CCXg",
+      "device" : "Premier",
+      "created_at" : "2026-12-28 21:50:12",
+      "last_success_at" : null,
+      "user_id" : "2"
+    }, {
+      "id" : "3",
+      "kind" : "web",
+      "endpoint" : "https://fcm.googleapis.com/fcm/send/contrat-alice-1",
+      "endpoint_hash" : "8f17ff880eafb32979ca1fbe1d4d104bb39208f77ad059cf111f76cfe0acd6d3",
+      "p256dh" : "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA",
+      "auth" : "tBHItJI5svbpez7KI4CCXg",
+      "device" : "Poste d’Alice",
+      "created_at" : "2026-12-28 21:51:12",
+      "last_success_at" : null,
+      "user_id" : "1"
+    } ],
+    "trello_import_file" : [ ],
+    "user" : [ {
+      "id" : "1",
+      "email" : "alice@contrat-notif.exemple.test",
+      "name" : "Alice Contrat é \"<>&",
+      "password" : "$2y$13$ye58KgXZ3jzYS1XO0SBEuOiATmBga1YCyIcTqPigiMQ3nRF.2Xiju",
+      "avatar_color" : "#14b8a6",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:28:10"
+    }, {
+      "id" : "2",
+      "email" : "bruno@contrat-notif.exemple.test",
+      "name" : "Bruno Contrat",
+      "password" : "$2y$13$w.p28YqqDV7Ut1i.P0KZFe8MqhOeneK5p7KESzDn2BincOepFKrWe",
+      "avatar_color" : "#f59e0b",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:28:11"
+    }, {
+      "id" : "3",
+      "email" : "eve@contrat-notif.exemple.test",
+      "name" : "Ève Étrangère",
+      "password" : "$2y$13$vifYQPH8jSLnw//gCCYzO.mT/K1NH70uZxmv4yOcuaUAcaQk.XbXW",
+      "avatar_color" : "#0ea5e9",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:28:11"
+    } ]
+  },
+  "observations" : {
+    "relecture | alice GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ ]
+      }
+    },
+    "relecture | alice GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "relecture | bruno GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 4,
+        "items" : [ {
+          "id" : 4,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:52:11+01:00"
+        }, {
+          "id" : 3,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:51:11+01:00"
+        }, {
+          "id" : 2,
+          "type" : "card_assigned",
+          "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:50:11+01:00"
+        }, {
+          "id" : 1,
+          "type" : "board_invite",
+          "message" : "Alice Contrat é \"<>& vous a ajouté au tableau « Tableau é \"<>&'/ 🎉 »",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : null,
+          "createdAt" : "2026-12-28T21:49:11+01:00"
+        } ]
+      }
+    },
+    "relecture | bruno GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 4
+      }
+    },
+    "relecture | eve GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ ]
+      }
+    },
+    "relecture | eve GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "relecture | bruno GET /api/push" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "configured" : true,
+        "publicKey" : "{clé}",
+        "devices" : [ {
+          "id" : 2,
+          "kind" : "web",
+          "device" : "Premier",
+          "endpointHash" : "3dbdbc43b0735d21cca1ca8a84cb403c264b5ca1463b0289f414d3feb4109653",
+          "createdAt" : "2026-12-28T21:50:12+01:00",
+          "lastSuccessAt" : null
+        }, {
+          "id" : 1,
+          "kind" : "web",
+          "device" : "Second é",
+          "endpointHash" : "c32e927d6707fc4d0f1f5793293fec803a59a367905e14cd2cb6e7a8944fb96f",
+          "createdAt" : "2026-12-28T21:49:11+01:00",
+          "lastSuccessAt" : null
+        } ]
+      }
+    },
+    "relecture | alice GET /api/push" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "configured" : true,
+        "publicKey" : "{clé}",
+        "devices" : [ {
+          "id" : 3,
+          "kind" : "web",
+          "device" : "Poste d’Alice",
+          "endpointHash" : "8f17ff880eafb32979ca1fbe1d4d104bb39208f77ad059cf111f76cfe0acd6d3",
+          "createdAt" : "2026-12-28T21:51:12+01:00",
+          "lastSuccessAt" : null
+        } ]
+      }
+    },
+    "abonnements semés" : [ [ "1", "https://fcm.googleapis.com/fcm/send/contrat-alice-1", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Poste d’Alice" ], [ "2", "https://fcm.googleapis.com/fcm/send/contrat-bruno-1", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Premier" ], [ "2", "https://fcm.googleapis.com/fcm/send/contrat-bruno-2", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Second é" ] ],
+    "IDOR | eve POST /api/notifications/1/read" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ressource introuvable."
+      }
+    },
+    "IDOR | eve DELETE /api/notifications/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ressource introuvable."
+      }
+    },
+    "IDOR | alice DELETE /api/push/devices/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Appareil introuvable."
+      }
+    },
+    "lecture | bruno POST /api/notifications/1/read" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 1,
+        "type" : "board_invite",
+        "message" : "Alice Contrat é \"<>& vous a ajouté au tableau « Tableau é \"<>&'/ 🎉 »",
+        "read" : true,
+        "actor" : {
+          "id" : 1,
+          "name" : "Alice Contrat é \"<>&",
+          "email" : "alice@contrat-notif.exemple.test",
+          "avatarColor" : "#14b8a6"
+        },
+        "boardId" : 1,
+        "boardTitle" : "Tableau é \"<>&'/ 🎉",
+        "cardId" : null,
+        "createdAt" : "2026-12-28T21:49:11+01:00"
+      }
+    },
+    "après une lecture | bruno GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 3,
+        "items" : [ {
+          "id" : 4,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:52:11+01:00"
+        }, {
+          "id" : 3,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:51:11+01:00"
+        }, {
+          "id" : 2,
+          "type" : "card_assigned",
+          "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+          "read" : false,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:50:11+01:00"
+        }, {
+          "id" : 1,
+          "type" : "board_invite",
+          "message" : "Alice Contrat é \"<>& vous a ajouté au tableau « Tableau é \"<>&'/ 🎉 »",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : null,
+          "createdAt" : "2026-12-28T21:49:11+01:00"
+        } ]
+      }
+    },
+    "après une lecture | bruno GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 3
+      }
+    },
+    "lecture | bruno POST /api/notifications/read-all" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "après tout lu | bruno GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ {
+          "id" : 4,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:52:11+01:00"
+        }, {
+          "id" : 3,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:51:11+01:00"
+        }, {
+          "id" : 2,
+          "type" : "card_assigned",
+          "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:50:11+01:00"
+        }, {
+          "id" : 1,
+          "type" : "board_invite",
+          "message" : "Alice Contrat é \"<>& vous a ajouté au tableau « Tableau é \"<>&'/ 🎉 »",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : null,
+          "createdAt" : "2026-12-28T21:49:11+01:00"
+        } ]
+      }
+    },
+    "suppression | bruno DELETE /api/notifications/1" : {
+      "status" : 404,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "error" : "Ressource introuvable."
+      }
+    },
+    "après suppression | bruno GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ {
+          "id" : 4,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:52:11+01:00"
+        }, {
+          "id" : 3,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:51:11+01:00"
+        }, {
+          "id" : 2,
+          "type" : "card_assigned",
+          "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:50:11+01:00"
+        } ]
+      }
+    },
+    "réabonnement | bruno POST /api/push/subscriptions" : {
+      "status" : 201,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 2
+      }
+    },
+    "changement de compte | alice POST /api/push/subscriptions" : {
+      "status" : 201,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "id" : 2
+      }
+    },
+    "abonnements après réabonnement" : [ [ "1", "https://fcm.googleapis.com/fcm/send/contrat-alice-1", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Poste d’Alice" ], [ "1", "https://fcm.googleapis.com/fcm/send/contrat-bruno-1", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Appareil é renommé" ], [ "2", "https://fcm.googleapis.com/fcm/send/contrat-bruno-2", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Second é" ] ],
+    "désabonnement | alice DELETE /api/push/subscriptions" : {
+      "status" : 204,
+      "headers" : {
+        "cache-control" : "no-cache, private"
+      },
+      "body" : null
+    },
+    "appareil | bruno DELETE /api/push/devices/1" : {
+      "status" : 204,
+      "headers" : {
+        "cache-control" : "no-cache, private"
+      },
+      "body" : null
+    },
+    "abonnements après retrait" : [ [ "1", "https://fcm.googleapis.com/fcm/send/contrat-alice-1", "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA", "tBHItJI5svbpez7KI4CCXg", "Poste d’Alice" ] ],
+    "état final | alice GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ ]
+      }
+    },
+    "état final | alice GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "état final | bruno GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ {
+          "id" : 4,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : long long long long long long long long long long long long long long long long…",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:52:11+01:00"
+        }, {
+          "id" : 3,
+          "type" : "card_comment",
+          "message" : "Alice Contrat é \"<>& a commenté « Carte é/ » : Premier é 🎉 a/b",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:51:11+01:00"
+        }, {
+          "id" : 2,
+          "type" : "card_assigned",
+          "message" : "Alice Contrat é \"<>& vous a assigné la carte « Carte é/ »",
+          "read" : true,
+          "actor" : {
+            "id" : 1,
+            "name" : "Alice Contrat é \"<>&",
+            "email" : "alice@contrat-notif.exemple.test",
+            "avatarColor" : "#14b8a6"
+          },
+          "boardId" : 1,
+          "boardTitle" : "Tableau é \"<>&'/ 🎉",
+          "cardId" : 1,
+          "createdAt" : "2026-12-28T21:50:11+01:00"
+        } ]
+      }
+    },
+    "état final | bruno GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "état final | eve GET /api/notifications" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0,
+        "items" : [ ]
+      }
+    },
+    "état final | eve GET /api/notifications/unread-count" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "unread" : 0
+      }
+    },
+    "état final | bruno GET /api/push" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "configured" : true,
+        "publicKey" : "{clé}",
+        "devices" : [ ]
+      }
+    },
+    "état final | alice GET /api/push" : {
+      "status" : 200,
+      "headers" : {
+        "cache-control" : "no-cache, private",
+        "content-type" : "application/json"
+      },
+      "body" : {
+        "configured" : true,
+        "publicKey" : "{clé}",
+        "devices" : [ {
+          "id" : 3,
+          "kind" : "web",
+          "device" : "Poste d’Alice",
+          "endpointHash" : "8f17ff880eafb32979ca1fbe1d4d104bb39208f77ad059cf111f76cfe0acd6d3",
+          "createdAt" : "2026-12-28T21:51:12+01:00",
+          "lastSuccessAt" : null
+        } ]
+      }
+    }
+  }
+}
