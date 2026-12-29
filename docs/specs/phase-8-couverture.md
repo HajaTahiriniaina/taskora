@@ -73,13 +73,13 @@ Bilan : 142 couverts, 8 figés, 8 sans objet (front), 0 trou.
 | SC-LIST-001 | critique | couvert | `CreateListIT#createsAfterAllLists` | board-build |
 | SC-LIST-002 | important | couvert | `UpdateListIT#invalidJsonIsRefused` | board-build |
 | SC-LIST-003 | critique | couvert | `ReorderListsIT#archivedAndTrashedListsAreUntouched` | board-build |
-| SC-LIST-004 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-LIST-004 | secondaire | sans objet (front, sans miroir) | aucun test ne porte l'exigence (« Déplacer en position… » joué nulle part) | — |
 | SC-LIST-005 | critique | couvert | `ListCardsPageIT#richCardFields` | board-build |
 | SC-LIST-006 | critique | couvert | `ListCardsPageIT#groupedEqualsListRoute` | board-build |
 | SC-LIST-007 | important | couvert | `TrashedListIT#nonMemberLearnsNothingAboutTrashedLists` | board-build |
 | SC-LIST-008 | critique | couvert | `AccessMatrixIT#t2CrossBoardIdor` | board-build |
 | SC-LIST-009 | important | couvert | `ListCardsPageIT#columnsRevealedTogether` | board-build |
-| SC-LIST-010 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-LIST-010 | secondaire | sans objet (front, sans miroir) | porté, sans l'identifiant, par le test e2e `SC-LIST-009` de `frontend/e2e/board-lists.spec.ts` (saut à une colonne par son nom dans le sélecteur « colonnes … / 300 ») | — |
 | SC-LIST-011 | important | couvert | `ReorderListsIT#invalidJsonIsRefused` | board-build |
 | SC-LIST-012 | secondaire | couvert | `ListConcurrencyIT#tenParallelCreationsGetDistinctPositions` | board-build |
 | SC-LIST-013 | important | couvert | `ListArchiveVsMoveConcurrencyIT#archiveVersusMove` | board-build |
@@ -115,9 +115,9 @@ Bilan : 142 couverts, 8 figés, 8 sans objet (front), 0 trou.
 | SC-CARD-024 | critique | couvert | `CardFilterIT#totalOfFilteredPartialPage` | board-build |
 | SC-CARD-025 | important | couvert | `CardFilterIT#customFieldIgnored` | board-build |
 | SC-CARD-026 | important | sans objet (front, sans miroir) | e2e `frontend/e2e/board-cards.spec.ts` | — |
-| SC-CARD-027 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-CARD-027 | secondaire | sans objet (front, sans miroir) | aucun test ne porte l'exigence (nombre de rendus jamais mesuré) | — |
 | SC-CARD-028 | important | couvert | `GetCardIT#otherBoardAndMissingCardsAreIndistinguishable` | board-build |
-| SC-CARD-029 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-CARD-029 | secondaire | sans objet (front, sans miroir) | aucun test ne porte l'exigence (`showCardNumbers:false` jamais affiché) | — |
 | SC-CARD-030 | critique | couvert | `AccessMatrixIT#t2RemovedMemberGetsNonMemberAnswer` | board-build |
 | SC-CARD-031 | secondaire | couvert | `ErrorFormatIT#t2BadIdIsNotFound` | board-build |
 | SC-CARD-032 | critique | couvert, et figé | `CardCreationSqlOrderIT#sameOrderWhenSeqIsBehind` ; contrat `SymfonyDataContractIT` du module | board-build |
@@ -153,7 +153,7 @@ Bilan : 142 couverts, 8 figés, 8 sans objet (front), 0 trou.
 | SC-COMMENT-008 | critique | couvert | `DeleteCommentIT#concurrentDeletes` | board-build |
 | SC-COMMENT-009 | important | couvert | `DeleteCommentIT#cascades` | board-build |
 | SC-COMMENT-010 | secondaire | couvert | `AddCommentIT#externalAuthorReadBack` | board-build |
-| SC-COMMENT-011 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-COMMENT-011 | secondaire | sans objet (front, sans miroir) | en partie seulement : e2e `SC-CARD-041` (`board-card-fields.spec.ts`) affiche un Markdown hérité ; mise en forme et conversion à la modification non vérifiées | — |
 | SC-COMMENT-012 | important | couvert | `CommentBodyIT#longTextTruncated` | board-build |
 | SC-COMMENT-013 | critique | couvert | `CommentFilesIT#noTransactionDuringInspection` | board-build |
 | SC-COMMENT-014 | critique | couvert | `CommentSanitizerCorpusTest#mentionsKeptInBothAttributeOrders` | board-build |
@@ -169,7 +169,7 @@ Bilan : 142 couverts, 8 figés, 8 sans objet (front), 0 trou.
 | SC-ACTIVITY-003 | critique | couvert | `CardActivityIT#limitBounds` | board-build |
 | SC-ACTIVITY-004 | important | couvert | `CardActivityIT#fullPage` | board-build |
 | SC-ACTIVITY-005 | important | sans objet (front, sans miroir) | e2e `frontend/e2e/board-activity.spec.ts` | — |
-| SC-ACTIVITY-006 | secondaire | sans objet (front, sans miroir) | aucun test portant cet identifiant (constat antérieur au retrait) | — |
+| SC-ACTIVITY-006 | secondaire | sans objet (front, sans miroir) | en partie seulement : e2e `SC-ACTIVITY-005` affiche deux textes (création, renommage) ; pas de cas par type pour `activity-text.ts` | — |
 | SC-ACTIVITY-007 | critique | couvert | `CardActivityIT#accessRules` | board-build |
 | SC-ACTIVITY-008 | important | couvert | `CardActivityIT#mixedBackendsSameSecond` | board-build |
 
@@ -314,7 +314,9 @@ gateway et scripts nginx.
 - SC-GW-001 à 006, 009, 010, 020, 029 : `gateway-compat` est gardé (legacy contre gateway), lot R2.
 - SC-RETRAIT-015 ne porte pas sur les scénarios de front du tableau : ils n'ont jamais été comparés à
   Symfony. SC-CARD-027 et 029, SC-LIST-004 et 010, SC-ACTIVITY-006, SC-COMMENT-011 n'ont aucun test qui porte
-  leur identifiant : constat antérieur au retrait, à traiter hors de ce lot (aucun n'est critique).
+  leur identifiant : constat antérieur au retrait (aucun n'est critique). Après relecture des tests du front :
+  SC-LIST-010 est porté par le test e2e `SC-LIST-009` ; SC-ACTIVITY-006 et SC-COMMENT-011 ne le sont qu'en
+  partie ; SC-LIST-004, SC-CARD-027 et 029 ne le sont pas. Écrire ces tests reste hors de ce lot.
 
 ## 5. Ordre des ex aequo
 
@@ -322,14 +324,16 @@ Les jeux figés des notifications et du tableau sont enregistrés sans horodatag
 égales, Symfony n'a pas d'ordre défini. L'ordre des ex aequo de notification-service (N-DV-8) reste vérifié
 par ses tests d'intégration.
 
-## 5 bis. Écart constaté par les rejeux, à décider
+## 5 bis. Écart accepté par les rejeux (D-RETRAIT-LOTS)
 
-`Cache-Control` : Symfony rend `no-cache, private` ; identity (connexion refusée en 401, `GET /api/me` en
-200) et import (201 et 400) rendent `no-cache, no-store, max-age=0, must-revalidate`. Statuts, corps, rapports
-et lignes sont identiques. Les miroirs d'identity et d'import ne comparaient pas cet en-tête, et aucune
-décision de `decisions.md` ne le couvre pour ces réponses. Les contrats figés le comparent :
-`identity.contract.SymfonyDataContractIT` et `SymfonyImportContractIT` restent rouges tant que la décision
-n'est pas prise (accepter l'écart et retirer l'en-tête de la comparaison, ou corriger les services).
+`Cache-Control` : Symfony rendait `no-cache, private` ; identity, import et board rendent
+`no-cache, no-store, max-age=0, must-revalidate`. Statuts, corps, rapports et lignes sont identiques. Paul a
+accepté l'écart : la valeur des services est plus stricte. Les contrats figés d'identity, d'import et de board
+comparent toujours l'en-tête : là où Symfony a enregistré `no-cache, private`, et seulement là, ils exigent
+exactement la valeur des services. L'enregistrement de Symfony n'est pas modifié.
+`CacheControlDivergenceTest` (les trois modules) prouve qu'une valeur absente, `private`, avec cache ou celle
+de Symfony reste rouge. Aucun code de `frontend/src` ne dépend d'une mise en cache de ces réponses (pas de
+cache HTTP applicatif ; `push-sw.js` n'intercepte aucune requête).
 
 Pour SC-IMPORT-019, import-service n'écrit aucune ligne : le rejeu déduit les lignes de la commande envoyée à
 board-service et les compare à celles que Symfony a écrites. L'écriture de la commande par board-service
