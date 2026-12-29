@@ -3,14 +3,18 @@ package com.taskora.gateway.routing;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.taskora.gateway.adapter.out.upstreams.UpstreamsFileSource;
 import com.taskora.gateway.domain.routing.Family;
+import com.taskora.gateway.support.GatewayFixture;
+import com.taskora.gateway.support.JavaServices;
 import com.taskora.gateway.support.LogCapture;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
@@ -54,7 +58,8 @@ class UpstreamsFileFromScriptTest {
 
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"valeurs par défaut", "tout commuté"})
-  @DisplayName("SC-GW-019 — fichier écrit par taskora-upstream : chargé entier, sans WARN")
+  @DisplayName(
+      "SC-GW-019, SC-RETRAIT-011 — fichier écrit par taskora-upstream : chargé entier, un WARN par ligne api:80 et aucun autre")
   void fileWrittenByTheScriptIsValid(String state) throws IOException, InterruptedException {
     Map<String, String> values = "tout commuté".equals(state) ? switched() : Map.of();
     ProcessBuilder builder = new ProcessBuilder("sh", script().toString(), "init");
@@ -67,18 +72,36 @@ class UpstreamsFileFromScriptTest {
     assertThat(process.waitFor(Duration.ofSeconds(30))).isTrue();
     assertThat(process.exitValue()).as(Files.readString(dir.resolve("init.log"))).isZero();
 
+    // Avant le lot R3, le script écrit encore api:80 par défaut ; après, les services Java.
+    String written = Files.readString(dir.resolve("upstreams.conf"));
+    List<String> refused =
+        GatewayFixture.KEYS.stream()
+            .filter(key ->
+                written.contains(
+                    "$" + JavaServices.family(key).nginxVariable() + " { default \"api:80\"; }"))
+            .toList();
+    if ("tout commuté".equals(state)) {
+      assertThat(refused).isEmpty();
+    }
+
     try (LogCapture logs = new LogCapture();
         UpstreamsFileSource source =
             UpstreamsFileSource.watch(dir.resolve("upstreams.conf"), Duration.ofMillis(50))) {
       assertThat(source.loaded()).isTrue();
-      for (Family family : Family.values()) {
-        if (family != Family.DEFAULT) {
-          assertThat(source.current().hostPort(family))
-              .as(family.key())
-              .isEqualTo(values.getOrDefault(family.key(), "api:80"));
-        }
+      for (String key : GatewayFixture.KEYS) {
+        assertThat(source.current().hostPort(JavaServices.family(key)))
+            .as(key)
+            .isEqualTo(values.getOrDefault(key, JavaServices.forKey(key)));
       }
-      assertThat(logs.events()).noneMatch(e -> e.getLevel().isGreaterOrEqual(Level.WARN));
+      List<String> warnings =
+          logs.events().stream()
+              .filter(e -> e.getLevel().isGreaterOrEqual(Level.WARN))
+              .map(ILoggingEvent::getFormattedMessage)
+              .toList();
+      assertThat(warnings).hasSize(refused.size());
+      for (String key : refused) {
+        assertThat(warnings).as(key).filteredOn(w -> w.contains(key)).hasSize(1);
+      }
     }
   }
 }

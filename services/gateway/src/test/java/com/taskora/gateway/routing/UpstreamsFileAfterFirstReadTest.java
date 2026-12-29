@@ -7,6 +7,7 @@ import ch.qos.logback.classic.Level;
 import com.taskora.gateway.support.GatewayFixture;
 import com.taskora.gateway.support.LogCapture;
 import com.taskora.gateway.support.RawHttp;
+import com.taskora.gateway.support.TargetRecorder;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,11 +17,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** SC-GW-019 — après une première lecture réussie, et clé connue absente d'un fichier lisible. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TargetRecorder.class)
 class UpstreamsFileAfterFirstReadTest {
   private static final GatewayFixture FIX = GatewayFixture.create(Map.of());
 
@@ -76,7 +79,7 @@ class UpstreamsFileAfterFirstReadTest {
 
   @Test
   @DisplayName(
-      "SC-GW-019 — clé connue absente d'un fichier lisible : api:80 et WARN qui nomme la clé")
+      "SC-GW-019, SC-RETRAIT-011 — clé connue absente d'un fichier lisible : service Java et WARN qui nomme la clé")
   void missingKeyFallsBackToDefaultAndIsNamed() {
     String without =
         FIX.upstreamsContent(Map.of())
@@ -87,8 +90,8 @@ class UpstreamsFileAfterFirstReadTest {
     try (LogCapture logs = new LogCapture()) {
       FIX.writeRaw(without);
 
-      // « api » n'existe pas ici : l'envoi vers api:80 donne 502.
-      awaitMe("HTTP 502");
+      // TargetRecorder répond la cible à la place du service, sans l'appeler.
+      awaitMe("identity:8080");
       assertThat(logs.events())
           .anyMatch(e ->
               e.getLevel() == Level.WARN && e.getFormattedMessage().contains("IDENTITY_UPSTREAM"));
