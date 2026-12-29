@@ -76,7 +76,10 @@ jobs:
               echo "::error::mutation $1 non détectée (code $code)"; exit 1
             fi
           }
+          # Les accents graves sont du SQL : apostrophes voulues (SC2016).
+          # shellcheck disable=SC2016
           mutate colonne 's/`email` varchar(180) NOT NULL/`email` varchar(181) NOT NULL/'
+          # shellcheck disable=SC2016
           mutate index '/^  UNIQUE KEY `UNIQ_8D93D649E7927C74`/s/UNIQUE KEY/KEY/'
           mutate version 's/Version20261128000100/Version20261128000101/'
 
