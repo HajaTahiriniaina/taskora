@@ -21,11 +21,17 @@ if A=$(amonts) && [ -n "$A" ]; then
   done
 else bad "amonts illisibles"; fi
 
-# En-têtes que les services Spring posent sur leur refus anonyme, et que Symfony ne pose pas.
+# Sans jeton, seul Spring Security répond 401 avec ces trois en-têtes ; Symfony n'en pose aucun sur son refus.
+# Pas de « Pragma » : le point d'entrée d'identity et de board pose déjà « Cache-Control » (comme Symfony), et
+# Spring Security n'ajoute alors ni Pragma ni Expires.
 for p in /api/me /api/boards; do
   h=$(curl -s -m 5 -D - -o /dev/null "$BASE$p" | tr -d '\r') || h=""
-  { grep -qix 'x-xss-protection: 0' <<< "$h" && grep -qix 'pragma: no-cache' <<< "$h"; } ||
-    bad "$p : la réponse ne vient pas d'un service Spring"
+  spring=1
+  grep -qE '^HTTP/[0-9.]+ 401( |$)' <<< "$h" || spring=0
+  for e in 'x-content-type-options: nosniff' 'x-xss-protection: 0' 'x-frame-options: deny'; do
+    grep -qix "$e" <<< "$h" || spring=0
+  done
+  [ "$spring" = 1 ] || bad "$p : la réponse ne vient pas d'un service Spring"
 done
 
 if w=$(docker logs --since "${MIN}m" "$PROJET-web-1" 2>&1); then
