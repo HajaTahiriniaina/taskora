@@ -4,7 +4,7 @@ name: board-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « board_service » du job « changes » :
 # services/board-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
-# backend/migrations/** et docker/mariadb/** (schéma taskora des IT, script d'init), ce fichier ;
+# docker/mariadb/** (schéma taskora des IT, script d'init), ce fichier ;
 # PR et push sur main.
 on:
   workflow_call:

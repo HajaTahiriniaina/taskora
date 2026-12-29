@@ -42,6 +42,7 @@ jobs:
       frontend: ${{ steps.diff.outputs.frontend }}
       gateway: ${{ steps.diff.outputs.gateway }}
       controles: ${{ steps.diff.outputs.controles }}
+      retrait_schema: ${{ steps.diff.outputs.retrait_schema }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,15 +91,15 @@ jobs:
           identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
           identity_security="$(match '^(services/(.*/)?pom\.xml$|\.github/workflows/identity-security\.yml$)')"
           # docker/mariadb/ : schéma d'une base neuve et script d'init, lus par les IT.
-          board_service="$(match '^(services/board-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
+          board_service="$(match '^(services/board-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
           board_security="$(match '^(services/board-service/pom\.xml$|services/pom\.xml$|\.github/workflows/board-security\.yml$)')"
           # attachment-service (phase 4, demande AT1) ; attachment_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par AttachmentDbPrivilegesIT) et les contrats du service.
-          attachment_service="$(match '^(services/attachment-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
+          attachment_service="$(match '^(services/attachment-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
           attachment_security="$(match '^(services/attachment-service/pom\.xml$|services/pom\.xml$|\.github/workflows/attachment-security\.yml$)')"
           # notification-service (phase 5, demande NT1) ; notification_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par NotificationDbPrivilegesIT) et les contrats repris.
-          notification_service="$(match '^(services/notification-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
+          notification_service="$(match '^(services/notification-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
           notification_security="$(match '^(services/notification-service/pom\.xml$|services/pom\.xml$|\.github/workflows/notification-security\.yml$)')"
           import_service="$(match '^(services/import-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/import-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docs/contracts/openapi/attachment-service\.imports\.internal\.yaml$|\.github/scripts/import-trello-leak-check\.sh$|\.github/workflows/import-service\.yml$)|^\.github/actions/maven-mirror/')"
           import_security="$(match '^(services/import-service/pom\.xml$|services/pom\.xml$|\.github/workflows/import-security\.yml$)')"
@@ -111,6 +112,9 @@ jobs:
           frontend="$(match '^(frontend/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
           controles="$(match '^(docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
+
+          # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
+          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/workflows/retrait-schema\.yml$)')"
 
           # Sur push vers main : ni les jobs de sécurité ni les contrôles (PR seulement).
           if [ "$EVENT" = push ]; then
@@ -135,6 +139,7 @@ jobs:
             echo "frontend=$frontend"
             echo "gateway=$gateway"
             echo "controles=$controles"
+            echo "retrait_schema=$retrait_schema"
           } | tee -a "$GITHUB_OUTPUT"
 
   identity-service:
@@ -290,11 +295,33 @@ jobs:
       contents: read
     uses: ./.github/workflows/controles.yml
 
+  retrait-schema:
+    needs: changes
+    if: needs.changes.outputs.retrait_schema == 'true' && github.event_name != 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/retrait-schema.yml
+
+  # SC-RETRAIT-016, sur chaque PR et push : aucune trace active de Symfony hors de la liste nommée.
+  retrait-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint du contrôle
+        run: shellcheck -S warning .github/scripts/retrait-traces-check.sh
+      - name: SC-RETRAIT-016
+        run: .github/scripts/retrait-traces-check.sh
+
   # Seul check requis par la protection de branche. Toujours exécuté (même après un échec ou une
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, gateway-service, gateway-security, gateway-compat, controles]
+    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

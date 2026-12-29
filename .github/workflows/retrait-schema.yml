@@ -1,24 +1,13 @@
-# Retrait de Symfony, lot R1a (docs/specs/phase-8-retrait-symfony.md §2.1, §2.2 ; SC-RETRAIT-001, 003, 005) :
-# schéma d'une base neuve et générateur des clés JWT. L'installation neuve et la base reprise sont jouées
-# par rehearsal-retrait.yml. Hors de ci.yml / ci-gate.
+# Schéma d'une base neuve et générateur des clés JWT (docs/specs/phase-8-retrait-symfony.md §2.1, §2.2 ;
+# SC-RETRAIT-001, 003, 005). L'installation neuve et la base reprise sont jouées par rehearsal-retrait.yml.
 name: retrait-schema
 
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « retrait_schema » : requis par ci-gate.
 on:
+  workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - docker/mariadb/**
-      - docker/attachment-init/**
-      - docker-compose.yml
-      - docker-compose.identity-dev.yml
-      - services/*/src/test/resources/schema/taskora-schema.sql
-      - .github/workflows/retrait-schema.yml
 
 permissions: {}
-
-concurrency:
-  group: retrait-schema-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   statique:
@@ -61,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           source=docker/mariadb/initdb.d/05-taskora-schema.sql
-          mutate() { # nom, programme sed
+          mutate() { # nom, programme sed, message attendu
             sed -e "$2" "$source" > "$RUNNER_TEMP/$1.sql"
             if cmp -s "$source" "$RUNNER_TEMP/$1.sql"; then
               echo "::error::mutation $1 sans effet"; exit 1
@@ -69,11 +58,16 @@ jobs:
             code=0
             docker/mariadb/tools/test-initdb-schema.sh "$RUNNER_TEMP/$1.sql" > "$RUNNER_TEMP/$1.log" 2>&1 || code=$?
             cat "$RUNNER_TEMP/$1.log"
-            [ "$code" = 1 ] || { echo "::error::mutation $1 non détectée (code $code)"; exit 1; }
+            if [ "$code" != 1 ] || ! grep -F "$3" "$RUNNER_TEMP/$1.log" > /dev/null; then
+              echo "::error::mutation $1 non détectée (code $code)"; exit 1
+            fi
           }
           # Les accents graves sont du SQL : apostrophes voulues (SC2016).
           # shellcheck disable=SC2016
-          mutate colonne 's/`email` varchar(180) NOT NULL/`email` varchar(181) NOT NULL/'
+          mutate colonne 's/`email` varchar(180) NOT NULL/`email` varchar(181) NOT NULL/' \
+            "tables différentes de la copie de test"
           # shellcheck disable=SC2016
-          mutate index '/^  UNIQUE KEY `UNIQ_8D93D649E7927C74`/s/UNIQUE KEY/KEY/'
-          mutate version 's/Version20261128000100/Version20261128000101/'
+          mutate index '/^  UNIQUE KEY `UNIQ_8D93D649E7927C74`/s/UNIQUE KEY/KEY/' \
+            "tables différentes de la copie de test"
+          mutate version 's/Version20261128000100/Version20261128000101/' \
+            "versions Doctrine différentes"

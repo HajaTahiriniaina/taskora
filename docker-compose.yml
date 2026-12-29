@@ -336,7 +336,7 @@ services:
   # compteraient dans mem_limit), aucun port publié (surcouche attachment-dev pour 127.0.0.1:8084).
   # Réseaux : backend (base, nginx) et converter (Gotenberg, T3). La sortie vers S3 n'existe qu'avec
   # docker-compose.attachment-s3.yml ; le volume uploads n'est monté qu'avec docker-compose.attachment-local.yml.
-  # Jamais env_file: backend/.env (APP_SECRET, JWT_PASSPHRASE…) ; le service refuse de démarrer si
+  # Jamais env_file d'un autre service (APP_SECRET, JWT_PASSPHRASE…) ; le service refuse de démarrer si
   # INTERNAL_API_SECRET, INTERNAL_SECRET_BOARD_TO_SYMFONY, INTERNAL_SECRET_IDENTITY_TO_BOARD ou
   # JWT_PASSPHRASE lui sont fournis (U12).
   # Les paramètres NON secrets du stockage (pilote, bucket, région, point d'accès, préfixe, URL publique)
@@ -412,7 +412,7 @@ services:
   # sur /tmp (aucun fichier volumineux : charges push < 4 Ko), aucun port publié (surcouche
   # notification-dev pour 127.0.0.1:8085), réseau interne « backend » SEUL : la sortie vers les services
   # push n'existe qu'avec docker-compose.notification-egress.yml (à partir de T2).
-  # Jamais env_file: backend/.env : le service refuse de démarrer si INTERNAL_API_SECRET, un secret
+  # Jamais env_file d'un autre service : le service refuse de démarrer si INTERNAL_API_SECRET, un secret
   # interne d'un autre appelant, JWT_PASSPHRASE, JWT_SECRET_KEY ou AWS_SECRET_ACCESS_KEY lui sont fournis.
   # Clés VAPID : variables NOTIFICATION_VAPID_* du .env racine, VIDES en T0 (Web Push non configuré,
   # aucun envoi) ; les valeurs d'exploitation sont fournies par l'utilisateur avant T2.
@@ -473,7 +473,7 @@ services:
   # import-service (I-ADR-6, SC-IMPORT-036) : non root (10005), lecture seule, tmpfs borné sur /tmp
   # (2 × 105 Mio ; ses pages comptent dans mem_limit), aucun port publié, réseau interne « backend »
   # SEUL : la sortie vers Trello n'existe qu'avec docker-compose.import-egress.yml (à partir de T1, Q-T1-1).
-  # Jamais env_file: backend/.env : le service refuse de démarrer si un secret d'un autre service,
+  # Jamais env_file d'un autre service : le service refuse de démarrer si un secret d'un autre service,
   # JWT_PASSPHRASE, AWS_SECRET_ACCESS_KEY, TRELLO_KEY ou TRELLO_TOKEN lui sont fournis.
   import:
     build:

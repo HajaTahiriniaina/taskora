@@ -4,7 +4,7 @@ name: attachment-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « attachment_service » du job « changes » :
 # services/attachment-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
-# contrats attachment-service*.yaml et symfony.internal.yaml, docker/mariadb/** (schéma taskora des IT,
+# contrats attachment-service*.yaml et effects.internal.yaml, docker/mariadb/** (schéma taskora des IT,
 # script d'init exécuté par AttachmentDbPrivilegesIT), ce fichier ; PR et push sur main.
 # Aucune publication d'image en T0.
 on:

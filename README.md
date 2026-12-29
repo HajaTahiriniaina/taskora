@@ -121,15 +121,6 @@ Droits IAM minimaux pour la clé (remplacer le bucket / préfixe) :
 
 Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…).
 
-## Comptes de démonstration (environnement local)
-
-Créés pendant les tests, présents tant que le volume `db_data` existe (`docker compose down -v` les efface) :
-
-| Compte | Mot de passe | Tableaux |
-|---|---|---|
-| `alice12934@test.io` | `password123` | Sprint 1 (propriétaire), Démo charge 6000 cartes / 12 colonnes, Démo charge 9000 cartes / 300 colonnes |
-| `bob12934@test.io` | `password123` | Sprint 1 (membre) |
-
 ## Développement local
 
 Services Java (JDK 25) : depuis `services/`, `./mvnw -pl <module> -am verify` (Testcontainers) ; les surcouches `docker-compose.*-dev.yml` publient un service sur la boucle locale.

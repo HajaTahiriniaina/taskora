@@ -4,7 +4,7 @@ name: notification-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « notification_service » du job « changes » :
 # services/notification-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
-# contrats notification-service*.yaml, symfony.internal.yaml et board-service.internal.yaml,
+# contrats notification-service*.yaml, effects.internal.yaml et board-service.internal.yaml,
 # docker/mariadb/** (schéma taskora des IT, script d'init exécuté par NotificationDbPrivilegesIT), ce
 # fichier ; PR et push sur main. Aucune publication d'image en T0. Aucun appel à un service push réel.
 on:
