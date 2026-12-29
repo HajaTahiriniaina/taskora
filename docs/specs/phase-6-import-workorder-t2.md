@@ -310,6 +310,8 @@ Revue : intégrité des tests ; chaque lecture du §5 suivie jusqu'à son compte
 
 Un transfert réussi par Symfony ne répondrait pas non plus : Guzzle suit la redirection sans l'écrire nulle part.
 
+**Réponse du 29/12/2026 : pas de redirection** (trois pièces, `statut 200` seul ; D-QT23 dans [decisions.md](decisions.md)). La bascule n'est plus bloquée par cette question.
+
 ### Vérification par l'utilisateur
 À faire par l'utilisateur seul, dans son Terminal (zsh). Le jeton est saisi sans affichage : il n'est ni dans l'historique, ni dans la liste des processus, ni dans un fichier. Seuls les statuts et les noms d'hôtes sont affichés ; le fichier téléchargé est jeté.
 
