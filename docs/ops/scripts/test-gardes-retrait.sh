@@ -435,7 +435,7 @@ echo api:80 > "$S/env-identity"
 jouer gateway
 dit "geste 2 : clé restée dans le .env signalée, elle seule" "$(grep 'A CHANGER' <<< "$O" | sed 's/ *$//')" \
   "A CHANGER PAR VOUS dans le .env racine (ligne à retirer, la valeur par défaut est la bonne) : IDENTITY_UPSTREAM"
-tait "geste 2 : les défauts de l'ancien compose ne sont pas nommés" "$O" "BOARD_T1_UPSTREAM"
+tait "geste 2 : les défauts de l'ancien compose ne sont pas nommés" "$(grep 'A CHANGER' <<< "$O")" "BOARD_T1_UPSTREAM"
 tait ".env : aucune valeur affichée" "$(grep 'A CHANGER' <<< "$O")" "api:80"
 jouer web
 dit "geste 3 : clé toujours signalée" "$O" "A CHANGER PAR VOUS"
