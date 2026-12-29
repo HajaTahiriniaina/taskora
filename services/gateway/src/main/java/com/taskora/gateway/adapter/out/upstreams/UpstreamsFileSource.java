@@ -49,6 +49,9 @@ public final class UpstreamsFileSource
   private static final Pattern LINE =
       Pattern.compile(
           "^\\s*map\\s+\"\"\\s+\\$([a-z0-9_]+)\\s*\\{\\s*default\\s+\"([^\"]*)\"\\s*;\\s*\\}\\s*$");
+  // « set » échoue tant que le fichier porte api:80 : seule la réécriture par « init » répare.
+  private static final String REPAIR_COMMAND =
+      "docker compose run --rm --no-deps --entrypoint taskora-upstream web init --replace-api";
   private static final String LOGIN_LIMIT_VARIABLE = "gateway_login_limit";
   // Quantificateur possessif : coût linéaire, même sur une très longue ligne.
   private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_]++");
@@ -215,12 +218,11 @@ public final class UpstreamsFileSource
             address(effective, family)));
     refused.forEach((family, value) ->
         LOG.warn(
-            "Fichier d'amonts : {}={} refusé, {} utilisé. Corriger : taskora-upstream set {}={}",
+            "Fichier d'amonts : {}={} refusé, {} utilisé. Réparer : {}",
             family.key(),
             value,
             address(effective, family),
-            family.key(),
-            address(effective, family)));
+            REPAIR_COMMAND));
     report(previous, next);
     current = next;
     applyLoginLimit(variables.get(LOGIN_LIMIT_VARIABLE));

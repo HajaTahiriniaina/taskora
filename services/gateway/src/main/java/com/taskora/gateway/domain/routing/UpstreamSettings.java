@@ -10,8 +10,10 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * pour {@link Family#DEFAULT}.
  */
 public final class UpstreamSettings {
-  /** Ancienne valeur, que peut encore porter un fichier d'amonts : jamais prise. */
-  private static final String REFUSED_HOST_PORT = "api:80";
+  /** Ancien amont, que peut encore porter un fichier d'amonts : jamais pris. */
+  private static final String REFUSED_HOST_PREFIX = "api:";
+
+  private static final int REFUSED_PORT = 80;
 
   private static final int MAX_PORT = 65_535;
   private static final Pattern FORMAT = Pattern.compile("^[a-z0-9.-]+:[0-9]{1,5}$");
@@ -53,10 +55,13 @@ public final class UpstreamSettings {
    * Indique si une valeur, bien que lisible, ne doit jamais devenir un amont.
    *
    * @param hostPort valeur lue dans le fichier d'amonts
-   * @return vrai pour {@code api:80} exactement
+   * @return vrai pour l'hôte {@code api} avec un port qui vaut 80, quelle que soit son écriture
+   *     ({@code api:80}, {@code api:080}, {@code api:0080}) ; faux pour une valeur hors format
    */
   public static boolean isRefused(String hostPort) {
-    return REFUSED_HOST_PORT.equals(hostPort);
+    return isValidFormat(hostPort)
+        && hostPort.startsWith(REFUSED_HOST_PREFIX)
+        && port(hostPort) == REFUSED_PORT;
   }
 
   /**
@@ -76,8 +81,13 @@ public final class UpstreamSettings {
    * @return vrai pour un port de 1 à 65535
    */
   public static boolean hasUsablePort(String hostPort) {
-    int port = Integer.parseInt(hostPort.substring(hostPort.lastIndexOf(':') + 1));
+    int port = port(hostPort);
     return port >= 1 && port <= MAX_PORT;
+  }
+
+  /** Port d'une valeur au bon format : au plus 5 chiffres, sans débordement possible. */
+  private static int port(String hostPort) {
+    return Integer.parseInt(hostPort.substring(hostPort.lastIndexOf(':') + 1));
   }
 
   /**

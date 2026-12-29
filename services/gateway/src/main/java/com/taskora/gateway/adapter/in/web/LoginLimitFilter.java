@@ -157,8 +157,7 @@ public final class LoginLimitFilter implements WebFilter, Ordered {
     headers.set(HttpHeaders.CONTENT_TYPE, "application/json");
     headers.set(HttpHeaders.CACHE_CONTROL, "no-cache, private");
     headers.set(HttpHeaders.RETRY_AFTER, Long.toString(seconds));
-    headers.setContentLength(REFUSAL.length);
-    return response.writeWith(Mono.just(response.bufferFactory().wrap(REFUSAL)));
+    return ResponseBodies.write(response, REFUSAL);
   }
 
   /** {@code X-Real-IP}, réécrit par nginx ; {@code X-Forwarded-For} n'est jamais lu. */
