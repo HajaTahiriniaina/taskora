@@ -213,7 +213,8 @@ gs() { # nom ARGUMENT [VAR=val...] : joue le script ; sortie dans $G, code dans 
   N=$((${N:-0} + 1))
   G="$OUT/logs/$(printf '%02d' "$N")-$1.log"
   shift 2
-  "${GOENV[@]}" "$@" bash "$SCRIPT" "$arg" > "$G" 2>&1 < /dev/null
+  # Borné : un script qui ne se termine pas est un échec (code 124), jamais une répétition qui pend.
+  "${GOENV[@]}" "$@" timeout 600 bash "$SCRIPT" "$arg" > "$G" 2>&1 < /dev/null
   RC=$?
   echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
@@ -401,6 +402,28 @@ dit "reprise" "reprise : un essai précédent a été coupé"
 dit "retour d'abord" "RETOUR CONFIRME"
 dit "puis succès" "WEB MIS A JOUR"
 log "DUREE reprise et mise à jour : $((SECONDS - t0)) s"
+
+etape M6b "double Ctrl-C pendant une relance qui a d'abord repris un essai coupé"
+gs retour-avant-reprise retour
+expect "retour, code" "$RC" 0
+gs coupure-bis "$SHA" MAJ_PANNE=apres-recreation:coupure
+expect "tué" "$RC" 137
+lancer reprise-signal apres-recreation:attente
+grep -qF "reprise : un essai précédent a été coupé" "$G" && ok "reprise jouée avant la recréation" || ko "reprise absente"
+kill -INT -- "-$GO_PID"
+sleep 1
+kill -INT -- "-$GO_PID" 2> /dev/null
+end=$((SECONDS + 300))
+while kill -0 "$GO_PID" 2> /dev/null; do
+  [ "$SECONDS" -lt "$end" ] || die "le script ne se termine pas après le Ctrl-C"
+  sleep 1
+done
+fin_lancement
+[ "$RC" != 0 ] && ok "code non nul ($RC)" || ko "Ctrl-C ignoré après la reprise"
+absent "pas de succès annoncé" "WEB MIS A JOUR"
+inchange "Ctrl-C après reprise"
+gs apres-reprise "$SHA"
+expect "mise à jour, code" "$RC" 0
 
 etape M7 "relance après succès : rien à faire"
 ID_APRES="$(web_id)"
