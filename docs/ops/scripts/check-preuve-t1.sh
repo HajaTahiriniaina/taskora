@@ -1,5 +1,5 @@
 #!/bin/bash
-# Atteste l'essai dans le navigateur d'identity et de board-T1 (commandes-gateway.md §2), avant de s'appuyer
+# Atteste l'essai dans le navigateur d'identity et de board-T1 (commandes-gateway.md §4), avant de s'appuyer
 # sur leurs lignes du registre. LECTURE SEULE : journaux de web, identity et board, amonts, et deux requêtes
 # anonymes. Aucun contenu, jeton ni adresse n'est affiché.
 # Usage : check-preuve-t1.sh [MINUTES]   (défaut 15 : durée écoulée depuis le début de l'essai)
