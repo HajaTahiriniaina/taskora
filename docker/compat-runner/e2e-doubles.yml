@@ -3,13 +3,6 @@
 # mêmes noms de réseaux, mais internes, donc aucune sortie vers Internet. Plages d'adresses publiques, comme
 # dans les répétitions : le filtre d'adresses des services refuse les plages privées.
 services:
-  # Symfony a Internet par « default » : si une route lui revenait par erreur, l'appel échouerait ici.
-  api:
-    extra_hosts:
-      - fcm.googleapis.com:127.0.0.1
-      - api.trello.com:127.0.0.1
-      - trello.com:127.0.0.1
-
   notification:
     networks: [backend, push_egress]
     environment:

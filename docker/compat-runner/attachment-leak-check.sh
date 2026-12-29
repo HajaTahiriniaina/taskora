@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Contrôle de fuite d'attachment-compat (docs/ci/requests/backend.md AT3 point 6.5, AT9.4).
+# Contrôle de fuite sur les journaux de la pile e2e (docs/ci/requests/backend.md AT3 point 6.5, AT9.4).
 #
-#   attachment-leak-check.sh <dossier des journaux capturés par attachment-stack.sh capture>
+#   attachment-leak-check.sh <dossier avec compose-*.log (toute la pile) et attachment-*.log (sans préfixe)>
 #
 # compose-*.log : secrets éphémères (lus dans l'environnement du job), identifiants AWS factices,
 # jetons et URL présignées. attachment-*.log, à tout niveau : en plus, noms, clés, comptes, jetons,
@@ -21,7 +21,7 @@ leak=""
 found() { leak="$leak $1"; }
 
 # --- tous les journaux
-for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD NOTIFICATION_VAPID_PRIVATE_KEY; do
   if [ -n "${!name:-}" ] && grep -qF -- "${!name}" "${all[@]}" "${att[@]}"; then found "$name"; fi
 done
 for fake in ci-api-access-key-factice ci-api-secret-key-factice ci-attachment-access-key-factice ci-attachment-secret-key-factice compat-test-secret-key-factice; do
@@ -36,9 +36,9 @@ for param in X-Amz-Signature X-Amz-Credential X-Amz-Security-Token; do
   if [ -n "$bad" ]; then found "$param-en-clair"; fi
 done
 
-# --- T4 : lignes d'api, board, web et attachment relatives à /internal/ (docs/ci/requests/attachment-t4.md) :
+# --- T4 : lignes de board, web et attachment relatives à /internal/ (docs/ci/requests/attachment-t4.md) :
 # ni clé de stockage ni nom semé (les secrets sont déjà contrôlés sur tous les journaux, ci-dessus).
-internal="$(grep -hE '^(api|board|web|attachment)-[0-9]+ +\|.*/internal/' "${all[@]}" || true)"
+internal="$(grep -hE '^(board|web|attachment)-[0-9]+ +\|.*/internal/' "${all[@]}" || true)"
 if grep -qE '[0-9]{4}/[0-9]{2}/[a-f0-9]{32}' <<< "$internal"; then found "clé-de-stockage(/internal/)"; fi
 if grep -qF 't4-compat-' <<< "$internal"; then found "« t4-compat- »(/internal/)"; fi
 

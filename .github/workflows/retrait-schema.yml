@@ -1,5 +1,6 @@
 # Retrait de Symfony, lot R1a (docs/specs/phase-8-retrait-symfony.md §2.1, §2.2 ; SC-RETRAIT-001, 003, 005) :
-# schéma d'une base neuve sans Doctrine et générateur des clés JWT. Hors de ci.yml / ci-gate.
+# schéma d'une base neuve et générateur des clés JWT. L'installation neuve et la base reprise sont jouées
+# par rehearsal-retrait.yml. Hors de ci.yml / ci-gate.
 name: retrait-schema
 
 on:
@@ -10,7 +11,6 @@ on:
       - docker/attachment-init/**
       - docker-compose.yml
       - docker-compose.identity-dev.yml
-      - backend/**
       - services/*/src/test/resources/schema/taskora-schema.sql
       - .github/workflows/retrait-schema.yml
 
@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - name: Lint (shellcheck, actionlint)
         run: |
-          shellcheck -x -S warning docker/mariadb/tools/{taskora-schema,test-initdb-schema,test-retrait-stack}.sh
+          shellcheck -x -S warning docker/mariadb/tools/test-initdb-schema.sh
           shellcheck -x -S warning docker/attachment-init/{jwt-keys,test-jwt-keys}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/retrait-schema.yml
       - name: Forme de 05-taskora-schema.sql
@@ -46,19 +46,17 @@ jobs:
           docker run --rm --network none --entrypoint sh -v "$PWD/docker/attachment-init:/t:ro" \
             taskora-attachment-init:ci /t/test-jwt-keys.sh /usr/local/bin/jwt-keys
 
-  contre-doctrine:
-    name: schéma contre les migrations Doctrine
+  # Le contrôle doit savoir échouer : chaque fichier muté doit être refusé.
+  mutations:
+    name: mutations du schéma refusées
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: 05-taskora-schema.sql égal aux migrations réelles
-        run: docker/mariadb/tools/taskora-schema.sh --check-initdb
-      # Le contrôle doit savoir échouer : chaque fichier muté doit sortir en 1 avec « DÉRIVE ».
       - name: Mutations (colonne, index, version) refusées
         run: |
           set -euo pipefail
@@ -69,12 +67,9 @@ jobs:
               echo "::error::mutation $1 sans effet"; exit 1
             fi
             code=0
-            docker/mariadb/tools/taskora-schema.sh --check-initdb --initdb-file "$RUNNER_TEMP/$1.sql" \
-              > "$RUNNER_TEMP/$1.log" 2>&1 || code=$?
+            docker/mariadb/tools/test-initdb-schema.sh "$RUNNER_TEMP/$1.sql" > "$RUNNER_TEMP/$1.log" 2>&1 || code=$?
             cat "$RUNNER_TEMP/$1.log"
-            if [ "$code" != 1 ] || ! grep 'DÉRIVE' "$RUNNER_TEMP/$1.log" > /dev/null; then
-              echo "::error::mutation $1 non détectée (code $code)"; exit 1
-            fi
+            [ "$code" = 1 ] || { echo "::error::mutation $1 non détectée (code $code)"; exit 1; }
           }
           # Les accents graves sont du SQL : apostrophes voulues (SC2016).
           # shellcheck disable=SC2016
@@ -82,16 +77,3 @@ jobs:
           # shellcheck disable=SC2016
           mutate index '/^  UNIQUE KEY `UNIQ_8D93D649E7927C74`/s/UNIQUE KEY/KEY/'
           mutate version 's/Version20261128000100/Version20261128000101/'
-
-  pile:
-    name: pile compose (volume existant puis neuf)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Volume existant intact, volume neuf sans migration, clés lues des deux côtés
-        run: docker/mariadb/tools/test-retrait-stack.sh

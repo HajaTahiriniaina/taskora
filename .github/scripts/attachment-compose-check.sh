@@ -63,7 +63,7 @@ check "jwt-public : aucun réseau" "$(a '.services["jwt-public"].network_mode')"
 check "jwt-public : lecture seule de jwt_keys" "$(a '[.services["jwt-public"].volumes[] | select(.source=="jwt_keys" and .read_only==true)] | length')" "1"
 check "db-init : profil attachment" "$(a '.services["db-init"].profiles | index("attachment") != null')" "true"
 check "database et db-init reçoivent ATTACHMENT_DB_PASSWORD" "$(a '[.services.database.environment, .services["db-init"].environment | has("ATTACHMENT_DB_PASSWORD")] | all')" "true"
-check "amonts ATTACHMENT_T1..T4 de web" "$(a '[.services.web.environment | to_entries[] | select(.key|test("^ATTACHMENT_T[1-4]_UPSTREAM$")) | .value] | "\(length):\(unique | join(","))"')" "4:api:80"
+check "amonts ATTACHMENT_T1..T4 de web" "$(a '[.services.web.environment | to_entries[] | select(.key|test("^ATTACHMENT_T[1-4]_UPSTREAM$")) | .value] | "\(length):\(unique | join(","))"')" "4:attachment:8080"
 check "8088 non publiée par docker-compose.yml" "$(a '[.services.web.ports[]? | select(.target == 8088)] | length')" "0"
 
 # 3. Surcouches.
@@ -93,27 +93,20 @@ unset cfg
 
 # 5. U14 et R-ATT9 : la définition des autres services ne change pas quand les variables ATTACHMENT_*
 #    (ou la clé AWS d'attachment) varient. Empreintes seulement, aucune valeur affichée.
-#    Exception T4 (D-ATT-T4-1) : « api » reçoit INTERNAL_SECRET_BOARD_TO_ATTACHMENT, et elle seule change
-#    chez lui (vérifié ci-dessous ; porteurs exacts au point 6).
+#    Porteurs exacts du secret au point 6.
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment)
-for svc in identity board api database web db-init converter; do
+for svc in identity board database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
-  for variant in ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080 ATTACHMENT_ROUTING_MARKER=on \
+  for variant in ATTACHMENT_T1_UPSTREAM=variante:1 ATTACHMENT_T4_UPSTREAM=variante:1 ATTACHMENT_ROUTING_MARKER=on \
     ATTACHMENT_AWS_ACCESS_KEY_ID=variante ATTACHMENT_AWS_SECRET_ACCESS_KEY=variante STORAGE_DRIVER=s3 AWS_S3_BUCKET=variante \
     INTERNAL_SECRET_BOARD_TO_ATTACHMENT=variante ATTACHMENT_UPLOAD_CONCURRENCY=2; do
     case "$svc:$variant" in
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
       web:ATTACHMENT_T*) continue ;;
-      api:INTERNAL_SECRET_BOARD_TO_ATTACHMENT=*) continue ;;
     esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done
 done
-
-without_secret() { jq -S 'del(.services.api.environment.INTERNAL_SECRET_BOARD_TO_ATTACHMENT) | .services.api' | cksum; }
-check "api : seul le second secret de stockage varie" \
-  "$(INTERNAL_SECRET_BOARD_TO_ATTACHMENT=variante "${DC[@]}" "${all[@]}" config --format json | without_secret)" \
-  "$("${DC[@]}" "${all[@]}" config --format json | without_secret)"
 
 # 6. T4 (A-ATT-26) : porteurs exacts du secret et de l'adresse fixe du port de stockage, dans les quatre
 #    états. Seuls des noms de services et des booléens sont comparés.
@@ -126,14 +119,14 @@ state() { # libellé, secret, adresse, porteurs attendus du secret, porteurs att
   cfg6="$(INTERNAL_SECRET_BOARD_TO_ATTACHMENT="$2" STORAGE_INTERNAL_URL="$3" "${DC[@]}" "${all[@]}" config --format json)"
   check "T4 $1 : porteurs du secret" "$(carriers INTERNAL_SECRET_BOARD_TO_ATTACHMENT <<< "$cfg6")" "$4"
   check "T4 $1 : porteurs de l'adresse" "$(carriers STORAGE_INTERNAL_URL <<< "$cfg6")" "$5"
-  check "T4 $1 : services déclarant le secret" "$(declared INTERNAL_SECRET_BOARD_TO_ATTACHMENT <<< "$cfg6")" "api,attachment,board"
+  check "T4 $1 : services déclarant le secret" "$(declared INTERNAL_SECRET_BOARD_TO_ATTACHMENT <<< "$cfg6")" "attachment,board"
   check "T4 $1 : services déclarant l'adresse" "$(declared STORAGE_INTERNAL_URL <<< "$cfg6")" "board"
 }
 state "à vide" "" "" "" ""
-state "secret seul" variante "" "api,attachment" ""
+state "secret seul" variante "" "attachment" ""
 state "adresse seule" "" http://web:8088 "" "board"
-state "secret et adresse" variante http://web:8088 "api,attachment,board" "board"
-for svc in identity api database web db-init converter attachment; do
+state "secret et adresse" variante http://web:8088 "attachment,board" "board"
+for svc in identity database web db-init converter attachment; do
   check "$svc inchangé avec STORAGE_INTERNAL_URL" \
     "$(STORAGE_INTERNAL_URL=http://web:8088 "${DC[@]}" "${all[@]}" config --hash "$svc")" \
     "$("${DC[@]}" "${all[@]}" config --hash "$svc")"

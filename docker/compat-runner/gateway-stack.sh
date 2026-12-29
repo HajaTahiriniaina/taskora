@@ -24,13 +24,13 @@ for tool in docker curl jq openssl awk; do command -v "$tool" > /dev/null || fai
 
 for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY \
   INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD \
-  ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET; do
+  ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD; do
   value="$(openssl rand -hex 32)"
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$value"; fi
   export "$name=$value"
 done
-export WEB_BIND=127.0.0.1 WEB_PORT API_BIND=127.0.0.1 DB_BIND=127.0.0.1
-export API_PORT="$((WEB_PORT + 1))" DB_PORT="$((WEB_PORT + 2))"
+export WEB_BIND=127.0.0.1 WEB_PORT DB_BIND=127.0.0.1
+export DB_PORT="$((WEB_PORT + 2))"
 export IDENTITY_UPSTREAM=identity:8080 TRASH_PURGE_OWNER=board
 export BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080
 export BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080
@@ -56,7 +56,7 @@ cleanup() {
 
 stack_up() {
   trap cleanup EXIT
-  $COMPOSE up -d --build --wait --wait-timeout 900 database api identity board attachment notification converter gateway web
+  $COMPOSE up -d --build --wait --wait-timeout 900 database identity board attachment notification converter gateway web
   local deadline=$((SECONDS + 180))
   until curl -fs -o /dev/null "$BASE/api/health"; do
     [ "$SECONDS" -lt "$deadline" ] || fail "web non prêt"

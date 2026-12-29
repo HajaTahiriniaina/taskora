@@ -37,12 +37,11 @@ jobs:
           cache: maven
           cache-dependency-path: services/**/pom.xml
       - uses: ./.github/actions/maven-mirror
-      # §B6 : le schéma taskora des IT (src/test/resources/schema/taskora-schema.sql) doit être
-      # exactement celui des migrations Doctrine de backend/migrations. Code 1 + diff si dérive :
-      # régénérer avec docker/mariadb/tools/taskora-schema.sh (BackTesteur) puis commiter.
-      - name: Schéma taskora des IT à jour (migrations Doctrine)
+      # §B6 : le schéma taskora des IT doit être celui d'une base neuve (docker/mariadb/initdb.d/05-taskora-schema.sql,
+      # référence depuis le retrait de Symfony, phase 8 §2.1). Contrôle statique des quatre copies, sans PHP.
+      - name: Schéma taskora des IT égal à celui d'une base neuve
         working-directory: .
-        run: docker/mariadb/tools/taskora-schema.sh --check
+        run: docker/mariadb/tools/test-initdb-schema.sh
       # Image des IT : digest seul (Testcontainers refuse « étiquette@digest »), même digest que compose.
       - name: Pré-tirer l'image Testcontainers
         run: docker pull "$BOARD_IT_MARIADB_IMAGE"

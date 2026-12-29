@@ -31,7 +31,6 @@ jobs:
         --profile gateway
       RUNNER_IMAGE: taskora-ci-gateway-runner:local
       WEB_BIND: 127.0.0.1
-      API_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
       # Toutes les tranches sur leur service ; seule la clé de la gateway change entre les passes.
       IDENTITY_UPSTREAM: identity:8080
@@ -61,7 +60,7 @@ jobs:
       IMPORT_ROUTING_MARKER: "on"
       BOARD_GRANT_COMMENT_FILES: "on"
       BOARD_GRANT_TRELLO_IMPORT: "on"
-      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
+      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,7 +103,7 @@ jobs:
         run: |
           health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
           deadline=$((SECONDS + 600))
-          for svc in database api identity board attachment notification import gateway; do
+          for svc in database identity board attachment notification import gateway; do
             until [ "$(health "$svc")" = healthy ]; do
               if [ "$SECONDS" -ge "$deadline" ]; then
                 $COMPOSE ps
@@ -120,31 +119,11 @@ jobs:
           done
           $COMPOSE ps
 
-      # Banc d'essai seulement : identity et Symfony (GatewayRoutingCompatTest commute IDENTITY_UPSTREAM)
-      # inscrivent tour à tour sur la même base, avec deux compteurs indépendants (en production, un seul
-      # des deux inscrit à la fois). identity insère son id dans taskora.user et refuse (503) un id déjà
-      # pris par Symfony. Symfony part donc de 1000000, avant toute inscription : les inserts d'identity,
-      # plus bas, ne font jamais monter ce compteur. L'inverse (identity à 1000000) ne sépare rien : son
-      # insert explicite entraîne celui de Symfony. La base n'est ni recréée ni redémarrée ensuite : le
-      # compteur tient pour toutes les passes.
-      - name: Séparer les ids de Symfony et d'identity
-        id: ids
-        run: |
-          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
-          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
-          echo 'ALTER TABLE user AUTO_INCREMENT = 1000000;' | sql
-          next="$(echo "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user';" | sql)"
-          if [ "$next" != 1000000 ]; then
-            echo "::error::Compteur de taskora.user non ajusté (lu : '$next', attendu : 1000000)"
-            exit 1
-          fi
-          echo "Prochain id de Symfony : $next"
-
       - name: Relever l'état des conteneurs
         id: state
         run: |
           set -euo pipefail
-          for svc in database api converter web identity board attachment notification import gateway; do
+          for svc in database converter web identity board attachment notification import gateway; do
             id="$($COMPOSE ps -q "$svc")"
             [ -n "$id" ] || { echo "::error::$svc sans conteneur"; exit 1; }
             docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$id" > "$RUNNER_TEMP/$svc-state.ref"
@@ -183,29 +162,13 @@ jobs:
           $COMPOSE exec -T web taskora-upstream show | grep -x 'API_GATEWAY_UPSTREAM=legacy'
           docker/compat-runner/gateway-run.sh d GatewayRoutingCompatTest
 
-      # Effet constaté après les passes (comptages seuls) : des comptes des deux côtés, chacun dans sa
-      # plage. Seulement si tout a réussi : les deux côtés ont alors forcément inscrit.
-      - name: Contrôler la séparation des ids
-        run: |
-          # shellcheck disable=SC2016 # variables développées dans le conteneur, pas sur le runner
-          sql() { $COMPOSE exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot --batch --skip-column-names "$MARIADB_DATABASE"'; }
-          seen="$(echo "SELECT CONCAT_WS(' ',
-            (SELECT COUNT(*) > 0 FROM identity.user_account WHERE id < 1000000),
-            (SELECT COUNT(*) FROM identity.user_account WHERE id >= 1000000),
-            (SELECT COUNT(*) > 0 FROM user WHERE id >= 1000000));" | sql)"
-          if [ "$seen" != "1 0 1" ]; then
-            echo "::error::Séparation des ids non constatée (lu : '$seen', attendu : '1 0 1')"
-            exit 1
-          fi
-          echo "Séparation des ids constatée."
-
       # Les tests arrêtent ou redémarrent web, gateway et notification ; aucun conteneur n'est recréé.
       - name: Aucun conteneur recréé, aucun redémarrage hors web, gateway et notification
         if: ${{ !cancelled() && steps.state.outcome == 'success' }}
         run: |
           set -euo pipefail
           status=0
-          for svc in database api converter web identity board attachment notification import gateway; do
+          for svc in database converter web identity board attachment notification import gateway; do
             id="$($COMPOSE ps -aq "$svc")"
             now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$id")"
             ref="$(cat "$RUNNER_TEMP/$svc-state.ref")"

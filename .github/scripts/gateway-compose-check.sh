@@ -76,9 +76,9 @@ check "chemin du fichier d'amonts" "$(a '.services.gateway.environment.GATEWAY_U
 check "SC-GW-025 : limite autorisée par la configuration" "$(a '.services.gateway.environment.GATEWAY_LOGIN_LIMIT_ENABLED')" "true"
 check "SC-GW-025 : compteur par IP coupé" "$(a '.services.gateway.environment.GATEWAY_LOGIN_LIMIT_MAX_FAILURES_PER_IP')" "0"
 
-# 6. web : sans dépendance vers gateway, clés à « legacy » et « off » par défaut.
+# 6. web : sans dépendance vers gateway, clés à « gateway:8080 » et « off » par défaut.
 check "SC-GW-020 : web ne dépend pas de gateway" "$(a '.services.web.depends_on // {} | has("gateway")')" "false"
-check "SC-GW-015 : API_GATEWAY_UPSTREAM par défaut" "$(a '.services.web.environment.API_GATEWAY_UPSTREAM')" "legacy"
+check "SC-GW-015 : API_GATEWAY_UPSTREAM par défaut" "$(a '.services.web.environment.API_GATEWAY_UPSTREAM')" "gateway:8080"
 check "SC-GW-015 : GATEWAY_LOGIN_LIMIT par défaut" "$(a '.services.web.environment.GATEWAY_LOGIN_LIMIT')" "off"
 check "web écrit le volume des amonts" "$(a '[.services.web.volumes[] | select(.source == "web_upstreams") | .read_only // false] | join(",")')" "false"
 
