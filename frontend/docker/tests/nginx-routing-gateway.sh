@@ -334,10 +334,18 @@ body_bounds() { # libellé
   two_mib "$1" POST /api/boards/1/trello-files/retry
 }
 
-raw_uri_and_headers() { # libellé
-  local uri head last='/api/attachments/[1]/preview?y=1&y=2'
-  [ "${2:-}" != gateway ] || last='/api/inconnu//x?y=1&y=2'
-  for uri in '/api/boards/a%2Fb[1]?q[]=%2F&n=a+b%20c' '/api/cards/[1]/comments?x=%5B' "$last"; do
+# « %2F » est décodé avant le choix de l'emplacement : « a%2Fb » n'est capté par aucune tranche et reste sur
+# « location /api/ ». La gateway le reçoit brut ; en « legacy », nginx le répond lui-même (404 exact), et la
+# transmission brute à un service est prouvée par un identifiant aux autres caractères encodés.
+SLASH_URI='/api/boards/a%2Fb[1]?q[]=%2F&n=a+b%20c'
+raw_uri_and_headers() { # libellé, amont témoin (« gateway », ou un service en « legacy »)
+  local uri head out first="$SLASH_URI" last='/api/inconnu//x?y=1&y=2'
+  if [ "${2:-}" != gateway ]; then
+    out="$(legacy_answer "$PORT" GET "$SLASH_URI" notfound)" || fail "$1 : GET $SLASH_URI : $out"
+    first='/api/boards/a%20b%5B[1]?q[]=%2F&n=a+b%20c'
+    last='/api/attachments/[1]/preview?y=1&y=2'
+  fi
+  for uri in "$first" '/api/cards/[1]/comments?x=%5B' "$last"; do
     head="$(curl -s -g --path-as-is -D - -o /dev/null --max-time 10 "$BASE$uri" | tr -d '\r')"
     [ "$(sed -n 's/^X-Uri: //p' <<< "$head")" = "$uri" ] || fail "$1 : URI « $uri » arrivée modifiée"
   done

@@ -135,8 +135,15 @@ HOSTILE=(-e TRASH_PURGE_OWNER=api -e API_GATEWAY_UPSTREAM=legacy -e IDENTITY_WRI
 for key in $UPSTREAM_KEYS; do HOSTILE+=(-e "$key=api:80"); done
 
 # ---------------------------------------------------------------- docker
+# Volume vide. Docker refuse de supprimer un volume qu'un conteneur référence encore, même arrêté : ces
+# conteneurs sont supprimés d'abord, sinon l'ancien fichier resterait et « create » ne ferait rien.
 new_volume() {
-  docker volume rm -f "$1" > /dev/null 2>&1 || true
+  local id held
+  held="$(docker ps -aq --filter "volume=$1")" || fail "conteneurs du volume $1 non listés"
+  for id in $held; do
+    docker rm -f "$id" > /dev/null || fail "conteneur $id du volume $1 non supprimé"
+  done
+  docker volume rm -f "$1" > /dev/null || fail "volume $1 non supprimé"
   docker volume create "$1" > /dev/null
 }
 # Fichier posé sur un volume neuf, daté du 01/01/2020 : toute réécriture change sa date.
@@ -255,12 +262,12 @@ old_script() { # script, volume, commande ; options « -e » dans OLD_ENV
 }
 # Fichier à 15 clés écrit par a2b018a : volume, paires (les 19 ; les quatre inconnues sont ignorées).
 written_by_a2b018a() {
-  local volume="$1" pair
+  local volume="$1" pair out
   shift
   OLD_ENV=()
   for pair in "$@"; do OLD_ENV+=(-e "$pair"); done
   new_volume "$volume"
-  old_script "$OLD_A2B" "$volume" init > /dev/null 2>&1 || fail "a2b018a n'écrit pas le fichier"
+  out="$(old_script "$OLD_A2B" "$volume" init 2>&1)" || fail "a2b018a n'écrit pas le fichier : $out"
   docker run --rm --network none -v "$volume":/d --entrypoint touch "$IMAGE" -t 202001010000.00 /d/upstreams.conf
 }
 read_by_831a1c3() { # volume, attendu sur une ligne, libellé
