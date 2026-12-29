@@ -16,3 +16,4 @@ CONFORME notification-T1 T0=2026-12-24T09:40:57Z ops/reprise-2026-12-23.md
 CONFORME notification-T2 T0=2026-12-27T12:46:50Z ops/reprise-2026-12-23.md
 CONFORME notification-T3 T0=2026-12-28T17:47:35Z specs/decisions.md, D-NT3-CONFORME
 CONFORME import-T1 T0=2026-12-29T05:49:39Z specs/decisions.md, D-I1-CONFORME
+CONFORME import-T2 T0=2026-12-29T10:58:04Z specs/decisions.md, D-I2-CONFORME
