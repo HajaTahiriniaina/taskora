@@ -6,6 +6,15 @@
 - Au premier rouge, on s'arrête. Avant la bascule, un refus ne change rien ; après, le retour est automatique.
 - Si la fenêtre porte un `COMPOSE_FILE` exporté : `unset COMPOSE_FILE`.
 
+**Ordre, depuis la fin de l'import T1** :
+
+1. `check-import-t1.sh essai` affiche `CONTROLE essai : CONFORME` ; transmettre le T0 (§2).
+2. La PR qui ajoute la ligne `CONFORME import-T1` au registre est fusionnée, CI verte (§2).
+3. Mettre à jour le dossier des scripts et vérifier qu'il porte les scripts répétés (§3).
+4. Construire l'image si ce n'est pas déjà fait (§1), puis essai identity et board-T1 (§4).
+5. `DRY=1`, puis éventuellement `PREPARE=1`, puis la bascule et la ligne du `.env` (§5).
+6. Essai par écran (§6), puis `check-gateway.sh essai` (§7).
+
 ## 1. Construire l'image à l'avance (possible dès maintenant)
 
 Rien n'est créé ni recréé : seule l'image `taskora-gateway` est construite, depuis les sources du checkout de production, après vérification qu'il est au commit déployé et propre. À lancer **en dehors d'une bascule** (la construction charge Docker). Ensuite, ne pas la supprimer ni vider le cache de construction (`docker builder prune`), sinon le go la reconstruit. Estimation sur le Mac : 3 à 10 minutes à froid, réseau requis.
@@ -22,32 +31,14 @@ docker image inspect taskora-gateway --format '{{index .Config.Labels "org.openc
 
 À voir : `16946a84b529a5e5fc88320e845e84dbbf310c60`. Toute autre valeur (`unknown`) : ne pas basculer. Le go relit cette étiquette sur le conteneur.
 
-## 2. Essai identity et board-T1 (2 minutes, navigateur)
-
-Leurs lignes du registre reposent sur des preuves indirectes. Compte A, sur un tableau de recette :
-
-1. ouvrir le menu du compte, « Déconnexion » ;
-2. « Se connecter » avec A ;
-3. « Mon profil » : ajouter une lettre au nom, « Enregistrer » ; la retirer, « Enregistrer » ;
-4. revenir à la liste des tableaux, ouvrir le tableau de recette ;
-5. cliquer sur son titre (« Renommer »), le changer, Entrée ; puis remettre l'ancien titre.
-
-Contrôle en lecture seule, dans les 15 minutes (mettre le dossier des scripts à jour d'abord, blocs du §4) :
-
-```bash
-bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-preuve-t1.sh
-```
-
-À voir : cinq lignes `essai` à 1 ou plus, `5xx : 0`, `ERROR : 0` pour identity et board, `PREUVE identity et board-T1 : CONFORME`. Il atteste que `/api/auth`, `/api/me` et `/api/boards` sont routés vers identity et board (amonts, en-têtes de leurs refus) et que les gestes ont répondu 200. Code 2 : un geste manque, le refaire et relancer.
-
-## 3. Registre de conformité
+## 2. Registre de conformité
 
 | Ligne | Quand | Qui |
 |---|---|---|
-| `CONFORME notification-T3 T0=… référence` | dès que `check-notification-t3.sh essai` affiche `CONTROLE essai : CONFORME` | l'utilisateur transmet le T0 ; l'agent DevOps (Manuel) ouvre la PR qui ajoute la ligne dans [conformite-tranches.md](conformite-tranches.md) |
-| `CONFORME import-T1 T0=… référence` | dès que `check-import-t1.sh essai` affiche `CONTROLE essai : CONFORME` | idem |
+| `CONFORME notification-T3 T0=… référence` | déjà inscrite (`T0=2026-12-28T17:47:35Z`) | rien à faire, sauf nouvelle bascule de T3 |
+| `CONFORME import-T1 T0=… référence` | dès que `check-import-t1.sh essai` affiche `CONTROLE essai : CONFORME` | l'utilisateur transmet le T0 ; l'agent DevOps (Manuel) ouvre la PR qui ajoute la ligne dans [conformite-tranches.md](conformite-tranches.md) |
 
-Une seule PR pour les deux, après l'import T1. Une tranche revenue en arrière puis basculée de nouveau change de T0 : la ligne est à refaire. Lire les T0 :
+Une tranche revenue en arrière puis basculée de nouveau change de T0 : la ligne est à refaire. Lire les T0 :
 
 ```bash
 f="$HOME/taskora-backups/bascule-notification/nt3-T0.txt"; test -f "$f" && cat "$f" || echo absent
@@ -57,9 +48,9 @@ f="$HOME/taskora-backups/bascule-notification/nt3-T0.txt"; test -f "$f" && cat "
 f="$HOME/taskora-backups/bascule-import/i1-T0.txt"; test -f "$f" && cat "$f" || echo absent
 ```
 
-## 4. Bascule
+## 3. Dossier des scripts
 
-Après la fusion de la PR du registre, mettre le dossier des scripts à jour :
+La porte de répétition compare les scripts de ce dossier à ceux **du commit qui a été répété** (`bb47b1de5f0e2ec96fe4be2fe1f8a4a0749b819e`, [compte rendu](../reviews/2026-12-29-repetition-gateway.md)) : `go-gateway.sh`, `check-gateway.sh`, `retour-gateway.sh`, `commun-gateway.sh`, `session.sh`, `precontrole.sh`. Un seul octet différent, et le go refuse : il faut alors rejouer `rehearsal-gateway`, ne pas contourner avec `SANS_REPETITION`. Après la fusion de la PR du registre :
 
 ```bash
 git -C /Users/macos/Sites/wt-dc-go fetch origin
@@ -68,6 +59,32 @@ git -C /Users/macos/Sites/wt-dc-go fetch origin
 ```bash
 git -C /Users/macos/Sites/wt-dc-go checkout --detach origin/main
 ```
+
+```bash
+git -C /Users/macos/Sites/wt-dc-go diff --quiet bb47b1de5f0e2ec96fe4be2fe1f8a4a0749b819e -- docs/ops/scripts/go-gateway.sh docs/ops/scripts/check-gateway.sh docs/ops/scripts/retour-gateway.sh docs/ops/scripts/commun-gateway.sh docs/ops/scripts/session.sh docs/ops/scripts/precontrole.sh && echo "SCRIPTS IDENTIQUES A LA REPETITION" || echo "ARRET : scripts differents de la repetition, ou commit repete absent"
+```
+
+À voir : `SCRIPTS IDENTIQUES A LA REPETITION`.
+
+## 4. Essai identity et board-T1 (2 minutes, navigateur)
+
+Leurs lignes du registre reposent sur des preuves indirectes. Compte A, sur un tableau de recette :
+
+1. ouvrir le menu du compte, « Déconnexion » ;
+2. « Se connecter » avec A ;
+3. « Mon profil » : ajouter une lettre au nom, « Enregistrer » ; la retirer, « Enregistrer » ;
+4. revenir à la liste des tableaux, ouvrir le tableau de recette ;
+5. cliquer sur son titre (« Renommer »), le changer, Entrée ; puis remettre l'ancien titre.
+
+Contrôle en lecture seule, dans les 15 minutes (dossier des scripts à jour, §3) :
+
+```bash
+bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-preuve-t1.sh
+```
+
+À voir : cinq lignes `essai` à 1 ou plus, `5xx : 0`, `ERROR : 0` pour identity et board, `PREUVE identity et board-T1 : CONFORME`. Il atteste que `/api/auth`, `/api/me` et `/api/boards` sont routés vers identity et board (amonts, en-têtes de sécurité de Spring sur leurs refus anonymes) et que les gestes ont répondu 200. Code 2 : un geste manque, le refaire et relancer.
+
+## 5. Bascule
 
 ```bash
 export COMMIT_ATTENDU=16946a84b529a5e5fc88320e845e84dbbf310c60
@@ -97,7 +114,7 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-gateway.sh
 
 Ligne du `.env` racine (vous seul, dans un éditeur ; modifier la ligne si la clé existe) : `API_GATEWAY_UPSTREAM=gateway:8080`. Ne pas toucher à `COMPOSE_PROFILES`.
 
-## 5. Essai par écran
+## 6. Essai par écran
 
 Recharger la page (Cmd+Maj+R). Chaque ligne est cherchée dans le journal de la gateway.
 
@@ -113,7 +130,7 @@ Recharger la page (Cmd+Maj+R). Chaque ligne est cherchée dans le journal de la 
 | Profil, notifications du navigateur | activer ce navigateur |
 | Import Trello | importer un export JSON, case de copie des pièces jointes décochée (tableau à supprimer ensuite) |
 
-## 6. Contrôle, sonde et retour
+## 7. Contrôle, sonde et retour
 
 ```bash
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/check-gateway.sh essai
@@ -143,7 +160,7 @@ Puis `API_GATEWAY_UPSTREAM=legacy` dans le `.env`. Reprise : relancer le bloc de
 
 **Après une bascule ultérieure de l'import T2** : n'utiliser que `sonde`. `check-gateway.sh chaud` et `essai` comparent les amonts à ceux d'avant la bascule de la gateway : un amont changé depuis les rend rouges et **retire la gateway**.
 
-## 7. Redémarrage du Mac
+## 8. Redémarrage du Mac
 
 - **Après la bascule** : la gateway a `restart: unless-stopped`, Docker la relance avec les autres services ; le choix `gateway:8080` reste sur le volume. `/api/` répond 502 ou 503 environ 40 secondes. Ensuite, lancer la sonde.
 - Un conteneur arrêté à la main ou supprimé ne revient pas seul :
@@ -154,11 +171,11 @@ cd /Users/macos/Sites/TrelloScoplan && docker compose --profile gateway up -d --
 
 - **Avant la bascule** : le pré-contrôle exige 24 h sans redémarrage, sauf redémarrage **voulu** et déclaré. Taper dans la fenêtre du go, avec l'heure réelle du Mac (deux au plus, séparées par une virgule : Mac, puis Docker) : `export REDEMARRAGE_VOULU="AAAA-MM-JJ HH:MM"`, puis `unset REDEMARRAGE_VOULU` après. Sans redémarrage voulu, ne rien poser. Il faut aussi réexporter `COMMIT_ATTENDU` dans une fenêtre neuve. L'image construite au §1 reste.
 
-## 8. Mémoire
+## 9. Mémoire
 
 Limites des conteneurs avec la gateway : identity 768, board 1024, attachment 1024, notification 512, import 1536, gateway 512, soit **5376 Mio (5637144576 octets)**. Docker dispose de 10379169792 octets (9898 Mio) : il reste 4522 Mio pour la base, Symfony, le convertisseur et web (sans limite, environ 2 Gio) et pour le conteneur `verify` que le go lance un à la fois (1536 Mio au plus). **Rien à ajouter.** SonarQube doit rester arrêté (profil `quality`).
 
-## 9. Durées (estimation sur le Mac)
+## 10. Durées (estimation sur le Mac)
 
 | Étape | Durée | Coupure |
 |---|---|---|
