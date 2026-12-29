@@ -31,22 +31,42 @@ WEB="$PROJET-web-1"
 IMAGE="$PROJET-web"
 ATTENTE=90
 OBSERVATION=30
+# Bornes des appels docker, en secondes : lecture et étiquette, recréation, journal.
+BORNE=30
+BORNE_UP=180
+BORNE_LOGS=60
 PANNE=""
 # Répétition seulement (pile jetable) : délais raccourcis et pannes provoquées.
 if [ "$PROJET" != taskora ]; then
   ATTENTE="${MAJ_ATTENTE_S:-90}"
   OBSERVATION="${MAJ_OBSERVATION_S:-30}"
   PANNE="${MAJ_PANNE:-}"
+  if [ -n "${MAJ_BORNE_S:-}" ]; then BORNE=$MAJ_BORNE_S BORNE_UP=$MAJ_BORNE_S BORNE_LOGS=$MAJ_BORNE_S; fi
 fi
 
+# borne SECONDES COMMANDE... : comme « hors » (hors du groupe de processus du terminal, sans entrée), et tuée
+# avec ses fils passé le délai (code 124). Le processus qui attend ignore les signaux : un Ctrl-C ne le tue pas,
+# et le retour ne commence qu'après la fin de la commande. Pas de « timeout » GNU sur macOS. Le délai dépassé est dit sur le
+# descripteur 5 (l'écran et le journal), même quand l'appelant tait les erreurs.
+borne() {
+  local r=0
+  perl -e 'my $t = shift; my $p = fork(); defined $p or die "fork: $!\n";
+    if (!$p) { setpgrp(0, 0); exec @ARGV or die "exec: $!\n" }
+    setpgrp($p, $p);
+    $SIG{$_} = "IGNORE" for qw(INT TERM HUP QUIT PIPE);
+    $SIG{ALRM} = sub { kill "KILL", -$p; waitpid($p, 0); exit 124 };
+    alarm $t; waitpid($p, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$@" < /dev/null || r=$?
+  [ "$r" != 124 ] || echo "délai dépassé ($1 s) : ${*:2}" >&5
+  return "$r"
+}
 etat_lit() { sed -n "s/^$1=//p" "$ETAT" 2> /dev/null | tail -n 1; }
 etat_pose() { (umask 077; printf '%s=%s\n' "$1" "$2" >> "$ETAT"); }
-image_de_web() { hors docker inspect "$WEB" --format '{{.Image}}' 2> /dev/null; }
-revision_de() { hors docker image inspect "$1" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2> /dev/null; }
+image_de_web() { borne "$BORNE" docker inspect "$WEB" --format '{{.Image}}' 2> /dev/null; }
+revision_de() { borne "$BORNE" docker image inspect "$1" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2> /dev/null; }
 # Fichiers compose qui ont créé le conteneur en service (jamais supposés d'après le shell ou le .env).
 fichiers_de_web() {
   local f
-  f=$(hors docker inspect "$WEB" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2> /dev/null) && [ -n "$f" ] || return 1
+  f=$(borne "$BORNE" docker inspect "$WEB" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' 2> /dev/null) && [ -n "$f" ] || return 1
   echo "${f//,/:}"
 }
 # code CHEMIN [options curl...] : code HTTP, 000 sans réponse.
@@ -56,11 +76,13 @@ code() {
   curl -s -m 5 -o /dev/null -w '%{http_code}' "$@" "$BASE$c"
 }
 # web en marche, sans redémarrage, santé et page à 200 cinq fois de suite, dans les $1 secondes.
+WEB_DIT=""
 web_sert() {
   local fin=$((SECONDS + $1)) bon=0 l=""
   while [ "$bon" -lt 5 ]; do
     [ "$SECONDS" -lt "$fin" ] || { echo "web ne sert pas après $1 s (état : ${l:-absent})"; return 1; }
-    l=$(hors docker inspect "$WEB" --format 'running={{.State.Running}} restarts={{.RestartCount}}' 2> /dev/null) || l=""
+    l=$(borne "$BORNE" docker inspect "$WEB" --format 'running={{.State.Running}} restarts={{.RestartCount}}' 2> /dev/null) || l=""
+    WEB_DIT=$l
     if [ "$l" = "running=true restarts=0" ] && [ "$(code /api/health)" = 200 ] && [ "$(code /)" = 200 ]; then
       bon=$((bon + 1))
     else
@@ -69,6 +91,15 @@ web_sert() {
     fi
     sleep 0.5
   done
+}
+# Marche, redémarrages et heure de démarrage : un redémarrage, même déjà revenu, en change la valeur.
+vie_de_web() { borne "$BORNE" docker inspect "$WEB" --format '{{.State.Running}} {{.RestartCount}} {{.State.StartedAt}}' 2> /dev/null; }
+# sauver_journal avant|retour : la recréation de web efface son journal. Code 1 s'il n'est pas sur le disque.
+sauver_journal() {
+  local f
+  f="$D/web-$1-$(date -u +%Y%m%d-%H%M%S)-$$.log"
+  (umask 077 && borne "$BORNE_LOGS" docker logs --timestamps "$WEB" > "$f" 2>&1) && [ -s "$f" ] || return 1
+  echo "journal de web sauvegardé : $f"
 }
 
 # ---------------------------------------------------------------- journal sur disque
@@ -82,6 +113,7 @@ TUBE="$D/.tube-$$"
 ) &
 TEE=$!
 exec 3>&1 4>&2 > "$TUBE" 2>&1
+exec 5>&1
 rm -f "$TUBE"
 
 CHANGE=0
@@ -97,12 +129,13 @@ sondes_arret() {
 RETOUR_SCRIPT="bash $OPS/go-maj-web.sh retour"
 retour_manuel() {
   echo "Retour à la main : $RETOUR_SCRIPT"
-  echo "à défaut : cd $CHECKOUT && docker tag $IMAGE:$(etat_lit etiquette) $IMAGE:latest && docker compose up -d --no-deps --no-build web"
+  # Le checkout avant l'image ; fichiers compose et projet nommés, pour ne rien devoir au shell.
+  echo "à défaut : cd $CHECKOUT && git checkout --detach $(etat_lit head_avant) && docker tag $IMAGE:$(etat_lit etiquette) $IMAGE:latest && COMPOSE_FILE='$(etat_lit compose)' docker compose -p $PROJET up -d --no-deps --no-build web"
 }
 # Remet l'étiquette, le conteneur et le checkout d'avant, puis le confirme par lecture. Rejouable.
 revenir() {
   trap '' INT TERM HUP PIPE
-  local avant tete cible apres en_service avant_amonts="" ko=0 h
+  local avant tete cible apres en_service avant_amonts="" ko=0 muet="" h
   avant=$(etat_lit img_avant)
   tete=$(etat_lit head_avant)
   cible=$(etat_lit commit)
@@ -116,7 +149,8 @@ revenir() {
     echo "RETOUR NON CONFIRME : web porte une image que ce script n'a pas posée ; rien n'est changé"
     return 1
   fi
-  avant_amonts=$(hors docker compose exec -T web taskora-upstream show 2> /dev/null) || avant_amonts=""
+  sauver_journal retour || echo "journal de web NON sauvegardé ($D) : le retour continue"
+  avant_amonts=$(borne "$BORNE" docker compose exec -T web taskora-upstream show 2> /dev/null) || avant_amonts=""
   h=$(hors git -C "$CHECKOUT" rev-parse HEAD) || h=""
   if [ "$h" = "$cible" ]; then
     hors git -C "$CHECKOUT" checkout -q --detach "$tete" || { echo "checkout non remis à ${tete:0:12}"; ko=1; }
@@ -124,18 +158,22 @@ revenir() {
     echo "checkout de production à ${h:-illisible}, ni ${tete:0:12} ni le commit posé : non touché"
     ko=1
   fi
-  hors docker tag "$avant" "$IMAGE:latest" || { echo "étiquette latest non remise"; ko=1; }
-  if [ "$en_service" != "$avant" ] || [ "$(hors docker inspect "$WEB" --format '{{.State.Running}} {{.RestartCount}}' 2> /dev/null)" != "true 0" ]; then
-    hors docker compose up -d --no-deps --no-build --force-recreate web || { echo "recréation de web en échec"; ko=1; }
+  borne "$BORNE" docker tag "$avant" "$IMAGE:latest" || { echo "étiquette latest non remise"; ko=1; }
+  if [ "$en_service" != "$avant" ] || [ "$(borne "$BORNE" docker inspect "$WEB" --format '{{.State.Running}} {{.RestartCount}}' 2> /dev/null)" != "true 0" ]; then
+    borne "$BORNE_UP" docker compose up -d --no-deps --no-build --force-recreate web || { echo "recréation de web en échec"; ko=1; }
   fi
-  web_sert "$ATTENTE" || ko=1
+  web_sert "$ATTENTE" || {
+    ko=1
+    muet="RIEN NE PROUVE QUE WEB SERT (conteneur : ${WEB_DIT:-illisible} ; /api/health : $(code /api/health) ; / : $(code /)). Le site est peut-être coupé : ouvrir $BASE et vérifier."
+  }
   [ "$(image_de_web)" = "$avant" ] || { echo "web n'a pas l'image d'avant"; ko=1; }
   [ "$(hors git -C "$CHECKOUT" rev-parse HEAD)" = "$tete" ] || { echo "checkout : commit différent de celui d'avant"; ko=1; }
-  h=$(hors docker compose exec -T web taskora-upstream show 2> /dev/null) || h=""
+  h=$(borne "$BORNE" docker compose exec -T web taskora-upstream show 2> /dev/null) || h=""
   [ -n "$h" ] || { echo "amonts illisibles"; ko=1; }
   [ -z "$avant_amonts" ] || [ "$h" = "$avant_amonts" ] || { echo "un amont a changé pendant le retour"; ko=1; }
   if [ "$ko" != 0 ]; then
     echo "RETOUR NON CONFIRME (voir les lignes ci-dessus)."
+    [ -z "$muet" ] || echo "$muet"
     retour_manuel
     return 1
   fi
@@ -152,7 +190,7 @@ sortie() {
     [ "$rc" != 0 ] || rc=1
   fi
   [ -z "$VERROU" ] || { rm -f "$VERROU/pid"; rmdir "$VERROU" 2> /dev/null; }
-  exec 1>&3 2>&4 3>&- 4>&-
+  exec 1>&3 2>&4 3>&- 4>&- 5>&-
   wait "$TEE" 2> /dev/null
   exit "$rc"
 }
@@ -175,6 +213,13 @@ if [ "$CIBLE" = retour ]; then
     retour) echo "retour déjà fait : état d'avant contrôlé de nouveau" ;;
     *) stop "aucune mise à jour enregistrée dans $D : rien à revenir" ;;
   esac
+  # Demandé à la main, le retour ne part que d'un checkout connu : celui de la mise à jour ou celui d'avant.
+  h=$(hors git -C "$CHECKOUT" rev-parse HEAD) || h=""
+  [ -n "$h" ] || { echo "RETOUR REFUSE, rien n'est changé : git illisible dans $CHECKOUT"; exit 1; }
+  [ "$h" = "$(etat_lit commit)" ] || [ "$h" = "$(etat_lit head_avant)" ] || {
+    echo "RETOUR REFUSE, rien n'est changé : checkout de production à ${h:0:12}, ni au commit mis à jour ni à celui d'avant ($(etat_lit head_avant))"
+    exit 1
+  }
   revenir || exit 1
   exit 0
 fi
@@ -327,6 +372,8 @@ f=$(dbq 'select (select count(*) from board.outbox_message where status="FAILED"
 ETIQUETTE="retour-maj-$COURT"
 docker tag "$AVANT" "$IMAGE:$ETIQUETTE" || stop "étiquette de retour"
 [ "$(docker image inspect "$IMAGE:$ETIQUETTE" --format '{{.Id}}')" = "$AVANT" ] || stop "étiquette de retour non relue"
+# Avant l'état : en cas d'échec, celui de la mise à jour précédente reste.
+sauver_journal avant || stop "journal de web non sauvegardé ($D) : la recréation l'effacerait"
 [ ! -f "$ETAT" ] || mv "$ETAT" "$D/maj-etat-$(date -u +%Y%m%d-%H%M%S)-$$.txt" || stop "état précédent impossible à archiver"
 for kv in "commit=$COMMIT" "head_avant=$TETE" "img_avant=$AVANT" "img_apres=$APRES" "etiquette=$ETIQUETTE" "compose=$COMPOSE_FILE" "phase=releve"; do
   etat_pose "${kv%%=*}" "${kv#*=}" || stop "état impossible à écrire"
@@ -345,7 +392,7 @@ panne() {
 }
 CHANGE=1
 etat_pose phase change || rouge "état"
-hors docker tag "$APRES" "$IMAGE:latest" || rouge "étiquette latest"
+borne "$BORNE" docker tag "$APRES" "$IMAGE:latest" || rouge "étiquette latest"
 r=$(docker compose --dry-run up -d --no-deps --no-build web 2>&1) || rouge "simulation de la recréation"
 n=$(grep -vi orphan <<< "$r" | grep -oE "$PROJET-[a-z-]+-[0-9]+" | sort -u | tr '\n' ' ')
 [ "$n" = "$WEB " ] || rouge "la recréation toucherait : ${n:-rien}"
@@ -367,9 +414,11 @@ SONDES_M="$SONDES_M $!"
 sleep 2
 T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "T0=$T0"
-hors docker compose up -d --no-deps --no-build web || rouge "recréation de web"
+borne "$BORNE_UP" docker compose up -d --no-deps --no-build web || rouge "recréation de web"
 panne apres-recreation
 web_sert "$ATTENTE" || rouge "web ne sert pas"
+VIE=$(vie_de_web) || VIE=""
+[[ "$VIE" == "true 0 "* ]] || rouge "état de web illisible ou déjà redémarré (${VIE:-illisible})"
 T1=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 echo "== 10. Contrôles à chaud ($OBSERVATION s d'observation)"
@@ -398,6 +447,7 @@ c=$(code "/$js")
 [ "$c" = 200 ] || rouge "bundle $js : $c"
 echo "page servie avec le bundle de la nouvelle image : $js"
 sleep "$OBSERVATION"
+n=$(vie_de_web) && [ "$n" = "$VIE" ] || rouge "web a redémarré pendant l'observation, ou son état est illisible (avant : $VIE ; après : ${n:-illisible})"
 g=$(docker logs --since "$T0" "$PROJET-gateway-1" 2>&1) || rouge "journal de la gateway illisible"
 [ "$(grep -cE ' GET /api/boards 401 ' <<< "$g")" -ge 1 ] || rouge "le 401 de /api/boards ne vient pas de la gateway"
 echo "401 de /api/boards rendu par la gateway (Spring)"
