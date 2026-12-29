@@ -131,11 +131,14 @@ case "$1" in
           *"'CNT'"*) printf 'CNT\ttaskora.a\t3\n' ;;
           *) echo 0 ;;
         esac ;;
+      # « up -d » de toute la pile, simulé : avec les dépendances, docker compose attend sans fin les services
+      # à exécution unique (vu en CI, geste 5) ; il se simule donc sur les services durables, sans dépendances.
+      *--dry-run*"--no-deps --no-build database converter web identity board attachment notification import gateway")
+        echo " Container $P-web-1  Running"; [ ! -f "$S/recree" ] || echo " Container $P-board-1  Recreate" ;;
       *--dry-run*"--no-deps"*)
         for x in "$@"; do :; done
         echo " Container $P-$x-1  Recreate"; [ ! -f "$S/trop" ] || echo " Container $P-attachment-1  Recreate" ;;
-      *--dry-run*)
-        echo " Container $P-web-1  Running"; [ ! -f "$S/recree" ] || echo " Container $P-board-1  Recreate" ;;
+      *--dry-run*) echo "simulation sans fin (dépendances à exécution unique)" >&2; exit 1 ;;
       *" up "*)
         for x in "$@"; do :; done
         case "$x" in
