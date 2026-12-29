@@ -176,7 +176,7 @@ test.describe('Corbeille des cartes et des listes', () => {
         ['POST', `${card}/restore`],
         ['POST', `${card}/assignees`, { userId: bob.user.id }],
         ['GET', `${card}/activity`],
-        // Commentaires (amont T4, vérifié par call) et pièces jointes (toujours Symfony).
+        // Commentaires (board-service) et pièces jointes (attachment-service), vérifiés par call.
         ['POST', `${card}/comments`, { content: '<p>Interdit</p>' }],
         ['GET', `${card}/attachments`],
         ['GET', `${list}/cards`],

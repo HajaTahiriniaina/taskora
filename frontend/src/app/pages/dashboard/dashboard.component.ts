@@ -16,6 +16,7 @@ import { ApiService, TrashedBoard } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DialogService } from '../../core/dialog.service';
 import { BACKGROUNDS, BoardSummary } from '../../core/models';
+import { serverMessage } from '../../core/server-message';
 import { ToastService } from '../../core/toast.service';
 import { TrelloTransferService } from '../../core/trello-transfer.service';
 import { AvatarComponent } from '../../shared/avatar.component';
@@ -209,9 +210,7 @@ export class DashboardComponent implements OnInit {
         this.importing.set(false);
         // 401: the interceptor ends the session, nothing to show in the dialog.
         if (error.status === 401) return;
-        this.importError.set(
-          error.error?.error ?? error.error?.message ?? 'Une erreur est survenue.',
-        );
+        this.importError.set(serverMessage(error));
       },
     });
   }

@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # Routage des emplacements d'import-service (phase 6, T0 ; phase-6-import-cadrage.md §7) et clés
 # IMPORT_T1_UPSTREAM / IMPORT_T2_UPSTREAM de taskora-upstream, dans les deux sens :
-#   (a) volume neuf, aucune clé commutée : toutes les routes vont à api:80 (comportement inchangé) ;
-#   (b) chaque clé commutée n'attire QUE ses chemins (voisins sur api), puis revient à api:80 ;
-#   (c) réciproque : board, attachment et notification commutés n'attirent aucun chemin d'import, et
-#       l'import commuté n'attire aucun des leurs ;
-#   (d) limite de corps de 21 Mio sur T1 seulement ;
-#   (e) liste fermée : api:80 | import:8080 (valeurs croisées et clés inconnues refusées) ;
+# Une clé n'a plus qu'une valeur admise (phase 8, lot R3) :
+#   (a) « legacy » posé à la création du volume : T1 et T2 vont à import:8080, les voisins reçoivent le 404
+#       de nginx (SC-RETRAIT-010) ;
+#   (b) chaque variable n'attire QUE ses chemins : amonts de test, un hôte par clé (fixtures/tranches.sh) ;
+#   (c) réciproque : board, attachment et notification n'attirent aucun chemin d'import, ni l'inverse ;
+#   (d) limite de corps de 21 Mio sur T1, inchangée ; 2 Mio sur les trois chemins de T2, 413 au corps exact
+#       au-delà (SC-RETRAIT-012) ;
+#   (e) liste fermée : import:8080 seul (« api:80 », valeurs croisées et clés inconnues refusées) ;
 #   (f) écoute interne 8088 : aucun chemin d'import relayé, sauf POST /internal/imports/trello vers
 #       board:8080 (SC-IMPORT-049, I-ADR-12), POST /internal/imports/files vers attachment:8080 (I-ADR-15)
-#       et POST /internal/imports/trello/<chiffres>/abandon vers board:8080 (I-ADR-16) : quel que soit
-#       l'état des clés, URI fixe, autres méthodes et chemins voisins en 404, limites de 64, 101 et 4 Mio
-#       (413 au-delà), amont arrêté = 502 sans empêcher nginx de démarrer, écoute 80 toujours en 404 ;
-#   (g) fichier persistant d'une image antérieure (15 clés) : IMPORT_T1/T2 ajoutées à api:80, jamais
+#       et POST /internal/imports/trello/<chiffres>/abandon vers board:8080 (I-ADR-16) : quels que soient
+#       les amonts des clés et le mode (legacy, gateway), URI fixe, autres méthodes et chemins voisins en
+#       404, limites de 64, 101 et 4 Mio (413 au-delà), amont arrêté = 502 sans empêcher nginx de démarrer,
+#       écoute 80 toujours en 404 ;
+#   (g) fichier persistant d'une image antérieure (sans IMPORT_*) : clés ajoutées à import:8080, jamais
 #       depuis l'environnement, les autres valeurs conservées.
 # Usage : nginx-routing-import.sh [préfixe des ressources jetables]
 # Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
@@ -24,13 +27,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
 PREFIX="${1:-taskora-routing-import}-$$"
 NET="$PREFIX-net"
-UPSTREAMS="api import board attachment notification"
+UPSTREAMS="import board attachment notification identity gateway"
 SCRIPTS=
 fail() {
   echo "ÉCHEC : $*" >&2
   exit 1
 }
+# shellcheck source=fixtures/tranches.sh
+. "$ROOT/frontend/docker/tests/fixtures/tranches.sh"
+# shellcheck source=fixtures/reponses-legacy.sh
+. "$ROOT/frontend/docker/tests/fixtures/reponses-legacy.sh"
 cleanup() {
+  stop_slices
   for name in web $UPSTREAMS; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
   docker volume rm -f "$PREFIX-v" > /dev/null 2>&1 || true
   docker network rm "$NET" > /dev/null 2>&1 || true
@@ -43,9 +51,23 @@ cp "$ROOT/frontend/docker/taskora-upstream" "$ROOT/frontend/docker/15-taskora-up
 chmod 0755 "$SCRIPTS"/*
 docker network create "$NET" > /dev/null
 for name in $UPSTREAMS; do
-  docker run -d --name "$PREFIX-$name" --network "$NET" --network-alias "$name" --entrypoint sh "$IMAGE" -c "
-    printf 'server { listen 80; listen 8080; client_max_body_size 200m; default_type text/plain; location / { add_header X-Uri \$request_uri always; return 200 \"$name\"; } }\n' > /etc/nginx/conf.d/default.conf
-    exec nginx -g 'daemon off;'" > /dev/null
+  # Répond son nom ; /actuator/health répond UP (requis par « set » vers la gateway).
+  docker run -d --name "$PREFIX-$name" --network "$NET" --network-alias "$name" -e NAME="$name" --entrypoint sh "$IMAGE" -c '
+    cat > /etc/nginx/conf.d/default.conf <<EOF
+server {
+  listen 80;
+  listen 8080;
+  client_max_body_size 200m;
+  default_type text/plain;
+  location = /actuator/health { return 200 "{\\"status\\":\\"UP\\"}"; }
+  location / {
+    add_header X-Amont $NAME always;
+    add_header X-Uri \$request_uri always;
+    return 200 "$NAME";
+  }
+}
+EOF
+    exec nginx -g "daemon off;"' > /dev/null
 done
 docker volume create "$PREFIX-v" > /dev/null
 
@@ -58,17 +80,23 @@ start_web() { # options supplémentaires de docker run
     -v "$PREFIX-v":/etc/nginx/taskora-upstreams "$IMAGE" > /dev/null
   BASE="http://127.0.0.1:$(port 80)"
   INTERNAL="http://127.0.0.1:$(port 8088)"
+  PORT="${BASE##*:}"
   for _ in $(seq 1 60); do
-    [ "$(curl -s "$BASE/api/health" || true)" = api ] && return 0
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ] && return 0
     sleep 0.5
   done
   docker logs "$PREFIX-web" >&2 || true
-  fail "web ne démarre pas ou /api/health ne répond pas api"
+  fail "web ne démarre pas"
 }
 port() {
   docker inspect -f "{{(index (index .NetworkSettings.Ports \"$1/tcp\") 0).HostPort}}" "$PREFIX-web"
 }
-expect() { # méthode, chemin, amont attendu
+expect() { # méthode, chemin, amont attendu | « HTTP 404 » (réponse exacte de nginx)
+  local out
+  if [ "$3" = "HTTP 404" ]; then
+    out="$(legacy_answer "$PORT" "$1" "$2" notfound)" || fail "SC-RETRAIT-010 : $1 $2 : $out"
+    return 0
+  fi
   got="$(curl -s -X "$1" --max-time 10 "$BASE$2" || true)"
   [ "$got" = "$3" ] || fail "$1 $2 → « $got », attendu « $3 »"
 }
@@ -76,51 +104,36 @@ each() { # tableau (par nom), amont attendu
   local ref="$1[@]"
   for r in "${!ref}"; do expect "${r%% *}" "${r#* }" "$2"; done
 }
+each_slice() { # tableau (par nom), clé attendue
+  local ref="$1[@]" r
+  for r in "${!ref}"; do expect_slice "${r%% *}" "${r#* }" "$2"; done
+}
 set_keys() { docker exec "$PREFIX-web" taskora-upstream set "$@" > /dev/null || fail "set $* refusé"; }
 show() { docker exec "$PREFIX-web" taskora-upstream show; }
 
 T1=("POST /api/import/trello" "POST /api/import/trello/check" "GET /api/import/trello")
 T2=("GET /api/boards/1/trello-files" "DELETE /api/boards/1/trello-files" "POST /api/boards/1/trello-files/transfer" "POST /api/boards/abc/trello-files/retry")
 NEIGHBOURS=("GET /api/import" "GET /api/import/trello/" "GET /api/import/trelloX" "GET /api/import/trello/checkX" "GET /api/import/trello/check/x" "GET /api/boards/1/trello-filesX" "GET /api/boards/1/trello-files/x" "GET /api/boards/1/trello-files/transfer/x" "GET /api/boards/1/2/trello-files")
-OTHERS=("GET /api/boards/1" "GET /api/boards/1/lists" "GET /api/cards/9/comments" "DELETE /api/trash/cards/5" "POST /api/uploads" "GET /api/attachments/7/preview" "GET /api/notifications" "GET /api/push")
+# « MÉTHODE chemin amont clé »
+OTHERS=("GET /api/boards/1 board BOARD_T1" "GET /api/boards/1/lists board BOARD_T2" "GET /api/cards/9/comments board BOARD_T4" "DELETE /api/trash/cards/5 board BOARD_T5" "POST /api/uploads attachment ATTACHMENT_T2" "GET /api/attachments/7/preview attachment ATTACHMENT_T3" "GET /api/notifications notification NOTIFICATION_T1" "GET /api/push notification NOTIFICATION_T2")
 
-start_web
-each T1 api
-each T2 api
-each NEIGHBOURS api
-echo "(a) OK : volume neuf, toutes les routes d'import vont à api:80."
-
-set_keys IMPORT_T1_UPSTREAM=import:8080
-each T1 import
-each T2 api
-each NEIGHBOURS api
-each OTHERS api
-set_keys IMPORT_T1_UPSTREAM=api:80
-each T1 api
-set_keys IMPORT_T2_UPSTREAM=import:8080
-each T2 import
-each T1 api
-each NEIGHBOURS api
-each OTHERS api
-set_keys IMPORT_T2_UPSTREAM=api:80
-each T2 api
-echo "(b) OK : chaque clé n'attire que ses chemins, puis revient à api:80."
-
-set_keys BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
-  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
-  ATTACHMENT_T2_UPSTREAM=attachment:8080 ATTACHMENT_T3_UPSTREAM=attachment:8080 \
-  NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
-each T1 api
-each T2 api
-set_keys IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080
+start_web -e API_GATEWAY_UPSTREAM=legacy
 each T1 import
 each T2 import
-expect GET /api/boards/1 board
-expect GET /api/cards/9/comments board
-expect POST /api/uploads attachment
-expect GET /api/attachments/7/preview attachment
-expect GET /api/notifications notification
-expect GET /api/push notification
+each NEIGHBOURS "HTTP 404"
+echo "(a) OK : legacy, les routes d'import vont à import:8080."
+
+start_slices
+check_slice_variables "$PREFIX-web"
+each_slice T1 IMPORT_T1
+each_slice T2 IMPORT_T2
+each_slice NEIGHBOURS "HTTP 404"
+echo "(b) OK : chaque variable d'import n'attire que ses chemins."
+for r in "${OTHERS[@]}"; do
+  read -r method path name key <<< "$r"
+  expect "$method" "$path" "$name"
+  expect_slice "$method" "$path" "$key"
+done
 echo "(c) OK : board, attachment, notification et import ne se capturent pas mutuellement."
 
 big_status() { # chemin, taille en Mio
@@ -128,21 +141,31 @@ big_status() { # chemin, taille en Mio
 }
 for p in /api/import/trello /api/import/trello/check; do
   [ "$(big_status "$p" 22)" = 413 ] || fail "(d) $p : 22 Mio non refusés (413)"
-  [ "$(big_status "$p" 20)" = 200 ] || fail "(d) $p : 20 Mio refusés"
+  [ "$(big_status "$p" 21)" = 200 ] || fail "(d) $p : 21 Mio refusés"
 done
-[ "$(big_status /api/boards/1/trello-files/transfer 22)" = 200 ] || fail "(d) T2 : limite du serveur modifiée"
-echo "(d) OK : 413 au-delà de 21 Mio sur T1 seulement."
+max=$((2 * 1024 * 1024))
+TOO_LARGE='{"error":"Corps de requête trop volumineux."}'
+for p in /api/boards/1/trello-files /api/boards/1/trello-files/transfer /api/boards/1/trello-files/retry; do
+  got="$(head -c "$max" /dev/zero | curl -s -o /dev/null -w '%{http_code}' --max-time 60 -X POST --data-binary @- \
+    -H 'Content-Type: application/octet-stream' "$BASE$p" || true)"
+  [ "$got" = 200 ] || fail "SC-RETRAIT-012 $p : 2 Mio → $got, attendu 200"
+  got="$(head -c "$((max + 1))" /dev/zero | curl -s -w '\n%{http_code} %{content_type}' --max-time 60 -X POST --data-binary @- \
+    -H 'Content-Type: application/octet-stream' "$BASE$p" || true)"
+  [ "$got" = "$TOO_LARGE"$'\n''413 application/json' ] || fail "SC-RETRAIT-012 $p : 2 Mio + 1 → « $got »"
+done
+echo "(d) OK : 413 au-delà de 21 Mio sur T1 et de 2 Mio sur T2."
 
 refused() {
   before="$(show)"
   if docker exec "$PREFIX-web" taskora-upstream set "$@" > /dev/null 2>&1; then fail "(e) « set $* » accepté"; fi
   [ "$(show)" = "$before" ] || fail "(e) « set $* » refusé mais fichier modifié"
 }
-set_keys IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80
+refused IMPORT_T1_UPSTREAM=api:80
+refused IMPORT_T2_UPSTREAM=api:80
 refused IMPORT_T1_UPSTREAM=board:8080
 refused IMPORT_T1_UPSTREAM=import:9999
 refused IMPORT_T2_UPSTREAM=attachment:8080
-refused IMPORT_T3_UPSTREAM=api:80
+refused IMPORT_T3_UPSTREAM=import:8080
 refused BOARD_T1_UPSTREAM=import:8080
 refused NOTIFICATION_T1_UPSTREAM=import:8080
 echo "(e) OK : liste fermée."
@@ -164,13 +187,17 @@ relayed() { # libellé de l'état des clés
     [ "$got" = "$want" ] || fail "(f) $1 : POST 8088 $path → « $got », attendu « $want »"
   done
 }
-relayed "clés BOARD_* et IMPORT_* sur les services"
-set_keys IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80 BOARD_T1_UPSTREAM=api:80 BOARD_T2_UPSTREAM=api:80 \
-  BOARD_T3_UPSTREAM=api:80 BOARD_T4_UPSTREAM=api:80 BOARD_T5_UPSTREAM=api:80 TRASH_PURGE_OWNER=api
-relayed "toutes les clés à api:80"
-set_keys BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
-  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board
-relayed "clés BOARD_* sur board, IMPORT_* à api:80"
+relayed "legacy"
+set_keys API_GATEWAY_UPSTREAM=gateway:8080
+relayed "gateway:8080"
+set_keys API_GATEWAY_UPSTREAM=legacy
+# Amonts de test : les clés BOARD_* et ATTACHMENT_* visent « tranche » ; les trois relais (amonts constants)
+# vont quand même à board et attachment.
+for r in "${RELAYS[@]}"; do
+  path="${r%% *}" want="${r#* }"
+  got="$(curl -s -X POST --max-time 10 -d '{}' "$SLICES_INTERNAL$path" || true)"
+  [ "$got" = "$want" ] || fail "(f) amonts par tranche : POST 8088 $path → « $got », attendu « $want »"
+done
 for r in "${RELAYS[@]}"; do
   path="${r%% *}"
   uri="$(curl -s -D - -o /dev/null -X POST --max-time 10 "$INTERNAL$path?x=1" | tr -d '\r' | sed -n 's/^X-Uri: //p')"
@@ -217,17 +244,17 @@ got="$(status POST "$INTERNAL/internal/imports/trello/7/abandon")"
 [ "$got" = 502 ] || fail "(f) abandon, board arrêté → $got, attendu 502"
 echo "(f) OK : écoute 8088, trois relais d'import en POST seul (files, abandon, trello ; SC-IMPORT-049)."
 
-# (g) fichier d'une image antérieure : retrait des deux lignes d'import, une valeur commutée conservée.
-set_keys ATTACHMENT_T2_UPSTREAM=api:80
+# (g) fichier d'une image antérieure : retrait des deux lignes d'import.
 docker exec "$PREFIX-web" sh -c 'f=/etc/nginx/taskora-upstreams/upstreams.conf; grep -v upstream_import_ "$f" > "$f.old" && mv -f "$f.old" "$f"'
-start_web -e IMPORT_T1_UPSTREAM=import:8080
+start_web -e IMPORT_T1_UPSTREAM=api:80
 shown="$(show)"
-for want in IMPORT_T1_UPSTREAM=api:80 IMPORT_T2_UPSTREAM=api:80 ATTACHMENT_T3_UPSTREAM=attachment:8080 BOARD_T1_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board; do
+for want in IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080 ATTACHMENT_T3_UPSTREAM=attachment:8080 \
+  BOARD_T1_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy; do
   grep -qx "$want" <<< "$shown" || fail "(g) « $want » absent après migration"
 done
 logs="$(docker logs "$PREFIX-web" 2>&1)"
 grep -q "MIGRÉ" <<< "$logs" || fail "(g) WARN de migration absent"
-grep -q "IMPORT_T1_UPSTREAM=import:8080 (environnement) IGNORÉ" <<< "$logs" || fail "(g) environnement non signalé comme ignoré"
-each T1 api
-echo "(g) OK : fichier à 15 clés migré, IMPORT_T1/T2 = api:80, environnement ignoré."
+grep -q "IMPORT_T1_UPSTREAM=api:80 (environnement) IGNORÉ" <<< "$logs" || fail "(g) environnement non signalé comme ignoré"
+each T1 import
+echo "(g) OK : fichier antérieur migré, IMPORT_T1/T2 = import:8080, environnement ignoré."
 echo "TOUS LES CAS OK."

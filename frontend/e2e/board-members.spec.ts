@@ -71,7 +71,7 @@ test.describe('Membres du tableau', () => {
       await expect(personRow(page, bob.email)).toBeVisible();
       await expect(personRow(page, bob.email).getByRole('combobox')).toHaveValue('admin');
 
-      // Notifications (outbox de board-service ou Symfony) : Bob board_invite, Carla member_joined.
+      // Notifications (outbox de board-service) : Bob board_invite, Carla member_joined.
       expect(await waitNotifications(request, bob, board.id, 1)).toEqual([
         {
           message: `${alice.name} vous a ajouté au tableau « ${board.title} »`,

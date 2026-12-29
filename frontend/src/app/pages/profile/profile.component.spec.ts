@@ -444,3 +444,22 @@ describe('ProfileComponent — informations (nom, couleur)', () => {
     expect(ctx.save().disabled, 'bouton réactivé').toBe(false);
   });
 });
+
+describe('ProfileComponent — notifications non configurées', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('SC-RETRAIT-016 — clés VAPID absentes : le texte désigne la configuration du serveur, plus backend/.env', async () => {
+    const ctx = await setup();
+    ctx.push.state.set('unconfigured');
+    await ctx.fixture.whenStable();
+
+    const text = ctx.root.querySelector('.push-warn')?.textContent?.replace(/\s+/g, ' ').trim();
+    expect(text).toBe(
+      'Le serveur n’est pas configuré pour les notifications (clés VAPID absentes de la configuration du serveur).',
+    );
+  });
+});

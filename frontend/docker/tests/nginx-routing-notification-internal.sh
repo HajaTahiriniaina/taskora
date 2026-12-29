@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Routage de l'adresse fixe des notifications de board-service (SC-NOTIF-036, écoute interne 8088) :
-#   (a) volume neuf : POST /internal/notifications va à api:80, URI fixe (chaîne de requête retirée),
-#       en-tête X-Internal-Secret transmis ; 9 Kio acceptés, 17 Kio → 413 ;
-#   (b) autre méthode, chemin voisin → 404 JSON de nginx ; écoute 80 → 404 ; claim inchangé ;
-#   (c) NOTIFICATION_T3_UPSTREAM=notification:8080 n'attire que ce chemin ; réciproque avec la clé de board ;
-#   (d) commutations répétées sous trafic : aucune réponse autre que 200, conteneur web ni recréé ni
-#       redémarré ; valeurs hors liste refusées.
+# Volume neuf en « legacy » (phase 8, lot R3 ; une clé n'a plus qu'une valeur admise) :
+#   (a) POST /internal/notifications va à notification:8080, URI fixe (chaîne de requête retirée), en-tête
+#       X-Internal-Secret transmis ; 9 Kio acceptés, 17 Kio → 413 ;
+#   (b) autre méthode, chemin voisin → 404 JSON de nginx ; écoute 80 → 404 ; claim vers board ;
+#   (c) NOTIFICATION_T3 n'attire que ce chemin, réciproquement pour BOARD_T1 (claim) : amonts de test, un
+#       hôte par clé (fixtures/tranches.sh) ; en gateway, l'écoute 8088 ne passe pas par la gateway ;
+#   (d) commutations répétées (legacy, gateway) sous trafic : aucune réponse autre que 200 de notification,
+#       conteneur web ni recréé ni redémarré ; « api:80 » et valeurs hors liste refusées.
 # Usage : nginx-routing-notification-internal.sh [préfixe des ressources jetables]
 # Image légère (nginx:1.29-alpine + nginx.conf et scripts montés en lecture seule, sans build Angular) ;
-# amonts factices (api, notification, board) ; réseau, conteneurs et volume jetables (préfixe), supprimés
+# amonts factices (notification, board, identity, gateway) ; réseau, conteneurs et volume jetables (préfixe), supprimés
 # à la fin. Aucune pile compose. Prérequis : docker, curl.
 set -euo pipefail
 
@@ -21,8 +23,12 @@ fail() {
   exit 1
 }
 WORK=
+# shellcheck source=fixtures/tranches.sh
+. "$ROOT/frontend/docker/tests/fixtures/tranches.sh"
 cleanup() {
-  docker rm -f "$PREFIX-web" "$PREFIX-api" "$PREFIX-notification" "$PREFIX-board" > /dev/null 2>&1 || true
+  local name
+  stop_slices
+  for name in web notification board identity gateway; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
   docker volume rm -f "$PREFIX-v" > /dev/null 2>&1 || true
   docker network rm "$NET" > /dev/null 2>&1 || true
   if [ -n "$WORK" ]; then rm -rf "$WORK"; fi
@@ -34,14 +40,23 @@ WORK="$(mktemp -d)"
 cp "$ROOT/frontend/docker/taskora-upstream" "$ROOT/frontend/docker/15-taskora-upstreams.sh" "$WORK/"
 chmod 0755 "$WORK/taskora-upstream" "$WORK/15-taskora-upstreams.sh"
 docker network create "$NET" > /dev/null
-for name in api notification board; do
-  # Répond « nom méthode URI secret » sur 80 et 8080.
-  docker run -d --name "$PREFIX-$name" --network "$NET" --network-alias "$name" --entrypoint sh "$IMAGE" -c "
-    printf 'server { listen 80; listen 8080; client_max_body_size 1m; default_type text/plain; location / { return 200 \"$name \$request_method \$request_uri \$http_x_internal_secret\"; } }\n' > /etc/nginx/conf.d/default.conf
-    exec nginx -g 'daemon off;'" > /dev/null
+for name in notification board identity gateway; do
+  # Répond « nom méthode URI secret » sur 80 et 8080 ; /actuator/health répond UP (« set » vers la gateway).
+  docker run -d --name "$PREFIX-$name" --network "$NET" --network-alias "$name" -e NAME="$name" --entrypoint sh "$IMAGE" -c '
+    cat > /etc/nginx/conf.d/default.conf <<EOF
+server {
+  listen 80;
+  listen 8080;
+  client_max_body_size 1m;
+  default_type text/plain;
+  location = /actuator/health { return 200 "{\\"status\\":\\"UP\\"}"; }
+  location / { return 200 "$NAME \$request_method \$request_uri \$http_x_internal_secret"; }
+}
+EOF
+    exec nginx -g "daemon off;"' > /dev/null
 done
 docker volume create "$PREFIX-v" > /dev/null
-docker run -d --name "$PREFIX-web" --network "$NET" -p 127.0.0.1::80 -p 127.0.0.1::8088 \
+docker run -d --name "$PREFIX-web" --network "$NET" -p 127.0.0.1::80 -p 127.0.0.1::8088 -e API_GATEWAY_UPSTREAM=legacy \
   -v "$ROOT/frontend/nginx.conf":/etc/nginx/conf.d/default.conf:ro \
   -v "$WORK/taskora-upstream":/usr/local/bin/taskora-upstream:ro \
   -v "$WORK/15-taskora-upstreams.sh":/docker-entrypoint.d/15-taskora-upstreams.sh:ro \
@@ -57,13 +72,15 @@ PUBLIC="http://127.0.0.1:$PUBLIC_PORT"
 INTERNAL="http://127.0.0.1:$INTERNAL_PORT"
 
 for _ in $(seq 1 60); do
-  [ "$(curl -s "$PUBLIC/api/health" || true)" = "api GET /api/health " ] && break
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC/" || true)" = 200 ] && break
   sleep 0.5
 done
-[ "$(curl -s "$PUBLIC/api/health" || true)" = "api GET /api/health " ] || {
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC/" || true)" = 200 ] || {
   docker logs "$PREFIX-web" >&2 || true
-  fail "web ne démarre pas ou /api/health ne répond pas api"
+  fail "web ne démarre pas"
 }
+start_slices
+check_slice_variables "$PREFIX-web"
 
 SECRET=valeur-factice-de-test
 NOT_FOUND='{"error":"Ressource introuvable."}'
@@ -103,61 +120,61 @@ check_refusals() {
   for m in POST GET; do refused_404 "$PUBLIC" "$m" "$N"; done
 }
 
-# ---------------------------------------------------------------- (a) défaut : api
-relayed "$N" api "$N"
-relayed "$N?x=1" api "$N"
+# ---------------------------------------------------------------- (a) défaut : notification
+relayed "$N" notification "$N"
+relayed "$N?x=1" notification "$N"
 [ "$(sized 9)" = 200 ] || fail "(a) corps de 9 Kio refusé"
 [ "$(sized 17)" = 413 ] || fail "(a) corps de 17 Kio : 413 attendu"
-echo "(a) OK : POST seul relayé vers api:80, URI fixe, secret transmis, limite de 16 Kio."
+echo "(a) OK : POST seul relayé vers notification:8080, URI fixe, secret transmis, limite de 16 Kio."
 
 # ---------------------------------------------------------------- (b) refus, claim inchangé
 check_refusals
-relayed "$CLAIM" api "$CLAIM"
-echo "(b) OK : autres méthodes et chemins → 404 JSON ; écoute 80 → 404 ; claim inchangé."
+relayed "$CLAIM" board "$CLAIM"
+echo "(b) OK : autres méthodes et chemins → 404 JSON ; écoute 80 → 404 ; claim vers board."
 
 # ---------------------------------------------------------------- (c) clés indépendantes
 state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$PREFIX-web"; }
 before="$(state)"
-set_keys NOTIFICATION_T3_UPSTREAM=notification:8080
+for r in "$N NOTIFICATION_T3" "$CLAIM BOARD_T1"; do
+  read -r path key <<< "$r"
+  got="$(slice_of "$SLICES_INTERNAL" POST "$path")"
+  [ "$got" = "$key" ] || fail "(c) 8088 $path → « $got », attendu « $key »"
+done
+expect_slice POST /api/notifications NOTIFICATION_T1
+expect_slice POST /api/push NOTIFICATION_T2
+set_keys API_GATEWAY_UPSTREAM=gateway:8080
 relayed "$N" notification "$N"
-relayed "$N?x=1" notification "$N"
-relayed "$CLAIM" api "$CLAIM"
-[ "$(post "$PUBLIC" /api/notifications)" = "api POST /api/notifications $SECRET" ] || fail "(c) T3 a déplacé /api/notifications"
-[ "$(sized 17)" = 413 ] || fail "(c) corps de 17 Kio : 413 attendu"
+relayed "$CLAIM" board "$CLAIM"
+[ "$(post "$PUBLIC" /api/notifications)" = "gateway POST /api/notifications $SECRET" ] || fail "(c) /api/notifications hors de la gateway"
 check_refusals
-set_keys BOARD_T1_UPSTREAM=board:8080
-relayed "$CLAIM" board "$CLAIM"
-relayed "$N" notification "$N"
-set_keys NOTIFICATION_T3_UPSTREAM=api:80
-relayed "$N" api "$N"
-relayed "$CLAIM" board "$CLAIM"
-set_keys BOARD_T1_UPSTREAM=api:80 NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
-relayed "$N" api "$N"
-set_keys NOTIFICATION_T1_UPSTREAM=api:80 NOTIFICATION_T2_UPSTREAM=api:80
+set_keys API_GATEWAY_UPSTREAM=legacy
+[ "$(post "$PUBLIC" /api/notifications)" = "notification POST /api/notifications $SECRET" ] || fail "(c) legacy : /api/notifications"
 echo "(c) OK : NOTIFICATION_T3 n'attire que /internal/notifications ; claim et routes publiques indépendants."
 
 # ---------------------------------------------------------------- (d) commutation sous trafic
-codes="$WORK/codes"
-: > "$codes"
+answers="$WORK/reponses"
+: > "$answers"
 (
   while [ ! -f "$WORK/stop" ]; do
-    curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 -X POST --data '{}' "$INTERNAL$N" >> "$codes" || true
+    echo "$(curl -s -w ' %{http_code}' --max-time 10 -X POST --data '{}' "$INTERNAL$N" || true)" >> "$answers"
   done
 ) &
 traffic=$!
 for _ in 1 2 3 4 5; do
-  set_keys NOTIFICATION_T3_UPSTREAM=notification:8080
+  set_keys API_GATEWAY_UPSTREAM=gateway:8080
   sleep 0.3
-  set_keys NOTIFICATION_T3_UPSTREAM=api:80
+  set_keys API_GATEWAY_UPSTREAM=legacy
   sleep 0.3
 done
 touch "$WORK/stop"
 wait "$traffic"
-total="$(wc -l < "$codes" | tr -d ' ')"
-bad="$(grep -cv '^200$' "$codes" || true)"
-[ "$total" -gt 0 ] && [ "$bad" = 0 ] || fail "(d) $bad réponse(s) autre(s) que 200 sur $total pendant les commutations"
+total="$(wc -l < "$answers" | tr -d ' ')"
+bad="$(grep -cvE '^notification POST /internal/notifications +200$' "$answers" || true)"
+if [ "$total" = 0 ] || [ "$bad" != 0 ]; then
+  fail "(d) $bad réponse(s) autre(s) que 200 de notification sur $total pendant les commutations"
+fi
 [ "$(state)" = "$before" ] || fail "(d) web recréé ou redémarré"
-for v in NOTIFICATION_T3_UPSTREAM=board:8080 NOTIFICATION_T3_UPSTREAM=notification:9999; do
+for v in NOTIFICATION_T3_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=board:8080 NOTIFICATION_T3_UPSTREAM=notification:9999; do
   if docker exec "$PREFIX-web" taskora-upstream set "$v" > /dev/null 2>&1; then fail "(d) « set $v » accepté"; fi
 done
 echo "(d) OK : 10 commutations, $total requêtes, toutes en 200 ; web inchangé ; valeurs hors liste refusées."

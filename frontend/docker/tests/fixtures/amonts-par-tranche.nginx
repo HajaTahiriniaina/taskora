@@ -1,0 +1,16 @@
+# Amont factice « tranche » : un port par clé de amonts-par-tranche.conf ; répond le nom de la clé.
+server { listen 8001; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont IDENTITY always; return 200 'IDENTITY'; } }
+server { listen 8011; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont BOARD_T1 always; return 200 'BOARD_T1'; } }
+server { listen 8012; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont BOARD_T2 always; return 200 'BOARD_T2'; } }
+server { listen 8013; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont BOARD_T3 always; return 200 'BOARD_T3'; } }
+server { listen 8014; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont BOARD_T4 always; return 200 'BOARD_T4'; } }
+server { listen 8015; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont BOARD_T5 always; return 200 'BOARD_T5'; } }
+server { listen 8021; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont ATTACHMENT_T1 always; return 200 'ATTACHMENT_T1'; } }
+server { listen 8022; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont ATTACHMENT_T2 always; return 200 'ATTACHMENT_T2'; } }
+server { listen 8023; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont ATTACHMENT_T3 always; return 200 'ATTACHMENT_T3'; } }
+server { listen 8024; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont ATTACHMENT_T4 always; return 200 'ATTACHMENT_T4'; } }
+server { listen 8031; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont NOTIFICATION_T1 always; return 200 'NOTIFICATION_T1'; } }
+server { listen 8032; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont NOTIFICATION_T2 always; return 200 'NOTIFICATION_T2'; } }
+server { listen 8033; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont NOTIFICATION_T3 always; return 200 'NOTIFICATION_T3'; } }
+server { listen 8041; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont IMPORT_T1 always; return 200 'IMPORT_T1'; } }
+server { listen 8042; client_max_body_size 200m; default_type text/plain; location / { add_header X-Amont IMPORT_T2 always; return 200 'IMPORT_T2'; } }

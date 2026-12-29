@@ -4,12 +4,9 @@ import { readFileSync } from 'node:fs';
 import { TestAccount } from './support/accounts';
 import {
   allBytes,
-  annotate,
-  annotateUndeclared,
   attachFile,
   AttachmentRef,
   bytesOf,
-  declaredBackend,
   expectServedName,
   fileOf,
   getContent,
@@ -25,8 +22,7 @@ import { storeSession } from './support/session';
 
 // Lecture des pièces jointes (docs/specs/attachments.md ; contrat attachment-service.yaml) :
 // /uploads/<clé> public, GET /api/attachments/{id}/content, accès d'un non-membre, clés
-// invalides, visionneuses de la fiche. Les écarts entre le pilote `local` de Symfony et
-// attachment-service (DV-10) ne sont exigés ou affirmés que selon l'amont déclaré.
+// invalides, visionneuses de la fiche. Règles de diffusion d'attachment-service (DV-10).
 
 const CONTENT_SAMPLES = (): { content: string | Uint8Array; mime: string; name: string }[] => [
   { content: 'nom,ville\nAda,Paris\nÉmile,Lyon\n', mime: 'text/csv', name: 'liste.csv' },
@@ -47,16 +43,9 @@ const CONTENT_SAMPLES = (): { content: string | Uint8Array; mime: string; name: 
   { content: allBytes(), mime: 'application/octet-stream', name: 'octets.bin' },
 ];
 
-function declaredAttachmentBackend(): string | undefined {
-  return declaredBackend('E2E_ATTACHMENT_T1_BACKEND');
-}
-
 /**
- * Règles de diffusion de /uploads (attachments.md § Diffusion). Le pilote `local` de Symfony
- * sert les fichiers comme des fichiers statiques de FrankenPHP (type d'après l'extension, aucun
- * Content-Disposition, `?download=1` ignoré) : seul attachment-service applique la règle exacte
- * (contrat, DV-10). Elle n'est donc exigée que lorsque l'amont déclaré est `attachment` ; sur tous
- * les amonts, un contenu actif ne reste affichable que sous la CSP et nosniff de nginx.
+ * Règles de diffusion de /uploads (attachments.md § Diffusion ; contrat, DV-10) : type exact et
+ * Content-Disposition obligatoire, sous la CSP et nosniff de nginx.
  */
 function expectDeliveryRules(
   headers: Record<string, string>,
@@ -65,15 +54,9 @@ function expectDeliveryRules(
 ): void {
   expect(isNosniff(headers['x-content-type-options'])).toBe(true);
   expect(headers['content-security-policy']).toBe("default-src 'none'; img-src 'self'");
-  annotateUndeclared(
-    'E2E_ATTACHMENT_T1_BACKEND',
-    'type et Content-Disposition exacts de /uploads non vérifiés',
-  );
-  if (declaredAttachmentBackend() === 'attachment') {
-    expect(headers['content-type']).toMatch(new RegExp(`^${contentType.replace('/', '\\/')}`));
-    expect(headers['content-disposition'], 'Content-Disposition obligatoire').toBeDefined();
-    expect(headers['content-disposition']).toMatch(new RegExp(`^${disposition}`));
-  }
+  expect(headers['content-type']).toMatch(new RegExp(`^${contentType.replace('/', '\\/')}`));
+  expect(headers['content-disposition'], 'Content-Disposition obligatoire').toBeDefined();
+  expect(headers['content-disposition']).toMatch(new RegExp(`^${disposition}`));
 }
 
 function key(url: string): string {
@@ -174,7 +157,7 @@ test.describe('Pièces jointes — lecture', () => {
       const attachment = await attachFile(request, alice, card.id, secret);
 
       // E1 / U8-a : un non-membre reçoit exactement 404 « Ressource introuvable. », sur
-      // attachment-service (contrat, A-ATT-6) comme sur Symfony (BoardAccess::memberOfChild). Le
+      // attachment-service (contrat, A-ATT-6). Le
       // corps est exigé pour qu'une route cassée (« No route found ») ne passe pas pour un refus.
       const attempts: {
         label: string;
@@ -225,7 +208,7 @@ test.describe('Pièces jointes — lecture', () => {
   );
 
   test(
-    'SC-ATTACH-015 — /uploads/<clé> est servi sans authentification, octets identiques, nosniff et CSP, aucun listage de dossier (type et disposition exacts exigés sur attachment-service)',
+    'SC-ATTACH-015 — /uploads/<clé> est servi sans authentification, octets identiques, nosniff et CSP, aucun listage de dossier, type et disposition exacts',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-015', 'Alice');
@@ -262,7 +245,7 @@ test.describe('Pièces jointes — lecture', () => {
   );
 
   test(
-    'SC-ATTACH-006 — un PDF est affiché, octets identiques ; ?download=1 le sert aussi (sur attachment-service : téléchargement forcé sous le nom de la pièce jointe, accents conservés)',
+    'SC-ATTACH-006 — un PDF est affiché, octets identiques ; ?download=1 force le téléchargement sous le nom de la pièce jointe, accents conservés',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-006', 'Alice');
@@ -282,23 +265,17 @@ test.describe('Pièces jointes — lecture', () => {
       expect(download.status()).toBe(200);
       expect(await bytesOf(download)).toBe(sent.base64);
       const disposition = download.headers()['content-disposition'] ?? '';
-      annotateUndeclared(
-        'E2E_ATTACHMENT_T1_BACKEND',
-        'téléchargement forcé par ?download=1 et nom encodé non vérifiés',
-      );
-      if (declaredAttachmentBackend() === 'attachment') {
-        // Contrat d'attachment-service : téléchargement forcé sous le nom de la pièce jointe.
-        expect(disposition).toMatch(/^attachment/);
-        const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
-        expect(encoded, 'nom encodé UTF-8 (RFC 5987)').toBeDefined();
-        expect(decodeURIComponent(encoded!)).toBe(name);
-        expect(disposition).toMatch(/filename="?[\x20-\x7e]+"?/);
-      }
+      // Contrat d'attachment-service : téléchargement forcé sous le nom de la pièce jointe.
+      expect(disposition).toMatch(/^attachment/);
+      const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+      expect(encoded, 'nom encodé UTF-8 (RFC 5987)').toBeDefined();
+      expect(decodeURIComponent(encoded!)).toBe(name);
+      expect(disposition).toMatch(/filename="?[\x20-\x7e]+"?/);
     },
   );
 
   test(
-    'SC-ATTACH-007 — clés invalides sous /uploads : 404 sur tout le corpus (hors motif, majuscules, nom trop long, fichier caché, traversée encodée, %0A final) ; clé valide suivie de « / » : 404 sur attachment-service, écart 301 affirmé sur Symfony',
+    'SC-ATTACH-007 — clés invalides sous /uploads : 404 sur tout le corpus (hors motif, majuscules, nom trop long, fichier caché, traversée encodée, %0A final) ; clé valide suivie de « / » ou autre méthode que GET et HEAD : 404',
     { tag: '@attachment' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-007', 'Alice');
@@ -337,32 +314,16 @@ test.describe('Pièces jointes — lecture', () => {
       }
       // Clé valide suivie de « / ». Contrat attachment-service.yaml, GET /uploads/{key}, point 1 :
       // correspondance totale de KeyPattern sur le chemin brut, toute clé hors motif → 404 HTML.
-      // Écart constaté sur le pilote local de Symfony (famille DV-10 / D-ATT-13) : 301.
       const slashed = await request.get(`/uploads/${valid}/`, { maxRedirects: 0 });
       expect(await slashed.text(), `/uploads/${valid}/ : aucun octet du fichier`).not.toContain(
         sentinel,
       );
       expectAttachmentT1Backend(slashed);
-      if (declaredAttachmentBackend() === 'attachment') {
-        expect(slashed.status(), `/uploads/${valid}/`).toBe(404);
-      } else if (declaredAttachmentBackend() === 'symfony') {
-        annotate(
-          'écart',
-          'GET /uploads/<clé>/ répond 301 sur le pilote local de Symfony ; le contrat (attachment-service.yaml, /uploads/{key}, point 1) demande 404 (DV-10 / D-ATT-13).',
-        );
-        expect(slashed.status(), `/uploads/${valid}/ (écart Symfony)`).toBe(301);
-      } else {
-        annotateUndeclared(
-          'E2E_ATTACHMENT_T1_BACKEND',
-          'statut exact de /uploads/<clé>/ (404 attachment, écart 301 Symfony)',
-        );
-        expect([301, 404], `/uploads/${valid}/`).toContain(slashed.status());
-      }
-      // Toute méthode autre que GET/HEAD sur une clé valide : un refus 4xx (contrat : 404 ;
-      // FrankenPHP : 405), jamais un succès ni une erreur serveur.
+      expect(slashed.status(), `/uploads/${valid}/`).toBe(404);
+      // Toute méthode autre que GET et HEAD sur une clé valide : 404 (contrat, A-ATT-13 point 1).
       const post = await request.post(attachment.url);
-      expect(post.status()).toBeGreaterThanOrEqual(400);
-      expect(post.status()).toBeLessThan(500);
+      expectAttachmentT1Backend(post);
+      expect(post.status()).toBe(404);
       // La clé valide reste servie.
       expect((await request.get(attachment.url, { maxRedirects: 0 })).status()).toBe(200);
     },
@@ -572,10 +533,9 @@ test.describe('Pièces jointes — visionneuses de la fiche', () => {
   );
 });
 
-// Les routes de la fiche (liste) sont lues par l'application elle-même : l'amont est contrôlé
-// quand il est déclaré.
+// Les routes de la fiche (liste) sont lues par l'application elle-même.
 test(
-  'SC-ATTACH-017 — la fiche d’un membre liste ses pièces jointes ; l’amont de la liste est celui déclaré',
+  'SC-ATTACH-017 — la fiche d’un membre liste ses pièces jointes ; la liste vient d’attachment-service',
   { tag: '@attachment' },
   async ({ request }) => {
     const alice = await createBoardAccount(request, 'SC-ATTACH-017-liste', 'Alice');

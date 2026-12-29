@@ -2,14 +2,8 @@ import { APIRequestContext, expect, Locator, Page, Response } from '@playwright/
 
 import { TestAccount } from './accounts';
 import { bearer, waitApi } from './boards';
-import {
-  api,
-  AttachmentDto,
-  cardModal,
-  expectNoMarker,
-  expectT4Upstream,
-  uploadFile,
-} from './cards';
+import { api, AttachmentDto, cardModal, expectT4Upstream, uploadFile } from './cards';
+import { expectAttachmentT1Backend, expectAttachmentT2Backend } from './notif-attach';
 
 // e2e @board (phase 3, tranche T4) : commentaires, mentions, fichiers postés dans un commentaire
 // (docs/specs/comments-mentions.md, phase-3-board-workorder-t4.md §7). Données synthétiques créées
@@ -37,7 +31,7 @@ export interface CommentCreatedDto extends CommentDto {
   attachments: (AttachmentDto & { mime: null | string; size: null | number })[];
 }
 
-/** Réponse de POST /api/uploads (Symfony, toujours). */
+/** Réponse de POST /api/uploads (attachment-service). */
 export interface StoredFileDto {
   image: boolean;
   mime: string;
@@ -77,7 +71,7 @@ export async function afterSecondOf(date: string): Promise<void> {
     .toBeGreaterThan(1_100);
 }
 
-/** Fichier téléversé hors carte (POST /api/uploads, Symfony), comme le fait l'éditeur. */
+/** Fichier téléversé hors carte (POST /api/uploads), comme le fait l'éditeur. */
 export async function storeFile(
   request: APIRequestContext,
   account: TestAccount,
@@ -93,7 +87,7 @@ export function textContent(name: string, text: string) {
   return { base64: btoa(bytes.join('')), mimeType: 'text/plain', name };
 }
 
-/** Octets d'une pièce jointe, lus par Symfony (route /api/attachments/**, jamais marquée). */
+/** Octets d'une pièce jointe, lus par attachment-service (/api/attachments/{id}/content). */
 export async function attachmentText(
   request: APIRequestContext,
   account: TestAccount,
@@ -102,7 +96,7 @@ export async function attachmentText(
   const response = await request.get(`/api/attachments/${attachmentId}/content`, {
     headers: bearer(account),
   });
-  expectNoMarker(response);
+  expectAttachmentT1Backend(response);
   expect(response.status(), `GET /api/attachments/${attachmentId}/content`).toBe(200);
   return response.text();
 }
@@ -173,7 +167,7 @@ function maxWidth(text: string): number {
   );
 }
 
-/** Message `card_comment` de Symfony (texte brut de moins de 80 colonnes : aucune troncature). */
+/** Message `card_comment` de board-service (texte brut de moins de 80 colonnes : aucune troncature). */
 export function commentMessage(author: string, cardTitle: string, content: string): string {
   const plain = plainText(content);
   expect(maxWidth(plain), `contenu de test sous 80 colonnes : ${plain}`).toBeLessThan(80);
@@ -221,7 +215,7 @@ export function attachmentNames(page: Page): Locator {
 
 /**
  * Action de l'interface qui déclenche une requête T4 : attend sa réponse, vérifie le statut et
- * l'amont (marqueur si et seulement si T4 est sur board).
+ * le marqueur de board-service.
  */
 export async function t4Action(
   page: Page,
@@ -245,13 +239,13 @@ export function sendWithShortcut(page: Page, cardId: number, status = 201): Prom
   );
 }
 
-/** Attend l'envoi d'un fichier par l'éditeur (POST /api/uploads, Symfony, jamais marqué). */
+/** Attend l'envoi d'un fichier par l'éditeur (POST /api/uploads, attachment-service). */
 export async function editorUpload(page: Page, action: () => Promise<unknown>) {
   const pending = waitApi(page, 'POST', '/api/uploads');
   await action();
   const response = await pending;
   expect(response.status(), 'POST /api/uploads').toBe(201);
-  expectNoMarker(response);
+  expectAttachmentT2Backend(response);
   return (await response.json()) as StoredFileDto;
 }
 
