@@ -185,7 +185,7 @@ test.describe('Profil — /profile, informations', () => {
   );
 
   test(
-    "SC-IDENT-016 — couleur invalide envoyée à l'API : couleur inchangée (Symfony 200, identity-service 400 E18), page Profil toujours utilisable",
+    "SC-IDENT-016 — couleur invalide envoyée à l'API : couleur inchangée (400, E18), page Profil toujours utilisable",
     { tag: '@identity' },
     async ({ page, request }) => {
       const account = await createAccount(request, 'SC-IDENT-016');
@@ -194,11 +194,8 @@ test.describe('Profil — /profile, informations', () => {
           data: { avatarColor: invalid },
           headers: { Authorization: `Bearer ${account.token}` },
         });
-        // Les deux amonts sont admis par la spécification ; seul le message de 400 est imposé.
-        expect([200, 400], invalid).toContain(response.status());
-        if (response.status() === 400) {
-          expect(await response.json(), invalid).toEqual({ error: "Couleur d'avatar invalide." });
-        }
+        expect(response.status(), invalid).toBe(400);
+        expect(await response.json(), invalid).toEqual({ error: "Couleur d'avatar invalide." });
         expect((await meFromApi(request, account.token)).avatarColor, invalid).toBe(
           account.user.avatarColor,
         );

@@ -14,7 +14,6 @@ import {
   api,
   attach,
   boardWithLists,
-  byT4,
   call,
   cardModal,
   cardTile,
@@ -59,8 +58,8 @@ import {
 } from './support/t4';
 
 // Commentaires, mentions et fichiers postés dans un commentaire (docs/specs/comments-mentions.md),
-// tranche T4 (ordre de travail T4 §7.2) : chaque réponse T4 vient de l'amont attendu (marqueur si
-// et seulement si T4 est sur board, C4), vérifié par api(), t4Action et la fixture `upstreams`.
+// tranche T4 (ordre de travail T4 §7.2) : chaque réponse T4 porte le marqueur de board-service,
+// vérifié par api(), t4Action et la fixture `upstreams`.
 // Correction du compositeur D-T4-6 (§7.1) : jouée par une vraie mise à la corbeille, sans
 // interception de requête.
 
@@ -397,10 +396,10 @@ test.describe('Commentaires et mentions', () => {
       ).toBeVisible();
       await expect(deleteCommentButton(commentArticle(page, carlas.id))).toBeVisible();
 
-      // E2 corrigé : 403 sur board-service (Symfony : 400), même message ; rien n'est supprimé.
+      // E2 corrigé : 403 ; rien n'est supprimé.
       await expectError(
         await call(request, carla, 'DELETE', `/api/comments/${bobs.id}`),
-        byT4({ board: 403, symfony: 400 }),
+        403,
         DELETE_FORBIDDEN,
       );
       await expectError(

@@ -14,14 +14,7 @@ import {
   suffix,
   waitApi,
 } from './support/boards';
-import {
-  boardConfig,
-  expectT2Upstream,
-  expectT3Upstream,
-  expectT4Upstream,
-  sliceOf,
-  t4Backend,
-} from './support/cards';
+import { expectT2Upstream, expectT3Upstream, expectT4Upstream, sliceOf } from './support/cards';
 import { storeSession } from './support/session';
 
 // Accueil /boards (boards-members.md §3, phase-3-board-service.md §7.2), tranche T1.
@@ -58,28 +51,23 @@ test.describe('Accueil des tableaux — /boards', () => {
       expect(response.status()).toBe(200);
       expectT1Upstream(response);
       const boards = (await response.json()) as Awaited<ReturnType<typeof apiBoards>>;
-      // A et B seulement. Ordre created_at DESC (ordre de travail §1.3 point 9) ; à la même
-      // seconde, Symfony ne fixe pas l'ordre (ORDER BY created_at seul) : ordre vérifié hors égalité.
+      // A et B seulement. Ordre `created_at DESC, id ASC` (ordre de travail T1 §1.3 point 9).
       expect(boards.map((x) => x.id).sort(), 'A et B seulement').toEqual([a.id, b.id].sort());
       const gotA = boards.find((x) => x.id === a.id)!;
       const gotB = boards.find((x) => x.id === b.id)!;
-      if (gotA.createdAt !== gotB.createdAt) {
-        expect(
-          boards.map((x) => x.id),
-          'B, créé après A, en premier',
-        ).toEqual([b.id, a.id]);
-      }
+      expect(
+        boards.map((x) => x.id),
+        'B, créé après A, en premier ; à la même seconde, par identifiant',
+      ).toEqual(gotA.createdAt === gotB.createdAt ? [a.id, b.id] : [b.id, a.id]);
       expect(gotA).toMatchObject({ cardCount: 0, favorite: false, listCount: 4, role: 'owner' });
       expect(gotB).toMatchObject({ cardCount: 0, favorite: false, listCount: 4, role: 'member' });
-      // Membres : contrat « triés par id d'adhésion » ; Symfony ne fixe pas cet ordre sur l'accueil
-      // (collection Doctrine sans OrderBy) : comparaison sans ordre ici, écart signalé à BackAli.
+      // Membres triés par identifiant d'utilisateur (contrat, SC-BOARD-029) : Alice, créée avant
+      // Carla, la précède.
       expect(gotA.members.map((m) => [m.id, m.role])).toEqual([[alice.user.id, 'owner']]);
-      expect(gotB.members.map((m) => [m.id, m.role]).sort()).toEqual(
-        [
-          [carla.user.id, 'owner'],
-          [alice.user.id, 'member'],
-        ].sort(),
-      );
+      expect(gotB.members.map((m) => [m.id, m.role])).toEqual([
+        [alice.user.id, 'member'],
+        [carla.user.id, 'owner'],
+      ]);
 
       await expect(page.getByRole('heading', { name: 'Bienvenue sur Taskora !' })).toHaveCount(0);
       await expect(boardTile(page, a.title)).toBeVisible();
@@ -168,10 +156,9 @@ test.describe('Accueil des tableaux — /boards', () => {
   );
 
   test(
-    "SC-BOARD-022 — routage des tranches T1 à T4 : chaque route servie par l'amont attendu, routes voisines toujours par Symfony",
+    'SC-BOARD-022 — routage des tranches T1 à T4 : chaque route servie par board-service, routes voisines par attachment-service et notification-service, /api/me sans marqueur',
     { tag: '@board' },
     async ({ request }) => {
-      boardConfig();
       const alice = await createBoardAccount(request, 'SC-BOARD-022', 'Alice');
       const board = await apiCreateBoard(request, alice, { title: `E2E Routage ${suffix()}` });
       const headers = bearer(alice);
@@ -187,7 +174,7 @@ test.describe('Accueil des tableaux — /boards', () => {
         expectT1Upstream(response);
       }
 
-      // Routes de la tranche T2 : amont T2 (marqueur si et seulement si T2 est sur board).
+      // Routes de la tranche T2 : board-service.
       const t2 = [
         await request.get(`/api/boards/${board.id}/cards`, { headers }),
         await request.get(`/api/boards/${board.id}/archived-lists`, { headers }),
@@ -204,8 +191,8 @@ test.describe('Accueil des tableaux — /boards', () => {
       expectT2Upstream(created);
       const card = (await created.json()) as { id: number };
 
-      // Routes de la tranche T3 (les 10 du contrat) : amont T3 (marqueur si et seulement si T3
-      // est sur board). Chaque chemin relève bien du bloc T3 copié de nginx.conf.
+      // Routes de la tranche T3 (les 10 du contrat) : board-service. Chaque chemin relève bien du
+      // bloc T3 copié de nginx.conf.
       const t3: [number, APIResponse][] = [];
       const t3Call = async (status: number, response: APIResponse) => {
         t3.push([status, response]);
@@ -270,10 +257,10 @@ test.describe('Accueil des tableaux — /boards', () => {
         expectT3Upstream(response);
       }
 
-      // Routes de la tranche T4 (les 2 du contrat : addComment, deleteComment) : amont T4
-      // (marqueur si et seulement si T4 est sur board). nginx envoie toutes les méthodes de ces
-      // chemins vers l'amont T4 : GET /api/cards/{id}/comments (POST seulement) y répond 405,
-      // marqué si board (ApiErrorHandler#methodNotAllowed), sans marqueur si Symfony.
+      // Routes de la tranche T4 (les 2 du contrat : addComment, deleteComment) : board-service.
+      // nginx envoie toutes les méthodes de ces chemins au même amont : GET
+      // /api/cards/{id}/comments (POST seulement) y répond 405, marqué
+      // (ApiErrorHandler#methodNotAllowed).
       const t4: APIResponse[] = [];
       const t4Call = async (status: number, response: APIResponse) => {
         t4.push(response);
@@ -300,29 +287,24 @@ test.describe('Accueil des tableaux — /boards', () => {
         405,
         await request.get(`/api/cards/${card.id}/comments`, { headers }),
       );
-      if (t4Backend() === 'board') {
-        expect(await getComments.json()).toEqual({ error: 'Méthode non autorisée.' });
-      }
+      expect(await getComments.json()).toEqual({ error: 'Méthode non autorisée.' });
       expect(t4).toHaveLength(4);
       for (const response of t4) {
         expect(sliceOf(response.url()), response.url()).toBe('t4');
         expectT4Upstream(response);
       }
 
-      // Routes voisines : Symfony (pièces jointes de la carte, téléversements, notifications) et
-      // /api/me, jamais marquées, quelle que soit la configuration.
+      // Routes voisines, hors board : pièces jointes de la carte (attachment-service),
+      // notifications (notification-service) et /api/me (identity, jamais marquée).
       const others = [
-        [200, await request.get(`/api/cards/${card.id}/attachments`, { headers })],
-        [200, await request.get('/api/notifications', { headers })],
-        [200, await request.get('/api/me', { headers })],
+        ['attachment', await request.get(`/api/cards/${card.id}/attachments`, { headers })],
+        ['notification', await request.get('/api/notifications', { headers })],
+        [undefined, await request.get('/api/me', { headers })],
       ] as const;
-      for (const [status, response] of others) {
-        expect(response.status(), response.url()).toBe(status);
+      for (const [service, response] of others) {
+        expect(response.status(), response.url()).toBe(200);
         expect(sliceOf(response.url()), response.url()).toBe('other');
-        expect(
-          response.headers()[ROUTING_MARKER],
-          `${response.url()} hors T1 à T4`,
-        ).toBeUndefined();
+        expect(response.headers()[ROUTING_MARKER], `${response.url()} hors T1 à T4`).toBe(service);
       }
     },
   );

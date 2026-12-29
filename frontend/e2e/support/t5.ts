@@ -19,13 +19,12 @@ import {
   expectT2Upstream,
   expectT5Upstream,
   ListDto,
-  t5Backend,
   textFile,
 } from './cards';
 
 // e2e @board (phase 3, tranche T5) : suppression définitive depuis la corbeille (ordre de travail
 // T5 §7, frontend.md §12). Données synthétiques créées dans chaque test ; tout titre et tout nom
-// de fichier porte le motif « t5-secret- » (contrôle de fuite des journaux de board et d'api,
+// de fichier porte le motif « t5-secret- » (contrôle de fuite des journaux de board,
 // frontend.md §12.4 point 7). Chaque réponse d'une route T5 est contrôlée par expectT5Upstream
 // (call, api et fixture `upstreams`).
 
@@ -59,7 +58,7 @@ export function purgeUrl(kind: Kind, id: number): string {
   return `/api/trash/${kind}/${id}`;
 }
 
-/** DELETE /api/trash/{kind}/{id} par l'API ; l'amont T5 de la réponse est vérifié. */
+/** DELETE /api/trash/{kind}/{id} par l'API ; le marqueur de la réponse est vérifié. */
 export function purge(
   request: APIRequestContext,
   account: TestAccount,
@@ -79,11 +78,6 @@ export async function purged(
   const response = await purge(request, account, kind, id);
   expect(response.status(), `DELETE ${purgeUrl(kind, id)}`).toBe(204);
   expect(await response.text(), 'aucun corps').toBe('');
-}
-
-/** Marqueur attendu pour une route T5 : `board` si et seulement si T5 est sur board-service. */
-export function expectedMarker(): 'board' | undefined {
-  return t5Backend() === 'board' ? 'board' : undefined;
 }
 
 /** Statut, type de contenu et corps JSON d'une réponse d'erreur, comparables entre deux appels. */
@@ -150,7 +144,7 @@ export function confirmPurgeButton(page: Page): Locator {
 
 /**
  * Clique sur le bouton de purge d'une ligne, vérifie la boîte de confirmation (texte du titre de
- * l'élément et « irréversible »), la confirme et rend la réponse du DELETE (amont T5 contrôlé).
+ * l'élément et « irréversible »), la confirme et rend la réponse du DELETE (marqueur contrôlé).
  */
 export async function confirmPurge(
   page: Page,

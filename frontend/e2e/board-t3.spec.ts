@@ -6,7 +6,6 @@ import {
   activitiesOfType,
   api,
   boardWithLists,
-  byT3,
   call,
   CardDetailDto,
   cardModal,
@@ -53,9 +52,8 @@ import {
 } from './support/t3';
 
 // Étiquettes, checklists et champs personnalisés (docs/specs/cards.md SC-CARD-011, 012, 019, 020,
-// 022), tranche T3 (ordre de travail T3 §7). Aucune page modifiée : les mêmes tests passent sur
-// les cinq configurations ; chaque requête T3 est servie par Symfony en C0 à C2, par
-// board-service en C3 et C4 (marqueur vérifié par t3Action, api() et la fixture `upstreams`).
+// 022), tranche T3 (ordre de travail T3 §7). Chaque requête T3 porte le marqueur de board-service
+// (t3Action, api() et la fixture `upstreams`).
 
 const NAME_REQUIRED = 'Le champ "name" est obligatoire.';
 const CONTENT_REQUIRED = 'Le champ "content" est obligatoire.';
@@ -273,23 +271,17 @@ test.describe('Checklist de la fiche', () => {
         await expect(checklistRows(page)).toHaveText([...left]);
       }
 
-      // Ajout après suppressions : E25 corrigé (ordre de travail T3 §1.4 point 5, §1.6) —
-      // board-service place l'élément à max(position) + 1 ; Symfony au nombre d'éléments (doublon).
+      // Ajout après suppressions : E25 corrigé (ordre de travail T3 §1.4 point 5, §1.6), l'élément
+      // prend la position max(position) + 1.
       await input.fill('Livrer');
       const last = await t3Action(page, 'POST', `/api/cards/${card.id}/checklist`, 201, () =>
         input.press('Enter'),
       );
-      expect(((await last.json()) as ChecklistItemDto).position).toBe(
-        byT3({ board: 2, symfony: 1 }),
-      );
+      expect(((await last.json()) as ChecklistItemDto).position).toBe(2);
       await gotoCard(page, board.id, card.id);
       await expect(checklistRows(page)).toHaveCount(2);
-      const shown = (await checklistRows(page).allInnerTexts()).map((t) => t.trim());
-      // E25 : board-service relit par `position, id` ; Symfony par position seule (les deux
-      // éléments en position 1 ne sont pas départagés) : comparaison sans ordre.
-      expect(byT3({ board: shown, symfony: [...shown].sort() })).toEqual(
-        byT3({ board: ['Relire', 'Livrer'], symfony: ['Livrer', 'Relire'] }),
-      );
+      // E25 : relecture par `position, id`.
+      await expect(checklistRows(page)).toHaveText(['Relire', 'Livrer']);
       await expect(checklistProgress(page)).toHaveText('0%');
       for (const sentence of [
         'a ajouté Écrire les tests à la checklist',
@@ -524,7 +516,7 @@ test.describe('Champs personnalisés', () => {
         expect(detail.id).toBe(card.id);
       }
 
-      // URL refusée par les deux amonts (FILTER_VALIDATE_URL, H4) : toast exact, rien d'écrit,
+      // URL refusée (FILTER_VALIDATE_URL, H4) : toast exact, rien d'écrit,
       // le lien affiché reste l'URL enregistrée.
       const refused = await t3Action(page, 'PUT', valueUrl(link), 400, () =>
         typeValue(page, link.id, 'javascript:alert(1)'),
@@ -562,14 +554,14 @@ test.describe('Champs personnalisés', () => {
       ]);
       await expect(cardTile(page, 'Commande')).not.toContainText('Confidentiel');
 
-      // Même valeur renvoyée à l'API : E26 corrigé (ordre de travail T3 §1.4 point 6, §1.6) —
-      // board-service n'écrit ni ne journalise rien ; Symfony ajoute une entrée field_set.
+      // Même valeur renvoyée à l'API : E26 corrigé (ordre de travail T3 §1.4 point 6, §1.6), rien
+      // n'est écrit ni journalisé.
       const before = await activitiesOfType(request, alice, card.id, 'field_set');
       expect((await setValue(request, alice, card.id, amount.id, '12.5')).customValues).toEqual(
         expect.objectContaining({ [String(amount.id)]: 12.5 }),
       );
       const after = await activitiesOfType(request, alice, card.id, 'field_set');
-      expect(after.length - before.length).toBe(byT3({ board: 0, symfony: 1 }));
+      expect(after.length - before.length).toBe(0);
 
       // Décocher efface la valeur (field_cleared) ; la puce disparaît de l'aperçu.
       await openCardFromBoard(page, card.id, 'Commande');
@@ -582,9 +574,8 @@ test.describe('Champs personnalisés', () => {
       ).toBeUndefined();
       await gotoCard(page, board.id, card.id);
       await expect(fieldInput(page, blocking.id)).not.toBeChecked();
-      // E26 (même renvoi que ci-dessus) : la valeur renvoyée à l'identique n'est journalisée que
-      // par Symfony.
-      await expectHistory(page, 'a défini Montant sur 12.5', byT3({ board: 1, symfony: 2 }));
+      // E26 (même renvoi que ci-dessus) : une seule entrée pour la valeur saisie.
+      await expectHistory(page, 'a défini Montant sur 12.5', 1);
       for (const sentence of [
         'a défini Bloquant sur Oui',
         'a défini Client sur Globex',

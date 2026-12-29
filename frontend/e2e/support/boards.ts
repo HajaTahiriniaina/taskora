@@ -6,28 +6,14 @@ import { PublicUser, randomPassword, TestAccount } from './accounts';
 // chaque test ; aucune donnée partagée entre tests ; rien n'est lu dans .env.
 
 /**
- * Amont effectif de la tranche T1 (BOARD_T1_UPSTREAM) : `symfony` (api:80) ou `board`
- * (board:8080). La stack de test active BOARD_ROUTING_MARKER=on : board-service ajoute alors
- * l'en-tête X-Taskora-Backend: board à ses réponses (SC-BOARD-022).
+ * Chaque service Java marque ses réponses (*_ROUTING_MARKER=on dans la pile de test) ; les routes
+ * d'identity ne sont pas marquées. Le marqueur est exigé sans condition (SC-BOARD-022).
  */
-export function boardBackend(): 'board' | 'symfony' {
-  const value = process.env['E2E_BOARD_BACKEND'];
-  if (value !== 'board' && value !== 'symfony') {
-    throw new Error('E2E_BOARD_BACKEND doit valoir « symfony » ou « board » pour les e2e @board.');
-  }
-  return value;
-}
-
 export const ROUTING_MARKER = 'x-taskora-backend';
 
-/** La réponse d'une route T1 vient de l'amont attendu (marqueur présent si et seulement si board). */
+/** La réponse d'une route T1 (tableaux, membres, corbeille des tableaux) vient de board-service. */
 export function expectT1Upstream(response: APIResponse | { headers(): Record<string, string> }) {
-  const marker = response.headers()[ROUTING_MARKER];
-  if (boardBackend() === 'board') {
-    expect(marker, 'route T1 servie par board-service').toBe('board');
-  } else {
-    expect(marker, 'route T1 servie par Symfony (aucun marqueur)').toBeUndefined();
-  }
+  expect(response.headers()[ROUTING_MARKER], 'route T1 servie par board-service').toBe('board');
 }
 
 export interface Member extends PublicUser {
@@ -182,17 +168,18 @@ export async function apiTrashBoard(
   expect(response.status(), `DELETE /api/boards/${boardId}`).toBe(204);
 }
 
-/** GET /api/notifications (Symfony, toujours) : toutes les notifications de ce compte. */
+/** GET /api/notifications (notification-service) : toutes les notifications de ce compte. */
 export async function apiAllNotifications(
   request: APIRequestContext,
   account: TestAccount,
 ): Promise<AppNotification[]> {
   const response = await request.get('/api/notifications', { headers: bearer(account) });
   expect(response.status(), 'GET /api/notifications').toBe(200);
+  expect(response.headers()[ROUTING_MARKER], 'servi par notification-service').toBe('notification');
   return ((await response.json()) as { items: AppNotification[] }).items;
 }
 
-/** GET /api/notifications (Symfony, toujours) : notifications de ce compte pour ce tableau. */
+/** GET /api/notifications (notification-service) : notifications de ce compte pour ce tableau. */
 export async function apiNotifications(
   request: APIRequestContext,
   account: TestAccount,
@@ -200,12 +187,13 @@ export async function apiNotifications(
 ): Promise<AppNotification[]> {
   const response = await request.get('/api/notifications', { headers: bearer(account) });
   expect(response.status(), 'GET /api/notifications').toBe(200);
+  expect(response.headers()[ROUTING_MARKER], 'servi par notification-service').toBe('notification');
   const body = (await response.json()) as { items: AppNotification[] };
   return body.items.filter((n) => n.boardId === boardId);
 }
 
 /**
- * Notifications livrées (board-service : outbox asynchrone vers Symfony) : attend qu'au moins
+ * Notifications livrées (outbox asynchrone de board-service vers notification-service) : attend qu'au moins
  * `count` notifications du tableau soient arrivées, puis les rend (types et messages).
  */
 export async function waitNotifications(

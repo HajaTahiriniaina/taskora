@@ -13,257 +13,49 @@ import {
   apiCreateBoard,
   AppNotification,
   bearer,
-  boardBackend,
   BoardShell,
   expectT1Upstream,
   ROUTING_MARKER,
   suffix,
   waitApi,
 } from './boards';
+import { expectAttachmentT2Backend } from './notif-attach';
 import { storeSession } from './session';
 
 // e2e @board (phase 3, tranches T2, T3, T4 et T5) : listes, cartes, archives, corbeille douce,
 // historique ; étiquettes, champs personnalisés, checklists ; commentaires ; suppression
-// définitive. Ordres de travail T2 §6.1, T3 §7, T4 §7 et T5 §7 : six configurations d'amonts,
-// vérifiées par le marqueur.
-
-/**
- * Configuration d'amonts de la pile : C0 = T1 à T5 sur Symfony ; C1 = T1 sur board ; C2 = T1 et
- * T2 sur board ; C3 = T1, T2 et T3 sur board ; C4 = T1 à T4 sur board ; C5 = T1 à T5 sur board.
- * Ordre joué en CI : C1 → C5 → C4 → C3 → C2 → C0 (frontend.md §12.1 ; C5 → C4 est le retour de T5
- * seule). Retour arrière LIFO (ordres de travail T3 §1, T4 §1 et T5 §1) : « T1 sur Symfony, T2 sur
- * board », « T2 sur Symfony, T3 sur board », « T1 sur Symfony, T3 sur board », « T4 sur board avec
- * T1 ou T2 sur Symfony » et « T5 sur board avec T1 ou T2 sur Symfony » sont interdites. « T1, T2,
- * T4 sur board, T3 sur Symfony » et « T1, T2, T5 sur board, T3 et T4 sur Symfony » sont permises,
- * mais seul board-compat les joue (aucune configuration e2e).
- */
-export type BoardConfig = 'C0' | 'C1' | 'C2' | 'C3' | 'C4' | 'C5';
-export type Backend = 'board' | 'symfony';
-
-const CONFIGS: Record<
-  BoardConfig,
-  { t1: Backend; t2: Backend; t3: Backend; t4: Backend; t5: Backend }
-> = {
-  C0: { t1: 'symfony', t2: 'symfony', t3: 'symfony', t4: 'symfony', t5: 'symfony' },
-  C1: { t1: 'board', t2: 'symfony', t3: 'symfony', t4: 'symfony', t5: 'symfony' },
-  C2: { t1: 'board', t2: 'board', t3: 'symfony', t4: 'symfony', t5: 'symfony' },
-  C3: { t1: 'board', t2: 'board', t3: 'board', t4: 'symfony', t5: 'symfony' },
-  C4: { t1: 'board', t2: 'board', t3: 'board', t4: 'board', t5: 'symfony' },
-  C5: { t1: 'board', t2: 'board', t3: 'board', t4: 'board', t5: 'board' },
-};
-
-/**
- * Configuration jouée (E2E_BOARD_CONFIG), après contrôle de sa cohérence avec les amonts
- * déclarés par E2E_BOARD_BACKEND (T1), E2E_BOARD_T2_BACKEND (T2), E2E_BOARD_T3_BACKEND (T3),
- * E2E_BOARD_T4_BACKEND (T4) et E2E_BOARD_T5_BACKEND (T5).
- */
-export function boardConfig(): BoardConfig {
-  const value = process.env['E2E_BOARD_CONFIG'];
-  if (
-    value !== 'C0' &&
-    value !== 'C1' &&
-    value !== 'C2' &&
-    value !== 'C3' &&
-    value !== 'C4' &&
-    value !== 'C5'
-  ) {
-    throw new Error(
-      'E2E_BOARD_CONFIG doit valoir « C0 », « C1 », « C2 », « C3 », « C4 » ou « C5 » pour les ' +
-        'e2e @board.',
-    );
-  }
-  const t1 = boardBackend();
-  const t2 = declaredT2Backend();
-  const t3 = declaredT3Backend();
-  const t4 = declaredT4Backend();
-  const t5 = declaredT5Backend();
-  if (t3 === 'board' && (t1 !== 'board' || t2 !== 'board')) {
-    throw new Error(
-      `Configuration interdite : E2E_BOARD_T3_BACKEND=board avec E2E_BOARD_BACKEND=${t1} et ` +
-        `E2E_BOARD_T2_BACKEND=${t2}. « T2 sur Symfony, T3 sur board » et « T1 sur Symfony, T3 ` +
-        'sur board » sont interdites (LIFO : T3 revient sur Symfony avant T2, et T2 avant T1).',
-    );
-  }
-  if (t4 === 'board' && (t1 !== 'board' || t2 !== 'board')) {
-    throw new Error(
-      `Configuration interdite : E2E_BOARD_T4_BACKEND=board avec E2E_BOARD_BACKEND=${t1} et ` +
-        `E2E_BOARD_T2_BACKEND=${t2}. « T4 sur board avec T1 ou T2 sur Symfony » est interdite ` +
-        '(LIFO : T4 revient sur Symfony avant T2, et T2 avant T1).',
-    );
-  }
-  if (t5 === 'board' && (t1 !== 'board' || t2 !== 'board')) {
-    throw new Error(
-      `Configuration interdite : E2E_BOARD_T5_BACKEND=board avec E2E_BOARD_BACKEND=${t1} et ` +
-        `E2E_BOARD_T2_BACKEND=${t2}. « T5 sur board avec T1 ou T2 sur Symfony » est interdite ` +
-        '(LIFO : T5 revient sur Symfony avant T2, et T2 avant T1).',
-    );
-  }
-  const expected = CONFIGS[value];
-  if (
-    t1 !== expected.t1 ||
-    t2 !== expected.t2 ||
-    t3 !== expected.t3 ||
-    t4 !== expected.t4 ||
-    t5 !== expected.t5
-  ) {
-    throw new Error(
-      `Configuration incohérente : E2E_BOARD_CONFIG=${value} impose E2E_BOARD_BACKEND=` +
-        `${expected.t1}, E2E_BOARD_T2_BACKEND=${expected.t2}, E2E_BOARD_T3_BACKEND=` +
-        `${expected.t3}, E2E_BOARD_T4_BACKEND=${expected.t4} et E2E_BOARD_T5_BACKEND=` +
-        `${expected.t5} (reçu « ${t1} », « ${t2} », « ${t3} », « ${t4} » et « ${t5} »). ` +
-        '« T1 sur Symfony, T2 sur board » est interdite (LIFO).',
-    );
-  }
-  return value;
-}
-
-function declaredT2Backend(): Backend {
-  const value = process.env['E2E_BOARD_T2_BACKEND'];
-  if (value !== 'board' && value !== 'symfony') {
-    throw new Error(
-      'E2E_BOARD_T2_BACKEND doit valoir « symfony » ou « board » pour les e2e @board.',
-    );
-  }
-  return value;
-}
-
-function declaredT3Backend(): Backend {
-  const value = process.env['E2E_BOARD_T3_BACKEND'];
-  if (value !== 'board' && value !== 'symfony') {
-    throw new Error(
-      'E2E_BOARD_T3_BACKEND doit valoir « symfony » ou « board » pour les e2e @board ' +
-        '(variable obligatoire dans les cinq configurations, frontend.md §10.2 et §11.3).',
-    );
-  }
-  return value;
-}
-
-function declaredT4Backend(): Backend {
-  const value = process.env['E2E_BOARD_T4_BACKEND'];
-  if (value !== 'board' && value !== 'symfony') {
-    throw new Error(
-      'E2E_BOARD_T4_BACKEND doit valoir « symfony » ou « board » pour les e2e @board ' +
-        '(variable obligatoire dans les cinq configurations, frontend.md §11.3).',
-    );
-  }
-  return value;
-}
-
-function declaredT5Backend(): Backend {
-  const value = process.env['E2E_BOARD_T5_BACKEND'];
-  if (value !== 'board' && value !== 'symfony') {
-    throw new Error(
-      'E2E_BOARD_T5_BACKEND doit valoir « symfony » ou « board » pour les e2e @board ' +
-        '(variable obligatoire dans les six configurations, frontend.md §12.3).',
-    );
-  }
-  return value;
-}
-
-/** Amont de la tranche T2 (BOARD_T2_UPSTREAM), cohérent avec la configuration. */
-export function t2Backend(): Backend {
-  boardConfig();
-  return declaredT2Backend();
-}
-
-/** Amont de la tranche T3 (BOARD_T3_UPSTREAM), cohérent avec la configuration. */
-export function t3Backend(): Backend {
-  boardConfig();
-  return declaredT3Backend();
-}
-
-/** Amont de la tranche T4 (BOARD_T4_UPSTREAM), cohérent avec la configuration. */
-export function t4Backend(): Backend {
-  boardConfig();
-  return declaredT4Backend();
-}
-
-/** Attendu paramétré par l'amont T2 : réservé aux divergences voulues (ordre de travail §1.4). */
-export function byT2<T>(expected: { board: T; symfony: T }): T {
-  return expected[t2Backend()];
-}
-
-/**
- * Attendu paramétré par l'amont T3 : réservé aux divergences voulues de T3 visibles du front
- * (ordre de travail T3 §1.6 : E25, E26…). Chaque usage renvoie en commentaire à sa divergence.
- */
-export function byT3<T>(expected: { board: T; symfony: T }): T {
-  return expected[t3Backend()];
-}
-
-/**
- * Attendu paramétré par l'amont T4 : réservé aux divergences voulues de T4 visibles du front
- * (ordre de travail T4 §1.4 et §1.6 : E2 corrigé…). Chaque usage renvoie en commentaire à sa
- * divergence.
- */
-export function byT4<T>(expected: { board: T; symfony: T }): T {
-  return expected[t4Backend()];
-}
-
-/** Amont de la tranche T5 (BOARD_T5_UPSTREAM), cohérent avec la configuration. */
-export function t5Backend(): Backend {
-  boardConfig();
-  return declaredT5Backend();
-}
-
-/**
- * Attendu paramétré par l'amont T5 : réservé aux divergences voulues de T5 visibles du front
- * (ordre de travail T5 §1.6 : E12…). Aucune n'est utilisée aujourd'hui : les statuts et messages
- * sont ceux de Symfony sur les deux amonts. Chaque usage devra renvoyer en commentaire à sa
- * divergence.
- */
-export function byT5<T>(expected: { board: T; symfony: T }): T {
-  return expected[t5Backend()];
-}
+// définitive. Chaque réponse est contrôlée par le marqueur du service Java qui la sert.
 
 type WithHeaders = { headers(): Record<string, string>; url(): string };
 
-/** La réponse d'une route T2 vient de l'amont attendu (marqueur présent si et seulement si board). */
+/** La réponse d'une route T2 (listes, cartes, archives, historique) vient de board-service. */
 export function expectT2Upstream(response: WithHeaders) {
-  const marker = response.headers()[ROUTING_MARKER];
-  if (t2Backend() === 'board') {
-    expect(marker, `route T2 servie par board-service : ${path(response.url())}`).toBe('board');
-  } else {
-    expect(marker, `route T2 servie par Symfony : ${path(response.url())}`).toBeUndefined();
-  }
+  expectService(response, 'board');
 }
 
-/** La réponse d'une route T3 vient de l'amont attendu (marqueur présent si et seulement si board). */
+/** La réponse d'une route T3 (étiquettes, champs, checklists) vient de board-service. */
 export function expectT3Upstream(response: WithHeaders) {
-  const marker = response.headers()[ROUTING_MARKER];
-  if (t3Backend() === 'board') {
-    expect(marker, `route T3 servie par board-service : ${path(response.url())}`).toBe('board');
-  } else {
-    expect(marker, `route T3 servie par Symfony : ${path(response.url())}`).toBeUndefined();
-  }
+  expectService(response, 'board');
 }
 
-/** La réponse d'une route T4 vient de l'amont attendu (marqueur présent si et seulement si board). */
+/** La réponse d'une route T4 (commentaires) vient de board-service. */
 export function expectT4Upstream(response: WithHeaders) {
-  const marker = response.headers()[ROUTING_MARKER];
-  if (t4Backend() === 'board') {
-    expect(marker, `route T4 servie par board-service : ${path(response.url())}`).toBe('board');
-  } else {
-    expect(marker, `route T4 servie par Symfony : ${path(response.url())}`).toBeUndefined();
-  }
+  expectService(response, 'board');
 }
 
-/** La réponse d'une route T5 vient de l'amont attendu (marqueur présent si et seulement si board). */
+/** La réponse d'une route T5 (suppressions définitives) vient de board-service. */
 export function expectT5Upstream(response: WithHeaders) {
-  const marker = response.headers()[ROUTING_MARKER];
-  if (t5Backend() === 'board') {
-    expect(marker, `route T5 servie par board-service : ${path(response.url())}`).toBe('board');
-  } else {
-    expect(marker, `route T5 servie par Symfony : ${path(response.url())}`).toBeUndefined();
-  }
+  expectService(response, 'board');
 }
 
-/** Routes hors T1 à T5 (pièces jointes, téléversements, notifications…) : jamais de marqueur. */
-export function expectNoMarker(response: WithHeaders) {
+/** Services Java qui marquent leurs réponses. */
+export type Service = 'attachment' | 'board' | 'import' | 'notification';
+
+function expectService(response: WithHeaders, service: Service | undefined) {
   expect(
     response.headers()[ROUTING_MARKER],
-    `route toujours servie par Symfony : ${path(response.url())}`,
-  ).toBeUndefined();
+    `${path(response.url())} servi par ${service ? `${service}-service` : 'un amont sans marqueur'}`,
+  ).toBe(service);
 }
 
 function path(url: string): string {
@@ -283,6 +75,15 @@ const T4_PATH = /^\/api\/(?:cards\/[^/]+\/comments|comments\/[^/]+)$/;
 
 const T5_PATH = /^\/api\/trash\/(?:cards|lists|boards)\/[^/]+$/;
 
+// Hors board, expressions reprises des blocs d'attachment, de notification et d'import.
+const ATTACHMENT_PATH =
+  /^\/(?:uploads\/.*|api\/(?:attachments\/[^/]+(?:\/(?:content|preview))?|cards\/[^/]+\/attachments|uploads))$/;
+
+const NOTIFICATION_PATH = /^\/api\/(?:notifications|push)(?:\/.*)?$/;
+
+const IMPORT_PATH =
+  /^\/api\/(?:import\/trello(?:\/check)?|boards\/[^/]+\/trello-files(?:\/(?:transfer|retry))?)$/;
+
 export type Slice = 'other' | 't1' | 't2' | 't3' | 't4' | 't5';
 
 export function sliceOf(url: string): Slice {
@@ -295,15 +96,22 @@ export function sliceOf(url: string): Slice {
   return 'other';
 }
 
-/** Vérifie l'amont d'une réponse d'après son chemin (T1 à T5 ou toujours Symfony). */
+/**
+ * Service attendu d'après le chemin. Identity (/api/auth/, /api/me), la santé et les routes
+ * inconnues : aucun marqueur.
+ */
+export function serviceOf(url: string): Service | undefined {
+  if (sliceOf(url) !== 'other') return 'board';
+  const pathname = path(url);
+  if (ATTACHMENT_PATH.test(pathname)) return 'attachment';
+  if (NOTIFICATION_PATH.test(pathname)) return 'notification';
+  if (IMPORT_PATH.test(pathname)) return 'import';
+  return undefined;
+}
+
+/** Vérifie l'amont d'une réponse d'après son chemin. */
 export function expectUpstream(response: WithHeaders) {
-  const slice = sliceOf(response.url());
-  if (slice === 't1') expectT1Upstream(response);
-  else if (slice === 't2') expectT2Upstream(response);
-  else if (slice === 't3') expectT3Upstream(response);
-  else if (slice === 't4') expectT4Upstream(response);
-  else if (slice === 't5') expectT5Upstream(response);
-  else expectNoMarker(response);
+  expectService(response, serviceOf(response.url()));
 }
 
 /** Journal des requêtes /api et /uploads émises par les pages d'un test, avec leur amont. */
@@ -319,16 +127,8 @@ export class UpstreamLog {
 
   /** Requêtes dont l'amont n'est pas celui attendu. */
   violations(): string[] {
-    const expected: Record<Slice, string | undefined> = {
-      other: undefined,
-      t1: boardBackend() === 'board' ? 'board' : undefined,
-      t2: t2Backend() === 'board' ? 'board' : undefined,
-      t3: t3Backend() === 'board' ? 'board' : undefined,
-      t4: t4Backend() === 'board' ? 'board' : undefined,
-      t5: t5Backend() === 'board' ? 'board' : undefined,
-    };
     return this.entries
-      .filter((e) => e.marker !== expected[sliceOf(e.url.href)])
+      .filter((e) => e.marker !== serviceOf(e.url.href))
       .map((e) => `${e.method} ${e.url.pathname} → marqueur ${e.marker ?? 'absent'}`);
   }
 
@@ -346,13 +146,12 @@ export class UpstreamLog {
 }
 
 /**
- * `test` des suites @board T2 à T5 : la configuration est exigée, et l'amont de **chaque** requête
+ * `test` des suites @board T2 à T5 : l'amont de **chaque** requête
  * /api émise par le navigateur est vérifié à la fin du test.
  */
 export const test = base.extend<{ upstreams: UpstreamLog }>({
   upstreams: [
     async ({ context }, use) => {
-      boardConfig();
       const log = new UpstreamLog();
       log.watch(context);
       await use(log);
@@ -506,7 +305,7 @@ export function createCard(
   return api(request, account, 'POST', `/api/lists/${listId}/cards`, 201, { title });
 }
 
-/** Cartes créées une par une (ordre et positions déterministes sur les deux amonts). */
+/** Cartes créées une par une (ordre et positions déterministes). */
 export async function createCards(
   request: APIRequestContext,
   account: TestAccount,
@@ -630,7 +429,7 @@ export function boardTrash(
 
 type Notice = Pick<AppNotification, 'message' | 'type'>;
 
-/** Notifications du tableau pour ce compte : route toujours Symfony, jamais marquée. */
+/** Notifications du tableau pour ce compte (notification-service). */
 async function boardNotifications(
   request: APIRequestContext,
   account: TestAccount,
@@ -676,7 +475,7 @@ const SENTINEL = 'Témoin outbox';
  * (messages triés : ensemble avec multiplicités, l'ordre de livraison n'est pas supposé).
  *
  * L'outbox de board-service ne garantit pas l'ordre : livraison au moins une fois, rejeu après
- * 5 s sur un 5xx de Symfony, deux fils de livraison après commit et un relais en parallèle
+ * 5 s sur un 5xx de notification-service, deux fils de livraison après commit et un relais en parallèle
  * (`SKIP LOCKED`). D'où deux temps :
  * 1. présence : attente (30 s au plus) que l'ensemble filtré soit égal à l'attendu — une
  *    notification manquante, en trop ou en double fait échouer l'attente ;
@@ -726,7 +525,7 @@ export async function expectNotificationsExactly(
   expect(ofType(items), `${label} : rien de plus après la témoin`).toEqual(wanted);
 }
 
-/** Envoi d'un fichier par l'API (route toujours Symfony). */
+/** Envoi d'un fichier par l'API (attachment-service). */
 export async function uploadFile(
   request: APIRequestContext,
   account: TestAccount,
@@ -737,7 +536,7 @@ export async function uploadFile(
     headers: bearer(account),
     multipart: { file: filePayload(file) },
   });
-  expectNoMarker(response);
+  expectAttachmentT2Backend(response);
   expect(response.status(), url).toBe(201);
   return response;
 }

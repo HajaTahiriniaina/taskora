@@ -4,7 +4,6 @@ import {
   apiAddExistingMember,
   apiBoards,
   apiTrashBoard,
-  boardBackend,
   createBoardAccount,
   expectToast,
   ROUTING_MARKER,
@@ -14,14 +13,12 @@ import {
   api,
   attach,
   boardTrash,
-  byT5,
   call,
   createCard,
   expectError,
   getCard,
   openBoard,
   sliceOf,
-  t2Backend,
   test,
   textFile,
   TrashDto,
@@ -31,7 +28,6 @@ import {
   BOARD_IN_TRASH,
   BOARD_NOT_IN_TRASH,
   confirmPurge,
-  expectedMarker,
   MEMBER_FORBIDDEN,
   NOT_FOUND,
   NOT_IN_TRASH,
@@ -50,9 +46,8 @@ import {
 } from './support/t5';
 
 // e2e @board de la tranche T5 : suppression définitive depuis la corbeille (ordre de travail T5
-// §7, frontend.md §12). Tests autonomes, joués à l'identique dans les six configurations : seul
-// l'amont qui répond change, vérifié par le marqueur de chaque réponse (C5 : board-service ;
-// C0 à C4 : Symfony). Aucune page ne change. Données synthétiques : tout titre et tout nom de
+// §7, frontend.md §12). Tests autonomes ; chaque réponse porte le marqueur de board-service.
+// Données synthétiques : tout titre et tout nom de
 // fichier porte « t5-secret- » (contrôle de fuite des journaux, frontend.md §12.4 point 7).
 
 /** Identifiants des cartes et des listes d'une corbeille de tableau, triés. */
@@ -65,7 +60,7 @@ function ids(trash: TrashDto) {
 
 test.describe('Suppression définitive (T5)', () => {
   test(
-    'SC-BOARD-022 — marqueur d’amont de T5 : DELETE /api/trash/{cards,lists,boards}/{id} sur board-service si et seulement si C5 ; routes voisines de restauration sur T2, restauration, liste et suppression de tableaux sur T1',
+    'SC-BOARD-022 — marqueur d’amont de T5 : DELETE /api/trash/{cards,lists,boards}/{id} et routes voisines (restauration T2 ; restauration, liste et suppression de tableaux T1) sur board-service',
     { tag: '@board' },
     async ({ request }) => {
       const alice = await createBoardAccount(request, 'SC-BOARD-022-T5', 'Alice');
@@ -78,49 +73,46 @@ test.describe('Suppression définitive (T5)', () => {
         secretFile('pj'),
       );
 
-      const t1 = boardBackend() === 'board' ? 'board' : undefined;
-      const t2 = t2Backend() === 'board' ? 'board' : undefined;
-      const t5 = expectedMarker();
       const marker = (r: { headers(): Record<string, string> }) => r.headers()[ROUTING_MARKER];
 
       // Voisine T2 : restauration d'une carte (jamais la route T5).
       const restore = await call(request, alice, 'POST', `/api/trash/cards/${card.id}/restore`);
       expect(restore.status()).toBe(200);
       expect(sliceOf(restore.url())).toBe('t2');
-      expect(marker(restore), 'restauration de carte : amont T2').toBe(t2);
+      expect(marker(restore), 'restauration de carte : board-service').toBe('board');
       await api(request, alice, 'DELETE', `/api/cards/${card.id}`, 204);
 
       // Route T5 : carte.
       const card5 = await call(request, alice, 'DELETE', `/api/trash/cards/${card.id}`);
       expect(card5.status()).toBe(204);
       expect(sliceOf(card5.url())).toBe('t5');
-      expect(marker(card5), 'suppression définitive de carte : amont T5').toBe(t5);
+      expect(marker(card5), 'suppression définitive de carte : board-service').toBe('board');
 
       // Route T5 : liste.
       await api(request, alice, 'DELETE', `/api/lists/${lists[1].id}`, 204);
       const list5 = await call(request, alice, 'DELETE', `/api/trash/lists/${lists[1].id}`);
       expect(list5.status()).toBe(204);
       expect(sliceOf(list5.url())).toBe('t5');
-      expect(marker(list5), 'suppression définitive de liste : amont T5').toBe(t5);
+      expect(marker(list5), 'suppression définitive de liste : board-service').toBe('board');
 
       // Voisines T1 : mise à la corbeille, corbeille des tableaux, restauration.
       await apiTrashBoard(request, alice, board.id);
       const trashed = await call(request, alice, 'GET', '/api/trash/boards');
       expect(trashed.status()).toBe(200);
       expect(sliceOf(trashed.url())).toBe('t1');
-      expect(marker(trashed), 'corbeille des tableaux : amont T1').toBe(t1);
+      expect(marker(trashed), 'corbeille des tableaux : board-service').toBe('board');
       expect(((await trashed.json()) as { id: number }[]).map((b) => b.id)).toEqual([board.id]);
       const back = await call(request, alice, 'POST', `/api/trash/boards/${board.id}/restore`);
       expect(back.status()).toBe(200);
       expect(sliceOf(back.url())).toBe('t1');
-      expect(marker(back), 'restauration de tableau : amont T1').toBe(t1);
+      expect(marker(back), 'restauration de tableau : board-service').toBe('board');
 
       // Route T5 : tableau.
       await apiTrashBoard(request, alice, board.id);
       const board5 = await call(request, alice, 'DELETE', `/api/trash/boards/${board.id}`);
       expect(board5.status()).toBe(204);
       expect(sliceOf(board5.url())).toBe('t5');
-      expect(marker(board5), 'suppression définitive de tableau : amont T5').toBe(t5);
+      expect(marker(board5), 'suppression définitive de tableau : board-service').toBe('board');
     },
   );
 
@@ -179,7 +171,7 @@ test.describe('Suppression définitive (T5)', () => {
       const response = await confirmPurge(page, button, 'cards', own.id, mine);
       expect(response.status()).toBe(204);
       expect(await response.text()).toBe('');
-      expect(response.headers()[ROUTING_MARKER]).toBe(expectedMarker());
+      expect(response.headers()[ROUTING_MARKER]).toBe('board');
       await expect(row).toHaveCount(0);
       const unknownCard = await shape(
         await call(request, alice, 'GET', `/api/cards/${UNKNOWN_ID}`),
@@ -456,14 +448,9 @@ test.describe('Suppression définitive (T5)', () => {
         );
       }
 
-      // Identifiant non numérique (E12) : 404 board-service ; côté Symfony, seulement un refus.
+      // Identifiant non numérique (E12) : 404.
       for (const kind of ['cards', 'lists', 'boards'] as const) {
-        const response = await purge(request, alice, kind, 'abc');
-        if (byT5({ board: true, symfony: false })) {
-          await expectError(response, 404, NOT_FOUND);
-        } else {
-          expect(response.ok(), `DELETE /api/trash/${kind}/abc refusé`).toBe(false);
-        }
+        await expectError(await purge(request, alice, kind, 'abc'), 404, NOT_FOUND);
       }
 
       expect(await snapshot(), 'aucune écriture sur un refus').toEqual(before);

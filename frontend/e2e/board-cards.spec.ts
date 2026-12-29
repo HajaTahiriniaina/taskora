@@ -16,7 +16,6 @@ import {
   api,
   attach,
   boardWithLists,
-  byT2,
   call,
   CardDetailDto,
   cardHeadings,
@@ -29,7 +28,6 @@ import {
   createList,
   dragAndDrop,
   expectError,
-  expectNoMarker,
   expectNotificationsExactly,
   expectT2Upstream,
   filePayload,
@@ -47,6 +45,7 @@ import {
   textFile,
   waitNotifications,
 } from './support/cards';
+import { expectAttachmentT2Backend } from './support/notif-attach';
 import { storeSession } from './support/session';
 
 // Cycle de vie, déplacement, assignation et étiquettes des cartes (docs/specs/cards.md), tranche T2.
@@ -397,7 +396,7 @@ test.describe('Cartes — cycle de vie', () => {
   );
 
   test(
-    'SC-CARD-007 — glisser-déposer entre colonnes : positions des deux listes, activité moved, notification card_moved ; refus (E27 selon l’amont)',
+    'SC-CARD-007 — glisser-déposer entre colonnes : positions des deux listes, activité moved, notification card_moved ; refus (E27)',
     { tag: '@board' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-CARD-007', 'Alice');
@@ -467,12 +466,8 @@ test.describe('Cartes — cycle de vie', () => {
       await expectError(await move(999_999_999), 404, NOT_FOUND);
       const other = await boardWithLists(request, alice, ['Ailleurs']);
       const foreign = await move(other.lists[0].id);
-      // E27 (ordre de travail §1.3) : board-service répond 404, Symfony garde son 400.
-      const refusal = byT2({
-        board: { error: NOT_FOUND, status: 404 },
-        symfony: { error: 'Impossible de déplacer une carte vers un autre tableau.', status: 400 },
-      });
-      await expectError(foreign, refusal.status, refusal.error);
+      // E27 (ordre de travail §1.3) : liste d'un autre tableau, 404.
+      await expectError(foreign, 404, NOT_FOUND);
       expect(await positions(request, alice, doing.id), 'aucune écriture après un refus').toEqual(
         contiguous(['Tache X', 'Quatre', 'Cinq']),
       );
@@ -485,7 +480,7 @@ test.describe('Cartes — cycle de vie', () => {
   );
 
   test(
-    'SC-CARD-009 — menu Membres de la fiche : assigner puis désassigner, activités, notification card_assigned (jamais à l’acteur) ; refus (E28 selon l’amont)',
+    'SC-CARD-009 — menu Membres de la fiche : assigner puis désassigner, activités, notification card_assigned (jamais à l’acteur) ; refus (E28)',
     { tag: '@board' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-CARD-009', 'Alice');
@@ -557,15 +552,11 @@ test.describe('Cartes — cycle de vie', () => {
         400,
         NOT_MEMBER,
       );
-      // E28 : board-service répond comme pour un non-membre ; Symfony distingue (404).
-      const unknown = byT2({
-        board: { error: NOT_MEMBER, status: 400 },
-        symfony: { error: NOT_FOUND, status: 404 },
-      });
+      // E28 : un identifiant inexistant répond comme un non-membre.
       await expectError(
         await call(request, alice, 'POST', url, { userId: 999_999_999 }),
-        unknown.status,
-        unknown.error,
+        400,
+        NOT_MEMBER,
       );
       expect((await getCard(request, alice, card.id)).assignees.map((a) => a.id)).toEqual([
         alice.user.id,
@@ -701,7 +692,7 @@ test.describe('Cartes — parcours depuis l’accueil', () => {
       await (await chooser).setFiles(filePayload(textFile(attachment)));
       const upload = await uploaded;
       expect(upload.status()).toBe(201);
-      expectNoMarker(upload);
+      expectAttachmentT2Backend(upload);
       expectT2Upstream(await refreshed);
       await expect(modal.getByRole('link', { exact: true, name: attachment })).toBeVisible();
       await expect(modal).toContainText(`a joint ${attachment} à cette carte`);
@@ -785,7 +776,7 @@ test.describe('Cartes — fichiers glissés et lien direct', () => {
       const uploads: number[] = [];
       page.on('response', (r) => {
         if (new URL(r.url()).pathname === uploadPath && r.request().method() === 'POST') {
-          expectNoMarker(r);
+          expectAttachmentT2Backend(r);
           uploads.push(r.status());
         }
       });
