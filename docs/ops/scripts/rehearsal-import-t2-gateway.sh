@@ -43,6 +43,14 @@ ids_pile() {
     echo "$s $(docker inspect "$(cid "$s")" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}' 2> /dev/null || echo illisible)"
   done
 }
+# servi_par import|symfony DEPUIS : attend (30 s au plus) que la gateway ait relu l'amont de T2 ; DELAI (s).
+servi_par() {
+  until appel GET /api/boards/999999/trello-files && [ "$CODE $SERVI" = "404 $1" ]; do
+    awk -v e="$(elapsed "$2")" 'BEGIN{exit !(e < 30)}' || die "la gateway ne sert pas T2 par $1 après 30 s"
+    sleep 0.1
+  done
+  DELAI="$(elapsed "$2")"
+}
 # relecture CIBLE : commute T2 et mesure, depuis le retour de « taskora-upstream set », le premier appel public
 # servi par la cible ; puis 20 appels de suite, tous par elle. DELAI (s) et DELAI_MAX.
 DELAI_MAX=0
@@ -52,11 +60,7 @@ relecture() {
   t0="$(now)"
   vers "$cible"
   t1="$(now)"
-  until appel GET /api/boards/999999/trello-files && [ "$CODE $SERVI" = "404 $attendu" ]; do
-    awk -v e="$(elapsed "$t1")" 'BEGIN{exit !(e < 30)}' || die "la gateway ne relit pas l'amont $cible en 30 s"
-    sleep 0.1
-  done
-  DELAI="$(elapsed "$t1")"
+  servi_par "$attendu" "$t1"
   log "relecture $cible : servi par $attendu $DELAI s après la commande ($(elapsed "$t0") s depuis son lancement)"
   DELAI_MAX="$(awk -v a="$DELAI_MAX" -v b="$DELAI" 'BEGIN{print (b > a) ? b : a}')"
   for i in $(seq 1 20); do
@@ -137,8 +141,6 @@ RELEVE_PIDS=($!)
 etape GW1 "go-import-t2.sh derrière la gateway, preuve et essai"
 jeton login
 routes "gateway routée, avant la bascule" symfony
-avant_api="$(nombre 'trello-files' docker logs "$(cid api)")"
-[ "$avant_api" != illisible ] && [ "$avant_api" -ge 1 ] && ok "témoin : Symfony journalise ces routes ($avant_api lignes)" || ko "témoin : journal d'api sans trello-files ($avant_api)"
 gs go-import-t2.sh DRY=1
 expect "DRY, code" "$RC" 0
 expect "amont T2 après DRY" "$(amont IMPORT_T2_UPSTREAM)" api:80
@@ -150,7 +152,6 @@ dit "bascule confirmée" "T2 D'IMPORT BASCULEE"
 dit "contrôle à chaud derrière la gateway" "répondant : derrière la gateway, prouvé par l'essai seulement"
 RETOUR="$(sed -n 's/^Retour arrière : //p' "$G" | tail -1)"
 [ -n "$RETOUR" ] || die "commande de retour absente"
-T0="$(cat "$D_IMPORT_DIR/i2-T0.txt")"
 routee "après la bascule"
 amont_env IMPORT_T2_UPSTREAM import:8080
 expect ".env aligné : IMPORT_T2_UPSTREAM" "$(env_web IMPORT_T2_UPSTREAM)" import:8080
@@ -158,11 +159,10 @@ expect ".env aligné : API_GATEWAY_UPSTREAM" "$(env_web API_GATEWAY_UPSTREAM)" g
 routes "gateway routée, après la bascule" import
 essai_ecran un
 # Preuve directe : marqueur d'import-service sur la réponse publique, journal de la gateway, journal
-# d'import-service, et aucune de ces requêtes chez Symfony.
+# d'import-service. Symfony ne journalise pas ses requêtes : rien ne se prouve par son silence.
 gw_dit "T2 relayée par la gateway" " POST /api/boards/$B_ESSAI/trello-files/transfer 200 IMPORT_T2 "
 n="$(nombre "Transfert : tableau $B_ESSAI, fichier [0-9]*, copié" docker logs "$(cid import)")"
 expect "fichiers du tableau d'essai copiés par import-service (son journal)" "$n" 5
-expect "requêtes trello-files chez Symfony depuis T0" "$(nombre 'trello-files' docker logs --since "$T0" "$(cid api)")" 0
 
 # ------------------------------------------------------------------ GW2 : relecture à chaud
 etape GW2 "la gateway relit les amonts à chaud : délai mesuré"
@@ -187,11 +187,8 @@ until [ "$(faits "$R3")" -ge 1 ]; do [ "$SECONDS" -lt "$end" ] || die "aucune co
 "${GOENV[@]}" bash -c "$RETOUR" > "$OUT/logs/retour.log" 2>&1 && ok "commande de retour jouée, une passe en cours chez import" || ko "commande de retour en échec"
 tr="$(now)"
 routee "après le retour de T2"
-until appel GET /api/boards/999999/trello-files && [ "$CODE $SERVI" = "404 symfony" ]; do
-  awk -v e="$(elapsed "$tr")" 'BEGIN{exit !(e < 30)}' || die "retour non relu en 30 s"
-  sleep 0.1
-done
-log "retour : servi par Symfony $(elapsed "$tr") s après la commande"
+servi_par symfony "$tr"
+log "retour : servi par Symfony $DELAI s après la commande"
 amont_env IMPORT_T2_UPSTREAM api:80
 # Consigne : aucun geste sur ce tableau pendant 2 minutes.
 wait "$BOUCLE_PID"
@@ -210,12 +207,17 @@ routes "après le retour, gateway routée" symfony
 sonde "après le retour de T2"
 rm -f "$D_IMPORT_DIR/i2-T0.txt"
 gs go-import-t2.sh REH_AJOUT=" INFO neutre" REH_AJOUT_DE=attachment REH_SUITE=" ERROR simulee" REH_SUITE_SI="$D_IMPORT_DIR/i2-T0.txt"
+tr="$(now)"
 expect "rouge après la commutation, code" "$RC" 1
 dit "rouge injecté vu" "ROUGE : erreurs dans le journal de attachment"
 dit "retour automatique" "T2 d'import de nouveau servie par Symfony."
 dit "retour automatique : consigne" "ne pas recharger le tableau"
 expect "retour automatique : amont T2" "$(amont IMPORT_T2_UPSTREAM)" api:80
 routee "après le retour automatique"
+# Derrière la gateway, l'amont remis n'est effectif qu'à sa relecture (2 s), après la fin du script.
+servi_par symfony "$tr"
+log "retour automatique : servi par Symfony $DELAI s après la fin du script"
+awk -v e="$DELAI" 'BEGIN{exit !(e <= 5)}' && ok "retour automatique effectif en $DELAI s (au plus 5)" || ko "retour automatique effectif en $DELAI s"
 sonde "après le retour automatique"
 routes "après le retour automatique" symfony
 gs go-import-t2.sh
