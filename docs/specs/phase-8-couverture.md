@@ -330,7 +330,9 @@ par ses tests d'intégration.
 `no-cache, no-store, max-age=0, must-revalidate`. Statuts, corps, rapports et lignes sont identiques. Paul a
 accepté l'écart : la valeur des services est plus stricte. Les contrats figés d'identity, d'import et de board
 comparent toujours l'en-tête : là où Symfony a enregistré `no-cache, private`, et seulement là, ils exigent
-exactement la valeur des services. L'enregistrement de Symfony n'est pas modifié.
+exactement la valeur des services. L'enregistrement de Symfony n'est pas modifié. Une exception, constatée par
+le rejeu : sans jeton, board-service répond 401 avec `no-cache, private` (correction du ticket TK-1) ; il n'y a
+pas d'écart sur ces deux observations, et la valeur de Symfony y reste exigée.
 `CacheControlDivergenceTest` (les trois modules) prouve qu'une valeur absente, `private`, avec cache ou celle
 de Symfony reste rouge. Aucun code de `frontend/src` ne dépend d'une mise en cache de ces réponses (pas de
 cache HTTP applicatif ; `push-sw.js` n'intercepte aucune requête).

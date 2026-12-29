@@ -11,7 +11,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * SC-RETRAIT-015 — mutations de la divergence D-RETRAIT-LOTS : sur chaque réponse enregistrée,
- * seule la valeur exacte des services passe.
+ * seule la valeur exacte attendue passe.
  */
 class CacheControlDivergenceTest {
   private static JsonNode recorded() {
@@ -22,22 +22,32 @@ class CacheControlDivergenceTest {
     return (ObjectNode) observations.get(label).get("headers");
   }
 
+  /** Valeur de board-service : celle de Symfony sans jeton, la sienne ailleurs. */
+  private static String conforming(String label) {
+    return label.contains(Golden.ANONYMOUS)
+        ? Golden.SYMFONY_CACHE_CONTROL
+        : Golden.SERVICE_CACHE_CONTROL;
+  }
+
   /** Ce que rend un service conforme : l'enregistrement, avec sa propre politique de cache. */
   private static JsonNode service() {
     JsonNode actual = recorded();
     for (String label : actual.propertyNames()) {
-      headers(actual, label).put("cache-control", Golden.SERVICE_CACHE_CONTROL);
+      headers(actual, label).put("cache-control", conforming(label));
     }
     return actual;
   }
 
   @Test
   @DisplayName(
-      "SC-RETRAIT-015 — D-RETRAIT-LOTS : la valeur des services passe ; absente, private, avec cache"
-          + " ou celle de Symfony restent rouges, réponse par réponse")
+      "SC-RETRAIT-015 — D-RETRAIT-LOTS : seule la valeur attendue passe, réponse par réponse (sans"
+          + " jeton : celle de Symfony) ; absente, private ou avec cache restent rouges")
   void onlyTheExactServiceValuePasses() {
     JsonNode expected = Golden.dRetraitLots(recorded());
     assertThat(recorded().size()).isEqualTo(51);
+    assertThat(recorded().propertyNames())
+        .filteredOn(label -> label.contains(Golden.ANONYMOUS))
+        .hasSize(2);
     assertThatCode(() -> Golden.assertSame(expected, service())).doesNotThrowAnyException();
     for (String label : recorded().propertyNames()) {
       assertThat(headers(recorded(), label).get("cache-control").asString())
@@ -50,8 +60,12 @@ class CacheControlDivergenceTest {
             "max-age=3600, private",
             "public, max-age=600",
             "no-cache, no-store, max-age=60, must-revalidate",
-            Golden.SYMFONY_CACHE_CONTROL
+            Golden.SYMFONY_CACHE_CONTROL,
+            Golden.SERVICE_CACHE_CONTROL
           }) {
+        if (conforming(label).equals(mutation)) {
+          continue;
+        }
         JsonNode actual = service();
         if (mutation == null) {
           headers(actual, label).remove("cache-control");
