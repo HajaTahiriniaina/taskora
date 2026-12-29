@@ -1,0 +1,97 @@
+# Retrait de Symfony, lot R1a (docs/specs/phase-8-retrait-symfony.md §2.1, §2.2 ; SC-RETRAIT-001, 003, 005) :
+# schéma d'une base neuve sans Doctrine et générateur des clés JWT. Hors de ci.yml / ci-gate.
+name: retrait-schema
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - docker/mariadb/**
+      - docker/attachment-init/**
+      - docker-compose.yml
+      - docker-compose.identity-dev.yml
+      - backend/**
+      - services/*/src/test/resources/schema/taskora-schema.sql
+      - .github/workflows/retrait-schema.yml
+
+permissions: {}
+
+concurrency:
+  group: retrait-schema-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  statique:
+    name: forme du schéma et générateur de clés
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docker/mariadb/tools/{taskora-schema,test-initdb-schema,test-retrait-stack}.sh
+          shellcheck -x -S warning docker/attachment-init/{jwt-keys,test-jwt-keys}.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/retrait-schema.yml
+      - name: Forme de 05-taskora-schema.sql
+        run: docker/mariadb/tools/test-initdb-schema.sh
+      - name: Générateur jwt-keys (hôte)
+        run: sh docker/attachment-init/test-jwt-keys.sh
+      - name: Générateur jwt-keys (dans l'image, busybox)
+        run: |
+          docker build -q -t taskora-attachment-init:ci docker/attachment-init
+          docker run --rm --network none --entrypoint sh -v "$PWD/docker/attachment-init:/t:ro" \
+            taskora-attachment-init:ci /t/test-jwt-keys.sh /usr/local/bin/jwt-keys
+
+  contre-doctrine:
+    name: schéma contre les migrations Doctrine
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 05-taskora-schema.sql égal aux migrations réelles
+        run: docker/mariadb/tools/taskora-schema.sh --check-initdb
+      # Le contrôle doit savoir échouer : chaque fichier muté doit sortir en 1 avec « DÉRIVE ».
+      - name: Mutations (colonne, index, version) refusées
+        run: |
+          set -euo pipefail
+          source=docker/mariadb/initdb.d/05-taskora-schema.sql
+          mutate() { # nom, programme sed
+            sed -e "$2" "$source" > "$RUNNER_TEMP/$1.sql"
+            if cmp -s "$source" "$RUNNER_TEMP/$1.sql"; then
+              echo "::error::mutation $1 sans effet"; exit 1
+            fi
+            code=0
+            docker/mariadb/tools/taskora-schema.sh --check-initdb --initdb-file "$RUNNER_TEMP/$1.sql" \
+              > "$RUNNER_TEMP/$1.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/$1.log"
+            if [ "$code" != 1 ] || ! grep 'DÉRIVE' "$RUNNER_TEMP/$1.log" > /dev/null; then
+              echo "::error::mutation $1 non détectée (code $code)"; exit 1
+            fi
+          }
+          # Les accents graves sont du SQL : apostrophes voulues (SC2016).
+          # shellcheck disable=SC2016
+          mutate colonne 's/`email` varchar(180) NOT NULL/`email` varchar(181) NOT NULL/'
+          # shellcheck disable=SC2016
+          mutate index '/^  UNIQUE KEY `UNIQ_8D93D649E7927C74`/s/UNIQUE KEY/KEY/'
+          mutate version 's/Version20261128000100/Version20261128000101/'
+
+  pile:
+    name: pile compose (volume existant puis neuf)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Volume existant intact, volume neuf sans migration, clés lues des deux côtés
+        run: docker/mariadb/tools/test-retrait-stack.sh
