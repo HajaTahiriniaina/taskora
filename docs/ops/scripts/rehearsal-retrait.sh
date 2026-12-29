@@ -195,13 +195,6 @@ until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 20
   [ "$SECONDS" -lt "$fin" ] || die "/api/ ne répond pas"
   sleep 2
 done
-# Restes d'une ancienne installation : 17 réglages du .env désignent encore Symfony (le fichier d'amonts prime).
-{
-  for k in IDENTITY BOARD_T1 BOARD_T2 BOARD_T3 BOARD_T4 BOARD_T5 ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 \
-    ATTACHMENT_T4 NOTIFICATION_T1 NOTIFICATION_T2 NOTIFICATION_T3 IMPORT_T1 IMPORT_T2; do echo "${k}_UPSTREAM=api:80"; done
-  echo TRASH_PURGE_OWNER=api
-  echo API_GATEWAY_UPSTREAM=legacy
-} >> "$PILE_DIR/.env" || die ".env (amonts restés)"
 semer
 invitation
 JETON_INITIAL=$TOKEN
@@ -320,6 +313,17 @@ up_entre_gestes() { # up_entre_gestes ETIQUETTE : le « docker compose up -d » 
   done
 }
 
+# Restes d'une ancienne installation : 17 réglages du .env désignent encore Symfony (le fichier d'amonts prime).
+restes_env() {
+  local k
+  {
+    for k in IDENTITY BOARD_T1 BOARD_T2 BOARD_T3 BOARD_T4 BOARD_T5 ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 \
+      ATTACHMENT_T4 NOTIFICATION_T1 NOTIFICATION_T2 NOTIFICATION_T3 IMPORT_T1 IMPORT_T2; do echo "${k}_UPSTREAM=api:80"; done
+    echo TRASH_PURGE_OWNER=api
+    echo API_GATEWAY_UPSTREAM=legacy
+  } >> "$PILE_DIR/.env"
+}
+
 etape G1 "sauvegarde"
 gs g1-dry "sauvegarde" DRY=1
 reussit "geste 1 DRY" "DRY : portes vertes"
@@ -340,7 +344,7 @@ gs g2 "gateway"
 dit "relance : retour d'abord" "RETOUR CONFIRME (gateway)"
 reussit "geste 2" "GESTE 2 FAIT"
 dit "geste 2 : consigne" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
-expect "geste 2 : les 17 réglages restés dans le .env sont nommés" "$(sed -n 's/^A CHANGER PAR VOUS.* : //p' "$G" | wc -w | tr -d ' ')" 17
+dit "geste 2 : .env sans amont, aucun avis" "aucune clé de web ne désigne encore Symfony"
 commun "geste 2"
 gs g2-retour "retour gateway"
 reussit "retour 2" "RETOUR CONFIRME (gateway)"
@@ -350,6 +354,10 @@ reussit "geste 2 rejoué" "GESTE 2 FAIT"
 
 etape U2 "« up -d » après le geste 2"
 up_entre_gestes apres-geste-2
+# .env comme en production (sans amont) : web prend les nouveaux défauts, « up -d » le recrée avec son image.
+expect "après le geste 2 : web recréé par « up -d »" "$(grep -c "conteneurs recréés.*$P-web-1" "$OUT/journal.txt")" 1
+restes_env || die ".env (amonts restés)"
+log ".env : 17 réglages *_UPSTREAM restés sur Symfony à partir d'ici"
 
 etape U3 "abandon au geste 3, puis « up -d »"
 avec_coupure gs g3-panne "web" RETRAIT_PANNE=web
@@ -361,6 +369,7 @@ up_entre_gestes apres-abandon-geste-3
 etape G3 "web : coupure mesurée, retour, reprise"
 avec_coupure gs g3 "web"
 reussit "geste 3" "GESTE 3 FAIT"
+expect "geste 3 : les 17 réglages restés dans le .env sont nommés" "$(sed -n 's/^A CHANGER PAR VOUS.* : //p' "$G" | wc -w | tr -d ' ')" 17
 dit "geste 3 : amonts à l'octet près" "identique à l'octet près"
 grep '^coupure mesurée' "$G" | while read -r l; do log "$l"; done
 commun "geste 3"
