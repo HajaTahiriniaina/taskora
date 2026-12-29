@@ -1,6 +1,6 @@
 # Phase 8 — Retrait de Symfony (G2 puis G3)
 
-Auteur : BackAli, 29/12/2026. Statut : **proposé**, à valider par Paul (§7). Base : `origin/main` à `831a1c3`.
+Auteur : BackAli, 29/12/2026. Statut : **validé par Paul le 29/12/2026** (réponses au §7). Base : `origin/main` à `831a1c3`.
 Références : [phase-7-gateway-cadrage.md](phase-7-gateway-cadrage.md) §6 et §7 ; [decisions.md](decisions.md) (U21, P-T3-1, D-TK1-1, Q-GW-2).
 
 **Décision de l'utilisateur (29/12)** : Symfony n'est pas conservé, les délais de conservation tombent. Restent : étiquette git avant le retrait, répétition en CI, sauvegarde de la base avant le geste.
@@ -256,5 +256,9 @@ Un script `go-retrait.sh` (R4), répété en CI, un geste par commande, avec `DR
 | Q6 | Garder `doctrine_migration_versions` dans une base neuve ? | **oui** (§2.1) |
 | Q7 | R6 dans la même série, ou plus tard ? | **plus tard** : il ne bloque pas l'arrêt, et ses variables sont inertes |
 | Q8 | P-T3-1, couper `q` à 100 points de code dans board ? | **oui**, avec R6 |
+
+**Réponses de Paul (29/12/2026)** : Q1, Q3 à Q8 : recommandations acceptées.
+**Q2 : repli retenu.** Contrats figés pour les seuls scénarios en gras du §4.2, sans test Java hors `compat`, et jeux de données écrits par Symfony (jetons, empreintes, objets, lignes) relus par les services. Les autres miroirs sont supprimés avec Symfony : leurs exigences ont déjà un test Java, à prouver scénario par scénario dans la PR de R4 (tableau scénario, test, exécuté en CI). Un scénario critique sans test trouvé à cette occasion rejoint la liste figée. SC-RETRAIT-015 porte sur cette liste.
+Le geste de mise à jour de `web` seul (`go-maj-web.sh`, PR #120) reste indépendant et vient avant.
 
 **À confirmer par l'utilisateur** : suppression de `backend/.env` et révocation de la clé AWS d'`api`, après le geste 6.
