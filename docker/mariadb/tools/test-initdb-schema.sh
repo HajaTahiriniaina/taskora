@@ -7,7 +7,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 file="${1:-$root/docker/mariadb/initdb.d/05-taskora-schema.sql}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/initdb-test.XXXXXX")
-trap 'rm -f "$work/code" "$work/tables" "$work/copy" "$work/versions" "$work/expected" "$work/backend"; rmdir "$work"' EXIT
+trap 'rm -f "$work/code" "$work/tables" "$work/copy" "$work/versions" "$work/expected"; rmdir "$work"' EXIT
 
 failures=0
 ko() { echo "KO : $*" >&2; failures=$((failures + 1)); }
@@ -35,15 +35,11 @@ for service in board attachment import notification; do
   diff -u "$work/copy" "$work/tables" >&2 || ko "tables différentes de la copie de test de $service-service"
 done
 
-# Les 13 versions, écrites ici : backend/migrations disparaît avec Symfony.
+# Les 13 versions des anciennes migrations Doctrine, écrites ici.
 for v in 20261125070204 20261125072805 20261125083230 20261125120558 20261125132335 20261125134314 \
   20261125135622 20261125154747 20261125160457 20261125161606 20261125162308 20261125165023 20261128000100; do
   echo "Version$v"
 done >"$work/expected"
-if [ -d "$root/backend/migrations" ]; then
-  (cd "$root/backend/migrations" && ls Version*.php) | sed 's/\.php$//' >"$work/backend"
-  diff -u "$work/backend" "$work/expected" >&2 || ko "liste attendue différente de backend/migrations"
-fi
 grep -o 'DoctrineMigrations\\\\Version[0-9]*' "$work/code" | sed 's/.*\\//' >"$work/versions" || true
 diff -u "$work/expected" "$work/versions" >&2 || ko "versions Doctrine différentes des 13 attendues"
 

@@ -3,8 +3,8 @@ package com.taskora.board.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.adapter.out.json.JacksonRequestBodyParser;
-import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.domain.exception.ValidationException;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.support.T3Oracle;
 import com.taskora.board.support.T3Oracle.OptionCase;
 import java.nio.charset.StandardCharsets;

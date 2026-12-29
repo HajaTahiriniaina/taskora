@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.taskora.board.adapter.out.html.JsoupCommentHtml;
 import com.taskora.board.adapter.out.html.OwaspRichTextSanitizer;
-import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.domain.event.NotificationTexts;
 import com.taskora.board.domain.exception.ValidationException;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.support.LotBHtmlTrees;
 import com.taskora.board.support.LotBRichTextCorpus;
 import com.taskora.board.support.T4Oracle;
@@ -50,8 +50,8 @@ import tools.jackson.databind.JsonNode;
  * CommentFiles#toCreate} → {@link PhpJsonEncoder} pour {@code activity.data} (R5).
  *
  * <p>Écarts admis : seulement les entrées de {@link #DIVERGENT_ENTRIES} (ordre de travail T4 §1.6,
- * clés de {@code IntentionalDivergences.T4_INTENTIONAL_DIVERGENCES}) ; pour elles, le
- * comportement DÉCIDÉ de board-service est vérifié à la place de celui de Symfony.
+ * clés de {@code IntentionalDivergences.T4_INTENTIONAL_DIVERGENCES}) ; pour elles, le comportement
+ * DÉCIDÉ de board-service est vérifié à la place de celui de Symfony.
  */
 class CommentDerivedValuesTest {
   private static final UnaryOperator<String> OWASP = new OwaspRichTextSanitizer();

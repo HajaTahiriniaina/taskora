@@ -3,9 +3,9 @@ package com.taskora.board.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.adapter.out.json.JacksonRequestBodyParser;
-import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.domain.exception.DomainMessages;
 import com.taskora.board.domain.exception.ValidationException;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.support.T3Oracle;
 import com.taskora.board.support.T3Oracle.ValueCase;
 import java.nio.charset.StandardCharsets;
@@ -32,8 +32,8 @@ import tools.jackson.databind.JsonNode;
  * ({@code php-oracle/t3-values.json}, généré depuis le vrai code de Symfony et le type {@code json}
  * de Doctrine). Pour chaque entrée du corpus : même statut, mêmes octets stockés, même valeur
  * affichée, même {@code activity.data} ; ou écart associé ICI, explicitement, à une clé de {@link
- * IntentionalDivergences#T3_INTENTIONAL_DIVERGENCES} (§1.6 de l'ordre de travail T3). Un écart
- * sans clé échoue ; une entrée associée qui ne diffère plus échoue aussi.
+ * IntentionalDivergences#T3_INTENTIONAL_DIVERGENCES} (§1.6 de l'ordre de travail T3). Un écart sans
+ * clé échoue ; une entrée associée qui ne diffère plus échoue aussi.
  *
  * <p>La valeur passe par le vrai analyseur de corps ({@link JacksonRequestBodyParser}) : les
  * nombres JSON arrivent en {@code Integer}, {@code BigInteger} ou {@code Double}, comme en
