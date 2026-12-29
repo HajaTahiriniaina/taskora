@@ -187,15 +187,20 @@ final class Golden {
   /** Valeur des services, exigée à sa place : plus stricte, rien n'est gardé en cache. */
   static final String SERVICE_CACHE_CONTROL = "no-cache, no-store, max-age=0, must-revalidate";
 
+  /** Libellé des observations envoyées sans jeton ({@link BoardCorpus}). */
+  static final String ANONYMOUS = " | sans jeton ";
+
   /**
    * Divergence nommée D-RETRAIT-LOTS : là, et seulement là, où Symfony a enregistré {@code
    * no-cache, private}, la valeur attendue est exactement celle des services. L'en-tête reste
-   * comparé, et l'enregistrement n'est pas modifié (copie).
+   * comparé, et l'enregistrement n'est pas modifié (copie). La demande sans jeton n'a pas d'écart :
+   * board-service y rend la valeur de Symfony, qui reste donc exigée.
    */
   static JsonNode dRetraitLots(JsonNode observations) {
     JsonNode expected = observations.deepCopy();
     for (var observation : expected.properties()) {
-      if (observation.getValue().get("headers") instanceof ObjectNode headers
+      if (!observation.getKey().contains(ANONYMOUS)
+          && observation.getValue().get("headers") instanceof ObjectNode headers
           && headers.has("cache-control")
           && SYMFONY_CACHE_CONTROL.equals(headers.get("cache-control").asString())) {
         headers.put("cache-control", SERVICE_CACHE_CONTROL);
