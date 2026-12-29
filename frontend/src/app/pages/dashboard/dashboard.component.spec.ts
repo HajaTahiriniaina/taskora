@@ -219,7 +219,9 @@ describe('DashboardComponent — refus d’import Trello', () => {
     http
       .expectOne(CHECK_URL)
       .flush({ error: TRELLO_REFUSED }, { status: 422, statusText: 'Unprocessable Content' });
-    await fixture.whenStable();
+    await vi.waitFor(() =>
+      expect(dialog(root).querySelector('tk-trello-access [role="alert"]')).not.toBeNull(),
+    );
 
     expect(importError(root)).toBeNull();
     const alerts = dialog(root).querySelectorAll('[role="alert"]');
