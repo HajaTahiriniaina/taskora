@@ -386,8 +386,8 @@ done
 
 # ------------------------------------------------------------------ M6 : arrêt brutal, relance
 etape M6 "script tué après la recréation, puis relancé : retour puis succès"
-lancer coupure apres-recreation:coupure
-fin_lancement
+# Lancé au premier plan : il se tue lui-même, il n'y a pas de point d'arrêt à attendre.
+gs coupure "$SHA" MAJ_PANNE=apres-recreation:coupure
 expect "tué" "$RC" 137
 expect "web laissé sur la nouvelle image" "$(rev_web)" "$SHA"
 expect "checkout non avancé" "$(tete)" "$DEPART"
