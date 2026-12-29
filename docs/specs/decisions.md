@@ -461,3 +461,8 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 
 ## 2026-12-28 : contrôle d'essai de notification T3 (D-NT3-CONFORME)
 - 28/12/2026 : `check-notification-t3.sh essai` : `CONTROLE essai : CONFORME`, lancé le 28/12/2026 à 17:51:33 UTC, sortie collée par l'utilisateur. Bascule contrôlée : `T0=2026-12-28T17:47:35Z`.
+
+## 2026-12-29 : contrôle d'essai d'import T1 (D-I1-CONFORME)
+- 29/12/2026 : `check-import-t1.sh essai` : `CONTROLE essai : CONFORME`, sortie transmise par le coordinateur. Bascule contrôlée : `T0=2026-12-29T05:49:39Z`.
+- Web : 1774 requêtes, 5xx 0 ; `/api/import` : 201 : 1, 400 : 1. `ERROR` : tous à 0. V-I1, V-I3, V-I4 et V-I7 à 0 ; `verify=check` d'import et de board : code 0.
+- Essai : exports importés 1, dont par import-service 1 ; tableaux importés ouverts 1 ; exports refusés 1 ; « Vérifier » refusé (422) 1.

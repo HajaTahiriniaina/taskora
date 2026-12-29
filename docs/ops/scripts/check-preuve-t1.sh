@@ -16,7 +16,9 @@ incomplet=0
 bad() { echo "ROUGE : $*"; ko=1; }
 
 if A=$(amonts) && [ -n "$A" ]; then
-  for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080; do
+  for k in IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 API_GATEWAY_UPSTREAM=legacy; do
+    # Clé de la gateway absente ou vide : rien n'est routé vers elle, ce n'est pas un écart.
+    [ "$k" != API_GATEWAY_UPSTREAM=legacy ] || grep -q '^API_GATEWAY_UPSTREAM=.' <<< "$A" || continue
     grep -qx "$k" <<< "$A" || bad "route attendue absente : $k"
   done
 else bad "amonts illisibles"; fi

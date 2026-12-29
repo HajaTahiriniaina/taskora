@@ -273,6 +273,18 @@ preuve_neuve
 sed 's/^BOARD_T1_UPSTREAM=.*/BOARD_T1_UPSTREAM=api:80/' "$B/amonts" > "$B/a" && cat "$B/a" > "$B/amonts"
 preuve
 expect "preuve : board-T1 non routée = rouge" "$R" 1
+# Avant la gateway : « legacy », clé absente (preuve_neuve) ou vide = vert ; déjà basculée = rouge.
+for v in legacy ''; do
+  preuve_neuve
+  echo "API_GATEWAY_UPSTREAM=$v" >> "$B/amonts"
+  preuve
+  expect "preuve : API_GATEWAY_UPSTREAM=« $v » = vert" "$R" 0
+done
+preuve_neuve
+echo "API_GATEWAY_UPSTREAM=gateway:8080" >> "$B/amonts"
+preuve
+expect "preuve : gateway déjà routée = rouge" "$R" 1
+dit "preuve : gateway déjà routée, amont nommé" "$G" "API_GATEWAY_UPSTREAM"
 preuve_neuve
 printf 'HTTP/1.1 401 \r\n\r\n' > "$B/entetes"
 preuve
