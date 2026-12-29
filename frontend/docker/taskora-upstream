@@ -96,12 +96,21 @@ default_value() {
   esac
 }
 
-# Vrai si la valeur désigne Symfony : « api » (purge) ou « api:80 » (amont d'une tranche).
+# Vrai pour l'hôte « api » avec un port qui vaut 80, quelle que soit son écriture (api:80, api:080…) :
+# la même règle que la gateway.
+retired_upstream() { # valeur
+  port="${1#api:}"
+  [ "$port" != "$1" ] || return 1
+  while [ "${port#0}" != "$port" ]; do port="${port#0}"; done
+  [ "$port" = 80 ]
+}
+
+# Vrai si la valeur désigne Symfony : « api » (purge) ou l'ancien amont (tranches).
 retired() { # clé valeur
   case "$1" in
     TRASH_PURGE_OWNER) [ "$2" = api ] ;;
-    IDENTITY_UPSTREAM | BOARD_T[1-5]_UPSTREAM | ATTACHMENT_T[1-4]_UPSTREAM) [ "$2" = api:80 ] ;;
-    NOTIFICATION_T[1-3]_UPSTREAM | IMPORT_T[1-2]_UPSTREAM) [ "$2" = api:80 ] ;;
+    IDENTITY_UPSTREAM | BOARD_T[1-5]_UPSTREAM | ATTACHMENT_T[1-4]_UPSTREAM) retired_upstream "$2" ;;
+    NOTIFICATION_T[1-3]_UPSTREAM | IMPORT_T[1-2]_UPSTREAM) retired_upstream "$2" ;;
     *) return 1 ;;
   esac
 }

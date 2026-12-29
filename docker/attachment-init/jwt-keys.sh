@@ -28,7 +28,7 @@ if [ "$found" = 2 ]; then
   exit 0
 fi
 [ "$found" = 0 ] ||
-  die "une seule des deux clés est présente : rien n'est écrit. Restaurer la paire depuis la sauvegarde."
+  die "une seule des deux clés est présente : rien n'est écrit. Sur une installation en service, restaurer la paire depuis la sauvegarde. Sur une installation neuve interrompue (aucun compte), supprimer la clé restante du volume jwt_keys puis relancer."
 [ -n "${JWT_PASSPHRASE:-}" ] || die "JWT_PASSPHRASE est vide : rien n'est écrit"
 export JWT_PASSPHRASE
 
@@ -67,8 +67,8 @@ openssl pkey -in "$work/private.pem" -passin env:JWT_PASSPHRASE -pubout -out "$w
 chmod 644 "$work/private.pem" "$work/public.pem"
 sync
 # « ln » échoue si la destination existe : aucune clé n'est jamais écrasée.
-ln "$work/private.pem" "$private" 2>/dev/null || die "private.pem est apparue pendant la génération"
-ln "$work/public.pem" "$public" 2>/dev/null || die "public.pem est apparue pendant la génération"
+ln "$work/private.pem" "$private" 2>/dev/null || die "private.pem est apparue pendant la génération : rien n'est écrasé, relancer jwt-keys."
+ln "$work/public.pem" "$public" 2>/dev/null || die "public.pem est apparue pendant la génération : rien n'est écrasé, relancer jwt-keys."
 sync
 done_=1
 echo "jwt-keys : paire créée (RSA 4096, clé privée chiffrée AES-256)."
