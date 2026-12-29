@@ -143,6 +143,8 @@ case "$1" in
       *--dry-run*) echo " Container $COMPOSE_PROJECT_NAME-web-1  Recreate" ;;
       *" up "*)
         fige up
+        # up-lent : la première recréation dure, et marque sa fin.
+        if [ -f "$S/up-lent" ]; then rm -f "${S:?}/up-lent"; : > "$S/up-commence"; sleep 3; echo "fin-up" >> "$S/appels"; fi
         lu latest sha256:avant > "$S/web-image"
         echo $(($(lu demarrage 1) + 1)) > "$S/demarrage"
         rm -f "${S:?}/restarts" ;;
@@ -194,7 +196,7 @@ sain() {
   rm -f "${S:?}/absent" "${S:?}/tcp" "${S:?}/tcp-ko" "${S:?}/base-ko" "${S:?}/config-ko" "${T:?}/d/maj-etat.txt"
   chmod 700 "$T/d"
   rm -f "${S:?}/web-image" "${S:?}/latest" "${S:?}/demarrage" "${S:?}/restarts" "${S:?}/construite" "${S:?}/build-ok" \
-    "${S:?}/fige" "${S:?}/web-muet" "${S:?}/pendant" "${S:?}/logs-ko" "${S:?}/logs-ko-retour" "${S:?}/sauvegardes" "${S:?}/dossier-ferme"
+    "${S:?}/fige" "${S:?}/web-muet" "${S:?}/pendant" "${S:?}/logs-ko" "${S:?}/logs-ko-retour" "${S:?}/sauvegardes" "${S:?}/dossier-ferme" "${S:?}/up-lent" "${S:?}/up-commence"
   rm -f "${T:?}"/d/web-avant-*.log "${T:?}"/d/web-retour-*.log
   echo "$T0" > "$T/i2/i2-T0.txt"
   echo "CONFORME import-T2 T0=$T0 essai" > "$T/src/docs/ops/conformite-tranches.md"
@@ -440,6 +442,29 @@ dit "relance : reprise" "$O" "reprise : un essai précédent a été coupé"
 dit "relance : retour d'abord" "$O" "RETOUR CONFIRME"
 dit "relance : puis succès" "$O" "WEB MIS A JOUR"
 expect "relance : image construite" "$(image)" sha256:apres
+
+# Ctrl-C pendant la recréation : docker n'est pas atteint, et le retour attend qu'elle soit finie.
+pret
+: > "$S/up-lent"
+: > "$S/appels"
+env -i HOME="$T/home" TMPDIR="${TMPDIR:-/tmp}" PATH="$T/shims:/usr/bin:/bin:/usr/sbin:/sbin" LANG=en_US.UTF-8 \
+  STUB_DIR="$S" STUB_PROD="$T/prod" TASKORA_PROJECT="$PROJ" TASKORA_CHECKOUT="$T/prod" TASKORA_URL=http://127.0.0.1:1 \
+  PRECONTROLE_MIN_H=0 D_MAJ="$T/d" D_IMPORT="$T/i2" MAJ_OBSERVATION_S=1 MAJ_ATTENTE_S=6 MAJ_BORNE_S=20 \
+  perl -e 'use POSIX qw(setsid); setsid(); $SIG{INT} = "DEFAULT"; exec @ARGV or die' \
+  /bin/bash "$T/src/docs/ops/scripts/go-maj-web.sh" "$FRONT" > "$T/ctrl-c.log" 2>&1 < /dev/null &
+pid=$!
+fin=$((SECONDS + 60))
+until [ -f "$S/up-commence" ] || [ "$SECONDS" -ge "$fin" ]; do sleep 0.2; done
+kill -INT -- "-$pid"
+wait "$pid"
+R=$?
+sleep 1
+O=$(cat "$T/ctrl-c.log")
+expect "Ctrl-C pendant la recréation : code" "$R" 130
+dit "Ctrl-C pendant la recréation : retour" "$O" "RETOUR CONFIRME"
+expect "Ctrl-C pendant la recréation : recréation finie avant celle du retour" \
+  "$(grep -oE '^fin-up|--force-recreate' "$S/appels" | tr '\n' ' ')" "fin-up --force-recreate "
+revenu "Ctrl-C pendant la recréation"
 
 # M1 : écriture ou lecture du journal en échec.
 pret
