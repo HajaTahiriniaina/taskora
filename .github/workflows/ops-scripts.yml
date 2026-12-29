@@ -13,6 +13,9 @@ on:
       - frontend/src/app/pages/**
       - frontend/src/app/shared/**
       - .github/workflows/ops-scripts.yml
+      # Lus par les gardes du retrait (zone des contrôles, journal sans secret).
+      - .github/workflows/ci.yml
+      - .github/workflows/controles.yml
 
 permissions: {}
 

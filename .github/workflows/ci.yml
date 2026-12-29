@@ -110,7 +110,7 @@ jobs:
           # e2e (frontend.yml) : toute la pile sur les services Java, donc services, compose et base compris.
           # controles : ce qui était dans les workflows *-compat sans être un miroir (controles.yml).
           frontend="$(match '^(frontend/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
-          controles="$(match '^(docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
+          controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).

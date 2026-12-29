@@ -230,7 +230,21 @@ jobs:
 
       - name: Journaux des services Java en échec
         if: failure()
-        run: $COMPOSE logs --no-color --tail 60 identity board import
+        run: |
+          set -euo pipefail
+          journal="$RUNNER_TEMP/journal-java.log"
+          $COMPOSE logs --no-color --tail 60 identity board import > "$journal" 2>&1
+          # Contrôle de fuite avant affichage : un journal qui porte un secret éphémère n'est pas montré.
+          for name in INTERNAL_API_SECRET JWT_PASSPHRASE INTERNAL_SECRET_IMPORT_TO_BOARD INTERNAL_SECRET_IMPORT_TO_ATTACHMENT \
+            INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY IMPORT_DB_PASSWORD BOARD_DB_PASSWORD \
+            IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD; do
+            value="${!name:-}"
+            if [ -n "$value" ] && grep -qF -- "$value" "$journal"; then
+              echo "::error::journal non affiché : il porte la valeur de $name"
+              exit 1
+            fi
+          done
+          cat "$journal"
 
       # Pile jetable : toujours supprimée avec ses volumes (données synthétiques @exemple.test), seule.
       - name: Arrêt de la pile

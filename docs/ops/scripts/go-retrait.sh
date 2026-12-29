@@ -10,6 +10,8 @@
 #   bash go-retrait.sh supprime-api        geste 5 : conteneur d'api supprimé, aucun volume
 #   bash go-retrait.sh retour <gateway|web|arret-api|supprime-api>    revient du DERNIER geste fait
 # DRY=1 : portes seulement, rien n'est construit ni modifié.
+# « preparer » exige un compte rendu de répétition (docs/reviews/*repetition-retrait*.md) qui porte sur le même
+# code et les mêmes scripts. Entre deux gestes, ni « docker compose up » ni « --remove-orphans ».
 # Un point rouge, un Ctrl-C ou la fermeture du terminal pendant un geste revient à l'état d'avant ce geste.
 # Après un arrêt brutal, relancer : le geste coupé est d'abord annulé.
 # Aucune donnée n'est modifiée, aucun volume supprimé, database, attachment, notification, import et converter
@@ -121,7 +123,8 @@ sans_symfony() { # sans_symfony AMONTS
   [ "$(grep -c '_UPSTREAM=' <<< "$1")" -ge 16 ] || { echo "liste des amonts incomplète"; return 1; }
   grep -qx 'ATTACHMENT_T1_UPSTREAM=attachment:8080' <<< "$1" || { echo "/uploads/ n'est pas servi par attachment"; return 1; }
 }
-# Lignes du .env qui portent encore une valeur Symfony : les CLÉS seulement, jamais les valeurs.
+# Lignes du .env qui portent encore une valeur Symfony : les CLÉS seulement, jamais les valeurs. N'a de sens
+# qu'après l'avance du checkout : avant, les défauts de l'ancien compose désignent eux-mêmes Symfony.
 avis_env() {
   local j k
   j=$(borne "$BORNE" docker compose -p "$PROJET" "${PROFILS[@]}" config --format json 2> /dev/null) || { echo "avis .env : configuration compose illisible"; return 0; }
@@ -131,6 +134,89 @@ avis_env() {
   if [ -n "$k" ]; then
     echo "A CHANGER PAR VOUS dans le .env racine (ligne à retirer, la valeur par défaut est la bonne) : $k"
   else echo "avis .env : aucune clé de web ne désigne encore Symfony"; fi
+}
+consigne() { echo "ENTRE DEUX GESTES : ne pas lancer docker compose up ni --remove-orphans avant la fin."; }
+# adresse_ok SERVICE VARIABLE VALEUR... : comparée dans le conteneur, la valeur n'en sort pas.
+adresse_ok() {
+  local s=$1 r
+  shift
+  r=$(borne "$BORNE" docker exec "$(cont "$s")" sh -c 'eval "x=\${$1:-}"; shift
+    for v; do [ "$x" != "$v" ] || { echo oui; exit 0; }; done; echo non' sh "$@" 2> /dev/null) || return 1
+  [ "$r" = oui ]
+}
+# Sans elles, board et identity rappellent Symfony : à vérifier avant de l'arrêter.
+adresses_internes() {
+  local ko=0 v
+  for v in NOTIFICATION_INTERNAL_URL STORAGE_INTERNAL_URL; do
+    adresse_ok board "$v" http://web:8088 || { echo "board : $v ne vaut pas http://web:8088 (ou conteneur illisible)"; ko=1; }
+  done
+  adresse_ok identity INVITATION_CLAIM_URL http://web:8088 http://board:8080 ||
+    { echo "identity : INVITATION_CLAIM_URL ne désigne pas board (ou conteneur illisible)"; ko=1; }
+  return "$ko"
+}
+annonce_adresses() {
+  adresses_internes || echo "AVERTISSEMENT : le geste 4 refusera tant que ce n'est pas corrigé. Transmettre cette sortie."
+}
+etat_lu() { # lecture seule : ce que la production porte au moment de « preparer »
+  local s r
+  echo "état lu : checkout de production : ${TETE:0:12}"
+  for s in web gateway identity board attachment notification import; do
+    r=$(borne "$BORNE" docker inspect "$(cont "$s")" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' 2> /dev/null) || r=""
+    if [[ "$r" =~ ^[0-9a-f]{40}$ ]]; then echo "  image de $s : ${r:0:12}"; else echo "  image de $s : sans étiquette de révision"; fi
+  done
+}
+# Le compte rendu nomme le commit répété : la cible (commit de fusion compris) doit porter le même code
+# déployé, et les scripts lancés être ceux répétés.
+repetition() {
+  local f c couvre="" reussie=0
+  for f in "$OPS"/../../reviews/*repetition-retrait*.md; do
+    [ -f "$f" ] && grep -qx 'REPETITION_RETRAIT=REUSSIE' "$f" || continue
+    reussie=1
+    for c in $(sed -n 's/^REPETITION_RETRAIT_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' "$f"); do
+      if git -C "$SRC" diff --quiet "$c" "$COMMIT" -- services frontend docker 'docker-compose*.yml' .env.example 2> /dev/null &&
+        git -C "$OPS" diff --quiet "$c" -- go-retrait.sh commun-retrait.sh session.sh precontrole.sh recette.sh 2> /dev/null; then couvre=$c; fi
+    done
+  done
+  [ -n "$couvre" ] || {
+    [ "$reussie" = 0 ] || stop "la répétition réussie ne porte pas sur ce code ou ces scripts : la rejouer"
+    stop "aucun compte rendu de répétition du retrait"
+  }
+  echo "répétition : réussie sur $couvre, même code déployé et mêmes scripts"
+}
+# Copies des fichiers compose qui ont créé api, prises au geste 1 (checkout encore d'avant), surcouches hors
+# du dépôt comprises : le retour du geste 5 n'emploie qu'elles.
+copier_compose_api() { # copier_compose_api LISTE ; pose COPIES
+  local d="$D/compose-api" f c i=0 noms
+  COPIES=""
+  mkdir -p "$d" && chmod 700 "$d" || return 1
+  IFS=: read -r -a noms <<< "$1"
+  for f in ${noms[@]+"${noms[@]}"}; do
+    i=$((i + 1))
+    c="$d/$i-${f##*/}"
+    (umask 077 && cat "$f" > "$d/.copie") 2> /dev/null && [ -s "$d/.copie" ] && mv "$d/.copie" "$c" ||
+      { echo "fichier compose d'api illisible : $f"; return 1; }
+    COPIES="$COPIES${COPIES:+:}$c"
+  done
+  [ -n "$COPIES" ]
+}
+# « up » d'api depuis les copies, le reste (.env, chemins relatifs) lu dans le checkout.
+compose_api() ( # compose_api ARGS...
+  COMPOSE_FILE=$(etat_lit compose_api)
+  export COMPOSE_FILE
+  dcp --project-directory "$CHECKOUT" "$@" up -d --no-deps --no-build api
+)
+# Avant « docker rm » : les copies sont là, l'image est gardée et la recréation se simule.
+retour_api_possible() {
+  local f noms liste j="$D/retour-api-simulation.log"
+  liste=$(etat_lit compose_api)
+  [ -n "$liste" ] || { echo "liste des fichiers compose d'api absente"; return 1; }
+  IFS=: read -r -a noms <<< "$liste"
+  for f in ${noms[@]+"${noms[@]}"}; do
+    [ -s "$f" ] || { echo "copie compose d'api absente : $f"; return 1; }
+  done
+  [ -n "$(image_id "$PROJET-api:avant-retrait")" ] || { echo "image d'api non gardée (étiquette avant-retrait)"; return 1; }
+  (umask 077 && compose_api --dry-run > "$j" 2>&1) || { echo "simulation de la recréation d'api en échec (journal : $j)"; return 1; }
+  echo "retour du geste 5 : possible (copies compose, image gardée, recréation simulée)"
 }
 precontrole() { SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"; }
 # Contrôles communs de fin de geste.
@@ -254,19 +340,10 @@ revenir_arret_api() {
 }
 # api recréé depuis les fichiers compose d'AVANT et l'image gardée ; arrêté ensuite, comme après le geste 4.
 revenir_supprime_api() {
-  local rep="$D/avant" f noms liste="" tete ko=0
-  tete=$(etat_lit head_avant)
-  contexte_compose && [ -n "$tete" ] || { non_confirme supprime-api; return 1; }
-  mkdir -p "$rep" && chmod 700 "$rep" || { non_confirme supprime-api; return 1; }
-  IFS=: read -r -a noms <<< "$(etat_lit compose_api)"
-  for f in ${noms[@]+"${noms[@]}"}; do
-    f=${f##*/}
-    hors git -C "$CHECKOUT" show "$tete:$f" > "$rep/$f" || { echo "fichier compose d'avant illisible : $f"; non_confirme supprime-api; return 1; }
-    liste="$liste${liste:+:}$rep/$f"
-  done
-  [ -n "$liste" ] || { non_confirme supprime-api; return 1; }
+  local ko=0
+  contexte_compose && [ -n "$(etat_lit compose_api)" ] || { non_confirme supprime-api; return 1; }
   borne "$BORNE" docker tag "$PROJET-api:avant-retrait" "$PROJET-api:latest" || ko=1
-  COMPOSE_FILE=$liste borne "$BORNE_UP" docker compose -p "$PROJET" --project-directory "$CHECKOUT" up -d --no-deps --no-build api || ko=1
+  compose_api || ko=1
   attendre_sain api || ko=1
   # Sain, puis arrêté : c'est l'état d'avant le geste 5. « retour arret-api » le relance.
   borne "$BORNE_UP" docker stop "$(cont api)" > /dev/null || ko=1
@@ -343,7 +420,10 @@ if [ "$GESTE" = preparer ]; then
   for g in gateway web arret-api supprime-api; do
     ! fait "$g" || stop "geste $g déjà fait : préparer ne se relance qu'avant les gestes"
   done
+  repetition
   precontrole
+  etat_lu
+  annonce_adresses
   [ "${DRY:-0}" != 1 ] || { echo "DRY : portes vertes, rien n'est construit"; exit 0; }
   sources="$D/src-$COURT"
   mkdir -p "$sources" && chmod 700 "$sources" || stop "dossier des sources"
@@ -393,7 +473,7 @@ grep -qx 'API_GATEWAY_UPSTREAM=gateway:8080' <<< "$A" || stop "la gateway n'est 
 for x in "/api/health 200" "/api/boards 401" "/ 200"; do
   [ "$(code "${x% *}")" = "${x#* }" ] || stop "${x% *} ne répond pas ${x#* }"
 done
-avis_env
+! fait gateway || avis_env
 
 rouge() { echo "ROUGE : $*"; exit 1; }
 panne() {
@@ -415,6 +495,9 @@ case "$GESTE" in
     n=$(dbq "select count(*) from information_schema.tables where table_schema='taskora' and table_type='BASE TABLE'") || stop "base illisible"
     [ "$n" = 20 ] || stop "$n tables dans taskora, 20 attendues"
     V_JWT=$(volume_de api /app/config/jwt) && [ -n "$V_JWT" ] || stop "volume jwt_keys introuvable"
+    CA=$(fichiers_de api) || stop "fichiers compose d'api illisibles"
+    copier_compose_api "$CA" || stop "retour d'api impossible à préparer"
+    annonce_adresses
     [ "${DRY:-0}" != 1 ] || { echo "DRY : portes vertes, rien n'est sauvegardé"; exit 0; }
     sauvegarde_prouvee retrait || stop "sauvegarde non prouvée restaurable"
     (umask 077 && borne "$BORNE_LOGS" docker run --rm --network none -v "$V_JWT:/k:ro" --entrypoint tar "$(id_de database)" -C /k -cf - . > "$D/jwt-keys.tar") &&
@@ -425,9 +508,10 @@ case "$GESTE" in
       borne "$BORNE" docker tag "$id" "$PROJET-$g:avant-retrait" && [ "$(image_id "$PROJET-$g:avant-retrait")" = "$id" ] || stop "étiquette avant-retrait de $g"
       etat_pose "img_${g}_avant" "$id" || stop "état impossible à écrire"
     done
-    etat_pose compose "$COMPOSE_FILE" && etat_pose compose_api "$(fichiers_de api)" || stop "état impossible à écrire"
+    etat_pose compose "$COMPOSE_FILE" && etat_pose compose_api "$COPIES" || stop "état impossible à écrire"
     etat_pose sauvegarde fait || stop "état impossible à écrire"
     echo "GESTE 1 FAIT : bases (restauration prouvée), jwt-keys.tar et upstreams.conf dans $D (0600) ; images étiquetées avant-retrait. Rien n'a changé."
+    consigne
     ;;
   # ---------------------------------------------------------------- geste 2
   gateway)
@@ -458,7 +542,9 @@ case "$GESTE" in
     [ "$(grep -cE ' GET /api/health 200 ' <<< "$g")" -ge 1 ] || rouge "/api/health n'est pas compté par la gateway"
     [ "$(autres gateway)" = "$AUTRES" ] || rouge "un autre conteneur a changé ou est illisible"
     termine gateway
+    avis_env
     echo "GESTE 2 FAIT (depuis $T0) : gateway à $COURT, checkout avancé. Retour : go-retrait.sh retour gateway"
+    consigne
     ;;
   # ---------------------------------------------------------------- geste 3
   web)
@@ -504,9 +590,11 @@ case "$GESTE" in
     etat_pose t3 "$(maintenant)" || rouge "état"
     termine web
     echo "GESTE 3 FAIT : web à $COURT. Faire l'essai à l'écran. Retour : go-retrait.sh retour web"
+    consigne
     ;;
   # ---------------------------------------------------------------- geste 4
   arret-api)
+    adresses_internes || stop "adresses internes à corriger avant d'arrêter api"
     T3=$(etat_lit t3)
     [ -n "$T3" ] || stop "heure du geste 3 absente"
     w=$(borne "$BORNE_LOGS" docker logs --since "$T3" "$(cont web)" 2>&1) || stop "journal de web illisible"
@@ -541,11 +629,12 @@ case "$GESTE" in
     [ "$(autres api)" = "$AUTRES" ] || rouge "un autre conteneur a changé ou est illisible"
     termine arret-api
     echo "GESTE 4 FAIT : api arrêté, conteneur gardé. Faire la recette complète à l'écran. Retour : go-retrait.sh retour arret-api"
+    consigne
     ;;
   # ---------------------------------------------------------------- geste 5
   supprime-api)
     case "$(sante_de api)" in "false "*) ;; *) stop "api n'est pas arrêté" ;; esac
-    [ -n "$(image_id "$PROJET-api:avant-retrait")" ] || stop "image d'api non gardée (étiquette avant-retrait)"
+    retour_api_possible || stop "retour impossible : api n'est pas supprimé"
     [ "${DRY:-0}" != 1 ] || { echo "DRY : portes vertes, rien n'est changé"; exit 0; }
     AUTRES=$(autres api) || stop "autres conteneurs illisibles"
     VOLS=$(volumes) && [ -n "$VOLS" ] || stop "liste des volumes illisible"
@@ -567,5 +656,6 @@ case "$GESTE" in
     [ "$(autres api)" = "$AUTRES" ] || rouge "un autre conteneur a changé ou est illisible"
     termine supprime-api
     echo "GESTE 5 FAIT : conteneur d'api supprimé, image gardée. Retour : go-retrait.sh retour supprime-api"
+    consigne
     ;;
 esac

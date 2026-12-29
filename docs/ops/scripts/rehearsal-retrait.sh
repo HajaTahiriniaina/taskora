@@ -1,17 +1,20 @@
 #!/bin/bash
 # Répétition du retrait de Symfony (phase 8 §5) sur des PILES JETABLES, jamais « taskora ». En CI seulement
 # (.github/workflows/rehearsal-retrait.yml) : construit des images et des conteneurs.
-#   rehearsal-retrait.sh gestes  pile de production (commit DEPART : api, services Java, données, sessions),
+#   rehearsal-retrait.sh gestes  pile de production (web au commit DEPART, les autres images au commit IMAGES,
+#                                surcouche compose hors du dépôt, .env avec des *_UPSTREAM=api:80 restés),
 #                                gestes 1 à 5 avec le VRAI go-retrait.sh, retour de chacun, reprise après
-#                                kill -9, sondes 10/s ; SC-RETRAIT-002, 006, 013, 014
+#                                kill -9, « up -d » entre deux gestes, .env sans les adresses internes,
+#                                sondes 10/s ; SC-RETRAIT-002, 006, 013, 014
 #   rehearsal-retrait.sh neuf    installation neuve depuis .env.example, sans PHP ; SC-RETRAIT-004
-# Variables facultatives : OUT, REH_DEPART. Secrets générés ici, jamais affichés.
+# Variables facultatives : OUT, REH_DEPART, REH_IMAGES. Secrets générés ici, jamais affichés.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
 MODE="${1:-}"
 case "$MODE" in gestes | neuf) ;; *) echo "usage : rehearsal-retrait.sh gestes|neuf"; exit 2 ;; esac
 DEPART="${REH_DEPART:-f0876a20f2c95a9ba233b6c86b69a7e912492f83}"
+IMAGES="${REH_IMAGES:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
 P="taskora-rt-rehearsal-$MODE"
 W_PORT=19870
 D_PORT=19871
@@ -157,13 +160,22 @@ etape M0 "pile de production au commit ${DEPART:0:12}, avec api, données et ses
 SHA=$(git -C "$REPO" rev-parse HEAD)
 git clone -q --bare "$REPO" "$OUT/origin.git" && git -C "$OUT/origin.git" update-ref refs/heads/main "$SHA" || die "dépôt distant jetable"
 git clone -q "$OUT/origin.git" "$OUT/src" && git -C "$OUT/src" checkout -q --detach "$SHA" || die "clone des scripts"
-git clone -q "$OUT/origin.git" "$PILE_DIR" && git -C "$PILE_DIR" checkout -q --detach "$DEPART" || die "clone de production"
+# Compte rendu d'essai, pour jouer la porte de « preparer » avant que le vrai ne soit écrit.
+mkdir -p "$OUT/src/docs/reviews" &&
+  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$SHA" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
+git clone -q "$OUT/origin.git" "$PILE_DIR" && git -C "$PILE_DIR" checkout -q --detach "$IMAGES" || die "clone de production"
 ecrire_env "$OUT/src/.env.example" "$PILE_DIR/.env" || die ".env"
 # Comme en production : pas de COMPOSE_PROFILES, et le secret propre à Symfony.
 grep -v '^COMPOSE_PROFILES=' "$PILE_DIR/.env" > "$PILE_DIR/.env.n" && mv "$PILE_DIR/.env.n" "$PILE_DIR/.env"
 printf 'APP_SECRET=%s\n' "$APP_SECRET" >> "$PILE_DIR/.env"
+# Surcouche hors du dépôt, comme on peut en avoir une en production.
+mkdir -p "$OUT/hors" && printf 'services:\n  web:\n    labels:\n      retrait.surcouche: hors-depot\n' > "$OUT/hors/surcouche.yml" || die "surcouche"
+awk -v s="$OUT/hors/surcouche.yml" '/^COMPOSE_FILE=/ { $0 = $0 ":" s; n++ } { print } END { exit n != 1 }' "$PILE_DIR/.env" > "$PRIVE/env" &&
+  cat "$PRIVE/env" > "$PILE_DIR/.env" || die "COMPOSE_FILE du .env"
 STARTED=1
 dc build > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "construction des images de production"; }
+# web seul au commit de départ : l'état réel de la production.
+git -C "$PILE_DIR" checkout -q --detach "$DEPART" && dc build web > "$OUT/logs/build-web.log" 2>&1 || { tail -40 "$OUT/logs/build-web.log"; die "construction de web"; }
 dc up -d --no-build --wait --wait-timeout 900 database api converter web identity board notification attachment import > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
 commuter() { dc exec -T web taskora-upstream set "$@" < /dev/null > /dev/null 2>&1; }
 commuter IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
@@ -183,6 +195,13 @@ until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 20
   [ "$SECONDS" -lt "$fin" ] || die "/api/ ne répond pas"
   sleep 2
 done
+# Restes d'une ancienne installation : 17 réglages du .env désignent encore Symfony (le fichier d'amonts prime).
+{
+  for k in IDENTITY BOARD_T1 BOARD_T2 BOARD_T3 BOARD_T4 BOARD_T5 ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 \
+    ATTACHMENT_T4 NOTIFICATION_T1 NOTIFICATION_T2 NOTIFICATION_T3 IMPORT_T1 IMPORT_T2; do echo "${k}_UPSTREAM=api:80"; done
+  echo TRASH_PURGE_OWNER=api
+  echo API_GATEWAY_UPSTREAM=legacy
+} >> "$PILE_DIR/.env" || die ".env (amonts restés)"
 semer
 invitation
 JETON_INITIAL=$TOKEN
@@ -232,6 +251,8 @@ gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
   N=$((${N:-0} + 1))
   G="$OUT/logs/$(printf '%02d' "$N")-$nom.log"
   shift 2
+  local t0
+  t0=$(date +%s)
   # shellcheck disable=SC2086 # arguments à découper
   env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH" TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PILE_DIR" \
     TASKORA_URL="$BASE" PRECONTROLE_MIN_H=0 RECETTE_EMAIL=recette@exemple.test RETRAIT_OBSERVATION_S=10 RETRAIT_ATTENTE_S=180 \
@@ -239,9 +260,18 @@ gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
   RC=$?
   echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
+  log "durée $nom : $(($(date +%s) - t0)) s ; $(en_echec "$t0" "$(date +%s)")"
+}
+en_echec() { # en_echec DEBUT FIN : sondes en échec entre les deux (précision 1 s)
+  cat "$OUT"/logs/sonde-*.log 2> /dev/null | awk -v a="$1" -v b="$2" '$1 >= a && $1 <= b { t++
+      if ($3 ~ /^5/ || $3 == "000") { n++; if (!d || $1 < d) d = $1; if ($1 > f) f = $1 } }
+    END { printf "sondes en échec : %d sur %d, étalées sur %d s", n, t, n ? f - d + 1 : 0 }'
 }
 dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
 reussit() { expect "$1, code" "$RC" 0; dit "$1" "$2"; [ "$RC" = 0 ] || die "$1 en échec"; }
+gs preparer-dry "preparer $SHA" DRY=1
+reussit "préparation DRY : les portes acceptent l'état de départ" "DRY : portes vertes"
+dit "DRY : checkout lu" "checkout de production : ${DEPART:0:12}"
 gs preparer "preparer $SHA"
 reussit "préparation" "Production inchangée"
 
@@ -262,7 +292,7 @@ for f in "sante:/api/health" "identite:/api/me" "tableaux:/api/boards" "carte:/a
 done
 # Fenêtres de coupure de web : la seule où une sonde peut échouer.
 : > "$OUT/fenetres"
-avec_coupure() { local a; a=$(date +%s); "$@"; echo "$((a)) $(($(date +%s) + 2))" >> "$OUT/fenetres"; }
+avec_coupure() { local a r=0; a=$(date +%s); "$@" || r=$?; echo "$((a)) $(($(date +%s) + 2))" >> "$OUT/fenetres"; return "$r"; }
 commun() { # commun LIBELLE : contrôles après un geste ou un retour
   local x
   for x in "/api/health 200" "/api/boards 401" "/ 200"; do
@@ -274,12 +304,29 @@ commun() { # commun LIBELLE : contrôles après un geste ou un retour
   expect "$1 : fichier d'amonts intact" "$(amonts_fichier | cksum)" "$(cksum <<< "$A0")"
 }
 
+de_base() { docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(cid database)" "$(cid converter)"; }
+up_entre_gestes() { # up_entre_gestes ETIQUETTE : le « docker compose up -d » qu'un utilisateur taperait
+  local j="$OUT/logs/up-$1.log" base avant apres
+  base=$(de_base) && avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort) || die "relevé avant « up -d »"
+  avec_coupure dc up -d --wait --wait-timeout 600 > "$j" 2>&1
+  expect "$1 : « up -d », code" "$?" 0
+  apres=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)
+  log "$1 : conteneurs recréés par « up -d » : $(comm -13 <(echo "$avant") <(echo "$apres") | while read -r i; do docker inspect --format '{{.Name}}' "$i"; done | tr '\n' ' ')"
+  expect "$1 : database et converter non recréés (témoin des 24 h)" "$(de_base)" "$base"
+  expect "$1 : api toujours en marche" "$(docker inspect "$(cid api)" --format '{{.State.Running}}')" true
+  commun "$1"
+  for x in "/api/boards/$BOARD" "/api/cards/$CARD" "/api/cards/$CARD/attachments" "/api/notifications/unread-count"; do
+    expect "$1 : $x" "$(TOKEN=$JETON_INITIAL; appel -o /dev/null -w '%{http_code}' "$BASE$x")" 200
+  done
+}
+
 etape G1 "sauvegarde"
 gs g1-dry "sauvegarde" DRY=1
 reussit "geste 1 DRY" "DRY : portes vertes"
 gs g1 "sauvegarde"
 reussit "geste 1" "GESTE 1 FAIT"
 dit "geste 1 : restauration prouvée" "restauration prouvée"
+expect "geste 1 : aucun avis .env avant l'avance du checkout" "$(grep -c 'A CHANGER' "$G")" 0
 commun "geste 1"
 
 etape G2 "gateway : panne, coupure, retour, reprise"
@@ -292,12 +339,24 @@ expect "script tué" "$RC" 137
 gs g2 "gateway"
 dit "relance : retour d'abord" "RETOUR CONFIRME (gateway)"
 reussit "geste 2" "GESTE 2 FAIT"
+dit "geste 2 : consigne" "ne pas lancer docker compose up ni --remove-orphans avant la fin"
+expect "geste 2 : les 17 réglages restés dans le .env sont nommés" "$(sed -n 's/^A CHANGER PAR VOUS.* : //p' "$G" | wc -w | tr -d ' ')" 17
 commun "geste 2"
 gs g2-retour "retour gateway"
 reussit "retour 2" "RETOUR CONFIRME (gateway)"
 commun "retour 2"
 gs g2-bis "gateway"
 reussit "geste 2 rejoué" "GESTE 2 FAIT"
+
+etape U2 "« up -d » après le geste 2"
+up_entre_gestes apres-geste-2
+
+etape U3 "abandon au geste 3, puis « up -d »"
+avec_coupure gs g3-panne "web" RETRAIT_PANNE=web
+expect "panne web : code" "$RC" 1
+dit "panne web : retour" "RETOUR CONFIRME (web)"
+commun "abandon au geste 3"
+up_entre_gestes apres-abandon-geste-3
 
 etape G3 "web : coupure mesurée, retour, reprise"
 avec_coupure gs g3 "web"
@@ -310,6 +369,20 @@ reussit "retour 3" "RETOUR CONFIRME (web)"
 commun "retour 3"
 avec_coupure gs g3-bis "web"
 reussit "geste 3 rejoué" "GESTE 3 FAIT"
+
+etape A4 ".env sans les adresses internes : geste 4 refusé, rien n'est arrêté"
+board_neuf() { dc up -d --no-deps --no-build --wait --wait-timeout 600 board > "$OUT/logs/up-board.log" 2>&1 && sleep 15; }
+recreer_board() { avec_coupure board_neuf || die "board non recréé"; }
+cp "$PILE_DIR/.env" "$PRIVE/env.complet" &&
+  grep -vE '^(NOTIFICATION|STORAGE)_INTERNAL_URL=' "$PRIVE/env.complet" > "$PILE_DIR/.env" || die ".env sans les adresses"
+recreer_board
+gs g4-sans-adresses "arret-api"
+expect "sans adresses internes : code" "$RC" 1
+dit "sans adresses : notification nommée" "board : NOTIFICATION_INTERNAL_URL"
+dit "sans adresses : stockage nommé" "board : STORAGE_INTERNAL_URL"
+expect "sans adresses : api toujours en marche" "$(docker inspect "$(cid api)" --format '{{.State.Running}}')" true
+cat "$PRIVE/env.complet" > "$PILE_DIR/.env" || die ".env rétabli"
+recreer_board
 
 etape G4 "arrêt d'api, retour, reprise"
 sleep 65 # les connexions fermées depuis le geste 3 s'effacent
@@ -326,9 +399,12 @@ reussit "geste 4 rejoué" "GESTE 4 FAIT"
 etape G5 "suppression d'api, retour, reprise"
 gs g5 "supprime-api"
 reussit "geste 5" "GESTE 5 FAIT"
+dit "geste 5 : retour prouvé avant la suppression" "retour du geste 5 : possible"
 commun "geste 5"
 gs g5-retour "retour supprime-api"
 reussit "retour 5" "RETOUR CONFIRME (supprime-api)"
+expect "retour 5 : api recréé avec la surcouche hors dépôt" \
+  "$(docker inspect "$(cid api)" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' | grep -c 'compose-api/[0-9]*-surcouche\.yml')" 1
 commun "retour 5"
 gs g5-bis "supprime-api"
 reussit "geste 5 rejoué" "GESTE 5 FAIT"
