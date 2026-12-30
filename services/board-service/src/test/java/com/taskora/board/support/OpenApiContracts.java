@@ -22,7 +22,7 @@ public final class OpenApiContracts {
   public static final Path INTERNAL =
       Path.of("../../docs/contracts/openapi/board-service.internal.yaml");
   public static final Path SYMFONY_INTERNAL =
-      Path.of("../../docs/contracts/openapi/symfony.internal.yaml");
+      Path.of("../../docs/contracts/openapi/effects.internal.yaml");
 
   private static OpenApiValidationFilter publicFilter;
   private static OpenApiValidationFilter internalFilter;
@@ -64,7 +64,7 @@ public final class OpenApiContracts {
 
   /**
    * Corps envoyé par board-service à {@code POST /internal/notifications} conforme au schéma {@code
-   * NotificationRequested} (symfony.internal.yaml → board-service.internal.yaml).
+   * NotificationRequested} (effects.internal.yaml → board-service.internal.yaml).
    */
   public static void assertNotificationRequestConforms(String body, String secret) {
     synchronized (OpenApiContracts.class) {

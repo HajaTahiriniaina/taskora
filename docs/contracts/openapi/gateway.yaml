@@ -1,23 +1,29 @@
 openapi: 3.1.0
 info:
   title: Taskora gateway
-  version: 0.2.0-g1
+  version: 0.3.0-g2
   description: |
     Gateway de Taskora (phase 7, tranche G1 ; backend-hexagonal.md §14, G-ADR-1 à 16).
-    La gateway n'a **aucune route métier propre** : toute route de `/api/**` est relayée à l'amont
-    choisi par la table de routage (G-ADR-4), avec statut, en-têtes et corps à l'identique
+    La gateway n'a **aucune route métier propre** : toute route connue de `/api/**` est relayée au service
+    de sa famille (table de routage, G-ADR-4), avec statut, en-têtes et corps à l'identique
     (contrats des services : identity-service.yaml, board-service.yaml, attachment-service.yaml,
-    notification-service.yaml, et Symfony par défaut).
+    notification-service.yaml, import-service.yaml). Il n'y a plus d'amont par défaut (phase 8, retrait
+    de Symfony) : une route sans service reçoit le 404 de la gateway.
     Ce contrat décrit seulement les réponses que la gateway **émet elle-même** :
     - 401 au format Lexik sur les routes protégées (tout `/api/**` hors `/api/auth*` et `/api/health*`) ;
+    - 200 sur `GET` et `HEAD /api/health`, sans jeton : ne prouve que la gateway, pas les services ;
+    - 404 `{"error":"Ressource introuvable."}` sur toute route sans service, `/api/internal/**` compris,
+      sans appel à un amont ; le 401 passe avant sur les routes protégées ;
     - 400 au corps vide quand le corps de la requête est mal formé ou incomplet (G-ADR-11) : l'amont ne
       reçoit alors aucune requête complète ;
     - 429 sur `POST /api/auth/login` seulement, quand la limite E9 est active (inactive par défaut, G-ADR-14) ;
     - 502, 503, 504 quand l'amont est injoignable, absent ou trop lent ; 503 aussi tant que le fichier
-      d'amonts n'a jamais pu être lu (G-ADR-12).
-    Aucune en-tête CORS n'est émise (DP-GW-6). U21 (413) n'est pas actif avant G2.
+      d'amonts n'a jamais pu être lu (G-ADR-12), y compris sur `/api/health` et les routes sans service.
+    Fichier d'amonts : une clé absente, ou qui porte encore `api:80` (refusé), vaut le service Java de sa
+    famille, avec un WARN qui nomme la clé. `api:80` n'est jamais appelé.
+    Aucune en-tête CORS n'est émise (DP-GW-6). U21 (413) est appliquée par nginx, pas ici.
     Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
-    supprimés avant l'amont. `/internal/**` et `/api/internal/**` ne sont jamais routés vers un service.
+    supprimés avant l'amont. `/internal/**` (404 au corps vide) et `/api/internal/**` (404 JSON) ne sont jamais relayés.
 servers:
   - url: http://gateway:8080
     description: Réseau backend seulement, derrière nginx (DP-GW-1). Aucun port publié.
@@ -34,6 +40,8 @@ paths:
       description: |
         Réponse de l'amont relayée à l'identique. Les réponses ci-dessous sont émises par la gateway.
         Routes publiques (`/api/auth*`, `/api/health*`) : jamais de 401 de la gateway.
+        `/api/attachments/{id}/content` est relayé à attachment pour toutes les méthodes (405 rendu par lui).
+        Barre finale (`/api/boards/`) : route sans service, donc 404.
       security:
         - bearerAuth: []
       responses:
@@ -41,6 +49,7 @@ paths:
           description: Réponse de l'amont, relayée à l'identique (statut, en-têtes, corps).
         '400': { $ref: '#/components/responses/MalformedBody' }
         '401': { $ref: '#/components/responses/LexikUnauthorized' }
+        '404': { $ref: '#/components/responses/RouteNotFound' }
         '502': { $ref: '#/components/responses/UpstreamError' }
         '503': { $ref: '#/components/responses/UpstreamError' }
         '504': { $ref: '#/components/responses/UpstreamError' }
@@ -66,6 +75,35 @@ paths:
         '502': { $ref: '#/components/responses/UpstreamError' }
         '503': { $ref: '#/components/responses/UpstreamError' }
         '504': { $ref: '#/components/responses/UpstreamError' }
+  /api/health:
+    get: &health
+      summary: Santé publique, rendue par la gateway (SC-RETRAIT-009)
+      description: |
+        Sans jeton ; un en-tête `Authorization` est ignoré. Ne teste aucune dépendance. `HEAD` : mêmes
+        en-têtes, sans corps. Toute autre méthode : 404.
+      security: []
+      responses:
+        '200':
+          description: Gateway prête.
+          headers:
+            Content-Type:
+              schema: { type: string, const: application/json }
+            Cache-Control:
+              schema: { type: string, const: 'no-cache, private' }
+            X-Content-Type-Options:
+              schema: { type: string, const: nosniff }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, app]
+                properties:
+                  status: { type: string, const: ok }
+                  app: { type: string, const: Taskora }
+              example: { status: ok, app: Taskora }
+        '503': { $ref: '#/components/responses/UpstreamError' }
+    head: *health
   /actuator/health:
     get:
       summary: Santé (interne, non relayée par nginx)
@@ -107,6 +145,22 @@ components:
             notFound: { value: { code: 401, message: JWT Token not found } }
             invalid: { value: { code: 401, message: Invalid JWT Token } }
             expired: { value: { code: 401, message: Expired JWT Token } }
+    RouteNotFound:
+      description: |
+        Émise par la gateway, sans appel à un amont : route sans service ou `/api/internal/**`. Octets
+        exacts `{"error":"Ressource introuvable."}`, sans URL ni méthode. `HEAD` : mêmes en-têtes, sans
+        corps. Un 404 d'un service est relayé tel quel, avec son corps.
+      headers:
+        Content-Type:
+          schema: { type: string, const: application/json }
+        Cache-Control:
+          schema: { type: string, const: 'no-cache, private' }
+        X-Content-Type-Options:
+          schema: { type: string, const: nosniff }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/NotFoundError' }
+          example: { error: Ressource introuvable. }
     MalformedBody:
       description: |
         Émise par la gateway : corps `chunked` invalide, corps incomplet ou longueur ambiguë. Corps vide,
@@ -150,6 +204,12 @@ components:
       required: [error]
       properties:
         error: { type: string, const: Erreur interne du serveur. }
+    NotFoundError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error: { type: string, const: Ressource introuvable. }
     TooManyLoginsError:
       type: object
       additionalProperties: false

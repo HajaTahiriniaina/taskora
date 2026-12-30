@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Symfony simulé (WireMock, serveur partagé de {@link SymfonyStub}) pour {@code POST
- * /internal/storage/release} (symfony.internal.yaml#releaseStorageKeys, T5). Sans déclaration,
+ * /internal/storage/release} (effects.internal.yaml#releaseStorageKeys, T5). Sans déclaration,
  * WireMock répond 404 (rejouable). {@link SymfonyStub#reset()} efface ces réponses avant chaque
  * test.
  */

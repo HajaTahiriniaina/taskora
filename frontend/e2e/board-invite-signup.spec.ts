@@ -20,8 +20,8 @@ import {
 import { readStoredToken, readStoredUser } from './support/session';
 
 // Inscription d'un invité (identity.md SC-IDENT-005, phase-3 SC-BOARD-030) : identity-service
-// consomme les invitations par POST /internal/invitations/claim (INVITATION_CLAIM_URL : Symfony
-// avant la bascule de T1, board-service après).
+// consomme les invitations par POST /internal/invitations/claim (INVITATION_CLAIM_URL :
+// board-service).
 
 test(
   'SC-IDENT-005 / SC-BOARD-030 — inscription d’un invité : membre des tableaux (corbeille comprise), invitations supprimées, board_invite par tableau, tableau visible dès /boards',

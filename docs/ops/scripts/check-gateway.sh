@@ -2,7 +2,7 @@
 # Contrôle de la gateway (plan-deploiement-gateway.md §5). Lit la pile de production : fait partie d'un go.
 # Usage : check-gateway.sh sonde|chaud|essai [T0_UTC]
 #   sonde : quelques secondes, à tout moment : la gateway répond-elle ? (figée ou arrêtée = rouge)
-#   chaud : contrôles techniques (appelé par go-gateway.sh)
+#   chaud : contrôles techniques (après la bascule)
 #   essai : APRES l'essai utilisateur ; chaud, traces de l'essai par écran et verify des quatre services
 # T0 par défaut : celui de la dernière bascule ($D/gw-T0.txt).
 # Rouge, la gateway étant routée : retour-gateway.sh est lancé (RETOUR_AUTO=0 pour l'empêcher).
@@ -69,8 +69,9 @@ rev=$(revision_gw) || rev=illisible
 att=$(cat "$D/gw-commit.txt" 2> /dev/null)
 echo "gateway : révision $rev"
 [ -n "$att" ] && [ "$rev" = "$att" ] || bad "l'image en service n'est pas celle de la bascule (attendu ${att:-inconnu})"
+pile=$(pile_gw) || { bad "liste des conteneurs illisible (api)"; pile=$PILE; }
 # shellcheck disable=SC2086 # liste de services à découper
-etat_conteneurs $PILE || bad "un conteneur n'est pas en marche, sain et sans redémarrage"
+etat_conteneurs $pile || bad "un conteneur n'est pas en marche, sain et sans redémarrage"
 if A=$(amonts) && [ -n "$A" ]; then
   grep -E '^(API_GATEWAY_UPSTREAM|GATEWAY_LOGIN_LIMIT)=' <<< "$A"
   grep -qx 'API_GATEWAY_UPSTREAM=gateway:8080' <<< "$A" || bad "/api/ n'est pas servi par la gateway"

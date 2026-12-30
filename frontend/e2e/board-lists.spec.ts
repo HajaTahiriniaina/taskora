@@ -322,7 +322,7 @@ test.describe('Listes du tableau', () => {
       ]);
       const empty = await call(request, alice, 'GET', `/api/boards/${board.id}/cards?lists=`);
       expect(empty.status()).toBe(200);
-      // Objet vide au contrat, sur les deux amonts (Symfony force `(object)`) : `[]` est refusé.
+      // Objet vide au contrat : `[]` est refusé.
       expect(await empty.json()).toEqual({});
 
       const many = await boardWithLists(

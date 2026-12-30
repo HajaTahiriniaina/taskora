@@ -11,7 +11,7 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.List;
 
 /**
- * Symfony simulé pour {@code POST /internal/attachments/{id}/thumbnail} (symfony.internal.yaml,
+ * Symfony simulé pour {@code POST /internal/attachments/{id}/thumbnail} (effects.internal.yaml,
  * SC-CARD-037), sur le même serveur WireMock que les notifications ({@link SymfonyStub}). Sans
  * stub, WireMock répond 404 : board-service doit alors se replier sur l'original. {@link
  * SymfonyStub#reset()} (début de chaque test) efface les stubs et le journal.

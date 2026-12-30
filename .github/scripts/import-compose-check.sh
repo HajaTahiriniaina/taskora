@@ -65,7 +65,7 @@ check "noms des variables du service" "$(a '.services.import.environment | keys 
 check "jwt-public : profil import" "$(a '.services["jwt-public"].profiles | index("import") != null')" "true"
 check "db-init : profil import" "$(a '.services["db-init"].profiles | index("import") != null')" "true"
 check "database et db-init reçoivent IMPORT_DB_PASSWORD" "$(a '[.services.database.environment, .services["db-init"].environment | has("IMPORT_DB_PASSWORD")] | all')" "true"
-check "web reçoit IMPORT_T1 et IMPORT_T2 (défaut api:80)" "$(a '.services.web.environment | "\(.IMPORT_T1_UPSTREAM) \(.IMPORT_T2_UPSTREAM)"')" "api:80 api:80"
+check "web reçoit IMPORT_T1 et IMPORT_T2 (défaut import:8080)" "$(a '.services.web.environment | "\(.IMPORT_T1_UPSTREAM) \(.IMPORT_T2_UPSTREAM)"')" "import:8080 import:8080"
 
 cfg="$(json -f docker-compose.import-egress.yml)"
 hardening "egress"
@@ -83,9 +83,9 @@ unset cfg
 #    exception, nommée (T1) : board reçoit INTERNAL_SECRET_IMPORT_TO_BOARD, et rien d'autre ; (T2)
 #    attachment reçoit INTERNAL_SECRET_IMPORT_TO_ATTACHMENT, et rien d'autre.
 all=(-f docker-compose.yml --profile identity --profile board --profile attachment --profile notification --profile import)
-for svc in identity board attachment notification api database web db-init converter; do
+for svc in identity board attachment notification database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
-  for variant in IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080 IMPORT_ROUTING_MARKER=on \
+  for variant in IMPORT_T1_UPSTREAM=variante:1 IMPORT_T2_UPSTREAM=variante:1 IMPORT_ROUTING_MARKER=on \
     INTERNAL_SECRET_IMPORT_TO_BOARD=variante INTERNAL_SECRET_IMPORT_TO_ATTACHMENT=variante; do
     case "$svc:$variant" in
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.

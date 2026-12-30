@@ -21,9 +21,7 @@ import { afterSecondOf } from './support/t4';
 // T1 de notification-service : phase-5-notification-cadrage.md §7). Les notifications naissent
 // d'actions métier réelles (ajout de membre, assignation) ; aucun comportement du serveur n'est
 // simulé, sauf l'erreur de sondage de SC-NOTIF-006 (500 explicitement demandé par la spec).
-// Les corps d'erreur ne sont jamais comparés d'un amont à l'autre (D-NOTIF-7 : Symfony et le service
-// migré diffèrent) ; l'égalité « d'un autre » / « inexistante » est exigée au sein de
-// notification-service quand il est l'amont déclaré.
+// « D'un autre » et « inexistante » répondent le même corps (aucune fuite d'existence).
 
 const BELL = { exact: true, name: 'Notifications' } as const;
 
@@ -210,26 +208,9 @@ test.describe('Panneau des notifications', () => {
       expect(stolenDelete.status()).toBe(404);
       const unknownDelete = await raw(request, bob, 'DELETE', '/api/notifications/2000000000');
       expect(unknownDelete.status()).toBe(404);
-      // Aucune fuite d'existence par le corps. Non exigé sur Symfony (EN2, non corrigé).
-      const declared = process.env['E2E_NOTIFICATION_T1_BACKEND'];
-      if (declared === 'notification') {
-        expect(await stolen.text()).toBe(await unknown.text());
-        expect(await stolenDelete.text()).toBe(await unknownDelete.text());
-      } else {
-        test.info().annotations.push(
-          declared
-            ? {
-                description:
-                  'EN2 : sur Symfony, le corps du 404 « d’un autre » n’est pas comparé à celui d’une inexistante.',
-                type: 'écart',
-              }
-            : {
-                description:
-                  'E2E_NOTIFICATION_T1_BACKEND non déclarée : égalité des corps 404 « d’un autre » / « inexistante » non vérifiée.',
-                type: 'assertions-sautées',
-              },
-        );
-      }
+      // Aucune fuite d'existence par le corps.
+      expect(await stolen.text()).toBe(await unknown.text());
+      expect(await stolenDelete.text()).toBe(await unknownDelete.text());
 
       // Aucun effet sur la notification de Carla : toujours présente et non lue.
       const carlaItems = (await listNotifications(request, carla)).items;

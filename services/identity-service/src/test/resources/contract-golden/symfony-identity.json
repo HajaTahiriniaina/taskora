@@ -1,0 +1,109 @@
+{
+  "publicKey" : "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtsThFQGSKFk3noBqySV8\n6RrPMrryxl6p8DhdyEnidHvhCK6UmYlsR2hY2b/N3ZiB/tF39eyXPfZzQjtGkQoC\nrRAWt6XXwlK0ju3Zajlz3TU4YUG82UJIOBqMVY8avf7JCYSIp/eVXLYPooyuL3H7\n7QDEkDPQHg9cCEjUeM1CFey/7N7e4tmlJ2cU9HeWp8D3eFl7reucORqVaQg94/ED\ndJViOi0gNwOowS1FtmOt5L93Llb27btsh6BLvoO4boDW9LjS8jEg6haN1FIiLn0X\n3WdVS69J8plwED9/De/z3K7DEVHRO8efAjN1G4DythgejFu4xNCNbJR5HmL3aLyb\nkQIDAQAB\n-----END PUBLIC KEY-----\n",
+  "users" : [ {
+    "plainPassword" : "motdepasse-contrat-1",
+    "row" : {
+      "id" : 1,
+      "email" : "alice@contrat.exemple.test",
+      "name" : "Alice Contrat",
+      "password" : "$2y$13$tr2W9OlGKLsc3BNJUwigJuO0v.LuGTnKnhhotBUQJXSIwIxsUWgYu",
+      "avatar_color" : "#ec4899",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:05:34"
+    },
+    "token" : [ "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9", "eyJpYXQiOjE3OTg1NDk1MzYsImV4cCI6MTc5OTE1NDMzNiwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoiYWxpY2VAY29udHJhdC5leGVtcGxlLnRlc3QifQ", "HoXGfkTcFPxww7MiEzw0mxnpliaXBL24v1j7SQ3uo4veb7ZD0N3wW63gWPW2tSn5S-CWXIzbipUsMqXfsfV2lbUthpKEK_sHUNAJekLLUwVsvd9e8JS3PrU4zIdbvukNguzt9vUDLN69ab5Pu8o08vTQCM5pdoVNqCc3ktw1v1xc-aQ7WcqYhJKbiBPkDm874vvrx_7faC8SefMrXwNyVFR3DUWGX-Oqp_oaLgoAY3bjaeB-Dz7_MvjbUVakm36gTRV8aUfY5MvCfA2wUsoRcA4h3mEVIr8xHgOPRBkSY4lolbSLtdpaaEmKVcMgIJTLlwT3OMQVrVuSTtNQd3Q0cQ" ],
+    "me" : {
+      "status" : 200,
+      "headers" : {
+        "Content-Type" : "application/json",
+        "Cache-Control" : "no-cache, private"
+      },
+      "body" : {
+        "id" : 1,
+        "name" : "Alice Contrat",
+        "email" : "alice@contrat.exemple.test",
+        "avatarColor" : "#ec4899"
+      }
+    },
+    "loginUser" : {
+      "id" : 1,
+      "name" : "Alice Contrat",
+      "email" : "alice@contrat.exemple.test",
+      "avatarColor" : "#ec4899"
+    }
+  }, {
+    "plainPassword" : "é mot de passe ünïcode 🔑 2",
+    "row" : {
+      "id" : 2,
+      "email" : "zoe@contrat.exemple.test",
+      "name" : "Zoé Ünal <>&\"'/",
+      "password" : "$2y$13$J3rdYL.MLflfPmzc/Vt6aOO9qtoztixX7d2EFOya2GFWnc7njY1o2",
+      "avatar_color" : "#0ea5e9",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:05:34"
+    },
+    "token" : [ "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9", "eyJpYXQiOjE3OTg1NDk1MzYsImV4cCI6MTc5OTE1NDMzNiwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoiem9lQGNvbnRyYXQuZXhlbXBsZS50ZXN0In0", "T9f1QB3zWJaPc2q-FdfF852qkyz3ld0-I65rnOLnkB2uG682S_tRFa0CKIUpG__SjwBIxY4Xcm-hgkR2NF5Za74Qfi9sR2JeP1jrLQAYKiG018SnAhUoJJmIYykqFMtjScwfl5hgKeFdukBfNHM84Ml6CzIDrO8QyxqEKOkWOhRWPeFCCQve-Ey0tmpbSWnhiRjGfFMtX5tBbOf2QkWf-PFeO4FVwROmm5g_tc5I5rePVoBM5GL0X5vzMzGzUvg8OZg583gtTBf9M5J38aKOY6OeAauy--qDITB0sJvMIoYXwyNCXROOODJ_ZFOkz6LqXZGHFytK8-ayqpoqxMGniA" ],
+    "me" : {
+      "status" : 200,
+      "headers" : {
+        "Content-Type" : "application/json",
+        "Cache-Control" : "no-cache, private"
+      },
+      "body" : {
+        "id" : 2,
+        "name" : "Zoé Ünal <>&\"'/",
+        "email" : "zoe@contrat.exemple.test",
+        "avatarColor" : "#0ea5e9"
+      }
+    },
+    "loginUser" : {
+      "id" : 2,
+      "name" : "Zoé Ünal <>&\"'/",
+      "email" : "zoe@contrat.exemple.test",
+      "avatarColor" : "#0ea5e9"
+    }
+  }, {
+    "plainPassword" : "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "row" : {
+      "id" : 3,
+      "email" : "long@contrat.exemple.test",
+      "name" : "Long Mot De Passe",
+      "password" : "$2y$13$ig.KAWiNPPYeECb5/UnA4.SnwvuvsiMDydTjcqNaCZByQwDa//E9q",
+      "avatar_color" : "#0ea5e9",
+      "roles" : "[]",
+      "created_at" : "2026-12-29 14:05:35"
+    },
+    "token" : [ "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9", "eyJpYXQiOjE3OTg1NDk1MzYsImV4cCI6MTc5OTE1NDMzNiwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoibG9uZ0Bjb250cmF0LmV4ZW1wbGUudGVzdCJ9", "BSm7zNI0B1SUSUXpOfQEdGImZ31Yt7rimT4JHVx18Dz7MZpihdgM2MYhAV47t_h_ONx6muazmm6z8OobmkoInNOb0Dz757rVOhT5gEBJ_g72ky0Z6pmMRRMclwzmOrSG2lCYOdJXkxwO4z6skX8YIeBinaUvplBHFEbDciy4IhzbJGDnS0uQ8Bw89E8zl5h62fCRUBT_-AFQGIhvgH-HFt-p4RfMt8kxbPgvJQnqTSpu1aQoVhTalooPap7g4Imb_qcmoMrd2e2vL0C9QN10ZqzspsLpwIpCKkxyGGAkVM0JCeyLutJdruzExU8g6s9gQpLUMe8GNtxPodkr09FwEw" ],
+    "me" : {
+      "status" : 200,
+      "headers" : {
+        "Content-Type" : "application/json",
+        "Cache-Control" : "no-cache, private"
+      },
+      "body" : {
+        "id" : 3,
+        "name" : "Long Mot De Passe",
+        "email" : "long@contrat.exemple.test",
+        "avatarColor" : "#0ea5e9"
+      }
+    },
+    "loginUser" : {
+      "id" : 3,
+      "name" : "Long Mot De Passe",
+      "email" : "long@contrat.exemple.test",
+      "avatarColor" : "#0ea5e9"
+    }
+  } ],
+  "wrongPassword" : {
+    "status" : 401,
+    "headers" : {
+      "Content-Type" : "application/json",
+      "Cache-Control" : "no-cache, private",
+      "WWW-Authenticate" : "Bearer"
+    },
+    "body" : {
+      "code" : 401,
+      "message" : "Invalid credentials."
+    }
+  }
+}

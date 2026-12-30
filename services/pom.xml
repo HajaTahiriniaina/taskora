@@ -139,7 +139,7 @@
     -->
     <sonar.issue.ignore.multicriteria.n1.ruleKey>java:S4502</sonar.issue.ignore.multicriteria.n1.ruleKey>
     <sonar.issue.ignore.multicriteria.n1.resourceKey>**/com/taskora/notification/config/SecurityConfig.java</sonar.issue.ignore.multicriteria.n1.resourceKey>
-    <!-- Sélection des tests par tag JUnit (le profil compat inverse la sélection) -->
+    <!-- Sélection des tests par tag JUnit (le profil compat de la gateway inverse la sélection) -->
     <test.groups></test.groups>
     <test.excludedGroups>compat</test.excludedGroups>
 
@@ -148,11 +148,7 @@
     <jacoco.core.line.minimum>0.90</jacoco.core.line.minimum>
     <jacoco.core.branch.minimum>0.80</jacoco.core.branch.minimum>
 
-    <!-- Tests compat : aucune adresse par défaut ; -Dcompat.*.url et -Dcompat.disposable.stack=true (CompatTarget) -->
-    <!-- Amont attendu de T1 via nginx -->
-    <compat.board.t1>api</compat.board.t1>
-    <!-- attachment-service (phase 4, A-ATT-7) : pilote de SC-ATTACH-025 (s3 ou local) -->
-    <compat.storage.driver>s3</compat.storage.driver>
+    <!-- Tests compat (gateway) : aucune adresse par défaut ; -Dcompat.*.url et -Dcompat.disposable.stack=true -->
   </properties>
 
   <dependencyManagement>
@@ -258,10 +254,6 @@
             <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} --enable-native-access=ALL-UNNAMED</argLine>
             <groups>${test.groups}</groups>
             <excludedGroups>${test.excludedGroups}</excludedGroups>
-            <systemPropertyVariables>
-              <compat.board.t1>${compat.board.t1}</compat.board.t1>
-              <compat.storage.driver>${compat.storage.driver}</compat.storage.driver>
-            </systemPropertyVariables>
           </configuration>
         </plugin>
         <plugin>
@@ -274,10 +266,6 @@
             <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} --enable-native-access=ALL-UNNAMED</argLine>
             <groups>${test.groups}</groups>
             <excludedGroups>${test.excludedGroups}</excludedGroups>
-            <systemPropertyVariables>
-              <compat.board.t1>${compat.board.t1}</compat.board.t1>
-              <compat.storage.driver>${compat.storage.driver}</compat.storage.driver>
-            </systemPropertyVariables>
           </configuration>
           <executions>
             <execution>
@@ -629,7 +617,7 @@
     </profile>
 
     <!--
-      Tests de compatibilité contre la stack compose (Symfony + identity) : seuls les tests @Tag("compat").
+      Tests de compatibilité de la gateway contre la stack compose : seuls les tests @Tag("compat").
       À lancer uniquement sur une stack jetable : ils créent des comptes compat-<uuid>@exemple.test.
       Aucune cible par défaut ; -Dcompat.disposable.stack=true obligatoire (CompatTarget).
       La couverture n'a pas de sens sur ce sous-ensemble : JaCoCo est désactivé dans ce profil.

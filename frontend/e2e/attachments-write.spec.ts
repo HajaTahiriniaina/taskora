@@ -3,12 +3,9 @@ import { APIResponse, expect, Page, test } from '@playwright/test';
 import { TestAccount } from './support/accounts';
 import {
   activityData,
-  annotate,
-  annotateUndeclared,
   attachFile,
   AttachmentRef,
   cardDetail,
-  declaredBackend,
   expectServedName,
   fileOf,
   getContent,
@@ -18,7 +15,6 @@ import {
   pdfFile,
   postAttachment,
   postUpload,
-  refusalStatuses,
   seedCard,
 } from './support/attach';
 import { bearer, confirmDialog, createBoardAccount, expectToast, waitApi } from './support/boards';
@@ -27,9 +23,8 @@ import { expectAttachmentT2Backend, raw } from './support/notif-attach';
 import { storeSession } from './support/session';
 
 // Écriture des pièces jointes (docs/specs/attachments.md SC-ATTACH-001 à 005, 011 à 014 ; contrat
-// attachment-service.yaml, tranche T2). Le comportement doit être le même sur Symfony et sur
-// attachment-service : les écarts décidés (E3 : renommer ou supprimer le fichier d'un autre =
-// 400 chez Symfony, 403 après D-ATT-6 = b) sont admis par statut, jamais par message.
+// attachment-service.yaml, tranche T2). Renommer ou supprimer le fichier d'un autre : 403
+// (E3, D-ATT-6 = b).
 
 /** Fiche ouverte (?card=) avec la session du compte. */
 async function openCard(page: Page, account: TestAccount, boardId: number, cardId: number) {
@@ -160,7 +155,7 @@ test.describe('Pièces jointes — envoi', () => {
   );
 
   test(
-    'SC-ATTACH-003 — type détecté sur le contenu : HTML nommé photo.png stocké en .bin, JPEG nommé image.jpeg.exe stocké en .jpg et image, PDF conservé, SVG jamais reconnu comme image ; contenu actif sous nosniff et CSP (sur attachment-service : SVG jamais affiché)',
+    'SC-ATTACH-003 — type détecté sur le contenu : HTML nommé photo.png stocké en .bin, JPEG nommé image.jpeg.exe stocké en .jpg et image, PDF conservé, SVG jamais reconnu comme image ; contenu actif sous nosniff et CSP, SVG jamais affiché',
     { tag: '@attachment' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-003', 'Alice');
@@ -208,23 +203,10 @@ test.describe('Pièces jointes — envoi', () => {
           "default-src 'none'; img-src 'self'",
         );
       }
-      // Attachment-service : jamais de SVG affiché (contrat, SC-ATTACH-003).
-      annotateUndeclared('E2E_ATTACHMENT_T1_BACKEND', 'SVG « jamais affiché » non vérifié');
-      const t1 = declaredBackend('E2E_ATTACHMENT_T1_BACKEND');
-      if (t1 === 'attachment') {
-        const headers = (await served(vector)).headers();
-        expect(headers['content-type']).toBe('application/octet-stream');
-        expect(headers['content-disposition']).toMatch(/^attachment/);
-      } else if (t1 === 'symfony') {
-        // Écart DV-10 (D-ATT-13 ouverte) : FrankenPHP sert le SVG avec son type, sans disposition.
-        annotate(
-          'écart',
-          'DV-10 / D-ATT-13 : sur le pilote local de Symfony, le SVG est servi en image/svg+xml sans Content-Disposition (SC-ATTACH-003 : aucun contenu actif servi inline) ; seules la CSP et nosniff de nginx protègent.',
-        );
-        const headers = (await served(vector)).headers();
-        expect(headers['content-type']).toMatch(/^image\/svg\+xml/);
-        expect(headers['content-disposition']).toBeUndefined();
-      }
+      // Jamais de SVG affiché (contrat, SC-ATTACH-003).
+      const headers = (await served(vector)).headers();
+      expect(headers['content-type']).toBe('application/octet-stream');
+      expect(headers['content-disposition']).toMatch(/^attachment/);
     },
   );
 
@@ -495,7 +477,7 @@ test.describe('Pièces jointes — renommer, droits, supprimer', () => {
   );
 
   test(
-    'SC-ATTACH-012 — le fichier de Bob : Carla (membre) ne peut ni le renommer ni le supprimer (400, ou 403 après D-ATT-6) et la fiche masque ces actions ; Bob, un admin et le propriétaire le peuvent',
+    'SC-ATTACH-012 — le fichier de Bob : Carla (membre) ne peut ni le renommer ni le supprimer (403) et la fiche masque ces actions ; Bob, un admin et le propriétaire le peuvent',
     { tag: '@attachment' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-ATTACH-012', 'Alice');
@@ -521,14 +503,13 @@ test.describe('Pièces jointes — renommer, droits, supprimer', () => {
       await expect(carlaRow.getByRole('button', { name: 'Renommer' })).toBeVisible();
       await expect(carlaRow.getByRole('button', { name: 'Supprimer' })).toBeVisible();
 
-      // Même refus côté serveur, sans effet (E3, D-ATT-6 = b) ; statut exact si l'amont est déclaré.
-      const refusedForOthers = refusalStatuses('E2E_ATTACHMENT_T2_BACKEND', 400, 403);
+      // Même refus côté serveur, sans effet (E3, D-ATT-6 = b).
       const rename = await raw(request, carla, 'PATCH', `/api/attachments/${ofBob.id}`, {
         name: 'pirate.pdf',
       });
-      expect(refusedForOthers).toContain(rename.status());
+      expect(rename.status()).toBe(403);
       const remove = await raw(request, carla, 'DELETE', `/api/attachments/${ofBob.id}`);
-      expect(refusedForOthers).toContain(remove.status());
+      expect(remove.status()).toBe(403);
       const unchanged = await listAttachments(request, alice, card.id);
       expect(unchanged.map((a) => a.name).sort()).toEqual(['de-bob.pdf', 'de-carla.pdf']);
 

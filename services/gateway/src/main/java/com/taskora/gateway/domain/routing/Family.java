@@ -2,7 +2,8 @@ package com.taskora.gateway.domain.routing;
 
 /**
  * Familles de routes (une clé d'amont par famille, G-ADR-4). Dans le fichier d'amonts, la variable
- * est {@code upstream_} suivi du nom de la famille en minuscules.
+ * est {@code upstream_} suivi du nom de la famille en minuscules. {@link #DEFAULT} regroupe les
+ * routes sans service : ni clé, ni amont, la gateway répond elle-même.
  */
 public enum Family {
   IDENTITY,

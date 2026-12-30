@@ -10,7 +10,8 @@ public interface ResolveUpstreamUseCase {
    * Amont d'une famille.
    *
    * @param family famille de la requête
-   * @return l'amont, dont l'adresse est nulle s'il n'est pas utilisable (port hors 1 à 65535)
+   * @return l'amont, dont l'adresse est nulle si la famille n'a pas d'amont ou s'il n'est pas
+   *     utilisable (port hors 1 à 65535)
    */
   ResolvedUpstream resolve(Family family);
 

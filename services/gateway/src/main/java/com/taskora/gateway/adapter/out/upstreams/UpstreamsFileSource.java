@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,8 +35,10 @@ import org.slf4j.LoggerFactory;
  *   <li>Fichier devenu illisible ou sans amont reconnu : les dernières valeurs sont gardées.
  *   <li>Ligne hors commentaire qui cite une clé connue sans être lisible : tout le fichier est
  *       écarté, comme un fichier illisible.
- *   <li>Clé absente d'un fichier lu : {@code api:80}. Valeur hors format : la précédente est gardée
- *       ; à la première lecture, où il n'y en a pas, le fichier vaut un fichier illisible.
+ *   <li>Clé absente d'un fichier lu : service Java de la famille. Une valeur refusée ({@link
+ *       UpstreamSettings#isRefused}) vaut une clé absente, mais sa ligne est reconnue.
+ *   <li>Valeur hors format : la précédente est gardée ; à la première lecture, où il n'y en a pas,
+ *       le fichier vaut un fichier illisible.
  * </ul>
  *
  * <p>Les journaux ne reproduisent que des valeurs au format valide.
@@ -46,6 +49,9 @@ public final class UpstreamsFileSource
   private static final Pattern LINE =
       Pattern.compile(
           "^\\s*map\\s+\"\"\\s+\\$([a-z0-9_]+)\\s*\\{\\s*default\\s+\"([^\"]*)\"\\s*;\\s*\\}\\s*$");
+  // « set » échoue tant que le fichier porte api:80 : seule la réécriture par « init » répare.
+  private static final String REPAIR_COMMAND =
+      "docker compose run --rm --no-deps --entrypoint taskora-upstream web init --replace-api";
   private static final String LOGIN_LIMIT_VARIABLE = "gateway_login_limit";
   // Quantificateur possessif : coût linéaire, même sur une très longue ligne.
   private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_]++");
@@ -168,6 +174,7 @@ public final class UpstreamsFileSource
     UpstreamSettings previous = current;
     UpstreamSettings next = UpstreamSettings.defaults();
     List<Family> missing = new ArrayList<>();
+    Map<Family, String> refused = new EnumMap<>(Family.class);
     int recognized = 0;
     boolean invalid = false;
     for (Family family : Family.values()) {
@@ -177,6 +184,9 @@ public final class UpstreamsFileSource
       String value = variables.get(family.nginxVariable());
       if (value == null) {
         missing.add(family);
+      } else if (UpstreamSettings.isRefused(value)) {
+        refused.put(family, value);
+        recognized++;
       } else if (UpstreamSettings.isValidFormat(value)) {
         next = next.with(family, value);
         recognized++;
@@ -186,10 +196,13 @@ public final class UpstreamsFileSource
             "Fichier d'amonts : valeur hors format pour {}, {}",
             family.key(),
             loaded ? "valeur précédente conservée" : kept());
-        next = next.with(family, previous.hostPort(family));
+        String before = previous.hostPort(family);
+        if (before != null) {
+          next = next.with(family, before);
+        }
       }
     }
-    // Première lecture : retomber sur api:80 annulerait en silence une tranche basculée.
+    // Première lecture : retomber sur les défauts annulerait en silence une tranche basculée.
     if (invalid && !loaded) {
       return;
     }
@@ -197,11 +210,19 @@ public final class UpstreamsFileSource
       LOG.warn("Fichier d'amonts sans amont reconnu : {}", kept());
       return;
     }
+    UpstreamSettings effective = next;
     missing.forEach(family ->
         LOG.warn(
             "Fichier d'amonts : clé {} absente, {} utilisé",
             family.key(),
-            UpstreamSettings.DEFAULT_HOST_PORT));
+            address(effective, family)));
+    refused.forEach((family, value) ->
+        LOG.warn(
+            "Fichier d'amonts : {}={} refusé, {} utilisé. Réparer : {}",
+            family.key(),
+            value,
+            address(effective, family),
+            REPAIR_COMMAND));
     report(previous, next);
     current = next;
     applyLoginLimit(variables.get(LOGIN_LIMIT_VARIABLE));
@@ -214,8 +235,8 @@ public final class UpstreamsFileSource
       if (family == Family.DEFAULT) {
         continue;
       }
-      String before = previous.hostPort(family);
-      String after = next.hostPort(family);
+      String before = address(previous, family);
+      String after = address(next, family);
       if (!loaded) {
         effective.add(family.key() + "=" + after);
       } else if (!before.equals(after)) {
@@ -225,6 +246,11 @@ public final class UpstreamsFileSource
     if (!loaded) {
       LOG.info("Amonts effectifs : {}", String.join(", ", effective));
     }
+  }
+
+  /** Adresse à journaliser ; les familles du fichier ont toutes un amont. */
+  private static String address(UpstreamSettings settings, Family family) {
+    return String.valueOf(settings.hostPort(family));
   }
 
   private void applyLoginLimit(@Nullable String value) {

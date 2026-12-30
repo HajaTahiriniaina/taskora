@@ -83,9 +83,8 @@ check "egress : push_egress non interne" "$(a '.networks.push_egress.internal //
 check "egress : seul notification sur push_egress" "$(a '[.services | to_entries[] | select((.value.networks // {}) | has("push_egress")) | .key] | join(",")')" "notification"
 check "egress : aucun port publié" "$(a '.services.notification.ports // [] | length')" "0"
 
-# Configuration EXACTE de notification-compat (mêmes surcouches et profils que COMPOSE dans
-# .github/workflows/notification-compat.yml, à modifier ensemble) : attachment-ci donne des AWS_* et STORAGE_*
-# factices à api et attachment, jamais à notification (NT3 point 6).
+# Toutes les surcouches de CI ensemble : attachment-ci donne des AWS_* et STORAGE_* factices à attachment,
+# jamais à notification (NT3 point 6).
 cfg="$(json -f docker-compose.board-dev.yml -f docker-compose.attachment-dev.yml \
   -f docker-compose.attachment-ci.yml -f docker-compose.notification-dev.yml \
   --profile identity --profile board --profile attachment)"
@@ -93,7 +92,7 @@ hardening "compat"
 check "compat : réseaux backend et default, exactement" "$(a '.services.notification.networks | keys | sort | join(",")')" "backend,default"
 check "compat : aucune variable AWS_* ni STORAGE_* sur notification" "$(a '[.services.notification.environment | keys[] | select(test("^(AWS|STORAGE)_"))] | length')" "0"
 # Témoin : la surcouche attachment-ci est bien appliquée (le contrôle précédent n'est pas vide de sens).
-check "compat : attachment-ci appliquée (STORAGE_DRIVER sur api et attachment)" "$(a '[.services.api.environment, .services.attachment.environment | has("STORAGE_DRIVER")] | all')" "true"
+check "compat : attachment-ci appliquée (STORAGE_DRIVER sur attachment)" "$(a '.services.attachment.environment | has("STORAGE_DRIVER")')" "true"
 
 # 5. Sans profil notification : le service n'existe pas.
 cfg="$("${DC[@]}" -f docker-compose.yml config --format json)"
@@ -111,10 +110,10 @@ synthetic=synthetique-controle-compose-0123456789abcdef
 url=http://web:8088
 
 cfg="$("${empty[@]}" "${DC[@]}" "${all[@]}" config --format json)"
-check "T3 : porteurs de INTERNAL_SECRET_BOARD_TO_NOTIFICATION" "$(who INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "api,board,notification"
+check "T3 : porteurs de INTERNAL_SECRET_BOARD_TO_NOTIFICATION" "$(who INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "board,notification"
 check "T3 : porteurs de NOTIFICATION_INTERNAL_URL" "$(who NOTIFICATION_INTERNAL_URL)" "board"
 check "T3 : porteurs de NOTIFICATION_PUSH_RELAY_ENABLED" "$(who NOTIFICATION_PUSH_RELAY_ENABLED)" "notification"
-for svc in api board notification; do
+for svc in board notification; do
   check "T3 à vide : secret vide sur $svc" "$(value "$svc" INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" ""
 done
 check "T3 à vide : adresse vide sur board" "$(value board NOTIFICATION_INTERNAL_URL)" ""
@@ -124,7 +123,6 @@ check "T3 : web ne publie que 80" "$(a '[.services.web.ports[]?.target] | join("
 # Secret déjà posé pour notification (T0), adresse vide : board ne le reçoit pas (comportement inchangé).
 cfg="$("${empty[@]}" INTERNAL_SECRET_BOARD_TO_NOTIFICATION="$synthetic" "${DC[@]}" "${all[@]}" config --format json)"
 check "T3 secret seul : board ne reçoit pas le secret" "$(value board INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" ""
-check "T3 secret seul : api le reçoit" "$(value api INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "$synthetic"
 check "T3 secret seul : notification le reçoit" "$(value notification INTERNAL_SECRET_BOARD_TO_NOTIFICATION)" "$synthetic"
 # Adresse seule : transmise telle quelle, board refuse de démarrer (SC-NOTIF-037, vérifié par ses tests).
 cfg="$("${empty[@]}" NOTIFICATION_INTERNAL_URL="$url" "${DC[@]}" "${all[@]}" config --format json)"
@@ -137,14 +135,13 @@ unset cfg
 
 # 7. La définition des autres services ne change pas quand les variables NOTIFICATION_* varient.
 #    Empreintes seulement, aucune valeur affichée.
-for svc in identity board attachment api database web db-init converter; do
+for svc in identity board attachment database web db-init converter; do
   ref="$("${DC[@]}" "${all[@]}" config --hash "$svc")"
-  for variant in NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T3_UPSTREAM=notification:8080 \
+  for variant in NOTIFICATION_T1_UPSTREAM=variante:1 NOTIFICATION_T3_UPSTREAM=variante:1 \
     NOTIFICATION_ROUTING_MARKER=on NOTIFICATION_VAPID_PUBLIC_KEY=variante NOTIFICATION_VAPID_PRIVATE_KEY=variante \
     NOTIFICATION_VAPID_SUBJECT=variante INTERNAL_SECRET_BOARD_TO_NOTIFICATION=variante; do
     case "$svc:$variant" in
-      # T3 : api et board (ce dernier si l'adresse est posée) reçoivent le secret, contrôlé au point 6.
-      api:INTERNAL_SECRET_BOARD_TO_NOTIFICATION=*) continue ;;
+      # T3 : board ( si l'adresse est posée) reçoivent le secret, contrôlé au point 6.
       board:INTERNAL_SECRET_BOARD_TO_NOTIFICATION=*) [ -z "${NOTIFICATION_INTERNAL_URL:-}" ] || continue ;;
       # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
       web:NOTIFICATION_T*) continue ;;

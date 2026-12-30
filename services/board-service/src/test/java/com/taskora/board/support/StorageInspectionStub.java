@@ -17,7 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Symfony simulé (WireMock, serveur partagé de {@link SymfonyStub}) pour {@code POST
- * /internal/storage/inspect} (symfony.internal.yaml#inspectStorageObjects, T4). Le test déclare la
+ * /internal/storage/inspect} (effects.internal.yaml#inspectStorageObjects, T4). Le test déclare la
  * table du stockage ({@link #objects}) : la réponse contient toutes les entrées déclarées (objet ou
  * {@code null}) ; une entrée non demandée est ignorée par board-service (contrat), une clé demandée
  * mais non déclarée manque à la réponse (non conforme → 503). Sans déclaration, WireMock répond 404

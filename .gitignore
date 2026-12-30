@@ -1,4 +1,6 @@
 .env
+# Restes locaux de l'ancien monolithe (son .env, ses dépendances, ses caches, ses clés JWT) : jamais commités.
+backend/
 .DS_Store
 .claude/settings.local.json
 .claude/worktrees/

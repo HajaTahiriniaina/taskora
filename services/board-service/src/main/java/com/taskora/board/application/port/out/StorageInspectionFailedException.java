@@ -4,7 +4,7 @@ import java.io.Serial;
 
 /**
  * Inspection du stockage impossible : réseau, délai, statut autre que 200, corps non conforme à
- * {@code symfony.internal.yaml#inspectStorageObjects}. Le message ne contient aucune clé.
+ * {@code effects.internal.yaml#inspectStorageObjects}. Le message ne contient aucune clé.
  */
 public class StorageInspectionFailedException extends RuntimeException {
   @Serial private static final long serialVersionUID = 1L;

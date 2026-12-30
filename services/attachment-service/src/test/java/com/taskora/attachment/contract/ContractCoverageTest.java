@@ -17,7 +17,7 @@ import org.yaml.snakeyaml.Yaml;
 /**
  * SC-ATTACH-018 (contrat) — les contrats d'attachment-service listent les 9 opérations publiques et
  * les 3 internes avec leur {@code x-tranche} ; T0 n'en sert aucune ; les références de {@code
- * attachment-service.internal.yaml} vers {@code symfony.internal.yaml} se résolvent.
+ * attachment-service.internal.yaml} vers {@code effects.internal.yaml} se résolvent.
  *
  * <p>Vert dès l'étape 1 (justifié) : le test porte sur les contrats publiés par BackAli, pas sur du
  * code ; il protège ces contrats contre une modification involontaire.
@@ -84,14 +84,14 @@ class ContractCoverageTest {
 
   @Test
   @DisplayName(
-      "SC-ATTACH-018 — chaque référence vers symfony.internal.yaml se résout (pointeur JSON)")
+      "SC-ATTACH-018 — chaque référence vers effects.internal.yaml se résout (pointeur JSON)")
   void symfonyReferencesResolve() throws IOException {
     Map<String, Object> internal = load("attachment-service.internal.yaml");
-    Map<String, Object> symfony = load("symfony.internal.yaml");
+    Map<String, Object> symfony = load("effects.internal.yaml");
     List<String> refs = new ArrayList<>();
     collectRefs(internal, refs);
     List<String> external =
-        refs.stream().filter(r -> r.startsWith("symfony.internal.yaml#")).toList();
+        refs.stream().filter(r -> r.startsWith("effects.internal.yaml#")).toList();
     assertThat(external).isNotEmpty();
     for (String ref : external) {
       assertThat(resolve(symfony, ref.substring(ref.indexOf('#') + 1))).as(ref).isNotNull();

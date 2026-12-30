@@ -168,8 +168,8 @@ test.describe('Filtres des cartes', () => {
       await expectColumn(page, 'Première', []);
 
       // Insensible à la casse (collation SQL) pour le titre et l'étiquette ; les valeurs de champs
-      // sont comparées sur le texte JSON stocké (colonne utf8mb4_bin, contrat FilterQ, parité
-      // Symfony de SC-CARD-040) : sensibles à la casse sur les deux amonts.
+      // sont comparées sur le texte JSON stocké (colonne utf8mb4_bin, contrat FilterQ,
+      // SC-CARD-040) : sensibles à la casse.
       expect(await search('PAIEMENT')).toEqual(['Facture', 'Paiement reçu']);
       expect(await search('#12')).toEqual(['Cible numérotée']);
       // « 12 » : la carte #12, et toute carte contenant « 12 » dans un texte (e-mail d'assigné…).
@@ -202,7 +202,7 @@ test.describe('Filtres des cartes', () => {
         201,
         { name: 'Retenue' },
       );
-      // Décalages assez larges pour que l'écart E31 (1 à 2 h sur Symfony) ne change aucun groupe.
+      // Décalages assez larges pour qu'un décalage d'horloge ne change aucun groupe.
       const dues = [
         { due: 'overdue', hours: -72 },
         { due: 'day', hours: 8 },

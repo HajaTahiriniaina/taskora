@@ -175,7 +175,7 @@ jobs:
       # Clé publique de test générée ici (jamais un secret du dépôt) ; la clé privée est détruite
       # aussitôt. « healthy » attendu en moins de 10 s (NF-GW-5), sans réseau.
       # Fichier d'amonts écrit par « taskora-upstream init » lui-même (format réel, valeurs par
-      # défaut api:80) : sans lui, la gateway reste volontairement en 503 (G-ADR-12).
+      # défaut) : sans lui, la gateway reste volontairement en 503 (G-ADR-12).
       - name: Démarrage en lecture seule, santé UP en moins de 10 s
         working-directory: .
         run: |

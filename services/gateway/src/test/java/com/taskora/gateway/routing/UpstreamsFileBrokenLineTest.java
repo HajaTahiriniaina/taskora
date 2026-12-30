@@ -203,7 +203,8 @@ class UpstreamsFileBrokenLineTest {
       // Les autres lignes changent aussi : rien de ce fichier ne doit être pris.
       String changed =
           FIX.upstreamsContent(
-                  Map.of("IDENTITY_UPSTREAM", "identity:8080", "BOARD_T2_UPSTREAM", "api:80"))
+                  Map.of(
+                      "IDENTITY_UPSTREAM", "identity:8080", "BOARD_T2_UPSTREAM", "board-bis:8080"))
               + "map \"\" $gateway_login_limit { default \"off\"; }\n";
       String line = template.formatted("upstream_identity", MARKER + ":8080");
 
@@ -228,7 +229,7 @@ class UpstreamsFileBrokenLineTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .untilAsserted(() -> {
-            assertThat(source.current().hostPort(Family.BOARD_T2)).isEqualTo("api:80");
+            assertThat(source.current().hostPort(Family.BOARD_T2)).isEqualTo("board-bis:8080");
             assertThat(source.isOn()).isFalse();
           });
     }
@@ -261,9 +262,10 @@ class UpstreamsFileBrokenLineTest {
 
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"ligne retirée", "ligne commentée"})
-  @DisplayName("SC-GW-019 — clé réellement absente à la première lecture : api:80, fichier valide")
+  @DisplayName(
+      "SC-GW-019, SC-RETRAIT-011 — clé réellement absente à la première lecture : service Java, fichier valide")
   void trulyAbsentKeyTakesTheDefault(String state) throws IOException {
-    String content = FIX.upstreamsContent(Map.of("BOARD_T1_UPSTREAM", "board:8080"));
+    String content = FIX.upstreamsContent(Map.of("BOARD_T1_UPSTREAM", "board-bis:8080"));
     String line =
         "ligne commentée".equals(state)
             ? "# map \"\" $upstream_identity { default \"identity:8080\"; }"
@@ -272,8 +274,8 @@ class UpstreamsFileBrokenLineTest {
     try (UpstreamsFileSource source =
         UpstreamsFileSource.watch(write(withLine(content, "upstream_identity", line)), POLL)) {
       assertThat(source.loaded()).isTrue();
-      assertThat(source.current().hostPort(Family.IDENTITY)).isEqualTo("api:80");
-      assertThat(source.current().hostPort(Family.BOARD_T1)).isEqualTo("board:8080");
+      assertThat(source.current().hostPort(Family.IDENTITY)).isEqualTo("identity:8080");
+      assertThat(source.current().hostPort(Family.BOARD_T1)).isEqualTo("board-bis:8080");
     }
   }
 }

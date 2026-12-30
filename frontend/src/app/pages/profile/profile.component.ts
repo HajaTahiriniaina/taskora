@@ -97,8 +97,8 @@ function keepEdit<T>(source: T, previous?: { source: T; value: T }): T {
           }
           @case ('unconfigured') {
             <p class="push-warn">
-              Le serveur n’est pas configuré pour les notifications (clés VAPID absentes de
-              backend/.env).
+              Le serveur n’est pas configuré pour les notifications (clés VAPID absentes de la
+              configuration du serveur).
             </p>
           }
           @default {

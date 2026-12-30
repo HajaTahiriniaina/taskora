@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * SC-COMMENT-023 (côté client) — {@link SymfonyStorageInspectionClient} contre Symfony simulé
  * (WireMock) : {@code POST /internal/storage/inspect}, en-tête {@code X-Internal-Secret}, corps
- * conforme à {@code symfony.internal.yaml#inspectStorageObjects} ; réponse lue strictement (une
+ * conforme à {@code effects.internal.yaml#inspectStorageObjects} ; réponse lue strictement (une
  * entrée par clé demandée, {@code null} ou {@code {type, size}}, entrée non demandée ignorée) ;
  * délai de réponse de 3 s ; tout échec (statut ≠ 200, corps non conforme, délai, réseau) → {@link
  * StorageInspectionFailedException}, jamais une table partielle.

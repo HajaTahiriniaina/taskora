@@ -4,40 +4,26 @@ import { TestAccount } from './accounts';
 import { bearer } from './boards';
 
 // Aides des e2e @notif (panneau 🔔) et @attachment (pièces jointes, /uploads) : données
-// synthétiques créées par l'API dans chaque test, appels sans dépendance aux variables
-// E2E_BOARD_* (aucun contrôle d'amont des routes de board). L'amont de notification-service et
-// d'attachment-service est contrôlé, quand il est déclaré, par `expectBackend`.
+// synthétiques créées par l'API dans chaque test. Le marqueur de notification-service et
+// d'attachment-service est exigé sans condition.
 
 export const ROUTING_MARKER = 'x-taskora-backend';
 
-/**
- * Amont attendu d'une route, déclaré par une variable d'environnement (E2E_NOTIFICATION_T1_BACKEND,
- * E2E_ATTACHMENT_T1_BACKEND, E2E_ATTACHMENT_T2_BACKEND) : `symfony` → aucun marqueur ;
- * `notification` ou `attachment` → marqueur `X-Taskora-Backend` égal ; variable absente → aucun
- * contrôle (les scénarios ne dépendent pas de l'amont, seule la preuve de l'amont est facultative).
- */
+/** La réponse vient bien du service attendu (en-tête `X-Taskora-Backend`). */
 export function expectBackend(
   response: { headers(): Record<string, string>; url(): string },
-  variable: string,
   marker: 'attachment' | 'notification',
 ): void {
-  const declared = process.env[variable];
-  if (declared === undefined || declared === '') return;
-  const actual = response.headers()[ROUTING_MARKER];
   const where = new URL(response.url(), 'http://e2e.invalid').pathname;
-  if (declared === 'symfony') {
-    expect(actual, `${where} servi par Symfony (aucun marqueur)`).toBeUndefined();
-  } else {
-    expect(actual, `${where} servi par ${marker}-service`).toBe(marker);
-  }
+  expect(response.headers()[ROUTING_MARKER], `${where} servi par ${marker}-service`).toBe(marker);
 }
 
 export const expectNotificationBackend = (response: Parameters<typeof expectBackend>[0]) =>
-  expectBackend(response, 'E2E_NOTIFICATION_T1_BACKEND', 'notification');
+  expectBackend(response, 'notification');
 export const expectAttachmentT1Backend = (response: Parameters<typeof expectBackend>[0]) =>
-  expectBackend(response, 'E2E_ATTACHMENT_T1_BACKEND', 'attachment');
+  expectBackend(response, 'attachment');
 export const expectAttachmentT2Backend = (response: Parameters<typeof expectBackend>[0]) =>
-  expectBackend(response, 'E2E_ATTACHMENT_T2_BACKEND', 'attachment');
+  expectBackend(response, 'attachment');
 
 type Method = 'DELETE' | 'GET' | 'PATCH' | 'POST' | 'PUT';
 
@@ -174,7 +160,7 @@ export interface NotificationList {
   unread: number;
 }
 
-/** GET /api/notifications du compte (route de notification, amont contrôlé si déclaré). */
+/** GET /api/notifications du compte (route de notification, marqueur exigé). */
 export async function listNotifications(
   request: APIRequestContext,
   account: TestAccount,

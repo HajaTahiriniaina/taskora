@@ -26,6 +26,13 @@ case "$1" in
   info) echo 17179869184; exit 0 ;;
   ps)
     [ -z "${STUB_PS_KO:-}" ] || exit 1
+    case "$a" in
+      *"-api-1"*)
+        case "${STUB_API:-marche}" in
+          marche) echo abc123 ;;
+          arrete) case "$a" in "ps -aq "*) echo abc123 ;; esac ;;
+        esac ;;
+    esac
     for s in ${STUB_EXTRA:-}; do
       case "$a" in *"-$s-1"*) echo abc123 ;; esac
     done
@@ -58,7 +65,6 @@ printf '#!/bin/sh\nshift\nexec "$@"\n' > "$T/shims/timeout"
 chmod +x "$T/shims/docker" "$T/shims/curl" "$T/shims/sysctl" "$T/shims/df" "$T/shims/timeout"
 
 git -C "$T/checkout" init -q && git -C "$T/checkout" -c user.name=t -c user.email=t@exemple.test commit -q --allow-empty -m depart || exit 1
-TETE=$(git -C "$T/checkout" rev-parse HEAD)
 
 NOW=$(date +%s)
 M=60
@@ -77,7 +83,7 @@ jouer() {
   G=$(env "${voulu[@]}" PATH="$T/shims:/usr/bin:/bin:/usr/sbin:/sbin" HOME="$T/home" \
     DOCKER_HOST=unix:///nonexistent STUB_BOOT="$boot" STUB_DEMON="$demon" \
     TASKORA_PROJECT="$PROJ" TASKORA_CHECKOUT="$T/checkout" TASKORA_URL=http://127.0.0.1:1 \
-    D_DC="$T/d" D_GATEWAY="$T/d/gw" D_IMPORT="$T/d/i" DC_DEPART="$TETE" \
+    D_DC="$T/d" D_GATEWAY="$T/d/gw" D_IMPORT="$T/d/i" \
     bash "$OPS/$SCRIPT" ${ARGS[@]+"${ARGS[@]}"} 2>&1 < /dev/null)
   R=$?
 }
@@ -167,18 +173,20 @@ rouge "strict : service ajouté non sain" "attachment non sain"
 STUB_PS_KO=1 jouer "$B" "$B" "$D1"
 rouge "strict : liste des conteneurs illisible" "liste des conteneurs illisible"
 
-# ---------------------------------------------------------------- les appelants laissent passer la variable
-for SCRIPT in go-gateway.sh go-import-t1.sh; do
-  jouer "$B" "$B" "$D1"
-  dit "$SCRIPT : déclaration transmise" "$G" "redémarrage voulu déclaré : $D1"
-  dit "$SCRIPT : pré-contrôle vert" "$G" "PRE-CONTROLE VERT"
-done
-SCRIPT=dc-precontrole.sh
-ARGS=("$TETE" local sans-import)
+# ---------------------------------------------------------------- retrait de Symfony : api présent, arrêté, supprimé
 jouer "$B" "$B" "$D1"
-dit "dc-precontrole.sh : déclaration transmise" "$G" "redémarrage voulu déclaré : $D1"
-dit "dc-precontrole.sh : pré-contrôle vert" "$G" "PRE-CONTROLE VERT"
-for f in "$OPS"/go-*.sh "$OPS"/dc-*.sh "$OPS"/prep-*.sh; do
+dit "api en marche : contrôlé" "$G" "/$PROJ-api-1 started="
+STUB_API=absent STUB_MALADE=api STUB_SANTE=unhealthy jouer "$B" "$B" "$D1"
+vert "api supprimé"
+tait "api supprimé : non contrôlé" "$G" "/$PROJ-api-1 started="
+STUB_API=arrete STUB_MALADE=api STUB_SANTE=unhealthy jouer "$B" "$B" "$D1"
+vert "api arrêté (geste 4)"
+dit "api arrêté : annoncé" "$G" "$PROJ-api-1 arrêté"
+STUB_PS_KO=1 jouer $((NOW - 30 * H)) $((NOW - 30 * H))
+rouge "liste illisible, sans déclaration" "liste des conteneurs illisible"
+
+# ---------------------------------------------------------------- les appelants laissent passer la variable
+for f in "$OPS"/go-*.sh; do
   l=$(cat "$f")
   tait "${f##*/} : environnement non vidé" "$l" "env -i"
   # Une valeur écrite par un script vaudrait valeur par défaut : seul le texte d'aide peut montrer la forme.

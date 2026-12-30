@@ -72,7 +72,14 @@ fige() { if grep -qw "$1" "$S/fige" 2> /dev/null; then exec sleep 60; fi; }
 case "$1" in
   version) exit 0 ;;
   info) echo 17179869184 ;;
-  ps) exit 0 ;;
+  ps)
+    case "$a" in *-api-1*)
+      case "$(lu etat-api marche)" in
+        marche) echo abc ;;
+        arrete) case "$a" in "ps -aq "*) echo abc ;; esac ;;
+      esac ;;
+    esac
+    exit 0 ;;
   build)
     [ -f "$S/build-ok" ] || { echo "construction simulee en echec"; exit 1; }
     for x in "$@"; do case "$x" in taskora.commit=*) echo "${x#taskora.commit=}" > "$S/construite" ;; esac; done ;;
@@ -105,6 +112,7 @@ case "$1" in
         echo "ligne du journal de web $(lu web-image sha256:avant)" ;;
     esac ;;
   inspect)
+    case "$a" in *-api-1*) [ "$(lu etat-api marche)" != absent ] || exit 1 ;; esac
     case "$a" in
       *started=*) [ ! -f "$S/absent" ] || case "$2" in *-"$(cat "$S/absent")"-1) exit 1 ;; esac
         echo "/$2 started=x running=true restarts=0 health=healthy" ;;
@@ -193,7 +201,7 @@ sain() {
   printf '%s\n' "$AMONTS_OK" > "$S/amonts"
   echo "$DEPART" > "$S/revision"
   echo 0 > "$S/prises"
-  rm -f "${S:?}/absent" "${S:?}/tcp" "${S:?}/tcp-ko" "${S:?}/base-ko" "${S:?}/config-ko" "${T:?}/d/maj-etat.txt"
+  rm -f "${S:?}/absent" "${S:?}/etat-api" "${S:?}/tcp" "${S:?}/tcp-ko" "${S:?}/base-ko" "${S:?}/config-ko" "${T:?}/d/maj-etat.txt"
   chmod 700 "$T/d"
   rm -f "${S:?}/web-image" "${S:?}/latest" "${S:?}/demarrage" "${S:?}/restarts" "${S:?}/construite" "${S:?}/build-ok" \
     "${S:?}/fige" "${S:?}/web-muet" "${S:?}/pendant" "${S:?}/logs-ko" "${S:?}/logs-ko-retour" "${S:?}/sauvegardes" "${S:?}/dossier-ferme" "${S:?}/up-lent" "${S:?}/up-commence"
@@ -291,9 +299,15 @@ sed 's/^API_GATEWAY_UPSTREAM=.*/API_GATEWAY_UPSTREAM=legacy/' <<< "$AMONTS_OK" >
 jouer "$FRONT"
 refus "gateway non routée" "la gateway n'est pas routée"
 sain
-echo api > "$S/absent"
+echo board > "$S/absent"
 jouer "$FRONT"
 refus "pré-contrôle rouge" "pré-contrôle rouge"
+for x in arrete absent; do
+  sain
+  echo "$x" > "$S/etat-api"
+  jouer "$FRONT"
+  expect "api $x (retrait de Symfony) : portes vertes" "$R" 0
+done
 sain
 : > "$S/amonts"
 jouer "$FRONT"
@@ -514,6 +528,15 @@ git -C "$T/prod" checkout -q --detach "$DEPART"
 retour
 expect "M3 : checkout déjà au commit d'avant, retour admis" "$R" 0
 revenu "M3 : checkout déjà au commit d'avant"
+
+# Retrait de Symfony : la mise à jour de web reste possible sans conteneur api.
+for x in arrete absent; do
+  pret
+  echo "$x" > "$S/etat-api"
+  maj
+  expect "api $x : mise à jour, code" "$R" 0
+  dit "api $x : verdict" "$O" "WEB MIS A JOUR"
+done
 
 # m2 : redémarrage pendant l'observation, bornes de temps, rien ne prouve que web sert.
 for x in restarts demarrage; do

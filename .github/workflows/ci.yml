@@ -29,25 +29,20 @@ jobs:
     permissions:
       contents: read
     outputs:
-      backend: ${{ steps.diff.outputs.backend }}
       identity_service: ${{ steps.diff.outputs.identity_service }}
       identity_security: ${{ steps.diff.outputs.identity_security }}
-      identity_compat: ${{ steps.diff.outputs.identity_compat }}
       board_service: ${{ steps.diff.outputs.board_service }}
       board_security: ${{ steps.diff.outputs.board_security }}
-      board_compat: ${{ steps.diff.outputs.board_compat }}
       attachment_service: ${{ steps.diff.outputs.attachment_service }}
       attachment_security: ${{ steps.diff.outputs.attachment_security }}
-      attachment_compat: ${{ steps.diff.outputs.attachment_compat }}
       notification_service: ${{ steps.diff.outputs.notification_service }}
       notification_security: ${{ steps.diff.outputs.notification_security }}
-      notification_compat: ${{ steps.diff.outputs.notification_compat }}
       import_service: ${{ steps.diff.outputs.import_service }}
       import_security: ${{ steps.diff.outputs.import_security }}
-      import_compat: ${{ steps.diff.outputs.import_compat }}
       frontend: ${{ steps.diff.outputs.frontend }}
-      frontend_e2e_attachment_notif: ${{ steps.diff.outputs.frontend_e2e_attachment_notif }}
       gateway: ${{ steps.diff.outputs.gateway }}
+      controles: ${{ steps.diff.outputs.controles }}
+      retrait_schema: ${{ steps.diff.outputs.retrait_schema }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,90 +88,59 @@ jobs:
               echo false
             fi
           }
-          backend="$(match '^(backend/|docker-compose\.yml$|docker/mariadb/|docs/contracts/openapi/symfony\.internal\.yaml$|\.github/workflows/backend\.yml$)')"
           identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
           identity_security="$(match '^(services/(.*/)?pom\.xml$|\.github/workflows/identity-security\.yml$)')"
-          # frontend/docker/ (taskora-upstream) ajouté à identity_compat, board_compat et frontend (AT1) :
-          # une modification du script d'amonts de nginx relance leurs tests de routage.
-          identity_compat="$(match '^(services/identity-service/|backend/|docker-compose\.yml$|docker-compose\.identity-dev\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/workflows/identity-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
-          # board-service (phase 3, demande §B1) ; board_service inclut backend/migrations/ et
-          # docker/mariadb/ (schéma taskora des IT et script d'init, §B6).
-          board_service="$(match '^(services/board-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|backend/migrations/|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
+          # docker/mariadb/ : schéma d'une base neuve et script d'init, lus par les IT.
+          board_service="$(match '^(services/board-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
           board_security="$(match '^(services/board-service/pom\.xml$|services/pom\.xml$|\.github/workflows/board-security\.yml$)')"
-          board_compat="$(match '^(services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/workflows/board-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # attachment-service (phase 4, demande AT1) ; attachment_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par AttachmentDbPrivilegesIT) et les contrats du service.
-          attachment_service="$(match '^(services/attachment-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
+          attachment_service="$(match '^(services/attachment-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
           attachment_security="$(match '^(services/attachment-service/pom\.xml$|services/pom\.xml$|\.github/workflows/attachment-security\.yml$)')"
-          # attachment_compat : zone AT1, plus l'outillage propre au job (docker/attachment-init/,
-          # docker/compat-runner/, .github/scripts/attachment-compose-check.sh, pages de référence de T1).
-          attachment_compat="$(match '^(services/attachment-service/|services/board-service/|services/identity-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|docs/contracts/fixtures/attachment-service/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/attachment-compose-check\.sh$|\.github/workflows/attachment-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # notification-service (phase 5, demande NT1) ; notification_service inclut docker/mariadb/ (vrai
-          # script d'init exécuté par NotificationDbPrivilegesIT) et les contrats repris ; notification_compat
-          # inclut backend/ (sources comparées par la garde de dérive de l'oracle) et l'outillage du job.
-          notification_service="$(match '^(services/notification-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/symfony\.internal\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
+          # script d'init exécuté par NotificationDbPrivilegesIT) et les contrats repris.
+          notification_service="$(match '^(services/notification-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/notification-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docker/mariadb/|\.github/workflows/notification-service\.yml$)|^\.github/actions/maven-mirror/')"
           notification_security="$(match '^(services/notification-service/pom\.xml$|services/pom\.xml$|\.github/workflows/notification-security\.yml$)')"
-          notification_compat="$(match '^(services/notification-service/|services/board-service/|services/identity-service/|services/attachment-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/notification-compose-check\.sh$|\.github/workflows/notification-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
-          # import-service (phase 6, demande IC1) ; import_compat inclut backend/ (sources comparées par la
-          # garde de l'oracle), l'outillage du job et le code de board (miroir de T1, IT1-2).
           import_service="$(match '^(services/import-service/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/import-service[^/]*\.yaml$|docs/contracts/openapi/board-service\.internal\.yaml$|docs/contracts/openapi/attachment-service\.imports\.internal\.yaml$|\.github/scripts/import-trello-leak-check\.sh$|\.github/workflows/import-service\.yml$)|^\.github/actions/maven-mirror/')"
           import_security="$(match '^(services/import-service/pom\.xml$|services/pom\.xml$|\.github/workflows/import-security\.yml$)')"
-          import_compat="$(match '^(services/import-service/|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/|services/board-service/src/main/|services/attachment-service/src/main/|docs/contracts/openapi/board-service\.internal\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|\.github/scripts/import-[^/]*$|\.github/workflows/import-compat\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
-          frontend="$(match '^(frontend/|services/identity-service/|services/board-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
-          # e2e @notif et @attachment : zone propre, pour ne pas relancer tout frontend.yml sur une
-          # modification d'attachment-service ou de notification-service.
-          frontend_e2e_attachment_notif="$(match '^(frontend/|services/attachment-service/|services/notification-service/|services/pom\.xml$|backend/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|\.github/workflows/frontend-e2e-attachment-notif\.yml$)|^\.github/actions/maven-mirror/|^services/(\.mvn/|config/maven/|mvnw$)')"
           # gateway (phase 7, demande gateway-g0 §1) : la table de routage de SC-GW-001 est générée depuis
           # frontend/nginx.conf et taskora-upstream. G1 (gateway-g1 GG1-5) : compose, image web, scripts de
           # nginx et outillage de la gateway. Une seule zone pour gateway-service, gateway-security et
           # gateway-compat (ces deux derniers jamais sur push).
+          # e2e (frontend.yml) : toute la pile sur les services Java, donc services, compose et base compris.
+          # controles : ce qui était dans les workflows *-compat sans être un miroir (controles.yml).
+          frontend="$(match '^(frontend/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
+          controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
-          # Sur push, backend, identity-security et identity-compat ne tournaient pas : inchangé.
-          # board-security et board-compat : PR seulement aussi (§B1) ; de même pour attachment (AT1),
-          # notification (NT1) et import (IC1).
+          # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
+          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/workflows/retrait-schema\.yml$)')"
+
+          # Sur push vers main : ni les jobs de sécurité ni les contrôles (PR seulement).
           if [ "$EVENT" = push ]; then
-            backend=false
             identity_security=false
-            identity_compat=false
             board_security=false
-            board_compat=false
             attachment_security=false
-            attachment_compat=false
             notification_security=false
-            notification_compat=false
             import_security=false
-            import_compat=false
           fi
 
           {
-            echo "backend=$backend"
             echo "identity_service=$identity_service"
             echo "identity_security=$identity_security"
-            echo "identity_compat=$identity_compat"
             echo "board_service=$board_service"
             echo "board_security=$board_security"
-            echo "board_compat=$board_compat"
             echo "attachment_service=$attachment_service"
             echo "attachment_security=$attachment_security"
-            echo "attachment_compat=$attachment_compat"
             echo "notification_service=$notification_service"
             echo "notification_security=$notification_security"
-            echo "notification_compat=$notification_compat"
             echo "import_service=$import_service"
             echo "import_security=$import_security"
-            echo "import_compat=$import_compat"
             echo "frontend=$frontend"
-            echo "frontend_e2e_attachment_notif=$frontend_e2e_attachment_notif"
             echo "gateway=$gateway"
+            echo "controles=$controles"
+            echo "retrait_schema=$retrait_schema"
           } | tee -a "$GITHUB_OUTPUT"
-
-  backend:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/backend.yml
 
   identity-service:
     needs: changes
@@ -200,13 +164,6 @@ jobs:
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
-  identity-compat:
-    needs: changes
-    if: needs.changes.outputs.identity_compat == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/identity-compat.yml
-
   board-service:
     needs: changes
     if: needs.changes.outputs.board_service == 'true'
@@ -228,13 +185,6 @@ jobs:
     uses: ./.github/workflows/board-security.yml
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-
-  board-compat:
-    needs: changes
-    if: needs.changes.outputs.board_compat == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/board-compat.yml
 
   attachment-service:
     needs: changes
@@ -258,13 +208,6 @@ jobs:
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
-  attachment-compat:
-    needs: changes
-    if: needs.changes.outputs.attachment_compat == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/attachment-compat.yml
-
   notification-service:
     needs: changes
     if: needs.changes.outputs.notification_service == 'true'
@@ -286,13 +229,6 @@ jobs:
     uses: ./.github/workflows/notification-security.yml
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-
-  notification-compat:
-    needs: changes
-    if: needs.changes.outputs.notification_compat == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/notification-compat.yml
 
   import-service:
     needs: changes
@@ -316,13 +252,6 @@ jobs:
     secrets:
       NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
-  import-compat:
-    needs: changes
-    if: needs.changes.outputs.import_compat == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/import-compat.yml
-
   frontend:
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
@@ -331,13 +260,6 @@ jobs:
       actions: read # frontend-test-report
       checks: write # frontend-test-report (seul job appelé qui l'utilise)
     uses: ./.github/workflows/frontend.yml
-
-  frontend-e2e-attachment-notif:
-    needs: changes
-    if: needs.changes.outputs.frontend_e2e_attachment_notif == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/frontend-e2e-attachment-notif.yml
 
   gateway-service:
     needs: changes
@@ -366,11 +288,40 @@ jobs:
       contents: read
     uses: ./.github/workflows/gateway-compat.yml
 
+  controles:
+    needs: changes
+    if: needs.changes.outputs.controles == 'true' && github.event_name != 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/controles.yml
+
+  retrait-schema:
+    needs: changes
+    if: needs.changes.outputs.retrait_schema == 'true' && github.event_name != 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/retrait-schema.yml
+
+  # SC-RETRAIT-016, sur chaque PR et push : aucune trace active de Symfony hors de la liste nommée.
+  retrait-traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint du contrôle
+        run: shellcheck -S warning .github/scripts/retrait-traces-check.sh
+      - name: SC-RETRAIT-016
+        run: .github/scripts/retrait-traces-check.sh
+
   # Seul check requis par la protection de branche. Toujours exécuté (même après un échec ou une
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, backend, identity-service, identity-security, identity-compat, board-service, board-security, board-compat, attachment-service, attachment-security, attachment-compat, notification-service, notification-security, notification-compat, import-service, import-security, import-compat, frontend, frontend-e2e-attachment-notif, gateway-service, gateway-security, gateway-compat]
+    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

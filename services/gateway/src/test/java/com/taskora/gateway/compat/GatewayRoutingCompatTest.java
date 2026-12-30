@@ -9,6 +9,8 @@ import static com.taskora.gateway.compat.GatewayCompatStack.WEB;
 import static com.taskora.gateway.compat.GatewayCompatStack.upstreams;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.taskora.gateway.support.GatewayAnswers;
+import com.taskora.gateway.support.JavaServices;
 import com.taskora.gateway.support.RawHttp;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -30,14 +32,15 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * SC-GW-001, 003, 005, 006, 010, 020 et GD-2 à travers {@code web}, dans l'état où la passe a
  * trouvé la pile ({@code legacy} ou {@code gateway:8080}), rendu à la fin. L'amont est prouvé par
- * {@code X-Taskora-Backend} (absent : Symfony) et, pour identity, par la table {@code
- * identity.user_account}, où seul identity-service écrit les inscriptions. L'identifiant du compte
- * ne prouve rien : {@code taskora.user} reçoit ceux d'identity, et son AUTO_INCREMENT les suit.
+ * {@code X-Taskora-Backend} et, pour identity, qui n'en pose pas, par ses réponses propres et par
+ * la table {@code identity.user_account}. SC-RETRAIT-007 à 010 : sans service, {@code /api/health}
+ * et le 404 sont rendus aux mêmes octets par nginx (legacy) et par la gateway.
  */
 @Tag("compat")
 class GatewayRoutingCompatTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Duration FOLLOWED = Duration.ofSeconds(5);
+  private static final String UPSTREAMS = "/etc/nginx/taskora-upstreams/upstreams.conf";
 
   private static Map<String, String> initial;
   private static String token;
@@ -61,6 +64,7 @@ class GatewayRoutingCompatTest {
     if (initial == null) {
       return;
     }
+    restoreUpstreamsFile();
     GatewayCompatStack.docker("start", GatewayCompatStack.container("gateway"));
     GatewayCompatStack.awaitHealthy("gateway");
     GatewayCompatStack.set(GATEWAY_KEY + "=" + initial.get(GATEWAY_KEY));
@@ -86,98 +90,208 @@ class GatewayRoutingCompatTest {
         new Probe("IMPORT_T2_UPSTREAM", "GET", "/api/boards/" + board + "/trello-files"));
   }
 
-  /** Marqueur attendu d'une valeur d'amont : nom du service, {@code null} pour Symfony. */
-  private static String marker(String upstream) {
-    return "api:80".equals(upstream) ? null : upstream.substring(0, upstream.indexOf(':'));
+  /** Marqueur attendu d'une clé d'amont : le nom de son service Java. */
+  private static String marker(String key) {
+    String upstream = JavaServices.forKey(key);
+    return upstream.substring(0, upstream.indexOf(':'));
   }
 
   private static String served(Probe p) {
+    return answer(WEB, p).header("X-Taskora-Backend");
+  }
+
+  private static RawHttp.Response answer(String base, Probe p) {
     byte[] body = "POST".equals(p.method()) ? "{}".getBytes(StandardCharsets.UTF_8) : null;
     List<String> headers = new ArrayList<>(GatewayWire.bearer(token));
     if (body != null) {
       headers.add("Content-Type: application/json");
     }
-    RawHttp.Response r = GatewayWire.send(WEB, p.method(), p.path(), headers, body, -1);
+    RawHttp.Response r = GatewayWire.send(base, p.method(), p.path(), headers, body, -1);
     assertThat(r.status()).as("%s %s", p.method(), p.path()).isLessThan(500);
     assertThat(r.status()).as("%s %s", p.method(), p.path()).isNotEqualTo(401);
-    return r.header("X-Taskora-Backend");
+    return r;
   }
 
   @Test
-  @DisplayName("SC-GW-001 chaque famille est servie par l'amont du fichier, limites comprises")
+  @DisplayName("SC-GW-001 chaque famille est servie par son service Java, celui du fichier")
   void everyFamilyGoesToTheUpstreamOfTheFile() {
     Map<String, String> effective = upstreams();
     for (Probe p : probes()) {
+      assertThat(effective.get(p.key())).as(p.key()).isEqualTo(JavaServices.forKey(p.key()));
       assertThat(served(p))
           .as("%s : %s %s", p.key(), p.method(), p.path())
-          .isEqualTo(marker(effective.get(p.key())));
+          .isEqualTo(marker(p.key()));
     }
-    for (String limit :
-        List.of("/api/notificationsX", "/api/pushX", "/api/boards/" + board + "/trello-files/x")) {
-      assertThat(served(new Probe("", "GET", limit))).as(limit).isNull();
-    }
-    assertThat(served(new Probe("", "POST", "/api/attachments/" + attachment + "/content")))
-        .as("POST /content reste sur Symfony")
-        .isNull();
-    assertThat(GatewayWire.get(WEB, "/api/health", null).status()).isEqualTo(200);
-    assertThat(registerAndLocate().upstream())
-        .as("inscription servie par l'amont d'identity du fichier")
-        .isEqualTo(effective.get("IDENTITY_UPSTREAM"));
+    assertThat(effective.get("IDENTITY_UPSTREAM")).isEqualTo("identity:8080");
+    assertOneIdentityAccount();
   }
 
   @Test
-  @DisplayName("SC-GW-001 chaque tranche commutée seule est suivie en 5 s au plus, puis au retour")
-  void eachSliceIsFollowedWithinFiveSeconds() {
-    for (Probe p : probes()) {
-      String service = initial.get(p.key());
-      assertThat(service)
-          .as("%s : la passe exige la tranche sur son service", p.key())
-          .isNotEqualTo("api:80");
-      // TRASH_PURGE_OWNER suit BOARD_T5_UPSTREAM dans la même commande (cohérence exigée).
-      boolean purge = "BOARD_T5_UPSTREAM".equals(p.key());
-      try {
-        switchKey(p, "api:80", purge ? "TRASH_PURGE_OWNER=api" : null);
-      } finally {
-        switchKey(
-            p, service, purge ? "TRASH_PURGE_OWNER=" + initial.get("TRASH_PURGE_OWNER") : null);
+  @DisplayName(
+      "SC-GW-001 SC-BOARD-022 SC-ATTACH-050 SC-NOTIF-008 SC-IMPORT-017 chaque route de chaque famille"
+          + " va à son service Java")
+  void everyRouteOfEveryFamilyGoesToItsService() {
+    FamilyRoutes.BY_KEY.forEach((key, paths) -> {
+      for (String path : paths) {
+        String target = FamilyRoutes.fill(path, board, list, card, attachment);
+        // GET partout : nginx et la gateway ne routent pas sur la méthode, et rien n'est écrit.
+        assertThat(served(new Probe(key, "GET", target)))
+            .as("%s : GET %s", key, target)
+            .isEqualTo(marker(key));
+      }
+    });
+    assertThat(GatewayWire.get(WEB, "/api/me", token).status()).isEqualTo(200);
+    assertThat(served(new Probe("IDENTITY_UPSTREAM", "GET", "/api/me"))).isNull();
+    for (String path : FamilyRoutes.IDENTITY_POST_ONLY) {
+      RawHttp.Response r = GatewayWire.get(WEB, path, token);
+      assertThat(r.status()).as(path).isEqualTo(405);
+      assertThat(r.bodyText()).as(path).isEqualTo("{\"error\":\"Méthode non autorisée.\"}");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-RETRAIT-007 SC-RETRAIT-010 voisines sans service : même 404 exact par web et par la gateway")
+  void neighboursHaveNoService() {
+    for (String path : FamilyRoutes.NEIGHBOURS) {
+      String target = FamilyRoutes.fill(path, board, list, card, attachment);
+      for (String base : List.of(WEB, GATEWAY)) {
+        for (String method : List.of("GET", "HEAD", "DELETE")) {
+          RawHttp.Response r =
+              GatewayWire.send(base, method, target, GatewayWire.bearer(token), null, -1);
+          GatewayAnswers.assertNotFound(r, method, base + " " + method + " " + target);
+        }
       }
     }
-    String identity = initial.get("IDENTITY_UPSTREAM");
-    assertThat(identity).isEqualTo("identity:8080");
-    try {
-      switchIdentity("api:80");
-    } finally {
-      switchIdentity(identity);
+  }
+
+  @Test
+  @DisplayName(
+      "SC-RETRAIT-009 /api/health est public, aux mêmes octets par web et par la gateway ; autre"
+          + " méthode : 404")
+  void publicHealth() {
+    for (String base : List.of(WEB, GATEWAY)) {
+      for (String bearer : java.util.Arrays.asList(null, token, "abc.def.ghi")) {
+        assertHealthAt(base, GatewayWire.bearer(bearer));
+      }
+      for (String method : List.of("POST", "PUT", "DELETE")) {
+        RawHttp.Response r = GatewayWire.send(base, method, "/api/health", List.of(), null, 0);
+        GatewayAnswers.assertNotFound(r, method, base + " " + method + " /api/health");
+      }
     }
+  }
+
+  private static void assertHealthAt(String base, List<String> headers) {
+    for (String method : List.of("GET", "HEAD")) {
+      RawHttp.Response r = GatewayWire.send(base, method, "/api/health", headers, null, -1);
+      GatewayAnswers.assertHealthy(r, method, base + " " + method + " /api/health");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-RETRAIT-008 SC-ATTACH-039 méthode refusée sur /content : 405 d'attachment, corps exact")
+  void contentMethodsAreRefusedByAttachment() {
+    String path = "/api/attachments/" + attachment + "/content";
+    for (String method : List.of("POST", "PUT", "PATCH", "DELETE", "OPTIONS")) {
+      RawHttp.Response r = GatewayWire.send(WEB, method, path, GatewayWire.bearer(token), null, 0);
+      assertThat(r.status()).as(method).isEqualTo(405);
+      assertThat(r.header("X-Taskora-Backend")).as(method).isEqualTo("attachment");
+      assertThat(r.header("Allow")).as(method).isNull();
+      assertThat(r.header("Content-Type")).as(method).isEqualTo("application/json");
+      assertThat(r.header("Cache-Control")).as(method).isEqualTo("no-cache, private");
+      assertThat(r.bodyText())
+          .as(method)
+          .isEqualTo(
+              "{\"error\":\"No route found for \\u0022"
+                  + method
+                  + " http:\\/\\/"
+                  + GatewayWire.HOST
+                  + "\\/api\\/attachments\\/"
+                  + attachment
+                  + "\\/content\\u0022: Method Not Allowed (Allow: GET)\"}");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-001 chaque clé changée seule est suivie par la gateway en 5 s au plus, puis au retour ;"
+          + " api:80 refusé")
+  void eachSliceIsFollowedWithinFiveSeconds() {
+    List<Probe> all = new ArrayList<>(probes());
+    all.add(new Probe("IDENTITY_UPSTREAM", "GET", "/api/me"));
+    for (Probe p : all) {
+      String service = JavaServices.forKey(p.key());
+      assertThat(initial.get(p.key())).as(p.key()).isEqualTo(service);
+      assertRefused(p.key() + "=api:80");
+      // « set » n'admet qu'un service par clé : un autre service Java est écrit dans le fichier,
+      // sans
+      // recharger nginx, et la gateway est sondée directement.
+      String other = "board:8080".equals(service) ? "attachment:8080" : "board:8080";
+      try {
+        writeUpstream(p.key(), other);
+        awaitUpstream(p.key() + "=" + other, other, () -> fromGateway(p));
+      } finally {
+        restoreUpstreamsFile();
+      }
+      awaitUpstream(p.key() + "=" + service, service, () -> fromGateway(p));
+    }
+    assertRefused("TRASH_PURGE_OWNER=api");
     assertThat(upstreams()).isEqualTo(initial);
   }
 
-  private static void switchKey(Probe p, String value, String also) {
-    String assignment = p.key() + "=" + value;
-    if (also == null) {
-      GatewayCompatStack.set(assignment);
-    } else {
-      GatewayCompatStack.set(assignment, also);
+  /** Amont que la gateway a servi ; identity ne pose pas de marqueur et répond 200 à /api/me. */
+  private static Answer fromGateway(Probe p) {
+    RawHttp.Response r = answer(GATEWAY, p);
+    String marker = r.header("X-Taskora-Backend");
+    if (marker != null) {
+      return new Answer(marker + ":8080", System.nanoTime());
     }
-    awaitUpstream(
-        assignment,
-        value,
-        () -> {
-          String marker = served(p);
-          return new Answer(marker == null ? "api:80" : marker + ":8080", System.nanoTime());
-        });
+    String upstream =
+        "/api/me".equals(p.path()) && r.status() == 200 ? "identity:8080" : "aucun service";
+    return new Answer(upstream, System.nanoTime());
   }
 
-  private static void switchIdentity(String value) {
-    String assignment = "IDENTITY_UPSTREAM=" + value;
-    GatewayCompatStack.set(assignment);
-    awaitUpstream(assignment, value, GatewayRoutingCompatTest::registerAndLocate);
+  private static void assertRefused(String assignment) {
+    GatewayCompatStack.Result r =
+        GatewayCompatStack.run(
+            "exec", GatewayCompatStack.container("web"), "taskora-upstream", "set", assignment);
+    assertThat(r.exit()).as("%s doit être refusé", assignment).isNotZero();
+    assertThat(r.output()).contains(assignment + " refusé");
+    assertThat(upstreams()).as("aucune écriture après %s", assignment).isEqualTo(initial);
+  }
+
+  /** Change une seule ligne du fichier d'amonts, l'original gardé à côté. */
+  private static void writeUpstream(String key, String value) {
+    GatewayCompatStack.docker(
+        "exec",
+        GatewayCompatStack.container("web"),
+        "sh",
+        "-c",
+        "set -e; f="
+            + UPSTREAMS
+            + "; cp -p \"$f\" \"$f.compat-orig\";"
+            + " sed \"/[$]$1 /s/default \\\"[^\\\"]*\\\"/default \\\"$2\\\"/\" \"$f.compat-orig\""
+            + " > \"$f.compat-tmp\"; mv \"$f.compat-tmp\" \"$f\";"
+            + " grep -qF \"\\$$1 { default \\\"$2\\\"; }\" \"$f\"",
+        "sh",
+        JavaServices.family(key).nginxVariable(),
+        value);
+  }
+
+  private static void restoreUpstreamsFile() {
+    GatewayCompatStack.docker(
+        "exec",
+        GatewayCompatStack.container("web"),
+        "sh",
+        "-c",
+        "f=" + UPSTREAMS + "; if [ -f \"$f.compat-orig\" ]; then mv \"$f.compat-orig\" \"$f\"; fi");
   }
 
   /** Amont qui a répondu, et instant ({@code System.nanoTime}) de sa réponse. */
   private record Answer(String upstream, long at) {}
 
-  /** Sonde toutes les 200 ms : l'amont attendu doit avoir répondu dans les 5 s qui suivent set. */
+  /** Sonde toutes les 200 ms : l'amont attendu doit avoir répondu dans les 5 s qui suivent. */
   private static void awaitUpstream(String assignment, String expected, Supplier<Answer> probe) {
     long start = System.nanoTime();
     while (true) {
@@ -195,11 +309,10 @@ class GatewayRoutingCompatTest {
     }
   }
 
-  /** Inscrit un compte neuf, puis cherche dans la base lequel des deux amonts l'a créé. */
-  private static Answer registerAndLocate() {
+  /** Inscrit un compte neuf : il doit être dans la base d'identity. */
+  private static void assertOneIdentityAccount() {
     String email = "gw-routage-" + UUID.randomUUID() + "@exemple.test";
     register(email);
-    long at = System.nanoTime();
     String count =
         GatewayCompatStack.docker(
             "exec",
@@ -210,8 +323,7 @@ class GatewayRoutingCompatTest {
                 + " \"SELECT COUNT(*) FROM user_account WHERE email = '"
                 + email
                 + "'\"");
-    assertThat(count).as("comptes identity de cette inscription").isIn("0", "1");
-    return new Answer("1".equals(count) ? "identity:8080" : "api:80", at);
+    assertThat(count).as("comptes identity de cette inscription").isEqualTo("1");
   }
 
   @Test
@@ -261,6 +373,9 @@ class GatewayRoutingCompatTest {
             GatewayWire.send(base, "POST", path, GatewayWire.bearer(token), null, 0);
         assertThat(r.status()).as("%s%s", base, path).isEqualTo(404);
         assertThat(r.header("X-Taskora-Backend")).as("%s%s", base, path).isNull();
+        if (path.startsWith("/api/")) {
+          GatewayAnswers.assertNotFound(r, "POST", base + path);
+        }
       }
     }
   }
@@ -315,6 +430,10 @@ class GatewayRoutingCompatTest {
       assertApiDownRestServed(file);
       GatewayCompatStack.set(GATEWAY_KEY + "=" + LEGACY);
       GatewayCompatStack.await("retour à legacy", FOLLOWED, () -> answers("/api/boards") == 200);
+      // SC-RETRAIT-009 et 010 : gateway arrêtée, nginx répond lui-même à la santé et au reste.
+      assertHealthAt(WEB, List.of());
+      GatewayAnswers.assertNotFound(
+          GatewayWire.get(WEB, "/api/route-inconnue", null), "GET", "legacy sans gateway");
       assertThat(
               GatewayCompatStack.run(
                       "exec",

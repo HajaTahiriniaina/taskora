@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
 
 const SESSION_TOAST = 'Votre session a expiré, reconnectez-vous.';
+const DEFAULT_ERROR = 'Une erreur est survenue.';
 
 // Jeton factice valide une heure, construit en mémoire (en-tête non JSON : rien qui
 // ressemble à un JWT réel dans les rapports).
@@ -112,6 +113,67 @@ describe('authInterceptor', () => {
       expect(req.request.headers.has('Authorization'), url).toBe(false);
       req.flush({});
     }
+    http.verify();
+  });
+
+  it.each<[string, null | object | string, string]>([
+    ['`error` textuel', { error: 'Accès refusé.' }, 'Accès refusé.'],
+    ['`message` seul', { message: 'Compte indisponible.' }, 'Compte indisponible.'],
+    ['`error` prioritaire', { error: 'Refusé.', message: 'Autre.' }, 'Refusé.'],
+    ['`error` objet', { error: { code: 1 }, message: 'Valable.' }, 'Valable.'],
+    ['`error` nombre', { error: 500, message: 'Valable.' }, 'Valable.'],
+    ['`error` tableau', { error: ['a'], message: 'Valable.' }, 'Valable.'],
+    ['`error` booléen', { error: true, message: 'Valable.' }, 'Valable.'],
+    ['`error` null', { error: null, message: 'Valable.' }, 'Valable.'],
+    ['`error` vide', { error: '', message: 'Valable.' }, 'Valable.'],
+    ['`error` blanc', { error: '   ', message: 'Valable.' }, 'Valable.'],
+    ['rien de textuel', { error: { code: 1 }, message: 12 }, DEFAULT_ERROR],
+    ['chaînes blanches', { error: ' ', message: '\n' }, DEFAULT_ERROR],
+    ['corps absent', null, DEFAULT_ERROR],
+    ['corps non JSON', '<html>502</html>', DEFAULT_ERROR],
+  ])('SC-IDENT-025 — toast d’erreur, %s', (_label, body, expected) => {
+    const { client, http, toast } = setup();
+    let status = 0;
+    client.get('/api/boards').subscribe({ error: (e) => (status = e.status) });
+    http.expectOne('/api/boards').flush(body, { status: 500, statusText: 'Refus' });
+
+    expect(status, 'erreur toujours propagée').toBe(500);
+    expect(toast.show).toHaveBeenCalledTimes(1);
+    expect(toast.show).toHaveBeenCalledWith(expected, 'error');
+    http.verify();
+  });
+
+  it('SC-IDENT-025 — erreur réseau : toast au message par défaut', () => {
+    const { client, http, toast } = setup();
+    client.get('/api/boards').subscribe({ error: () => undefined });
+    http.expectOne('/api/boards').error(new ProgressEvent('error'));
+
+    expect(toast.show).toHaveBeenCalledTimes(1);
+    expect(toast.show).toHaveBeenCalledWith(DEFAULT_ERROR, 'error');
+    http.verify();
+  });
+
+  it('SC-IDENT-025 — compteur de non lues (unread-count) : erreur propagée, aucun toast', () => {
+    const { client, http, toast } = setup();
+    let status = 0;
+    client.get('/api/notifications/unread-count').subscribe({ error: (e) => (status = e.status) });
+    http
+      .expectOne('/api/notifications/unread-count')
+      .flush({ error: 'Indisponible.' }, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(status).toBe(503);
+    expect(toast.show).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('SC-IDENT-025 — erreur d’un appel /auth/ autre que 401 : aucun toast', () => {
+    const { client, http, toast } = setup();
+    client.post('/api/auth/register', {}).subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/auth/register')
+      .flush({ error: 'E-mail déjà utilisé.' }, { status: 409, statusText: 'Conflict' });
+
+    expect(toast.show).not.toHaveBeenCalled();
     http.verify();
   });
 });

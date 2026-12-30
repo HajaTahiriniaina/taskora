@@ -16,7 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Client de {@code POST /internal/storage/release} (Symfony, {@code
- * symfony.internal.yaml#releaseStorageKeys}, B-ADR-17 point 7), secret {@code
+ * effects.internal.yaml#releaseStorageKeys}, B-ADR-17 point 7), secret {@code
  * INTERNAL_SECRET_BOARD_TO_SYMFONY} en {@code X-Internal-Secret}, connexion 1 s, réponse 20 s (5
  * 000 clés = 5 {@code DeleteObjects}). 200 conforme ({@code released} et {@code skipped} entiers
  * positifs ou nuls) → livré ; 400, 401, 409 → échec définitif ; 404, autres statuts, 5xx, délai,

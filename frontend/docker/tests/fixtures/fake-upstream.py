@@ -40,6 +40,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Amont", NAME)
         self.send_header("X-Body-Length", str(received))
         self.end_headers()
+        if self.command == "HEAD":
+            return
         if not size:
             self.wfile.write(body)
             return
@@ -49,7 +51,7 @@ class Handler(BaseHTTPRequestHandler):
             size -= block
             time.sleep(0.1)
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = answer
+    do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = answer
 
 
 class Server(ThreadingHTTPServer):

@@ -7,16 +7,15 @@ on:
   pull_request:
     paths:
       - docs/ops/scripts/**
-      - docs/ops/conformite-tranches.md
-      - docs/ops/commandes-apres-dc.md
       - docs/ops/commandes-maj-web.md
-      - docs/ops/plan-deploiement-import-T1.md
-      - docs/ops/plan-deploiement-import-T2.md
-      - services/board-service/src/main/java/com/taskora/board/domain/model/LeftOnTrelloSection.java
+      - docs/ops/commandes-retrait-symfony.md
       # Libellés cités par ces pages : un changement du front doit les rejouer.
       - frontend/src/app/pages/**
       - frontend/src/app/shared/**
       - .github/workflows/ops-scripts.yml
+      # Lus par les gardes du retrait (zone des contrôles, journal sans secret).
+      - .github/workflows/ci.yml
+      - .github/workflows/controles.yml
 
 permissions: {}
 
@@ -36,18 +35,16 @@ jobs:
           persist-credentials: false
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
-          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway,test-gardes-chaine,test-commandes-apres-dc}.sh
-          shellcheck -x -S warning docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
-          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh
+          shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
+          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway,test-gardes-chaine}.sh
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-import-t2,go-import-t2,check-import-t2,commun-import-t2,memoire-import-t2,test-memoire-import-t2}.sh
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
 
   tests:
     name: tests (macOS)
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -56,13 +53,9 @@ jobs:
           persist-credentials: false
       - name: Pré-contrôle
         run: /bin/bash docs/ops/scripts/test-precontrole.sh
-      - name: Gardes de la gateway et attente d'import
+      - name: Pile relevée avec ou sans api, et attente d'import
         run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh
-      - name: Mémoire de la répétition T2 d'import
-        run: /bin/bash docs/ops/scripts/test-memoire-import-t2.sh
-      - name: Gardes de la chaîne après le déploiement commun
-        run: /bin/bash docs/ops/scripts/test-gardes-chaine.sh
-      - name: Blocs à coller après le déploiement commun, dans zsh
-        run: /bin/bash docs/ops/scripts/test-commandes-apres-dc.sh
       - name: Gardes de la mise à jour de web et blocs de sa page
         run: /bin/bash docs/ops/scripts/test-gardes-maj-web.sh
+      - name: Gardes du retrait de Symfony (gestes, retours, coupures) et blocs de sa page
+        run: /bin/bash docs/ops/scripts/test-gardes-retrait.sh

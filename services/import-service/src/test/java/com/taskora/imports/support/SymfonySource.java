@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /** Source PHP réelle de Symfony : requêtes, clés et messages en sont tirés, jamais recopiés. */
 public final class SymfonySource {
-  private static final Path ROOT = Path.of("../../backend/src");
+  private static final Path ROOT = Path.of("src/test/resources/php-source/src");
 
   private SymfonySource() {}
 

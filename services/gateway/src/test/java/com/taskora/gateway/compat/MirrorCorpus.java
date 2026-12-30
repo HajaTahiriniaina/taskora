@@ -151,9 +151,12 @@ final class MirrorCorpus {
         "/api/auth/login",
         Body.declaredOnly("application/json", 65L * 1024),
         413);
+    // Santé publique, rendue par nginx en legacy et par la gateway sinon : aucun ne lit le jeton.
     get(Who.NONE, "/api/health", 200);
-    // Publique mais sous le pare-feu « api » de Symfony (jwt) : un jeton invalide y est refusé.
-    get(Who.INVALID, "/api/health", 401);
+    get(Who.INVALID, "/api/health", 200);
+    bare(Who.NONE, "HEAD", "/api/health", 200);
+    bare(Who.NONE, "POST", "/api/health", 404);
+    get(Who.NONE, "/api/healthz", 404);
   }
 
   private void boards() {
@@ -268,6 +271,7 @@ final class MirrorCorpus {
     get(Who.OWNER, "/api/attachments/{attachment}/content", 200);
     bare(Who.OWNER, "HEAD", "/api/attachments/{attachment}/content", 200);
     bare(Who.OWNER, "POST", "/api/attachments/{attachment}/content", 405);
+    bare(Who.OWNER, "PATCH", "/api/attachments/{attachment}/content", 405);
     get(Who.OWNER, "/api/attachments/{attachment}/preview", 422);
     add(Who.OWNER, "POST", "/api/uploads", multipart("insert.png", "image/png", png()), 201);
     get(Who.NONE, "{file}", 200);
@@ -402,6 +406,9 @@ final class MirrorCorpus {
     get(Who.OWNER, "/api/notificationsX", 404);
     get(Who.OWNER, "/api/boards/{guarded}/trello-files/x", 404);
     get(Who.OWNER, "/api/internal/imports/trello", 404);
+    get(Who.OWNER, "/api/internal/x", 404);
+    get(Who.OWNER, "/api/boards/", 404);
+    bare(Who.OWNER, "HEAD", "/api/route-inconnue", 404);
     bare(Who.OWNER, "PUT", "/api/boards", 405);
     bare(Who.OWNER, "OPTIONS", "/api/notifications", 0);
     // Chemins encodés et chaînes de requête, relayés tels quels.
@@ -414,6 +421,8 @@ final class MirrorCorpus {
     gap(GD1, Who.NONE, "GET", "/api/route-inconnue", null);
     gap(GD1, Who.NONE, "PUT", "/api/boards", null);
     gap(GD1, Who.INVALID, "GET", "/api/route-inconnue", null);
+    gap(GD1, Who.NONE, "GET", "/api/boards/", null);
+    gap(GD1, Who.NONE, "GET", "/api/internal/x", null);
     gap(GD1, Who.NONE, "POST", "/api/attachments/1/content", null);
     gap(GD1, Who.NONE, "POST", "/api/cards/1/archive", Body.json("{pas du json"));
     for (String character : new String[] {"\\", "^", "\"", "<", ">", "`"}) {

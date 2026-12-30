@@ -78,10 +78,15 @@ sans_4xx() {
 # hors COMMANDE... : exécutée hors du groupe de processus du terminal, sans entrée. Un Ctrl-C ou la fermeture
 # du terminal pendant un retour arrière ne l'atteint pas (docker compose réarme SIGINT même ignoré par le shell).
 hors() { perl -e 'setpgrp(0,0); exec @ARGV or die "exec: $!\n"' "$@" < /dev/null; }
+# api (Symfony), jusqu'au retrait : api_la imprime « api » si son conteneur existe (arrêté compris), api_en_marche
+# s'il tourne ; rien sinon. Code 1 si la liste des conteneurs est illisible.
+api_la() { local c; c=$(docker ps -aq --filter "name=^$PROJET-api-1\$") || return 1; [ -z "$c" ] || echo api; }
+api_en_marche() { local c; c=$(docker ps -q --filter "name=^$PROJET-api-1\$") || return 1; [ -z "$c" ] || echo api; }
 # Code 1 si un conteneur est illisible : deux relevés vides ne doivent pas passer pour identiques.
 ids() {
-  local s l r=0
-  for s in web board identity api database converter notification; do
+  local s l r=0 a
+  a=$(api_la) || { echo "api illisible"; r=1; }
+  for s in web board identity database converter notification $a; do
     l=$(docker inspect "$PROJET-$s-1" --format '{{.Image}} {{.Created}} {{.State.StartedAt}}') || { l=illisible; r=1; }
     echo "$s $l"
   done
@@ -99,11 +104,6 @@ attente_outbox() { # attente_outbox SECONDES_MAX ; code 0 si board PENDING=0, FA
     c=$(dbq 'select count(*) from identity.outbox_message where status="PENDING" and destination="symfony-invitations"')
     echo "$(date -u +%H:%M:%S) board PENDING=$p FAILED=$f ; claims identity PENDING=$c"
     [ "$p" = 0 ] && [ "$f" = 0 ] && [ "$c" = 0 ] && return 0; n=$((n + 5)); sleep 5; done; return 1; }
-claim() { # claim sans effet (userId inconnu) : l'amont de T1 se lit dans le journal de l'écoute 8088
-  EID=$(uuidgen | tr 'A-Z' 'a-z')
-  docker compose exec -T -e EID="$EID" api sh -c 'printf "X-Internal-Secret: %s\n" "$INTERNAL_SECRET_IDENTITY_TO_BOARD" | curl -s -w " %{http_code}\n" -X POST -H "Content-Type: application/json" -H @- -d "{\"eventId\":\"$EID\",\"userId\":2147483000,\"email\":\"sonde@exemple.test\"}" http://web:8088/internal/invitations/claim'
-  docker compose logs --no-color --tail 20 web | grep 'upstream=' | tail -1; }
-
 SONDES=""
 sonde_start() { # sonde_start ETIQUETTE chemin... : 10 requêtes/s par route, tout code HTTP est une réponse, 000 = sans réponse
   e=$1; shift; k=0

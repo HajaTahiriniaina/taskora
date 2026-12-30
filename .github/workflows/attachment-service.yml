@@ -4,7 +4,7 @@ name: attachment-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « attachment_service » du job « changes » :
 # services/attachment-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
-# contrats attachment-service*.yaml et symfony.internal.yaml, docker/mariadb/** (schéma taskora des IT,
+# contrats attachment-service*.yaml et effects.internal.yaml, docker/mariadb/** (schéma taskora des IT,
 # script d'init exécuté par AttachmentDbPrivilegesIT), ce fichier ; PR et push sur main.
 # Aucune publication d'image en T0.
 on:
@@ -38,12 +38,11 @@ jobs:
           cache: maven
           cache-dependency-path: services/**/pom.xml
       - uses: ./.github/actions/maven-mirror
-      # AT4 : le schéma taskora des IT d'attachment-service (fichier propre au module, celui de board
-      # n'est pas lu) doit être exactement celui des migrations Doctrine. Code 1 + diff si dérive :
-      # régénérer avec docker/mariadb/tools/taskora-schema.sh --output <ce fichier> (BackTesteur).
-      - name: Schéma taskora des IT à jour (migrations Doctrine)
+      # AT4 : le schéma taskora des IT doit être celui d'une base neuve (docker/mariadb/initdb.d/05-taskora-schema.sql,
+      # référence depuis le retrait de Symfony, phase 8 §2.1). Contrôle statique des quatre copies, sans PHP.
+      - name: Schéma taskora des IT égal à celui d'une base neuve
         working-directory: .
-        run: docker/mariadb/tools/taskora-schema.sh --check --output services/attachment-service/src/test/resources/schema/taskora-schema.sql
+        run: docker/mariadb/tools/test-initdb-schema.sh
       # Images des IT par digest seul (Testcontainers refuse « étiquette@digest ») : MariaDB (même digest
       # que compose), adobe/s3mock 5.2.3 (A-ATT-9, digest inscrit dans le code de test) et Gotenberg
       # (GotenbergRealConversionIT, même digest que « converter »). WireMock tourne dans la JVM de test.

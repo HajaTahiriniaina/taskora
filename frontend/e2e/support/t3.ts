@@ -88,7 +88,7 @@ export function patchItem(
 
 /**
  * Action de l'interface qui déclenche une requête T3 : attend sa réponse, vérifie le statut et
- * l'amont (marqueur si et seulement si T3 est sur board).
+ * le marqueur de board-service.
  */
 export async function t3Action(
   page: Page,

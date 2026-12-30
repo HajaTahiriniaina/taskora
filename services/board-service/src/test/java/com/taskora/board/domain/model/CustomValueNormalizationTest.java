@@ -3,9 +3,9 @@ package com.taskora.board.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.board.adapter.out.json.JacksonRequestBodyParser;
-import com.taskora.board.compat.T3MirrorCompatibilityTest;
 import com.taskora.board.domain.exception.DomainMessages;
 import com.taskora.board.domain.exception.ValidationException;
+import com.taskora.board.support.IntentionalDivergences;
 import com.taskora.board.support.T3Oracle;
 import com.taskora.board.support.T3Oracle.ValueCase;
 import java.nio.charset.StandardCharsets;
@@ -32,8 +32,8 @@ import tools.jackson.databind.JsonNode;
  * ({@code php-oracle/t3-values.json}, généré depuis le vrai code de Symfony et le type {@code json}
  * de Doctrine). Pour chaque entrée du corpus : même statut, mêmes octets stockés, même valeur
  * affichée, même {@code activity.data} ; ou écart associé ICI, explicitement, à une clé de {@link
- * T3MirrorCompatibilityTest#T3_INTENTIONAL_DIVERGENCES} (§1.6 de l'ordre de travail T3). Un écart
- * sans clé échoue ; une entrée associée qui ne diffère plus échoue aussi.
+ * IntentionalDivergences#T3_INTENTIONAL_DIVERGENCES} (§1.6 de l'ordre de travail T3). Un écart sans
+ * clé échoue ; une entrée associée qui ne diffère plus échoue aussi.
  *
  * <p>La valeur passe par le vrai analyseur de corps ({@link JacksonRequestBodyParser}) : les
  * nombres JSON arrivent en {@code Integer}, {@code BigInteger} ou {@code Double}, comme en
@@ -193,7 +193,7 @@ public class CustomValueNormalizationTest {
               id, c.type(), c.body())
           .isEqualTo(php);
     } else {
-      assertThat(T3MirrorCompatibilityTest.T3_INTENTIONAL_DIVERGENCES)
+      assertThat(IntentionalDivergences.T3_INTENTIONAL_DIVERGENCES)
           .as("clé %s de %s", key, id)
           .containsKey(key);
       assertThat(actual)
@@ -295,7 +295,9 @@ public class CustomValueNormalizationTest {
           .forEach(e ->
               assertThat(e.getValue().asString())
                   .as("%s : backend modifié depuis la génération de l'oracle", e.getKey())
-                  .isEqualTo(T3Oracle.sha256(Path.of("../../backend").resolve(e.getKey()))));
+                  .isEqualTo(
+                      T3Oracle.sha256(
+                          Path.of("src/test/resources/php-source").resolve(e.getKey()))));
     }
   }
 
@@ -331,7 +333,7 @@ public class CustomValueNormalizationTest {
             "PHP500-T3-date-illisible",
             "H2-T3-dates-hors-iso",
             "H1-T3-value-types");
-    assertThat(T3MirrorCompatibilityTest.T3_INTENTIONAL_DIVERGENCES.keySet())
+    assertThat(IntentionalDivergences.T3_INTENTIONAL_DIVERGENCES.keySet())
         .containsAll(DIVERGENT_ENTRIES.values());
     // Toute 500 de Symfony est associée à une divergence (jamais de 5xx dans board-service).
     T3Oracle.valueCases().stream()

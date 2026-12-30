@@ -29,7 +29,7 @@ stack_up
 seed
 upstream gateway:8080
 
-services=(gateway web attachment identity board notification api database)
+services=(gateway web attachment identity board notification database)
 declare -A container started
 for service in "${services[@]}"; do
   container[$service]="$($COMPOSE ps -q "$service")"

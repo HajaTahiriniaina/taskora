@@ -31,7 +31,8 @@ class TrelloTransferIT extends TransferTestBase {
           + " jeton.\"}";
   private static final String MALFORMED =
       "{\"error\":\"Clé ou jeton Trello mal formé : copiez-les à nouveau depuis Trello.\"}";
-  private static final Path SYMFONY = Path.of("../../backend/src/Service/TrelloFileTransfer.php");
+  private static final Path SYMFONY =
+      Path.of("src/test/resources/php-source/src/Service/TrelloFileTransfer.php");
 
   private static List<String> names(JsonNode entries) {
     List<String> out = new ArrayList<>();

@@ -21,7 +21,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Client de {@code POST /internal/storage/inspect} (Symfony, {@code
- * symfony.internal.yaml#inspectStorageObjects}, B-ADR-16), secret {@code
+ * effects.internal.yaml#inspectStorageObjects}, B-ADR-16), secret {@code
  * INTERNAL_SECRET_BOARD_TO_SYMFONY} en {@code X-Internal-Secret}, connexion 1 s, réponse 3 s,
  * validation stricte du corps ; tout échec → {@code StorageInspectionFailedException}. Journal sans
  * clé ni nom de fichier.

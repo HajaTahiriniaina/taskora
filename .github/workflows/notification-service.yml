@@ -4,7 +4,7 @@ name: notification-service
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « notification_service » du job « changes » :
 # services/notification-service/**, services/pom.xml, services/config/**, services/.mvn/**, services/mvnw*,
-# contrats notification-service*.yaml, symfony.internal.yaml et board-service.internal.yaml,
+# contrats notification-service*.yaml, effects.internal.yaml et board-service.internal.yaml,
 # docker/mariadb/** (schéma taskora des IT, script d'init exécuté par NotificationDbPrivilegesIT), ce
 # fichier ; PR et push sur main. Aucune publication d'image en T0. Aucun appel à un service push réel.
 on:
@@ -38,12 +38,11 @@ jobs:
           cache: maven
           cache-dependency-path: services/**/pom.xml
       - uses: ./.github/actions/maven-mirror
-      # NT4 : le schéma taskora des IT de notification-service (fichier propre au module, ceux de board et
-      # d'attachment ne sont pas lus) doit être exactement celui des migrations Doctrine. Code 1 + diff si dérive :
-      # régénérer avec docker/mariadb/tools/taskora-schema.sh --output <ce fichier> (BackTesteur).
-      - name: Schéma taskora des IT à jour (migrations Doctrine)
+      # NT4 : le schéma taskora des IT doit être celui d'une base neuve (docker/mariadb/initdb.d/05-taskora-schema.sql,
+      # référence depuis le retrait de Symfony, phase 8 §2.1). Contrôle statique des quatre copies, sans PHP.
+      - name: Schéma taskora des IT égal à celui d'une base neuve
         working-directory: .
-        run: docker/mariadb/tools/taskora-schema.sh --check --output services/notification-service/src/test/resources/schema/taskora-schema.sql
+        run: docker/mariadb/tools/test-initdb-schema.sh
       # Image des IT par digest seul (Testcontainers refuse « étiquette@digest ») : MariaDB (même digest que
       # compose). WireMock tourne dans la JVM de test : aucun accès réseau sortant pendant « verify ».
       - name: Pré-tirer les images Testcontainers

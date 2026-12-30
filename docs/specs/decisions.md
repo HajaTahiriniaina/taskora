@@ -481,3 +481,9 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - Décision de l'utilisateur, transmise par le coordinateur : « Pas besoin de conserver le projet Symfony vu que c'est encore en développement local. »
 - Les délais de conservation (4 h après G2, 7 jours sans route vers `api:80`, image gardée 30 jours) tombent. Restent exigés : inventaire de ce qui dépend encore de Symfony, étiquette git avant le retrait de `backend/`, répétition en CI, sauvegarde de la base prouvée avant le geste de production.
 - Hors de cette décision : les tables de Symfony (F4) et tout volume de données, conservés.
+
+## 2026-12-29 : retrait de Symfony, décisions sur les lots R1 à R3 (D-RETRAIT-LOTS)
+- **`Cache-Control`** : les services répondent `no-cache, no-store, max-age=0, must-revalidate` là où Symfony répondait `no-cache, private`. Accepté : plus strict, aucun usage du front n'en dépend. Les contrats figés comparent à cette valeur exacte des services ; l'en-tête n'est pas retiré de la comparaison.
+- **Amont `api:80`** : la gateway le refuse pour la seule clé concernée, sert la famille par son service Java et écrit un WARN ; `web` refuse de démarrer avec un message qui nomme les clés et la réparation (`taskora-upstream web init --replace-api`).
+- **`/api/health`** : public ; un jeton invalide y donne 200, et non plus 401.
+- **Tests modifiés hors liste du §4.3** : `RoutingTableNginxParityTest`, `NginxRoutingOracleTest` (`/content` toutes méthodes), `NginxClaimListenerStaticTest`, et les tests `compat` de la gateway qui attendaient Symfony : accordés, dans un commit de tests séparé.

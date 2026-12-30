@@ -17,11 +17,11 @@ info:
     - **T4 (commentaires, mentions, fichiers postés dans un commentaire) : détaillée ci-dessous (BackAli, 08/12/2026,
       ordre de travail `docs/specs/phase-3-board-workorder-t4.md`, B-ADR-6 et B-ADR-16).** 2 opérations (`addComment`,
       `deleteComment`) ; hypothèses H1-T4 à H3-T4 appliquées par défaut (D-T4-1 à D-T4-5 en attente de l'utilisateur).
-      Nouveau statut **503** (U10). Inspection du stockage : `symfony.internal.yaml#inspectStorageObjects`.
+      Nouveau statut **503** (U10). Inspection du stockage : `effects.internal.yaml#inspectStorageObjects`.
     - **T5 (suppression définitive, purge automatique, libération des fichiers) : détaillée ci-dessous (BackAli,
       09/12/2026, ordre de travail `docs/specs/phase-3-board-workorder-t5.md`, B-ADR-9 révisée et B-ADR-17).**
       3 opérations (`purgeTrashedCard`, `purgeTrashedList`, `purgeTrashedBoard`) ; libération des objets par l'outbox
-      (`symfony.internal.yaml#releaseStorageKeys`) ; purge planifiée commutée à chaud avec la route (D-T5-1 = b).
+      (`effects.internal.yaml#releaseStorageKeys`) ; purge planifiée commutée à chaud avec la route (D-T5-1 = b).
 
     Les routes, statuts, corps et messages sont ceux du backend Symfony au 27/11/2026 (`backend/src/Controller`),
     **sauf** les divergences décidées par l'utilisateur (docs/specs/decisions.md), toutes exclues des tests miroir :
@@ -153,7 +153,7 @@ x-tranches:
       - DELETE /comments/{id}
     operations: [addComment, deleteComment]
     internal:
-      - POST /internal/storage/inspect (symfony.internal.yaml#inspectStorageObjects, appelé par board-service)
+      - POST /internal/storage/inspect (effects.internal.yaml#inspectStorageObjects, appelé par board-service)
       - POST /internal/notifications (type card_comment, outbox)
     divergences:
       - 'E2 : suppression par un membre ni auteur ni gestionnaire → 403 (Symfony 400), même message'
@@ -177,7 +177,7 @@ x-tranches:
       - DELETE /trash/boards/{id}
     operations: [purgeTrashedCard, purgeTrashedList, purgeTrashedBoard]
     internal:
-      - POST /internal/storage/release (symfony.internal.yaml#releaseStorageKeys, appelé par le relais d'outbox, destination symfony-storage)
+      - POST /internal/storage/release (effects.internal.yaml#releaseStorageKeys, appelé par le relais d'outbox, destination symfony-storage)
     scheduled:
       - 'purge automatique (B-ADR-9 révisée, B-ADR-17) : seuil de Trash::purgeExpired (30 jours, heure de Paris, strict), commutée avec la route par TRASH_PURGE_OWNER (D-T5-1 = b, board-migration.md §5.2)'
     divergences:
@@ -1637,7 +1637,7 @@ paths:
         7. **Inspection** (B-ADR-6, U10) : s'il reste au moins une clé inconnue, board-service appelle
            `POST /internal/storage/inspect` de Symfony **avant** d'ouvrir la transaction (connexion 1 s, réponse 3 s).
            Objet absent (`null`) → clé ignorée. Inspection impossible (réseau, délai, statut autre que 200, corps non
-           conforme à `symfony.internal.yaml#inspectStorageObjects`) → **503** `Service de fichiers indisponible,
+           conforme à `effects.internal.yaml#inspectStorageObjects`) → **503** `Service de fichiers indisponible,
            réessayez.`, rien d'écrit. Aucune clé inconnue → Symfony n'est **pas** appelé (201 même stockage injoignable).
            Type de plus de 120 points de code → tronqué à 120 ; taille au-delà de 2 147 483 647 → fichier ignoré
            (colonnes `mime_type` et `size` ; Symfony : 500 ; cas non atteint par les téléversements de l'application).

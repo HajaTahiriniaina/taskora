@@ -1,24 +1,11 @@
-# Frontend Angular : qualité, unitaires, build, image, e2e d'identité sur les deux amonts
-# (docs/ci/requests/frontend.md, réponse de Manuel au §8) et e2e @board sur les trois
-# configurations d'amonts de board-service (docs/ci/requests/backend.md §B8).
+# Frontend Angular : qualité, unitaires, build, image (docs/ci/requests/frontend.md) et e2e de toute la suite
+# sur la pile Java (un seul passage ; phase 8, lot R4).
 name: frontend
 
-# PR et push sur main : appelé par ci.yml (ancien filtre : frontend/**, services/identity-service/**,
-# services/pom.xml, backend/**, docker-compose*.yml, docker/mariadb/**, ce fichier). Manuel : autonome.
+# PR et push sur main : appelé par ci.yml (zone « frontend »). Manuel : autonome.
 on:
   workflow_call:
-    inputs:
-      upstream:
-        description: "Amont(s) d'identité pour frontend-e2e-identity (both, symfony, identity)"
-        type: string
-        default: both
   workflow_dispatch:
-    inputs:
-      upstream:
-        description: "Amont(s) d'identité pour frontend-e2e-identity"
-        type: choice
-        default: both
-        options: [both, symfony, identity]
 
 permissions: {}
 
@@ -159,25 +146,46 @@ jobs:
         run: docker build -f frontend/Dockerfile -t taskora/web:ci frontend/
 
   # Stack compose complète (profil identity) ; seul IDENTITY_UPSTREAM change entre les branches.
-  frontend-e2e-identity:
-    name: frontend-e2e-identity (${{ matrix.backend }})
+  # Une seule passe (phase 8, lot R4) : toute la pile sur les services Java, /api/ par la gateway, marqueurs
+  # de routage actifs, doublures du service push et de Trello. Les configurations qui comparaient Symfony au
+  # service (amonts api:80) et le mode « legacy » joué en e2e disparaissent avec Symfony ; le repli legacy de
+  # nginx reste prouvé par frontend/docker/tests/nginx-routing-legacy.sh (gateway-service.yml).
+  frontend-e2e:
+    name: frontend-e2e (suite entière, pile Java)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        # workflow_dispatch : entrée upstream (both par défaut) ; autres événements : les deux amonts.
-        include: ${{ fromJSON(inputs.upstream == 'symfony' && '[{"backend":"symfony","upstream":"api:80"}]' || inputs.upstream == 'identity' && '[{"backend":"identity","upstream":"identity:8080"}]' || '[{"backend":"symfony","upstream":"api:80"},{"backend":"identity","upstream":"identity:8080"}]') }}
     env:
-      # Projet compose dédié à la CI : down -v ne vise que lui.
-      COMPOSE: docker compose -p taskora-ci -f docker-compose.yml --profile identity
-      IDENTITY_UPSTREAM: ${{ matrix.upstream }}
-      IDENTITY_WRITE_FREEZE: "off"
+      # Projet compose dédié (jamais « taskora ») ; down -v ne vise que lui. Aucun .env lu.
+      PROJECT: taskora-ci-e2e
+      COMPOSE: >-
+        docker compose --env-file /dev/null -p taskora-ci-e2e -f docker-compose.yml
+        -f docker-compose.attachment-local.yml -f docker/compat-runner/e2e-doubles.yml
+        --profile identity --profile board --profile attachment --profile notification --profile import
+        --profile gateway
+      GATEWAY_E2E_OUT: ${{ github.workspace }}/frontend/gateway-e2e-results
       WEB_BIND: "127.0.0.1"
       WEB_PORT: "8080"
-      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
+      DB_BIND: "127.0.0.1"
+      E2E_BASE_URL: http://127.0.0.1:8080
+      CI: "true"
+      ATTACHMENT_ROUTING_MARKER: "on"
+      NOTIFICATION_ROUTING_MARKER: "on"
+      BOARD_ROUTING_MARKER: "on"
+      IMPORT_ROUTING_MARKER: "on"
+      # Droits accordés par db-init et adresses internes (écoute 8088 de web), comme une installation neuve.
+      BOARD_GRANT_COMMENT_FILES: "on"
+      BOARD_GRANT_TRELLO_IMPORT: "on"
+      ATTACHMENT_GRANT_TRELLO_FILES: "on"
+      NOTIFICATION_INTERNAL_URL: http://web:8088
+      STORAGE_INTERNAL_URL: http://web:8088
+      E2E_DOUBLES_DIR: ${{ github.workspace }}/e2e-doubles
+      SECRET_NAMES: >-
+        JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY
+        INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD
+        INTERNAL_SECRET_IMPORT_TO_ATTACHMENT BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD ATTACHMENT_DB_PASSWORD
+        NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,6 +196,26 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
+
+      # Avant de construire la pile : la sélection n'est pas vide. Les totaux listés sont la référence du
+      # contrôle « autant de tests exécutés que listés » (aucun nombre figé). Toute la suite est listée,
+      # sans étiquette : un test non étiqueté est joué aussi.
+      - name: Lister les tests
+        run: |
+          set -euo pipefail
+          count() { # nom de la variable, options de sélection
+            local name="$1" list total
+            shift
+            list="$(npx playwright test --project=chromium "$@" --list --reporter=list)" \
+              || { printf '%s\n' "$list"; echo "::error::liste des tests impossible"; exit 1; }
+            printf '%s\n' "$list"
+            total="$(printf '%s\n' "$list" | sed -n 's/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p')"
+            [[ "$total" =~ ^[1-9][0-9]*$ ]] || { echo "::error::aucun test trouvé ($name)"; exit 1; }
+            echo "$name=$total" >> "$GITHUB_ENV"
+          }
+          count TESTS_ALL
+          count TESTS_LISTED --grep-invert @convertisseur-arrete
+          count TESTS_DOWN --grep @convertisseur-arrete
 
       # Navigateurs de la version exacte de @playwright/test du lockfile (1.65.1).
       - name: Version de Playwright
@@ -202,251 +230,6 @@ jobs:
       # Le dépôt apt packages.microsoft.com préinstallé sur l'image du runner peut répondre 403
       # (« no longer signed ») et faire échouer l'apt-get update de Playwright. Chromium n'en a
       # pas besoin : on désactive ces sources sur ce runner éphémère, sans toucher aux autres.
-      - name: Désactiver les sources apt Microsoft du runner
-        working-directory: .
-        run: |
-          shopt -s nullglob
-          for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if grep -q 'packages\.microsoft\.com' "$f"; then
-              echo "Source désactivée : $f"
-              sudo mv "$f" "$f.disabled"
-            fi
-          done
-      - name: Installer Chromium et ses dépendances
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - name: Dépendances système de Chromium (cache présent)
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
-
-      # Secrets de CI éphémères, masqués ; aucun .env n'est créé ni lu.
-      - name: Secrets éphémères
-        working-directory: .
-        run: |
-          for name in $SECRET_NAMES; do
-            value="$(openssl rand -hex 32)"
-            echo "::add-mask::$value"
-            echo "$name=$value" >> "$GITHUB_ENV"
-          done
-
-      # identity est construite par compose : miroir Maven transmis en argument de build.
-      - uses: ./.github/actions/maven-mirror
-        with:
-          wrapper: "false"
-
-      - name: Démarrer la stack (database, api, db-init, identity, web)
-        working-directory: .
-        run: $COMPOSE up -d --build
-
-      - name: Attendre identity et web
-        working-directory: .
-        run: |
-          deadline=$((SECONDS + 600))
-          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q identity)" 2>/dev/null)" = healthy ] \
-            && curl -fsS -o /dev/null "http://$WEB_BIND:$WEB_PORT/" \
-            && curl -fsS -o /dev/null "http://$WEB_BIND:$WEB_PORT/api/health"; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              $COMPOSE ps
-              echo "::error::identity ou web n'est pas prêt après 10 min"
-              exit 1
-            fi
-            sleep 5
-          done
-          $COMPOSE ps
-
-      # Sans ce contrôle, la branche identity pourrait tester Symfony sans le dire.
-      # Environnement de web (sans secret) et fichier d'amonts effectif ; rien n'est affiché.
-      - name: Contrôler l'amont effectif de web
-        working-directory: .
-        run: |
-          web="$($COMPOSE ps -q web)"
-          if ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$web" | grep -qx "IDENTITY_UPSTREAM=${IDENTITY_UPSTREAM}"; then
-            echo "::error::web ne tourne pas avec IDENTITY_UPSTREAM=${IDENTITY_UPSTREAM}"
-            exit 1
-          fi
-          # Fichier d'amonts persistant (lot N2), créé depuis l'environnement sur ce volume neuf.
-          if ! $COMPOSE exec -T web taskora-upstream show | grep -qx "IDENTITY_UPSTREAM=${IDENTITY_UPSTREAM}"; then
-            echo "::error::le fichier d'amonts de web ne pointe pas vers ${IDENTITY_UPSTREAM}"
-            exit 1
-          fi
-          echo "Amont d'identité effectif : ${IDENTITY_UPSTREAM}"
-
-      - name: Tests e2e @identity (Playwright, Chromium)
-        env:
-          E2E_BASE_URL: http://${{ env.WEB_BIND }}:${{ env.WEB_PORT }}
-          E2E_BACKEND: ${{ matrix.backend }}
-          CI: "true"
-        run: npx playwright test --grep @identity --project=chromium
-
-      # Contrôle de fuite AVANT toute publication : valeurs éphémères ou jeton eyJ….eyJ… → rien n'est publié.
-      - name: Contrôle de fuite des rapports
-        id: scan-reports
-        if: always()
-        run: |
-          [ -d reports ] || { echo "clean=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          leak=0
-          for name in $SECRET_NAMES; do
-            if [ -n "${!name:-}" ] && grep -rqaF -- "${!name}" reports; then leak=1; fi
-          done
-          if grep -rqaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' reports; then leak=1; fi
-          if [ "$leak" = 1 ]; then
-            rm -rf reports
-            echo "clean=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Les rapports e2e contiennent un secret ou un jeton : non publiés."
-            exit 1
-          fi
-          echo "clean=true" >> "$GITHUB_OUTPUT"
-      - name: Rapports e2e
-        if: always() && steps.scan-reports.outputs.clean == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: frontend-e2e-identity-${{ matrix.backend }}
-          retention-days: 14
-          if-no-files-found: ignore
-          path: |
-            frontend/reports/e2e-junit.xml
-            frontend/reports/e2e-html/
-            frontend/reports/e2e-artifacts/
-
-      - name: Journaux compose (échec)
-        id: scan-logs
-        if: failure()
-        working-directory: .
-        run: |
-          mkdir -p "$RUNNER_TEMP/compose-logs"
-          log="$RUNNER_TEMP/compose-logs/compose.log"
-          $COMPOSE logs --no-color > "$log" 2>&1 || true
-          leak=0
-          for name in $SECRET_NAMES; do
-            if [ -n "${!name:-}" ] && grep -qaF -- "${!name}" "$log"; then leak=1; fi
-          done
-          if grep -qaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak=1; fi
-          if [ "$leak" = 1 ]; then
-            rm -f "$log"
-            echo "::error::Les journaux compose contiennent un secret ou un jeton : non publiés."
-            exit 1
-          fi
-          echo "clean=true" >> "$GITHUB_OUTPUT"
-      - name: Publier les journaux compose
-        if: failure() && steps.scan-logs.outputs.clean == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: frontend-compose-logs-${{ matrix.backend }}
-          retention-days: 14
-          if-no-files-found: ignore
-          path: ${{ runner.temp }}/compose-logs/
-
-      # Toujours, même en cas d'échec ou d'annulation : les comptes e2e disparaissent avec les volumes.
-      - name: Arrêter la stack (projet taskora-ci)
-        if: always()
-        working-directory: .
-        run: $COMPOSE down -v --remove-orphans
-
-  # e2e @board (phase 3, T1 à T5) sur les six configurations d'amonts, requis par ci-gate
-  # (workorder T2 §6.1 et §8, workorder T3 §5 point 3, workorder T4 §5 point 4, workorder T5 §5
-  # point 4 ; docs/ci/requests/backend.md §B8 point 2, §B9 point 4, §B10 point 6 et §B11 point 13 ;
-  # docs/ci/requests/frontend.md §10, §11 et §12). Une seule stack, commutée par rechargement de nginx
-  # (« taskora-upstream set », lot N2) dans l'ordre OBLIGATOIRE C1 → C5 → C4 → C3 → C2 → C0 (§12.1) :
-  # C1 écrit par Symfony, C5 (T2 à T5 commutées ensemble, saut qui n'existe qu'en CI) relit et purge
-  # par board-service, C4 (retour de T5 seule, LIFO) relit par Symfony, C3 (retour de T4) relit les
-  # écritures de C4 par Symfony (SC-COMMENT-020) et poursuit SC-CARD-051, C2 (retour de T3) relit
-  # par Symfony, C0 relit tout (SC-BOARD-023). Les retours suivent LIFO. Toute configuration où T2, T3,
-  # T4 ou T5 est sur board alors que T1 ou T2 est sur Symfony n'est jamais jouée ; « T1, T2, T5 sur
-  # board, T3, T4 sur Symfony » n'est jouée que par board-compat. Les specs sont choisies par
-  # l'étiquette @board seule : un nouveau fichier est pris sans changer ce workflow.
-  #
-  # D-T5-1 = b : la route T5 et l'interrupteur de la purge planifiée (TRASH_PURGE_OWNER) se commutent
-  # dans la MÊME commande « taskora-upstream set » (la règle de cohérence refuse la clé de route
-  # seule) ; ni api ni board ne sont recréés ni redémarrés (Id, StartedAt, RestartCount comparés).
-  #
-  # Configurations (T1, T2, T3, T4, T5 ; TRASH_PURGE_OWNER) :
-  #   C1 (board, api, api, api, api ; api), C5 (board ×5 ; board), C4 (board ×4, api ; api),
-  #   C3 (board ×3, api, api ; api), C2 (board ×2, api ×3 ; api), C0 (api ×5 ; api).
-  #
-  # Variables données à Playwright pour chaque configuration :
-  #   E2E_BOARD_CONFIG       C1 | C5 | C4 | C3 | C2 | C0
-  #   E2E_BOARD_BACKEND      amont de T1 : board | symfony
-  #   E2E_BOARD_T2_BACKEND   amont de T2 : board | symfony
-  #   E2E_BOARD_T3_BACKEND   amont de T3 : board | symfony
-  #   E2E_BOARD_T4_BACKEND   amont de T4 : board | symfony
-  #   E2E_BOARD_T5_BACKEND   amont de T5 : board | symfony
-  #   E2E_BOARD_STATE_DIR    dossier conservé d'une configuration à l'autre (sc-board-023.json,
-  #                          sc-board-023-t5.json, sc-card-051.json, sc-comment-020.json : jamais
-  #                          publié ni mis en cache)
-  #   E2E_BACKEND            titre du rapport HTML (= configuration)
-  frontend-e2e-board:
-    name: frontend-e2e-board (C1, C5, C4, C3, C2, C0)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    env:
-      # Projet compose dédié à ce job : down -v ne vise que lui.
-      COMPOSE: docker compose -p taskora-ci-e2e-board -f docker-compose.yml --profile board --profile identity
-      IDENTITY_UPSTREAM: identity:8080
-      IDENTITY_WRITE_FREEZE: "off"
-      # En-tête X-Taskora-Backend: board, seule preuve de l'amont (SC-BOARD-022).
-      BOARD_ROUTING_MARKER: "on"
-      # Démarrage en C1 (exploitation après la bascule de T1) ; chaque étape fixe ses amonts.
-      BOARD_T1_UPSTREAM: board:8080
-      BOARD_T2_UPSTREAM: api:80
-      BOARD_T3_UPSTREAM: api:80
-      BOARD_T4_UPSTREAM: api:80
-      # T5 (frontend.md §12.2) : route T5 et purge planifiée sur Symfony au démarrage, cohérentes
-      # (taskora-upstream refuse l'incohérence). Rythme de purge : valeurs par défaut (l'e2e n'observe
-      # pas la purge planifiée ; l'observation est faite par board-compat).
-      BOARD_T5_UPSTREAM: api:80
-      TRASH_PURGE_OWNER: api
-      # frontend.md §11.2, backend.md §B10 point 6 : INSERT sur taskora.attachment accordé par db-init
-      # dès le démarrage, donc avant C4, et conservé ensuite (D-T4-4). Stockage d'api : pilote local.
-      BOARD_GRANT_COMMENT_FILES: "on"
-      WEB_BIND: "127.0.0.1"
-      WEB_PORT: "8080"
-      API_BIND: "127.0.0.1"
-      DB_BIND: "127.0.0.1"
-      SECRET_NAMES: JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY BOARD_DB_PASSWORD IDENTITY_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD APP_SECRET
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --no-audit --no-fund
-
-      # Échec immédiat, avant de construire la stack, si l'étiquette ne sélectionne rien. Le total
-      # listé sert de référence aux six configurations (frontend.md §9.3, §10.2 et §11.3) : aucun nombre
-      # figé, même nombre de tests dans chaque configuration.
-      - name: Lister les tests @board (au moins un)
-        env:
-          E2E_BOARD_BACKEND: board
-          E2E_BOARD_T2_BACKEND: board
-          E2E_BOARD_T3_BACKEND: symfony
-          E2E_BOARD_T4_BACKEND: symfony
-          E2E_BOARD_T5_BACKEND: symfony
-          E2E_BOARD_CONFIG: C2
-          CI: "true"
-        run: |
-          set -euo pipefail
-          list="$(npx playwright test --grep @board --project=chromium --list --reporter=list)" \
-            || { printf '%s\n' "$list"; echo "::error::liste des tests @board impossible (aucun test, ou erreur de chargement)"; exit 1; }
-          printf '%s\n' "$list"
-          total="$(printf '%s\n' "$list" | sed -n 's/^Total: \([0-9][0-9]*\) tests\{0,1\} in .*/\1/p')"
-          [[ "$total" =~ ^[1-9][0-9]*$ ]] || { echo "::error::aucun test @board trouvé"; exit 1; }
-          echo "BOARD_TESTS_LISTED=$total" >> "$GITHUB_ENV"
-
-      - name: Version de Playwright
-        id: pw
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
-      - name: Cache des navigateurs Playwright
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
-      # Même contournement que frontend-e2e-identity (dépôt apt Microsoft du runner en 403).
       - name: Désactiver les sources apt Microsoft du runner
         working-directory: .
         run: |
@@ -479,356 +262,176 @@ jobs:
             echo "$name=$value" >> "$GITHUB_ENV"
           done
 
-      # board et identity sont construites par compose : miroir Maven transmis en argument de build.
+      # Les images sont construites par compose : miroir Maven transmis en argument de build.
       - uses: ./.github/actions/maven-mirror
         with:
           wrapper: "false"
 
-      - name: Démarrer la stack (database, api, db-init, board, identity, web)
-        id: stack
+      # Paire VAPID synthétique (recette de notification-compat.yml, passe A2-VAPID), masquée.
+      - name: Doublures (push, Trello) et paire VAPID
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker/compat-runner/e2e-doubles.sh prepare
+          b64u() { xxd -r -p | base64 -w0 | tr '+/' '-_' | tr -d '='; }
+          dir="$(mktemp -d)"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$dir/k.pem" 2> /dev/null
+          text="$(openssl ec -in "$dir/k.pem" -text -noout 2> /dev/null)"
+          rm -rf "$dir"
+          priv="$(awk '/^priv:/{f=1;next} /^pub:/{f=0} f' <<< "$text" | tr -d ' :\n' | tail -c 64)"
+          pub="$(awk '/^pub:/{f=1;next} /^ASN1/{f=0} f' <<< "$text" | tr -d ' :\n')"
+          [ "${#pub}" -eq 130 ] && [ "${#priv}" -eq 64 ] || { echo "::error::paire VAPID synthétique invalide"; exit 1; }
+          pubb="$(printf '%s' "$pub" | b64u)"
+          privb="$(printf '%s' "$priv" | b64u)"
+          echo "::add-mask::$pubb"
+          echo "::add-mask::$privb"
+          {
+            echo "NOTIFICATION_VAPID_PUBLIC_KEY=$pubb"
+            echo "NOTIFICATION_VAPID_PRIVATE_KEY=$privb"
+            echo "NOTIFICATION_VAPID_SUBJECT=mailto:ci@example.test"
+          } >> "$GITHUB_ENV"
+
+      - name: Démarrer la pile
         working-directory: .
         run: $COMPOSE up -d --build
 
-      - name: Attendre board, identity et web
+      - name: Attendre web et les services
         working-directory: .
         run: |
-          health() { docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$1")" 2>/dev/null; }
-          deadline=$((SECONDS + 600))
-          until [ "$(health board)" = healthy ] && [ "$(health identity)" = healthy ] \
-            && curl -fsS -o /dev/null "http://$WEB_BIND:$WEB_PORT/" \
-            && curl -fsS -o /dev/null "http://$WEB_BIND:$WEB_PORT/api/health"; do
+          ready() {
+            for service in identity board attachment notification import gateway; do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' "$($COMPOSE ps -q "$service")" 2>/dev/null)" = healthy ] || return 1
+            done
+            curl -fsS -o /dev/null "$E2E_BASE_URL/" && curl -fsS -o /dev/null "$E2E_BASE_URL/api/health"
+          }
+          deadline=$((SECONDS + 900))
+          until ready; do
             if [ "$SECONDS" -ge "$deadline" ]; then
               $COMPOSE ps
-              echo "::error::board, identity ou web n'est pas prêt après 10 min"
+              echo "::error::la pile n'est pas prête après 15 min"
               exit 1
             fi
             sleep 5
           done
           $COMPOSE ps
 
-      # Sur une base neuve, identity commencerait à l'id 1 et son inscription serait refusée (503) si
-      # Symfony avait déjà donné l'id. Ce réglage ne couvre que des inscriptions d'identity faites avant
-      # celles de Symfony ; des inscriptions alternées demandent l'inverse (compteur de taskora.user,
-      # comme identity-compat, board-compat et attachment-compat).
-      - name: Aligner l'allocation des ids d'identity (après reprise)
+      - name: Doublures sans sortie vers Internet
         working-directory: .
-        run: |
-          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
-          $COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" identity -e "ALTER TABLE user_account AUTO_INCREMENT = 1000000"'
+        run: docker/compat-runner/e2e-doubles.sh check
 
-      - name: Relever l'état d'identity
+      # Les amonts par défaut d'une pile neuve : aucun « api:80 ».
+      - name: Amonts d'une pile neuve
         working-directory: .
         run: |
-          state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
-          echo "$state" | tee "$RUNNER_TEMP/identity-state.ref"
-          [ "${state##* }" = 0 ] || { echo "::error::identity a déjà redémarré (RestartCount ≠ 0)"; exit 1; }
-
-      # D-T5-1 = b : api et board ne sont ni recréés ni redémarrés par une commutation de la purge.
-      # Référence relevée avant C1, comparée après chaque configuration et après C0.
-      - name: Relever l'état d'api et de board
-        working-directory: .
-        run: |
-          for svc in api board; do
-            state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
-            echo "$svc $state"
-            echo "$state" > "$RUNNER_TEMP/$svc-state.ref"
-          done
-
-      # Script commun aux six configurations : commutation de web par rechargement, contrôle des
-      # amonts (fichier persistant et marqueur), identity inchangé, e2e @board, aucun test ignoré et
-      # autant de tests exécutés que de tests listés. Le dossier d'état (sc-board-023.json,
-      # sc-board-023-t5.json, sc-card-051.json, sc-comment-020.json : comptes synthétiques, aucun jeton) reste sous
-      # $RUNNER_TEMP, hors de frontend/reports/ : jamais publié ni mis en cache.
-      - name: Préparer le déroulé d'une configuration
-        working-directory: .
-        run: |
-          mkdir -p "$RUNNER_TEMP/e2e-board-state"
-          chmod 0700 "$RUNNER_TEMP/e2e-board-state"
-          cat > "$RUNNER_TEMP/e2e-board-config.sh" <<'SCRIPT'
-          #!/usr/bin/env bash
-          # usage : e2e-board-config.sh <C0|C1|C2|C3|C4|C5> <amont T1> <amont T2> <amont T3> <amont T4> <amont T5>
           set -euo pipefail
-          config="${1:-}"
-          fail() { echo "::error::$config : $1"; exit 1; }
-          [ "$#" -eq 6 ] || fail "configuration et cinq amonts attendus (T1, T2, T3, T4, T5)"
-          export BOARD_T1_UPSTREAM="$2" BOARD_T2_UPSTREAM="$3" BOARD_T3_UPSTREAM="$4" BOARD_T4_UPSTREAM="$5" BOARD_T5_UPSTREAM="$6"
-          # Seules les six combinaisons de frontend.md §12.1 sont jouées (règle LIFO).
-          case "$config $2 $3 $4 $5 $6" in
-            "C1 board:8080 api:80 api:80 api:80 api:80" | "C5 board:8080 board:8080 board:8080 board:8080 board:8080" \
-              | "C4 board:8080 board:8080 board:8080 board:8080 api:80" \
-              | "C3 board:8080 board:8080 board:8080 api:80 api:80" | "C2 board:8080 board:8080 api:80 api:80 api:80" \
-              | "C0 api:80 api:80 api:80 api:80 api:80") ;;
-            *) fail "amonts T1 $2, T2 $3, T3 $4, T4 $5, T5 $6 non prévus pour $config" ;;
-          esac
-          name() { if [ "$1" = board:8080 ]; then echo board; else echo symfony; fi; }
-          t1="$(name "$BOARD_T1_UPSTREAM")"
-          t2="$(name "$BOARD_T2_UPSTREAM")"
-          t3="$(name "$BOARD_T3_UPSTREAM")"
-          t4="$(name "$BOARD_T4_UPSTREAM")"
-          t5="$(name "$BOARD_T5_UPSTREAM")"
-          # D-T5-1 = b : le propriétaire de la purge suit la route T5 (jamais « none » en e2e).
-          if [ "$t5" = board ]; then owner=board; else owner=api; fi
-          export TRASH_PURGE_OWNER="$owner"
-          base="http://$WEB_BIND:$WEB_PORT"
+          seen="$($COMPOSE exec -T web taskora-upstream show)"
+          printf '%s\n' "$seen"
+          old="$(grep -E '=(api:80|api|legacy)$' <<< "$seen" || true)"
+          [ -z "$old" ] || { echo "::error::amont Symfony sur une pile neuve : $(tr '\n' ' ' <<< "$old")"; exit 1; }
+          [[ "$seen" == *"API_GATEWAY_UPSTREAM=gateway:8080"* ]] || { echo "::error::/api/ ne passe pas par la gateway"; exit 1; }
 
-          # Lot N2 : commutation par rechargement de nginx (fichier d'amonts persistant), sans
-          # recréation ni redémarrage de web (même Id et StartedAt), amonts effectifs relus. Route T5 et
-          # TRASH_PURGE_OWNER dans la MÊME commande (la règle de cohérence refuse l'une sans l'autre).
-          web="$($COMPOSE ps -q web)"
-          wstate() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$web"; }
-          before="$(wstate)"
-          $COMPOSE exec -T web taskora-upstream set "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM" \
-            "BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM" "BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM" \
-            "BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM" "BOARD_T5_UPSTREAM=$BOARD_T5_UPSTREAM" \
-            "TRASH_PURGE_OWNER=$owner"
-          deadline=$((SECONDS + 120))
-          until curl -fs -o /dev/null "$base/" && curl -fs -o /dev/null "$base/api/health"; do
-            [ "$SECONDS" -lt "$deadline" ] || fail "web non prêt après la commutation"
-            sleep 2
-          done
-          [ "$($COMPOSE ps -q web)" = "$web" ] && [ "$(wstate)" = "$before" ] \
-            || fail "web recréé ou redémarré par la commutation (rechargement attendu)"
-          got="$($COMPOSE exec -T web taskora-upstream show | grep -E '^(BOARD_T[1-5]_UPSTREAM|TRASH_PURGE_OWNER)=' | tr '\n' ' ')"
-          [ "$got" = "BOARD_T1_UPSTREAM=$BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM=$BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM=$BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM=$BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM=$BOARD_T5_UPSTREAM TRASH_PURGE_OWNER=$owner " ] \
-            || fail "amonts effectifs de web « $got »"
+      - name: Noter le début du passage par la gateway
+        id: gateway
+        working-directory: .
+        run: docker/compat-runner/gateway-e2e.sh on
 
-          # Marqueur : une route de T1, de T2, de T3, de T4 et deux routes toujours Symfony, sans
-          # aucune écriture de données de tableau. T3 et T4 : DELETE /api/labels/abc et DELETE
-          # /api/comments/abc (board : E12, 404 avant toute lecture, marqueur posé par le filtre ;
-          # Symfony : rien trouvé). L'expression T4 capture toutes les méthodes : l'ancienne voisine
-          # GET /api/cards/999999/comments est remplacée par la sonde T4 (frontend.md §11.4 point 2).
-          # Il faut un jeton (board-service ne marque pas ses réponses 401) : compte de sonde
-          # éphémère, synthétique, jeton masqué et jamais écrit.
-          account="$(jq -nc --arg id "$(openssl rand -hex 8)" --arg pw "$(openssl rand -hex 20)" \
-            '{email: "e2e-sonde-\($id)@exemple.test", name: "Sonde CI \($id)", password: $pw}')"
-          token="$(curl -fsS -H 'Content-Type: application/json' --data "$account" "$base/api/auth/register" \
-            | jq -r '.token // empty')" || fail "inscription du compte de sonde impossible"
-          [ -n "$token" ] || fail "compte de sonde sans jeton"
-          echo "::add-mask::$token"
-          marker() {
-            curl -s -D - -o /dev/null -X "$1" -H "Authorization: Bearer $token" "$base$2" | tr -d '\r' \
-              | awk 'tolower($1) == "x-taskora-backend:" { print $2 }'
-          }
-          check() {
-            got="$(marker "$1" "$2")"
-            want=""
-            [ "$3" = board ] && want=board
-            [ "$got" = "$want" ] || fail "$1 $2 : marqueur « ${got:-absent} », amont attendu $3"
-            echo "$config $1 $2 : $3"
-          }
-          check GET /api/boards "$t1"
-          check GET /api/cards/999999 "$t2"
-          check DELETE /api/labels/abc "$t3"
-          check DELETE /api/comments/abc "$t4"
-          # T5 (B11 point 13) : sur board, E12 donne 404 avant toute lecture ; sur Symfony, rien n'est
-          # trouvé ni écrit. Repli si le filtre de board-service ne marquait pas cette 404 : un
-          # identifiant inexistant (404, aucune écriture).
-          got="$(marker DELETE /api/trash/cards/abc)"
-          if [ "$t5" = board ] && [ "$got" != board ]; then
-            echo "::warning::$config DELETE /api/trash/cards/abc : marqueur « ${got:-absent} » ; repli sur /api/trash/cards/999999999"
-            check DELETE /api/trash/cards/999999999 "$t5"
-          else
-            check DELETE /api/trash/cards/abc "$t5"
-          fi
-          check GET /api/cards/999999/attachments symfony
-          check GET /api/notifications symfony
+      - name: Tests e2e (Playwright, Chromium)
+        run: npx playwright test --project=chromium --grep-invert @convertisseur-arrete
 
-          # Interrupteur côté api (frontend.md §12.4 point 3) : non bloquant seulement si la commande
-          # n'existe pas encore ou lève encore le squelette « BackCodeur » (C0 à C4 verts dès le commit
-          # de tests, §12.6) ; sinon la sortie doit être exactement owner=… active=….
-          if [ "$t5" = board ]; then want_status="owner=board active=no"; else want_status="owner=api active=yes"; fi
-          status_rc=0
-          status_out="$($COMPOSE exec -T api php bin/console app:trash:purge-pass --status 2> "$RUNNER_TEMP/purge-status.err")" || status_rc=$?
-          if [ "$status_rc" -ne 0 ] && grep -qiE 'not defined|no commands defined|BackCodeur' "$RUNNER_TEMP/purge-status.err"; then
-            echo "::warning::$config : app:trash:purge-pass absente ou encore à l'état de squelette (BackCodeur), contrôle de l'interrupteur côté api ignoré"
-          else
-            [ "$status_rc" -eq 0 ] || fail "app:trash:purge-pass --status en échec (code $status_rc)"
-            [[ "$status_out" == *"$want_status" ]] || fail "interrupteur côté api « $status_out », attendu « $want_status »"
-            echo "$config api : $status_out"
-          fi
-
-          # D-T5-1 = b : api et board ni recréés ni redémarrés par la commutation de la purge.
-          for svc in api board; do
-            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
-            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
-              || fail "$svc recréé ou redémarré (Id, StartedAt ou RestartCount différent)"
-          done
-
-          state="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q identity)")"
-          [ "$state" = "$(cat "$RUNNER_TEMP/identity-state.ref")" ] \
-            || fail "identity recréé ou redémarré (Id, StartedAt ou RestartCount différent)"
-
-          cd frontend
-          rm -rf reports/e2e-junit.xml reports/e2e-html reports/e2e-artifacts
-          status=0
-          E2E_BASE_URL="$base" E2E_BACKEND="$config" E2E_BOARD_CONFIG="$config" \
-            E2E_BOARD_BACKEND="$t1" E2E_BOARD_T2_BACKEND="$t2" E2E_BOARD_T3_BACKEND="$t3" \
-            E2E_BOARD_T4_BACKEND="$t4" E2E_BOARD_T5_BACKEND="$t5" \
-            E2E_BOARD_STATE_DIR="$RUNNER_TEMP/e2e-board-state" CI=true \
-            npx playwright test --grep @board --project=chromium || status=$?
-          mkdir -p "reports/board/$config"
-          for item in reports/e2e-junit.xml reports/e2e-html reports/e2e-artifacts; do
-            [ ! -e "$item" ] || mv "$item" "reports/board/$config/"
-          done
-          [ "$status" -eq 0 ] || fail "e2e @board en échec (code $status)"
-
-          # Aucun test ignoré (skip, fixme, test non joué) et autant de tests exécutés que de
-          # tests listés avant le démarrage (frontend.md §6 et §9.3).
-          listed="${BOARD_TESTS_LISTED:-}"
-          [[ "$listed" =~ ^[1-9][0-9]*$ ]] || fail "total des tests @board listés absent ou nul"
-          junit="reports/board/$config/e2e-junit.xml"
+      - name: Aucun test ignoré, autant de tests exécutés que listés
+        if: ${{ !cancelled() }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          junit=reports/e2e-junit.xml
           [ -f "$junit" ] || fail "rapport JUnit absent"
           head="$(grep -m1 '<testsuites ' "$junit")" || fail "rapport JUnit illisible"
           attr() { printf '%s' "$head" | grep -oE " $1=\"[0-9]+\"" | grep -oE '[0-9]+'; }
           tests="$(attr tests)" || fail "rapport JUnit sans attribut tests"
           skipped="$(attr skipped)" || fail "rapport JUnit sans attribut skipped"
-          echo "::notice::$config (T1 $t1, T2 $t2, T3 $t3, T4 $t4, T5 $t5, purge $owner) : $tests tests @board, $skipped ignorés, $listed listés."
-          [ "$skipped" -eq 0 ] || fail "$skipped test(s) @board ignoré(s) : aucun skip ni fixme admis"
-          [ "$tests" -eq "$listed" ] || fail "$tests tests @board exécutés, $listed listés"
-          SCRIPT
+          echo "::notice::e2e : $tests tests, $skipped ignorés, ${TESTS_LISTED:-?} listés, ${TESTS_ALL:-?} avec le convertisseur arrêté."
+          [ "$skipped" -eq 0 ] || fail "$skipped test(s) ignoré(s) : aucun skip ni fixme admis"
+          [ "$tests" -eq "${TESTS_LISTED:-0}" ] || fail "$tests tests exécutés, ${TESTS_LISTED:-0} listés"
+          [ "$((TESTS_LISTED + TESTS_DOWN))" -eq "${TESTS_ALL:-0}" ] || fail "tests listés incomplets"
+          cp "$junit" reports/e2e-suite-junit.xml
 
-      # Droit de T4 (frontend.md §11.2, backend.md §B10 points 2 et 6) : accordé par db-init au
-      # démarrage ; contrôlé avant C1, sans afficher de secret : exactement SELECT et INSERT pour
-      # 'board'@'%' sur taskora.attachment.
-      - name: Droit INSERT sur attachment (T4)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+      - name: Preuve du passage par la gateway
+        if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}
+        working-directory: .
+        run: >-
+          docker/compat-runner/gateway-e2e.sh proof suite IDENTITY BOARD_T1 BOARD_T2 BOARD_T3 BOARD_T4 BOARD_T5
+          ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 NOTIFICATION_T1 NOTIFICATION_T2 IMPORT_T1 IMPORT_T2
+
+      - name: Preuve des doublures
+        if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}
+        working-directory: .
+        run: docker/compat-runner/e2e-doubles.sh proof
+
+      # SC-ATTACH-008, convertisseur en panne : après la preuve ci-dessus, qui n'admet aucun 502.
+      - name: Aperçu, convertisseur arrêté
+        if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          (cd .. && $COMPOSE stop converter)
+          npx playwright test --project=chromium --grep @convertisseur-arrete
+          head="$(grep -m1 '<testsuites ' reports/e2e-junit.xml)"
+          echo "$head"
+          [[ "$head" == *" tests=\"$TESTS_DOWN\""* && "$head" == *' skipped="0"'* ]] \
+            || { echo "::error::tests @convertisseur-arrete non joués, ou ignorés"; exit 1; }
+
+      # Contrôle de fuite, à chaque passage (repris d'attachment-compat) : aucun secret, jeton, URL présignée,
+      # clé de stockage, nom de fichier ni trace de pile dans les journaux.
+      - name: Aucune fuite dans les journaux
+        if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}
         working-directory: .
         run: |
           set -euo pipefail
-          # shellcheck disable=SC2016 # la variable est développée dans le conteneur, pas ici
-          got="$($COMPOSE exec -T database sh -c 'mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" --batch --skip-column-names' <<'SQL'
-          SELECT IFNULL(GROUP_CONCAT(PRIVILEGE_TYPE ORDER BY PRIVILEGE_TYPE SEPARATOR ','), '')
-          FROM information_schema.TABLE_PRIVILEGES
-          WHERE GRANTEE = "'board'@'%'" AND TABLE_SCHEMA = 'taskora' AND TABLE_NAME = 'attachment';
-          SQL
-          )"
-          [ "$got" = INSERT,SELECT ] \
-            || { echo "::error::droits de board sur taskora.attachment : « $got », attendu INSERT,SELECT"; exit 1; }
-          echo "board : SELECT et INSERT sur taskora.attachment."
+          dir="$RUNNER_TEMP/leak"
+          mkdir -p "$dir"
+          $COMPOSE logs --no-color > "$dir/compose-e2e.log" 2>&1
+          $COMPOSE logs --no-color --no-log-prefix attachment > "$dir/attachment-e2e.log" 2>&1
+          docker/compat-runner/attachment-leak-check.sh "$dir"
 
-      # Ordre obligatoire C1 → C5 → C4 → C3 → C2 → C0 (frontend.md §12.1) ; un échec n'arrête pas
-      # les configurations suivantes (les tests d'enchaînement échouent alors avec un message explicite).
-      # C5 reste rouge tant que l'implémentation T5 de board-service n'est pas sur la branche (§12.6) :
-      # ni continue-on-error ni exclusion.
-      - name: e2e @board, C1 (T1 → board, T2 à T5 → Symfony, purge Symfony)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C1 board:8080 api:80 api:80 api:80 api:80
-
-      - name: e2e @board, C5 (T1 à T5 → board, purge board)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C5 board:8080 board:8080 board:8080 board:8080 board:8080
-
-      - name: e2e @board, C4 (T1 à T4 → board, T5 → Symfony, retour de T5 seule, purge Symfony)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C4 board:8080 board:8080 board:8080 board:8080 api:80
-
-      - name: e2e @board, C3 (T1 à T3 → board, T4 et T5 → Symfony)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C3 board:8080 board:8080 board:8080 api:80 api:80
-
-      - name: e2e @board, C2 (T1 et T2 → board, T3 à T5 → Symfony)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C2 board:8080 board:8080 api:80 api:80 api:80
-
-      - name: e2e @board, C0 (T1 à T5 → Symfony)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
-        working-directory: .
-        run: bash "$RUNNER_TEMP/e2e-board-config.sh" C0 api:80 api:80 api:80 api:80 api:80
-
-      # D-T5-1 = b, contrôle final : api et board identiques à l'état relevé avant C1 (aucune recréation
-      # ni redémarrage pendant les six configurations), comme web et identity (contrôlés par le script).
-      - name: api et board non recréés (Id, StartedAt, RestartCount)
-        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+      # Aucun jeton, mot de passe ni secret dans les journaux avant leur publication ; sans état, rien n'est publié.
+      - name: Journaux (échec seulement), sans secret
+        id: logs
+        if: failure()
         working-directory: .
         run: |
-          for svc in api board; do
-            now="$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$($COMPOSE ps -q "$svc")")"
-            [ "$now" = "$(cat "$RUNNER_TEMP/$svc-state.ref")" ] \
-              || { echo "::error::$svc recréé ou redémarré pendant les configurations (Id, StartedAt ou RestartCount différent)"; exit 1; }
-            echo "$svc inchangé."
-          done
-
-      # Contrôle de fuite AVANT toute publication : valeurs éphémères ou jeton eyJ….eyJ… → rien n'est publié.
-      - name: Contrôle de fuite des rapports
-        id: scan-reports
-        if: always()
-        run: |
-          [ -d reports ] || { echo "clean=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          leak=0
-          for name in $SECRET_NAMES; do
-            if [ -n "${!name:-}" ] && grep -rqaF -- "${!name}" reports; then leak=1; fi
-          done
-          if grep -rqaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' reports; then leak=1; fi
-          if [ "$leak" = 1 ]; then
-            rm -rf reports
-            echo "clean=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Les rapports e2e contiennent un secret ou un jeton : non publiés."
-            exit 1
-          fi
-          echo "clean=true" >> "$GITHUB_OUTPUT"
-      - name: Rapports e2e
-        if: always() && steps.scan-reports.outputs.clean == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: frontend-e2e-board
-          retention-days: 14
-          if-no-files-found: ignore
-          path: frontend/reports/board/
-
-      # Toujours exécuté et bloquant, comme board-compat (§B3.7) : secrets, jeton, e-mail en INFO,
-      # donnée T4 (t4-secret-) et T5 (t5-secret-) dans les journaux de board. Exécuté même si les tests sont verts.
-      - name: Contrôle de fuite des journaux compose
-        id: scan-logs
-        if: always()
-        working-directory: .
-        run: |
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/compose-logs"
-          log="$RUNNER_TEMP/compose-logs/compose.log"
-          $COMPOSE logs --no-color > "$log" 2>&1 || true
-          leak=""
-          for name in $SECRET_NAMES; do
-            if [ -n "${!name:-}" ] && grep -qaF -- "${!name}" "$log"; then leak="$leak $name"; fi
+          $COMPOSE logs --no-color --timestamps > "$RUNNER_TEMP/compose-logs/compose.log" 2>&1
+          for name in $SECRET_NAMES NOTIFICATION_VAPID_PRIVATE_KEY; do
+            value="${!name:-}"
+            [ -z "$value" ] || ! grep -qF -- "$value" "$RUNNER_TEMP/compose-logs/compose.log" \
+              || { rm -f "$RUNNER_TEMP/compose-logs/compose.log"; echo "::error::secret présent dans les journaux : non publiés"; exit 1; }
           done
-          if grep -qaE 'eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+' "$log"; then leak="$leak jeton-JWT"; fi
-          if $COMPOSE logs --no-color board 2>/dev/null | grep -E '(^|[^A-Z])INFO([^A-Z]|$)' | grep -qiE '@exemple\.test'; then
-            leak="$leak e-mail-en-INFO(board)"
-          fi
-          # frontend.md §11.4 point 5 (SC-BOARD-026) : aucun contenu de commentaire des specs T4
-          # (motif t4-secret-) dans les journaux de board, quel que soit le niveau.
-          if $COMPOSE logs --no-color board 2>/dev/null | grep -qF 't4-secret-'; then
-            leak="$leak donnée-T4(board)"
-          fi
-          # frontend.md §12.4 point 7 : motif t5-secret- (titres et noms de fichiers des specs T5) absent
-          # des journaux de board quel que soit le niveau, et des lignes d'api relatives à
-          # /internal/storage/release (libération des fichiers, B-ADR-17).
-          if $COMPOSE logs --no-color board 2>/dev/null | grep -qF 't5-secret-'; then
-            leak="$leak donnée-T5(board)"
-          fi
-          if $COMPOSE logs --no-color api 2>/dev/null | grep -F '/internal/storage/release' | grep -qF 't5-secret-'; then
-            leak="$leak donnée-T5(api,/internal/storage/release)"
-          fi
-          if [ -n "$leak" ]; then
-            rm -f "$log"
-            echo "clean=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Fuite dans les journaux compose :$leak (journaux non publiés)."
+          if grep -qE 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.|[Bb]earer [A-Za-z0-9_-]{20,}' "$RUNNER_TEMP/compose-logs/compose.log"; then
+            rm -f "$RUNNER_TEMP/compose-logs/compose.log"
+            echo "::error::jeton présent dans les journaux : non publiés"
             exit 1
           fi
-          echo "clean=true" >> "$GITHUB_OUTPUT"
-      - name: Publier les journaux compose
-        if: failure() && steps.scan-logs.outputs.clean == 'true'
+
+      - name: Publier rapports et preuves
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: frontend-compose-logs-board
+          name: frontend-e2e
           retention-days: 14
           if-no-files-found: ignore
+          path: |
+            frontend/reports/e2e-suite-junit.xml
+            frontend/reports/e2e-html/
+            frontend/gateway-e2e-results/
+
+      - name: Publier les journaux
+        if: ${{ failure() && steps.logs.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-compose-logs
+          retention-days: 14
           path: ${{ runner.temp }}/compose-logs/
 
-      - name: Arrêter la stack (projet taskora-ci-e2e-board)
+      - name: Arrêter la pile (projet taskora-ci-e2e)
         if: always()
         working-directory: .
         run: $COMPOSE down -v --remove-orphans
@@ -836,7 +439,7 @@ jobs:
   # Publication des JUnit dans l'onglet Checks : seul job avec checks: write,
   # ignoré pour les PR venant d'un fork (jeton en lecture seule).
   frontend-test-report:
-    needs: [frontend-unit, frontend-e2e-identity, frontend-e2e-board]
+    needs: [frontend-unit, frontend-e2e]
     if: >-
       always() &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -862,13 +465,8 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
-          pattern: frontend-e2e-identity-*
+          name: frontend-e2e
           path: test-reports/e2e
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: frontend-e2e-board
-          path: test-reports/e2e-board
       - uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
         with:
           name: frontend unit tests
@@ -878,15 +476,8 @@ jobs:
           fail-on-empty: false
       - uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
         with:
-          name: frontend e2e identity
-          path: "test-reports/e2e/**/e2e-junit.xml"
-          reporter: java-junit
-          fail-on-error: false
-          fail-on-empty: false
-      - uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
-        with:
-          name: frontend e2e board
-          path: "test-reports/e2e-board/**/e2e-junit.xml"
+          name: frontend e2e
+          path: "test-reports/e2e/**/e2e-suite-junit.xml"
           reporter: java-junit
           fail-on-error: false
           fail-on-empty: false

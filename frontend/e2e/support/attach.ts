@@ -1,4 +1,4 @@
-import { APIRequestContext, APIResponse, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, APIResponse, expect, Page } from '@playwright/test';
 
 import { TestAccount } from './accounts';
 import { bearer } from './boards';
@@ -12,63 +12,17 @@ import {
 } from './notif-attach';
 
 // Aides des e2e @attachment : fichiers synthétiques créés dans le test (aucun fichier dans le
-// dépôt, aucune donnée réelle), envoyés par l'API ; l'amont d'attachment-service est contrôlé
-// quand il est déclaré (E2E_ATTACHMENT_T1_BACKEND, E2E_ATTACHMENT_T2_BACKEND).
-
-/** Amont déclaré par la variable `E2E_*` (absente ou vide : `undefined`). */
-export function declaredBackend(variable: string): string | undefined {
-  const value = process.env[variable];
-  return value === '' ? undefined : value;
-}
-
-/** Annotation du test en cours, visible dans le rapport Playwright. */
-export function annotate(type: string, description: string): void {
-  test.info().annotations.push({ description, type });
-}
-
-/** Signale dans le rapport que des assertions strictes ne sont pas jouées, faute d'amont déclaré. */
-export function annotateUndeclared(variable: string, what: string): void {
-  if (declaredBackend(variable) === undefined) {
-    annotate('assertions-sautées', `${variable} non déclarée : ${what}`);
-  }
-}
-
-/**
- * Statuts d'un refus dont le code dépend de l'amont : le statut exact quand l'amont est déclaré,
- * les deux sinon (avec annotation).
- */
-export function refusalStatuses(variable: string, symfony: number, attachment: number): number[] {
-  const declared = declaredBackend(variable);
-  if (declared === 'symfony') return [symfony];
-  if (declared === 'attachment') return [attachment];
-  annotateUndeclared(
-    variable,
-    `statut exact du refus (${symfony} Symfony, ${attachment} attachment)`,
-  );
-  return [symfony, attachment];
-}
+// dépôt, aucune donnée réelle), envoyés par l'API ; le marqueur d'attachment-service est exigé.
 
 /**
  * Nom réellement servi par l'amont : `Content-Disposition` de `<url>?download=1`, sans passer par
- * l'attribut `download` du front. Garanti par attachment-service seulement (DV-10 : le pilote
- * `local` de Symfony ne pose pas l'en-tête).
+ * l'attribut `download` du front.
  */
 export async function expectServedName(
   request: APIRequestContext,
   url: string,
   name: string,
 ): Promise<void> {
-  const variable = 'E2E_ATTACHMENT_T1_BACKEND';
-  if (declaredBackend(variable) !== 'attachment') {
-    annotateUndeclared(variable, `nom servi « ${name} » (Content-Disposition) non vérifié`);
-    if (declaredBackend(variable) === 'symfony') {
-      annotate(
-        'écart',
-        `DV-10 : pilote local de Symfony sans Content-Disposition, nom servi « ${name} » non vérifiable`,
-      );
-    }
-    return;
-  }
   const response = await request.get(`${url.split('?')[0]}?download=1`, { maxRedirects: 0 });
   expect(response.status(), url).toBe(200);
   const disposition = response.headers()['content-disposition'];

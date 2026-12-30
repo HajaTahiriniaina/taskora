@@ -7,14 +7,12 @@ import {
   api,
   attach,
   boardWithLists,
-  byT2,
   call,
   CardDetailDto,
   cardModal,
   cardTile,
   createCard,
   expectError,
-  expectNoMarker,
   expectNotificationsExactly,
   expectT2Upstream,
   filePayload,
@@ -30,6 +28,7 @@ import {
   uploadFile,
   waitNotifications,
 } from './support/cards';
+import { expectAttachmentT2Backend } from './support/notif-attach';
 
 // Échéance, achèvement, couverture et rendu de la description (docs/specs/cards.md,
 // phase-3-board-service.md §7.3), tranche T2.
@@ -58,7 +57,7 @@ test.describe('Échéance des cartes', () => {
   test.use({ timezoneId: 'Europe/Paris' });
 
   test(
-    'SC-CARD-013 — sélecteur de date de la fiche : échéance enregistrée, activités due_set / due_removed, notification card_due ; même date renvoyée (E32 selon l’amont)',
+    'SC-CARD-013 — sélecteur de date de la fiche : échéance enregistrée, activités due_set / due_removed, notification card_due ; même date renvoyée (E32)',
     { tag: '@board' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-CARD-013', 'Alice');
@@ -106,21 +105,14 @@ test.describe('Échéance des cartes', () => {
       const due = { dueDate: '2026-12-01T16:00:00.000Z' };
       await patchCard(request, alice, card.id, due);
       await patchCard(request, alice, card.id, due);
-      // E32 (ordre de travail §1.3) : board-service ne renotifie pas. Symfony renotifie ; et comme
-      // il relit l'échéance en heure de Paris (E31), il voit un changement et journalise à nouveau.
-      const expected = byT2({
-        board: { activities: 2, notices: 2 },
-        symfony: { activities: 3, notices: 3 },
-      });
-      expect(await activitiesOfType(request, alice, card.id, 'due_set')).toHaveLength(
-        expected.activities,
-      );
-      await dueNotices(expected.notices, 'même date renvoyée deux fois');
+      // E32 (ordre de travail §1.3) : la même date ne renotifie pas et n'est pas rejournalisée.
+      expect(await activitiesOfType(request, alice, card.id, 'due_set')).toHaveLength(2);
+      await dueNotices(2, 'même date renvoyée deux fois');
     },
   );
 
   test(
-    'SC-CARD-042 — l’instant choisi à Paris (hiver et été) réaffiché après rechargement ; filtre « en retard » (E31 selon l’amont)',
+    'SC-CARD-042 — l’instant choisi à Paris (hiver et été) réaffiché après rechargement ; filtre « en retard » (E31)',
     { tag: '@board' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-CARD-042', 'Alice');
@@ -131,20 +123,13 @@ test.describe('Échéance des cartes', () => {
       for (const season of [
         {
           chosen: '2026-12-01T17:00',
-          // E31 (B-ADR-11 §2) : board-service relit en UTC, le même instant. Symfony relit
-          // l'heure UTC stockée comme une heure de Paris : écart constaté, non corrigé.
-          reread: byT2({
-            board: { input: '2026-12-01T17:00', value: '2026-12-01T16:00:00+00:00' },
-            symfony: { input: '2026-12-01T16:00', value: '2026-12-01T16:00:00+01:00' },
-          }),
+          // E31 (B-ADR-11 §2) : relu en UTC, le même instant.
+          reread: { input: '2026-12-01T17:00', value: '2026-12-01T16:00:00+00:00' },
           sent: '2026-12-01T16:00:00.000Z',
         },
         {
           chosen: '2027-07-15T17:00',
-          reread: byT2({
-            board: { input: '2027-07-15T17:00', value: '2027-07-15T15:00:00+00:00' },
-            symfony: { input: '2027-07-15T15:00', value: '2027-07-15T15:00:00+02:00' },
-          }),
+          reread: { input: '2027-07-15T17:00', value: '2027-07-15T15:00:00+00:00' },
           sent: '2027-07-15T15:00:00.000Z',
         },
       ]) {
@@ -166,10 +151,8 @@ test.describe('Échéance des cartes', () => {
       await patchCard(request, alice, late.id, { dueDate: minutes(-30) });
       await patchCard(request, alice, soon.id, { dueDate: minutes(30) });
       const overdue = await listCards(request, alice, lists[0].id, '?due=overdue');
-      // E31 : sur Symfony, la comparaison à l'heure de Paris classe en retard une échéance future.
-      expect(overdue.items.map((c) => c.title)).toEqual(
-        byT2({ board: ['Passée'], symfony: ['Passée', 'À venir'] }),
-      );
+      // E31 : la comparaison se fait en UTC, l'échéance future n'est pas en retard.
+      expect(overdue.items.map((c) => c.title)).toEqual(['Passée']);
     },
   );
 });
@@ -240,7 +223,7 @@ test.describe('Achèvement, couverture et description', () => {
       await (await chooser).setFiles(filePayload(await pngFile(page, 'jointe.png')));
       const uploadResponse = await uploaded;
       expect(uploadResponse.status()).toBe(201);
-      expectNoMarker(uploadResponse);
+      expectAttachmentT2Backend(uploadResponse);
       const image = (await uploadResponse.json()) as CardDetailDto['attachments'][number];
 
       const covered = waitApi(page, 'PATCH', url);
@@ -358,7 +341,7 @@ test.describe('Achèvement, couverture et description', () => {
       await (await chooser).setFiles(filePayload(await pngFile(page, 'importee.png')));
       const uploadResponse = await uploaded;
       expect(uploadResponse.status()).toBe(201);
-      expectNoMarker(uploadResponse);
+      expectAttachmentT2Backend(uploadResponse);
       const imported = (await uploadResponse.json()) as CardDetailDto['attachments'][number];
       const importedCover = await chosen;
       expect(importedCover.status()).toBe(200);

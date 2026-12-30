@@ -108,12 +108,11 @@ class RoutingTableNginxParityTest {
 
   @Test
   @DisplayName(
-      "SC-GW-001 — limites : /api/notificationsX, trello-files et POST /content restent sur l'amont par défaut")
+      "SC-GW-001, SC-RETRAIT-007 — limites : /api/notificationsX, trello-files et /api/pushX n'ont aucun service et rendent 404")
   void namedLimitsStayOnDefaultUpstream() throws Exception {
-    get("GET", "/api/notificationsX");
-    get("GET", "/api/boards/1/trello-files/x");
-    get("POST", "/api/attachments/1/content");
-    get("GET", "/api/pushX");
+    assertThat(get("GET", "/api/notificationsX")).isEqualTo(404);
+    assertThat(get("GET", "/api/boards/1/trello-files/x")).isEqualTo(404);
+    assertThat(get("GET", "/api/pushX")).isEqualTo(404);
 
     assertThat(FIX.totalHits()).as("aucun service n'a reçu ces requêtes").isZero();
   }
@@ -131,19 +130,19 @@ class RoutingTableNginxParityTest {
 
   @Test
   @DisplayName(
-      "SC-GW-001 — GET et HEAD /api/attachments/{id}/content suivent ATTACHMENT_T1 ; les autres méthodes non")
-  void attachmentContentFollowsMethod() throws Exception {
-    assertThat(get("GET", "/api/attachments/1/content")).isEqualTo(200);
-    assertThat(get("HEAD", "/api/attachments/2/content")).isEqualTo(200);
-    int hitsBefore =
-        FIX.server("ATTACHMENT_T1_UPSTREAM")
-            .findAll(WireMock.anyRequestedFor(WireMock.anyUrl()))
-            .size();
-    get("DELETE", "/api/attachments/3/content");
-    get("PATCH", "/api/attachments/3/content");
+      "SC-GW-001, SC-RETRAIT-008 — toutes les méthodes de /api/attachments/{id}/content suivent ATTACHMENT_T1")
+  void attachmentContentFollowsT1ForEveryMethod() throws Exception {
+    List<String> methods = List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+    for (String method : methods) {
+      assertThat(get(method, "/api/attachments/3/content")).as(method).isEqualTo(200);
+    }
 
-    assertThat(hitsBefore).isEqualTo(2);
-    assertThat(FIX.totalHits()).isEqualTo(2);
+    assertThat(
+            FIX.server("ATTACHMENT_T1_UPSTREAM")
+                .findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+        .extracting(r -> r.getMethod().getName())
+        .containsExactlyInAnyOrderElementsOf(methods);
+    assertThat(FIX.totalHits()).isEqualTo(methods.size());
   }
 
   @Test

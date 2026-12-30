@@ -13,7 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Client de {@code POST /internal/attachments/{id}/thumbnail} (Symfony, symfony.internal.yaml,
+ * Client de {@code POST /internal/attachments/{id}/thumbnail} (Symfony, effects.internal.yaml,
  * {@code ensureThumbnail}, B-ADR-14 point 7), secret {@code INTERNAL_SECRET_BOARD_TO_SYMFONY} (U12,
  * jamais un jeton d'utilisateur), connexion 1 s, lecture 4 s. Appelé <b>avant</b> la transaction.
  * Tout échec — délai dépassé, connexion coupée, statut autre que 200, corps illisible ou sans
