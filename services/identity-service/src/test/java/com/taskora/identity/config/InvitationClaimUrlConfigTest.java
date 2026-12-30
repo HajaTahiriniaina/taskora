@@ -34,18 +34,18 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Ordre de travail phase 3 §5.1 (U12, board-migration.md §5.3) — URL et secret de consommation des
- * invitations configurables : {@code identity.invitations.claim-url} ({@code INVITATION_CLAIM_URL},
- * défaut {@code SYMFONY_INTERNAL_URL}) et {@code identity.invitations.claim-secret} ({@code
- * INVITATION_CLAIM_SECRET}, défaut {@code INTERNAL_API_SECRET}), utilisés ENSEMBLE par {@code
- * SymfonyInvitationClaimClient}. Deux cibles WireMock (Symfony « A », board-service « B ») qui
- * n'acceptent chacune que leur secret : un message envoyé à la mauvaise cible avec le mauvais
- * secret → 401 → {@code FAILED}. Secret de claim vide → refus de démarrer. Rien d'autre ne change.
+ * Ordre de travail phase 3 §5.1 (U12, board-migration.md §5.3), lot R6 — URL et secret de
+ * consommation des invitations : {@code identity.invitations.claim-url} ({@code
+ * INVITATION_CLAIM_URL}) et {@code identity.invitations.claim-secret} ({@code
+ * INVITATION_CLAIM_SECRET}), obligatoires, sans repli, utilisés ENSEMBLE par {@code
+ * SymfonyInvitationClaimClient}. Deux cibles WireMock (ancienne adresse « A », board-service « B »)
+ * qui n'acceptent chacune que leur secret : un message envoyé à la mauvaise cible avec le mauvais
+ * secret → 401 → {@code FAILED}. Les anciennes variables de Symfony sont sans effet.
  */
 class InvitationClaimUrlConfigTest {
   private static final String PATH = "/internal/invitations/claim";
 
-  /** Secret accepté par la cible A (Symfony) : celui d'ApiTestBase (INTERNAL_API_SECRET). */
+  /** Ancien secret, seul accepté par la cible A ; aussi le défaut de claim d'ApiTestBase. */
   static final String SECRET_A = ApiTestBase.INTERNAL_SECRET;
 
   /** Secret accepté par la cible B (board-service) : INTERNAL_SECRET_IDENTITY_TO_BOARD. */
@@ -122,8 +122,8 @@ class InvitationClaimUrlConfigTest {
   }
 
   @Nested
-  @DisplayName("Défaut : sans INVITATION_CLAIM_URL ni INVITATION_CLAIM_SECRET")
-  class Defaults extends ClaimScenario {
+  @DisplayName("Anciennes variables quelconques : sans effet")
+  class OldVariablesIgnored extends ClaimScenario {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
       start();
@@ -131,16 +131,45 @@ class InvitationClaimUrlConfigTest {
       r.add("INTERNAL_API_SECRET", () -> SECRET_A);
       r.add("identity.symfony.internal-url", TARGET_A::baseUrl);
       r.add("identity.symfony.internal-secret", () -> SECRET_A);
+      r.add("INVITATION_CLAIM_URL", TARGET_B::baseUrl);
+      r.add("INVITATION_CLAIM_SECRET", () -> SECRET_B);
     }
 
     @org.junit.jupiter.api.Test
     @DisplayName(
-        "§5.1 — défaut : URL = SYMFONY_INTERNAL_URL, secret = INTERNAL_API_SECRET → livré à Symfony (A)")
-    void defaultsToSymfony() throws Exception {
+        "§5.1 (R6) — anciennes variables quelconques : livré à B avec le secret de claim, rien à"
+            + " l'ancienne adresse")
+    void noEffect() throws Exception {
       assertThat(registerAndClaimStatus()).isEqualTo("DELIVERED");
-      assertThat(calls(TARGET_A)).hasSize(1);
-      assertThat(calls(TARGET_A).getFirst().getHeader("X-Internal-Secret")).isEqualTo(SECRET_A);
-      assertThat(calls(TARGET_B)).isEmpty();
+      assertThat(calls(TARGET_B)).hasSize(1);
+      assertThat(calls(TARGET_B).getFirst().getHeader("X-Internal-Secret")).isEqualTo(SECRET_B);
+      assertThat(calls(TARGET_A)).isEmpty();
+    }
+  }
+
+  @Nested
+  @DisplayName("Anciennes variables vides : sans effet")
+  class EmptyOldVariablesIgnored extends ClaimScenario {
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry r) {
+      start();
+      r.add("SYMFONY_INTERNAL_URL", () -> "");
+      r.add("INTERNAL_API_SECRET", () -> "");
+      r.add("identity.symfony.internal-url", () -> "");
+      r.add("identity.symfony.internal-secret", () -> "");
+      r.add("INVITATION_CLAIM_URL", TARGET_B::baseUrl);
+      r.add("INVITATION_CLAIM_SECRET", () -> SECRET_B);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName(
+        "§5.1 (R6) — anciennes variables vides : livré à B avec le secret de claim, rien à"
+            + " l'ancienne adresse")
+    void noEffect() throws Exception {
+      assertThat(registerAndClaimStatus()).isEqualTo("DELIVERED");
+      assertThat(calls(TARGET_B)).hasSize(1);
+      assertThat(calls(TARGET_B).getFirst().getHeader("X-Internal-Secret")).isEqualTo(SECRET_B);
+      assertThat(calls(TARGET_A)).isEmpty();
     }
   }
 
@@ -150,8 +179,6 @@ class InvitationClaimUrlConfigTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
       start();
-      r.add("identity.symfony.internal-url", TARGET_A::baseUrl);
-      r.add("identity.symfony.internal-secret", () -> SECRET_A);
       r.add("identity.invitations.claim-url", TARGET_B::baseUrl);
       r.add("identity.invitations.claim-secret", () -> SECRET_B);
     }
@@ -173,10 +200,6 @@ class InvitationClaimUrlConfigTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
       start();
-      r.add("SYMFONY_INTERNAL_URL", TARGET_A::baseUrl);
-      r.add("INTERNAL_API_SECRET", () -> SECRET_A);
-      r.add("identity.symfony.internal-url", TARGET_A::baseUrl);
-      r.add("identity.symfony.internal-secret", () -> SECRET_A);
       r.add("INVITATION_CLAIM_URL", TARGET_B::baseUrl);
       r.add("INVITATION_CLAIM_SECRET", () -> SECRET_B);
     }
@@ -197,15 +220,13 @@ class InvitationClaimUrlConfigTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry r) {
       start();
-      r.add("identity.symfony.internal-url", TARGET_A::baseUrl);
-      r.add("identity.symfony.internal-secret", () -> SECRET_A);
       r.add("identity.invitations.claim-url", TARGET_B::baseUrl);
       r.add("identity.invitations.claim-secret", () -> SECRET_A);
     }
 
     @org.junit.jupiter.api.Test
     @DisplayName(
-        "§5.1 / U12 — board-service (B) reçoit le secret de Symfony → 401 → FAILED (non rejouable)")
+        "§5.1 / U12 — board-service (B) reçoit un autre secret → 401 → FAILED (non rejouable)")
     void wrongSecretFails() throws Exception {
       assertThat(registerAndClaimStatus()).isEqualTo("FAILED");
       assertThat(calls(TARGET_B)).hasSize(1);
@@ -232,12 +253,14 @@ class InvitationClaimUrlConfigTest {
       props.put("identity.jwt.ttl", "604800");
       props.put("identity.legacy.schema", "taskora");
       props.put("identity.legacy.zone", "Europe/Paris");
-      props.put("identity.symfony.internal-url", "http://api:80");
-      props.put("identity.symfony.internal-secret", SECRET_A);
       props.put("identity.password.bcrypt-cost", "4");
       props.put("identity.outbox.relay.enabled", "false");
-      props.put("identity.invitations.claim-url", claimUrl);
-      props.put("identity.invitations.claim-secret", claimSecret);
+      if (claimUrl != null) {
+        props.put("identity.invitations.claim-url", claimUrl);
+      }
+      if (claimSecret != null) {
+        props.put("identity.invitations.claim-secret", claimSecret);
+      }
       return new ApplicationContextRunner()
           .withUserConfiguration(PropertiesOnly.class)
           .withInitializer(context ->
@@ -297,6 +320,44 @@ class InvitationClaimUrlConfigTest {
                 .doesNotContain(SECRET_A);
           });
       assertThat(output.getAll()).doesNotContain(SECRET_B).doesNotContain(SECRET_A);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName(
+        "§5.1 (R6) — INVITATION_CLAIM_SECRET ou INVITATION_CLAIM_URL absent → démarrage refusé,"
+            + " variable nommée, sans repli")
+    void absentClaimVariableRefused() {
+      for (String[] c :
+          new String[][] {
+            {null, "http://board:8080", "INVITATION_CLAIM_SECRET"},
+            {SECRET_B, null, "INVITATION_CLAIM_URL"},
+            {null, null, "INVITATION_CLAIM_URL"}
+          }) {
+        runner(c[0], c[1])
+            .run(context -> {
+              assertThat(context).hasFailed();
+              List<String> messages = new ArrayList<>();
+              for (Throwable t = context.getStartupFailure(); t != null; t = t.getCause()) {
+                messages.add(String.valueOf(t.getMessage()));
+              }
+              assertThat(String.join("\n", messages)).contains(c[2]).doesNotContain(SECRET_B);
+            });
+      }
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName(
+        "§5.1 (R6) — application.yml : les deux variables de claim, vides par défaut, aucune de"
+            + " Symfony")
+    void applicationYml() throws java.io.IOException {
+      String yml =
+          java.nio.file.Files.readString(
+              java.nio.file.Path.of("src/main/resources/application.yml"));
+      assertThat(yml)
+          .contains("${INVITATION_CLAIM_URL:}")
+          .contains("${INVITATION_CLAIM_SECRET:}")
+          .doesNotContain("SYMFONY_INTERNAL_URL")
+          .doesNotContain("INTERNAL_API_SECRET");
     }
 
     @ParameterizedTest(name = "claim-url = \"{0}\"")
