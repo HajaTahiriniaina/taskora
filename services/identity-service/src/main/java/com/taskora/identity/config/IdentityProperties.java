@@ -12,27 +12,21 @@ import org.springframework.boot.convert.DurationUnit;
 /**
  * Propriétés identity.* (A13) : toutes alimentées par des variables d'environnement.
  *
- * <p>La liaison échoue au démarrage si INTERNAL_API_SECRET est absent ou blanc (A18, SC-IDENT-036).
+ * <p>La liaison échoue au démarrage si INVITATION_CLAIM_URL ou INVITATION_CLAIM_SECRET est absent
+ * ou blanc (A18, SC-IDENT-036).
  */
 @ConfigurationProperties("identity")
 public record IdentityProperties(
-    Jwt jwt,
-    Legacy legacy,
-    Symfony symfony,
-    Password password,
-    Outbox outbox,
-    @Nullable Invitations invitations) {
-
-  static final String MISSING_INTERNAL_SECRET = "INTERNAL_API_SECRET doit être défini et non vide.";
+    Jwt jwt, Legacy legacy, Password password, Outbox outbox, Invitations invitations) {
 
   /**
    * Valide les propriétés liées.
    *
-   * @throws IllegalStateException si la section identity.symfony est absente (donc sans secret)
+   * @throws IllegalStateException si la section identity.invitations est absente (donc sans URL)
    */
   public IdentityProperties {
-    if (symfony == null) {
-      throw new IllegalStateException(MISSING_INTERNAL_SECRET);
+    if (invitations == null) {
+      throw new IllegalStateException(Invitations.INVALID_CLAIM_URL);
     }
   }
 
@@ -58,42 +52,14 @@ public record IdentityProperties(
   public record Legacy(String schema, String zone) {}
 
   /**
-   * Endpoint Symfony transitoire /internal/invitations/claim et secret partagé.
-   *
-   * <p>Un secret absent, vide ou blanc ferait échouer définitivement chaque claim (401) : le
-   * service refuse donc de démarrer, avec un message qui nomme la variable sans jamais citer de
-   * valeur.
-   */
-  public record Symfony(String internalUrl, @Nullable String internalSecret) {
-
-    /**
-     * Valide le secret partagé.
-     *
-     * @throws IllegalStateException si le secret est absent, vide ou composé d'espaces
-     */
-    public Symfony {
-      if (internalSecret == null || internalSecret.isBlank()) {
-        throw new IllegalStateException(MISSING_INTERNAL_SECRET);
-      }
-    }
-
-    @Override
-    public String toString() {
-      return "Symfony[internalUrl=" + internalUrl + "]";
-    }
-  }
-
-  /**
-   * Consommation des invitations (ordre de travail phase 3 §5.2, U12) : URL et secret utilisés
-   * ensemble, lus au moment de l'envoi ; par défaut ceux de Symfony ({@code SYMFONY_INTERNAL_URL},
-   * {@code INTERNAL_API_SECRET}). À la bascule de T1 : board-service et {@code
-   * INTERNAL_SECRET_IDENTITY_TO_BOARD}.
+   * Consommation des invitations par board-service (U12) : URL et secret obligatoires, sans repli,
+   * utilisés ensemble et lus au moment de l'envoi.
    *
    * @param claimUrl URL de base ({@code INVITATION_CLAIM_URL})
    * @param claimSecret secret envoyé ({@code INVITATION_CLAIM_SECRET}), jamais dans {@link
    *     #toString()}
    */
-  public record Invitations(String claimUrl, @Nullable String claimSecret) {
+  public record Invitations(String claimUrl, String claimSecret) {
 
     static final String MISSING_CLAIM_SECRET =
         "INVITATION_CLAIM_SECRET doit être défini et non vide.";
