@@ -1,0 +1,237 @@
+# Application mobile Taskora (Ionic + Capacitor, Android, hors ligne)
+
+Plan établi en lecture seule : rien n'a été modifié, installé ni exécuté dans Docker, aucun `.env` lu. Périmètre retenu : **Android seulement**, consultable et utilisable **hors ligne**, iOS possible plus tard.
+
+## 0. Versions (vérifiées sur le web le 30/12/2026)
+
+| Élément | Cible | Sur le Mac ou dans le front | Action |
+|---|---|---|---|
+| Capacitor | [9.2.1](https://registry.npmjs.org/@capacitor/cli/latest) | absent | à ajouter |
+| @ionic/angular | [9.1.2](https://registry.npmjs.org/@ionic/angular/latest), [Angular 18 à 22](https://ionicframework.com/docs/reference/support), zoneless par défaut | Angular ^22.3, zoneless | compatible |
+| Node | [24 minimum](https://capacitorjs.com/docs/updating/9-0) ; [Angular 22](https://angular.dev/reference/versions) demande ^24.15 sur la branche 24 | par défaut **16.20.1** ; 24.23.0 déjà présent dans nvm | `nvm use 24` et un `.nvmrc` |
+| Android Studio | [2026.1.4 minimum](https://capacitorjs.com/docs/getting-started/environment-setup) | **2025.3** | mettre à jour |
+| SDK Android | min API 26, compile/target API 37 | plateformes jusqu'à 36 (build-tools 37.0.0 présents) | installer l'API 37 |
+| JDK / Gradle / AGP | [JDK 17 minimum](https://developer.android.com/build/releases/agp-9-4-0-release-notes), Gradle 9.8.2, AGP 9.4.1 | JDK 17 et 21 présents | rien |
+| Émulateur | image avec Google Play (nécessaire pour les notifications) | aucun détecté dans `~/.android/avd` | en créer un |
+
+## 1. Réutilisation du front et organisation
+
+**Réutilisable presque tel quel** (`frontend/src/app/`) :
+- `core/models.ts`, `core/api.service.ts`, `core/search-keyword.ts`, `core/server-message.ts` ;
+- `pages/board/card-format.ts`, `pages/board/activity-text.ts` ;
+- `shared/rich-text.ts` (assainissement DOMPurify), `shared/time-ago.pipe.ts`, avatar, icônes.
+
+**À adapter :**
+- `api.service.ts` a `base = '/api'` en dur : rendre l'adresse injectable.
+- `auth.service.ts` lit `localStorage` de façon synchrone : introduire un stockage de jeton abstrait.
+- `auth.interceptor.ts` déconnecte sur tout 401 : comportement interdit sur mobile (la file hors ligne serait perdue).
+- Les URL relatives `/uploads/...` contenues dans les textes riches et les pièces jointes doivent devenir une adresse absolue ou un fichier local.
+- Le lien « copier » utilise `location.origin`, qui donnerait `https://localhost` : prévoir une adresse publique configurable.
+
+**À réécrire** : les écrans (`board.component.ts` fait 899 lignes, pensé pour le bureau), les dialogues sweetalert2 (remplacés par ceux d'Ionic), `push.service.ts` (Web Push).
+
+**Texte riche** : ne jamais éditer une description mise en forme dans une simple zone de texte, la mise en forme serait détruite. Réutiliser l'éditeur Tiptap avec une barre réduite, ou laisser en lecture seule.
+
+**Organisation recommandée : même dépôt, même workspace Angular.**
+- `frontend/projects/core` : bibliothèque partagée (modèles, API, logique pure).
+- `frontend/projects/mobile` : application Ionic, avec son dossier `android/`.
+- Un seul `package.json`, donc une seule version d'Angular.
+- Un projet séparé ferait diverger les modèles. Un simple alias TypeScript vers `frontend/src` risque de charger deux copies d'Angular.
+- À prévoir : `.dockerignore` (l'image web ne doit pas embarquer le mobile), filtres de chemins de la CI, et une fenêtre où les autres agents front ne touchent pas à `core/`.
+
+## 2. Hors ligne : la conception
+
+### 2.1 Stockage local
+
+| Option | Verdict |
+|---|---|
+| [`@capacitor-community/sqlite` 9.0.0](https://registry.npmjs.org/@capacitor-community/sqlite/latest) | **Recommandé** : Android et iOS, chiffrement SQLCipher, transactions |
+| IndexedDB | [Considéré comme temporaire](https://capacitorjs.com/docs/guides/storage), pas de chiffrement intégré : écarté |
+| Preferences | Petits réglages seulement |
+| SQLite « enterprise » d'Ionic | Offre commerciale, inutile ici |
+
+Point de vigilance : la version 9.0.0 date du 12/12/2026 et Capacitor 9 active R8 en build release. Les mainteneurs [signalaient ce risque](https://github.com/capacitor-community/sqlite/issues/716) : **tester une build release dès le lot 0**.
+
+SQLite reste derrière une interface `LocalStore`. Les écrans lisent **toujours** la base locale ; la synchronisation la met à jour.
+
+### 2.2 Ce qui est consultable hors ligne
+- Tableaux, listes, cartes non archivées, avec description, checklist, commentaires, étiquettes, membres, champs personnalisés.
+- Miniatures et couvertures : téléchargées automatiquement.
+- Pièces jointes complètes : à la demande (« disponible hors ligne »), avec plafonds (proposition : 25 Mo par fichier, 500 Mo au total ; la limite serveur est 100 Mo).
+- Aperçus PDF de documents Office : mis en cache seulement après une première ouverture en ligne. L'affichage d'un PDF dans la webview Android est à valider (pdf.js ou ouverture par une autre application).
+- Hors périmètre : historique d'activité, archives, corbeille.
+
+### 2.3 Synchronisation descendante
+Aujourd'hui les cartes sont paginées par liste et le détail se demande carte par carte. Ajouter `GET /api/boards/{id}/snapshot` (tout le tableau, avec `ETag`, réponse 304 si rien n'a changé). L'application remplace sa copie en une transaction, **sans écraser les opérations encore en attente**.
+
+**Recommandation : instantané complet avant tout delta.** Les tables métier n'ont pas de `updated_at`, et commentaires, checklists et étiquettes sont supprimés physiquement. Un delta `?since=` exigerait une révision par tableau, des traces de suppression (« tombstones ») et la couverture des écritures faites par attachment et import dans la même base. À faire seulement si le volume le justifie. Avec l'instantané, les suppressions sont prises en compte d'elles-mêmes. Un 403 ou 404 sur un tableau efface sa copie locale.
+
+### 2.4 Écriture hors ligne (file d'actions)
+Chaque modification devient une opération persistée : `{clé UUID, type, cible, champs, valeurs d'origine, version de base, état}`, rejouée dans l'ordre.
+
+**Changements côté Spring** (migrations Flyway, et mise à jour du schéma d'une base neuve) :
+1. **Idempotence** : en-tête `Idempotency-Key` sur les créations (carte, commentaire, élément de checklist, pièce jointe), mémorisé par utilisateur dans la même transaction que l'écriture, purgé après 30 jours. Aujourd'hui cet en-tête n'existe que sur les routes internes d'import.
+2. **Identifiants** : les `id` restent des entiers serveur. L'application utilise un identifiant provisoire local et le remplace à la confirmation, y compris dans les opérations suivantes. Le numéro `#12` d'une carte n'apparaît qu'après synchronisation.
+3. **Versions** : colonne `version` sur `card` et `checklist_item`, envoyée en `If-Match`, réponse 409 avec l'état actuel. L'en-tête reste facultatif, le web ne change pas.
+4. **Bascule d'assignation** : `POST /api/cards/{id}/assignees` inverse l'état, donc un rejeu annule l'action. Ajouter `PUT` et `DELETE /api/cards/{id}/assignees/{userId}`. Vérifier de même toute autre route de type bascule (favori).
+
+**Conflits :**
+- champs différents modifiés de part et d'autre : réapplication automatique ;
+- même champ : l'utilisateur choisit entre « la mienne » et « celle du serveur » ;
+- déplacement : la dernière intention l'emporte ; si la liste n'existe plus, la carte reste en place et l'utilisateur est prévenu ;
+- carte supprimée : le texte saisi est conservé et peut être recréé ;
+- commentaires : simple ajout, sans conflit.
+
+L'historique et les notifications porteront l'heure de synchronisation, pas celle de la saisie.
+
+**Actions permises hors ligne (première version)** : créer, modifier et déplacer une carte ; checklist ; commentaire ; échéance, priorité, étiquettes, assignation. **En ligne uniquement** : gestion des tableaux, listes et membres, suppressions, archives, import.
+
+### 2.5 Session, chiffrement, effacement
+- Le jeton dure 7 jours, sans rafraîchissement ni révocation, et le front considère un jeton expiré comme une déconnexion. Hors ligne, l'utilisateur serait mis dehors.
+- **Ajouter dans identity-service un jeton de rafraîchissement** (rotatif, haché en base, 60 jours, révoqué à la déconnexion et au changement de mot de passe). Le web reste inchangé.
+- Hors ligne, les données locales restent lisibles même si le jeton est expiré. Au retour du réseau : rafraîchissement, puis envoi de la file. En cas de refus : demander la reconnexion **sans rien effacer**.
+- Jetons et clé de la base dans l'Android Keystore : [`@aparajita/capacitor-secure-storage` 9.0.0](https://registry.npmjs.org/@aparajita/capacitor-secure-storage/latest) (compatible Android et iOS).
+- Base chiffrée par SQLCipher ; fichiers dans le stockage privé de l'application ; sauvegarde automatique Android désactivée.
+- Déconnexion volontaire : avertir s'il reste des actions non envoyées, puis effacer base, fichiers, jetons et abonnement push. Même effacement si un autre compte se connecte.
+- Verrouillage biométrique : plus tard.
+
+## 3. Autres changements backend
+
+| Sujet | État actuel | À faire |
+|---|---|---|
+| Authentification | `Authorization: Bearer`, sans cookie, CSRF désactivé | convient à une webview ; seul le rafraîchissement manque |
+| CORS | aucune configuration (le web est en même origine) | liste blanche à la passerelle : `https://localhost` (Android) et `capacitor://localhost` (iOS plus tard) ; autoriser `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `If-None-Match` ; exposer `ETag` |
+| Erreurs émises par nginx (413) | sans en-têtes CORS | à couvrir, sinon l'application les confondra avec une coupure réseau |
+| Envoi de fichiers | multipart, 100 Mo | [`@capacitor/file-transfer`](https://capacitorjs.com/docs/apis/http) pour les gros fichiers, avec progression ; appareil photo et sélecteur de fichiers |
+| Aperçu et téléchargement | `/api/attachments/{id}/content` avec jeton ; `/uploads/<clé>` **public** | rien d'obligatoire ; l'accès public à `/uploads` est un écart déjà accepté (E5) |
+| Liens profonds | routes `/boards/:id?card=` | `taskora://` maintenant ; les App Links exigent un domaine HTTPS public, donc plus tard |
+
+**Notifications.** Le Web Push ne fonctionne pas dans la webview. Utiliser [`@capacitor/push-notifications`](https://capacitorjs.com/docs/apis/push-notifications) (9.0.3) avec FCM.
+- La spec prévoit déjà `kind = fcm` (`docs/specs/notifications-push.md`).
+- Ajouter une route d'enregistrement d'appareil `{kind, platform, token}`, rendre `p256dh` et `auth` facultatifs, et ajouter un adaptateur FCM HTTP v1 derrière un port d'envoi commun. APNs s'ajoutera là.
+- Le backend local suffit : il n'a besoin que d'une sortie Internet vers Google, aucune adresse publique.
+
+## 4. Atteindre le backend local
+
+- **Recommandation, pour l'émulateur comme pour un téléphone en USB** : `adb reverse tcp:8080 tcp:8080`, puis l'application appelle `http://localhost:8080`. Ni adresse IP à gérer, ni certificat.
+- HTTP en clair : l'autoriser **uniquement dans la build debug** (configuration de sécurité réseau limitée à `localhost`). L'origine de l'application est [`https://localhost`](https://capacitorjs.com/docs/config) : le contenu mixte vers `http://localhost` est à prouver au lot 0.
+- Repli émulateur : `http://10.0.2.2:8080`. Ces deux solutions n'exposent rien sur le réseau.
+- En Wi-Fi (`http://IP-du-Mac:8080`) : possible, mais trafic en clair avec mots de passe, et Android 17 [demande la permission réseau local](https://capacitorjs.com/docs/updating/9-0). Si nécessaire, passer par HTTPS (certificat local mkcert ou tunnel). Déconseillé pour l'instant.
+
+## 5. Écrans
+
+**MVP** : connexion et inscription ; mes tableaux (favoris) ; tableau (listes à balayer, cartes, recherche) ; fiche carte (description, checklist, échéance, priorité, étiquettes, membres, commentaires, pièces jointes) ; réglages (compte, état de synchronisation, espace hors ligne, déconnexion) ; indicateur hors ligne ; actions en attente et conflits.
+
+**Lot suivant** : notifications (liste et push), historique, profil, filtres avancés, création de tableaux et de listes, membres et invitations.
+
+**Plus tard** : réglages de tableau (étiquettes, champs personnalisés, fond), archives, corbeille, éditeur riche complet, mentions. L'import Trello reste sur le web.
+
+## 6. Lots
+
+Avant chaque lot, Paul fige les scénarios et le contrat OpenAPI. Les tests sont écrits avant le code.
+
+| # | Contenu | Tests | Agent | Dépend de | Charge |
+|---|---|---|---|---|---|
+| 0 | Preuve technique : outillage, application vide sur émulateur, connexion au backend local, CORS, SQLite chiffré en build release, décision sur les PDF | parcours Maestro de connexion ; test des en-têtes CORS | Manuel, FrontPierre, BackAli (CORS) | prérequis | moyen |
+| 1 | Bibliothèque `core` extraite, web inchangé | Vitest et Playwright existants au vert | FrontPierre | 0 | moyen |
+| 2 | Jeton de rafraîchissement | JUnit et API : rotation, rejeu, révocation | BackAli | 0 | moyen |
+| 3 | Instantané de tableau avec `ETag` | contrat, droits, corbeille, 304 | BackAli | 0 | moyen |
+| 4 | **Lecture hors ligne** : coquille Ionic, base locale, synchronisation, écrans en lecture, cache des fichiers | unitaires avec base et réseau simulés ; Maestro en mode avion | FrontPierre | 1, 2, 3 | grand |
+| 5 | **Écriture en ligne**, déjà via la couche de commandes qui portera la file | composants ; Maestro | FrontPierre | 4 | moyen |
+| 6 | Backend pour l'écriture hors ligne : idempotence, versions, assignation explicite | rejeu en double, requêtes concurrentes, 409 | BackAli | 3 | moyen |
+| 7 | **Écriture hors ligne** : file, identifiants provisoires, conflits | ordre, reprise après arrêt de l'application, coupure pendant l'envoi, 401 avec file non vide | FrontPierre | 5, 6 | grand |
+| 8 | Notifications FCM et liens profonds | adaptateur avec FCM simulé ; essai manuel | BackAli, FrontPierre | 2, prérequis Firebase | moyen |
+| 9 | Écrans des lots suivants | composants ; Maestro | FrontPierre | 5 | grand |
+| 10 | Distribution : signature, APK, CI de build | build release installée et lancée | Manuel | 4 (CI de build dès le 0) | petit |
+
+**En parallèle** : 1, 2 et 3 après le lot 0 ; 6 pendant 4 et 5 ; 8 indépendamment de 4 à 7.
+
+**Coupures réseau à tester** :
+- mode avion (`adb shell cmd connectivity airplane-mode enable`) ;
+- serveur injoignable avec réseau actif (`adb reverse --remove tcp:8080`) : l'état « en ligne » du téléphone ne suffit pas à décider ;
+- réponse perdue après écriture : une seule carte doit être créée.
+
+## 7. Prérequis et coûts pour vous
+
+| Besoin | Coût | Nécessaire pour |
+|---|---|---|
+| Mettre à jour Android Studio, installer l'API 37, créer un émulateur | gratuit | lot 0 |
+| Téléphone Android avec débogage USB | déjà en votre possession ou non | essai réel |
+| Projet Firebase, `google-services.json` et clé de compte de service (à déposer vous-même, jamais commités) | [FCM est gratuit](https://firebase.google.com/pricing) | lot 8 seulement |
+| Clé de signature Android (à conserver précieusement) | gratuit | distribution |
+| Compte Google Play | [25 USD une fois](https://support.google.com/googleplay/android-developer/answer/6112435) ; un compte personnel récent exige [12 testeurs pendant 14 jours](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) avant la production | publication seulement |
+| Serveur public en HTTPS | hébergement à chiffrer | tout usage hors de votre Mac |
+
+**Sans aucun compte**, tous les lots sauf le 8 sont faisables, y compris l'installation sur votre téléphone par `adb` ([non concerné par la vérification des développeurs](https://developer.android.com/blog/posts/android-developer-verification-rolling-out-to-all-developers-on-play-console-and-android-developer-console)).
+
+Tant que le SaaS reste sur le Mac, le téléphone ne synchronise que branché (ou sur le même réseau). Débranché, il fonctionne en mode hors ligne.
+
+## 8. Décisions à trancher
+
+| # | Question | Recommandation |
+|---|---|---|
+| 1 | Périmètre hors ligne : lecture d'abord, ou lecture et écriture dès le MVP ? | **Lecture d'abord (lot 4), écriture hors ligne ensuite (lot 7)**, les deux avant de déclarer le MVP terminé. Vous essayez l'application plus tôt, et l'architecture prévoit l'écriture dès le départ. |
+| 2 | Actions permises hors ligne | La liste du 2.4 |
+| 3 | Conflit sur un même champ | Vous demander, ne jamais écraser en silence |
+| 4 | Pièces jointes hors ligne | Miniatures automatiques, fichiers à la demande, 25 Mo par fichier et 500 Mo au total |
+| 5 | Durée de session mobile | 60 jours de rafraîchissement |
+| 6 | Organisation du code | Même workspace (section 1) |
+| 7 | Notifications dans le MVP ? | Non, juste après : elles exigent Firebase |
+| 8 | Accès au backend | USB avec `adb reverse` ; pas d'exposition réseau |
+| 9 | Publication sur Google Play | Plus tard ; APK direct pour l'instant |
+| 10 | Identifiant de l'application | À choisir avant le lot 0, par exemple `com.<votre-domaine>.taskora` (difficile à changer après publication) |
+
+Plateforme : la décision est prise, Android maintenant.
+
+## Ajouter iOS plus tard
+
+Règles à respecter dès maintenant : uniquement des plugins Android et iOS ; tout code propre à une plateforme isolé derrière une interface (`LocalStore`, stockage de jeton, push, fichiers) ; `capacitor://localhost` déjà dans la liste CORS ; champ `platform` sur les appareils push ; pas de dépendance au seul bouton retour Android dans la navigation.
+
+Il faudra alors : ajouter la plateforme iOS (Xcode 27, iOS 16 minimum, Swift Package Manager), un compte développeur Apple payant (environ 99 USD par an, à revérifier), choisir entre APNs direct et un plugin Firebase qui fournit un jeton FCM sur les deux plateformes, adapter le HTTP local et les zones d'affichage sûres, puis refaire les tests sur appareil.
+
+## Non vérifié
+- Le bon fonctionnement réel des plugins sous Capacitor 9 en build release, le contenu mixte vers `localhost` et la réception FCM sur émulateur : à prouver aux lots 0 et 8.
+- Les valeurs de `.env` (amonts nginx) n'ont pas été lues : Manuel doit confirmer que toutes les routes `/api` passent bien par la passerelle avant d'y placer le CORS.
+
+### Fichiers clés pour l'implémentation
+- `frontend/src/app/core/api.service.ts`
+- `frontend/src/app/core/auth.service.ts`
+- `frontend/angular.json`
+- `frontend/nginx.conf`
+- `services/board-service/src/main/java/com/taskora/board/application/service/CardPlacementService.java`
+
+## Décisions validées par l’utilisateur (30/12/2026)
+
+- n° 1 : consultation hors ligne d’abord (lot 4), puis écriture hors ligne (lot 7), les deux avant de considérer le MVP terminé.
+- n° 2 à 9 : recommandations du plan validées (actions hors ligne du 2.4, conflit tranché par l’utilisateur, miniatures automatiques et fichiers à la demande 25 Mo / 500 Mo, session de 60 jours, même workspace, notifications après le MVP, USB avec adb reverse, Google Play plus tard).
+- n° 10 : identifiant de l’application validé : com.taskora.app
+- Essais sur le téléphone de l’utilisateur en USB (pas d’émulateur) ; la CI garde ses propres tests automatiques.
+- Lot 0 lancé par l’utilisateur le 30/12/2026 ; essais par câble USB ou débogage sans fil, toujours avec `adb reverse`.
+
+## Lot 0 : preuve technique
+
+Application minimale dans `frontend/projects/mobile` : connexion, compte connecté, page de contrôle technique. La page de contrôle disparaît au lot 4. Aucun écran métier, aucune extraction de `core` (lot 1).
+
+### Règles
+- **CORS** : la gateway autorise `https://localhost` et `capacitor://localhost`, comparaison exacte, sans `Access-Control-Allow-Credentials` (jeton Bearer, pas de cookie).
+- **Le web ne change pas** : un navigateur envoie `Origin` sur ses `POST`, même en même origine, et nginx transmet `Host` sans le port. Une origine absente ou hors liste n'est donc **jamais refusée** par la gateway : la requête suit son cours et la réponse ne porte aucun en-tête CORS (le navigateur bloque lui-même la lecture).
+- **HTTP en clair** : seulement en build debug, seulement vers `localhost`.
+- **Secrets** : jeton et clé de la base dans l'Android Keystore ; jamais dans un journal ni à l'écran.
+- **Secours `API_GATEWAY_UPSTREAM=legacy`** : la gateway est contournée, l'application mobile n'y a donc pas accès. Accepté.
+
+### Scénarios
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-MOB-001 | critique | Étant donné une origine de la liste, quand elle envoie un pré-contrôle `OPTIONS` sur une route de `/api`, alors la gateway répond 2xx elle-même, sans jeton et sans appeler le service, avec l'origine exacte, les méthodes, et `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`, `If-None-Match` | API (backend) |
+| SC-MOB-002 | critique | Étant donné une origine de la liste, quand elle appelle `/api`, alors toute réponse (2xx, 401 de la gateway, 404, 429 de la limite de connexion, 5xx d'un service arrêté) porte **un seul** `Access-Control-Allow-Origin`, `Vary: Origin`, et `ETag` et `Retry-After` exposés | API (backend) |
+| SC-MOB-003 | critique | Étant donné une origine hors liste (`http://localhost`, `https://localhost:8443`, `https://localhost.exemple.com`, `null`), quand elle appelle `/api`, alors la réponse est la même que sans `Origin`, sans en-tête CORS | sécurité (backend) |
+| SC-MOB-004 | critique | Étant donné le web en même origine (`Origin: http://localhost:8080`, `Host: localhost`), quand il envoie `POST`, `PATCH` ou `DELETE`, alors rien ne change | API (backend) |
+| SC-MOB-005 | critique | Étant donné un compte valide, quand l'utilisateur se connecte dans l'application, alors son nom s'affiche et le jeton est dans le stockage sécurisé, retrouvé après redémarrage | unitaire, Maestro (frontend) |
+| SC-MOB-006 | important | Étant donné un mauvais mot de passe, une limite atteinte (429) ou un serveur injoignable, quand l'utilisateur se connecte, alors chaque cas a son propre message et l'e-mail saisi reste | unitaire (frontend) |
+| SC-MOB-007 | critique | Étant donné une build **release** (R8 actif), quand la page de contrôle écrit puis relit la base, et après redémarrage, alors la valeur est retrouvée et le fichier de base est chiffré (pas d'en-tête SQLite en clair, ouverture refusée sans la clé) | Maestro (frontend), essai sur téléphone |
+| SC-MOB-008 | critique | Étant donné la build release, quand on inspecte l'APK, alors ni HTTP en clair, ni débogage, ni sauvegarde automatique ne sont autorisés ; identifiant `com.taskora.app`, API minimale 26, cible 37 | contrôle CI (DevOps) |
+| SC-MOB-009 | important | Étant donné une déconnexion volontaire, quand elle est confirmée, alors jeton, base et clé sont effacés | unitaire (frontend) |
+
+### Hors du lot 0
+- En-têtes CORS sur les erreurs émises par nginx lui-même (413) : avec le premier envoi de fichier (lot 5).
+- Jeton de rafraîchissement (lot 2) : à l'expiration, le lot 0 demande une reconnexion.
