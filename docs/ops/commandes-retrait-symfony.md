@@ -142,7 +142,18 @@ Avant de supprimer quoi que ce soit, le script vérifie qu'il saura recréer l'a
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-retrait.sh supprime-api
 ```
 
-Attendu : `retour du geste 5 : possible`, `aucune recréation`, `volumes identiques`, `GESTE 5 FAIT`. Retour (il
+Attendu : `retour du geste 5 : possible`, puis `aucune recréation` ou `aucune nouvelle recréation`,
+`volumes identiques`, `GESTE 5 FAIT`.
+
+Une ligne `déjà différents avant le geste, non touchés : …` peut apparaître, suivie de noms de conteneurs (par
+exemple `database` et `converter`). Leurs réglages avaient changé avant le retrait : le script ne les touche pas
+et continue. Un futur `docker compose up -d` les recréerait ; les données restent sur leur volume.
+
+Si le geste 5 a déjà échoué avec `un « up -d » recréerait` puis `RETOUR CONFIRME` : ne pas relancer `preparer`.
+Installer la version des scripts qu'on vous donne (les deux premières lignes de « Avant le jour du go »), puis
+relancer la seule commande du geste 5.
+
+Retour (il
 recrée l'ancien serveur et le laisse arrêté ; le retour du geste 4 le relance ensuite) :
 
 ```bash

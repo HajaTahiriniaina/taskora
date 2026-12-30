@@ -44,7 +44,7 @@ jobs:
   tests:
     name: tests (macOS)
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:

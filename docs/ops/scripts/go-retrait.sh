@@ -218,6 +218,15 @@ retour_api_possible() {
   (umask 077 && compose_api --dry-run > "$j" 2>&1) || { echo "simulation de la recréation d'api en échec (journal : $j)"; return 1; }
   echo "retour du geste 5 : possible (copies compose, image gardée, recréation simulée)"
 }
+# Les conteneurs qu'un « up -d » de la pile recréerait, simulé : un nom par ligne, triés. Sans dépendances :
+# avec elles, la simulation attend sans fin les services à exécution unique. Code 1 si elle échoue ou ne se lit pas.
+recrees_simules() {
+  local r
+  r=$(dcp --dry-run up -d --no-deps --no-build database converter web identity board attachment notification import gateway 2>&1) || return 1
+  grep -qE "Container $PROJET-[a-z-]+-[0-9]+ " <<< "$r" || return 1
+  awk -v p="$PROJET-" '/Recreate/ { n = ""; for (i = 1; i < NF; i++) if ($i == "Container") n = $(i + 1)
+    if (index(n, p) != 1) exit 1; print n }' <<< "$r" | sort -u
+}
 precontrole() { SHOW=1 bash "$OPS/precontrole.sh" || stop "pré-contrôle rouge"; }
 # Contrôles communs de fin de geste.
 communs() { # communs DEPUIS
@@ -635,6 +644,10 @@ case "$GESTE" in
   supprime-api)
     case "$(sante_de api)" in "false "*) ;; *) stop "api n'est pas arrêté" ;; esac
     retour_api_possible || stop "retour impossible : api n'est pas supprimé"
+    # Ce qui diffère déjà de la configuration avant le geste n'en est pas un effet : seul le neuf sera rouge.
+    DEJA=$(recrees_simules) || stop "simulation de « up -d » en échec ou illisible : api n'est pas supprimé"
+    [ -z "$DEJA" ] ||
+      echo "déjà différents avant le geste, non touchés : ${DEJA//$'\n'/ } ; ils seraient recréés par un futur docker compose up -d (données gardées sur leur volume)"
     [ "${DRY:-0}" != 1 ] || { echo "DRY : portes vertes, rien n'est changé"; exit 0; }
     AUTRES=$(autres api) || stop "autres conteneurs illisibles"
     VOLS=$(volumes) && [ -n "$VOLS" ] || stop "liste des volumes illisible"
@@ -643,12 +656,11 @@ case "$GESTE" in
     commence supprime-api
     borne "$BORNE_UP" docker rm "$(cont api)" > /dev/null || rouge "suppression d'api"
     panne supprime-api
-    # Sans dépendances : simulé avec elles, « up -d » attend sans fin les services à exécution unique.
-    r=$(dcp --dry-run up -d --no-deps --no-build database converter web identity board attachment notification import gateway 2>&1) ||
-      rouge "simulation de « up -d » en échec"
-    n=$(grep -E 'Recreate|Recreated' <<< "$r" | tr '\n' ' ')
-    [ -z "$n" ] || rouge "un « up -d » recréerait : $n"
-    echo "« up -d » (simulé) : aucune recréation"
+    r=$(recrees_simules) || rouge "simulation de « up -d » en échec ou illisible"
+    n=$(comm -13 <(printf '%s\n' "$DEJA") <(printf '%s\n' "$r") | tr '\n' ' ') || rouge "comparaison des simulations impossible"
+    [ -z "${n// /}" ] || rouge "un « up -d » recréerait : $n"
+    if [ -z "$r" ]; then echo "« up -d » (simulé) : aucune recréation"
+    else echo "« up -d » (simulé) : aucune nouvelle recréation"; fi
     [ "$(volumes)" = "$VOLS" ] || rouge "la liste des volumes a changé"
     echo "volumes identiques"
     sleep 5
