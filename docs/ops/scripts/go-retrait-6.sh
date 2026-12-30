@@ -239,9 +239,9 @@ sonder() { # sonder SERVICE CHEMIN : une requête avec jeton toutes les 0,1 s en
   done > "$D/sonde-6-$1.log") &
   SONDES_M="$!"
 }
-coupure() { # coupure SERVICE ; un dernier échantillon sans 200, service déjà revenu, ne l'annule pas
-  awk -v s="$1" 'NF == 2 { if ($2 != "200") { if (!debut) debut = $1; if (fin) vu = fin; fin = 0; n++ } else { if (debut && !fin) fin = $1; t++ } }
-    END { if (!fin) fin = vu;  if (!t || (debut && !fin)) exit 1; printf "coupure mesurée de %s : %.1f s (%d requêtes sans 200)\n", s, (debut ? fin - debut : 0), n }' "$D/sonde-6-$1.log"
+coupure() { # coupure SERVICE ; seul le tout dernier échantillon peut être sans 200 (délai dépassé une fois)
+  awk -v s="$1" 'NF == 2 { if ($2 != "200") { if (!debut) debut = $1; if (fin) vu = fin; fin = 0; n++; q++ } else { if (debut && !fin) fin = $1; t++; q = 0 } }
+    END { if (!fin && q == 1) fin = vu;  if (!t || (debut && !fin)) exit 1; printf "coupure mesurée de %s : %.1f s (%d requêtes sans 200)\n", s, (debut ? fin - debut : 0), n }' "$D/sonde-6-$1.log"
 }
 # Avant tout changement : le retour a ses copies compose, son image, et le .env porte encore les anciennes lignes.
 retour_possible() { # retour_possible SERVICE
@@ -515,6 +515,7 @@ sorties_board || rouge "appels internes de board"
 sleep "$OBSERVATION"
 outbox_vide || rouge "outbox"
 communs "$T1" || rouge "contrôles communs"
+for x in /api/me /api/boards; do [ "$(avec_jeton "$x")" = 200 ] || rouge "$x ne répond plus 200 après l'observation"; done
 [ "$(autres "$S")" = "$AUTRES" ] || rouge "un autre conteneur a changé ou est illisible"
 sondes_arret
 coupure "$S" || rouge "coupure non mesurable"

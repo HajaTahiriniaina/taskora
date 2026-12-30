@@ -68,7 +68,9 @@ case "$1" in
   tag)
     x=${3#"$P"-}
     case "$x" in *:latest) echo "$2" > "$S/latest-${x%%:*}" ;; *) echo "$2" > "$S/tag-${x/:/-}" ;; esac ;;
-  logs) echo '10.0.0.1 - - [x] "GET / HTTP/1.1" 200 12' ;;
+  logs)
+    case "$a" in *-web-1*) [ ! -f "$S/fige" ] || echo 000 > "$S/jeton" ;; esac # service figé pendant l'observation
+    echo '10.0.0.1 - - [x] "GET / HTTP/1.1" 200 12' ;;
   inspect)
     s=$(svc_de "$2")
     case "$a" in
@@ -116,7 +118,10 @@ case "$1" in
       *--dry-run*)
         case "$a" in
           *"import gateway") if ancien; then f=recree-avant; else f=recree-apres; fi; [ ! -f "$S/$f" ] || echo " Container $P-web-1  Recreate" ;;
-          *) if ancien && [ "${COMPOSE_FILE#*compose-6-avant}" != "$COMPOSE_FILE" ]; then echo " Container $P-$dernier-1  Running"; exit 0; fi
+          *) if ancien && [ "${COMPOSE_FILE#*compose-6-avant}" != "$COMPOSE_FILE" ]; then
+              if [ -f "$S/ecart-$dernier" ]; then echo " Container $P-$dernier-1  Recreate"; else echo " Container $P-$dernier-1  Running"; fi
+              exit 0
+            fi
             echo " Container $P-$dernier-1  Recreate"; [ ! -f "$S/trop" ] || echo " Container $P-attachment-1  Recreate" ;;
         esac ;;
       *" up "*)
@@ -397,6 +402,28 @@ jusqua sauvegarde
 echo sha256:autre > "$S/img-identity"
 jouer identity
 refuse "image changée depuis la sauvegarde" "n'a plus l'image relevée"
+rm "${S:?}/img-identity"
+: > "$S/ecart-identity"
+jouer identity
+refuse "compose changé depuis la sauvegarde" "ne correspond plus au compose d'avant"
+rm "${S:?}/ecart-identity"
+# Service qui se fige après son retour : aucun 5xx dans le journal de web, mais plus de réponse.
+: > "$S/fige"
+echec identity "identity figé pendant l'observation" "ne répond plus 200 après l'observation"
+# Mesure de la coupure : un dernier échantillon manqué est admis, pas deux.
+eval "$(awk '/^coupure\(\) /{ dans = 1 } dans { print } dans && /^}$/ { exit }' "$OPS/go-retrait-6.sh")"
+mesure() { # mesure LIBELLE ATTENDU CODE... : un échantillon par seconde
+  local l=$1 a=$2 i=0 c r
+  shift 2
+  for c; do i=$((i + 1)); echo "$i.000 $c"; done > "$D/sonde-6-essai.log"
+  r=$(coupure essai) || r=rouge
+  expect "coupure, $l" "$r" "$a"
+}
+mesure "simple" "coupure mesurée de essai : 2.0 s (2 requêtes sans 200)" 200 502 000 200 200
+mesure "dernier échantillon manqué" "coupure mesurée de essai : 1.0 s (2 requêtes sans 200)" 200 502 200 200 000
+mesure "service figé à la fin" rouge 200 502 200 200 000 000
+mesure "jamais revenu" rouge 200 502 502
+mesure "aucune réponse" rouge 000 000
 
 # ---------------------------------------------------------------- aucune valeur affichée ni passée en argument
 for x in valeur- jeton-factice motdepasse-factice; do
