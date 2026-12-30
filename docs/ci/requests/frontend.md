@@ -569,8 +569,8 @@ bash projects/mobile/scripts/verifier-apk-release.sh projects/mobile/android/app
 ### 13.3 Déclencheurs
 
 `frontend/projects/mobile/**`, `frontend/capacitor.config.ts`, `frontend/angular.json`, `frontend/package.json`,
-`frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/eslint.config.js`, `frontend/.prettierignore` et le
-workflow. `frontend/.dockerignore` exclut le mobile : l'image web ne le contient pas et un changement sous
+`frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/eslint.config.js`, `frontend/.prettierignore`,
+`frontend/.nvmrc`, `frontend/.npmrc` et le workflow. `frontend/.dockerignore` exclut le mobile : l'image web ne le contient pas et un changement sous
 `frontend/projects/mobile/**` seul n'exige pas sa reconstruction.
 
 Les parcours Maestro (`projects/mobile/maestro/`) se jouent sur téléphone et ne sont pas demandés à la CI.

@@ -142,6 +142,9 @@ unset TASKORA_PASSWORD
 maestro test projects/mobile/maestro/sc-mob-007-base-chiffree.yaml
 ```
 
+Maestro lit `TASKORA_NAME` comme une **expression régulière** : précéder d'une barre oblique inverse chacun des
+caractères `. * + ? ^ $ { } ( ) | [ ] \` du nom (« Camille (test) » s'écrit `Camille \(test\)`).
+
 Le mot de passe reste visible dans la liste des processus pendant l'exécution, et les journaux de
 `~/.maestro/tests` peuvent le contenir : **compte de test seulement**.
 
@@ -180,6 +183,7 @@ est à faire** : installer la debug, ouvrir `chrome://inspect/#devices` dans Chr
 - « Sans en-tête SQLite en clair » : les 16 premiers octets du fichier. La webview ne peut pas les lire (le serveur
   local de Capacitor ne sert pas `databases/`) : un petit plugin de l'application, `DatabaseHeaderPlugin.java`, les
   lit, dans ce seul dossier. Il faudra son équivalent sur iOS.
+- `DatabaseHeaderPlugin` est un plugin local Android : à retirer au lot 4, avec la page « Contrôle technique ».
 - « Ouverture refusée sans la clé » : `isDatabaseEncrypted` du plugin SQLite, qui tente une ouverture sans clé.
 
 ## 8. Dépannage
@@ -191,5 +195,6 @@ est à faire** : installer la debug, ouvrir `chrome://inspect/#devices` dans Chr
 | `No matching toolchains found` | installer un JDK 21 |
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | APK signé avec une autre clé (autre machine) : `adb uninstall com.taskora.app`, qui efface les données |
 | `unauthorized` dans `adb devices` | accepter l'empreinte sur le téléphone |
+| « Les données locales du compte précédent n’ont pas pu être effacées. » | réessayer ; si le message persiste, effacer les données de l'application (réglages Android) |
 | « La base locale est indisponible. » | effacer les données de l'application (réglages Android), puis recommencer ; noter les étapes |
 | Aucun détail dans `logcat` sur les plugins | voulu (`loggingBehavior: 'none'`) : la journalisation exposerait le jeton et la clé |
