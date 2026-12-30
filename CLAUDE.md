@@ -2,7 +2,7 @@
 
 SaaS de gestion de tâches de type kanban.
 - **Frontend** : Angular 22 (`frontend/`).
-- **Backend actuel** : Symfony 8 (`backend/`), en cours de migration vers des microservices Spring Boot hexagonaux (`services/`).
+- **Backend** : microservices Spring Boot hexagonaux en Java 25 (`services/`) : identity, board, attachment, notification et import, derrière une gateway.
 
 ## Équipe d'agents (`.claude/agents/`)
 - **Paul** : chef d'équipe et test planner. Il orchestre BackAli, FrontPierre et Manuel.
@@ -18,7 +18,7 @@ Circuit, échanges par fichiers et règle d'intégrité des tests : `docs/team/w
 Architecture cible du backend : `docs/architecture/backend-hexagonal.md`.
 
 ## Règles communes
-- Ne jamais lire, afficher ni commiter `.env` ou `backend/.env` (clés AWS, VAPID, JWT). Les modèles sont `.env.example` et `backend/.env.dist`.
+- Ne jamais lire, afficher ni commiter `.env` (clés AWS, clés VAPID, secrets des services). Le modèle est `.env.example`.
 - Pas de push, de merge sur `main` ni d'action externe sans accord de l'utilisateur.
 - Les tests sont écrits avant le code et ne sont jamais modifiés ni affaiblis par les Codeurs.
 - Toute la stack tourne avec Docker : `docker compose up -d --build`. L'application est servie sur http://localhost:8080.
