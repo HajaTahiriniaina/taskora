@@ -1,20 +1,20 @@
 # Répétition du retrait de Symfony, gestes 1 à 5 (29/12/2026)
 
 Script : `docs/ops/scripts/go-retrait.sh`. Répétition : `docs/ops/scripts/rehearsal-retrait.sh`, piles jetables.
-CI GitHub (Linux) : run 52579470442 de `rehearsal-retrait`, jobs `gestes` et `neuf` verts, 0 échec.
+CI GitHub (Linux) : run 52730658109 de `rehearsal-retrait` (30/12), jobs `gestes`, `derive` et `neuf` verts, 0 échec.
 
 ## Commit répété et scripts figés
 
-`acc0aa2769d0790ab0404f3d2823b54096d8fb69`
+`9a8128edecf1aabc78d0acdd5d50a4565dda84dc`
 
 | Script de `docs/ops/scripts/` | Objet git |
 |---|---|
-| `go-retrait.sh` | `410e1b35ef4a83b93cc2a6965be9c87b917afa14` |
+| `go-retrait.sh` | `fd917a712c063d2164afc2e6decca42a4899418d` |
 | `commun-retrait.sh` | `216f683860ce07950dbaa498a89597cb00d45a62` |
 | `session.sh` | `88249ceeb8fbc1dc45b3e0b4cf3d46d5a623f590` |
 | `precontrole.sh` | `b2ec619003685ae89acf1c120e40854cc9b60d0b` |
 | `recette.sh` | `6f8f346616ffb45e7a852dc9ee701a339f0d2983` |
-| `rehearsal-retrait.sh` | `c5adc6e78078ff5dce19e372333ce9184f932caa` |
+| `rehearsal-retrait.sh` | `3d463af1a57efc2453f6c9b93121f0ae86cae8fb` |
 
 ## Pile de départ
 
@@ -37,6 +37,21 @@ dépôt. `.env` sans réglage d'amont jusqu'au geste 2 compris, puis avec les 17
 | Données, schéma, clés JWT, amonts, volumes, jeton d'avant le geste 1 | inchangés ; jeton accepté |
 | Installation neuve depuis `.env.example` | tous les services sains, sans PHP |
 
+## Geste 5 avec des écarts de configuration antérieurs (job `derive`)
+
+En production, le geste 5 a rougi (« un up -d recréerait converter et database ») puis est revenu : les deux
+conteneurs différaient de la configuration avant le retrait. La pile neuve de `gestes` ne pouvait pas le voir.
+`database` et `converter` sont ici recréés avec une étiquette de plus, retirée ensuite de la surcouche.
+
+| Cas | Résultat |
+|---|---|
+| Préparation et gestes 1 à 4 avec les scripts de `a5b3a23`, puis geste 5 | rouge reproduit, les deux nommés, retour confirmé |
+| Même état, checkout resté à `a5b3a23`, scripts nouveaux, `DRY=1` | écarts antérieurs affichés, rien de changé |
+| Étiquette ajoutée à `board` pendant le geste (après la première simulation) | rouge sur `board` seul, retour confirmé |
+| Geste 5, retour, geste 5 rejoué | `GESTE 5 FAIT` deux fois |
+| `database` et `converter` | mêmes conteneurs, jamais redémarrés |
+| Schéma, lignes, volumes, jeton d'avant le geste 1 | inchangés ; jeton accepté |
+
 ## Durées et coupures mesurées
 
 Images construites avec un cache, pile presque vide, observation de 10 s (60 s en production). Sondes à 10/s sur
@@ -44,12 +59,12 @@ huit familles de routes.
 
 | Commande | Durée | Coupure |
 |---|---|---|
-| `preparer` | 17 s | aucune |
-| Geste 1 | 10 s | aucune |
-| Geste 2 ; retour | 41 s ; 20 s | aucune |
+| `preparer` | 19 s | aucune |
+| Geste 1 | 11 s | aucune |
+| Geste 2 ; retour | 44 s ; 21 s | aucune |
 | Geste 3 ; retour | 17 s ; 4 s | 0,6 s (`/api/health`, 5 requêtes) ; environ 1 s |
-| Geste 4 ; retour | 22 s ; 6 s | aucune |
-| Geste 5 ; retour | 8 s ; 7 s | aucune |
+| Geste 4 ; retour | 23 s ; 7 s | aucune |
+| Geste 5 ; retour | 9 s ; 7 s | aucune |
 
 ## Limites
 
