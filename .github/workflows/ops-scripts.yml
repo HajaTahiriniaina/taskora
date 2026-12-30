@@ -9,7 +9,6 @@ on:
       - docs/ops/scripts/**
       - docs/ops/commandes-maj-web.md
       - docs/ops/commandes-retrait-symfony.md
-      - docs/ops/commandes-retrait-geste-6.md
       # Libellés cités par ces pages : un changement du front doit les rejouer.
       - frontend/src/app/pages/**
       - frontend/src/app/shared/**
@@ -37,21 +36,23 @@ jobs:
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
           shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
-          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait,go-retrait-6,test-gardes-retrait-6}.sh
+          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait,go-retrait-6,test-gardes-retrait-6}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
 
   tests:
     name: tests (macOS)
     runs-on: macos-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Les gardes du retrait relisent les scripts d'un commit antérieur.
+          fetch-depth: 0
       - name: Pré-contrôle
         run: /bin/bash docs/ops/scripts/test-precontrole.sh
       - name: Pile relevée avec ou sans api, et attente d'import
@@ -60,5 +61,3 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-gardes-maj-web.sh
       - name: Gardes du retrait de Symfony (gestes, retours, coupures) et blocs de sa page
         run: /bin/bash docs/ops/scripts/test-gardes-retrait.sh
-      - name: Gardes du geste 6 et blocs de sa page
-        run: /bin/bash docs/ops/scripts/test-gardes-retrait-6.sh
