@@ -1,5 +1,6 @@
 package com.taskora.gateway.config;
 
+import com.taskora.gateway.adapter.in.web.CorsPolicy;
 import com.taskora.gateway.adapter.out.upstreams.UpstreamsFileSource;
 import com.taskora.gateway.application.port.in.ResolveUpstreamUseCase;
 import com.taskora.gateway.application.port.out.UpstreamsFileState;
@@ -25,7 +26,11 @@ import org.springframework.context.annotation.Configuration;
  * relu à chaud, route unique.
  */
 @Configuration
-@EnableConfigurationProperties({LoginLimitProperties.class, ServicesProperties.class})
+@EnableConfigurationProperties({
+  CorsProperties.class,
+  LoginLimitProperties.class,
+  ServicesProperties.class
+})
 public class GatewayConfig {
 
   /**
@@ -42,6 +47,11 @@ public class GatewayConfig {
   @Bean
   LexikJwtValidator lexikJwtValidator(RSAPublicKey jwtPublicKey) {
     return new LexikJwtValidator(jwtPublicKey, Clock.systemUTC());
+  }
+
+  @Bean
+  CorsPolicy corsPolicy(CorsProperties properties) {
+    return new CorsPolicy(properties.allowedOrigins());
   }
 
   @Bean(destroyMethod = "close")

@@ -63,7 +63,7 @@ public final class LoginLimitFilter implements WebFilter, Ordered {
 
   @Override
   public int getOrder() {
-    return Ordered.HIGHEST_PRECEDENCE + 5;
+    return Ordered.HIGHEST_PRECEDENCE + 6;
   }
 
   @Override
