@@ -42,7 +42,8 @@ class CommandPrefixRefusedIT {
   }
 
   private static final String IDENTITY_TO_BOARD = secret("test-identity-to-board-");
-  private static final String BOARD_TO_SYMFONY = secret("test-board-to-symfony-");
+  private static final String BOARD_TO_NOTIFICATION = secret("test-board-to-notification-");
+  private static final String BOARD_TO_ATTACHMENT = secret("test-board-to-attachment-");
 
   @BeforeAll
   static void schemaAtCurrentVersion() {
@@ -98,8 +99,10 @@ class CommandPrefixRefusedIT {
     args.add("--spring.datasource.password=" + BoardDatabase.BOARD_PASSWORD);
     args.add("--board.jwt.public-key-path=" + TokenVectors.shared().publicPem());
     args.add("--board.internal.identity-to-board-secret=" + IDENTITY_TO_BOARD);
-    args.add("--board.internal.board-to-symfony-secret=" + BOARD_TO_SYMFONY);
-    args.add("--board.symfony.internal-url=http://127.0.0.1:9");
+    args.add("--NOTIFICATION_INTERNAL_URL=http://127.0.0.1:9");
+    args.add("--INTERNAL_SECRET_BOARD_TO_NOTIFICATION=" + BOARD_TO_NOTIFICATION);
+    args.add("--STORAGE_INTERNAL_URL=http://127.0.0.1:9");
+    args.add("--INTERNAL_SECRET_BOARD_TO_ATTACHMENT=" + BOARD_TO_ATTACHMENT);
     args.add("--board.legacy.schema=taskora");
     args.add("--board.legacy.zone=Europe/Paris");
     args.add("--board.routing.marker=false");

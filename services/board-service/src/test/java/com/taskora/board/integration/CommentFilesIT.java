@@ -84,7 +84,8 @@ class CommentFilesIT extends T4ApiTestBase {
 
     List<LoggedRequest> calls = StorageInspectionStub.calls();
     assertThat(calls).hasSize(1);
-    assertThat(calls.getFirst().getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_SYMFONY_SECRET);
+    assertThat(calls.getFirst().getHeader("X-Internal-Secret"))
+        .isEqualTo(BOARD_TO_ATTACHMENT_SECRET);
     assertThat(calls.getFirst().getHeader("Content-Type")).startsWith("application/json");
     assertThat(StorageInspectionStub.requestedKeys()).containsExactly(List.of(NEW_IMAGE, ABSENT));
 

@@ -37,6 +37,7 @@ class T5LogHygieneIT extends T5ApiTestBase {
     assertThat(logs).doesNotContain(T5Fixture.SECRET_MARK);
     assertThat(logs)
         .doesNotContain(BOARD_TO_SYMFONY_SECRET)
+        .doesNotContain(BOARD_TO_ATTACHMENT_SECRET)
         .doesNotContain(IDENTITY_TO_BOARD_SECRET);
     assertThat(JWT.matcher(logs).find()).as("aucun jeton").isFalse();
     assertThat(STORAGE_KEY.matcher(logs).find()).as("aucune clé de stockage").isFalse();

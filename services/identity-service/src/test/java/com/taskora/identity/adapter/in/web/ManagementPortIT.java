@@ -42,8 +42,9 @@ class ManagementPortIT {
     r.add("identity.jwt.passphrase", KEYS::passphrase);
     r.add("identity.password.bcrypt-cost", () -> "4");
     r.add("identity.outbox.relay.enabled", () -> "false");
-    // A18 / SC-IDENT-036 : un secret interne vide empêche le démarrage.
-    r.add("identity.symfony.internal-secret", () -> "test-internal-secret-0123456789abcdef");
+    // A18 / SC-IDENT-036 : sans URL ni secret de claim, identity refuse de démarrer.
+    r.add("INVITATION_CLAIM_URL", () -> "http://127.0.0.1:9");
+    r.add("INVITATION_CLAIM_SECRET", () -> "test-internal-secret-0123456789abcdef");
   }
 
   private HttpResponse<String> get(int p, String path) throws Exception {

@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Base des tests d'API : application complète (MockMvc), MariaDB Testcontainers, paire de clés de
- * test, horloge réglable, bcrypt coût 4, relais d'outbox désactivé, Symfony injoignable (les claims
+ * test, horloge réglable, bcrypt coût 4, relais d'outbox désactivé, claim injoignable (les claims
  * d'invitation restent en attente ; voir RegistrationInvitationClaimIT pour la livraison).
  */
 @SpringBootTest(
@@ -43,9 +43,11 @@ import org.springframework.test.web.servlet.MvcResult;
       // Valeurs par défaut : un @DynamicPropertySource de sous-classe les remplace (priorité
       // supérieure).
       "identity.password.bcrypt-cost=4",
-      // Symfony injoignable (port fermé) ; RegistrationInvitationClaimIT et OutboxRelayIT pointent
-      // sur WireMock.
-      "identity.symfony.internal-url=http://127.0.0.1:9"
+      // Claim injoignable (port fermé) ; RegistrationInvitationClaimIT et OutboxRelayIT pointent
+      // sur WireMock. Sous les noms de VARIABLES : une sous-classe peut donner la variable ou la
+      // propriété.
+      "INVITATION_CLAIM_URL=http://127.0.0.1:9",
+      "INVITATION_CLAIM_SECRET=" + ApiTestBase.INTERNAL_SECRET
     })
 public abstract class ApiTestBase {
   protected static final MutableClock CLOCK = TestClockConfig.CLOCK;
@@ -63,7 +65,6 @@ public abstract class ApiTestBase {
     registry.add("identity.jwt.passphrase", KEYS::passphrase);
     registry.add("identity.jwt.ttl", () -> "604800");
     registry.add("identity.outbox.relay.enabled", () -> "false");
-    registry.add("identity.symfony.internal-secret", () -> INTERNAL_SECRET);
   }
 
   @AfterAll

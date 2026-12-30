@@ -194,7 +194,7 @@ class OutboxLeaseIT extends ApiTestBase {
         StorageReleaseStub.requests();
     assertThat(requests).hasSize(1);
     assertThat(requests.getFirst().getHeader("X-Internal-Secret"))
-        .isEqualTo(BOARD_TO_SYMFONY_SECRET);
+        .isEqualTo(BOARD_TO_ATTACHMENT_SECRET);
     assertThat(json(requests.getFirst().getBodyAsString()).get("eventId").asString())
         .isEqualTo(eventId);
     Map<String, Object> m = message(eventId);

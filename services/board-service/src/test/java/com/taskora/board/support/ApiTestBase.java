@@ -29,6 +29,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -41,19 +42,38 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Propriétés attendues de board-service ({@code BoardProperties}) : {@code
  * board.jwt.public-key-path}, {@code board.internal.identity-to-board-secret}, {@code
- * board.internal.board-to-symfony-secret}, {@code board.symfony.internal-url}, {@code
- * board.legacy.schema}, {@code board.legacy.zone}, {@code board.outbox.relay.enabled}, {@code
- * board.routing.marker}, {@code board.purge.enabled}.
+ * NOTIFICATION_INTERNAL_URL}, {@code INTERNAL_SECRET_BOARD_TO_NOTIFICATION}, {@code
+ * STORAGE_INTERNAL_URL}, {@code INTERNAL_SECRET_BOARD_TO_ATTACHMENT}, {@code board.legacy.schema},
+ * {@code board.legacy.zone}, {@code board.outbox.relay.enabled}, {@code board.routing.marker},
+ * {@code board.purge.enabled}.
  */
 @SpringBootTest(
     classes = BoardServiceApplication.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestClockConfig.class)
+// Sous les noms de VARIABLES et en @TestPropertySource : un @DynamicPropertySource de sous-classe
+// les remplace. Celui d'une classe mère passe après celui de la fille et l'écraserait.
+@TestPropertySource(
+    properties = {
+      "NOTIFICATION_INTERNAL_URL=${test.stub-url}",
+      "INTERNAL_SECRET_BOARD_TO_NOTIFICATION=${test.notification-secret}",
+      "STORAGE_INTERNAL_URL=${test.stub-url}",
+      "INTERNAL_SECRET_BOARD_TO_ATTACHMENT=${test.attachment-secret}"
+    })
 public abstract class ApiTestBase {
   protected static final MutableClock CLOCK = TestClockConfig.CLOCK;
   protected static final TokenVectors TOKENS = TokenVectors.shared();
   public static final String IDENTITY_TO_BOARD_SECRET = "test-identity-to-board-" + hex();
+
+  /**
+   * Secret envoyé à notification ({@code INTERNAL_SECRET_BOARD_TO_NOTIFICATION}). Nom d'avant le
+   * lot R6, gardé pour ne pas toucher les tests qui le citent.
+   */
   public static final String BOARD_TO_SYMFONY_SECRET = "test-board-to-symfony-" + hex();
+
+  /** Secret du stockage et des miniatures ({@code INTERNAL_SECRET_BOARD_TO_ATTACHMENT}). */
+  public static final String BOARD_TO_ATTACHMENT_SECRET = "test-board-to-attachment-" + hex();
+
   protected static final JsonMapper JSON = JsonMapper.builder().build();
   private static final HttpClient HTTP =
       HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -72,8 +92,9 @@ public abstract class ApiTestBase {
     BoardDatabase.register(r);
     r.add("board.jwt.public-key-path", () -> TOKENS.publicPem().toString());
     r.add("board.internal.identity-to-board-secret", () -> IDENTITY_TO_BOARD_SECRET);
-    r.add("board.internal.board-to-symfony-secret", () -> BOARD_TO_SYMFONY_SECRET);
-    r.add("board.symfony.internal-url", SymfonyStub::baseUrl);
+    r.add("test.stub-url", SymfonyStub::baseUrl);
+    r.add("test.notification-secret", () -> BOARD_TO_SYMFONY_SECRET);
+    r.add("test.attachment-secret", () -> BOARD_TO_ATTACHMENT_SECRET);
     r.add("board.legacy.schema", () -> "taskora");
     r.add("board.legacy.zone", () -> "Europe/Paris");
     r.add("board.outbox.relay.enabled", () -> "false");
