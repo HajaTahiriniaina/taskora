@@ -232,6 +232,11 @@ Application minimale dans `frontend/projects/mobile` : connexion, compte connect
 | SC-MOB-008 | critique | Étant donné la build release, quand on inspecte l'APK, alors ni HTTP en clair, ni débogage, ni sauvegarde automatique ne sont autorisés ; identifiant `com.taskora.app`, API minimale 26, cible 37 | contrôle CI (DevOps) |
 | SC-MOB-009 | important | Étant donné une déconnexion volontaire, quand elle est confirmée, alors jeton, base et clé sont effacés | unitaire (frontend) |
 
+### Précisions acceptées (Paul, 30/12/2026)
+- SC-MOB-002 : seule exception, le 400 d'une cible illisible (`/api/boards/%zz`) ou d'une tête HTTP refusée par Netty, émis avant tout filtre. L'application n'en produit pas.
+- La release d'essai n'a pas d'adresse de serveur (HTTP en clair interdit) : SC-MOB-005 s'essaie en debug, SC-MOB-007 en release.
+- Avant le lot 4 : savoir supprimer une base locale qui ne s'ouvre plus (point I2 de la revue).
+
 ### Hors du lot 0
 - En-têtes CORS sur les erreurs émises par nginx lui-même (413) : avec le premier envoi de fichier (lot 5).
 - Jeton de rafraîchissement (lot 2) : à l'expiration, le lot 0 demande une reconnexion.
