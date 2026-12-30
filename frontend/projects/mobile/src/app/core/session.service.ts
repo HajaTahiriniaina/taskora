@@ -3,10 +3,12 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { LocalStore } from './local-store';
-import { ServerNotConfiguredError } from './login-error';
+import { ErasurePendingError, ServerNotConfiguredError } from './login-error';
 import { SecureStore } from './secure-store';
 import { SERVER_TIMEOUT_MS, SERVER_URL } from './server-url';
 
+/** Témoin « effacement de la base à refaire » : présent tant qu'un effacement n'a pas réussi. */
+const ERASE_PENDING_KEY = 'taskora.erase-pending';
 const TOKEN_KEY = 'taskora.token';
 const USER_KEY = 'taskora.user';
 
@@ -30,6 +32,8 @@ export class SessionService {
   readonly expired = this.expiredState.asReadonly();
   private readonly userState = signal<null | User>(null);
   readonly user = this.userState.asReadonly();
+  /** Double du témoin, au cas où son écriture échouerait. */
+  private erasePending = false;
   private readonly http = inject(HttpClient);
   private readonly local = inject(LocalStore);
   private restoring: null | Promise<void> = null;
@@ -69,10 +73,12 @@ export class SessionService {
         { timeout: SERVER_TIMEOUT_MS },
       ),
     );
+    // Effacement resté en échec, ou autre compte : les données du précédent ne doivent pas être montrées.
     const previous = await this.storedUser();
-    if (previous && previous.id !== user.id) {
-      // Un autre compte : les données locales du précédent ne doivent pas lui être montrées.
-      await this.local.destroy();
+    if ((await this.isErasePending()) || (previous && previous.id !== user.id)) {
+      await this.eraseDatabase().catch(() => {
+        throw new ErasurePendingError();
+      });
     }
     await this.secure.set(USER_KEY, JSON.stringify(user));
     await this.secure.set(TOKEN_KEY, token);
@@ -85,7 +91,7 @@ export class SessionService {
   /** Déconnexion volontaire : chaque effacement est tenté, puis les échecs sont signalés. */
   async logout(): Promise<void> {
     const results = await Promise.allSettled([
-      this.local.destroy(),
+      this.eraseDatabase(),
       this.secure.remove(TOKEN_KEY),
       this.secure.remove(USER_KEY),
     ]);
@@ -128,6 +134,20 @@ export class SessionService {
     }
   }
 
+  /**
+   * Le témoin est écrit avant l'effacement, pour survivre à un arrêt de l'application en cours de route,
+   * et retiré après un succès seulement.
+   */
+  private async eraseDatabase(): Promise<void> {
+    this.erasePending = true;
+    // Un témoin impossible à écrire n'empêche pas d'effacer.
+    await this.secure.set(ERASE_PENDING_KEY, '1').catch(() => undefined);
+    await this.local.destroy();
+    this.erasePending = false;
+    // Un témoin resté en place provoque seulement un effacement de plus à la prochaine connexion.
+    await this.secure.remove(ERASE_PENDING_KEY).catch(() => undefined);
+  }
+
   /** Oublie le jeton ; la base locale et l'utilisateur sont conservés. */
   private async expire(): Promise<void> {
     this.token = null;
@@ -135,6 +155,10 @@ export class SessionService {
     this.expiredState.set(true);
     // Un jeton périmé non effacé est de nouveau écarté au démarrage suivant.
     await this.secure.remove(TOKEN_KEY).catch(() => undefined);
+  }
+
+  private async isErasePending(): Promise<boolean> {
+    return this.erasePending || (await this.secure.get(ERASE_PENDING_KEY)) !== null;
   }
 
   private async readStoredSession(): Promise<void> {

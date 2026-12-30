@@ -4,6 +4,9 @@ import { TimeoutError } from 'rxjs';
 /** Version construite sans adresse de serveur. */
 export class ServerNotConfiguredError extends Error {}
 
+/** La base d'un effacement à faire résiste : la connexion est refusée. */
+export class ErasurePendingError extends Error {}
+
 const GENERIC = 'Une erreur est survenue.';
 const UNREACHABLE = 'Serveur injoignable. Vérifiez la connexion, puis réessayez.';
 
@@ -11,6 +14,9 @@ const UNREACHABLE = 'Serveur injoignable. Vérifiez la connexion, puis réessaye
 export function loginErrorMessage(error: unknown): string {
   if (error instanceof ServerNotConfiguredError) {
     return 'Aucune adresse de serveur n’est configurée dans cette version.';
+  }
+  if (error instanceof ErasurePendingError) {
+    return 'Les données locales du compte précédent n’ont pas pu être effacées. Réessayez, ou effacez les données de l’application dans les réglages Android.';
   }
   if (error instanceof TimeoutError) {
     return UNREACHABLE;
