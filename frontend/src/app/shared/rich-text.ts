@@ -13,8 +13,8 @@ export function toHtml(value: null | string | undefined): string {
   return isHtml(v) ? v : (marked.parse(v, { async: false, gfm: true, breaks: true }) as string);
 }
 
-// Same allow list as RichText.java (board-service), minus var(…) which the editor never produces
-const COLOR = String.raw`(?:#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\)|[a-z]+)`;
+// Same allow list as RichText.java (board-service)
+const COLOR = String.raw`(?:#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\)|var\(--[a-z0-9-]+\)|[a-z]+)`;
 const COLOR_DECLARATION = new RegExp(
   String.raw`^\s*(color|background-color)\s*:\s*(${COLOR})\s*$`,
   'i',
@@ -55,8 +55,12 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
   }
 });
 
+const DISPLAY_URL = /^(?:https?:|mailto:|\/(?!\/))/i;
+// Editor: also every URL without a scheme (UrlRules.java), or saving would lose it
+const EDITOR_URL = /^(?:(?:https?|mailto):|(?![a-z][a-z0-9+.-]*:))/i;
+
 /** Anything rendered with innerHTML goes through here (stored data is untrusted). */
-export function sanitizeHtml(html: string): string {
+export function sanitizeHtml(html: string, allowedUrl = DISPLAY_URL): string {
   return purifier.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: [
@@ -75,10 +79,15 @@ export function sanitizeHtml(html: string): string {
     ADD_ATTR: ['type', 'checked'],
     // Not URLs (kept by the server): without this, ALLOWED_URI_REGEXP drops them and the editor loses them
     ADD_URI_SAFE_ATTR: ['start', 'width', 'height'],
-    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/(?!\/))/i,
+    ALLOWED_URI_REGEXP: allowedUrl,
   });
 }
 
 export function renderRich(value: null | string | undefined): string {
   return sanitizeHtml(toHtml(value));
+}
+
+/** Content loaded into the rich editor: keeps every URL the server keeps. */
+export function editorContent(value: null | string | undefined): string {
+  return sanitizeHtml(toHtml(value), EDITOR_URL);
 }

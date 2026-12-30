@@ -94,6 +94,7 @@ export class CardModalComponent {
   cardId = input.required<number>();
   board = input.required<Board>();
   changed = output<CardDetail>();
+  boardChange = output<Board>();
   deleted = output<number>();
   /** The card was archived (leaves the board, the dialog stays open) or restored. */
   archivedChange = output<CardDetail>();
@@ -373,7 +374,7 @@ export class CardModalComponent {
     const name = this.newLabel.name.trim();
     if (!name) return;
     this.api.addLabel(this.board().id, name, this.newLabel.color).subscribe((l) => {
-      this.board().labels.push(l);
+      this.boardChange.emit({ ...this.board(), labels: [...this.board().labels, l] });
       this.newLabel.name = '';
       this.toggleLabel(l.id);
     });

@@ -28,7 +28,7 @@ import { User } from '../core/models';
 import { ToastService } from '../core/toast.service';
 import { AvatarComponent } from './avatar.component';
 import { IconComponent } from './icon.component';
-import { renderRich } from './rich-text';
+import { editorContent } from './rich-text';
 
 const TEXT_COLORS = [
   '#0f172a',
@@ -164,7 +164,7 @@ export class RichEditorComponent implements OnDestroy {
           }),
           Placeholder.configure({ placeholder: () => this.placeholder() }),
         ],
-        content: renderRich(this.value()),
+        content: editorContent(this.value()),
         autofocus: this.autofocus() ? 'end' : false,
         editorProps: {
           attributes: { class: 'rich rich-editable', role: 'textbox', 'aria-multiline': 'true' },

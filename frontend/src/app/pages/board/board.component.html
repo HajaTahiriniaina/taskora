@@ -425,6 +425,7 @@
         [cardId]="cid"
         [board]="b"
         (changed)="onCardChanged($event)"
+        (boardChange)="onBoardChanged($event)"
         (deleted)="onCardDeleted($event)"
         (archivedChange)="onCardArchived($event)"
         (closed)="closeCard()"
