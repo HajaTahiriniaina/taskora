@@ -153,8 +153,14 @@ case "$1" in
         esac ;;
       # « up -d » de toute la pile, simulé : avec les dépendances, docker compose attend sans fin les services
       # à exécution unique (vu en CI, geste 5) ; il se simule donc sur les services durables, sans dépendances.
+      # derive : diffère avant comme après « docker rm » ; derive-avant : avant seulement ; recree : après seulement.
       *--dry-run*"--no-deps --no-build database converter web identity board attachment notification import gateway")
-        echo " Container $P-web-1  Running"; [ ! -f "$S/recree" ] || echo " Container $P-board-1  Recreate" ;;
+        quand=avant; [ "$(lu api marche)" != absent ] || quand=apres
+        [ ! -f "$S/simu-pile-ko-$quand" ] || exit 1
+        [ ! -f "$S/simu-pile-illisible" ] || { echo "sortie inattendue"; exit 0; }
+        echo " Container $P-web-1  Running"
+        for x in $(cat "$S/derive" "$S/derive-$quand" 2> /dev/null); do echo " Container $P-$x-1  Recreate"; done
+        [ "$quand" = avant ] || [ ! -f "$S/recree" ] || echo " Container $P-board-1  Recreate" ;;
       *--dry-run*"--no-deps"*)
         for x in "$@"; do :; done
         [ ! -f "$S/simu-$x-ko" ] || exit 1
@@ -224,7 +230,7 @@ jouer() { # jouer "ARGS" [VAR=val...] ; sortie dans $O, code dans $R
     LANG=en_US.UTF-8 DOCKER_HOST=unix:///nonexistent STUB_DIR="$S" STUB_PROD="$T/prod" STUB_PROJET="$PROJ" STUB_TAR="$T/jwt.tar" \
     TASKORA_PROJECT="$PROJ" TASKORA_CHECKOUT="$T/prod" TASKORA_URL=http://127.0.0.1:1 PRECONTROLE_MIN_H=0 \
     RECETTE_EMAIL=recette@exemple.test D_RETRAIT="$D" RETRAIT_ATTENTE_S=4 RETRAIT_OBSERVATION_S=1 RETRAIT_BORNE_S=20 \
-    "$@" /bin/bash "$T/src/docs/ops/scripts/go-retrait.sh" $args 2>&1 < /dev/null)
+    "$@" /bin/bash "${SCRIPTS:-$T/src/docs/ops/scripts}/go-retrait.sh" $args 2>&1 < /dev/null)
   R=$?
 }
 changements() { grep -E '^docker (build|tag|stop|start|rm) |^docker compose .* up -d|taskora-upstream set' "$S/appels" | grep -vc -- --dry-run | tail -n 1; }
@@ -490,6 +496,82 @@ reussit "geste 5" "GESTE 5 FAIT"
 simu=$(grep -nE -- '--dry-run up -d --no-deps --no-build api$' "$S/appels" | head -n 1 | cut -d: -f1)
 suppr=$(grep -nE '^docker rm .*-api-1' "$S/appels" | head -n 1 | cut -d: -f1)
 expect "simulation du retour avant la suppression" "$([ -n "$simu" ] && [ -n "$suppr" ] && [ "$simu" -lt "$suppr" ] && echo oui)" oui
+
+# ---------------------------------------------------------------- geste 5 : écarts de configuration ANTERIEURS
+# Production du 30/12 : database et converter diffèrent déjà de la configuration avant le geste. L'état est
+# écrit par la version a5b3a23 des scripts (gestes 1 à 4, geste 5 tenté puis revenu), puis repris par celle-ci.
+ANCIEN=a5b3a23800154787fa13d0efa193620f03b59b92
+ECARTS="déjà différents avant le geste, non touchés : $PROJ-converter-1 $PROJ-database-1 ; ils seraient recréés par un futur docker compose up -d (données gardées sur leur volume)"
+mkdir -p "$T/src/ancien/docs/ops/scripts" "$T/src/ancien/docs/reviews"
+for f in go-retrait.sh commun-retrait.sh session.sh precontrole.sh recette.sh; do
+  git -C "$OPS" show "$ANCIEN:docs/ops/scripts/$f" > "$T/src/ancien/docs/ops/scripts/$f" ||
+    bad "$f de ${ANCIEN:0:7} illisible (historique complet requis : fetch-depth 0)"
+done
+cp "$RAPPORT" "$T/src/ancien/docs/reviews/"
+SCRIPTS="$T/src/ancien/docs/ops/scripts"
+jusqua arret-api
+echo "database converter" > "$S/derive"
+jouer supprime-api
+expect "a5b3a23, écart antérieur : rouge reproduit" "$R" 1
+dit "a5b3a23 : motif" "$O" "un « up -d » recréerait"
+dit "a5b3a23 : retour" "$O" "RETOUR CONFIRME (supprime-api)"
+SCRIPTS=""
+expect "état repris : api recréé, arrêté" "$(api_est)" arrete
+expect "état repris : gestes 1 à 4 faits, geste 5 revenu" \
+  "$(for k in sauvegarde gateway web arret_api supprime_api; do sed -n "s/^$k=//p" "$D/retrait-etat.txt" | tail -n 1; done | tr '\n' ' ')" \
+  "fait fait fait fait retour "
+expect "état repris : checkout au commit du retrait" "$(tete)" "$CIBLE"
+: > "$S/appels"
+jouer supprime-api DRY=1
+reussit "écart antérieur, DRY" "DRY : portes vertes"
+dit "écart antérieur, DRY : montré" "$O" "$ECARTS"
+expect "écart antérieur, DRY : rien de changé" "$(changements)" 0
+jouer supprime-api
+reussit "écart antérieur : geste 5 accepté" "GESTE 5 FAIT"
+dit "écart antérieur : montré" "$O" "$ECARTS"
+dit "écart antérieur : aucune nouvelle recréation" "$O" "aucune nouvelle recréation"
+expect "écart antérieur : api supprimé" "$(api_est)" absent
+expect "écart antérieur : database et converter jamais recréés" \
+  "$(grep -E ' up -d' "$S/appels" | grep -v -- --dry-run | grep -cE ' (database|converter)$')" 0
+jouer "retour supprime-api"
+reussit "écart antérieur : retour 5" "RETOUR CONFIRME (supprime-api)"
+jouer supprime-api
+reussit "écart antérieur : geste 5 rejoué" "GESTE 5 FAIT"
+
+# une recréation NOUVELLE reste rouge, et elle seule est nommée
+jusqua arret-api
+echo "database converter" > "$S/derive"
+: > "$S/recree"
+jouer supprime-api
+expect "écart antérieur + recréation nouvelle : code" "$R" 1
+expect "seule la nouvelle est nommée" "$(grep '^ROUGE' <<< "$O" | sed 's/ *$//')" "ROUGE : un « up -d » recréerait : $PROJ-board-1"
+dit "recréation nouvelle : retour" "$O" "RETOUR CONFIRME (supprime-api)"
+expect "recréation nouvelle : api recréé, arrêté" "$(api_est)" arrete
+# même nombre, autre nom : comparaison par nom
+jusqua arret-api
+echo database > "$S/derive-avant"
+: > "$S/recree"
+jouer supprime-api
+dit "autant de recréations, autre conteneur : rouge" "$O" "un « up -d » recréerait : $PROJ-board-1"
+# une disparition n'est pas rouge
+jusqua arret-api
+echo database > "$S/derive-avant"
+jouer supprime-api
+reussit "écart disparu après le geste" "GESTE 5 FAIT"
+# simulation d'avant en échec ou illisible : rien n'est touché
+for f in simu-pile-ko-avant simu-pile-illisible; do
+  jusqua arret-api
+  : > "$S/$f"
+  jouer supprime-api
+  refuse "$f : geste 5 refusé" "simulation de « up -d » en échec ou illisible"
+  expect "$f : api gardé, arrêté" "$(api_est)" arrete
+done
+# simulation d'après en échec : rouge et retour
+jusqua arret-api
+: > "$S/simu-pile-ko-apres"
+jouer supprime-api
+expect "simulation d'après en échec : code" "$R" 1
+dit "simulation d'après en échec : retour" "$O" "RETOUR CONFIRME (supprime-api)"
 
 # ---------------------------------------------------------------- avant le geste 4 : adresses internes
 jusqua web
