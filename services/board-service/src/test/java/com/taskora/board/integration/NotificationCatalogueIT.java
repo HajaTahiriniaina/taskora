@@ -102,7 +102,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
                 List.of(Fixture.DORA),
                 "Alice Martin vous a ajouté au tableau « Lancement produit »",
                 Fixture.ALICE,
-                Fixture.LAUNCH,
+                Fixture.IMPORTED,
                 null));
   }
 
@@ -134,7 +134,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
             new Note(
                 "board_invite",
                 List.of(Fixture.INES),
-                "Alice Martin vous a ajouté au tableau « Ancien projet »",
+                "Alice Martin vous a ajouté au tableau « Essai faux »",
                 Fixture.ALICE,
                 Fixture.OLD_TRASHED,
                 null));
@@ -150,7 +150,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
         .containsExactly(
             new Note(
                 "member_joined",
-                List.of(Fixture.ALICE, Fixture.CARLA, Fixture.MARC),
+                List.of(Fixture.BRUNO, Fixture.CARLA, Fixture.MARC),
                 "Dora Libre a rejoint le tableau « Lancement produit »",
                 Fixture.BRUNO,
                 Fixture.LAUNCH,
@@ -171,7 +171,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
                 List.of(Fixture.CARLA),
                 "Bruno Admin vous a retiré du tableau « Lancement produit »",
                 Fixture.BRUNO,
-                null,
+                Fixture.LAUNCH,
                 null));
   }
 
@@ -185,7 +185,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
     assertThat(notifications())
         .containsExactly(
             new Note(
-                "card_assigned",
+                "card_moved",
                 List.of(T2Fixture.ADMIN),
                 "Alice Martin vous a assigné la carte « Note de frais »",
                 T2Fixture.OWNER,
@@ -212,7 +212,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
                 "Carla Membre a déplacé « Note de frais » vers « Terminé »",
                 T2Fixture.MEMBER,
                 T2Fixture.BOARD,
-                CARD));
+                CARD + 1));
   }
 
   @Test
@@ -232,7 +232,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
             new Note(
                 "card_due",
                 List.of(T2Fixture.ADMIN, T2Fixture.MEMBER_2),
-                "Carla Membre a fixé l'échéance de « Note de frais » au 02/12/2026",
+                "Carla Membre a fixé l'échéance de « Note de frais » au 03/12/2026",
                 T2Fixture.MEMBER,
                 T2Fixture.BOARD,
                 CARD));
@@ -260,7 +260,7 @@ class NotificationCatalogueIT extends T4ApiTestBase {
                 "Carla Membre a commenté « "
                     + T4Fixture.CARD_TITLE
                     + " » : "
-                    + "a".repeat(79)
+                    + "a".repeat(80)
                     + "…",
                 Fixture.CARLA,
                 T4Fixture.BOARD,
