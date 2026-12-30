@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Taskora gateway
-  version: 0.3.0-g2
+  version: 0.4.0-mob0
   description: |
     Gateway de Taskora (phase 7, tranche G1 ; backend-hexagonal.md §14, G-ADR-1 à 16).
     La gateway n'a **aucune route métier propre** : toute route connue de `/api/**` est relayée au service
@@ -22,7 +22,15 @@ info:
     Fichier d'amonts : les adresses des cinq services sont fixes, dans la configuration de la gateway. Le
     fichier n'est lu que pour la disponibilité (503 ci-dessus) et pour `GATEWAY_LOGIN_LIMIT` ; les clés
     inconnues ou anciennes sont ignorées.
-    Aucune en-tête CORS n'est émise (DP-GW-6). U21 (413) est appliquée par nginx, pas ici.
+    CORS (G-ADR-17, SC-MOB-001 à 004) : seules les origines `https://localhost` et `capacitor://localhost`
+    (application mobile), comparées exactement, reçoivent des en-têtes CORS sur `/api/**` :
+    - pré-contrôle (`OPTIONS` avec `Access-Control-Request-Method`) : 204 émis par la gateway, sans jeton
+      ni appel à un service, sur toute route de `/api/**`, même inexistante ;
+    - toute autre réponse, de la gateway ou d'un service : un seul `Access-Control-Allow-Origin`,
+      `Origin` dans `Vary`, `Access-Control-Expose-Headers: ETag, Retry-After`, jamais
+      `Access-Control-Allow-Credentials`.
+    Une origine absente ou hors liste n'est jamais refusée et ne change rien à la réponse.
+    U21 (413) est appliquée par nginx, pas ici : cette réponse ne porte pas d'en-tête CORS.
     Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
     supprimés avant l'amont. `/internal/**` (404 au corps vide) et `/api/internal/**` (404 JSON) ne sont jamais relayés.
 servers:
@@ -59,7 +67,24 @@ paths:
     put: *relayed
     patch: *relayed
     delete: *relayed
-    options: *relayed
+    options:
+      summary: Pré-contrôle CORS de l'application mobile, sinon relais vers l'amont
+      description: |
+        Origine de la liste et `Access-Control-Request-Method` présent : 204 de la gateway, sans jeton.
+        Tout autre `OPTIONS` suit la règle des autres méthodes, jeton compris.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        default:
+          description: Réponse de l'amont, relayée à l'identique (statut, en-têtes, corps).
+        '204': { $ref: '#/components/responses/CorsPreflight' }
+        '400': { $ref: '#/components/responses/MalformedBody' }
+        '401': { $ref: '#/components/responses/LexikUnauthorized' }
+        '404': { $ref: '#/components/responses/RouteNotFound' }
+        '502': { $ref: '#/components/responses/UpstreamError' }
+        '503': { $ref: '#/components/responses/UpstreamError' }
+        '504': { $ref: '#/components/responses/UpstreamError' }
   /api/auth/login:
     post:
       summary: Connexion, relayée à identity ; limite E9 (SC-GW-007)
@@ -162,6 +187,19 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/NotFoundError' }
           example: { error: Ressource introuvable. }
+    CorsPreflight:
+      description: |
+        Émise par la gateway, sans corps ni appel à un service. Les listes sont fixes : elles ne dépendent
+        ni de la route ni des valeurs demandées.
+      headers:
+        Access-Control-Allow-Origin:
+          schema: { type: string, enum: ['https://localhost', 'capacitor://localhost'] }
+        Access-Control-Allow-Methods:
+          schema: { type: string, const: 'GET, HEAD, POST, PUT, PATCH, DELETE' }
+        Access-Control-Allow-Headers:
+          schema: { type: string, const: 'Authorization, Content-Type, Idempotency-Key, If-Match, If-None-Match' }
+        Vary:
+          schema: { type: string, const: Origin }
     MalformedBody:
       description: |
         Émise par la gateway : corps `chunked` invalide, corps incomplet ou longueur ambiguë. Corps vide,
