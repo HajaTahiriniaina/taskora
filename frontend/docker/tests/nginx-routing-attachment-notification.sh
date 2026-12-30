@@ -123,7 +123,12 @@ echo "(a) OK : legacy, chaque route à son service Java, voisins en 404 de nginx
 
 # ---------------------------------------------------------------- (b), (c) une clé, ses chemins
 check_slice_variables "$PREFIX-web"
-each_slice ATT_T1 ATTACHMENT_T1
+for r in "${ATT_T1[@]}"; do
+  # /uploads/ suit l'adresse de la famille (hors des routes $route_… de l'API).
+  key=ATTACHMENT_T1
+  [ "${r#* }" != /uploads/a.png ] || key=ATTACHMENT
+  expect_slice "${r%% *}" "${r#* }" "$key"
+done
 each_slice ATT_T2 ATTACHMENT_T2
 each_slice ATT_T3 ATTACHMENT_T3
 each_slice NOTIF_T1 NOTIFICATION_T1
@@ -133,7 +138,7 @@ for r in "${BOARD_PATHS[@]}" "${IDENTITY_PATHS[@]}"; do
   read -r method path key <<< "$r"
   expect_slice "$method" "$path" "$key"
 done
-echo "(b) OK : chaque variable d'attachment et de notification n'attire que ses chemins."
+echo "(b) OK : chaque route d'attachment et de notification n'attire que ses chemins."
 echo "(c) OK : board et identity ne capturent aucun de ces chemins, et réciproquement."
 
 # ---------------------------------------------------------------- (d) limites de corps
@@ -149,16 +154,11 @@ echo "(d) OK : 413 à 106 Mo et 200 à 1 Mo sur les chemins d'attachment ; limit
 
 # ---------------------------------------------------------------- (e) liste fermée
 refused() { if docker exec "$PREFIX-web" taskora-upstream set "$@" > /dev/null 2>&1; then fail "(e) « set $* » accepté"; fi; }
-refused ATTACHMENT_T2_UPSTREAM=notification:8080
-refused ATTACHMENT_T3_UPSTREAM=board:8080
-refused ATTACHMENT_T3_UPSTREAM=attachment:9999
-refused NOTIFICATION_T1_UPSTREAM=attachment:8080
-refused NOTIFICATION_T2_UPSTREAM=notification:80
-refused NOTIFICATION_T2_UPSTREAM=api:8080
 for key in ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 NOTIFICATION_T1 NOTIFICATION_T2; do
-  refused "${key}_UPSTREAM=api:80"
+  refused "${key}_UPSTREAM=$(tr '[:upper:]' '[:lower:]' <<< "${key%_*}"):8080"
 done
-echo "(e) OK : valeurs croisées, hors liste et api:80 refusées."
+refused API_GATEWAY_UPSTREAM=notification:8080
+echo "(e) OK : clés supprimées et valeur hors liste refusées."
 
 logs="$(docker logs "$PREFIX-api" 2>&1)"
 if grep -qE '"(GET|HEAD|POST|PATCH|DELETE) /' <<< "$logs"; then fail "SC-RETRAIT-010 : « api » a reçu une requête"; fi

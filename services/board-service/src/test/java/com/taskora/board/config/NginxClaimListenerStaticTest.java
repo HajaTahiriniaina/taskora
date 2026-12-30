@@ -22,19 +22,19 @@ import org.junit.jupiter.api.Test;
  * m1) — analyse statique de {@code frontend/nginx.conf}.
  *
  * <p>Le fichier n'est plus un gabarit envsubst : il est copié tel quel dans {@code
- * /etc/nginx/conf.d/default.conf}. Les amonts ({@code $upstream_identity}, {@code
- * $identity_write_freeze}, {@code $upstream_board_t1} … {@code $upstream_board_t5}) sont des
- * variables nginx définies uniquement par le fichier monté et persistant {@code
- * /etc/nginx/taskora-upstreams/upstreams.conf}, inclus avant tout {@code map} et tout {@code
- * server} ; la commutation se fait par écriture de ce fichier, {@code nginx -t} puis {@code nginx
- * -s reload}. Aucun motif {@code ${NOM}} ne subsiste : aucune valeur d'amont ne peut revenir de
- * l'environnement du conteneur au redémarrage.
+ * /etc/nginx/conf.d/default.conf}. Le gel et la commutation vers la gateway ({@code
+ * $identity_write_freeze}, {@code $upstream_api_gateway}) viennent du fichier monté et persistant
+ * {@code /etc/nginx/taskora-upstreams/upstreams.conf}, inclus avant tout {@code map} et tout {@code
+ * server}. Les adresses des services sont fixes (D-AMONTS-FIXES) : une {@code map} par famille
+ * ({@code $upstream_identity}, {@code $upstream_board}…), pour que nginx les résolve à la requête.
+ * Aucun motif {@code ${NOM}} ne subsiste : aucune valeur ne peut revenir de l'environnement du
+ * conteneur au redémarrage.
  *
  * <p>Écoute interne 8088 : seul {@code POST /internal/invitations/claim} est relayé (toute autre
- * méthode → 404), vers l'amont de T1 ({@code $upstream_board_t1}, même variable que la route T1),
- * avec une URI fixe ({@code $claim_upstream/internal/invitations/claim}) et non l'URI brute du
- * client. Refus explicite de {@code /internal/} sur l'écoute publique, et aucun secret ni corps
- * dans la configuration ou les journaux. Hors {@code compat} : lancé par {@code verify}.
+ * méthode → 404), vers board ({@code $upstream_board}, même variable que les routes de board), avec
+ * une URI fixe ({@code $claim_upstream/internal/invitations/claim}) et non l'URI brute du client.
+ * Refus explicite de {@code /internal/} sur l'écoute publique, et aucun secret ni corps dans la
+ * configuration ou les journaux. Hors {@code compat} : lancé par {@code verify}.
  */
 class NginxClaimListenerStaticTest {
   private static final Path NGINX_CONF = Path.of("../../frontend/nginx.conf");
@@ -375,8 +375,8 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "U14-T2 / A3 — le claim relaie vers $upstream_board_t1 (set $claim_upstream \"http://$upstream_board_t1\")")
-  void claimUsesT1Upstream() {
+      "U14-T2 / A3 — le claim relaie vers $upstream_board (set $claim_upstream \"http://$upstream_board\")")
+  void claimUsesBoardUpstream() {
     Block claim = claimLocation();
     List<Directive> sets = new ArrayList<>(claim.allDirectives("set"));
     sets.addAll(internalServer().directives("set"));
@@ -388,8 +388,8 @@ class NginxClaimListenerStaticTest {
         .as("set $claim_upstream … (location ou server de l'écoute 8088)")
         .isNotEmpty();
     assertThat(claimSets)
-        .as("toute définition de $claim_upstream vaut exactement \"http://$upstream_board_t1\"")
-        .allMatch(d -> d.args().equals(List.of("$claim_upstream", "http://$upstream_board_t1")));
+        .as("toute définition de $claim_upstream vaut exactement \"http://$upstream_board\"")
+        .allMatch(d -> d.args().equals(List.of("$claim_upstream", "http://$upstream_board")));
   }
 
   @Test
@@ -579,16 +579,24 @@ class NginxClaimListenerStaticTest {
     }
   }
 
+  private static final List<String> FAMILIES =
+      List.of("identity", "board", "attachment", "notification", "import");
+
   @Test
   @DisplayName(
-      "N2 — nginx.conf ne définit aucune variable d'amont ($upstream_…, $identity_write_freeze) : ni map/geo, ni set")
-  void upstreamVariablesNotDefinedHere() {
-    Predicate<String> forbidden =
-        v ->
-            v.startsWith("$upstream_")
-                || "$identity_write_freeze".equals(v)
-                || v.startsWith("${upstream_")
-                || "${identity_write_freeze}".equals(v);
+      "D-AMONTS-FIXES — nginx.conf définit les seules adresses des cinq familles (map \"\" $upstream_x { default \"x:8080\"; }) ; ni $upstream_api_gateway ni $identity_write_freeze")
+  void fixedFamilyAddresses() {
+    for (String family : FAMILIES) {
+      List<Block> maps =
+          allBlocks(root).stream()
+              .filter(b -> !b.header().isEmpty() && "map".equals(b.header().getFirst()))
+              .filter(b -> ("$upstream_" + family).equals(b.header().getLast()))
+              .toList();
+      assertThat(maps).as("une seule map $upstream_%s", family).hasSize(1);
+      assertThat(maps.getFirst().header()).containsExactly("map", "\"\"", "$upstream_" + family);
+      assertThat(maps.getFirst().children())
+          .containsExactly(new Directive(List.of("default", "\"" + family + ":8080\"")));
+    }
     List<String> defined = new ArrayList<>();
     for (Block b : allBlocks(root)) {
       List<String> h = b.header();
@@ -601,21 +609,18 @@ class NginxClaimListenerStaticTest {
           .filter(d -> !d.args().isEmpty())
           .forEach(d -> defined.add(d.args().getFirst()));
     }
-    assertThat(defined).as("variables définies dans nginx.conf").noneMatch(forbidden);
+    assertThat(defined.stream().filter(v -> v.startsWith("$upstream_")).toList())
+        .containsExactlyInAnyOrderElementsOf(FAMILIES.stream().map(f -> "$upstream_" + f).toList());
+    assertThat(defined).doesNotContain("$identity_write_freeze", "${identity_write_freeze}");
   }
 
   @Test
   @DisplayName(
-      "SC-GW-014 / N2 — comptes hors commentaires : $upstream_board_t1 ×2 (map de la route T1, claim), t2…t5 ×1, $upstream_identity ×1 (map), $identity_write_freeze ×1")
+      "SC-GW-014 / D-AMONTS-FIXES — comptes hors commentaires : $upstream_board ×7 (sa map, les routes T1 à T5, le claim), $upstream_identity ×2, $identity_write_freeze ×1")
   void upstreamVariableCounts() {
     String effective = withoutComments(source);
-    assertThat(countVariable(effective, "upstream_board_t1")).as("$upstream_board_t1").isEqualTo(2);
-    for (int n = 2; n <= 5; n++) {
-      assertThat(countVariable(effective, "upstream_board_t" + n))
-          .as("$upstream_board_t%d", n)
-          .isEqualTo(1);
-    }
-    assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(1);
+    assertThat(countVariable(effective, "upstream_board")).as("$upstream_board").isEqualTo(7);
+    assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(2);
     assertThat(countVariable(effective, "identity_write_freeze"))
         .as("$identity_write_freeze")
         .isEqualTo(1);
@@ -638,7 +643,7 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "SC-GW-014 / N2 — écoute 80 : chaque tranche T1…T5 fait set $board_upstream \"http://$route_board_tN\" puis proxy_pass $board_upstream ; map : legacy $upstream_board_tN, sinon la gateway")
+      "SC-GW-014 / N2 — écoute 80 : chaque tranche T1…T5 fait set $board_upstream \"http://$route_board_tN\" puis proxy_pass $board_upstream ; map : legacy $upstream_board, sinon la gateway")
   void slicesRelayThroughIncludedVariables() {
     List<Block> locations = publicServer().blocks("location");
     for (int n = 1; n <= 5; n++) {
@@ -656,7 +661,7 @@ class NginxClaimListenerStaticTest {
           .as("tranche T%d : location par expression régulière", n)
           .startsWith("location ~ ");
       assertRelaysThrough(location, "$board_upstream", upstream);
-      assertRouteMap(upstream, "$upstream_board_t" + n);
+      assertRouteMap(upstream, "$upstream_board");
     }
   }
 
@@ -685,20 +690,18 @@ class NginxClaimListenerStaticTest {
       List.of(
           new Route("/api/auth/login", "$route_identity", "$upstream_identity"),
           new Route("/api/me", "$route_identity", "$upstream_identity"),
-          new Route("/api/boards", "$route_board_t1", "$upstream_board_t1"),
-          new Route("/api/boards/1/lists", "$route_board_t2", "$upstream_board_t2"),
-          new Route("/api/boards/1/labels", "$route_board_t3", "$upstream_board_t3"),
-          new Route("/api/cards/1/comments", "$route_board_t4", "$upstream_board_t4"),
-          new Route("/api/trash/cards/1", "$route_board_t5", "$upstream_board_t5"),
-          new Route(
-              "/api/attachments/1/content", "$route_attachment_t1", "$upstream_attachment_t1"),
-          new Route("/api/uploads", "$route_attachment_t2", "$upstream_attachment_t2"),
-          new Route(
-              "/api/attachments/1/preview", "$route_attachment_t3", "$upstream_attachment_t3"),
-          new Route("/api/notifications", "$route_notification_t1", "$upstream_notification_t1"),
-          new Route("/api/push", "$route_notification_t2", "$upstream_notification_t2"),
-          new Route("/api/import/trello", "$route_import_t1", "$upstream_import_t1"),
-          new Route("/api/boards/1/trello-files", "$route_import_t2", "$upstream_import_t2"),
+          new Route("/api/boards", "$route_board_t1", "$upstream_board"),
+          new Route("/api/boards/1/lists", "$route_board_t2", "$upstream_board"),
+          new Route("/api/boards/1/labels", "$route_board_t3", "$upstream_board"),
+          new Route("/api/cards/1/comments", "$route_board_t4", "$upstream_board"),
+          new Route("/api/trash/cards/1", "$route_board_t5", "$upstream_board"),
+          new Route("/api/attachments/1/content", "$route_attachment_t1", "$upstream_attachment"),
+          new Route("/api/uploads", "$route_attachment_t2", "$upstream_attachment"),
+          new Route("/api/attachments/1/preview", "$route_attachment_t3", "$upstream_attachment"),
+          new Route("/api/notifications", "$route_notification_t1", "$upstream_notification"),
+          new Route("/api/push", "$route_notification_t2", "$upstream_notification"),
+          new Route("/api/import/trello", "$route_import_t1", "$upstream_import"),
+          new Route("/api/boards/1/trello-files", "$route_import_t2", "$upstream_import"),
           // Reste de /api/ : en « legacy », nginx répond lui-même (aucun amont).
           new Route("/api/health", "$route_default", "nginx"));
 
@@ -853,20 +856,20 @@ class NginxClaimListenerStaticTest {
     assertThat(internalServer().allDirectives("set"))
         .extracting(d -> d.args().get(1))
         .containsExactlyInAnyOrder(
-            "http://$upstream_board_t1",
-            "http://$upstream_notification_t3",
+            "http://$upstream_board",
+            "http://$upstream_notification",
             "http://board:8080",
             "http://attachment:8080",
             "http://board:8080",
-            "http://$upstream_attachment_t4",
-            "http://$upstream_attachment_t4",
-            "http://$upstream_attachment_t4");
+            "http://$upstream_attachment",
+            "http://$upstream_attachment",
+            "http://$upstream_attachment");
     List<Block> uploads =
         publicServer().blocks("location").stream()
             .filter(l -> "location ^~ /uploads/".equals(l.headerText()))
             .toList();
     assertThat(uploads).hasSize(1);
-    assertRelaysThrough(uploads.getFirst(), "$attachment_upstream", "$upstream_attachment_t1");
+    assertRelaysThrough(uploads.getFirst(), "$attachment_upstream", "$upstream_attachment");
   }
 
   @Test

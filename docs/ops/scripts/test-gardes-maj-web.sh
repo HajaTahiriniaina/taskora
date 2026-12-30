@@ -190,10 +190,10 @@ printf '#!/bin/sh\necho "Filesystem 1G-blocks Used Available"; echo "x 500 100 4
 printf '#!/bin/sh\nshift\nexec "$@"\n' > "$T/shims/timeout"
 chmod +x "$T/shims/"*
 
-AMONTS_OK="IDENTITY_UPSTREAM=identity:8080
-IMPORT_T1_UPSTREAM=import:8080
-IMPORT_T2_UPSTREAM=import:8080
-API_GATEWAY_UPSTREAM=gateway:8080"
+AMONTS_OK="IDENTITY_WRITE_FREEZE=off
+TRASH_PURGE_OWNER=board
+API_GATEWAY_UPSTREAM=gateway:8080
+GATEWAY_LOGIN_LIMIT=off"
 T0=2026-01-02T03:04:05Z
 rapport() { printf 'REPETITION_MAJ_WEB=REUSSIE\nREPETITION_MAJ_WEB_COMMIT=%s\n' "$1" > "$T/src/docs/reviews/2000-01-01-repetition-maj-web.md"; }
 # Etat vert : chaque cas en casse un seul élément.
@@ -278,10 +278,6 @@ echo local > "$T/prod/docker-compose.override.yml"
 jouer "$FRONT"
 expect "surcouche compose locale non suivie : sans effet" "$R" 0
 rm -f "${T:?}/prod/docker-compose.override.yml"
-sain
-sed 's/^IMPORT_T2_UPSTREAM=.*/IMPORT_T2_UPSTREAM=api:80/' <<< "$AMONTS_OK" > "$S/amonts"
-jouer "$FRONT"
-refus "import T2 non routée" "n'est pas routée vers import-service"
 sain
 : > "$T/src/docs/ops/conformite-tranches.md"
 jouer "$FRONT"

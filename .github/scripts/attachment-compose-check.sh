@@ -63,7 +63,7 @@ check "jwt-public : aucun réseau" "$(a '.services["jwt-public"].network_mode')"
 check "jwt-public : lecture seule de jwt_keys" "$(a '[.services["jwt-public"].volumes[] | select(.source=="jwt_keys" and .read_only==true)] | length')" "1"
 check "db-init : profil attachment" "$(a '.services["db-init"].profiles | index("attachment") != null')" "true"
 check "database et db-init reçoivent ATTACHMENT_DB_PASSWORD" "$(a '[.services.database.environment, .services["db-init"].environment | has("ATTACHMENT_DB_PASSWORD")] | all')" "true"
-check "amonts ATTACHMENT_T1..T4 de web" "$(a '[.services.web.environment | to_entries[] | select(.key|test("^ATTACHMENT_T[1-4]_UPSTREAM$")) | .value] | "\(length):\(unique | join(","))"')" "4:attachment:8080"
+check "aucune adresse d'attachment dans web (fixe dans nginx)" "$(a '[.services.web.environment | keys[] | select(test("^ATTACHMENT_T[1-4]_UPSTREAM$"))] | length')" "0"
 check "8088 non publiée par docker-compose.yml" "$(a '[.services.web.ports[]? | select(.target == 8088)] | length')" "0"
 
 # 3. Surcouches.
@@ -100,10 +100,6 @@ for svc in identity board database web db-init converter; do
   for variant in ATTACHMENT_T1_UPSTREAM=variante:1 ATTACHMENT_T4_UPSTREAM=variante:1 ATTACHMENT_ROUTING_MARKER=on \
     ATTACHMENT_AWS_ACCESS_KEY_ID=variante ATTACHMENT_AWS_SECRET_ACCESS_KEY=variante STORAGE_DRIVER=s3 AWS_S3_BUCKET=variante \
     INTERNAL_SECRET_BOARD_TO_ATTACHMENT=variante ATTACHMENT_UPLOAD_CONCURRENCY=2; do
-    case "$svc:$variant" in
-      # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
-      web:ATTACHMENT_T*) continue ;;
-    esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done
 done

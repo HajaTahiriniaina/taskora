@@ -166,7 +166,7 @@ echo "(b) OK : autres méthodes et chemins → 404 JSON ; écoute 80 → 404 ; c
 # ---------------------------------------------------------------- (c) clé indépendante
 state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$PREFIX-web"; }
 before="$(state)"
-for r in "$INSPECT ATTACHMENT_T4" "$RELEASE ATTACHMENT_T4" "$THUMB ATTACHMENT_T4" "$CLAIM BOARD_T1" "$N NOTIFICATION_T3"; do
+for r in "$INSPECT ATTACHMENT" "$RELEASE ATTACHMENT" "$THUMB ATTACHMENT" "$CLAIM BOARD" "$N NOTIFICATION"; do
   read -r path key <<< "$r"
   got="$(slice_of "$SLICES_INTERNAL" POST "$path")"
   [ "$got" = "$key" ] || fail "(c) 8088 $path → « $got », attendu « $key »"
@@ -182,7 +182,7 @@ other_unchanged
 limit "$RELEASE" $((2 * 1024 * 1024))
 check_refusals
 set_keys API_GATEWAY_UPSTREAM=legacy
-echo "(c) OK : ATTACHMENT_T4 n'attire que les trois chemins de stockage ; les autres clés ne les déplacent pas."
+echo "(c) OK : les trois chemins de stockage suivent attachment ; claim et notifications à leur famille."
 
 # ---------------------------------------------------------------- (d) commutation sous trafic
 answers="$WORK/reponses"
@@ -209,8 +209,8 @@ if [ "$total" = 0 ] || [ "$bad" != 0 ]; then
   fail "(d) $bad réponse(s) autre(s) que 200 d'attachment sur $total pendant les commutations"
 fi
 [ "$(state)" = "$before" ] || fail "(d) web recréé ou redémarré"
-for v in ATTACHMENT_T4_UPSTREAM=api:80 ATTACHMENT_T4_UPSTREAM=board:8080 ATTACHMENT_T4_UPSTREAM=attachment:9999; do
+for v in ATTACHMENT_T4_UPSTREAM=attachment:8080 API_GATEWAY_UPSTREAM=attachment:8080; do
   if docker exec "$PREFIX-web" taskora-upstream set "$v" > /dev/null 2>&1; then fail "(d) « set $v » accepté"; fi
 done
-echo "(d) OK : 10 commutations, $total requêtes, toutes en 200 ; web inchangé ; valeurs hors liste refusées."
+echo "(d) OK : 10 commutations, $total requêtes, toutes en 200 ; web inchangé ; clé supprimée et valeur hors liste refusées."
 echo "TOUS LES CAS OK."

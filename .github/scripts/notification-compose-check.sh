@@ -143,8 +143,6 @@ for svc in identity board attachment database web db-init converter; do
     case "$svc:$variant" in
       # T3 : board ( si l'adresse est posée) reçoivent le secret, contrôlé au point 6.
       board:INTERNAL_SECRET_BOARD_TO_NOTIFICATION=*) [ -z "${NOTIFICATION_INTERNAL_URL:-}" ] || continue ;;
-      # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
-      web:NOTIFICATION_T*) continue ;;
     esac
     check "$svc inchangé avec $variant" "$(env "$variant" "${DC[@]}" "${all[@]}" config --hash "$svc")" "$ref"
   done

@@ -28,8 +28,8 @@ check "aucune construction depuis backend/" "$(a '[.services[] | select((.build.
 check "aucun service n'attend api" "$(a '[.services[] | select((.depends_on // {}) | has("api"))] | length')" "0"
 check "8081 non publiée" "$(a '[.services[].ports[]? | select(.published == "8081")] | length')" "0"
 # 2. Défauts Java de web.
-check "amonts de tranche par défaut" \
-  "$(a '[.services.web.environment | to_entries[] | select(.key | test("_UPSTREAM$")) | select(.key != "API_GATEWAY_UPSTREAM") | .value | select(test("^(identity|board|attachment|notification|import):8080$") | not)] | length')" "0"
+check "web ne reçoit que les quatre clés d'amonts (D-AMONTS-FIXES)" \
+  "$(a '.services.web.environment | keys | sort | join(",")')" "API_GATEWAY_UPSTREAM,GATEWAY_LOGIN_LIMIT,IDENTITY_WRITE_FREEZE,TRASH_PURGE_OWNER"
 check "API_GATEWAY_UPSTREAM par défaut" "$(a .services.web.environment.API_GATEWAY_UPSTREAM)" "gateway:8080"
 check "TRASH_PURGE_OWNER par défaut" "$(a .services.web.environment.TRASH_PURGE_OWNER)" "board"
 # 3. Clés JWT.
@@ -60,6 +60,14 @@ check "aucun service ne reçoit une variable de Symfony" \
 tous="$("${DC[@]}" "${ALL[@]}" config --hash '*' | sort)"
 for variant in SYMFONY_INTERNAL_URL=http://x:1 INTERNAL_API_SECRET=sonde INTERNAL_SECRET_BOARD_TO_SYMFONY=sonde; do
   check "aucun service changé avec ${variant%%=*}" "$(export "${variant?}"; "${DC[@]}" "${ALL[@]}" config --hash '*' | sort)" "$tous"
+done
+
+# D-AMONTS-FIXES : un .env qui porte encore les adresses supprimées, même à api:80, ne change aucun service.
+supprimees=(IDENTITY_UPSTREAM BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM
+  ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T1_UPSTREAM
+  NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM)
+for v in "${supprimees[@]}"; do
+  check "aucun service changé avec $v=api:80" "$(export "$v=api:80"; "${DC[@]}" "${ALL[@]}" config --hash '*' | sort)" "$tous"
 done
 
 # 5. Purge planifiée : board lit l'interrupteur, en lecture seule.

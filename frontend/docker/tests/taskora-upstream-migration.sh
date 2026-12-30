@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# Tests de taskora-upstream après le retrait de Symfony (phase 8, lot R3, D2 ; SC-RETRAIT-011). Les clés,
-# leur ordre et le format du fichier ne changent pas ; seuls le service Java de chaque famille, board | none
-# (purge) et legacy | gateway:8080 sont admis. « api:80 » et « api » sont refusés.
-#   statique  aucun « api:80 » dans nginx.conf ni dans le Dockerfile ; ENV égal aux défauts ;
-#   neuf      volume neuf : services Java, gateway:8080, purge board ;
-#   neufenv   volume neuf : api:80 (chaque clé) et api refusés, message avec la correction, rien d'écrit ;
-#   fromenv   « init --from-env » : même refus, fichier intact ;
-#   set       « set » : même refus, sans écriture ni rechargement ;
-#   listes    (c, d, k) listes fermées par famille ; (e, h) valeurs admises, purge board et none ;
-#   anciens   fichier qui porte api:80 ou api : refus de démarrer, fichier intact, toutes les clés nommées
-#             et la commande de réparation ; « show » et « set » refusent aussi ;
-#   reparer   « init --replace-api » : migration explicite, rejouable, environnement jamais lu ;
+# Tests de taskora-upstream dans l'image de web : fichier d'amonts à quatre clés (D-AMONTS-FIXES), reprise d'un
+# fichier à 19 clés ou incomplet, refus, réparation de la purge « api » (SC-RETRAIT-011). La reprise des
+# fichiers de chaque version du script est aussi jouée sans docker par taskora-upstream-reprise.sh.
+#   statique  aucun « api:80 » dans nginx.conf ni dans le Dockerfile ; ENV égal aux quatre défauts ; adresses
+#             fixes des services dans nginx.conf ;
+#   neuf      volume neuf : gateway:8080, purge board ;
+#   neufenv   volume neuf : anciennes clés à api:80 sans effet ; api (purge) et valeurs invalides refusés ;
+#   fromenv   « init --from-env » : refus, fichier intact ;
+#   set       « set » : clé supprimée ou purge api refusées, sans écriture ni rechargement ;
+#   listes    listes fermées des quatre clés ; valeurs admises ;
+#   anciens   fichier qui porte la purge api : refus de démarrer, fichier intact, réparation nommée ;
+#   reparer   « init --replace-api » : rejouable, environnement jamais lu ;
 #   refus     « init --replace-api » refusé (fichier absent ou invalide pour une autre raison) ;
 #   option    « init » avec une option inconnue (faute de frappe) : refus, rien d'écrit ;
-#   verrou    « init --replace-api » n'écrit rien tant que le verrou est pris ;
-#   migration (a, f, j, l, m) fichier d'une image antérieure aux valeurs admises : clés ajoutées à leur
-#             nouveau défaut ; (b) clé d'origine manquante : refus ;
-#             le WARN qui ajoute API_GATEWAY_UPSTREAM (ici et « --replace-api ») nomme le secours « legacy » ;
-#   prod      fichier de la production : repris sans réécriture (octets, inode, mtime), GATEWAY_LOGIN_LIMIT
-#             off puis on, relu par le script de l'image précédente (831a1c3, retour du geste 3).
+#   verrou    ni « init --replace-api » ni la reprise n'écrivent tant que le verrou est pris ;
+#   migration fichier à 19 clés ou incomplet : réécrit à quatre clés au démarrage, une seule fois ;
+#   prod      fichier de la production : repris, valeurs gardées ; l'image précédente le refuse.
 # Les cas vont tous au bout : la CI montre tous les échecs ensemble.
 # Usage : taskora-upstream-migration.sh <image web> [préfixe des ressources jetables]
 # Conteneurs et volumes jetables (préfixe), supprimés à la fin ; aucune pile compose, aucun réseau.
@@ -61,20 +58,12 @@ trap cleanup EXIT
 WORK="$(mktemp -d)"
 
 # ---------------------------------------------------------------- valeurs et fichiers attendus
-# Les 19 clés, dans l'ordre, à leur défaut : c'est aussi le contenu d'un volume neuf.
-JAVA=(IDENTITY_UPSTREAM=identity:8080 IDENTITY_WRITE_FREEZE=off
-  BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080
-  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080
-  ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080
-  ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080
-  TRASH_PURGE_OWNER=board
-  NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080
-  NOTIFICATION_T3_UPSTREAM=notification:8080
-  IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080
-  API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off)
+# Les quatre clés, dans l'ordre, à leur défaut : c'est aussi le contenu d'un volume neuf.
+JAVA=(IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off)
+# Clés supprimées (adresses fixes dans nginx.conf) et ordre des 19 clés des fichiers d'avant.
 UPSTREAM_KEYS="IDENTITY_UPSTREAM BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM"
 
-# Les 19 paires « CLE=valeur », les défauts remplacés par les paires données (la dernière l'emporte).
+# Les quatre paires « CLE=valeur », les défauts remplacés par les paires données (la dernière l'emporte).
 with() {
   local pair over out
   for pair in "${JAVA[@]}"; do
@@ -85,13 +74,33 @@ with() {
     echo "$out"
   done
 }
+# Valeur par défaut d'une ancienne clé : le service de sa famille.
+service_of() { echo "$(echo "${1%%_*}" | tr '[:upper:]' '[:lower:]'):8080"; }
+# Les 19 paires d'un fichier d'avant, mêmes remplacements.
+old_with() {
+  local key pair over out
+  for key in IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM \
+    BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM \
+    ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM \
+    NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT; do
+    out=""
+    for pair in "${JAVA[@]}"; do
+      [ "${pair%%=*}" != "$key" ] || out="$pair"
+    done
+    [ -n "$out" ] || out="$key=$(service_of "$key")"
+    for over in "$@"; do
+      [ "${over%%=*}" != "$key" ] || out="$over"
+    done
+    echo "$out"
+  done
+}
 # Fichier d'une ancienne installation Symfony : api:80 partout, purge api, legacy.
 symfony() { # paires qui remplacent ces valeurs
   local key pairs
   pairs="TRASH_PURGE_OWNER=api API_GATEWAY_UPSTREAM=legacy"
   for key in $UPSTREAM_KEYS; do pairs="$pairs $key=api:80"; done
   # shellcheck disable=SC2086 # paires sans espace
-  with $pairs "$@"
+  old_with $pairs "$@"
 }
 line() { with "$@" | tr '\n' ' '; } # sortie attendue de « show », sur une ligne
 var_of() {
@@ -213,16 +222,16 @@ has() { # texte, extrait attendu, libellé
     *) fail "$3 : « $2 » absent de : $1" ;;
   esac
 }
-# Refus d'une ancienne valeur : la clé fautive, sa correction, et la raison.
-names_correction() { # sortie, clé, libellé
-  local bad good="" pair
-  if [ "$2" = TRASH_PURGE_OWNER ]; then bad=api; else bad=api:80; fi
-  for pair in "${JAVA[@]}"; do
-    [ "${pair%%=*}" != "$2" ] || good="${pair#*=}"
-  done
-  has "$1" "$2=$bad" "$3"
-  has "$1" "$2=$good" "$3"
-  has "$1" Symfony "$3"
+# Refus de la purge « api » : la clé fautive, sa correction, et la raison.
+names_correction() { # sortie, libellé
+  has "$1" "TRASH_PURGE_OWNER=api" "$2"
+  has "$1" "TRASH_PURGE_OWNER=board" "$2"
+  has "$1" Symfony "$2"
+}
+names_removed() { # sortie, libellé, clés supprimées
+  local out="$1" label="$2" key
+  shift 2
+  for key in "$@"; do has "$out" "$key" "$label (clé supprimée nommée)"; done
 }
 
 # Un WARN qui ajoute API_GATEWAY_UPSTREAM=gateway:8080 donne la commande du secours.
@@ -240,9 +249,9 @@ lacks_gateway_key() { # volume
 
 # ---------------------------------------------------------------- scripts d'images antérieures
 # Copies exactes de « git show <commit>:frontend/docker/taskora-upstream ». Le checkout de CI est
-# superficiel : l'empreinte remplace « git ». 831a1c3 : image « web » précédente (19 clés, retour du
-# geste 3). a2b018a : image à 15 clés, seulement pour ÉCRIRE de vrais fichiers anciens.
-OLD_831="$HERE/fixtures/taskora-upstream-831a1c3"
+# superficiel : l'empreinte remplace « git ». 9902741 : image « web » précédente (19 clés, retour arrière).
+# a2b018a : image à 15 clés, seulement pour ÉCRIRE de vrais fichiers anciens.
+OLD_PREV="$HERE/fixtures/taskora-upstream-9902741"
 OLD_A2B="$HERE/fixtures/taskora-upstream-a2b018a"
 fixture() { # fichier, empreinte
   local sum
@@ -253,7 +262,7 @@ fixture() { # fichier, empreinte
   fi
   [ "${sum%% *}" = "$2" ] || fail "fixture $1 modifiée (sha256 ${sum%% *})"
 }
-fixture "$OLD_831" 0238f6ebb9ef925e4ea005a77990e3653b01307dc03c3c7c46c426d515415317
+fixture "$OLD_PREV" 139d2ee6a345b6bde7495bc153a255e51a141554195fd88f0bbc4efb01afec18
 fixture "$OLD_A2B" 5521e08de7c3610dbdc8d5868caa53e7a6500850fe1b547a86686e041ff3e360
 OLD_ENV=()
 old_script() { # script, volume, commande ; options « -e » dans OLD_ENV
@@ -270,14 +279,13 @@ written_by_a2b018a() {
   out="$(old_script "$OLD_A2B" "$volume" init 2>&1)" || fail "a2b018a n'écrit pas le fichier : $out"
   docker run --rm --network none -v "$volume":/d --entrypoint touch "$IMAGE" -t 202001010000.00 /d/upstreams.conf
 }
-read_by_831a1c3() { # volume, attendu sur une ligne, libellé
-  local before got
+# L'image précédente refuse le fichier à quatre clés, sans le toucher (retour arrière : « init --from-env »).
+refused_by_previous() { # volume, libellé
+  local before
   before="$(stamp "$1")"
-  OLD_ENV=("${HOSTILE[@]}")
-  old_script "$OLD_831" "$1" init > /dev/null 2>&1 || fail "$3 : l'image précédente (831a1c3) refuse le fichier"
-  got="$(old_script "$OLD_831" "$1" show | tr '\n' ' ')"
-  [ "$got" = "$2" ] || fail "$3 : 831a1c3 lit « $got », attendu « $2 »"
-  [ "$(stamp "$1")" = "$before" ] || fail "$3 : 831a1c3 a réécrit le fichier"
+  OLD_ENV=()
+  if old_script "$OLD_PREV" "$1" init > /dev/null 2>&1; then fail "$2 : l'image précédente (9902741) lit le fichier"; fi
+  [ "$(stamp "$1")" = "$before" ] || fail "$2 : l'image précédente a réécrit le fichier"
 }
 
 # ---------------------------------------------------------------- statique
@@ -298,7 +306,11 @@ case_static() {
     n=$((n + 1))
     grep -qxF -- "$pair" <<< "$expected" || fail "SC-RETRAIT-011 : ENV du Dockerfile « $pair » différent du défaut"
   done <<< "$env"
-  [ "$n" -ge 1 ] || fail "statique : instruction ENV introuvable ou vide"
+  [ "$n" = 4 ] || fail "statique : instruction ENV, $n paire(s) au lieu de 4"
+  for n in identity board attachment notification import; do
+    grep -qx "map \"\" \$upstream_$n { default \"$n:8080\"; }" "$FRONTEND/nginx.conf" \
+      || fail "statique : adresse fixe de « $n » absente de nginx.conf"
+  done
   echo "statique OK : aucun « api:80 » dans nginx.conf ni dans le Dockerfile ; ENV aux défauts."
 }
 
@@ -314,30 +326,28 @@ case_fresh() {
   loaded_by_nginx "$name" || fail "volume neuf : nginx ne charge pas le fichier"
   logs="$(docker logs "$name" 2>&1)"
   has "$logs" "créé depuis l'ENVIRONNEMENT" "volume neuf"
-  echo "neuf OK : services Java, gateway:8080, purge board."
+  echo "neuf OK : quatre clés, gateway:8080, purge board."
 }
 
 case_fresh_env() {
-  local volume="$PREFIX-vneufenv" name="$PREFIX-neufenv" key bad logs
-  for key in $UPSTREAM_KEYS TRASH_PURGE_OWNER; do
-    if [ "$key" = TRASH_PURGE_OWNER ]; then bad=api; else bad=api:80; fi
-    new_volume "$volume"
-    one_off "$volume" -e "$key=$bad" -- init
-    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 volume neuf : $key=$bad (environnement) accepté"
-    names_correction "$OUT" "$key" "SC-RETRAIT-011 volume neuf"
-    empty_volume "$volume" || fail "SC-RETRAIT-011 volume neuf : fichier écrit malgré $key=$bad"
-  done
-  for bad in API_GATEWAY_UPSTREAM=api:80 GATEWAY_LOGIN_LIMIT=true IDENTITY_UPSTREAM=board:8080; do
+  local volume="$PREFIX-vneufenv" name="$PREFIX-neufenv" key bad logs stale=()
+  for key in $UPSTREAM_KEYS; do stale+=(-e "$key=api:80"); done
+  new_volume "$volume"
+  one_off "$volume" "${stale[@]}" -- init
+  [ "$RC" = 0 ] || fail "volume neuf : anciennes clés à api:80 : $OUT"
+  # shellcheck disable=SC2046 # paires sans espace
+  [ "$(file_of "$volume")" = "$(gen $(with))" ] || fail "volume neuf : les anciennes clés changent le fichier"
+  for bad in TRASH_PURGE_OWNER=api API_GATEWAY_UPSTREAM=api:80 GATEWAY_LOGIN_LIMIT=true; do
     new_volume "$volume"
     one_off "$volume" -e "$bad" -- init
     [ "$RC" != 0 ] || fail "SC-GW-015 (n) volume neuf : $bad accepté"
     empty_volume "$volume" || fail "SC-GW-015 (n) volume neuf : fichier écrit malgré $bad"
   done
   new_volume "$volume"
-  up "$name" "$volume" -e BOARD_T1_UPSTREAM=api:80
-  exits "$name" || fail "SC-RETRAIT-011 : web démarre avec BOARD_T1_UPSTREAM=api:80 sur un volume neuf"
+  up "$name" "$volume" -e TRASH_PURGE_OWNER=api
+  exits "$name" || fail "SC-RETRAIT-011 : web démarre avec TRASH_PURGE_OWNER=api sur un volume neuf"
   logs="$(docker logs "$name" 2>&1)"
-  names_correction "$logs" BOARD_T1_UPSTREAM "SC-RETRAIT-011 démarrage"
+  names_correction "$logs" "SC-RETRAIT-011 démarrage"
   empty_volume "$volume" || fail "SC-RETRAIT-011 démarrage : fichier écrit"
   # Valeurs admises autres que les défauts.
   new_volume "$volume"
@@ -347,7 +357,7 @@ case_fresh_env() {
   # shellcheck disable=SC2046
   [ "$(file_of "$volume")" = "$(gen $(with API_GATEWAY_UPSTREAM=legacy TRASH_PURGE_OWNER=none IDENTITY_WRITE_FREEZE=on \
     GATEWAY_LOGIN_LIMIT=on))" ] || fail "volume neuf : valeurs de l'environnement non écrites"
-  echo "neufenv OK : api:80 et api refusés clé par clé, rien d'écrit ; legacy, none et on admis."
+  echo "neufenv OK : anciennes clés sans effet ; api refusé, rien d'écrit ; legacy, none et on admis."
 }
 
 case_from_env() {
@@ -355,14 +365,11 @@ case_from_env() {
   # shellcheck disable=SC2046
   gen $(with) | seed "$volume"
   before="$(stamp "$volume")"
-  one_off "$volume" -e BOARD_T2_UPSTREAM=api:80 -- init --from-env
-  [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « init --from-env » accepte BOARD_T2_UPSTREAM=api:80"
-  names_correction "$OUT" BOARD_T2_UPSTREAM "SC-RETRAIT-011 init --from-env"
-  [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 init --from-env : fichier modifié"
   one_off "$volume" -e TRASH_PURGE_OWNER=api -- init --from-env
   [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « init --from-env » accepte TRASH_PURGE_OWNER=api"
-  names_correction "$OUT" TRASH_PURGE_OWNER "SC-RETRAIT-011 init --from-env"
-  one_off "$volume" -e API_GATEWAY_UPSTREAM=legacy -- init --from-env
+  names_correction "$OUT" "SC-RETRAIT-011 init --from-env"
+  [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 init --from-env : fichier modifié"
+  one_off "$volume" -e API_GATEWAY_UPSTREAM=legacy -e BOARD_T2_UPSTREAM=api:80 -- init --from-env
   [ "$RC" = 0 ] || fail "init --from-env : legacy refusé : $OUT"
   # shellcheck disable=SC2046
   [ "$(file_of "$volume")" = "$(gen $(with API_GATEWAY_UPSTREAM=legacy))" ] || fail "init --from-env : fichier inattendu"
@@ -384,17 +391,18 @@ refused_set() { # libellé, arguments de set ; sortie dans OUT ; conteneur $name
 }
 
 case_set_api() {
-  local name="$PREFIX-set" volume="$PREFIX-vset" key bad
+  local name="$PREFIX-set" volume="$PREFIX-vset" key
   new_volume "$volume"
   up "$name" "$volume"
   serves "$name" || fail "set : web ne démarre pas"
-  for key in $UPSTREAM_KEYS TRASH_PURGE_OWNER; do
-    if [ "$key" = TRASH_PURGE_OWNER ]; then bad=api; else bad=api:80; fi
-    refused_set "SC-RETRAIT-011" "$key=$bad"
-    names_correction "$OUT" "$key" "SC-RETRAIT-011 set"
+  for key in $UPSTREAM_KEYS; do
+    refused_set "clé supprimée" "$key=$(service_of "$key")"
+    has "$OUT" "$key : clé supprimée : adresse fixe" "set $key"
   done
-  refused_set "SC-RETRAIT-011, avec une autre clé" GATEWAY_LOGIN_LIMIT=on BOARD_T1_UPSTREAM=api:80
-  echo "set OK : api:80 et api refusés avec la correction, sans écriture ni rechargement."
+  refused_set "SC-RETRAIT-011" TRASH_PURGE_OWNER=api
+  names_correction "$OUT" "SC-RETRAIT-011 set"
+  refused_set "clé supprimée, avec une autre clé" GATEWAY_LOGIN_LIMIT=on BOARD_T1_UPSTREAM=api:80
+  echo "set OK : clés supprimées et purge api refusées, sans écriture ni rechargement."
 }
 
 case_lists() {
@@ -402,15 +410,11 @@ case_lists() {
   new_volume "$volume"
   up "$name" "$volume"
   serves "$name" || fail "listes : web ne démarre pas"
-  for arg in ATTACHMENT_T1_UPSTREAM=attachment:9999 ATTACHMENT_T1_UPSTREAM=board:8080 \
-    ATTACHMENT_T4_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=attachment:8080 ATTACHMENT_T5_UPSTREAM=attachment:8080 \
-    NOTIFICATION_T1_UPSTREAM=notification:9999 NOTIFICATION_T1_UPSTREAM=attachment:8080 \
-    NOTIFICATION_T3_UPSTREAM=board:8080 BOARD_T1_UPSTREAM=notification:8080 NOTIFICATION_T4_UPSTREAM=notification:8080 \
-    IMPORT_T1_UPSTREAM=board:8080 IMPORT_T2_UPSTREAM=import:9999 IDENTITY_UPSTREAM=gateway:8080 \
-    TRASH_PURGE_OWNER=maybe API_GATEWAY_UPSTREAM=api:80 API_GATEWAY_UPSTREAM=board:8080; do
+  for arg in TRASH_PURGE_OWNER=maybe API_GATEWAY_UPSTREAM=api:80 API_GATEWAY_UPSTREAM=board:8080 \
+    IDENTITY_WRITE_FREEZE=1 GATEWAY_LOGIN_LIMIT=true; do
     refused_set "(c, d, k) liste fermée" "$arg"
   done
-  # Chaque clé accepte son service (déjà en place : aucun changement).
+  # Chaque clé accepte sa valeur en place (aucun changement).
   # shellcheck disable=SC2046
   docker exec "$name" taskora-upstream set $(with) > /dev/null || fail "(e) « set » des défauts refusé"
   for pair in TRASH_PURGE_OWNER=none TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy IDENTITY_WRITE_FREEZE=on \
@@ -418,19 +422,18 @@ case_lists() {
     docker exec "$name" taskora-upstream set "$pair" > /dev/null || fail "(e, h) « set $pair » refusé"
     grep -qx "$pair" <<< "$(docker exec "$name" taskora-upstream show)" || fail "(e, h) « $pair » non appliquée"
   done
-  echo "listes OK : familles fermées ; purge board et none, legacy, gel et limite admis."
+  echo "listes OK : purge board et none, legacy, gel et limite admis ; autres valeurs refusées."
 }
 
 # ---------------------------------------------------------------- anciens fichiers : refus de démarrer
-refused_start() { # libellé, clés fautives ; fichier déjà posé sur $PREFIX-vancien
-  local label="$1" name="$PREFIX-ancien" volume="$PREFIX-vancien" before logs key
-  shift
+refused_start() { # libellé ; fichier déjà posé sur $PREFIX-vancien
+  local label="$1" name="$PREFIX-ancien" volume="$PREFIX-vancien" before logs
   before="$(stamp "$volume")"
   up "$name" "$volume"
-  exits "$name" || fail "SC-RETRAIT-011 $label : web démarre sur un fichier qui porte api:80 ou api"
+  exits "$name" || fail "SC-RETRAIT-011 $label : web démarre sur un fichier qui porte la purge api"
   [ "$(docker inspect -f '{{.State.ExitCode}}' "$name")" != 0 ] || fail "SC-RETRAIT-011 $label : code de sortie 0"
   logs="$(docker logs "$name" 2>&1)"
-  for key in "$@"; do names_correction "$logs" "$key" "SC-RETRAIT-011 $label"; done
+  names_correction "$logs" "SC-RETRAIT-011 $label"
   has "$logs" "docker compose run --rm --no-deps --entrypoint taskora-upstream web init --replace-api" \
     "SC-RETRAIT-011 $label"
   if grep -q "MIGRÉ" <<< "$logs"; then fail "SC-RETRAIT-011 $label : migration au démarrage"; fi
@@ -440,68 +443,21 @@ refused_start() { # libellé, clés fautives ; fichier déjà posé sur $PREFIX-
   one_off "$volume" -- set GATEWAY_LOGIN_LIMIT=on
   [ "$RC" != 0 ] || fail "SC-RETRAIT-011 $label : « set » accepte le fichier"
   [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 $label : fichier modifié par « show » ou « set »"
-  echo "anciens OK ($label) : refus, fichier intact, clés et réparation nommées."
+  echo "anciens OK ($label) : refus, fichier intact, clé et réparation nommées."
 }
 case_old_full() {
   # shellcheck disable=SC2046
   gen $(symfony) | seed "$PREFIX-vancien"
-  # shellcheck disable=SC2086
-  refused_start "19 clés à api:80 et api" $UPSTREAM_KEYS TRASH_PURGE_OWNER
-}
-case_old_one() {
-  # shellcheck disable=SC2046
-  gen $(with BOARD_T3_UPSTREAM=api:80) | seed "$PREFIX-vancien"
-  refused_start "une seule clé" BOARD_T3_UPSTREAM
+  refused_start "19 clés à api:80 et api"
 }
 case_old_purge() {
   # shellcheck disable=SC2046
   gen $(with TRASH_PURGE_OWNER=api) | seed "$PREFIX-vancien"
-  refused_start "purge seule" TRASH_PURGE_OWNER
-}
-case_old_15() { # vrai fichier de a2b018a : des clés manquent, mais la migration implicite ne le complète pas
-  # shellcheck disable=SC2046
-  written_by_a2b018a "$PREFIX-vancien" $(with ATTACHMENT_T1_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80)
-  refused_start "15 clés de a2b018a" ATTACHMENT_T1_UPSTREAM NOTIFICATION_T3_UPSTREAM
-}
-
-# ---------------------------------------------------------------- « api:080 », « api:0080 » : Symfony aussi
-# Même règle que la gateway : l'hôte « api » avec un port qui vaut 80, quelle que soit son écriture.
-refused_zero() { # libellé, valeur ; sortie attendue dans OUT
-  has "$OUT" "BOARD_T1_UPSTREAM=$2 refusé : Symfony est retiré. Correction : BOARD_T1_UPSTREAM=board:8080" "$1"
-}
-case_leading_zeros() {
-  local volume="$PREFIX-vreparer" bad before
-  for bad in api:080 api:0080; do
-    new_volume "$volume"
-    one_off "$volume" -e "BOARD_T1_UPSTREAM=$bad" -- init
-    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 volume neuf : BOARD_T1_UPSTREAM=$bad accepté"
-    refused_zero "SC-RETRAIT-011 volume neuf" "$bad"
-    empty_volume "$volume" || fail "SC-RETRAIT-011 volume neuf : fichier écrit malgré $bad"
-    # shellcheck disable=SC2046
-    gen $(with "BOARD_T1_UPSTREAM=$bad") | seed "$volume"
-    before="$(stamp "$volume")"
-    one_off "$volume" -- show
-    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « show » accepte un fichier à $bad"
-    refused_zero "SC-RETRAIT-011 ancien fichier" "$bad"
-    has "$OUT" "init --replace-api" "SC-RETRAIT-011 ancien fichier à $bad"
-    [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 : fichier à $bad modifié"
-    one_off "$volume" -- init --replace-api
-    [ "$RC" = 0 ] || fail "SC-RETRAIT-011 : « init --replace-api » ne répare pas $bad : $OUT"
-    # shellcheck disable=SC2046
-    [ "$(file_of "$volume")" = "$(gen $(with))" ] || fail "SC-RETRAIT-011 : fichier réparé inattendu ($bad)"
-    one_off "$volume" -- set "BOARD_T1_UPSTREAM=$bad"
-    [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « set » accepte $bad"
-    refused_zero "SC-RETRAIT-011 set" "$bad"
-  done
-  # Un autre port sur « api » reste une valeur invalide ordinaire.
-  one_off "$volume" -- set BOARD_T1_UPSTREAM=api:8000
-  [ "$RC" != 0 ] || fail "liste fermée : BOARD_T1_UPSTREAM=api:8000 accepté"
-  has "$OUT" "valeur invalide pour BOARD_T1_UPSTREAM" "liste fermée (api:8000)"
-  echo "zeros OK : api:080 et api:0080 refusés comme api:80, et réparés."
+  refused_start "fichier à quatre clés, purge api"
 }
 
 # ---------------------------------------------------------------- « init --replace-api »
-# Fichier à réparer déjà posé sur $PREFIX-vreparer : libellé, "clés remplacées", paires attendues.
+# Fichier à réparer déjà posé sur $PREFIX-vreparer : libellé, "clés supprimées ou remplacées", paires attendues.
 repaired() {
   local label="$1" replaced="$2" volume="$PREFIX-vreparer" name="$PREFIX-reparer" key before logs added=
   shift 2
@@ -524,7 +480,7 @@ repaired() {
   logs="$(docker logs "$name" 2>&1)"
   if grep -q "MIGRÉ" <<< "$logs"; then fail "SC-RETRAIT-011 $label : seconde migration au démarrage"; fi
   docker rm -f "$name" > /dev/null
-  read_by_831a1c3 "$volume" "$(line "$@")" "SC-RETRAIT-011 $label"
+  refused_by_previous "$volume" "SC-RETRAIT-011 $label"
   echo "reparer OK ($label)."
 }
 case_repair_full() {
@@ -535,7 +491,7 @@ case_repair_full() {
 case_repair_kept() {
   local keep=(IDENTITY_WRITE_FREEZE=on TRASH_PURGE_OWNER=none API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=on)
   # shellcheck disable=SC2046
-  gen $(symfony "${keep[@]}" BOARD_T1_UPSTREAM=board:8080) | seed "$PREFIX-vreparer"
+  gen $(symfony "${keep[@]}") | seed "$PREFIX-vreparer"
   repaired "none, legacy, gel et limite gardés" "BOARD_T2_UPSTREAM IMPORT_T2_UPSTREAM" "${keep[@]}"
 }
 case_repair_purge() {
@@ -546,13 +502,8 @@ case_repair_purge() {
 case_repair_7() {
   # shellcheck disable=SC2046
   gen_only "$KEYS_7" $(symfony) | seed "$PREFIX-vreparer"
-  # Clés d'origine réparées, clés absentes à leur défaut (gateway:8080), jamais depuis l'environnement.
+  # Clés supprimées abandonnées, clés absentes à leur défaut, jamais depuis l'environnement.
   repaired "7 clés" "IDENTITY_UPSTREAM BOARD_T1_UPSTREAM"
-}
-case_repair_15() {
-  # shellcheck disable=SC2046
-  written_by_a2b018a "$PREFIX-vreparer" $(with ATTACHMENT_T1_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=api:80)
-  repaired "15 clés de a2b018a" "ATTACHMENT_T1_UPSTREAM NOTIFICATION_T3_UPSTREAM"
 }
 case_repair_noop() {
   local volume="$PREFIX-vreparer" before
@@ -599,7 +550,7 @@ case_refuse_missing_key() {
 }
 case_refuse_other_value() {
   # shellcheck disable=SC2046
-  gen $(symfony ATTACHMENT_T2_UPSTREAM=attachment:9999) | seed "$PREFIX-vrefus"
+  gen $(symfony API_GATEWAY_UPSTREAM=board:8080) | seed "$PREFIX-vrefus"
   refused_repair "autre valeur invalide"
 }
 
@@ -620,6 +571,21 @@ case_lock() {
   has "$OUT" verrou "SC-RETRAIT-011 verrou"
   [ "$(stamp "$volume")" = "$before" ] || fail "SC-RETRAIT-011 verrou : fichier modifié"
   docker rm -f "$holder" > /dev/null
+  # Reprise d'un fichier à 19 clés : même verrou.
+  # shellcheck disable=SC2046
+  gen $(old_with) | seed "$volume"
+  before="$(stamp "$volume")"
+  docker run -d --name "$holder" --network none -v "$volume":/d --entrypoint sh "$IMAGE" \
+    -c 'exec 9> /d/.lock; flock -n 9 && : > /d/pris && exec sleep 90' > /dev/null
+  for n in $(seq 1 50); do
+    docker exec "$holder" test -e /d/pris 2> /dev/null && break
+    sleep 0.2
+  done
+  one_off "$volume" -- init
+  [ "$RC" != 0 ] || fail "verrou : la reprise réussit pendant que le verrou est pris"
+  has "$OUT" verrou "verrou (reprise)"
+  [ "$(stamp "$volume")" = "$before" ] || fail "verrou : fichier modifié par la reprise"
+  docker rm -f "$holder" > /dev/null
   echo "verrou OK."
 }
 
@@ -636,7 +602,7 @@ case_option_absent() {
 case_option_present() { # libellé, clés du fichier
   local volume="$PREFIX-voption" before
   # shellcheck disable=SC2046
-  gen_only "$2" $(with) | seed "$volume"
+  gen_only "$2" $(old_with) | seed "$volume"
   before="$(stamp "$volume")"
   one_off "$volume" "${HOSTILE[@]}" -- init "$TYPO"
   [ "$RC" != 0 ] || fail "SC-RETRAIT-011 : « init $TYPO » accepté ($1)"
@@ -645,8 +611,8 @@ case_option_present() { # libellé, clés du fichier
 }
 
 # ---------------------------------------------------------------- migration implicite (valeurs admises)
-migrated() { # libellé, "clé=valeur d'environnement ignorée", paires attendues ; fichier sur $PREFIX-vmigration
-  local label="$1" name="$PREFIX-migration" volume="$PREFIX-vmigration" ignored="$2" logs file added=
+migrated() { # libellé, "clés supprimées attendues dans le WARN", paires attendues ; fichier sur $PREFIX-vmigration
+  local label="$1" name="$PREFIX-migration" volume="$PREFIX-vmigration" removed="$2" logs file added=
   shift 2
   if lacks_gateway_key "$volume"; then added=yes; fi
   up "$name" "$volume" "${HOSTILE[@]}"
@@ -656,7 +622,9 @@ migrated() { # libellé, "clé=valeur d'environnement ignorée", paires attendue
   [ "$(file_of "$volume")" = "$(gen $(with "$@"))" ] || fail "$label : fichier migré inattendu"
   logs="$(docker logs "$name" 2>&1)"
   has "$logs" "MIGRÉ" "$label"
-  has "$logs" "$ignored (environnement) IGNORÉ" "$label"
+  # shellcheck disable=SC2086 # liste de clés
+  names_removed "$logs" "$label" $removed
+  if grep -q "BOARD_T1_UPSTREAM=api:80 (environnement)" <<< "$logs"; then fail "$label : ancienne variable lue"; fi
   [ -z "$added" ] || names_fallback "$logs" "$label"
   loaded_by_nginx "$name" || fail "$label : nginx ne charge pas le fichier migré"
   file="$(stamp "$volume")"
@@ -667,22 +635,22 @@ migrated() { # libellé, "clé=valeur d'environnement ignorée", paires attendue
   [ "$(stamp "$volume")" = "$file" ] || fail "$label : fichier changé au redémarrage"
   echo "migration OK ($label)."
 }
-case_migrate() { # libellé, "clés du fichier", "clé=valeur ignorée", paires du fichier qui diffèrent
-  local label="$1" keys="$2" ignored="$3"
-  shift 3
+case_migrate() { # libellé, "clés du fichier", paires du fichier qui diffèrent
+  local label="$1" keys="$2"
+  shift 2
   # shellcheck disable=SC2046
-  gen_only "$keys" $(with "$@") | seed "$PREFIX-vmigration"
-  migrated "$label" "$ignored" "$@"
+  gen_only "$keys" $(old_with "$@") | seed "$PREFIX-vmigration"
+  migrated "$label" "IDENTITY_UPSTREAM BOARD_T1_UPSTREAM" "$@"
 }
 case_migrate_15() {
   # shellcheck disable=SC2046
-  written_by_a2b018a "$PREFIX-vmigration" $(with)
-  migrated "15 clés de a2b018a" IMPORT_T1_UPSTREAM=api:80
+  written_by_a2b018a "$PREFIX-vmigration" $(old_with)
+  migrated "15 clés de a2b018a" "IDENTITY_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T3_UPSTREAM"
 }
 case_missing_board_key() {
   local name="$PREFIX-migration" volume="$PREFIX-vmigration" before logs
   # shellcheck disable=SC2046
-  gen_only "$KEYS_7" $(with) | grep -v upstream_board_t3 | seed "$volume"
+  gen_only "$KEYS_7" $(old_with) | grep -v upstream_board_t3 | seed "$volume"
   before="$(stamp "$volume")"
   up "$name" "$volume"
   exits "$name" || fail "(b) web démarre alors qu'une clé BOARD manque"
@@ -695,22 +663,21 @@ case_missing_board_key() {
 # ---------------------------------------------------------------- fichier de la production
 case_production() { # GATEWAY_LOGIN_LIMIT
   local name="$PREFIX-prod" volume="$PREFIX-vprod" limit="$1" label before logs
-  label="SC-RETRAIT-011 production (limite $1)"
+  label="production (limite $1)"
   # shellcheck disable=SC2046
-  gen $(with GATEWAY_LOGIN_LIMIT="$limit") | seed "$volume"
-  before="$(stamp "$volume")"
+  gen $(old_with GATEWAY_LOGIN_LIMIT="$limit") | seed "$volume"
   # Environnement d'avant R4 (api:80), gateway absente.
   up "$name" "$volume" "${HOSTILE[@]}"
   serves "$name" || fail "$label : web ne démarre pas"
   [ "$(shown "$name")" = "$(line GATEWAY_LOGIN_LIMIT="$limit")" ] || fail "$label : « $(shown "$name")»"
   logs="$(docker logs "$name" 2>&1)"
-  has "$logs" "BOARD_T1_UPSTREAM=api:80 (environnement) IGNORÉ" "$label"
   has "$logs" "TRASH_PURGE_OWNER=api (environnement) IGNORÉ" "$label"
-  if grep -q "MIGRÉ" <<< "$logs"; then fail "$label : migration"; fi
+  has "$logs" "MIGRÉ" "$label"
   loaded_by_nginx "$name" || fail "$label : nginx ne charge pas le fichier"
+  before="$(stamp "$volume")"
   docker restart "$name" > /dev/null
   serves "$name" || fail "$label : web ne redémarre pas"
-  [ "$(stamp "$volume")" = "$before" ] || fail "$label : fichier réécrit au démarrage"
+  [ "$(stamp "$volume")" = "$before" ] || fail "$label : fichier réécrit au redémarrage"
   # Environnement de l'image seule.
   up "$name" "$volume"
   serves "$name" || fail "$label : web ne démarre pas sans surcharge d'environnement"
@@ -718,9 +685,9 @@ case_production() { # GATEWAY_LOGIN_LIMIT
   one_off "$volume" -- init --replace-api
   [ "$RC" = 0 ] || fail "$label : « init --replace-api » refusé : $OUT"
   [ "$(stamp "$volume")" = "$before" ] || fail "$label : réécrit par « init --replace-api »"
-  read_by_831a1c3 "$volume" "$(line GATEWAY_LOGIN_LIMIT="$limit")" "$label"
+  refused_by_previous "$volume" "$label"
   docker rm -f "$name" > /dev/null
-  echo "prod OK (limite $limit) : ni réécrit ni migré ; relu par 831a1c3."
+  echo "prod OK (limite $limit) : repris une fois ; refusé par l'image précédente."
 }
 
 run_case case_static
@@ -730,15 +697,11 @@ run_case case_from_env
 run_case case_set_api
 run_case case_lists
 run_case case_old_full
-run_case case_old_one
 run_case case_old_purge
-run_case case_old_15
-run_case case_leading_zeros
 run_case case_repair_full
 run_case case_repair_kept
 run_case case_repair_purge
 run_case case_repair_7
-run_case case_repair_15
 run_case case_repair_noop
 run_case case_refuse_absent
 run_case case_refuse_added_line
@@ -748,11 +711,12 @@ run_case case_lock
 run_case case_option_absent
 run_case case_option_present "fichier complet" "$KEYS_18 GATEWAY_LOGIN_LIMIT"
 run_case case_option_present "fichier à compléter" "$KEYS_7"
-run_case case_migrate "(a) 7 clés" "$KEYS_7" ATTACHMENT_T1_UPSTREAM=api:80
-run_case case_migrate "(f) 11 clés" "$KEYS_11" TRASH_PURGE_OWNER=api
-run_case case_migrate "(j) 12 clés, none gardé" "$KEYS_12" NOTIFICATION_T1_UPSTREAM=api:80 TRASH_PURGE_OWNER=none
-run_case case_migrate "(l) SC-GW-015, 17 clés" "$KEYS_17" API_GATEWAY_UPSTREAM=legacy
-run_case case_migrate "(m) SC-GW-015, 18 clés, legacy gardé" "$KEYS_18" GATEWAY_LOGIN_LIMIT=on API_GATEWAY_UPSTREAM=legacy
+run_case case_migrate "(a) 7 clés" "$KEYS_7"
+run_case case_migrate "(f) 11 clés" "$KEYS_11"
+run_case case_migrate "(j) 12 clés, none gardé" "$KEYS_12" TRASH_PURGE_OWNER=none
+run_case case_migrate "(l) SC-GW-015, 17 clés" "$KEYS_17"
+run_case case_migrate "(m) SC-GW-015, 18 clés, legacy gardé" "$KEYS_18" API_GATEWAY_UPSTREAM=legacy
+run_case case_migrate "19 clés, api:80 abandonné" "$KEYS_18 GATEWAY_LOGIN_LIMIT" BOARD_T1_UPSTREAM=api:80 GATEWAY_LOGIN_LIMIT=on
 run_case case_migrate_15
 run_case case_missing_board_key
 run_case case_production off
