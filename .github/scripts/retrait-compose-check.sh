@@ -53,7 +53,14 @@ done
 check "INVITATION_CLAIM_URL" "$(a .services.identity.environment.INVITATION_CLAIM_URL)" "http://web:8088"
 claim() { "${DC[@]}" "${ALL[@]}" config --format json | jq -r .services.identity.environment.INVITATION_CLAIM_SECRET; }
 check "secret du claim" "$(INTERNAL_SECRET_IDENTITY_TO_BOARD=sonde-board INTERNAL_API_SECRET=sonde-api claim)" "sonde-board"
-check "repli du secret du claim" "$(INTERNAL_SECRET_IDENTITY_TO_BOARD='' INTERNAL_API_SECRET=sonde-api claim)" "sonde-api"
+# R6 : plus aucun repli ni variable de Symfony ; une ancienne variable encore posée est sans effet.
+check "aucun repli du secret du claim" "$(INTERNAL_SECRET_IDENTITY_TO_BOARD='' INTERNAL_API_SECRET=sonde-api claim)" ""
+check "aucun service ne reçoit une variable de Symfony" \
+  "$(a '[.services[].environment // {} | keys[] | select(IN("SYMFONY_INTERNAL_URL","INTERNAL_API_SECRET","INTERNAL_SECRET_BOARD_TO_SYMFONY","APP_SECRET"))] | length')" "0"
+tous="$("${DC[@]}" "${ALL[@]}" config --hash '*' | sort)"
+for variant in SYMFONY_INTERNAL_URL=http://x:1 INTERNAL_API_SECRET=sonde INTERNAL_SECRET_BOARD_TO_SYMFONY=sonde; do
+  check "aucun service changé avec ${variant%%=*}" "$(export "${variant?}"; "${DC[@]}" "${ALL[@]}" config --hash '*' | sort)" "$tous"
+done
 
 # 5. Purge planifiée : board lit l'interrupteur, en lecture seule.
 check "board monte web_upstreams en lecture seule" \

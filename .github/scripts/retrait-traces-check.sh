@@ -7,9 +7,6 @@ cd "$(dirname "$0")/../.."
 
 # chemin<TAB>ligne (expressions régulières étendues)
 rules() {
-  # Variables gardées jusqu'au lot R6 (identity et board) et leurs blocs compose.
-  printf '%s\t%s\n' '^docker-compose\.yml$' 'SYMFONY_INTERNAL_URL: http://api:80$'
-  printf '%s\t%s\n' '^services/(identity|board)-service/src/main/' 'SYMFONY_|api:80'
   # Messages de refus d'un ancien fichier d'amonts, et contrôles qui affirment l'absence.
   printf '%s\t%s\n' '^services/gateway/src/main/.*/Upstream(Settings|sFileSource)\.java$' 'api:80'
   printf '%s\t%s\n' '^frontend/docker/taskora-upstream$' 'api:80'
@@ -19,7 +16,7 @@ rules() {
   # backend/.env d'une ancienne installation : reste ignoré par git et jamais chargé.
   printf '%s\t%s\n' '^\.gitignore$' '^backend/$'
   printf '%s\t%s\n' '^docker/compat-runner/gateway-stack\.sh$' 'backend/\.env'
-  # Tests : refus, variables de R6, provenance (dont php-source et les générateurs d'oracles PHP).
+  # Tests : refus, anciennes variables sans effet, provenance (dont php-source et les générateurs d'oracles PHP).
   printf '%s\t%s\n' '^services/[^/]+/src/test/|^frontend/docker/tests/|\.spec\.ts$' '.'
   # Configuration des agents : hors de ce lot, à mettre à jour par l'utilisateur.
   printf '%s\t%s\n' '^\.claude/' 'backend/'

@@ -8,8 +8,9 @@ info:
     court) sur `http://web:8088`, et servis par notification-service (`/internal/notifications`) et
     attachment-service (miniature, inspection et libération du stockage). Les contrats de ces services renvoient
     ici pour les corps, les réponses et les erreurs ; leurs règles de secret sont dans leurs propres fichiers.
-    Ce contrat était celui du backend Symfony (étiquette `archive/symfony-2026-12-29`) : les noms de secrets
-    `INTERNAL_SECRET_BOARD_TO_SYMFONY` et de schéma `boardToSymfony` restent jusqu'au lot R6.
+    Ce contrat était celui du backend Symfony (étiquette `archive/symfony-2026-12-29`). Depuis le lot R6, chaque
+    endpoint n'a plus qu'un secret : `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` pour `/internal/notifications`,
+    `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` pour la miniature et le stockage.
     - corps : objet JSON, sinon 400 `JSON invalide.` ; erreurs `{"error"}` ; secret refusé → 401
       `{"error":"Accès interne refusé."}` ;
     - idempotence par `eventId` quand l'endpoint a un effet : un `eventId` déjà reçu → 200 sans effet ;
@@ -19,7 +20,7 @@ servers:
   - url: http://web:8088
     description: Adresse fixe de nginx sur le réseau Docker
 security:
-  - boardToSymfony: []
+  - boardInternal: []
 paths:
   /internal/notifications:
     post:
@@ -34,7 +35,7 @@ paths:
         supprimée), 200 `{created: 0}`. Une transaction : notifications + reçu `eventId`.
         **Idempotent** : `eventId` déjà reçu → 200 `{created: 0}`, aucun push. Le reçu est **partagé** avec
         notification-service (SC-NOTIF-027) : un message traité par l'un n'est jamais retraité par l'autre.
-        Secrets acceptés : `INTERNAL_SECRET_BOARD_TO_SYMFONY` ou `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` (T3).
+        Secret accepté : `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`.
       x-scenarios: [SC-BOARD-025, SC-BOARD-030, SC-CARD-038, SC-COMMENT-015, SC-NOTIF-027, SC-NOTIF-038, U12]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
@@ -108,8 +109,8 @@ paths:
         **Lecture seule, sans effet** : ni écriture dans le stockage, ni écriture en base, ni reçu `eventId` (effet nul,
         rejouable à volonté). Précisé par BackAli le 08/12/2026 (ordre de travail T4 §2 point 1, SC-COMMENT-023).
         Ordre des contrôles :
-        1. secret `X-Internal-Secret` = `INTERNAL_SECRET_BOARD_TO_SYMFONY` (mécanisme `InternalCaller::requireBoard`,
-           `hash_equals`), **avant** toute lecture du corps ; absent, faux, `INTERNAL_API_SECRET`,
+        1. secret `X-Internal-Secret` = `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (comparé en temps
+           constant), **avant** toute lecture du corps ; absent, faux, `INTERNAL_API_SECRET`,
            `INTERNAL_SECRET_IDENTITY_TO_BOARD`, ou variable vide → 401 `Accès interne refusé.` ;
         2. corps : objet JSON, sinon 400 `JSON invalide.` ; `keys` absent ou `null` → 400 `Le champ "keys" est obligatoire.` ;
            `keys` qui n'est pas une liste JSON, liste vide ou de plus de **50** éléments, élément qui n'est pas une chaîne,
@@ -192,8 +193,8 @@ paths:
         avant T5, C-AF30). Appelé **uniquement** par le relais d'outbox de board-service (destination `symfony-storage`,
         corps = charge `StorageKeysReleased` telle quelle), jamais pendant une transaction.
         Ordre des contrôles :
-        1. secret `X-Internal-Secret` = `INTERNAL_SECRET_BOARD_TO_SYMFONY` (mécanisme `InternalCaller::requireBoard`,
-           `hash_equals`), **avant** toute lecture du corps ; absent, faux, `INTERNAL_API_SECRET`,
+        1. secret `X-Internal-Secret` = `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (comparé en temps
+           constant), **avant** toute lecture du corps ; absent, faux, `INTERNAL_API_SECRET`,
            `INTERNAL_SECRET_IDENTITY_TO_BOARD`, ou variable vide → 401 `Accès interne refusé.` (non rejouable) ;
         2. corps : objet JSON, sinon 400 `JSON invalide.` ; champ autre que `eventId` et `keys` → 400
            `Le champ "<nom>" est inconnu.` ; `eventId` absent ou `null` → 400 `Le champ "eventId" est obligatoire.` ;
@@ -269,21 +270,21 @@ paths:
         '500': { $ref: '#/components/responses/Internal' }
 components:
   securitySchemes:
-    boardToSymfony:
+    boardInternal:
       type: apiKey
       in: header
       name: X-Internal-Secret
-      description: Secret `INTERNAL_SECRET_BOARD_TO_SYMFONY` (board-service → Symfony), variable d'environnement, jamais commité (U12)
+      description: Secret de board-service propre à l'endpoint (voir info.description), variable d'environnement, jamais commité (U12)
   parameters:
     InternalSecret:
       name: X-Internal-Secret
       in: header
       required: true
-      description: '`INTERNAL_SECRET_BOARD_TO_SYMFONY` (U12), ou le second secret propre à l''endpoint pendant une transition (voir info.description) ; `INTERNAL_API_SECRET` ou `INTERNAL_SECRET_IDENTITY_TO_BOARD` → 401'
+      description: 'Secret propre à l''endpoint (U12, voir info.description) ; tout autre secret interne → 401'
       schema: { type: string, minLength: 32 }
   responses:
     Denied:
-      description: Secret absent, faux, ou non configuré côté Symfony — non rejouable
+      description: Secret absent, faux, ou non configuré côté service appelé — non rejouable
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
