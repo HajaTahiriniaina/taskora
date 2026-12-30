@@ -28,7 +28,8 @@ info:
       ni appel à un service, sur toute route de `/api/**`, même inexistante ;
     - toute autre réponse, de la gateway ou d'un service : un seul `Access-Control-Allow-Origin`,
       `Origin` dans `Vary`, `Access-Control-Expose-Headers: ETag, Retry-After`, jamais
-      `Access-Control-Allow-Credentials`.
+      `Access-Control-Allow-Credentials`. Seule exception : le 400 d'une tête ou d'une cible de requête
+      illisible (`%zz`), rejetée avant tout filtre.
     Une origine absente ou hors liste n'est jamais refusée et ne change rien à la réponse.
     U21 (413) est appliquée par nginx, pas ici : cette réponse ne porte pas d'en-tête CORS.
     Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
@@ -71,7 +72,9 @@ paths:
       summary: Pré-contrôle CORS de l'application mobile, sinon relais vers l'amont
       description: |
         Origine de la liste et `Access-Control-Request-Method` présent : 204 de la gateway, sans jeton.
-        Tout autre `OPTIONS` suit la règle des autres méthodes, jeton compris.
+        Tout autre `OPTIONS` suit la règle des autres méthodes, jeton compris. Exception antérieure au CORS :
+        un pré-contrôle d'une origine hors liste, une fois le contrôle du jeton passé, reçoit sur une route
+        servie un 200 vide de la gateway, sans relais ni en-tête CORS.
       security:
         - {}
         - bearerAuth: []
@@ -198,6 +201,8 @@ components:
           schema: { type: string, const: 'GET, HEAD, POST, PUT, PATCH, DELETE' }
         Access-Control-Allow-Headers:
           schema: { type: string, const: 'Authorization, Content-Type, Idempotency-Key, If-Match, If-None-Match' }
+        Access-Control-Expose-Headers:
+          schema: { type: string, const: 'ETag, Retry-After' }
         Vary:
           schema: { type: string, const: Origin }
     MalformedBody:
