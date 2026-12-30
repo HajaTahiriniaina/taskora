@@ -7,7 +7,7 @@ Créé le 26/11/2026 (phase 2 : socle de tests front et e2e d'identité).
 
 - `frontend/` : application Angular **22.3.0**, avec des composants autonomes, des signals et la détection de changement **sans zone.js** (zoneless). Le préfixe des sélecteurs est `tk-`.
 - Dépendances principales : HttpClient avec le backend XHR (pour la progression des envois), Tiptap, SweetAlert2 (toasts et dialogues), service worker Web Push.
-- Le build passe par `@angular/build:application`. L'image de production est `frontend/Dockerfile` : node 24 pour le build, puis nginx. nginx sert l'application et route `/api/auth/` et `/api/me` vers l'amont `$upstream_identity` (`api:80` ou `identity:8080`), lu dans le fichier d'amonts persistant et commuté par `taskora-upstream set IDENTITY_UPSTREAM=…` sans recréation de `web` (board-migration.md §5.2). Le reste de `/api/` va à Symfony.
+- Le build passe par `@angular/build:application`. L'image de production est `frontend/Dockerfile` : node 24 pour le build, puis nginx. nginx sert l'application et envoie `/api/` à la gateway (en secours `legacy`, directement aux services, à des adresses fixes ; D-AMONTS-FIXES).
 - En développement, `ng serve` passe par le proxy `frontend/proxy.conf.mjs`. Il ne lit que les clés `API_BIND`, `API_PORT`, `IDENTITY_UPSTREAM`, `IDENTITY_BIND` et `IDENTITY_PORT` dans l'environnement ou le `.env` racine, et route l'identité comme nginx (§6).
 - Gestion de la session :
   - `core/auth.service.ts` : jeton et profil dans `localStorage` (`taskora.token`, `taskora.user`) ; `isLoggedIn` lit `exp` ;
@@ -156,6 +156,7 @@ Le tableau détaillé des versions et de leur vérification est dans `docs/ci/re
 - La version d'Angular ne change pas.
 
 ## 6. Proxy de développement et identité
+**Historique** : décisions prises pendant la migration ; les adresses par tranche n'existent plus (D-AMONTS-FIXES). Le proxy actuel est `frontend/proxy.conf.mjs`.
 `proxy.conf.mjs` doit pouvoir envoyer `/api/auth/` (préfixe) et `/api/me` (chemin exact, comme `location = /api/me` dans nginx) vers identity-service quand l'amont choisi est identity. Le reste de `/api` et `/uploads` continue d'aller vers Symfony.
 - Le choix suit `IDENTITY_UPSTREAM`, lu dans l'environnement ou le `.env` racine. Seules les clés `IDENTITY_UPSTREAM`, `IDENTITY_BIND` et `IDENTITY_PORT` sont ajoutées à la lecture.
 - La cible est `http://<IDENTITY_BIND>:<IDENTITY_PORT, 8082 par défaut>`, publiée par `docker-compose.identity-dev.yml`.

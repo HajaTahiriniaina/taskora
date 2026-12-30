@@ -6,8 +6,7 @@ info:
   description: |
     Contrat **public** de notification-service (phase 5). Publié **avant** le code (BackAli, 14/12/2026, étape 0 de T0).
     Statut par tranche (`x-tranches`) :
-    - **T0 (socle)** : aucune route servie ; les 10 routes sont **listées** pour la garde de couverture du contrat. Tout
-      reste servi par Symfony (`NOTIFICATION_T1_UPSTREAM` … `NOTIFICATION_T3_UPSTREAM` = `api:80`).
+    - **T0 (socle)** : aucune route servie ; les 10 routes sont **listées** pour la garde de couverture du contrat. Tout restait servi par Symfony.
     - **T1** (lecture et marquage, `^/api/notifications(/.*)?$`) et **T2** (appareils, `^/api/push(/.*)?$`) :
       comportements décrits d'après le code de Symfony au 14/12/2026 (`NotificationController`, `PushController`,
       `Presenter`, `PushSender`) ; ils sont **figés par le miroir** avant les tests de chaque tranche.
@@ -42,7 +41,7 @@ info:
     docs/contracts/openapi/notification-service.internal.yaml.
 servers:
   - url: /
-    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers notification-service (`NOTIFICATION_Tn_UPSTREAM`)
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers notification-service (adresse fixe `notification:8080`)
 security:
   - bearerAuth: []
 x-route-count: 10
@@ -53,7 +52,7 @@ x-tranches:
     scenarios: [SC-NOTIF-008, SC-NOTIF-009, SC-NOTIF-010, SC-NOTIF-011, SC-NOTIF-012, SC-NOTIF-013, SC-NOTIF-014, SC-NOTIF-015, SC-NOTIF-016, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-019]
   T1:
     status: publiée (BackAli, 16/12/2026, avant les tests de T1 ; ordre de travail phase-5-notification-workorder-t1.md, N-ADR-11)
-    upstream: NOTIFICATION_T1_UPSTREAM
+    upstream: upstream_notification
     nginx: '^/api/notifications(/.*)?$'
     operations: [listNotifications, countUnreadNotifications, markNotificationRead, markAllNotificationsRead, deleteNotification]
     scenarios: [SC-NOTIF-001, SC-NOTIF-004, SC-NOTIF-005, SC-NOTIF-006, SC-NOTIF-007, SC-NOTIF-020, SC-NOTIF-021, SC-NOTIF-022, SC-NOTIF-023, SC-NOTIF-029, SC-NOTIF-030]
@@ -76,7 +75,7 @@ x-tranches:
       Divergences admises : EN1, EN2, EN3, EN4, N-DV-8, N-DV-10 (Symfony de `main` ou corrigé par la PR #54).
   T2:
     status: publiée (BackAli, 16/12/2026, avant les tests de T2 ; ordre de travail phase-5-notification-workorder-t2.md, N-ADR-12)
-    upstream: NOTIFICATION_T2_UPSTREAM
+    upstream: upstream_notification
     nginx: '^/api/push(/.*)?$'
     operations: [getPushConfig, subscribePush, unsubscribePush, removePushDevice, sendTestPush]
     scenarios: [SC-PUSH-001, SC-PUSH-002, SC-PUSH-003, SC-PUSH-004, SC-PUSH-007, SC-PUSH-008, SC-PUSH-010, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-020, SC-NOTIF-024, SC-NOTIF-025, SC-NOTIF-029, SC-NOTIF-031]
@@ -109,7 +108,7 @@ x-tranches:
       de bascule.
   T3:
     status: publiée (BackAli, 22/12/2026, avant les tests de T3 ; ordre de travail phase-5-notification-workorder-t3.md, N-ADR-13) ; endpoint interne, voir notification-service.internal.yaml
-    upstream: NOTIFICATION_T3_UPSTREAM
+    upstream: upstream_notification
     operations: []
     scenarios: [SC-NOTIF-002, SC-NOTIF-003, SC-NOTIF-017, SC-NOTIF-018, SC-NOTIF-020, SC-NOTIF-026, SC-NOTIF-027, SC-NOTIF-028, SC-NOTIF-029, SC-NOTIF-030, SC-NOTIF-031, SC-NOTIF-032, SC-NOTIF-033, SC-NOTIF-034, SC-NOTIF-035, SC-NOTIF-036, SC-NOTIF-037, SC-NOTIF-038, SC-NOTIF-039, SC-NOTIF-040, SC-PUSH-005, SC-PUSH-006, SC-PUSH-009]
     public: |

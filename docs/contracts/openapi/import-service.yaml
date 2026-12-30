@@ -6,20 +6,20 @@ info:
   description: |
     Routes **identiques** à docs/specs/trello-import.md §2 (statuts, corps, messages), sauf divergences D-IMP-6
     (`x-divergences`). Architecture : docs/architecture/backend-hexagonal.md §13 (I-ADR-1 à I-ADR-13).
-    T1 : `importTrello` et `checkTrello` sont servies par import-service quand `IMPORT_T1_UPSTREAM=import:8080` ; les
-    quatre routes `trello-files` (T2) sont livrées dans import-service et restent servies par Symfony jusqu'à la commutation de `IMPORT_T2_UPSTREAM`.
+    T1 (`importTrello`, `checkTrello`) et T2 (les quatre routes `trello-files`) sont servies par import-service, à
+    l'adresse fixe `import:8080` (D-AMONTS-FIXES).
     Sécurité : JWT en en-tête `Authorization` (B-ADR-2, I-ADR-9), ni session, ni cookie, ni jeton CSRF ; erreurs `{"error": "<message>"}` comme Symfony. Identifiants Trello : en mémoire de
     requête seulement, jamais journalisés, jamais renvoyés (R-I3).
 servers:
   - url: /
-    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche (`IMPORT_Tn_UPSTREAM`)
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche (adresse fixe `import:8080`)
 security:
   - bearerAuth: []
 x-route-count: 6
 x-tranches:
   T0: { status: "socle, aucune route servie", routes: [], scenarios: [SC-IMPORT-017, SC-IMPORT-018, SC-IMPORT-028, SC-IMPORT-029, SC-IMPORT-030, SC-IMPORT-031, SC-IMPORT-032, SC-IMPORT-033, SC-IMPORT-034, SC-IMPORT-035, SC-IMPORT-036] }
-  T1: { upstream: IMPORT_T1_UPSTREAM, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello], scenarios: [SC-IMPORT-001, SC-IMPORT-002, SC-IMPORT-003, SC-IMPORT-004, SC-IMPORT-005, SC-IMPORT-006, SC-IMPORT-007, SC-IMPORT-008, SC-IMPORT-016, SC-IMPORT-019, SC-IMPORT-020, SC-IMPORT-025, SC-IMPORT-037, SC-IMPORT-038, SC-IMPORT-039, SC-IMPORT-040, SC-IMPORT-041, SC-IMPORT-044, SC-IMPORT-051, SC-IMPORT-052] }
-  T2: { upstream: IMPORT_T2_UPSTREAM, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles], scenarios: [SC-IMPORT-008, SC-IMPORT-009, SC-IMPORT-010, SC-IMPORT-011, SC-IMPORT-012, SC-IMPORT-013, SC-IMPORT-014, SC-IMPORT-015, SC-IMPORT-021, SC-IMPORT-022, SC-IMPORT-023, SC-IMPORT-024, SC-IMPORT-026, SC-IMPORT-027, SC-IMPORT-053, SC-IMPORT-054, SC-IMPORT-055, SC-IMPORT-062, SC-IMPORT-063, SC-IMPORT-064, SC-IMPORT-066] }
+  T1: { upstream: upstream_import, nginx: '^/api/import/trello(/check)?$', operations: [importTrello, checkTrello], scenarios: [SC-IMPORT-001, SC-IMPORT-002, SC-IMPORT-003, SC-IMPORT-004, SC-IMPORT-005, SC-IMPORT-006, SC-IMPORT-007, SC-IMPORT-008, SC-IMPORT-016, SC-IMPORT-019, SC-IMPORT-020, SC-IMPORT-025, SC-IMPORT-037, SC-IMPORT-038, SC-IMPORT-039, SC-IMPORT-040, SC-IMPORT-041, SC-IMPORT-044, SC-IMPORT-051, SC-IMPORT-052] }
+  T2: { upstream: upstream_import, nginx: '^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$', operations: [getTrelloFiles, transferTrelloFiles, retryTrelloFiles, abandonTrelloFiles], scenarios: [SC-IMPORT-008, SC-IMPORT-009, SC-IMPORT-010, SC-IMPORT-011, SC-IMPORT-012, SC-IMPORT-013, SC-IMPORT-014, SC-IMPORT-015, SC-IMPORT-021, SC-IMPORT-022, SC-IMPORT-023, SC-IMPORT-024, SC-IMPORT-026, SC-IMPORT-027, SC-IMPORT-053, SC-IMPORT-054, SC-IMPORT-055, SC-IMPORT-062, SC-IMPORT-063, SC-IMPORT-064, SC-IMPORT-066] }
 x-divergences:
   EI1: { statut: décidée (D-IMP-6), objet: deux transfer simultanés copient le même fichier, valeur: prise atomique import.file_claim }
   EI2: { statut: décidée (D-IMP-6), objet: type JSON inattendu ou date illisible → 500, valeur: "400 `Ce fichier n'est pas un export JSON de tableau Trello.`" }

@@ -7,7 +7,7 @@ info:
     Contrat **public** d'attachment-service (phase 4). Publié **avant** le code (BackAli, 08/12/2026, étape 0 de T0).
     Statut par tranche (`x-tranches`) :
     - **T0 (socle)** : aucune route servie ; les 8 routes (9 opérations, `GET` et `HEAD` de `/uploads/{key}`) sont
-      **listées** pour la garde de couverture du contrat. Tout reste servi par Symfony (`ATTACHMENT_Tn_UPSTREAM=api:80`).
+      **listées** pour la garde de couverture du contrat. Tout restait servi par Symfony.
     - **T1 (diffusion et lecture) : publiée le 09/12/2026** (BackAli, étape 0 de T1) pour `deliverUpload`,
       `deliverUploadHead` et `getAttachmentContent`. Statuts, corps et **tous** les en-têtes sont ceux **constatés par le
       miroir exploratoire** du 09/12/2026 (pile jetable `taskora-att-t1-mirror`, image `api` de `main`, sources Symfony
@@ -71,7 +71,7 @@ info:
     docs/contracts/openapi/attachment-service.internal.yaml.
 servers:
   - url: /
-    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers attachment-service (`ATTACHMENT_Tn_UPSTREAM`)
+    description: Mêmes chemins qu'aujourd'hui ; nginx route chaque tranche vers attachment-service (adresse fixe `attachment:8080`)
 security:
   - bearerAuth: []
 x-route-count: 8
@@ -81,8 +81,8 @@ x-tranches:
     routes: []
     scenarios: [SC-ATTACH-018, SC-ATTACH-019, SC-ATTACH-020, SC-ATTACH-021, SC-ATTACH-022, SC-ATTACH-023, SC-ATTACH-024, SC-ATTACH-025, SC-ATTACH-026, SC-ATTACH-027, SC-ATTACH-028, SC-ATTACH-029, SC-ATTACH-030, SC-ATTACH-031, SC-ATTACH-032, SC-ATTACH-033]
   T1:
-    status: publiée (09/12/2026, après le miroir exploratoire) ; aucune route basculée (ATTACHMENT_T1_UPSTREAM=api:80)
-    upstream: ATTACHMENT_T1_UPSTREAM
+    status: publiée (09/12/2026, après le miroir exploratoire)
+    upstream: upstream_attachment
     operations: [deliverUpload, deliverUploadHead, getAttachmentContent]
     scenarios: [SC-ATTACH-006, SC-ATTACH-007, SC-ATTACH-009, SC-ATTACH-015, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-034, SC-ATTACH-035, SC-ATTACH-036, SC-ATTACH-037, SC-ATTACH-038, SC-ATTACH-039, SC-ATTACH-040, SC-ATTACH-041, SC-ATTACH-043]
     mirror:
@@ -114,8 +114,8 @@ x-tranches:
           n'exclut aucun cas : c'est la règle de comparaison de `Content-Type` ci-dessus.
       excludedHeaders: [Date, Server, X-Powered-By, Vary, Connection, Keep-Alive, Transfer-Encoding, Content-Encoding, X-Taskora-Backend]
   T2:
-    status: publiée (16/12/2026) ; aucune route basculée (ATTACHMENT_T2_UPSTREAM=api:80)
-    upstream: ATTACHMENT_T2_UPSTREAM
+    status: publiée (16/12/2026)
+    upstream: upstream_attachment
     operations: [listCardAttachments, uploadCardAttachment, renameAttachment, deleteAttachment, uploadRichTextFile]
     scenarios: [SC-ATTACH-001, SC-ATTACH-002, SC-ATTACH-003, SC-ATTACH-004, SC-ATTACH-005, SC-ATTACH-011, SC-ATTACH-012, SC-ATTACH-013, SC-ATTACH-014, SC-ATTACH-016, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-044, SC-ATTACH-045, SC-ATTACH-046, SC-ATTACH-047, SC-ATTACH-048, SC-ATTACH-049, SC-ATTACH-050, SC-ATTACH-051, SC-ATTACH-052]
     rules:
@@ -144,8 +144,8 @@ x-tranches:
         (même décalage, écart ≤ 2 s) et `mime` des fichiers non affichables (DV-7) ; extension, `image`, présence de
         `thumbUrl` et dimensions de la miniature égales. Divergences exclues nommément : DV-2, DV-7, DV-12, DV-15 à DV-22.
   T3:
-    status: publiée (16/12/2026) ; aucune route basculée (ATTACHMENT_T3_UPSTREAM=api:80)
-    upstream: ATTACHMENT_T3_UPSTREAM
+    status: publiée (16/12/2026)
+    upstream: upstream_attachment
     operations: [getAttachmentPreview]
     scenarios: [SC-ATTACH-008, SC-ATTACH-017, SC-ATTACH-028, SC-ATTACH-032, SC-ATTACH-053, SC-ATTACH-054, SC-ATTACH-055, SC-ATTACH-056, SC-ATTACH-057, SC-ATTACH-058, SC-ATTACH-059]
     gotenberg:
@@ -163,8 +163,8 @@ x-tranches:
         mêmes options. Divergences exclues nommément : DV-12, DV-23 (502 : statut égal, corps différent), DV-24,
         DV-25, DV-26, DV-27 ; aucune autre.
   T4:
-    status: endpoints internes précisés le 22/12/2026, voir attachment-service.internal.yaml (DV-6, DV-28 à DV-31) ; ATTACHMENT_T4_UPSTREAM=api:80
-    upstream: ATTACHMENT_T4_UPSTREAM
+    status: endpoints internes précisés le 22/12/2026, voir attachment-service.internal.yaml (DV-6, DV-28 à DV-31)
+    upstream: upstream_attachment
     operations: []
 x-divergences:
   DV-1: { statut: décidée (A-ATT-10), objet: 'keyFromUrl et `\n` final', valeur: parité ; sortie hors motif strict → aucune clé }

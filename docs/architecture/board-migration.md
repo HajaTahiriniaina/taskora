@@ -1,5 +1,7 @@
 # Cohabitation et bascule de board-service (phase 3)
 
+> **Historique** : document de migration. Depuis D-AMONTS-FIXES (30/12/2026), les clés d'adresse par tranche (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`, `ATTACHMENT_Tn_UPSTREAM`, `NOTIFICATION_Tn_UPSTREAM`, `IMPORT_Tn_UPSTREAM`) n'existent plus : les commandes qui les citent ne sont plus à jouer.
+
 Responsable : BackAli. Date : 27/11/2026. Branche : `feat/board-service`.
 Décisions appliquées : U6-A, U7-a, U8-a, U9-a ; écarts E2, E8, E12, E22, E23, E25–E28, E31, E32 **corrigés**, E13, E24, E29, E30 **conservés** ([decisions.md](../specs/decisions.md)).
 Spécification : [phase-3-board-service.md](../specs/phase-3-board-service.md) (§2–§7, §10). ADR : [backend-hexagonal.md](backend-hexagonal.md) §9, B-ADR-1 à B-ADR-12 et A9 révisée.

@@ -63,7 +63,7 @@ info:
     docs/architecture/board-migration.md, docs/contracts/openapi/board-service.internal.yaml.
 servers:
   - url: /api
-    description: Mêmes routes qu'aujourd'hui ; nginx route chaque tranche vers board-service (`BOARD_Tn_UPSTREAM`)
+    description: Mêmes routes qu'aujourd'hui ; nginx route chaque tranche vers board-service (adresse fixe `board:8080`)
 tags:
   - name: boards
   - name: members
@@ -566,7 +566,7 @@ paths:
         Tableau absent de la corbeille, inexistant, **ou** dont l'appelant n'est pas membre → 404 `Ce tableau n’est pas
         dans la corbeille.` (E1 ; Symfony répondait 403 au non-membre) ; membre non propriétaire → 403. Restauration :
         tout le contenu redevient visible. `BoardRestored` (`HELD`). La suppression définitive
-        (`DELETE /trash/boards/{id}`, `purgeTrashedBoard`) est de la tranche T5 (amont `BOARD_T5_UPSTREAM`).
+        (`DELETE /trash/boards/{id}`, `purgeTrashedBoard`) est de la tranche T5.
       x-scenarios: [SC-TRASH-007, SC-BOARD-034, SC-BOARD-021]
       responses:
         '200':

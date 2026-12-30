@@ -27,7 +27,7 @@ Sur une base neuve, le schéma vient de `docker/mariadb/initdb.d/` ; `db-init` c
 | MariaDB | `DB_PORT` | `DB_BIND` | `127.0.0.1:3307` |
 | SonarQube (profil `quality`) | `SONAR_PORT` | `SONAR_BIND` | `127.0.0.1:9000` |
 
-nginx envoie `/api/` à la gateway (`API_GATEWAY_UPSTREAM=gateway:8080`). En secours, `legacy` fait servir les services directement : `docker compose exec web taskora-upstream set API_GATEWAY_UPSTREAM=legacy`.
+nginx envoie `/api/` à la gateway (`API_GATEWAY_UPSTREAM=gateway:8080`). En secours, `legacy` fait servir les services directement : `docker compose exec web taskora-upstream set API_GATEWAY_UPSTREAM=legacy`. Les adresses des services sont fixes (`frontend/nginx.conf`) ; le fichier d'amonts ne porte que quatre commutations (`taskora-upstream show`).
 
 CI GitHub Actions (`.github/workflows/`) : build, tests, Sonar, image et sécurité par service, e2e de toute la pile, contrôles compose et nginx. Secrets à créer dans GitHub : `NVD_API_KEY`, `SONAR_TOKEN` (+ variable `SONAR_HOST_URL`). Détails : [docs/ci/README.md](docs/ci/README.md).
 

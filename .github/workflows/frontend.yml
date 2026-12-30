@@ -145,7 +145,7 @@ jobs:
         working-directory: .
         run: docker build -f frontend/Dockerfile -t taskora/web:ci frontend/
 
-  # Stack compose complète (profil identity) ; seul IDENTITY_UPSTREAM change entre les branches.
+  # Stack compose complète (profil identity).
   # Une seule passe (phase 8, lot R4) : toute la pile sur les services Java, /api/ par la gateway, marqueurs
   # de routage actifs, doublures du service push et de Trello. Les configurations qui comparaient Symfony au
   # service (amonts api:80) et le mode « legacy » joué en e2e disparaissent avec Symfony ; le repli legacy de

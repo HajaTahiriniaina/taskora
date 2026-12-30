@@ -10,8 +10,8 @@ info:
     et `releaseStorageKeys` : corps de requête et réponses sont **référencés** depuis ce fichier, jamais recopiés.
     Seuls changent l'appelé et le secret (D-ATT-5 = b, décision du 08/12/2026) :
     - board-service appelle **toujours** l'adresse fixe `http://web:8088` (variable de board `STORAGE_INTERNAL_URL`,
-      positionnée une fois, recréation annoncée) ; nginx achemine vers `$upstream_attachment_t4` (`api:80` ou
-      `attachment:8080`), commuté par `taskora-upstream set ATTACHMENT_T4_UPSTREAM=…` (attachment-migration.md §7.2) ;
+      positionnée une fois, recréation annoncée) ; nginx achemine vers `$upstream_attachment`, à l'adresse fixe
+      `attachment:8080` (D-AMONTS-FIXES) ;
     - secret **dédié** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT`, en-tête `X-Internal-Secret`, comparé en temps constant ;
       attachment-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;
     - pendant la transition, Symfony accepte **aussi** `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` sur ces trois endpoints
