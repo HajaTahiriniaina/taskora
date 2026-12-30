@@ -67,22 +67,17 @@ board:
     zone: ${LEGACY_ZONE:Europe/Paris}
   internal:
     identity-to-board-secret: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:}
-    board-to-symfony-secret: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:}
   import:
     # T1 d'import (I-ADR-10) : facultatif. Absent, court (< 32) ou égal à un autre secret :
     # /internal/imports/** répond 401 à tout, le service démarre.
     secret: ${INTERNAL_SECRET_IMPORT_TO_BOARD:}
-  symfony:
-    internal-url: ${SYMFONY_INTERNAL_URL:http://api:80}
   notification:
-    # T3 (N-ADR-13) : les deux vides → Symfony direct avec INTERNAL_SECRET_BOARD_TO_SYMFONY ;
-    # sinon les deux obligatoires (secret d'au moins 32 caractères, différent des autres).
+    # T3 (N-ADR-13) : les deux obligatoires (secret d'au moins 32 caractères, différent des autres).
     internal-url: ${NOTIFICATION_INTERNAL_URL:}
     secret: ${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:}
   storage:
-    # T4 (SC-ATTACH-067) : inspection, miniature et libération. Les deux vides → Symfony direct avec
-    # INTERNAL_SECRET_BOARD_TO_SYMFONY ; sinon les deux obligatoires (secret d'au moins 32
-    # caractères, différent des autres).
+    # T4 (SC-ATTACH-067) : inspection, miniature et libération. Les deux obligatoires (secret d'au
+    # moins 32 caractères, différent des autres).
     internal-url: ${STORAGE_INTERNAL_URL:}
     secret: ${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:}
   outbox:
@@ -92,7 +87,7 @@ board:
     # SC-BOARD-022 : X-Taskora-Backend: board (recette seulement).
     marker: ${BOARD_ROUTING_MARKER:off}
   purge:
-    # T5 (B-ADR-9) : jamais actif en même temps que la boucle de Symfony.
+    # T5 (B-ADR-9) : une seule purge active (interrupteur partagé).
     enabled: ${BOARD_PURGE_ENABLED:off}
     switch-file: ${BOARD_PURGE_SWITCH_FILE:/run/taskora-switches/upstreams.conf}
     tick: ${BOARD_PURGE_TICK:PT1M}

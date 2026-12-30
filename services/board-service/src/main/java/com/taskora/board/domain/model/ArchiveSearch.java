@@ -6,10 +6,10 @@ import java.util.regex.Pattern;
 
 /**
  * Recherche dans les cartes archivées ({@code CardRepository::archived} de Symfony) : {@code q}
- * trimé à la manière de PHP (sans troncature), motif {@code LIKE} des titres et descriptions et
- * numéro visé quand {@code q} vaut {@code #N} ou {@code N}. Java pur.
+ * trimé à la manière de PHP puis coupé à 100 points de code (P-T3-1), motif {@code LIKE} des titres
+ * et descriptions et numéro visé quand {@code q} vaut {@code #N} ou {@code N}. Java pur.
  *
- * @param text mot-clé trimé, chaîne vide si absent
+ * @param text mot-clé trimé et coupé, chaîne vide si absent
  */
 public record ArchiveSearch(String text) {
   /** {@code ^#?(\d+)$} (chiffres ASCII seulement). */
@@ -31,7 +31,7 @@ public record ArchiveSearch(String text) {
    * @return recherche
    */
   public static ArchiveSearch of(String raw) {
-    return new ArchiveSearch(PhpString.trim(raw));
+    return new ArchiveSearch(CardFilter.normalizeQ(raw));
   }
 
   /**

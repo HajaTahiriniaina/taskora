@@ -20,9 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Client de {@code POST /internal/storage/inspect} (Symfony, {@code
+ * Client de {@code POST /internal/storage/inspect} (attachment-service, {@code
  * effects.internal.yaml#inspectStorageObjects}, B-ADR-16), secret {@code
- * INTERNAL_SECRET_BOARD_TO_SYMFONY} en {@code X-Internal-Secret}, connexion 1 s, réponse 3 s,
+ * INTERNAL_SECRET_BOARD_TO_ATTACHMENT} en {@code X-Internal-Secret}, connexion 1 s, réponse 3 s,
  * validation stricte du corps ; tout échec → {@code StorageInspectionFailedException}. Journal sans
  * clé ni nom de fichier.
  */
@@ -59,8 +59,8 @@ public class SymfonyStorageInspectionClient implements StorageInspectionPort {
   /**
    * Crée le client avec les délais de B-ADR-16 (connexion 1 s, réponse 3 s).
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    */
   public SymfonyStorageInspectionClient(String baseUrl, String secret) {
     this(baseUrl, secret, Duration.ofSeconds(1), Duration.ofSeconds(3));
@@ -69,8 +69,8 @@ public class SymfonyStorageInspectionClient implements StorageInspectionPort {
   /**
    * Crée le client.
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    * @param connectTimeout délai de connexion
    * @param readTimeout délai de réponse
    */

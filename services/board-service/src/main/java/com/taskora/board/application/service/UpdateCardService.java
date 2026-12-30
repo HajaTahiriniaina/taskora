@@ -47,10 +47,10 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * E26, E31, E32). Ordre : politique d'accès (B-ADR-3) → corps → toutes les validations → écritures
  * (UPDATE partiel, étiquettes, historique, notification), dans une seule transaction.
  *
- * <p>La miniature de l'image de couverture est demandée à Symfony <b>avant</b> la transaction qui
- * écrit (B-ADR-4 point 5) : un premier passage, sans écriture, valide tout et désigne l'image ; si
- * une miniature est à demander, l'appel se fait hors transaction, puis le cas d'utilisation est
- * rejoué. Un échec de Symfony laisse l'original servir de couverture.
+ * <p>La miniature de l'image de couverture est demandée à attachment-service <b>avant</b> la
+ * transaction qui écrit (B-ADR-4 point 5) : un premier passage, sans écriture, valide tout et
+ * désigne l'image ; si une miniature est à demander, l'appel se fait hors transaction, puis le cas
+ * d'utilisation est rejoué. Un échec de la génération laisse l'original servir de couverture.
  */
 public class UpdateCardService implements UpdateCardUseCase {
   /** Au plus deux appels de miniature : l'image choisie ne change pas entre deux passages. */
@@ -79,7 +79,7 @@ public class UpdateCardService implements UpdateCardUseCase {
    * @param users lecture de {@code taskora.user} (nom de l'acteur)
    * @param reads fiche renvoyée
    * @param parser analyse du corps
-   * @param thumbnails miniature (Symfony)
+   * @param thumbnails miniature (attachment-service)
    * @param sanitizer nettoyeur HTML des descriptions
    */
   public UpdateCardService(
@@ -140,7 +140,7 @@ public class UpdateCardService implements UpdateCardUseCase {
   private record Done(CardDetailView detail) implements Pass {}
 
   /**
-   * Rien n'est écrit : la miniature de cette image doit d'abord être demandée à Symfony.
+   * Rien n'est écrit : la miniature de cette image doit d'abord être demandée à attachment-service.
    *
    * @param attachment image choisie comme couverture
    */
@@ -160,7 +160,8 @@ public class UpdateCardService implements UpdateCardUseCase {
 
     AttachmentRef image = patch.coverImage().value();
     if (image != null && !force && !thumbnailRequested.contains(image.id())) {
-      // Rien n'a été écrit : la transaction se termine, Symfony est appelé hors transaction.
+      // Rien n'a été écrit : la transaction se termine, attachment-service est appelé hors
+      // transaction.
       return new NeedsThumbnail(image.id());
     }
 

@@ -125,13 +125,21 @@ public record CardFilter(
       throw new ValidationException(DomainMessages.QUERY_CF_NOT_ARRAY);
     }
     Map<Long, List<String>> customFields = customFields(rawParameters);
-    String q = PhpString.truncate(PhpString.trim(scalar(rawParameters, "q")), MAX_Q_LENGTH);
+    String q = normalizeQ(scalar(rawParameters, "q"));
     boolean mine = bool(rawParameters, "mine");
     boolean noMember = bool(rawParameters, "noMember");
     List<Long> members = cap(intList(scalar(rawParameters, "members")), MAX_IDS);
     boolean noLabel = bool(rawParameters, "noLabel");
     List<Long> labels = cap(intList(scalar(rawParameters, "labels")), MAX_IDS);
     return new CardFilter(q, mine, noMember, members, noLabel, labels, status, due, customFields);
+  }
+
+  /**
+   * Règle du mot-clé {@code q}, partagée avec {@link ArchiveSearch} : trim PHP puis {@link
+   * #MAX_Q_LENGTH} premiers points de code.
+   */
+  static String normalizeQ(String raw) {
+    return PhpString.truncate(PhpString.trim(raw), MAX_Q_LENGTH);
   }
 
   /**
