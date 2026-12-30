@@ -8,12 +8,12 @@ on:
     paths:
       - docs/ops/scripts/**
       - docs/ops/commandes-maj-web.md
-      - docs/ops/commandes-retrait-symfony.md
       # Libellés cités par ces pages : un changement du front doit les rejouer.
       - frontend/src/app/pages/**
       - frontend/src/app/shared/**
       - .github/workflows/ops-scripts.yml
-      # Lus par les gardes du retrait (zone des contrôles, journal sans secret).
+      # Lus par test-gardes-workflows.sh (zone des contrôles, journal sans secret).
+      - .github/scripts/test-gardes-workflows.sh
       - .github/workflows/ci.yml
       - .github/workflows/controles.yml
 
@@ -36,10 +36,12 @@ jobs:
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
           shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
-          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
+          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh .github/scripts/test-gardes-workflows.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web}.sh
+      - name: Gardes des workflows (zone des contrôles, journal sans secret)
+        run: .github/scripts/test-gardes-workflows.sh
 
   tests:
     name: tests (macOS)
@@ -51,13 +53,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Les gardes du retrait relisent les scripts d'un commit antérieur.
-          fetch-depth: 0
       - name: Pré-contrôle
         run: /bin/bash docs/ops/scripts/test-precontrole.sh
       - name: Pile relevée avec ou sans api, et attente d'import
         run: /bin/bash docs/ops/scripts/test-gardes-gateway.sh
       - name: Gardes de la mise à jour de web et blocs de sa page
         run: /bin/bash docs/ops/scripts/test-gardes-maj-web.sh
-      - name: Gardes du retrait de Symfony (gestes, retours, coupures) et blocs de sa page
-        run: /bin/bash docs/ops/scripts/test-gardes-retrait.sh

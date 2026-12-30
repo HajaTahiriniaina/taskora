@@ -187,6 +187,8 @@ L'exigence change, elle n'est pas affaiblie. Chaque modification est commitée p
 
 ## 5. Gestes de production
 
+> Gestes 1 à 5 faits le 30/12/2026. Script, page, répétition et gardes ont été supprimés à la demande de l'utilisateur ; ils restent dans l'historique git (`ec97f18`). Ce qui suit décrit ce qui a été joué. Le geste 6 suit `docs/ops/commandes-retrait-geste-6.md`, sans retour codé. SC-RETRAIT-002, 006, 013 et 014 ne sont donc plus rejoués en CI ; SC-RETRAIT-004 reste couvert en partie par la suite e2e (volumes neufs) et par le contrôle de `.env.example`.
+
 Un script `go-retrait.sh` (R4), répété en CI, un geste par commande, avec `DRY=1`. Images construites **avant**, depuis un clone à part. Chaque geste commence par un pré-contrôle vert et finit par : `/api/health` 200, `/api/boards` 401, `/` 200, `/uploads/` servi par attachment, aucune 5xx, aucun autre conteneur recréé (`Id` et `StartedAt`).
 
 | # | Geste | Image reconstruite | Contrôle propre | Retour |
