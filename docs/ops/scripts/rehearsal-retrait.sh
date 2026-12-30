@@ -6,15 +6,19 @@
 #                                gestes 1 à 5 avec le VRAI go-retrait.sh, retour de chacun, reprise après
 #                                kill -9, « up -d » entre deux gestes, .env sans les adresses internes,
 #                                sondes 10/s ; SC-RETRAIT-002, 006, 013, 014
+#   rehearsal-retrait.sh derive  database et converter à la configuration dérivée avant le geste 1 ; gestes 1 à 4
+#                                et geste 5 avec les scripts du commit ANCIEN (rouge attendu), reprise avec ceux
+#                                de ce commit ; une dérive ajoutée pendant le geste 5 reste rouge
 #   rehearsal-retrait.sh neuf    installation neuve depuis .env.example, sans PHP ; SC-RETRAIT-004
-# Variables facultatives : OUT, REH_DEPART, REH_IMAGES. Secrets générés ici, jamais affichés.
+# Variables facultatives : OUT, REH_DEPART, REH_IMAGES, REH_ANCIEN. Secrets générés ici, jamais affichés.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
 MODE="${1:-}"
-case "$MODE" in gestes | neuf) ;; *) echo "usage : rehearsal-retrait.sh gestes|neuf"; exit 2 ;; esac
+case "$MODE" in gestes | derive | neuf) ;; *) echo "usage : rehearsal-retrait.sh gestes|derive|neuf"; exit 2 ;; esac
 DEPART="${REH_DEPART:-f0876a20f2c95a9ba233b6c86b69a7e912492f83}"
 IMAGES="${REH_IMAGES:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
+ANCIEN="${REH_ANCIEN:-a5b3a23800154787fa13d0efa193620f03b59b92}"
 P="taskora-rt-rehearsal-$MODE"
 W_PORT=19870
 D_PORT=19871
@@ -226,18 +230,6 @@ fi
 chmod +x "$OUT/shims/"*
 DCONF="${DOCKER_CONFIG:-$HOME/.docker}"
 
-# Relevés « données » : contenu de taskora.* , clés JWT (empreintes), fichier d'amonts, volumes.
-sql() { dc exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh "$1" < /dev/null; }
-donnees() {
-  local t tables
-  tables=$(sql "select table_name from information_schema.tables where table_schema='taskora' and table_type='BASE TABLE' order by 1") || return 1
-  for t in $tables; do sql "checksum table taskora.\`$t\`" || return 1; done
-}
-schema() { sql "select table_name,column_name,column_type,is_nullable from information_schema.columns where table_schema='taskora' order by 1,ordinal_position"; }
-cles() { docker run --rm --network none -v "${P}_jwt_keys:/k:ro" --entrypoint sh "$(docker inspect "$(cid database)" --format '{{.Image}}')" -c 'cd /k && sha256sum *.pem'; }
-amonts_fichier() { dc exec -T web cat /etc/nginx/taskora-upstreams/upstreams.conf < /dev/null; }
-vols() { docker volume ls -q --filter "label=com.docker.compose.project=$P" | sort; }
-
 etape M1 "préparation"
 gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
   local nom=$1 args=$2
@@ -249,7 +241,7 @@ gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
   # shellcheck disable=SC2086 # arguments à découper
   env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH" TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PILE_DIR" \
     TASKORA_URL="$BASE" PRECONTROLE_MIN_H=0 RECETTE_EMAIL=recette@exemple.test RETRAIT_OBSERVATION_S=10 RETRAIT_ATTENTE_S=180 \
-    "$@" timeout 1800 bash "$OUT/src/docs/ops/scripts/go-retrait.sh" $args > "$G" 2>&1 < /dev/null
+    "$@" timeout 1800 bash "${SCRIPTS:-$OUT/src/docs/ops/scripts}/go-retrait.sh" $args > "$G" 2>&1 < /dev/null
   RC=$?
   echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
@@ -262,6 +254,107 @@ en_echec() { # en_echec DEBUT FIN : sondes en échec entre les deux (précision 
 }
 dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
 reussit() { expect "$1, code" "$RC" 0; dit "$1" "$2"; [ "$RC" = 0 ] || die "$1 en échec"; }
+# Relevés « données » : contenu de taskora.* , clés JWT (empreintes), fichier d'amonts, volumes.
+sql() { dc exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -N -B -e "$1"' sh "$1" < /dev/null; }
+donnees() {
+  local t tables
+  tables=$(sql "select table_name from information_schema.tables where table_schema='taskora' and table_type='BASE TABLE' order by 1") || return 1
+  for t in $tables; do sql "checksum table taskora.\`$t\`" || return 1; done
+}
+schema() { sql "select table_name,column_name,column_type,is_nullable from information_schema.columns where table_schema='taskora' order by 1,ordinal_position"; }
+cles() { docker run --rm --network none -v "${P}_jwt_keys:/k:ro" --entrypoint sh "$(docker inspect "$(cid database)" --format '{{.Image}}')" -c 'cd /k && sha256sum *.pem'; }
+amonts_fichier() { dc exec -T web cat /etc/nginx/taskora-upstreams/upstreams.conf < /dev/null; }
+vols() { docker volume ls -q --filter "label=com.docker.compose.project=$P" | sort; }
+
+de_base() { docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(cid database)" "$(cid converter)"; }
+# ------------------------------------------------------------------ écarts de configuration antérieurs au retrait
+if [ "$MODE" = derive ]; then
+  etape D0 "scripts du commit ${ANCIEN:0:7}, database et converter à la configuration dérivée"
+  git clone -q "$OUT/origin.git" "$OUT/ancien" && git -C "$OUT/ancien" checkout -q --detach "$ANCIEN" || die "scripts anciens"
+  mkdir -p "$OUT/ancien/docs/reviews" &&
+    printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$ANCIEN" > "$OUT/ancien/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
+  SURCOUCHE="$OUT/hors/surcouche.yml"
+  cp "$SURCOUCHE" "$PRIVE/surcouche.saine" || die "surcouche"
+  deriver() { # deriver SERVICE... : une étiquette de plus dans la surcouche hors dépôt
+    local x
+    for x in "$@"; do printf '  %s:\n    labels:\n      retrait.derive: "1"\n' "$x" >> "$SURCOUCHE"; done
+  }
+  assainir() { cat "$PRIVE/surcouche.saine" > "$SURCOUCHE"; }
+  deriver database converter
+  dc up -d --no-deps --no-build --wait --wait-timeout 600 database converter > "$OUT/logs/up-derive.log" 2>&1 || die "recréation dérivée"
+  assainir
+  sleep 15
+  S0=$(schema) && D0=$(donnees) && V0=$(vols) && B0=$(de_base) || die "relevés de départ"
+  api_arrete() { expect "$1 : api recréé ou gardé, arrêté" "$(docker inspect "$(cid api)" --format '{{.State.Running}}')" false; }
+  intacts() { expect "$1 : database et converter ni recréés ni redémarrés" "$(de_base)" "$B0"; }
+  ECARTS="déjà différents avant le geste, non touchés : $P-converter-1 $P-database-1 ; ils seraient recréés"
+
+  SCRIPTS="$OUT/ancien/docs/ops/scripts"
+  etape D1 "préparation et gestes 1 à 4 avec les scripts anciens"
+  gs preparer "preparer $ANCIEN"
+  reussit "préparation" "Production inchangée"
+  gs g1 "sauvegarde"
+  reussit "geste 1" "GESTE 1 FAIT"
+  gs g2 "gateway"
+  reussit "geste 2" "GESTE 2 FAIT"
+  gs g3 "web"
+  reussit "geste 3" "GESTE 3 FAIT"
+  sleep 65
+  gs g4 "arret-api"
+  reussit "geste 4" "GESTE 4 FAIT"
+
+  etape D2 "geste 5 ancien : le rouge de la production, reproduit"
+  gs g5-ancien "supprime-api"
+  expect "geste 5 ancien : code" "$RC" 1
+  dit "geste 5 ancien : rouge" "un « up -d » recréerait"
+  dit "geste 5 ancien : database nommée" "$P-database-1"
+  dit "geste 5 ancien : converter nommé" "$P-converter-1"
+  dit "geste 5 ancien : retour" "RETOUR CONFIRME (supprime-api)"
+  api_arrete "après le rouge"
+  intacts "après le rouge"
+  expect "checkout resté au commit ancien" "$(git -C "$PILE_DIR" rev-parse HEAD)" "$ANCIEN"
+
+  SCRIPTS="$OUT/src/docs/ops/scripts"
+  etape D3 "scripts nouveaux : DRY, puis dérive ajoutée pendant le geste (board) : rouge"
+  gs g5-dry "supprime-api" DRY=1
+  reussit "geste 5 DRY" "DRY : portes vertes"
+  dit "geste 5 DRY : écarts montrés" "$ECARTS"
+  MARQUE="$OUT/home/taskora-backups/retrait-symfony/marque"
+  rm -f "${MARQUE:?}"
+  (fin=$((SECONDS + 600)); until [ -f "$MARQUE" ]; do [ "$SECONDS" -lt "$fin" ] || exit 1; sleep 0.2; done; deriver board) &
+  GUET=$!
+  SONDES="$GUET"
+  gs g5-nouvelle-derive "supprime-api" RETRAIT_PANNE=supprime-api:attente
+  wait "$GUET" || ko "dérive de board non posée"
+  SONDES=""
+  assainir
+  expect "dérive nouvelle : code" "$RC" 1
+  expect "dérive nouvelle : seule board est nommée" "$(grep '^ROUGE' "$G" | sed 's/ *$//')" "ROUGE : un « up -d » recréerait : $P-board-1"
+  dit "dérive nouvelle : retour" "RETOUR CONFIRME (supprime-api)"
+  api_arrete "après le rouge de board"
+  intacts "après le rouge de board"
+
+  etape D4 "geste 5 accepté, retour, rejoué"
+  gs g5 "supprime-api"
+  reussit "geste 5" "GESTE 5 FAIT"
+  dit "geste 5 : écarts montrés" "$ECARTS"
+  dit "geste 5 : aucune nouvelle recréation" "aucune nouvelle recréation"
+  intacts "geste 5"
+  gs g5-retour "retour supprime-api"
+  reussit "retour 5" "RETOUR CONFIRME (supprime-api)"
+  api_arrete "retour 5"
+  gs g5-bis "supprime-api"
+  reussit "geste 5 rejoué" "GESTE 5 FAIT"
+  intacts "geste 5 rejoué"
+  expect "aucun conteneur api" "$(docker ps -aq --filter "name=^$P-api-1\$" | grep -c .)" 0
+  expect "schéma de taskora inchangé" "$(schema | cksum)" "$(cksum <<< "$S0")"
+  expect "lignes de taskora inchangées" "$(donnees | cksum)" "$(cksum <<< "$D0")"
+  expect "liste des volumes inchangée" "$(vols)" "$V0"
+  expect "jeton d'avant le geste 1 accepté" "$(TOKEN=$JETON_INITIAL; appel -o /dev/null -w '%{http_code}' "$BASE/api/me")" 200
+  recette "après le retrait"
+  exit 0
+fi
+
 gs preparer-dry "preparer $SHA" DRY=1
 reussit "préparation DRY : les portes acceptent l'état de départ" "DRY : portes vertes"
 dit "DRY : checkout lu" "checkout de production : ${DEPART:0:12}"
@@ -297,7 +390,6 @@ commun() { # commun LIBELLE : contrôles après un geste ou un retour
   expect "$1 : fichier d'amonts intact" "$(amonts_fichier | cksum)" "$(cksum <<< "$A0")"
 }
 
-de_base() { docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(cid database)" "$(cid converter)"; }
 up_entre_gestes() { # up_entre_gestes ETIQUETTE : le « docker compose up -d » qu'un utilisateur taperait
   local j="$OUT/logs/up-$1.log" base avant apres
   base=$(de_base) && avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort) || die "relevé avant « up -d »"
