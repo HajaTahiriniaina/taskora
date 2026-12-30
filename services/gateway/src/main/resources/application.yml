@@ -53,6 +53,14 @@ management:
 gateway:
   jwt:
     public-key-path: ${JWT_PUBLIC_KEY_PATH}
+  # Adresses fixes des services sur le réseau backend (G-ADR-3).
+  services:
+    identity: identity:8080
+    board: board:8080
+    attachment: attachment:8080
+    notification: notification:8080
+    import: import:8080
+  # Fichier d'amonts : disponibilité (G-ADR-12) et clé GATEWAY_LOGIN_LIMIT, relu à chaud.
   upstreams:
     file: ${GATEWAY_UPSTREAMS_FILE:/run/taskora-switches/upstreams.conf}
     poll: ${GATEWAY_UPSTREAMS_POLL:2s}

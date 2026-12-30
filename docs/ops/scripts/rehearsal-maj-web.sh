@@ -177,12 +177,6 @@ dc build > "$OUT/logs/build.log" 2>&1 || { tail -40 "$OUT/logs/build.log"; die "
 docker build --label "org.opencontainers.image.revision=$DEPART" -t "$P-web:latest" "$OUT/prod/frontend" > "$OUT/logs/build-web.log" 2>&1 || die "étiquette de web"
 STARTED=1
 dc up -d --no-build --wait --wait-timeout 900 database converter web identity board notification attachment import > "$OUT/logs/up.log" 2>&1 || { tail -30 "$OUT/logs/up.log"; die "up -d"; }
-commuter IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 \
-  BOARD_T3_UPSTREAM=board:8080 BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
-  NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 \
-  NOTIFICATION_T3_UPSTREAM=notification:8080 ATTACHMENT_T1_UPSTREAM=attachment:8080 \
-  ATTACHMENT_T2_UPSTREAM=attachment:8080 ATTACHMENT_T3_UPSTREAM=attachment:8080 \
-  ATTACHMENT_T4_UPSTREAM=attachment:8080 IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080 || die "amonts des tranches"
 dc up -d --no-build --no-deps --wait --wait-timeout 600 gateway > "$OUT/logs/up-gw.log" 2>&1 || { tail -30 "$OUT/logs/up-gw.log"; die "gateway"; }
 end=$((SECONDS + 300))
 until commuter API_GATEWAY_UPSTREAM=gateway:8080; do
@@ -194,7 +188,7 @@ until [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$BASE/api/health")" = 20
   [ "$SECONDS" -lt "$end" ] || die "/api/ ne répond pas"
   sleep 1
 done
-ok "pile prête : toutes les tranches et la gateway routées"
+ok "pile prête : la gateway du commit joué est routée"
 password="reh-$(openssl rand -hex 16)"
 a="$(curl -fsS -m 30 -H 'Content-Type: application/json' --data "$(jq -nc --arg p "$password" '{name:"Alice",email:"alice-mw@exemple.test",password:$p}')" "$BASE/api/auth/register")" || die "inscription"
 (umask 077; echo "Authorization: Bearer $(jq -r .token <<< "$a")" > "$PRIVE/h-a")
@@ -262,10 +256,9 @@ compte_rendu "$SHA"
 gs sans-registre "$SHA" DRY=1
 refus "import T2 non inscrite" "import T2 non conforme"
 registre essai
-# Depuis le retrait de Symfony, un amont d'import T2 non routé ne peut plus être posé : web refuse api:80. La
-# porte correspondante du script reste jouée avec des bouchons (test-gardes-maj-web.sh).
-commuter IMPORT_T2_UPSTREAM=api:80 && ko "web accepte IMPORT_T2_UPSTREAM=api:80" || ok "IMPORT_T2_UPSTREAM=api:80 refusé par web"
-expect "amont d'import T2 inchangé" "$(show | grep -cx 'IMPORT_T2_UPSTREAM=import:8080')" 1
+# Les adresses des services sont fixes (D-AMONTS-FIXES) : « set » les refuse, rien ne change.
+commuter IMPORT_T2_UPSTREAM=import:8080 && ko "web accepte IMPORT_T2_UPSTREAM" || ok "IMPORT_T2_UPSTREAM refusé par web (clé supprimée)"
+expect "amonts inchangés" "$(show)" "$AMONTS"
 commuter API_GATEWAY_UPSTREAM=legacy
 gs gateway-legacy "$SHA" DRY=1
 refus "gateway non routée" "la gateway n'est pas routée"

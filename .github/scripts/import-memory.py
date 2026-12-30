@@ -6,7 +6,7 @@ phase 6 T1 §7 et décisions de Paul du 23/12/2026).
     import-memory.py measure  <dossier>   les envoie par l'écoute 80 à une pile compose JETABLE
 
 « measure » exige PROJECT=taskora-ci-… (« taskora » est refusé), une pile démarrée avec les profils board
-et import, IMPORT_T1_UPSTREAM=import:8080, et cgroup v2 : il est fait pour un runner GitHub. Aucune limite
+et import, API_GATEWAY_UPSTREAM=legacy, et cgroup v2 : il est fait pour un runner GitHub. Aucune limite
 mémoire n'est modifiée ici ; elles sont lues sur les conteneurs et comparées à docker-compose.yml.
 
 Critère, par cas : codes HTTP attendus, aucun redémarrage ni OOM, pics sous les seuils du §7, services sains
@@ -723,9 +723,8 @@ def measure(folder):
         if actual != limit:
             sys.exit(f"::error::{service} : mem_limit {actual}, attendu {limit} (docker-compose.yml)")
     shown = run(*stack.compose, "exec", "-T", "web", "taskora-upstream", "show")
-    for wanted in ("IMPORT_T1_UPSTREAM=import:8080", "BOARD_T1_UPSTREAM=board:8080", "BOARD_T2_UPSTREAM=board:8080"):
-        if wanted not in shown.split():
-            sys.exit(f"::error::amont non commuté : {wanted} attendu")
+    if "API_GATEWAY_UPSTREAM=legacy" not in shown.split():
+        sys.exit("::error::amont non commuté : API_GATEWAY_UPSTREAM=legacy attendu")
     token = authenticate()
     reports = []
     for title, isolated in (("Passe isolée", True), ("Passe enchaînée (pics cumulés)", False)):

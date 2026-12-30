@@ -1,27 +1,38 @@
 package com.taskora.gateway.support;
 
-import java.util.Map;
+import java.util.List;
 
 /**
- * Une route publique par clé d'amont, écrite à la main. ATTACHMENT_T4 et NOTIFICATION_T3 n'en ont
- * pas.
+ * Une route publique par groupe de routes de nginx.conf, écrite à la main, avec le service qui la
+ * sert. Les treize groupes restent distincts : la table route → service se vérifie route par route.
  */
 public final class RouteSamples {
-  public static final Map<String, String> BY_KEY =
-      Map.ofEntries(
-          Map.entry("IDENTITY_UPSTREAM", "GET /api/me"),
-          Map.entry("BOARD_T1_UPSTREAM", "GET /api/boards"),
-          Map.entry("BOARD_T2_UPSTREAM", "GET /api/cards/1"),
-          Map.entry("BOARD_T3_UPSTREAM", "PATCH /api/labels/1"),
-          Map.entry("BOARD_T4_UPSTREAM", "DELETE /api/comments/1"),
-          Map.entry("BOARD_T5_UPSTREAM", "DELETE /api/trash/cards/1"),
-          Map.entry("ATTACHMENT_T1_UPSTREAM", "GET /api/attachments/1/content"),
-          Map.entry("ATTACHMENT_T2_UPSTREAM", "POST /api/uploads"),
-          Map.entry("ATTACHMENT_T3_UPSTREAM", "GET /api/attachments/1/preview"),
-          Map.entry("NOTIFICATION_T1_UPSTREAM", "GET /api/notifications"),
-          Map.entry("NOTIFICATION_T2_UPSTREAM", "GET /api/push"),
-          Map.entry("IMPORT_T1_UPSTREAM", "POST /api/import/trello"),
-          Map.entry("IMPORT_T2_UPSTREAM", "GET /api/boards/1/trello-files"));
+  /** Échantillon : groupe, service attendu, « MÉTHODE /chemin ». */
+  public record Sample(String group, String service, String request) {
+    public String method() {
+      return request.split(" ")[0];
+    }
+
+    public String path() {
+      return request.split(" ")[1];
+    }
+  }
+
+  public static final List<Sample> ALL =
+      List.of(
+          new Sample("identité", "IDENTITY", "GET /api/me"),
+          new Sample("tableaux", "BOARD", "GET /api/boards"),
+          new Sample("cartes", "BOARD", "GET /api/cards/1"),
+          new Sample("étiquettes", "BOARD", "PATCH /api/labels/1"),
+          new Sample("commentaires", "BOARD", "DELETE /api/comments/1"),
+          new Sample("corbeille", "BOARD", "DELETE /api/trash/cards/1"),
+          new Sample("contenu", "ATTACHMENT", "GET /api/attachments/1/content"),
+          new Sample("pièces jointes", "ATTACHMENT", "POST /api/uploads"),
+          new Sample("aperçu", "ATTACHMENT", "GET /api/attachments/1/preview"),
+          new Sample("notifications", "NOTIFICATION", "GET /api/notifications"),
+          new Sample("push", "NOTIFICATION", "GET /api/push"),
+          new Sample("import", "IMPORT", "POST /api/import/trello"),
+          new Sample("fichiers Trello", "IMPORT", "GET /api/boards/1/trello-files"));
 
   private RouteSamples() {}
 }

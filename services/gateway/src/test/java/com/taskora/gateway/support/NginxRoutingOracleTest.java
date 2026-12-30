@@ -17,30 +17,26 @@ class NginxRoutingOracleTest {
   @DisplayName(
       "SC-GW-001 — l'oracle applique l'algorithme d'emplacements de nginx aux limites connues")
   void knownLimits() {
-    assertThat(oracle.resolve("GET", "/api/me")).isEqualTo("IDENTITY_UPSTREAM");
-    assertThat(oracle.resolve("POST", "/api/auth/login")).isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/me")).isEqualTo("IDENTITY");
+    assertThat(oracle.resolve("POST", "/api/auth/login")).isEqualTo("IDENTITY");
     assertThat(oracle.resolve("GET", "/api/me/x")).isEqualTo(NginxRoutingOracle.DEFAULT);
-    assertThat(oracle.resolve("GET", "/api/boards")).isEqualTo("BOARD_T1_UPSTREAM");
-    assertThat(oracle.resolve("GET", "/api/notifications")).isEqualTo("NOTIFICATION_T1_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/boards")).isEqualTo("BOARD");
+    assertThat(oracle.resolve("GET", "/api/notifications")).isEqualTo("NOTIFICATION");
     assertThat(oracle.resolve("GET", "/api/notificationsX")).isEqualTo(NginxRoutingOracle.DEFAULT);
-    assertThat(oracle.resolve("GET", "/api/push/devices")).isEqualTo("NOTIFICATION_T2_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/push/devices")).isEqualTo("NOTIFICATION");
     assertThat(oracle.resolve("GET", "/api/boards/1/trello-files/x"))
         .isEqualTo(NginxRoutingOracle.DEFAULT);
-    assertThat(oracle.resolve("GET", "/api/attachments/1/content"))
-        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
-    assertThat(oracle.resolve("HEAD", "/api/attachments/1/content"))
-        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
-    assertThat(oracle.resolve("POST", "/api/attachments/1/content"))
-        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
-    assertThat(oracle.resolve("GET", "/api/attachments/1/preview"))
-        .isEqualTo("ATTACHMENT_T3_UPSTREAM");
-    assertThat(oracle.resolve("POST", "/api/uploads")).isEqualTo("ATTACHMENT_T2_UPSTREAM");
-    assertThat(oracle.resolve("GET", "/api/trash/boards")).isEqualTo("BOARD_T1_UPSTREAM");
-    assertThat(oracle.resolve("GET", "/api/trash/cards/3")).isEqualTo("BOARD_T5_UPSTREAM");
+    assertThat(oracle.resolve("GET", "/api/attachments/1/content")).isEqualTo("ATTACHMENT");
+    assertThat(oracle.resolve("HEAD", "/api/attachments/1/content")).isEqualTo("ATTACHMENT");
+    assertThat(oracle.resolve("POST", "/api/attachments/1/content")).isEqualTo("ATTACHMENT");
+    assertThat(oracle.resolve("GET", "/api/attachments/1/preview")).isEqualTo("ATTACHMENT");
+    assertThat(oracle.resolve("POST", "/api/uploads")).isEqualTo("ATTACHMENT");
+    assertThat(oracle.resolve("GET", "/api/trash/boards")).isEqualTo("BOARD");
+    assertThat(oracle.resolve("GET", "/api/trash/cards/3")).isEqualTo("BOARD");
   }
 
   @Test
-  @DisplayName("SC-GW-001 — le corpus généré couvre les 15 clés d'amont et l'amont par défaut")
+  @DisplayName("SC-GW-001 — le corpus généré couvre les 5 services et l'amont par défaut")
   void corpusCoversEveryFamily() {
     Set<String> paths = oracle.corpus();
     Set<String> families = new java.util.TreeSet<>();
@@ -51,39 +47,28 @@ class NginxRoutingOracleTest {
     assertThat(paths.size()).isGreaterThan(100);
     assertThat(families)
         .containsExactlyInAnyOrder(
-            "IDENTITY_UPSTREAM",
-            "BOARD_T1_UPSTREAM",
-            "BOARD_T2_UPSTREAM",
-            "BOARD_T3_UPSTREAM",
-            "BOARD_T4_UPSTREAM",
-            "BOARD_T5_UPSTREAM",
-            "ATTACHMENT_T1_UPSTREAM",
-            "ATTACHMENT_T2_UPSTREAM",
-            "ATTACHMENT_T3_UPSTREAM",
-            "NOTIFICATION_T1_UPSTREAM",
-            "NOTIFICATION_T2_UPSTREAM",
-            "IMPORT_T1_UPSTREAM",
-            "IMPORT_T2_UPSTREAM",
+            "IDENTITY",
+            "BOARD",
+            "ATTACHMENT",
+            "NOTIFICATION",
+            "IMPORT",
             NginxRoutingOracle.DEFAULT);
   }
 
   @Test
-  @DisplayName(
-      "SC-GW-018 — les routes d'import suivent leur tranche (T1 ou T2) et restent dans le corpus")
-  void importRoutesFollowTheirTrancheAndStayInCorpus() {
-    String[] t1 = {"/api/import/trello", "/api/import/trello/check"};
-    String[] t2 = {
+  @DisplayName("SC-GW-018 — les routes d'import suivent import-service et restent dans le corpus")
+  void importRoutesFollowImportAndStayInCorpus() {
+    String[] imports = {
+      "/api/import/trello",
+      "/api/import/trello/check",
       "/api/boards/1/trello-files",
       "/api/boards/1/trello-files/transfer",
       "/api/boards/1/trello-files/retry"
     };
-    for (String path : t1) {
-      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo("IMPORT_T1_UPSTREAM");
+    for (String path : imports) {
+      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo("IMPORT");
     }
-    for (String path : t2) {
-      assertThat(oracle.resolve("POST", path)).as(path).isEqualTo("IMPORT_T2_UPSTREAM");
-    }
-    assertThat(oracle.corpus()).contains(t1).contains(t2);
+    assertThat(oracle.corpus()).contains(imports);
   }
 
   @Test
@@ -94,85 +79,105 @@ class NginxRoutingOracleTest {
         .contains("/api/a", "/api/b", "/api/a/", "/api/b/x/y");
   }
 
-  /** Forme d'avant le retrait : « map » par méthode sur /content, reste de /api/ vers api:80. */
-  private static final String BEFORE_R3 =
+  private static final String ATTACHMENT_CONSTANT =
       """
-      map $request_method $attachment_t1_content_upstream {
-          default api:80;
-          GET     $upstream_attachment_t1;
-      }
-      map $upstream_api_gateway $route_attachment_t1 {
-          default $upstream_api_gateway;
-          legacy  $attachment_t1_content_upstream;
-      }
-      map $upstream_api_gateway $route_default {
-          default $upstream_api_gateway;
-          legacy  api:80;
-      }
-      server {
-          location ~ ^/api/attachments/[^/]+/content$ {
-              set $attachment_upstream "http://$route_attachment_t1";
-              proxy_pass $attachment_upstream;
-          }
-          location /api/ {
-              set $default_upstream "http://$route_default";
-              proxy_pass $default_upstream;
-          }
-      }
+      map "" $upstream_attachment { default "attachment:8080"; }
       """;
 
-  /** Forme d'après : /content sur la variable de T1, nginx répond lui-même au reste en legacy. */
-  private static final String AFTER_R3 =
-      """
-      map $upstream_api_gateway $route_attachment_t1 {
-          default $upstream_api_gateway;
-          legacy  $upstream_attachment_t1;
-      }
-      server {
-          location ~ ^/api/attachments/[^/]+/content$ {
-              set $attachment_upstream "http://$route_attachment_t1";
-              proxy_pass $attachment_upstream;
+  /** /content par la « map » de commutation ; nginx répond lui-même au reste en legacy. */
+  private static final String SWITCHABLE =
+      ATTACHMENT_CONSTANT
+          + """
+          map $upstream_api_gateway $route_attachment_t1 {
+              default $upstream_api_gateway;
+              legacy  $upstream_attachment;
           }
-          location = /api/health {
-              default_type application/json;
-              if ($upstream_api_gateway = legacy) {
-                  return 200 '{"status":"ok","app":"Taskora"}';
+          server {
+              location ~ ^/api/attachments/[^/]+/content$ {
+                  set $attachment_upstream "http://$route_attachment_t1";
+                  proxy_pass $attachment_upstream;
               }
-              set $health_upstream "http://$upstream_api_gateway";
-              proxy_pass $health_upstream;
-          }
-          location = /api/gone {
-              return 404 '{"error":"Ressource introuvable."}';
-          }
-          location /api/ {
-              if ($upstream_api_gateway = legacy) {
+              location = /api/health {
+                  default_type application/json;
+                  if ($upstream_api_gateway = legacy) {
+                      return 200 '{"status":"ok","app":"Taskora"}';
+                  }
+                  set $health_upstream "http://$upstream_api_gateway";
+                  proxy_pass $health_upstream;
+              }
+              location = /api/gone {
                   return 404 '{"error":"Ressource introuvable."}';
               }
-              set $default_upstream "http://$route_default";
-              proxy_pass $default_upstream;
+              location /api/ {
+                  if ($upstream_api_gateway = legacy) {
+                      return 404 '{"error":"Ressource introuvable."}';
+                  }
+                  set $default_upstream "http://$route_default";
+                  proxy_pass $default_upstream;
+              }
+              location / {
+                  return 404;
+              }
           }
-          location / {
-              return 404;
-          }
-      }
-      """;
+          """;
+
+  /** La même, /content visant directement la variable du service. */
+  private static final String DIRECT =
+      SWITCHABLE.replace(
+          "set $attachment_upstream \"http://$route_attachment_t1\";",
+          "set $attachment_upstream \"http://$upstream_attachment\";");
 
   @Test
   @DisplayName(
-      "SC-RETRAIT-008, SC-RETRAIT-010 — l'oracle lit les formes d'avant et d'après : /content toutes méthodes vers T1, le reste sans famille")
+      "SC-RETRAIT-008, SC-RETRAIT-010 — /content toutes méthodes vers attachment (map ou direct), le reste sans famille")
   void readsBothFormsOfTheConfiguration() {
-    for (String conf : new String[] {BEFORE_R3, AFTER_R3}) {
+    assertThat(DIRECT).isNotEqualTo(SWITCHABLE);
+    for (String conf : new String[] {SWITCHABLE, DIRECT}) {
       NginxRoutingOracle parsed = NginxRoutingOracle.parse(conf);
       for (String method :
           new String[] {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}) {
         assertThat(parsed.resolve(method, "/api/attachments/1/content"))
             .as(method)
-            .isEqualTo("ATTACHMENT_T1_UPSTREAM");
+            .isEqualTo("ATTACHMENT");
       }
       assertThat(parsed.resolve("GET", "/api/inconnu")).isEqualTo(NginxRoutingOracle.DEFAULT);
       assertThat(parsed.resolve("GET", "/api/health")).isEqualTo(NginxRoutingOracle.DEFAULT);
       assertThat(parsed.resolve("GET", "/api/gone")).isEqualTo(NginxRoutingOracle.DEFAULT);
     }
+  }
+
+  @Test
+  @DisplayName(
+      "SC-GW-001 — variable de service sans sa constante exacte, ou variable par tranche : échec")
+  void serviceVariableNeedsItsConstant() {
+    String location =
+        "server { location /api/ { set $x \"http://$upstream_board\"; proxy_pass $x; } }";
+    assertThat(
+            NginxRoutingOracle.parse(
+                    "map \"\" $upstream_board { default \"board:8080\"; }\n" + location)
+                .resolve("GET", "/api/x"))
+        .isEqualTo("BOARD");
+    for (String definition :
+        new String[] {
+          "",
+          "map \"\" $upstream_board { default \"attachment:8080\"; }\n",
+          "map \"\" $upstream_board { default \"board:80\"; }\n",
+          "map $host $upstream_board { default \"board:8080\"; }\n",
+          "map \"\" $upstream_board { default \"board:8080\"; x \"attachment:8080\"; }\n"
+        }) {
+      org.assertj.core.api.Assertions.assertThatIllegalStateException()
+          .as(definition)
+          .isThrownBy(() -> NginxRoutingOracle.parse(definition + location))
+          .withMessageContaining("upstream_board");
+    }
+    // Variable par tranche, y compris hors de l'écoute publique.
+    String residual =
+        "map \"\" $upstream_board { default \"board:8080\"; }\n"
+            + location
+            + "\nserver { location / { set $y \"http://$upstream_notification_t3\"; } }";
+    org.assertj.core.api.Assertions.assertThatIllegalStateException()
+        .isThrownBy(() -> NginxRoutingOracle.parse(residual))
+        .withMessageContaining("upstream_notification_t3");
   }
 
   @Test

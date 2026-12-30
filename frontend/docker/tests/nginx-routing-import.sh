@@ -160,15 +160,11 @@ refused() {
   if docker exec "$PREFIX-web" taskora-upstream set "$@" > /dev/null 2>&1; then fail "(e) « set $* » accepté"; fi
   [ "$(show)" = "$before" ] || fail "(e) « set $* » refusé mais fichier modifié"
 }
-refused IMPORT_T1_UPSTREAM=api:80
-refused IMPORT_T2_UPSTREAM=api:80
-refused IMPORT_T1_UPSTREAM=board:8080
-refused IMPORT_T1_UPSTREAM=import:9999
-refused IMPORT_T2_UPSTREAM=attachment:8080
-refused IMPORT_T3_UPSTREAM=import:8080
-refused BOARD_T1_UPSTREAM=import:8080
-refused NOTIFICATION_T1_UPSTREAM=import:8080
-echo "(e) OK : liste fermée."
+refused IMPORT_T1_UPSTREAM=import:8080
+refused IMPORT_T2_UPSTREAM=import:8080
+refused BOARD_T1_UPSTREAM=board:8080
+refused API_GATEWAY_UPSTREAM=import:8080
+echo "(e) OK : clés supprimées et valeur hors liste refusées."
 
 for p in /api/import/trello /api/boards/1/trello-files/transfer; do
   got="$(curl -s -o /dev/null -w '%{http_code}' -X POST --max-time 10 "$INTERNAL$p" || true)"
@@ -191,7 +187,7 @@ relayed "legacy"
 set_keys API_GATEWAY_UPSTREAM=gateway:8080
 relayed "gateway:8080"
 set_keys API_GATEWAY_UPSTREAM=legacy
-# Amonts de test : les clés BOARD_* et ATTACHMENT_* visent « tranche » ; les trois relais (amonts constants)
+# Amonts de test : les routes et les familles board et attachment visent « tranche » ; les trois relais (constants)
 # vont quand même à board et attachment.
 for r in "${RELAYS[@]}"; do
   path="${r%% *}" want="${r#* }"
@@ -244,17 +240,27 @@ got="$(status POST "$INTERNAL/internal/imports/trello/7/abandon")"
 [ "$got" = 502 ] || fail "(f) abandon, board arrêté → $got, attendu 502"
 echo "(f) OK : écoute 8088, trois relais d'import en POST seul (files, abandon, trello ; SC-IMPORT-049)."
 
-# (g) fichier d'une image antérieure : retrait des deux lignes d'import.
-docker exec "$PREFIX-web" sh -c 'f=/etc/nginx/taskora-upstreams/upstreams.conf; grep -v upstream_import_ "$f" > "$f.old" && mv -f "$f.old" "$f"'
+# (g) fichier d'une image antérieure (19 clés ; adresses d'import à api:80) : repris, adresses abandonnées.
+docker exec "$PREFIX-web" sh -c 'f=/etc/nginx/taskora-upstreams/upstreams.conf; {
+  head -n 2 "$f"
+  for p in identity:identity:8080 identity_write_freeze board_t1:board:8080 board_t2:board:8080 board_t3:board:8080 \
+    board_t4:board:8080 board_t5:board:8080 attachment_t1:attachment:8080 attachment_t2:attachment:8080 \
+    attachment_t3:attachment:8080 attachment_t4:attachment:8080 trash_purge_owner \
+    notification_t1:notification:8080 notification_t2:notification:8080 notification_t3:notification:8080 \
+    import_t1:api:80 import_t2:api:80 upstream_api_gateway gateway_login_limit; do
+    case "$p" in
+      *:*) echo "map \"\" \$upstream_${p%%:*} { default \"${p#*:}\"; }" ;;
+      *) grep -F "\$$p " "$f" ;;
+    esac
+  done
+} > "$f.old" && mv -f "$f.old" "$f"'
 start_web -e IMPORT_T1_UPSTREAM=api:80
 shown="$(show)"
-for want in IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080 ATTACHMENT_T3_UPSTREAM=attachment:8080 \
-  BOARD_T1_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy; do
-  grep -qx "$want" <<< "$shown" || fail "(g) « $want » absent après migration"
-done
+[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
+  || fail "(g) après reprise : « $shown »"
 logs="$(docker logs "$PREFIX-web" 2>&1)"
-grep -q "MIGRÉ" <<< "$logs" || fail "(g) WARN de migration absent"
-grep -q "IMPORT_T1_UPSTREAM=api:80 (environnement) IGNORÉ" <<< "$logs" || fail "(g) environnement non signalé comme ignoré"
+grep -q "MIGRÉ.*IMPORT_T1_UPSTREAM" <<< "$logs" || fail "(g) WARN de migration absent ou sans les clés supprimées"
+if grep -q "IMPORT_T1_UPSTREAM=api:80 (environnement)" <<< "$logs"; then fail "(g) ancienne variable lue"; fi
 each T1 import
-echo "(g) OK : fichier antérieur migré, IMPORT_T1/T2 = import:8080, environnement ignoré."
+echo "(g) OK : fichier antérieur repris à quatre clés, adresses d'import fixes, environnement ignoré."
 echo "TOUS LES CAS OK."

@@ -119,7 +119,7 @@ class GatewayMirrorScopeTest {
     // GD-5 : sans jeton valide, sur les seules routes d'attachment-service.
     assertThat(CORPUS.stream().filter(c -> "GD-5".equals(c.gap())))
         .allMatch(c -> c.who() == Who.NONE || c.who() == Who.INVALID)
-        .allMatch(c -> RouteTable.resolve(c.method(), c.path()).name().startsWith("ATTACHMENT_"));
+        .allMatch(c -> "ATTACHMENT".equals(RouteTable.resolve(c.method(), c.path()).name()));
   }
 
   private static String sample(String path) {
@@ -131,31 +131,26 @@ class GatewayMirrorScopeTest {
       "SC-GW-001 chaque route jouée sur la pile est de sa famille, chaque voisine sans service, et"
           + " chaque emplacement de nginx.conf est joué")
   void routesAndNeighboursMatchTheRoutingTable() {
-    assertThat(FamilyRoutes.BY_KEY.keySet())
+    assertThat(FamilyRoutes.GROUPS.stream().map(FamilyRoutes.Group::name).distinct()).hasSize(13);
+    assertThat(FamilyRoutes.GROUPS.stream().map(FamilyRoutes.Group::service).distinct())
         .containsExactlyInAnyOrderElementsOf(
-            EnumSet.complementOf(
-                    EnumSet.of(
-                        Family.IDENTITY,
-                        Family.ATTACHMENT_T4,
-                        Family.NOTIFICATION_T3,
-                        Family.DEFAULT))
-                .stream()
-                .map(Family::key)
-                .toList());
+            EnumSet.complementOf(EnumSet.of(Family.DEFAULT)).stream().map(Family::name).toList());
     NginxRoutingOracle nginx = NginxRoutingOracle.load();
-    FamilyRoutes.BY_KEY.forEach((key, paths) -> {
-      for (String path : paths) {
-        assertThat(RouteTable.resolve("GET", sample(path)).key()).as(path).isEqualTo(key);
-        assertThat(nginx.resolve("GET", sample(path))).as(path).isEqualTo(key);
+    for (FamilyRoutes.Group group : FamilyRoutes.GROUPS) {
+      for (String path : group.paths()) {
+        assertThat(RouteTable.resolve("GET", sample(path)).name())
+            .as(path)
+            .isEqualTo(group.service());
+        assertThat(nginx.resolve("GET", sample(path))).as(path).isEqualTo(group.service());
       }
-    });
+    }
     for (String path : FamilyRoutes.NEIGHBOURS) {
       assertThat(RouteTable.resolve("GET", sample(path))).as(path).isEqualTo(Family.DEFAULT);
       assertThat(nginx.resolve("GET", sample(path))).as(path).isEqualTo(NginxRoutingOracle.DEFAULT);
     }
     Set<String> played =
-        FamilyRoutes.BY_KEY.values().stream()
-            .flatMap(List::stream)
+        FamilyRoutes.GROUPS.stream()
+            .flatMap(g -> g.paths().stream())
             .map(GatewayMirrorScopeTest::sample)
             .collect(Collectors.toSet());
     // Chemins développés des expressions de nginx.conf, sans les variantes limites de l'oracle.
@@ -218,17 +213,23 @@ class GatewayMirrorScopeTest {
   @DisplayName(
       "SC-GW-002 le corpus couvre chaque famille, les erreurs 400 à 413, les fichiers et les chemins encodés")
   void corpusCoversFamiliesErrorsAndFiles() {
+    List<Case> compared =
+        CORPUS.stream().filter(c -> c.gap() == null && c.path().startsWith("/api/")).toList();
     Set<Family> families =
-        CORPUS.stream()
-            .filter(c -> c.gap() == null && c.path().startsWith("/api/"))
+        compared.stream()
             .map(c ->
                 RouteTable.resolve(
                     c.method(), c.path().replaceAll("\\{[a-z]+}", "1").split("\\?")[0]))
             .collect(Collectors.toCollection(() -> EnumSet.noneOf(Family.class)));
-    // ATTACHMENT_T4 et NOTIFICATION_T3 n'ont que des routes internes (écoute 8088).
-    assertThat(families)
+    assertThat(families).containsExactlyInAnyOrder(Family.values());
+    assertThat(
+            compared.stream()
+                .map(c -> FamilyRoutes.groupOf(c.path()))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet()))
+        .as("groupes de routes publiques couverts par le corpus")
         .containsExactlyInAnyOrderElementsOf(
-            EnumSet.complementOf(EnumSet.of(Family.ATTACHMENT_T4, Family.NOTIFICATION_T3)));
+            FamilyRoutes.GROUPS.stream().map(FamilyRoutes.Group::name).toList());
     assertThat(CORPUS.stream().flatMap(c -> c.expect().stream()))
         .contains(200, 201, 204, 400, 401, 403, 404, 405, 413);
     assertThat(CORPUS).anyMatch(c -> c.path().contains("%2F"));

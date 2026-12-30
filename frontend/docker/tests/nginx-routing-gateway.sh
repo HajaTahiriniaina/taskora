@@ -431,15 +431,8 @@ HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 
 # ---------------------------------------------------------------- SC-GW-014 / 015 : état initial
 shown="$(show)"
-for want in API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off IDENTITY_UPSTREAM=identity:8080 \
-  BOARD_T1_UPSTREAM=board:8080 BOARD_T2_UPSTREAM=board:8080 BOARD_T3_UPSTREAM=board:8080 \
-  BOARD_T4_UPSTREAM=board:8080 BOARD_T5_UPSTREAM=board:8080 TRASH_PURGE_OWNER=board \
-  ATTACHMENT_T1_UPSTREAM=attachment:8080 ATTACHMENT_T2_UPSTREAM=attachment:8080 \
-  ATTACHMENT_T3_UPSTREAM=attachment:8080 ATTACHMENT_T4_UPSTREAM=attachment:8080 \
-  NOTIFICATION_T1_UPSTREAM=notification:8080 NOTIFICATION_T2_UPSTREAM=notification:8080 \
-  NOTIFICATION_T3_UPSTREAM=notification:8080 IMPORT_T1_UPSTREAM=import:8080 IMPORT_T2_UPSTREAM=import:8080; do
-  grep -qx "$want" <<< "$shown" || fail "SC-GW-015 : volume neuf, « $want » absent"
-done
+[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off " ] \
+  || fail "SC-GW-015 : volume neuf, « $shown »"
 await_route gateway
 routes_to "SC-GW-014 volume neuf" gateway
 extensions "volume neuf" gateway
@@ -482,7 +475,7 @@ refused() { # libellé, arguments de set
 }
 for arg in API_GATEWAY_UPSTREAM=gateway:9999 API_GATEWAY_UPSTREAM=api:80 API_GATEWAY_UPSTREAM=board:8080 \
   API_GATEWAY_UPSTREAM=GATEWAY:8080 API_GATEWAY_UPSTREAM= GATEWAY_LOGIN_LIMIT=true GATEWAY_LOGIN_LIMIT= \
-  BOARD_T1_UPSTREAM=gateway:8080 IDENTITY_UPSTREAM=gateway:8080 API_GATEWAY_UPSTREAM_T1=legacy; do
+  BOARD_T1_UPSTREAM=board:8080 IDENTITY_UPSTREAM=identity:8080 API_GATEWAY_UPSTREAM_T1=legacy; do
   refused "SC-GW-015 liste fermée" "$arg"
 done
 set_keys GATEWAY_LOGIN_LIMIT=on

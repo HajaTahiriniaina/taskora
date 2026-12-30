@@ -28,8 +28,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-GW-001 — table de routage nginx ↔ gateway identique sur 100 % du corpus. Le corpus et
- * l'attendu sont GÉNÉRÉS à partir des expressions de frontend/nginx.conf (G-ADR-4) ; chaque clé
- * d'amont est un WireMock distinct, et le test lit dans leurs journaux qui a servi quoi.
+ * l'attendu sont GÉNÉRÉS à partir des expressions de frontend/nginx.conf (G-ADR-4) ; chaque de
+ * service est un WireMock distinct, et le test lit dans leurs journaux qui a servi quoi.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RoutingTableNginxParityTest {
@@ -83,7 +83,7 @@ class RoutingTableNginxParityTest {
     }
 
     Map<String, Set<String>> servedBy = new TreeMap<>();
-    for (String key : GatewayFixture.KEYS) {
+    for (String key : GatewayFixture.SERVICES) {
       for (LoggedRequest r : FIX.server(key).findAll(WireMock.anyRequestedFor(WireMock.anyUrl()))) {
         servedBy
             .computeIfAbsent(r.getMethod().getName() + " " + r.getUrl(), k -> new HashSet<>())
@@ -118,28 +118,25 @@ class RoutingTableNginxParityTest {
   }
 
   @Test
-  @DisplayName("SC-GW-018 — /api/import/trello suit IMPORT_T1_UPSTREAM, lui seul")
-  void importTrelloFollowsImportT1() throws Exception {
+  @DisplayName("SC-GW-018 — /api/import/trello va à import-service, lui seul")
+  void importTrelloGoesToImport() throws Exception {
     get("GET", "/api/import/trello");
 
-    assertThat(
-            FIX.server("IMPORT_T1_UPSTREAM").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+    assertThat(FIX.server("IMPORT").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
         .hasSize(1);
     assertThat(FIX.totalHits()).isEqualTo(1);
   }
 
   @Test
   @DisplayName(
-      "SC-GW-001, SC-RETRAIT-008 — toutes les méthodes de /api/attachments/{id}/content suivent ATTACHMENT_T1")
-  void attachmentContentFollowsT1ForEveryMethod() throws Exception {
+      "SC-GW-001, SC-RETRAIT-008 — toutes les méthodes de /api/attachments/{id}/content suivent attachment-service")
+  void attachmentContentGoesToAttachmentForEveryMethod() throws Exception {
     List<String> methods = List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
     for (String method : methods) {
       assertThat(get(method, "/api/attachments/3/content")).as(method).isEqualTo(200);
     }
 
-    assertThat(
-            FIX.server("ATTACHMENT_T1_UPSTREAM")
-                .findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+    assertThat(FIX.server("ATTACHMENT").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
         .extracting(r -> r.getMethod().getName())
         .containsExactlyInAnyOrderElementsOf(methods);
     assertThat(FIX.totalHits()).isEqualTo(methods.size());
@@ -150,7 +147,7 @@ class RoutingTableNginxParityTest {
       "SC-GW-001 — IDENTITY_WRITE_FREEZE et TRASH_PURGE_OWNER du fichier sont ignorés (nginx seul les interprète)")
   void nginxOnlyKeysAreIgnored() throws Exception {
     assertThat(get("GET", "/api/me")).isEqualTo(200);
-    assertThat(FIX.server("IDENTITY_UPSTREAM").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
+    assertThat(FIX.server("IDENTITY").findAll(WireMock.anyRequestedFor(WireMock.anyUrl())))
         .hasSize(1);
   }
 }

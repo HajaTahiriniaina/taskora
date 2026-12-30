@@ -117,7 +117,7 @@ class LoginLimitUnreadableBodyFilterTest {
 
   /** Corps reçus par identity, dans l'ordre d'arrivée. */
   private static List<byte[]> relayed() {
-    return FIX.server("IDENTITY_UPSTREAM").getAllServeEvents().reversed().stream()
+    return FIX.server("IDENTITY").getAllServeEvents().reversed().stream()
         .map(e -> e.getRequest().getBody())
         .toList();
   }

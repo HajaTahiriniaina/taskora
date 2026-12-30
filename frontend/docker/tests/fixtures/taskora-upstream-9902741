@@ -1,0 +1,415 @@
+#!/bin/sh
+# Amonts de nginx : source unique et persistante.
+#
+# Le fichier UPSTREAMS_FILE (volume nommé « web_upstreams », monté sur /etc/nginx/taskora-upstreams)
+# définit les variables nginx lues par default.conf. Il survit au redémarrage ET à la recréation
+# du conteneur : au démarrage, la valeur effective vient toujours de ce fichier, jamais de
+# l'environnement.
+#
+#   taskora-upstream init                    (entrypoint, /docker-entrypoint.d) : crée le fichier depuis
+#                                            l'environnement s'il est ABSENT (volume neuf) ; sinon le
+#                                            complète si besoin, le valide et signale (WARN) toute
+#                                            variable d'environnement différente, qui est ignorée.
+#   taskora-upstream init --from-env         recrée le fichier depuis l'environnement (reprise) ; les
+#                                            valeurs en service sont alors perdues.
+#   taskora-upstream init --replace-api      réparation d'un fichier qui vise encore Symfony (voir plus bas).
+#   taskora-upstream show                    valeurs effectives du fichier, une par ligne (CLE=valeur).
+#   taskora-upstream set CLE=valeur [...]    commutation : écriture atomique, « nginx -t » (ancien
+#                                            fichier restauré en cas d'échec), « nginx -s reload »,
+#                                            puis attente de la relève des workers (≤ 10 s) : un
+#                                            nouveau est là ET plus aucun ancien n'accepte. Un ancien
+#                                            qui termine une requête longue n'est pas attendu.
+#
+# Clés, valeurs admises (liste fermée) et défaut (le premier cité) :
+#   IDENTITY_UPSTREAM                     identity:8080
+#   IDENTITY_WRITE_FREEZE                 off | on
+#   BOARD_T1_UPSTREAM … T5                board:8080
+#   ATTACHMENT_T1_UPSTREAM … T4           attachment:8080
+#   TRASH_PURGE_OWNER                     board | none (interrupteur de la purge planifiée)
+#   NOTIFICATION_T1_UPSTREAM … T3         notification:8080
+#   IMPORT_T1_UPSTREAM, T2                import:8080
+#   API_GATEWAY_UPSTREAM                  gateway:8080 | legacy (secours : /api/ sans la gateway)
+#   GATEWAY_LOGIN_LIMIT                   off | on (lue par la gateway seule)
+# Aucun secret n'est lu ni écrit ici.
+#
+# Santé exigée : « set » qui fait PASSER API_GATEWAY_UPSTREAM à gateway:8080 exige que
+# http://gateway:8080/actuator/health réponde UP en 3 s, avant toute écriture. Aucun autre cas n'est
+# contrôlé : le retour à legacy et les autres commutations marchent gateway arrêtée.
+#
+# Symfony est retiré : « api:80 » (amonts) et « api » (purge) sont refusés, sans écriture, avec la
+# correction. Un fichier qui les porte empêche le démarrage ; « init --replace-api » les remplace par le
+# service Java de la famille et « board », garde les autres valeurs et complète les clés absentes. Il
+# refuse un fichier absent ou invalide pour une autre raison, et ne lit pas l'environnement.
+#
+# Fichier sans les clés de KEYS_ADDED_LATER : au démarrage seulement (init sans option), si toutes les
+# valeurs présentes sont admises et que le fichier est exactement celui qu'écrit ce script pour ces clés,
+# il est complété (verrou, écriture atomique, WARN) par les défauts, jamais par l'environnement. Tout
+# autre écart refuse le démarrage ; « set » et « show » ne complètent jamais.
+set -eu
+
+UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
+UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
+KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
+# Clés qu'un fichier persistant peut ne pas avoir (complété au démarrage, voir l'en-tête).
+KEYS_ADDED_LATER="ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
+
+log() { echo "taskora-upstream: $*" >&2; }
+die() {
+  log "ERREUR : $*"
+  exit 1
+}
+
+# Complément d'un WARN qui a ajouté API_GATEWAY_UPSTREAM (clés ajoutées en argument) : la commande du
+# secours.
+fallback_hint() {
+  case " $1 " in
+    *" API_GATEWAY_UPSTREAM "*) echo " Secours sans la gateway : taskora-upstream set API_GATEWAY_UPSTREAM=legacy" ;;
+  esac
+}
+
+nginx_var() {
+  case "$1" in
+    IDENTITY_UPSTREAM) echo upstream_identity ;;
+    IDENTITY_WRITE_FREEZE) echo identity_write_freeze ;;
+    BOARD_T[1-5]_UPSTREAM) echo "upstream_board_t$(echo "$1" | cut -c8)" ;;
+    ATTACHMENT_T[1-4]_UPSTREAM) echo "upstream_attachment_t$(echo "$1" | cut -c13)" ;;
+    TRASH_PURGE_OWNER) echo trash_purge_owner ;;
+    NOTIFICATION_T[1-3]_UPSTREAM) echo "upstream_notification_t$(echo "$1" | cut -c15)" ;;
+    IMPORT_T[1-2]_UPSTREAM) echo "upstream_import_t$(echo "$1" | cut -c9)" ;;
+    API_GATEWAY_UPSTREAM) echo upstream_api_gateway ;;
+    GATEWAY_LOGIN_LIMIT) echo gateway_login_limit ;;
+    *) return 1 ;;
+  esac
+}
+
+default_value() {
+  case "$1" in
+    IDENTITY_UPSTREAM) echo identity:8080 ;;
+    IDENTITY_WRITE_FREEZE | GATEWAY_LOGIN_LIMIT) echo off ;;
+    BOARD_T[1-5]_UPSTREAM) echo board:8080 ;;
+    ATTACHMENT_T[1-4]_UPSTREAM) echo attachment:8080 ;;
+    TRASH_PURGE_OWNER) echo board ;;
+    NOTIFICATION_T[1-3]_UPSTREAM) echo notification:8080 ;;
+    IMPORT_T[1-2]_UPSTREAM) echo import:8080 ;;
+    API_GATEWAY_UPSTREAM) echo gateway:8080 ;;
+    *) return 1 ;;
+  esac
+}
+
+# Vrai pour l'hôte « api » avec un port qui vaut 80, quelle que soit son écriture (api:80, api:080…) :
+# la même règle que la gateway.
+retired_upstream() { # valeur
+  port="${1#api:}"
+  [ "$port" != "$1" ] || return 1
+  while [ "${port#0}" != "$port" ]; do port="${port#0}"; done
+  [ "$port" = 80 ]
+}
+
+# Vrai si la valeur désigne Symfony : « api » (purge) ou l'ancien amont (tranches).
+retired() { # clé valeur
+  case "$1" in
+    TRASH_PURGE_OWNER) [ "$2" = api ] ;;
+    IDENTITY_UPSTREAM | BOARD_T[1-5]_UPSTREAM | ATTACHMENT_T[1-4]_UPSTREAM) retired_upstream "$2" ;;
+    NOTIFICATION_T[1-3]_UPSTREAM | IMPORT_T[1-2]_UPSTREAM) retired_upstream "$2" ;;
+    *) return 1 ;;
+  esac
+}
+
+refusal() { # clé valeur
+  echo "$1=$2 refusé : Symfony est retiré. Correction : $1=$(default_value "$1")"
+}
+
+# Liste fermée par clé : une faute de frappe ne peut pas envoyer une tranche entière vers un amont
+# inexistant (502). Un amont n'admet que le service de sa famille ; une clé inconnue n'admet rien.
+valid() {
+  case "$1" in
+    IDENTITY_WRITE_FREEZE | GATEWAY_LOGIN_LIMIT) [ "$2" = on ] || [ "$2" = off ] ;;
+    TRASH_PURGE_OWNER) [ "$2" = board ] || [ "$2" = none ] ;;
+    API_GATEWAY_UPSTREAM) [ "$2" = legacy ] || [ "$2" = gateway:8080 ] ;;
+    *) nginx_var "$1" > /dev/null && [ "$2" = "$(default_value "$1")" ] ;;
+  esac
+}
+
+# Santé de la gateway avant de lui confier /api/ : réponse 2xx « UP » en 3 s au plus, résolution du nom
+# comprise (curl est fourni par l'image nginx). Refus sans effet de bord.
+require_gateway_up() {
+  health="$(curl -fsS --noproxy '*' --max-time 3 http://gateway:8080/actuator/health 2> /dev/null)" || health=""
+  case "$health" in
+    *'"status":"UP"'*) return 0 ;;
+  esac
+  die "API_GATEWAY_UPSTREAM=gateway:8080 refusé : http://gateway:8080/actuator/health ne répond pas UP en 3 s. Rien n'est changé."
+}
+
+# Valeur d'une clé dans un fichier d'amonts (vide si absente).
+read_value() {
+  var="$(nginx_var "$1")"
+  sed -n "s/^map \"\" \\\$$var { default \"\([^\"]*\)\"; }\$/\1/p" "$2" | head -n 1
+}
+
+# Écrit sur la sortie standard un fichier d'amonts à partir des variables V_<CLE>, pour les clés
+# données (toutes par défaut ; un sous-ensemble pour reconnaître le fichier d'une image antérieure).
+render() {
+  echo "# Géré par taskora-upstream (frontend/docker/taskora-upstream). Ne pas modifier à la main :"
+  echo "# commuter par « docker compose exec web taskora-upstream set CLE=valeur »."
+  for key in ${1:-$KEYS}; do
+    eval "value=\$V_$key"
+    echo "map \"\" \$$(nginx_var "$key") { default \"$value\"; }"
+  done
+}
+
+# Attente bornée à 30 s (flock de BusyBox : pas d'option -w).
+lock() {
+  exec 9> "$UPSTREAMS_DIR/.lock"
+  n=0
+  until flock -n 9; do
+    n=$((n + 1))
+    [ "$n" -lt 300 ] || die "verrou de commutation non obtenu (autre commutation en cours ?)"
+    sleep 0.1
+  done
+}
+
+write_file() {
+  tmp="$UPSTREAMS_FILE.tmp.$$"
+  render > "$tmp"
+  mv -f "$tmp" "$UPSTREAMS_FILE"
+}
+
+# Charge le fichier dans V_<CLE> ; échoue si une clé manque ou est invalide, ou si le fichier n'est
+# pas exactement celui que render() écrirait (ligne ajoutée, doublon…). Les valeurs qui désignent
+# Symfony sont d'abord toutes nommées, avec la commande de réparation.
+load() {
+  [ -f "$UPSTREAMS_FILE" ] || die "$UPSTREAMS_FILE absent"
+  old_values=""
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    if retired "$key" "$value"; then
+      log "ERREUR : $UPSTREAMS_FILE : $(refusal "$key" "$value")"
+      old_values=yes
+    fi
+  done
+  [ -z "$old_values" ] \
+    || die "fichier d'amonts inchangé. Réparation : docker compose run --rm --no-deps --entrypoint taskora-upstream web init --replace-api"
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    valid "$key" "$value" || die "$UPSTREAMS_FILE : $key absente ou invalide"
+    eval "V_$key=\$value"
+  done
+  [ "$(render)" = "$(cat "$UPSTREAMS_FILE")" ] \
+    || die "$UPSTREAMS_FILE modifié hors de taskora-upstream (contenu inattendu)"
+}
+
+# Complément au démarrage (voir l'en-tête). Ne fait rien si aucune clé de KEYS_ADDED_LATER ne manque ;
+# ne refuse jamais lui-même pour un fichier invalide : load (strict) tranche ensuite.
+migrate() {
+  [ -f "$UPSTREAMS_FILE" ] || return 0
+  missing=""
+  present=""
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    case " $KEYS_ADDED_LATER " in
+      *" $key "*)
+        if [ -z "$value" ]; then
+          missing="$missing $key"
+          continue
+        fi
+        ;;
+    esac
+    valid "$key" "$value" || return 0
+    present="$present $key"
+    eval "V_$key=\$value"
+  done
+  [ -n "$missing" ] || return 0
+  [ "$(render "$present")" = "$(cat "$UPSTREAMS_FILE")" ] || return 0
+  lock
+  for key in $missing; do
+    eval "V_$key=\$(default_value \"\$key\")"
+  done
+  write_file
+  exec 9>&-
+  log "WARN : fichier d'amonts incomplet MIGRÉ ; clés ajoutées à leur défaut (jamais depuis l'environnement) :$missing.$(fallback_hint "$missing")"
+}
+
+# init --replace-api : sous verrou, remplace les seules valeurs qui désignent Symfony et complète les
+# clés de KEYS_ADDED_LATER. Tout autre écart refuse, sans écriture.
+replace_api() {
+  [ -f "$UPSTREAMS_FILE" ] || die "$UPSTREAMS_FILE absent : rien à réparer"
+  lock
+  missing=""
+  present=""
+  replaced=""
+  for key in $KEYS; do
+    value="$(read_value "$key" "$UPSTREAMS_FILE")"
+    case " $KEYS_ADDED_LATER " in
+      *" $key "*)
+        if [ -z "$value" ]; then
+          missing="$missing $key"
+          continue
+        fi
+        ;;
+    esac
+    retired "$key" "$value" || valid "$key" "$value" \
+      || die "$UPSTREAMS_FILE : $key absente ou invalide ; rien n'est changé."
+    present="$present $key"
+    eval "V_$key=\$value"
+  done
+  [ "$(render "$present")" = "$(cat "$UPSTREAMS_FILE")" ] \
+    || die "$UPSTREAMS_FILE modifié hors de taskora-upstream (contenu inattendu) ; rien n'est changé."
+  for key in $present; do
+    eval "value=\$V_$key"
+    if retired "$key" "$value"; then
+      new="$(default_value "$key")"
+      replaced="$replaced $key:$value→$new"
+      eval "V_$key=\$new"
+    fi
+  done
+  for key in $missing; do
+    eval "V_$key=\$(default_value \"\$key\")"
+  done
+  if [ -z "$replaced$missing" ]; then
+    log "aucune valeur à remplacer ; fichier inchangé."
+    return 0
+  fi
+  write_file
+  log "WARN : fichier d'amonts réécrit ; valeurs remplacées :${replaced:- aucune} ; clés ajoutées à leur défaut :${missing:- aucune}.$(fallback_hint "$missing")"
+}
+
+show() {
+  for key in $KEYS; do
+    eval "echo \"$key=\$V_$key\""
+  done
+}
+
+# Workers nginx qui acceptent des connexions (titre exact « nginx: worker process » ; un worker en
+# arrêt, « … is shutting down », a fini d'accepter et en sort), une ligne « pid:démarrage » chacun.
+# La date de démarrage (champ 22 de /proc/<pid>/stat, le 20e après le nom entre parenthèses) distingue
+# un pid réutilisé ; un processus disparu pendant la lecture est omis.
+workers() {
+  for p in /proc/[0-9]*; do
+    if [ "$(tr '\0' ' ' < "$p/cmdline" 2> /dev/null)" = "nginx: worker process " ]; then
+      stat=""
+      { read -r stat < "$p/stat"; } 2> /dev/null || continue
+      echo "${p#/proc/}:$(echo "${stat##*\) }" | cut -d ' ' -f 20)"
+    fi
+  done | sort
+}
+
+# init [--from-env | --replace-api]. Les deux options servent à reprendre un web qui refuse de démarrer :
+#   docker compose run --rm --no-deps --entrypoint taskora-upstream web init <option>
+cmd_init() {
+  # Option inconnue (faute de frappe) ou en trop : refus avant toute écriture.
+  case "$#:${1:-}" in
+    0: | 1:--from-env | 1:--replace-api) ;;
+    *) die "option refusée : init $* ; rien n'est changé. Usage : taskora-upstream init [--from-env | --replace-api]" ;;
+  esac
+  mkdir -p "$UPSTREAMS_DIR"
+  if [ "${1:-}" = --replace-api ]; then
+    replace_api
+  elif [ "${1:-}" != --from-env ] && [ -f "$UPSTREAMS_FILE" ]; then
+    migrate
+    load
+    for key in $KEYS; do
+      eval "env_value=\${$key:-}"
+      eval "value=\$V_$key"
+      if [ -n "$env_value" ] && [ "$env_value" != "$value" ]; then
+        log "WARN : $key=$env_value (environnement) IGNORÉ ; le fichier persistant prime : $key=$value."
+      fi
+    done
+    log "amonts effectifs (fichier persistant existant) : $(show | tr '\n' ' ')"
+  else
+    old_values=""
+    for key in $KEYS; do
+      eval "value=\${$key:-}"
+      [ -n "$value" ] || value="$(default_value "$key")"
+      if retired "$key" "$value"; then
+        log "ERREUR : environnement : $(refusal "$key" "$value")"
+        old_values=yes
+        continue
+      fi
+      valid "$key" "$value" || die "valeur initiale invalide pour $key"
+      eval "V_$key=\$value"
+    done
+    [ -z "$old_values" ] || die "fichier d'amonts non écrit."
+    write_file
+    log "WARN : fichier d'amonts créé depuis l'ENVIRONNEMENT (volume neuf ou --from-env) : $(show | tr '\n' ' ')"
+    log "WARN : contrôler l'amont effectif (taskora-upstream show, puis marqueur ou journaux)."
+  fi
+}
+
+cmd_set() {
+  [ "$#" -gt 0 ] || die "usage : taskora-upstream set CLE=valeur [CLE=valeur …]"
+  lock
+  load
+  gateway_before="$V_API_GATEWAY_UPSTREAM"
+  changed=""
+  for arg in "$@"; do
+    key="${arg%%=*}"
+    value="${arg#*=}"
+    [ "$key" != "$arg" ] || die "argument sans « = » : $arg"
+    nginx_var "$key" > /dev/null || die "clé inconnue : $key"
+    if retired "$key" "$value"; then die "$(refusal "$key" "$value")"; fi
+    valid "$key" "$value" || die "valeur invalide pour $key : $value"
+    old=""
+    eval "old=\$V_$key"
+    if [ "$old" != "$value" ]; then
+      changed="$changed $key:$old→$value"
+      eval "V_$key=\$value"
+    fi
+  done
+  if [ "$gateway_before" != gateway:8080 ] && [ "$V_API_GATEWAY_UPSTREAM" = gateway:8080 ]; then
+    require_gateway_up
+  fi
+  if [ -z "$changed" ]; then
+    log "aucun changement ; pas de rechargement."
+    show
+    return 0
+  fi
+  tmp="$UPSTREAMS_FILE.tmp.$$"
+  render > "$tmp"
+  cp -p "$UPSTREAMS_FILE" "$UPSTREAMS_FILE.prev"
+  mv -f "$tmp" "$UPSTREAMS_FILE"
+  if ! nginx -t -q; then
+    mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
+    die "nginx -t en échec : ancien fichier restauré, aucun rechargement."
+  fi
+  # nginx démarre les nouveaux workers puis, environ 100 ms plus tard, demande aux anciens de
+  # s'arrêter : entre les deux, tous acceptent. Confirmer au premier nouveau worker laisserait donc des
+  # requêtes à l'ancien amont après le retour de « set ».
+  # Rechargement non confirmé (signal refusé, ou relève incomplète en 10 s) : l'ancien fichier est
+  # restauré, pour que le fichier ne prétende pas servir un amont que nginx ne sert pas.
+  before="$(workers)"
+  confirmed=no
+  if nginx -s reload; then
+    i=0
+    while [ "$i" -lt 100 ]; do
+      now="$(workers)"
+      fresh="$(echo "$now" | grep -vxF -e "$before" -e '' || true)"
+      remaining="$(echo "$now" | grep -xF -e "$before" || true)"
+      if [ -n "$fresh" ] && [ -z "$remaining" ]; then
+        confirmed=yes
+        break
+      fi
+      i=$((i + 1))
+      sleep 0.1
+    done
+  fi
+  if [ "$confirmed" != yes ]; then
+    mv -f "$UPSTREAMS_FILE.prev" "$UPSTREAMS_FILE"
+    nginx -s reload 2> /dev/null || true
+    die "rechargement non confirmé : ancien fichier restauré ; voir les journaux de web, puis contrôler le marqueur."
+  fi
+  rm -f "$UPSTREAMS_FILE.prev"
+  log "rechargé :$changed"
+  show
+}
+
+cmd="${1:-}"
+[ "$#" -eq 0 ] || shift
+case "$cmd" in
+  init) cmd_init "$@" ;;
+  show)
+    load
+    show
+    ;;
+  set) cmd_set "$@" ;;
+  *) die "usage : taskora-upstream init [--from-env | --replace-api] | show | set CLE=valeur [...]" ;;
+esac

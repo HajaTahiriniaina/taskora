@@ -72,33 +72,18 @@ services:
     build:
       context: ./frontend
     restart: unless-stopped
-    # Amonts (lot N2, workorder T2 §6.2 ; board-migration.md §5.2) : fichier PERSISTANT
-    # /etc/nginx/taskora-upstreams/upstreams.conf sur le volume web_upstreams. Il survit au redémarrage
-    # et à la recréation de web : au démarrage, la valeur effective vient TOUJOURS de ce fichier.
-    # Commutation sans recréation (nginx -t puis nginx -s reload) :
-    #   docker compose exec -T web taskora-upstream set BOARD_T1_UPSTREAM=board:8080
+    # Commutations (lot N2) : fichier PERSISTANT /etc/nginx/taskora-upstreams/upstreams.conf sur le volume
+    # web_upstreams. Il survit au redémarrage et à la recréation de web : au démarrage, la valeur effective
+    # vient TOUJOURS de ce fichier. Commutation sans recréation (nginx -t puis nginx -s reload) :
+    #   docker compose exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy
     #   docker compose exec -T web taskora-upstream show
     # Les variables ci-dessous ne servent QU'À créer le fichier sur un volume neuf (première
     # création, ou après « down -v ») ; ensuite elles sont ignorées (WARN dans les journaux de web si
     # elles diffèrent du fichier). Changer .env puis « up -d web » NE COMMUTE PLUS rien.
+    # Les adresses des services sont fixes, dans nginx.conf (D-AMONTS-FIXES).
     environment:
-      IDENTITY_UPSTREAM: ${IDENTITY_UPSTREAM:-identity:8080}
       # on = gel des écritures d'identité (503 sur POST /api/auth/register et PATCH /api/me).
       IDENTITY_WRITE_FREEZE: ${IDENTITY_WRITE_FREEZE:-off}
-      BOARD_T1_UPSTREAM: ${BOARD_T1_UPSTREAM:-board:8080}
-      BOARD_T2_UPSTREAM: ${BOARD_T2_UPSTREAM:-board:8080}
-      BOARD_T3_UPSTREAM: ${BOARD_T3_UPSTREAM:-board:8080}
-      BOARD_T4_UPSTREAM: ${BOARD_T4_UPSTREAM:-board:8080}
-      BOARD_T5_UPSTREAM: ${BOARD_T5_UPSTREAM:-board:8080}
-      ATTACHMENT_T1_UPSTREAM: ${ATTACHMENT_T1_UPSTREAM:-attachment:8080}
-      ATTACHMENT_T2_UPSTREAM: ${ATTACHMENT_T2_UPSTREAM:-attachment:8080}
-      ATTACHMENT_T3_UPSTREAM: ${ATTACHMENT_T3_UPSTREAM:-attachment:8080}
-      ATTACHMENT_T4_UPSTREAM: ${ATTACHMENT_T4_UPSTREAM:-attachment:8080}
-      NOTIFICATION_T1_UPSTREAM: ${NOTIFICATION_T1_UPSTREAM:-notification:8080}
-      NOTIFICATION_T2_UPSTREAM: ${NOTIFICATION_T2_UPSTREAM:-notification:8080}
-      NOTIFICATION_T3_UPSTREAM: ${NOTIFICATION_T3_UPSTREAM:-notification:8080}
-      IMPORT_T1_UPSTREAM: ${IMPORT_T1_UPSTREAM:-import:8080}
-      IMPORT_T2_UPSTREAM: ${IMPORT_T2_UPSTREAM:-import:8080}
       # Propriétaire de la purge planifiée de la corbeille : board ou none.
       TRASH_PURGE_OWNER: ${TRASH_PURGE_OWNER:-board}
       # Tout /api/ : gateway:8080, ou legacy (secours à chaud : nginx relaie aux services sans la gateway).

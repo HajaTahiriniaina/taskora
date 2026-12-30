@@ -2,23 +2,18 @@ package com.taskora.gateway.support;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 /** Outils des tests E9 : clé GATEWAY_LOGIN_LIMIT du fichier, réponse d'identity, tentatives. */
 public final class LoginProbe {
   private LoginProbe() {}
 
   public static void writeSwitch(GatewayFixture fixture, String value) {
-    fixture.writeRaw(
-        fixture.upstreamsContent(Map.of())
-            + "map \"\" $gateway_login_limit { default \""
-            + value
-            + "\"; }\n");
+    fixture.writeRaw(UpstreamsFiles.newFormat(value));
   }
 
   public static void identityAnswers(GatewayFixture fixture, int status) {
     fixture
-        .server("IDENTITY_UPSTREAM")
+        .server("IDENTITY")
         .stubFor(
             WireMock.post(WireMock.urlPathMatching("/api/auth/.*"))
                 .atPriority(1)
@@ -39,6 +34,6 @@ public final class LoginProbe {
   }
 
   public static int reachedIdentity(GatewayFixture fixture) {
-    return fixture.server("IDENTITY_UPSTREAM").getAllServeEvents().size();
+    return fixture.server("IDENTITY").getAllServeEvents().size();
   }
 }

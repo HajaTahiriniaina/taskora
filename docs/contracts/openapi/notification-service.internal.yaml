@@ -12,8 +12,7 @@ info:
     Seuls changent l'appelé et le secret (D-NOTIF-4 = a, décision du 14/12/2026) :
     - board-service appelle l'adresse fixe `http://web:8088` (variable de board `NOTIFICATION_INTERNAL_URL` ; vide →
       Symfony direct, comportement antérieur) ; nginx, écoute 8088, relaie `POST /internal/notifications` vers
-      `$upstream_notification_t3` (`api:80` ou `notification:8080`), commuté par
-      `taskora-upstream set NOTIFICATION_T3_UPSTREAM=…`. Autre méthode ou chemin → 404 JSON de nginx ; corps de plus de
+      `$upstream_notification`, à l'adresse fixe `notification:8080` (D-AMONTS-FIXES). Autre méthode ou chemin → 404 JSON de nginx ; corps de plus de
       16 Kio → 413 de nginx ; écoute 80 : toujours 404 ;
     - secret **dédié** `INTERNAL_SECRET_BOARD_TO_NOTIFICATION`, en-tête `X-Internal-Secret`, comparé en temps constant ;
       notification-service n'accepte **que** lui (U12) ; tout autre secret → 401 `Accès interne refusé.` ;

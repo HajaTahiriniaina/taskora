@@ -343,7 +343,7 @@ final class MirrorCorpus {
                         .findFirst()
                         .map(b -> b.at("/id"))
                         .orElse(n.at("/absent"))));
-    // IMPORT_T2_UPSTREAM=import:8080 sur la pile (T2 d'import-service). L'export importé n'a aucune
+    // Fichiers Trello : import-service sur la pile. L'export importé n'a aucune
     // pièce jointe : file vide, donc aucun appel à Trello ni à attachment ou board ; « {} » est
     // refusé
     // sur la forme des identifiants avant toute passe. La pile n'a de toute façon aucune sortie

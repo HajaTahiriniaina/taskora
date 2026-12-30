@@ -77,7 +77,7 @@ class UnauthorizedNosniffTest {
 
   private RawHttp.Response relayed(int status, boolean withHeader) {
     var response = aResponse().withStatus(status).withBody("amont");
-    FIX.server("BOARD_T1_UPSTREAM")
+    FIX.server("BOARD")
         .stubFor(
             any(anyUrl())
                 .atPriority(1)

@@ -76,10 +76,7 @@ class TrailingSlashTest {
   }
 
   @ParameterizedTest(name = "{0} → {1}")
-  @CsvSource({
-    "/api/notifications/, NOTIFICATION_T1_UPSTREAM",
-    "/api/push/, NOTIFICATION_T2_UPSTREAM"
-  })
+  @CsvSource({"/api/notifications/, NOTIFICATION", "/api/push/, NOTIFICATION"})
   @DisplayName("SC-RETRAIT-007 — /api/notifications/ et /api/push/ restent relayés à notification")
   void notificationTrailingSlashIsStillRelayed(String target, String key) {
     assertRefusedWithoutToken(target);

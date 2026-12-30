@@ -124,7 +124,7 @@ npm 11 (`packageManager: npm@11.19.1`) **bloque par défaut** les scripts `prein
 - Poste local en Node 16 : npm 8 ignore ces réglages ; mettre à niveau vers Node ≥ 24.15.0 (architecture front §5.4).
 
 ### Frontend : e2e en local
-Même stack que la CI : `IDENTITY_UPSTREAM` dans `.env`, puis `docker compose --profile identity up -d --build` ; changer d'amont par `docker compose exec -T web taskora-upstream set IDENTITY_UPSTREAM=…` (rechargement de nginx, lot N2). Depuis `frontend/` (Node ≥ 24.15) : `npx playwright install chromium` une fois, puis `npm run e2e -- --grep @identity` (`E2E_BASE_URL` si `WEB_PORT` ≠ 8080). Une stack dédiée (`-p <nom>` avec d'autres ports) évite d'accumuler des comptes `e2e-…@example.com` dans la base de développement.
+Même stack que la CI : `docker compose --profile identity up -d --build`. Depuis `frontend/` (Node ≥ 24.15) : `npx playwright install chromium` une fois, puis `npm run e2e -- --grep @identity` (`E2E_BASE_URL` si `WEB_PORT` ≠ 8080). Une stack dédiée (`-p <nom>` avec d'autres ports) évite d'accumuler des comptes `e2e-…@example.com` dans la base de développement.
 
 ### Secrets et variables à créer dans GitHub (par l'utilisateur)
 | Nom | Type | Usage |
@@ -169,17 +169,21 @@ Script idempotent exécuté en root : schéma `identity`, compte `identity` (dro
 - Volume existant : `docker compose exec database /docker-entrypoint-initdb.d/10-taskora-init.sh` (ou `db-init`, lancé automatiquement par le profil `identity`).
 - Contrôle sans hash : interroger `information_schema.SCHEMA_PRIVILEGES` / `TABLE_PRIVILEGES` (pas `SHOW GRANTS`).
 
-### Routage d'identité (nginx)
-`frontend/nginx.conf` est copié tel quel (plus de gabarit `envsubst`, lot N2). Les amonts viennent du fichier persistant `/etc/nginx/taskora-upstreams/upstreams.conf` (volume `web_upstreams`), géré par `taskora-upstream` (`frontend/docker/taskora-upstream`) ; détail : [board-migration.md §5.2](../architecture/board-migration.md).
-- `IDENTITY_UPSTREAM` : `api:80` (Symfony, défaut) ou `identity:8080` → amont de `location /api/auth/` et `location = /api/me`.
-- `IDENTITY_WRITE_FREEZE=on` : 503 JSON sur `POST /api/auth/register` et `PATCH /api/me` (gel de la bascule).
-- `BOARD_T1_UPSTREAM` … `BOARD_T5_UPSTREAM` : `api:80` ou `board:8080`.
-- Commuter : `docker compose exec -T web taskora-upstream set CLE=valeur [CLE=valeur …]` (liste fermée de valeurs, `nginx -t`, `nginx -s reload`, sans recréation) ; lire : `… taskora-upstream show`.
-- Les variables de `.env` ne servent qu'à créer le fichier sur un volume neuf ; ensuite elles sont ignorées (WARN au démarrage de `web` si elles diffèrent). « `.env` puis `up -d web` » **ne commute plus rien**. Les garder alignées sur `show`.
-- `web` refuse de démarrer si le fichier est invalide ; reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env`. Les amonts en service sont alors **remplacés par ceux de l'environnement** : relever d'abord le fichier. Après un retour vers une ancienne image, ne pas l'utiliser : retirer les lignes inconnues (docs/specs/phase-7-gateway-workorder-g1.md §8.4).
+### Amonts et commutations (nginx)
+`frontend/nginx.conf` est copié tel quel (plus de gabarit `envsubst`, lot N2). Les adresses des services y sont fixes (`identity:8080`, `board:8080`, `attachment:8080`, `notification:8080`, `import:8080` ; D-AMONTS-FIXES). Le fichier persistant `/etc/nginx/taskora-upstreams/upstreams.conf` (volume `web_upstreams`), géré par `taskora-upstream` (`frontend/docker/taskora-upstream`), ne porte que quatre commutations :
+- `API_GATEWAY_UPSTREAM` : `gateway:8080` (défaut) ou `legacy` (secours : nginx sert les services sans la gateway).
+- `IDENTITY_WRITE_FREEZE` : `off` ou `on` (503 JSON sur `POST /api/auth/register` et `PATCH /api/me`).
+- `TRASH_PURGE_OWNER` : `board` ou `none` (purge planifiée de la corbeille).
+- `GATEWAY_LOGIN_LIMIT` : `off` ou `on` (lue par la gateway).
+- Commuter : `docker compose exec -T web taskora-upstream set CLE=valeur [CLE=valeur …]` (liste fermée, `nginx -t`, `nginx -s reload`, sans recréation) ; lire : `… taskora-upstream show`.
+- Les variables de `.env` ne servent qu'à créer le fichier sur un volume neuf ; ensuite elles sont ignorées (WARN au démarrage de `web` si elles diffèrent). Les anciennes variables d'adresse (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`…) sont sans effet.
+- Au démarrage, un fichier d'avant (19 clés, ou incomplet) est repris à ce format, valeurs des quatre clés conservées, avec un WARN qui nomme les clés retirées. `web` et `gateway` se mettent à jour **ensemble** : une gateway d'avant, redémarrée sur le nouveau fichier, reste en 503.
+- `web` refuse de démarrer si le fichier est invalide ; reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env` (valeurs **remplacées par celles de l'environnement** : relever d'abord le fichier).
+- Retour à une image `web` d'avant D-AMONTS-FIXES : elle refuse le fichier à quatre clés. Relever `show`, poser dans l'environnement les valeurs différentes du défaut, lancer son `init --from-env` (commande ci-dessus), et revenir aussi à la gateway d'avant.
 - Corps plafonné à **64 Kio** sur `/api/auth/` et `/api/me` (A18, SC-IDENT-035) : au-delà, 413 `{"error":"Corps de requête trop volumineux."}` en JSON, y compris en `chunked` ; le reste de l'API garde 105 Mo (pièces jointes).
 
 ### Déploiement du lot N2 + m1 en exploitation (procédure, NON exécutée)
+**Historique** : d'avant le retrait de Symfony et les adresses fixes ; ne pas rejouer.
 Une seule recréation de `web` (coupure A7 de 1 à 3 s, la dernière), **annoncée**, hors heures de pointe, hors de toute fenêtre de bascule, **après** les 48 h de surveillance de T1 (09/12/2026 06:24 UTC), sur **accord explicite de l'utilisateur** (P6). L'image `web` construite depuis ce lot contient aussi `ac469a7` : la déployer tranche du même coup la question Q1 de la [livraison T2 §6](../reviews/2026-12-03-board-t2-livraison-paul.md) (option a), à confirmer.
 1. **Relevés avant** (aucun secret affiché) : `Id` et `StartedAt` de `api`, `board`, `identity` ; amonts effectifs de l'**ancien** `web`, lus dans son gabarit rendu : `docker compose exec -T web sh -c "grep -v '^ *#' /etc/nginx/conf.d/default.conf | grep -oE 'http://(api:80|board:8080|identity:8080)' | sort | uniq -c"` (attendu aujourd'hui, gabarit de `fe15fd5` : `identity:8080` ×2, `board:8080` ×2 (route T1 et claim), `api:80` ×6 (T2–T5, plus les deux `proxy_pass http://api:80` fixes de `/api/` et `/uploads/`)).
 2. **Aligner `.env`** sur ces amonts **avant** la recréation : le volume `web_upstreams` est neuf et sera créé depuis l'environnement de `web`. Contrôle sans ouvrir `.env` : `docker compose config --format json | jq '.services.web.environment'` (aucun secret dans l'environnement de `web`) doit donner exactement les valeurs du point 1 (`IDENTITY_WRITE_FREEZE=off`).

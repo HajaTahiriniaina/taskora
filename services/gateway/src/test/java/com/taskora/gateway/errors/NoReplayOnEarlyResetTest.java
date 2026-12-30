@@ -40,7 +40,7 @@ class NoReplayOnEarlyResetTest {
   private static final int CONCURRENCY = 16;
 
   private static final ResetOnAccept UPSTREAM = new ResetOnAccept();
-  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allKeys(), "30s");
+  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allServices(), "30s");
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -97,9 +97,9 @@ class NoReplayOnEarlyResetTest {
       Thread.ofPlatform().daemon().name("reset-on-accept").start(this::acceptLoop);
     }
 
-    Map<String, String> allKeys() {
+    Map<String, String> allServices() {
       Map<String, String> m = new LinkedHashMap<>();
-      GatewayFixture.KEYS.forEach(k -> m.put(k, "127.0.0.1:" + server.getLocalPort()));
+      GatewayFixture.SERVICES.forEach(k -> m.put(k, "127.0.0.1:" + server.getLocalPort()));
       return m;
     }
 

@@ -10,7 +10,6 @@ import static com.taskora.gateway.compat.GatewayCompatStack.upstreams;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.taskora.gateway.support.GatewayAnswers;
-import com.taskora.gateway.support.JavaServices;
 import com.taskora.gateway.support.RawHttp;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -20,7 +19,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +38,6 @@ import tools.jackson.databind.json.JsonMapper;
 class GatewayRoutingCompatTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final Duration FOLLOWED = Duration.ofSeconds(5);
-  private static final String UPSTREAMS = "/etc/nginx/taskora-upstreams/upstreams.conf";
 
   private static Map<String, String> initial;
   private static String token;
@@ -64,36 +61,34 @@ class GatewayRoutingCompatTest {
     if (initial == null) {
       return;
     }
-    restoreUpstreamsFile();
     GatewayCompatStack.docker("start", GatewayCompatStack.container("gateway"));
     GatewayCompatStack.awaitHealthy("gateway");
     GatewayCompatStack.set(GATEWAY_KEY + "=" + initial.get(GATEWAY_KEY));
     assertThat(upstreams()).isEqualTo(initial);
   }
 
-  /** Route de sonde d'une famille : clé d'amont, méthode, chemin. */
-  private record Probe(String key, String method, String path) {}
+  /** Route de sonde d'un groupe : service attendu, méthode, chemin. */
+  private record Probe(String service, String method, String path) {}
 
   private static List<Probe> probes() {
     return List.of(
-        new Probe("BOARD_T1_UPSTREAM", "GET", "/api/boards/" + board),
-        new Probe("BOARD_T2_UPSTREAM", "GET", "/api/cards/" + card),
-        new Probe("BOARD_T3_UPSTREAM", "DELETE", "/api/labels/999999999"),
-        new Probe("BOARD_T4_UPSTREAM", "DELETE", "/api/comments/999999999"),
-        new Probe("BOARD_T5_UPSTREAM", "DELETE", "/api/trash/cards/999999999"),
-        new Probe("ATTACHMENT_T1_UPSTREAM", "GET", "/api/attachments/" + attachment + "/content"),
-        new Probe("ATTACHMENT_T2_UPSTREAM", "GET", "/api/cards/" + card + "/attachments"),
-        new Probe("ATTACHMENT_T3_UPSTREAM", "GET", "/api/attachments/" + attachment + "/preview"),
-        new Probe("NOTIFICATION_T1_UPSTREAM", "GET", "/api/notifications"),
-        new Probe("NOTIFICATION_T2_UPSTREAM", "GET", "/api/push"),
-        new Probe("IMPORT_T1_UPSTREAM", "POST", "/api/import/trello/check"),
-        new Probe("IMPORT_T2_UPSTREAM", "GET", "/api/boards/" + board + "/trello-files"));
+        new Probe("BOARD", "GET", "/api/boards/" + board),
+        new Probe("BOARD", "GET", "/api/cards/" + card),
+        new Probe("BOARD", "DELETE", "/api/labels/999999999"),
+        new Probe("BOARD", "DELETE", "/api/comments/999999999"),
+        new Probe("BOARD", "DELETE", "/api/trash/cards/999999999"),
+        new Probe("ATTACHMENT", "GET", "/api/attachments/" + attachment + "/content"),
+        new Probe("ATTACHMENT", "GET", "/api/cards/" + card + "/attachments"),
+        new Probe("ATTACHMENT", "GET", "/api/attachments/" + attachment + "/preview"),
+        new Probe("NOTIFICATION", "GET", "/api/notifications"),
+        new Probe("NOTIFICATION", "GET", "/api/push"),
+        new Probe("IMPORT", "POST", "/api/import/trello/check"),
+        new Probe("IMPORT", "GET", "/api/boards/" + board + "/trello-files"));
   }
 
-  /** Marqueur attendu d'une clé d'amont : le nom de son service Java. */
-  private static String marker(String key) {
-    String upstream = JavaServices.forKey(key);
-    return upstream.substring(0, upstream.indexOf(':'));
+  /** Marqueur attendu d'un service. */
+  private static String marker(String service) {
+    return service.toLowerCase(java.util.Locale.ROOT);
   }
 
   private static String served(Probe p) {
@@ -113,16 +108,13 @@ class GatewayRoutingCompatTest {
   }
 
   @Test
-  @DisplayName("SC-GW-001 chaque famille est servie par son service Java, celui du fichier")
-  void everyFamilyGoesToTheUpstreamOfTheFile() {
-    Map<String, String> effective = upstreams();
+  @DisplayName("SC-GW-001 chaque groupe de routes est servi par son service Java")
+  void everyFamilyGoesToItsService() {
     for (Probe p : probes()) {
-      assertThat(effective.get(p.key())).as(p.key()).isEqualTo(JavaServices.forKey(p.key()));
       assertThat(served(p))
-          .as("%s : %s %s", p.key(), p.method(), p.path())
-          .isEqualTo(marker(p.key()));
+          .as("%s : %s %s", p.service(), p.method(), p.path())
+          .isEqualTo(marker(p.service()));
     }
-    assertThat(effective.get("IDENTITY_UPSTREAM")).isEqualTo("identity:8080");
     assertOneIdentityAccount();
   }
 
@@ -131,17 +123,17 @@ class GatewayRoutingCompatTest {
       "SC-GW-001 SC-BOARD-022 SC-ATTACH-050 SC-NOTIF-008 SC-IMPORT-017 chaque route de chaque famille"
           + " va à son service Java")
   void everyRouteOfEveryFamilyGoesToItsService() {
-    FamilyRoutes.BY_KEY.forEach((key, paths) -> {
-      for (String path : paths) {
+    for (FamilyRoutes.Group group : FamilyRoutes.markedGroups()) {
+      for (String path : group.paths()) {
         String target = FamilyRoutes.fill(path, board, list, card, attachment);
         // GET partout : nginx et la gateway ne routent pas sur la méthode, et rien n'est écrit.
-        assertThat(served(new Probe(key, "GET", target)))
-            .as("%s : GET %s", key, target)
-            .isEqualTo(marker(key));
+        assertThat(served(new Probe(group.service(), "GET", target)))
+            .as("%s : GET %s", group.name(), target)
+            .isEqualTo(marker(group.service()));
       }
-    });
+    }
     assertThat(GatewayWire.get(WEB, "/api/me", token).status()).isEqualTo(200);
-    assertThat(served(new Probe("IDENTITY_UPSTREAM", "GET", "/api/me"))).isNull();
+    assertThat(served(new Probe("IDENTITY", "GET", "/api/me"))).isNull();
     for (String path : FamilyRoutes.IDENTITY_POST_ONLY) {
       RawHttp.Response r = GatewayWire.get(WEB, path, token);
       assertThat(r.status()).as(path).isEqualTo(405);
@@ -214,99 +206,17 @@ class GatewayRoutingCompatTest {
   }
 
   @Test
-  @DisplayName(
-      "SC-GW-001 chaque clé changée seule est suivie par la gateway en 5 s au plus, puis au retour ;"
-          + " api:80 refusé")
-  void eachSliceIsFollowedWithinFiveSeconds() {
-    List<Probe> all = new ArrayList<>(probes());
-    all.add(new Probe("IDENTITY_UPSTREAM", "GET", "/api/me"));
-    for (Probe p : all) {
-      String service = JavaServices.forKey(p.key());
-      assertThat(initial.get(p.key())).as(p.key()).isEqualTo(service);
-      assertRefused(p.key() + "=api:80");
-      // « set » n'admet qu'un service par clé : un autre service Java est écrit dans le fichier,
-      // sans
-      // recharger nginx, et la gateway est sondée directement.
-      String other = "board:8080".equals(service) ? "attachment:8080" : "board:8080";
-      try {
-        writeUpstream(p.key(), other);
-        awaitUpstream(p.key() + "=" + other, other, () -> fromGateway(p));
-      } finally {
-        restoreUpstreamsFile();
-      }
-      awaitUpstream(p.key() + "=" + service, service, () -> fromGateway(p));
-    }
-    assertRefused("TRASH_PURGE_OWNER=api");
-    assertThat(upstreams()).isEqualTo(initial);
-  }
+  @DisplayName("SC-GW-001 TRASH_PURGE_OWNER=api est refusé, sans écriture")
+  void retiredPurgeOwnerIsRefused() {
+    String assignment = "TRASH_PURGE_OWNER=api";
 
-  /** Amont que la gateway a servi ; identity ne pose pas de marqueur et répond 200 à /api/me. */
-  private static Answer fromGateway(Probe p) {
-    RawHttp.Response r = answer(GATEWAY, p);
-    String marker = r.header("X-Taskora-Backend");
-    if (marker != null) {
-      return new Answer(marker + ":8080", System.nanoTime());
-    }
-    String upstream =
-        "/api/me".equals(p.path()) && r.status() == 200 ? "identity:8080" : "aucun service";
-    return new Answer(upstream, System.nanoTime());
-  }
-
-  private static void assertRefused(String assignment) {
     GatewayCompatStack.Result r =
         GatewayCompatStack.run(
             "exec", GatewayCompatStack.container("web"), "taskora-upstream", "set", assignment);
+
     assertThat(r.exit()).as("%s doit être refusé", assignment).isNotZero();
     assertThat(r.output()).contains(assignment + " refusé");
     assertThat(upstreams()).as("aucune écriture après %s", assignment).isEqualTo(initial);
-  }
-
-  /** Change une seule ligne du fichier d'amonts, l'original gardé à côté. */
-  private static void writeUpstream(String key, String value) {
-    GatewayCompatStack.docker(
-        "exec",
-        GatewayCompatStack.container("web"),
-        "sh",
-        "-c",
-        "set -e; f="
-            + UPSTREAMS
-            + "; cp -p \"$f\" \"$f.compat-orig\";"
-            + " sed \"/[$]$1 /s/default \\\"[^\\\"]*\\\"/default \\\"$2\\\"/\" \"$f.compat-orig\""
-            + " > \"$f.compat-tmp\"; mv \"$f.compat-tmp\" \"$f\";"
-            + " grep -qF \"\\$$1 { default \\\"$2\\\"; }\" \"$f\"",
-        "sh",
-        JavaServices.family(key).nginxVariable(),
-        value);
-  }
-
-  private static void restoreUpstreamsFile() {
-    GatewayCompatStack.docker(
-        "exec",
-        GatewayCompatStack.container("web"),
-        "sh",
-        "-c",
-        "f=" + UPSTREAMS + "; if [ -f \"$f.compat-orig\" ]; then mv \"$f.compat-orig\" \"$f\"; fi");
-  }
-
-  /** Amont qui a répondu, et instant ({@code System.nanoTime}) de sa réponse. */
-  private record Answer(String upstream, long at) {}
-
-  /** Sonde toutes les 200 ms : l'amont attendu doit avoir répondu dans les 5 s qui suivent. */
-  private static void awaitUpstream(String assignment, String expected, Supplier<Answer> probe) {
-    long start = System.nanoTime();
-    while (true) {
-      Answer answer = probe.get();
-      Duration after = Duration.ofNanos(answer.at() - start);
-      if (expected.equals(answer.upstream()) && after.compareTo(FOLLOWED) <= 0) {
-        return;
-      }
-      assertThat(after)
-          .as(
-              "%s non suivi en 5 s : réponse de %s après %d ms",
-              assignment, answer.upstream(), after.toMillis())
-          .isLessThan(FOLLOWED);
-      GatewayCompatStack.pause(200);
-    }
   }
 
   /** Inscrit un compte neuf : il doit être dans la base d'identity. */
@@ -385,7 +295,6 @@ class GatewayRoutingCompatTest {
       "SC-GW-029 SC-GW-009 GD-2 service arrêté : 502, page de nginx en legacy, JSON par la gateway")
   void stoppedServiceGivesGd2() {
     Map<String, String> effective = upstreams();
-    assertThat(effective.get("NOTIFICATION_T1_UPSTREAM")).isEqualTo("notification:8080");
     boolean gateway = COUPURE.equals(effective.get(GATEWAY_KEY));
     String notification = GatewayCompatStack.container("notification");
     GatewayCompatStack.docker("stop", notification);

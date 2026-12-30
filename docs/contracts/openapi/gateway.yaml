@@ -19,8 +19,9 @@ info:
     - 429 sur `POST /api/auth/login` seulement, quand la limite E9 est active (inactive par défaut, G-ADR-14) ;
     - 502, 503, 504 quand l'amont est injoignable, absent ou trop lent ; 503 aussi tant que le fichier
       d'amonts n'a jamais pu être lu (G-ADR-12), y compris sur `/api/health` et les routes sans service.
-    Fichier d'amonts : une clé absente, ou qui porte encore `api:80` (refusé), vaut le service Java de sa
-    famille, avec un WARN qui nomme la clé. `api:80` n'est jamais appelé.
+    Fichier d'amonts : les adresses des cinq services sont fixes, dans la configuration de la gateway. Le
+    fichier n'est lu que pour la disponibilité (503 ci-dessus) et pour `GATEWAY_LOGIN_LIMIT` ; les clés
+    inconnues ou anciennes sont ignorées.
     Aucune en-tête CORS n'est émise (DP-GW-6). U21 (413) est appliquée par nginx, pas ici.
     Les en-têtes `X-User-Id`, `X-Forwarded-User`, `X-Internal-Secret` et `X-Internal-*` reçus sont
     supprimés avant l'amont. `/internal/**` (404 au corps vide) et `/api/internal/**` (404 JSON) ne sont jamais relayés.

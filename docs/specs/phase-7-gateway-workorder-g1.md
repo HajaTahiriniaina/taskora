@@ -101,12 +101,16 @@ Alors 400 ou connexion fermée ; l'amont ne voit jamais plus d'une requête par 
 Validation : sécurité (requêtes brutes) — Acceptation : 0 requête cachée relayée
 
 #### SC-GW-018 — Familles d'import (critique)
+> Révisé le 30/12/2026 (D-AMONTS-FIXES) : l'import est une seule famille, à adresse fixe.
+
 Étant donné `IMPORT_T1_UPSTREAM` et `IMPORT_T2_UPSTREAM` commutées séparément
 Quand on appelle les 6 routes d'import et leurs voisines (`/api/import`, `/api/import/trello/`, `/api/boards/1/trello-files/x`)
 Alors `^/api/import/trello(/check)?$` suit T1, `^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$` suit T2, les voisines restent sur l'amont par défaut
 Validation : intégration (oracle nginx), compat — Acceptation : 100 % du corpus généré
 
 #### SC-GW-019 — Fichier d'amonts illisible (critique)
+> Révisé le 30/12/2026 (D-AMONTS-FIXES) : seule la ligne de `GATEWAY_LOGIN_LIMIT` compte ; les adresses ne viennent plus du fichier.
+
 Étant donné un fichier absent, sans droit de lecture, vide ou sans aucune ligne reconnue **au démarrage**
 Quand la gateway démarre
 Alors `/actuator/health` répond 503, toute route `/api/**` reçoit 503 `{"error":"Erreur interne du serveur."}`, aucun amont n'est appelé ; dès que le fichier devient lisible, la gateway passe `UP` sans redémarrage
@@ -166,6 +170,8 @@ Alors les requêtes commencées se terminent (30 s au plus), les nouvelles sont 
 Validation : répétition
 
 #### SC-GW-028 — Amonts effectifs visibles (important)
+> Révisé le 30/12/2026 (D-AMONTS-FIXES) : sans objet, les adresses étant fixes ; la relecture à chaud reste prouvée sur `GATEWAY_LOGIN_LIMIT`.
+
 Étant donné une commutation de tranche alors que la gateway est en coupure
 Quand le fichier change
 Alors la gateway applique la valeur en 5 s au plus et écrit une ligne `INFO` par clé changée (`clé ancienne → nouvelle`), uniquement pour des valeurs valides

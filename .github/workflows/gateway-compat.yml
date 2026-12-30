@@ -32,23 +32,8 @@ jobs:
       RUNNER_IMAGE: taskora-ci-gateway-runner:local
       WEB_BIND: 127.0.0.1
       DB_BIND: 127.0.0.1
-      # Toutes les tranches sur leur service ; seule la clé de la gateway change entre les passes.
-      IDENTITY_UPSTREAM: identity:8080
-      BOARD_T1_UPSTREAM: board:8080
-      BOARD_T2_UPSTREAM: board:8080
-      BOARD_T3_UPSTREAM: board:8080
-      BOARD_T4_UPSTREAM: board:8080
-      BOARD_T5_UPSTREAM: board:8080
+      # Adresses des services fixes ; seule la clé de la gateway change entre les passes.
       TRASH_PURGE_OWNER: board
-      ATTACHMENT_T1_UPSTREAM: attachment:8080
-      ATTACHMENT_T2_UPSTREAM: attachment:8080
-      ATTACHMENT_T3_UPSTREAM: attachment:8080
-      ATTACHMENT_T4_UPSTREAM: attachment:8080
-      NOTIFICATION_T1_UPSTREAM: notification:8080
-      NOTIFICATION_T2_UPSTREAM: notification:8080
-      NOTIFICATION_T3_UPSTREAM: notification:8080
-      IMPORT_T1_UPSTREAM: import:8080
-      IMPORT_T2_UPSTREAM: import:8080
       API_GATEWAY_UPSTREAM: legacy
       GATEWAY_LOGIN_LIMIT: "off"
       NOTIFICATION_INTERNAL_URL: http://web:8088
@@ -161,6 +146,25 @@ jobs:
           $COMPOSE exec -T web taskora-upstream set API_GATEWAY_UPSTREAM=legacy > /dev/null
           $COMPOSE exec -T web taskora-upstream show | grep -x 'API_GATEWAY_UPSTREAM=legacy'
           docker/compat-runner/gateway-run.sh d GatewayRoutingCompatTest
+
+      # Le vrai volume partagé, écrit par web et relu à chaud par la gateway.
+      - name: "Relecture à chaud : GATEWAY_LOGIN_LIMIT on puis off"
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          attendre() { # attendre VALEUR LIGNE_DU_JOURNAL
+            local since journal deadline=$((SECONDS + 15))
+            since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            $COMPOSE exec -T web taskora-upstream set "GATEWAY_LOGIN_LIMIT=$1" > /dev/null
+            while :; do
+              journal="$($COMPOSE logs --no-color --since "$since" gateway)"
+              if grep -qF "$2" <<< "$journal"; then echo "relu : $2"; return 0; fi
+              [ "$SECONDS" -lt "$deadline" ] || { echo "::error::la gateway n'a pas relu GATEWAY_LOGIN_LIMIT=$1"; return 1; }
+              sleep 1
+            done
+          }
+          attendre on "GATEWAY_LOGIN_LIMIT off → on"
+          attendre off "GATEWAY_LOGIN_LIMIT on → off"
 
       # Les tests arrêtent ou redémarrent web, gateway et notification ; aucun conteneur n'est recréé.
       - name: Aucun conteneur recréé, aucun redémarrage hors web, gateway et notification

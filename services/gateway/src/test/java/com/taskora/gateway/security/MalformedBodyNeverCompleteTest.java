@@ -34,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class MalformedBodyNeverCompleteTest {
   private static final RecordingUpstream UPSTREAM = new RecordingUpstream();
-  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allKeys(), "30s");
+  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allServices(), "30s");
   private static final List<String> PATHS =
       List.of("/api/auth/login", "/api/boards", "/api/cards/1/archive");
 

@@ -30,7 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LogsWithoutSecretsTest {
   private static final GatewayFixture FIX =
-      GatewayFixture.create(Map.of("BOARD_T2_UPSTREAM", "127.0.0.1:" + closedPort()));
+      GatewayFixture.create(Map.of("IMPORT", "127.0.0.1:" + closedPort()));
 
   private static String closedPort() {
     try (ServerSocket s = new ServerSocket(0)) {
@@ -89,7 +89,7 @@ class LogsWithoutSecretsTest {
       RawHttp.send(
           port,
           "POST",
-          "/api/cards/1",
+          "/api/import/trello",
           loginBody,
           "Authorization: Bearer " + validToken,
           "X-User-Id: ATTACKERID789");
@@ -97,7 +97,7 @@ class LogsWithoutSecretsTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .untilAsserted(() -> {
-            assertThat(accessLine(logs.events(), "POST /api/cards/1 502")).isTrue();
+            assertThat(accessLine(logs.events(), "POST /api/import/trello 502")).isTrue();
             assertThat(accessLine(logs.events(), "GET /api/me 401")).isTrue();
           });
 
@@ -134,7 +134,7 @@ class LogsWithoutSecretsTest {
       await()
           .atMost(Duration.ofSeconds(10))
           .untilAsserted(() ->
-              assertThat(accessLine(logs.events(), "GET /api/boards 200 BOARD_T1\\b.*\\d"))
+              assertThat(accessLine(logs.events(), "GET /api/boards 200 BOARD\\b.*\\d"))
                   .as("ligne d'accès : méthode chemin statut famille durée")
                   .isTrue());
       assertThat(logs.all()).doesNotContain("secret=1");

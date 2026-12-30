@@ -8,6 +8,7 @@ import com.taskora.gateway.support.GatewayFixture;
 import com.taskora.gateway.support.LogCapture;
 import com.taskora.gateway.support.RawHttp;
 import com.taskora.gateway.support.TargetRecorder;
+import com.taskora.gateway.support.UpstreamsFiles;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +22,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** SC-GW-019 — après une première lecture réussie, et clé connue absente d'un fichier lisible. */
+/** SC-GW-019 — après une première lecture réussie, et fichier réduit à une ligne reconnue. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TargetRecorder.class)
 class UpstreamsFileAfterFirstReadTest {
@@ -37,8 +38,8 @@ class UpstreamsFileAfterFirstReadTest {
   @BeforeEach
   void reset() {
     FIX.resetAll();
-    FIX.writeUpstreams(Map.of());
-    awaitMe("IDENTITY_UPSTREAM");
+    FIX.writeUpstreams();
+    awaitMe("IDENTITY");
   }
 
   private String servedBy(String path) {
@@ -53,7 +54,7 @@ class UpstreamsFileAfterFirstReadTest {
   }
 
   @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"supprimé", "vidé", "sans ligne reconnue"})
+  @ValueSource(strings = {"supprimé", "vidé", "sans ligne reconnue", "gel seul"})
   @DisplayName(
       "SC-GW-019 — fichier devenu illisible après une lecture : valeurs gardées, santé UP, WARN")
   void valuesAreKeptAfterAFirstRead(String state) {
@@ -61,6 +62,7 @@ class UpstreamsFileAfterFirstReadTest {
       switch (state) {
         case "supprimé" -> FIX.deleteUpstreamsFile();
         case "vidé" -> FIX.writeRaw("");
+        case "gel seul" -> FIX.writeRaw(UpstreamsFiles.line("identity_write_freeze", "off") + "\n");
         default -> FIX.writeRaw("bruit\n");
       }
 
@@ -71,7 +73,7 @@ class UpstreamsFileAfterFirstReadTest {
           .during(Duration.ofSeconds(1))
           .atMost(Duration.ofSeconds(5))
           .untilAsserted(() -> {
-            assertThat(servedBy("/api/me")).isEqualTo("IDENTITY_UPSTREAM");
+            assertThat(servedBy("/api/me")).isEqualTo("IDENTITY");
             assertThat(RawHttp.send(port, "GET", "/actuator/health").status()).isEqualTo(200);
           });
     }
@@ -79,23 +81,21 @@ class UpstreamsFileAfterFirstReadTest {
 
   @Test
   @DisplayName(
-      "SC-GW-019, SC-RETRAIT-011 — clé connue absente d'un fichier lisible : service Java et WARN qui nomme la clé")
-  void missingKeyFallsBackToDefaultAndIsNamed() {
-    String without =
-        FIX.upstreamsContent(Map.of())
-            .lines()
-            .filter(line -> !line.contains("$upstream_identity "))
-            .reduce("", (a, b) -> a + b + "\n");
-
+      "SC-GW-019, SC-RETRAIT-011 — lignes retirées d'un fichier lisible : routage inchangé, aucun WARN")
+  void removedLinesChangeNothing() {
     try (LogCapture logs = new LogCapture()) {
-      FIX.writeRaw(without);
+      FIX.writeRaw(UpstreamsFiles.line("upstream_api_gateway", "gateway:8080") + "\n");
 
-      // TargetRecorder répond la cible à la place du service, sans l'appeler.
-      awaitMe("identity:8080");
+      await()
+          .during(Duration.ofSeconds(1))
+          .atMost(Duration.ofSeconds(5))
+          .untilAsserted(() -> {
+            assertThat(servedBy("/api/me")).isEqualTo("IDENTITY");
+            assertThat(servedBy("/api/boards")).isEqualTo("BOARD");
+          });
       assertThat(logs.events())
-          .anyMatch(e ->
-              e.getLevel() == Level.WARN && e.getFormattedMessage().contains("IDENTITY_UPSTREAM"));
-      assertThat(servedBy("/api/boards")).isEqualTo("BOARD_T1_UPSTREAM");
+          .noneMatch(e ->
+              e.getLevel() == Level.WARN && e.getLoggerName().startsWith("com.taskora.gateway"));
     }
   }
 }

@@ -20,30 +20,21 @@ import java.util.Map;
 import org.springframework.test.context.DynamicPropertyRegistry;
 
 /**
- * Environnement jetable d'un test de la gateway : une paire de clés générée, un WireMock par clé
- * d'amont (G-ADR-4) et un fichier d'amonts au format de {@code taskora-upstream} (une ligne par
- * clé). Les propriétés sont passées sous les noms de variables de G-ADR-9 (placeholders {@code
- * ${GATEWAY_UPSTREAMS_FILE}} etc. de application.yml).
+ * Environnement jetable d'un test de la gateway : une paire de clés générée, un WireMock par
+ * service et un fichier d'amonts au format de {@code taskora-upstream}. Les adresses des services
+ * passent par les propriétés {@code gateway.services.*} ; les autres réglages sous les noms de
+ * variables de G-ADR-9 (placeholders {@code ${GATEWAY_UPSTREAMS_FILE}} etc. de application.yml).
  */
 public final class GatewayFixture {
-  /** Liste fermée des clés d'amont lues par la gateway (G-ADR-4). */
-  public static final List<String> KEYS =
-      List.of(
-          "IDENTITY_UPSTREAM",
-          "BOARD_T1_UPSTREAM",
-          "BOARD_T2_UPSTREAM",
-          "BOARD_T3_UPSTREAM",
-          "BOARD_T4_UPSTREAM",
-          "BOARD_T5_UPSTREAM",
-          "ATTACHMENT_T1_UPSTREAM",
-          "ATTACHMENT_T2_UPSTREAM",
-          "ATTACHMENT_T3_UPSTREAM",
-          "ATTACHMENT_T4_UPSTREAM",
-          "NOTIFICATION_T1_UPSTREAM",
-          "NOTIFICATION_T2_UPSTREAM",
-          "NOTIFICATION_T3_UPSTREAM",
-          "IMPORT_T1_UPSTREAM",
-          "IMPORT_T2_UPSTREAM");
+  public static final String IDENTITY = "IDENTITY";
+  public static final String BOARD = "BOARD";
+  public static final String ATTACHMENT = "ATTACHMENT";
+  public static final String NOTIFICATION = "NOTIFICATION";
+  public static final String IMPORT = "IMPORT";
+
+  /** Les cinq services, sous le nom de leur famille de routes. */
+  public static final List<String> SERVICES =
+      List.of(IDENTITY, BOARD, ATTACHMENT, NOTIFICATION, IMPORT);
 
   /** Délai de réponse des tests (la valeur de production est 300 s) : propriété de test courte. */
   public static final String TEST_RESPONSE_TIMEOUT = "1s";
@@ -57,15 +48,17 @@ public final class GatewayFixture {
   public final Path upstreamsFile;
 
   /**
-   * Un WireMock par clé d'amont pour TOUTE la JVM, démarré à la première utilisation : un jeu par
+   * Un WireMock par service pour TOUTE la JVM, démarré à la première utilisation : un jeu par
    * fixture épuisait les fils natifs. Les tests s'exécutent l'un après l'autre.
    */
   private static final Map<String, WireMockServer> SERVERS = new LinkedHashMap<>();
 
-  private final Map<String, String> initialOverrides;
+  /** Adresses de services imposées par le test, à la place des WireMock. */
+  private final Map<String, String> addresses;
+
   private final String responseTimeout;
 
-  /** Fixture partagée par les tests qui ne modifient ni les amonts ni la configuration. */
+  /** Fixture partagée par les tests qui ne modifient ni le fichier ni la configuration. */
   public static synchronized GatewayFixture shared() {
     if (shared == null) {
       shared = new GatewayFixture(Map.of(), TEST_RESPONSE_TIMEOUT);
@@ -82,7 +75,7 @@ public final class GatewayFixture {
   }
 
   private GatewayFixture(Map<String, String> overrides, String responseTimeout) {
-    this.initialOverrides = Map.copyOf(overrides);
+    this.addresses = Map.copyOf(overrides);
     this.responseTimeout = responseTimeout;
     try {
       this.dir = Files.createTempDirectory("gateway-test-");
@@ -94,7 +87,7 @@ public final class GatewayFixture {
     this.upstreamsFile = dir.resolve("upstreams.conf");
     // Une fixture neuve part de journaux vides et des réponses par défaut.
     resetAll();
-    writeUpstreams(initialOverrides);
+    writeUpstreams();
   }
 
   private static void stubDefault(String key, WireMockServer server) {
@@ -118,8 +111,8 @@ public final class GatewayFixture {
   }
 
   private static synchronized WireMockServer sharedServer(String key) {
-    if (!KEYS.contains(key)) {
-      throw new IllegalArgumentException("clé d'amont inconnue : " + key);
+    if (!SERVICES.contains(key)) {
+      throw new IllegalArgumentException("service inconnu : " + key);
     }
     if (SERVERS.isEmpty()) {
       Runtime.getRuntime().addShutdownHook(new Thread(GatewayFixture::stopAll));
@@ -166,37 +159,14 @@ public final class GatewayFixture {
     return allRequests().size();
   }
 
-  /** Contenu du fichier d'amonts : une ligne par clé, comme {@code taskora-upstream render}. */
-  public String upstreamsContent(Map<String, String> overrides) {
-    StringBuilder sb = new StringBuilder();
-    sb.append("# Géré par taskora-upstream (fixture de test)\n");
-    for (String key : KEYS) {
-      // Pas de getOrDefault : un amont remplacé ne doit pas démarrer de WireMock.
-      String value = overrides.containsKey(key) ? overrides.get(key) : hostPort(key);
-      sb.append("map \"\" $").append(nginxVariable(key)).append(" { default \"").append(value);
-      sb.append("\"; }\n");
-    }
-    // Clés interprétées par nginx seulement (G-ADR-4) : la gateway doit les ignorer.
-    sb.append("map \"\" $identity_write_freeze { default \"off\"; }\n");
-    sb.append("map \"\" $trash_purge_owner { default \"api\"; }\n");
-    return sb.toString();
+  /** Contenu nominal du fichier d'amonts : les quatre lignes, limite de connexion coupée. */
+  public String upstreamsContent() {
+    return UpstreamsFiles.newFormat("off");
   }
 
-  static String nginxVariable(String key) {
-    if ("IDENTITY_UPSTREAM".equals(key)) {
-      return "upstream_identity";
-    }
-    // BOARD_T1_UPSTREAM → upstream_board_t1
-    String[] p = key.split("_");
-    return "upstream_"
-        + p[0].toLowerCase(java.util.Locale.ROOT)
-        + "_"
-        + p[1].toLowerCase(java.util.Locale.ROOT);
-  }
-
-  /** Réécrit le fichier d'amonts (écriture atomique) et avance sa date de modification. */
-  public void writeUpstreams(Map<String, String> overrides) {
-    writeRaw(upstreamsContent(overrides));
+  /** Réécrit le fichier d'amonts nominal (écriture atomique) et avance sa date de modification. */
+  public void writeUpstreams() {
+    writeRaw(upstreamsContent());
   }
 
   public void writeRaw(String content) {
@@ -226,14 +196,55 @@ public final class GatewayFixture {
     return "Authorization: Bearer " + tokens.valid(username);
   }
 
-  /** Propriétés sous les noms de variables de G-ADR-9 (+ interrupteur E9 de G-ADR-8 si fourni). */
+  /** Adresse que ce test donne à la gateway pour un service. */
+  public String address(String service) {
+    // Pas de getOrDefault : un service remplacé ne doit pas démarrer de WireMock.
+    return addresses.containsKey(service) ? addresses.get(service) : hostPort(service);
+  }
+
+  /** Réglages du test et adresses des cinq services. */
   public void register(DynamicPropertyRegistry registry) {
+    registerWithDefaultAddresses(registry);
+    for (String service : SERVICES) {
+      registry.add(property(service), () -> address(service));
+    }
+  }
+
+  /** Réglages du test seuls : les adresses sont celles d'application.yml. */
+  public void registerWithDefaultAddresses(DynamicPropertyRegistry registry) {
     // La gateway de test écoute sur la boucle locale seulement, pour la même raison que WireMock.
     registry.add("server.address", () -> "127.0.0.1");
     registry.add("GATEWAY_UPSTREAMS_FILE", upstreamsFile::toString);
     registry.add("GATEWAY_UPSTREAMS_POLL", () -> "100ms");
     registry.add("GATEWAY_RESPONSE_TIMEOUT", () -> responseTimeout);
     registry.add("JWT_PUBLIC_KEY_PATH", publicKeyFile::toString);
+  }
+
+  /**
+   * Arguments d'un démarrage par {@code SpringApplicationBuilder}, adresses des services comprises.
+   * Des « properties » seraient écrasées par application.yml (port 8080).
+   */
+  public String[] arguments(Path file) {
+    List<String> args = new ArrayList<>(List.of(argumentsWithDefaultAddresses(file)));
+    for (String service : SERVICES) {
+      args.add("--" + property(service) + "=" + address(service));
+    }
+    return args.toArray(String[]::new);
+  }
+
+  /** Les mêmes, sans les adresses : celles d'application.yml servent. */
+  public String[] argumentsWithDefaultAddresses(Path file) {
+    return new String[] {
+      "--server.port=0",
+      "--server.address=127.0.0.1",
+      "--GATEWAY_UPSTREAMS_FILE=" + file,
+      "--GATEWAY_UPSTREAMS_POLL=100ms",
+      "--JWT_PUBLIC_KEY_PATH=" + publicKeyFile
+    };
+  }
+
+  private static String property(String service) {
+    return "gateway.services." + service.toLowerCase(java.util.Locale.ROOT);
   }
 
   private static synchronized void stopAll() {

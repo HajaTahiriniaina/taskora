@@ -11,6 +11,9 @@
 # Le checkout de production est AVANCE au commit : un « docker compose build » y reconstruit le front en
 # service (et non l'ancien), et les portes qui comparent le code de l'image de web à celui du checkout
 # (go-import-t2.sh) restent vraies. Seuls frontend/ et la documentation changent, ce qu'une porte vérifie.
+# Ce script ne change jamais le format du fichier d'amonts (porte « frontend/docker ») : le passage aux quatre
+# clés (D-AMONTS-FIXES) met à jour web ET la gateway, et ne passe pas par lui. Une gateway d'avant, redémarrée
+# sur le nouveau fichier, resterait en 503.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
@@ -273,9 +276,8 @@ if [ -n "$l" ]; then
 fi
 [ -z "$s" ] || stop "sources modifiées ou non suivies dans $CHECKOUT ($(grep -c . <<< "$s") entrées)"
 
-echo "== 4. Import T2 routée et conforme, gateway routée"
+echo "== 4. Import T2 conforme, gateway routée"
 A=$(amonts) && [ -n "$A" ] || stop "amonts illisibles"
-grep -qx 'IMPORT_T2_UPSTREAM=import:8080' <<< "$A" || stop "import T2 n'est pas routée vers import-service : mettre à jour web après elle"
 grep -qx 'API_GATEWAY_UPSTREAM=gateway:8080' <<< "$A" || stop "la gateway n'est pas routée (API_GATEWAY_UPSTREAM) : état non répété"
 t=$(cat "$D_IMPORT/i2-T0.txt" 2> /dev/null)
 [ -n "$t" ] && awk -v p="CONFORME import-T2 T0=$t " 'index($0, p) == 1 && length($0) > length(p) { v = 1 } END { exit !v }' "$OPS/../conformite-tranches.md" 2> /dev/null ||

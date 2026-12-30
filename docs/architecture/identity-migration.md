@@ -1,5 +1,7 @@
 # Reprise des données et bascule d'identity-service
 
+> **Historique** : document de migration. Depuis D-AMONTS-FIXES (30/12/2026), les clés d'adresse par tranche (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`, `ATTACHMENT_Tn_UPSTREAM`, `NOTIFICATION_Tn_UPSTREAM`, `IMPORT_Tn_UPSTREAM`) n'existent plus : les commandes qui les citent ne sont plus à jouer.
+
 Responsable : BackAli. Décisions appliquées : U1-B, U2-a, U3, U4 ([decisions.md](../specs/decisions.md)) ; ADR A3, A7, A9, A11, A14 ([backend-hexagonal.md](backend-hexagonal.md) §9).
 Faits de départ (§8) : 3 comptes, tous `$2y$` coût 13, `MAX(id) = 3`, collation `utf8mb4_unicode_ci`, `created_at` en heure de Paris, 15 clés étrangères vers `taskora.user.id`.
 

@@ -194,11 +194,8 @@ HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 state_before="$(web_state)"
 workers_before="$(workers)"
 shown="$(docker exec "$PREFIX-web" taskora-upstream show)"
-for want in API_GATEWAY_UPSTREAM=legacy IDENTITY_UPSTREAM=identity:8080 BOARD_T1_UPSTREAM=board:8080 \
-  ATTACHMENT_T1_UPSTREAM=attachment:8080 NOTIFICATION_T1_UPSTREAM=notification:8080 \
-  IMPORT_T1_UPSTREAM=import:8080 TRASH_PURGE_OWNER=board; do
-  grep -qx "$want" <<< "$shown" || fail "R5 : volume neuf, « $want » attendu"
-done
+[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
+  || fail "R5 : volume neuf, « $shown »"
 # nginx répond seul : curl d'abord (borné), puis la réponse exacte.
 measure="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/api/health" || true)"
 if [ "$measure" != 200 ]; then

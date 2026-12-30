@@ -487,3 +487,9 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - **Amont `api:80`** : la gateway le refuse pour la seule clé concernée, sert la famille par son service Java et écrit un WARN ; `web` refuse de démarrer avec un message qui nomme les clés et la réparation (`taskora-upstream web init --replace-api`).
 - **`/api/health`** : public ; un jeton invalide y donne 200, et non plus 401.
 - **Tests modifiés hors liste du §4.3** : `RoutingTableNginxParityTest`, `NginxRoutingOracleTest` (`/content` toutes méthodes), `NginxClaimListenerStaticTest`, et les tests `compat` de la gateway qui attendaient Symfony : accordés, dans un commit de tests séparé.
+
+## 2026-12-30 : adresses fixes des services (D-AMONTS-FIXES)
+- Demande de l'utilisateur, transmise par le coordinateur : les adresses par tranche héritées de la migration (`IDENTITY_UPSTREAM`, `BOARD_T1..T5_UPSTREAM`, `ATTACHMENT_T1..T4_UPSTREAM`, `NOTIFICATION_T1..T3_UPSTREAM`, `IMPORT_T1/T2_UPSTREAM`) sont supprimées.
+- Adresses fixes dans `frontend/nginx.conf` (et dans la gateway). Le fichier d'amonts ne porte plus que `IDENTITY_WRITE_FREEZE`, `TRASH_PURGE_OWNER`, `API_GATEWAY_UPSTREAM` et `GATEWAY_LOGIN_LIMIT`.
+- Un fichier d'avant est repris au démarrage, valeurs gardées conservées, adresses abandonnées quelle que soit leur valeur. Une ancienne ligne d'un `.env` est sans effet.
+- Conséquences : on ne peut plus détourner une tranche seule (le seul secours est `API_GATEWAY_UPSTREAM=legacy`) ; `web` et `gateway` se mettent à jour ensemble ; une image `web` d'avant refuse le nouveau fichier (retour arrière : son `init --from-env`, voir docs/ci/README.md).

@@ -29,11 +29,11 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NoAddedRequestHeadersTest {
   private static final RawUpstream UPSTREAM = new RawUpstream(NoAddedRequestHeadersTest::answer);
-  private static final GatewayFixture FIX = GatewayFixture.create(allKeys());
+  private static final GatewayFixture FIX = GatewayFixture.create(allServices());
 
-  private static Map<String, String> allKeys() {
+  private static Map<String, String> allServices() {
     Map<String, String> m = new LinkedHashMap<>();
-    GatewayFixture.KEYS.forEach(k -> m.put(k, UPSTREAM.hostPort()));
+    GatewayFixture.SERVICES.forEach(k -> m.put(k, UPSTREAM.hostPort()));
     return m;
   }
 

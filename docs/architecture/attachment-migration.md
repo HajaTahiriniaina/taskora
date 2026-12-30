@@ -1,5 +1,7 @@
 # Cadrage, cohabitation et bascule d'attachment-service (phase 4)
 
+> **Historique** : document de migration. Depuis D-AMONTS-FIXES (30/12/2026), les clés d'adresse par tranche (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`, `ATTACHMENT_Tn_UPSTREAM`, `NOTIFICATION_Tn_UPSTREAM`, `IMPORT_Tn_UPSTREAM`) n'existent plus : les commandes qui les citent ne sont plus à jouer.
+
 Auteur : Paul, 08/12/2026. Branche : `docs/cadrage-attachment` (depuis `main` 8711dfc). **Statut : cadrage, à valider.** Aucune décision n'est prise : les points à trancher sont les décisions **D-ATT-1 à D-ATT-12** (§11).
 Modèles : [board-migration.md](board-migration.md) (tables partagées en place, bascule par commutation nginx) et [identity-migration.md](identity-migration.md). Spécification fonctionnelle de référence : [attachments.md](../specs/attachments.md) (SC-ATTACH-001 à 017). Ordre de travail de la première tranche : [phase-4-attachment-workorder-t0.md](../specs/phase-4-attachment-workorder-t0.md).
 Alignement avec board-service : B-ADR-5, B-ADR-6 et, pour T4 de board, B-ADR-16 ([backend-hexagonal.md](backend-hexagonal.md)) ; contrat [effects.internal.yaml](../contracts/openapi/effects.internal.yaml). Les fichiers de T4 de board (`phase-3-board-workorder-t4.md`, `services/board-service/**`) ne sont **pas** modifiés ici ; ils ont seulement été lus sur la branche `feat/board-t4` pour l'alignement.

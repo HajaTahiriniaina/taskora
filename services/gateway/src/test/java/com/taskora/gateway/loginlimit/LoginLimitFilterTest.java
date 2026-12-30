@@ -142,7 +142,7 @@ class LoginLimitFilterTest {
   @Test
   @DisplayName("SC-GW-026 — 50 tentatives simultanées : au plus 10 atteignent identity")
   void fiftyConcurrentAttempts() throws Exception {
-    FIX.server("IDENTITY_UPSTREAM")
+    FIX.server("IDENTITY")
         .stubFor(
             WireMock.post("/api/auth/login")
                 .atPriority(1)
@@ -172,8 +172,7 @@ class LoginLimitFilterTest {
 
     assertThat(login(port, body).status()).isEqualTo(401);
 
-    assertThat(
-            FIX.server("IDENTITY_UPSTREAM").getAllServeEvents().getFirst().getRequest().getBody())
+    assertThat(FIX.server("IDENTITY").getAllServeEvents().getFirst().getRequest().getBody())
         .isEqualTo(body);
   }
 
@@ -197,7 +196,7 @@ class LoginLimitFilterTest {
     assertThat(login(port, body).status()).isEqualTo(429);
     assertThat(login(port, body).status()).isEqualTo(429);
 
-    assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents())
+    assertThat(FIX.server("IDENTITY").getAllServeEvents())
         .hasSize(10)
         .allSatisfy(e -> assertThat(e.getRequest().getBody()).isEqualTo(body));
   }

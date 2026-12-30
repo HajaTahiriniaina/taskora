@@ -165,8 +165,8 @@ class TrelloRoutingStateIT extends TransferTestBase {
           }
         });
     assertThat(tranches).containsOnlyKeys("T1", "T2");
-    assertThat(tranches.get("T1").get("upstream")).isEqualTo("IMPORT_T1_UPSTREAM");
-    assertThat(tranches.get("T2").get("upstream")).isEqualTo("IMPORT_T2_UPSTREAM");
+    assertThat(tranches.get("T1").get("upstream")).isEqualTo("upstream_import");
+    assertThat(tranches.get("T2").get("upstream")).isEqualTo("upstream_import");
     TrelloSimulator.SERVER.stubFor(
         get(urlPathEqualTo("/1/members/me"))
             .willReturn(okJson("{\"fullName\":\"n\",\"username\":\"u\"}")));

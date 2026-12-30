@@ -65,7 +65,7 @@ check "noms des variables du service" "$(a '.services.import.environment | keys 
 check "jwt-public : profil import" "$(a '.services["jwt-public"].profiles | index("import") != null')" "true"
 check "db-init : profil import" "$(a '.services["db-init"].profiles | index("import") != null')" "true"
 check "database et db-init reçoivent IMPORT_DB_PASSWORD" "$(a '[.services.database.environment, .services["db-init"].environment | has("IMPORT_DB_PASSWORD")] | all')" "true"
-check "web reçoit IMPORT_T1 et IMPORT_T2 (défaut import:8080)" "$(a '.services.web.environment | "\(.IMPORT_T1_UPSTREAM) \(.IMPORT_T2_UPSTREAM)"')" "import:8080 import:8080"
+check "aucune adresse d'import dans web (fixe dans nginx)" "$(a '[.services.web.environment | keys[] | select(test("^IMPORT_T[12]_UPSTREAM$"))] | length')" "0"
 
 cfg="$(json -f docker-compose.import-egress.yml)"
 hardening "egress"
@@ -88,8 +88,6 @@ for svc in identity board attachment notification database web db-init converter
   for variant in IMPORT_T1_UPSTREAM=variante:1 IMPORT_T2_UPSTREAM=variante:1 IMPORT_ROUTING_MARKER=on \
     INTERNAL_SECRET_IMPORT_TO_BOARD=variante INTERNAL_SECRET_IMPORT_TO_ATTACHMENT=variante; do
     case "$svc:$variant" in
-      # web lit les amonts initiaux (fichier persistant d'un volume neuf seulement) : variation attendue.
-      web:IMPORT_T*) continue ;;
       # Contrôlé exactement au §5 (T1).
       board:INTERNAL_SECRET_IMPORT_TO_BOARD=*) continue ;;
       # Contrôlé exactement au §6 (T2).

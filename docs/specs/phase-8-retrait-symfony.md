@@ -228,7 +228,7 @@ Un script `go-retrait.sh` (R4), répété en CI, un geste par commande, avec `DR
 
 **SC-RETRAIT-010 — Secours `legacy` (critique).** Étant donné la gateway arrêtée. Quand `API_GATEWAY_UPSTREAM=legacy` est posé. Alors chaque famille est servie par son service Java, et une route inconnue donne le 404 exact.
 
-**SC-RETRAIT-011 — `api:80` refusé (important).** Étant donné la nouvelle image `web`. Quand `set BOARD_T1_UPSTREAM=api:80` est lancé, ou qu'un fichier ancien porte `api:80`. Alors refus sans écriture, avec un message qui nomme la clé et la correction.
+**SC-RETRAIT-011 — `api:80` refusé (important).** Étant donné la nouvelle image `web`. Quand `set BOARD_T1_UPSTREAM=api:80` est lancé, ou qu'un fichier ancien porte `api:80`. Alors refus sans écriture, avec un message qui nomme la clé et la correction. *Révisé le 30/12/2026 (D-AMONTS-FIXES) : `set` refuse toute clé par tranche (« clé supprimée ») ; un fichier ou un `.env` ancien est repris, son `api:80` abandonné.*
 
 **SC-RETRAIT-012 — Borne de 2 Mio (important).** Étant donné `trello-files` et une route inconnue. Quand le corps fait 2 Mio, puis un octet de plus. Alors il est relayé, puis 413 `{"error":"Corps de requête trop volumineux."}`. Import et envois de fichiers gardent leurs limites.
 

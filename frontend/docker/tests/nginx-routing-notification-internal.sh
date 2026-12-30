@@ -135,7 +135,7 @@ echo "(b) OK : autres méthodes et chemins → 404 JSON ; écoute 80 → 404 ; c
 # ---------------------------------------------------------------- (c) clés indépendantes
 state() { docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.RestartCount}}' "$PREFIX-web"; }
 before="$(state)"
-for r in "$N NOTIFICATION_T3" "$CLAIM BOARD_T1"; do
+for r in "$N NOTIFICATION" "$CLAIM BOARD"; do
   read -r path key <<< "$r"
   got="$(slice_of "$SLICES_INTERNAL" POST "$path")"
   [ "$got" = "$key" ] || fail "(c) 8088 $path → « $got », attendu « $key »"
@@ -149,7 +149,7 @@ relayed "$CLAIM" board "$CLAIM"
 check_refusals
 set_keys API_GATEWAY_UPSTREAM=legacy
 [ "$(post "$PUBLIC" /api/notifications)" = "notification POST /api/notifications $SECRET" ] || fail "(c) legacy : /api/notifications"
-echo "(c) OK : NOTIFICATION_T3 n'attire que /internal/notifications ; claim et routes publiques indépendants."
+echo "(c) OK : /internal/notifications suit notification, le claim suit board ; routes publiques indépendantes."
 
 # ---------------------------------------------------------------- (d) commutation sous trafic
 answers="$WORK/reponses"
@@ -174,8 +174,8 @@ if [ "$total" = 0 ] || [ "$bad" != 0 ]; then
   fail "(d) $bad réponse(s) autre(s) que 200 de notification sur $total pendant les commutations"
 fi
 [ "$(state)" = "$before" ] || fail "(d) web recréé ou redémarré"
-for v in NOTIFICATION_T3_UPSTREAM=api:80 NOTIFICATION_T3_UPSTREAM=board:8080 NOTIFICATION_T3_UPSTREAM=notification:9999; do
+for v in NOTIFICATION_T3_UPSTREAM=notification:8080 API_GATEWAY_UPSTREAM=notification:8080; do
   if docker exec "$PREFIX-web" taskora-upstream set "$v" > /dev/null 2>&1; then fail "(d) « set $v » accepté"; fi
 done
-echo "(d) OK : 10 commutations, $total requêtes, toutes en 200 ; web inchangé ; valeurs hors liste refusées."
+echo "(d) OK : 10 commutations, $total requêtes, toutes en 200 ; web inchangé ; clé supprimée et valeur hors liste refusées."
 echo "TOUS LES CAS OK."

@@ -46,7 +46,7 @@ class ForwardedProtoTest {
 
     assertThat(FIX.totalHits()).isEqualTo(1);
     List<LoggedRequest> seen =
-        GatewayFixture.KEYS.stream()
+        GatewayFixture.SERVICES.stream()
             .flatMap(k -> FIX.server(k).findAll(anyRequestedFor(anyUrl())).stream())
             .toList();
     assertThat(seen.getFirst().getHeaders().getHeader("X-Forwarded-Proto").values())

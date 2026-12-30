@@ -1,5 +1,7 @@
 # notification-service : étape 0 de BackAli (phase 5, tranche T0)
 
+> **Historique** : document de migration. Depuis D-AMONTS-FIXES (30/12/2026), les clés d'adresse par tranche (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`, `ATTACHMENT_Tn_UPSTREAM`, `NOTIFICATION_Tn_UPSTREAM`, `IMPORT_Tn_UPSTREAM`) n'existent plus : les commandes qui les citent ne sont plus à jouer.
+
 Auteur : BackAli, 14/12/2026. Branche : `feat/notification-t0` (depuis `origin/main` `a13659d`).
 Ce document complète le [cadrage de Paul](../specs/phase-5-notification-cadrage.md), qui reste dans `docs/specs/` et n'est **pas** modifié ici. Il contient : la vérification des faits NF1–NF26 et des écarts EN1–EN8 (§1), le résultat de la lecture d'EN1 et sa reproduction (§2), les droits exacts du compte MariaDB `notification` (§3), la liste fermée de l'oracle PHP (§4) et la liste des divergences voulues que les tests doivent porter (§5).
 ADR : [backend-hexagonal.md](backend-hexagonal.md) §12 (N-ADR-1 à N-ADR-8). Contrats : [notification-service.yaml](../contracts/openapi/notification-service.yaml), [notification-service.internal.yaml](../contracts/openapi/notification-service.internal.yaml). CI : [backend.md](../ci/requests/backend.md), section « notification-service ». Ordre de travail : [phase-5-notification-workorder-t0.md](../specs/phase-5-notification-workorder-t0.md).
