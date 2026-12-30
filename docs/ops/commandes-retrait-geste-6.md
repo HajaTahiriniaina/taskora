@@ -15,7 +15,8 @@ modifiée ni effacée.
   redémarrer le Mac ni Docker, ne rien changer dans le dossier TrelloScoplan ni dans son fichier `.env`.
 - Si quelque chose échoue, le script revient seul en arrière et écrit `RETOUR CONFIRME`.
 - Si le script écrit `ARRET`, `ROUGE` ou `RETOUR NON CONFIRME` : ne rien lancer d'autre, copier tout ce qui est
-  affiché et le transmettre.
+  affiché et le transmettre. Attendre la réponse avant de relancer quoi que ce soit, même si le script propose une
+  commande.
 - Le journal de chaque commande est gardé dans le dossier `taskora-backups/retrait-symfony` de votre dossier
   personnel, avec la sauvegarde.
 
@@ -104,12 +105,15 @@ bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-retrait-6.sh retour board
 bash /Users/macos/Sites/wt-dc-go/docs/ops/scripts/go-retrait-6.sh retour identity
 ```
 
-Après un retour, ne lancer que l'une des commandes de cette page.
+**Après un retour de `board`, demandé ou automatique, `docker compose up` reste interdit** : il arrêterait les
+tableaux. L'interdiction ne tombe que lorsque `board` est refait (`GESTE 6 FAIT`), ou `identity` revenu lui aussi. Si
+la reprise doit attendre plus d'une journée, revenir aussi d'`identity`.
 
 ## Après un arrêt brutal
 
-Terminal fermé, Mac éteint : relancer la même commande. Le script annule d'abord ce qui a été coupé, puis
-recommence. Si le Mac a redémarré, voir la règle des 24 h en haut de la page.
+Terminal fermé, Mac éteint : relancer la même commande. Le script remet d'abord en état le service coupé
+(`RETOUR CONFIRME`), puis recommence si tous ses contrôles sont verts. S'il écrit ensuite `ARRET`, le service est dans
+son état d'avant et n'a pas été refait : transmettre. Si le Mac a redémarré, voir la règle des 24 h en haut de la page.
 
 ## Ensuite, si vous le voulez (vos actions)
 

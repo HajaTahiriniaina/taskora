@@ -3,7 +3,7 @@
 # pile de production, les sondes 10/s et les contrôles : gestes 1 à 5 avec le vrai go-retrait.sh (cible : dernier
 # commit avant R6), puis go-retrait-6.sh vers HEAD, avec refus, pannes, kill -9, reprise et retours. Les anciennes
 # variables restent dans le .env, comme en production.
-# shellcheck disable=SC2154 # variables et fonctions de rehearsal-retrait.sh
+# shellcheck disable=SC2034,SC2154 # variables et fonctions de rehearsal-retrait.sh
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 
 etape G15 "gestes 1 à 5, sans retour, cible ${CIBLE:0:12}"
@@ -23,6 +23,7 @@ AVANT_I=$(image_de identity) && AVANT_B=$(image_de board) || die "images d'avant
 N_INV=0
 vraie_invitation() { # e-mail inconnu invité, puis inscrit : le claim d'identity vers board crée l'adhésion
   local j c
+  expect "$1 : données intactes avant de nouvelles lignes" "$(donnees | cksum)" "$(cksum <<< "$D0")"
   N_INV=$((N_INV + 1))
   TOKEN=$(connexion recette@exemple.test) || { ko "$1 : connexion"; return; }
   c=$(json -o /dev/null -w '%{http_code}' --data "{\"email\":\"nouveau$N_INV@exemple.test\"}" "$BASE/api/boards/$BOARD/members")
@@ -39,7 +40,7 @@ en_attente() { # en_attente SERVICE DESTINATION JOURNAL ; pose MSG
   [[ "$MSG" =~ ^[0-9]+$ ]] || { ko "aucun message $2 livré à rejouer"; MSG=0; return; }
   (
     fin=$((SECONDS + 600))
-    until grep -qF "recréation de $1" "$OUT"/logs/*-"$3".log 2> /dev/null; do [ "$SECONDS" -lt "$fin" ] || exit 1; sleep 0.2; done
+    until grep -qF "recréation de $1 (coupure" "$OUT"/logs/*-"$3".log 2> /dev/null; do [ "$SECONDS" -lt "$fin" ] || exit 1; sleep 0.2; done
     sql "update $1.outbox_message set status='PENDING', delivered_at=null, available_at=utc_timestamp(6) + interval 40 second where id=$MSG"
     sql "select status from $1.outbox_message where id=$MSG" > "$OUT/logs/message-$1.txt"
   ) &

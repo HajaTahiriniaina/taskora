@@ -17,7 +17,12 @@ set -u -o pipefail
 OPS=$(cd "$(dirname "$0")" && pwd)
 export D="${D_RETRAIT:-$HOME/taskora-backups/retrait-symfony}"
 USAGE="usage : go-retrait-6.sh preparer <commit> | sauvegarde | identity | board | retour <board|identity>"
-stop() { echo "ARRET : $* (la production n'a pas été touchée par cette commande)"; exit 1; }
+REPRIS="" # service coupé par un lancement précédent, que celui-ci vient de remettre en état
+stop() {
+  if [ -n "$REPRIS" ]; then echo "ARRET : $* (cette commande a remis $REPRIS dans son état d'avant, et rien changé d'autre ; $REPRIS n'est PAS refait)"
+  else echo "ARRET : $* (la production n'a pas été touchée par cette commande)"; fi
+  exit 1
+}
 GESTE="${1:-}"
 CIBLE="${2:-}"
 case "$GESTE:$#" in
@@ -149,7 +154,9 @@ vides() { # vides LISTE SERVICE VARIABLE... : variables absentes ou vides dans l
     jq -r --arg s "$s" --arg v "$*" '.services[$s].environment as $e | if ($e | type) != "object" then error("illisible") else . end
       | $v | split(" ")[] | select((($e[.] // "") | tostring | test("^\\s*$")))' 2> /dev/null
 }
+# shellcheck disable=SC2034 # lues par indirection
 OBLIG_identity="INVITATION_CLAIM_URL INVITATION_CLAIM_SECRET"
+# shellcheck disable=SC2034 # lue par indirection
 OBLIG_board="INTERNAL_SECRET_IDENTITY_TO_BOARD NOTIFICATION_INTERNAL_URL INTERNAL_SECRET_BOARD_TO_NOTIFICATION STORAGE_INTERNAL_URL INTERNAL_SECRET_BOARD_TO_ATTACHMENT"
 # Dans le conteneur : aucune variable vide (ou, avec « absentes », aucune présente). Noms seulement.
 dans_conteneur() { # dans_conteneur presentes|absentes SERVICE VARIABLE...
@@ -178,7 +185,7 @@ sorties_board() {
 outbox_vide() {
   local fin=$((SECONDS + ATTENTE)) r p f
   while :; do
-    r=$(dbq 'select sum(status="PENDING"),sum(status="FAILED"),count(*) from (select status from board.outbox_message union all select status from identity.outbox_message union all select "FIN") t' < /dev/null 2> /dev/null) || r=""
+    r=$(borne "$BORNE" docker compose exec -T database sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -N -e "$0"' 'select sum(status="PENDING"),sum(status="FAILED"),count(*) from (select status from board.outbox_message union all select status from identity.outbox_message union all select "FIN") t' 2> /dev/null) || r=""
     read -r p f _ <<< "$r"
     [[ "$p" =~ ^[0-9]+$ && "$f" =~ ^[0-9]+$ ]] || { echo "outbox illisible"; return 1; }
     [ "$f" = 0 ] || { echo "outbox : $f message(s) FAILED"; return 1; }
@@ -209,20 +216,22 @@ relever_board() {
   local v
   rm -f "$D/verify-r6/baseline.json"
   # Conteneur en uid 10001 ; dossier dédié seulement (comme verify_baseline de session.sh).
-  mkdir -p -m 700 "$D/verify-r6" && chmod 777 "$D/verify-r6" || return 1
-  avec "$AVANT" run --rm --no-deps -T -v "$D/verify-r6:/verify" board --board.verify=baseline \
-    --board.verify.baseline-file=/verify/baseline.json > "$D/verify-r6-baseline.log" 2>&1 && [ -s "$D/verify-r6/baseline.json" ] ||
+  mkdir -p "$D/verify-r6" && chmod 777 "$D/verify-r6" || return 1
+  (umask 077 && avec "$AVANT" run --rm --no-deps -T -v "$D/verify-r6:/verify" board --board.verify=baseline \
+    --board.verify.baseline-file=/verify/baseline.json > "$D/verify-r6-baseline.log" 2>&1) && [ -s "$D/verify-r6/baseline.json" ] ||
     { echo "verify=baseline de board : échec (journal : $D/verify-r6-baseline.log)"; return 1; }
   echo "verify=baseline de board : relevé"
 }
 verifier_board() { # verify=check de board contre ce relevé ; nombres seulement
-  local v
-  v=$(verify_check r6 < /dev/null 2>&1) || v=""
+  local v r=0
+  v=$(avec "$COMPOSE_FILE" run --rm --no-deps -T -v "$D/verify-r6:/verify" board --board.verify=check \
+    --board.verify.baseline-file=/verify/baseline.json 2>&1) || r=$?
   grep -E '^(V[0-9A-Za-z_.]*|verify\.[a-z]+)=' <<< "$v" | tr '\n' ' '
-  [ "$(tail -n 1 <<< "$v")" = 'exit=0' ] || { echo "verify=check de board : échec"; return 1; }
+  [ "$r" = 0 ] && grep -qE '^verify\.|^V[0-9]' <<< "$v" || { echo "verify=check de board : échec (code $r)"; return 1; }
   echo "verify=check de board : vert"
 }
 sonder() { # sonder SERVICE CHEMIN : une requête avec jeton toutes les 0,1 s environ
+  (umask 077; : > "$D/sonde-6-$1.log")
   (while kill -0 $$ 2> /dev/null; do
     c=$(api -m 1 -o /dev/null -w '%{http_code}' "$BASE$2")
     perl -MTime::HiRes=time -e 'printf "%.3f %s\n", time, $ARGV[0]' "$c"
@@ -230,9 +239,9 @@ sonder() { # sonder SERVICE CHEMIN : une requête avec jeton toutes les 0,1 s en
   done > "$D/sonde-6-$1.log") &
   SONDES_M="$!"
 }
-coupure() { # coupure SERVICE
-  awk -v s="$1" 'NF == 2 { if ($2 != "200") { if (!debut) debut = $1; fin = 0; n++ } else { if (debut && !fin) fin = $1; t++ } }
-    END { if (!t || (debut && !fin)) exit 1; printf "coupure mesurée de %s : %.1f s (%d requêtes sans 200)\n", s, (debut ? fin - debut : 0), n }' "$D/sonde-6-$1.log"
+coupure() { # coupure SERVICE ; un dernier échantillon sans 200, service déjà revenu, ne l'annule pas
+  awk -v s="$1" 'NF == 2 { if ($2 != "200") { if (!debut) debut = $1; if (fin) vu = fin; fin = 0; n++ } else { if (debut && !fin) fin = $1; t++ } }
+    END { if (!fin) fin = vu;  if (!t || (debut && !fin)) exit 1; printf "coupure mesurée de %s : %.1f s (%d requêtes sans 200)\n", s, (debut ? fin - debut : 0), n }' "$D/sonde-6-$1.log"
 }
 # Avant tout changement : le retour a ses copies compose, son image, et le .env porte encore les anciennes lignes.
 retour_possible() { # retour_possible SERVICE
@@ -260,6 +269,7 @@ exec 3>&1 4>&2 > "$TUBE" 2>&1
 exec 5>&1
 rm -f "$TUBE"
 CHANGE=""
+# shellcheck disable=SC2034 # lue par sondes_arret (go-retrait.sh)
 SONDES_M=""
 VERROU=""
 
@@ -283,12 +293,15 @@ revenir() { # revenir SERVICE : image et compose d'avant
     [ "$s" = identity ] || sorties_board || ko=1
   else ko=1; fi
   if [ "$ko" != 0 ]; then
-    echo "RETOUR NON CONFIRME ($s) : transmettre cette sortie. Retour à relancer : bash $OPS/go-retrait-6.sh retour $s"
+    echo "RETOUR NON CONFIRME ($s) : transmettre cette sortie avant toute autre commande. Si on vous le demande, relancer : bash $OPS/go-retrait-6.sh retour $s"
     return 1
   fi
   etat_pose "$s" retour
   echo "RETOUR CONFIRME ($s) : image et compose d'avant."
-  [ "$s" = identity ] || echo "identity garde la nouvelle version. Ne rien lancer d'autre que « board » ou « retour identity »."
+  if [ "$s" = board ]; then
+    echo "INTERDIT MAINTENANT : docker compose up. Il recréerait l'ancien board avec les réglages du geste 6, et les tableaux ne démarreraient plus."
+    echo "identity garde la nouvelle version. Suite : « board » (rejouer) ou « retour identity » (tout revenir) ; seule cette dernière lève l'interdiction."
+  fi
 }
 sortie() {
   local rc=$?
@@ -322,6 +335,7 @@ for g in board identity; do
   [ "${DRY:-0}" != 1 ] || stop "état inachevé : relancer sans DRY (retour d'abord)"
   # En sous-shell : « revenir » ignore les signaux, ce qui ne doit pas durer pour la suite.
   (revenir "$g") || { echo "ARRET : retour de $g, coupé, non confirmé"; exit 1; }
+  REPRIS=$g
   [ "$GESTE $CIBLE" != "retour $g" ] || exit 0
 done
 
@@ -422,6 +436,7 @@ if [ "$GESTE" = preparer ]; then
   git -C "$SRC" archive "$COMMIT" services | tar -x -C "$sources" || stop "extraction du commit"
   for s in identity board; do
     echo "construction de $s"
+    (umask 077; : > "$D/build-$s-$COURT.log")
     docker build --label "org.opencontainers.image.revision=$COMMIT" --build-arg "MAVEN_MIRROR_URL=${MAVEN_MIRROR_URL:-}" \
       -f "$sources/services/$s-service/Dockerfile" -t "$PROJET-$s:geste-6-$COURT" "$sources/services" > "$D/build-$s-$COURT.log" 2>&1 ||
       { tail -20 "$D/build-$s-$COURT.log"; stop "construction de $s en échec (journal : $D/build-$s-$COURT.log)"; }
@@ -461,6 +476,10 @@ S=$GESTE
 case "$S" in identity) CHEMIN=/api/me ;; *) CHEMIN=/api/boards ;; esac
 APRES=$(image_id "$PROJET-$S:geste-6-$COURT") && [ -n "$APRES" ] || stop "image de $S non préparée"
 retour_possible "$S" || stop "retour impossible : $S n'est pas touché"
+# Le conteneur en marche est bien celui que le retour remettrait.
+[ "$(id_de "$S")" = "$(etat_lit "img_${S}_avant")" ] || stop "$S n'a plus l'image relevée à la sauvegarde : transmettre cette sortie"
+v=$(recrees "$AVANT" "$S") || stop "simulation sur le compose d'avant en échec"
+[ -z "$v" ] || stop "$S ne correspond plus au compose d'avant : transmettre cette sortie"
 # Jeton d'AVANT le changement : il doit rester accepté.
 jeton_recette || stop "jeton de recette indisponible (trousseau, RECETTE_EMAIL)"
 for x in /api/me /api/boards; do [ "$(avec_jeton "$x")" = 200 ] || stop "$x refuse le jeton de recette"; done

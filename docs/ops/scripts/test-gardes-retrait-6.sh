@@ -116,7 +116,8 @@ case "$1" in
       *--dry-run*)
         case "$a" in
           *"import gateway") if ancien; then f=recree-avant; else f=recree-apres; fi; [ ! -f "$S/$f" ] || echo " Container $P-web-1  Recreate" ;;
-          *) echo " Container $P-$dernier-1  Recreate"; [ ! -f "$S/trop" ] || echo " Container $P-attachment-1  Recreate" ;;
+          *) if ancien && [ "${COMPOSE_FILE#*compose-6-avant}" != "$COMPOSE_FILE" ]; then echo " Container $P-$dernier-1  Running"; exit 0; fi
+            echo " Container $P-$dernier-1  Recreate"; [ ! -f "$S/trop" ] || echo " Container $P-attachment-1  Recreate" ;;
         esac ;;
       *" up "*)
         lu "latest-$dernier" "sha256:vieux-$dernier" > "$S/img-$dernier"
@@ -307,6 +308,7 @@ expect "retour DRY : rien de changé" "$(changements)" 0
 jouer "retour board"
 reussit "retour board" "RETOUR CONFIRME (board)"
 expect "retour board : image" "$(img board)" sha256:vieux-board
+dit "retour board : up interdit" "$O" "INTERDIT MAINTENANT : docker compose up"
 dit "retour board : compose d'avant" "$(cat "$S/fichiers-board")" "$D/compose-6-avant/1-docker-compose.yml:$T/hors/surcouche.yml"
 dit "retour board : ancienne variable transmise" "$(cat "$S/env-board")" "INTERNAL_SECRET_BOARD_TO_SYMFONY="
 expect "retour board : checkout inchangé" "$(tete)" "$CIBLE"
@@ -358,11 +360,12 @@ jusqua identity
 echo 1 > "$S/verify"
 echec board "invariants de board" "verify=check de board : échec"
 
-# Double Ctrl-C pendant le geste : retour mené à son terme.
+# Double Ctrl-C, ou fenêtre fermée, pendant le geste : retour mené à son terme.
+for sig in INT HUP; do
 jusqua sauvegarde
 rm -f "$D/marque"
 # INT rétabli : bash l'ignore pour un processus lancé en arrière-plan.
-perl -e '$SIG{INT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV' /usr/bin/env -i HOME="$T/home" TMPDIR="${TMPDIR:-/tmp}" PATH="$T/shims:/usr/bin:/bin:/usr/sbin:/sbin" \
+perl -e '$SIG{INT} = $SIG{HUP} = "DEFAULT"; setpgrp(0, 0); exec @ARGV' /usr/bin/env -i HOME="$T/home" TMPDIR="${TMPDIR:-/tmp}" PATH="$T/shims:/usr/bin:/bin:/usr/sbin:/sbin" \
   LANG=en_US.UTF-8 STUB_DIR="$S" STUB_PROD="$T/prod" STUB_HORS="$T/hors/surcouche.yml" STUB_PROJET="$PROJ" TASKORA_PROJECT="$PROJ" \
   TASKORA_CHECKOUT="$T/prod" TASKORA_URL=http://127.0.0.1:1 PRECONTROLE_MIN_H=0 RECETTE_EMAIL=recette@exemple.test D_RETRAIT="$D" \
   RETRAIT_ATTENTE_S=4 RETRAIT_OBSERVATION_S=1 RETRAIT_BORNE_S=20 RETRAIT_PANNE=identity:attente \
@@ -370,14 +373,29 @@ perl -e '$SIG{INT} = "DEFAULT"; setpgrp(0, 0); exec @ARGV' /usr/bin/env -i HOME=
 PG=$!
 fin=$((SECONDS + 60))
 until [ -f "$D/marque" ] || [ "$SECONDS" -ge "$fin" ]; do sleep 0.2; done
-kill -INT -- "-$PG"
+kill -$sig -- "-$PG"
 sleep 0.5
-kill -INT -- "-$PG" 2> /dev/null
+kill -$sig -- "-$PG" 2> /dev/null
 wait "$PG"
-expect "double Ctrl-C : code" "$?" 130
-dit "double Ctrl-C : retour" "$(cat "$T/ctrl-c.log")" "RETOUR CONFIRME (identity)"
-expect "double Ctrl-C : image d'avant" "$(img identity)" sha256:vieux-identity
+expect "double $sig : code" "$?" 130
+dit "double $sig : retour" "$(cat "$T/ctrl-c.log")" "RETOUR CONFIRME (identity)"
+expect "double $sig : image d'avant" "$(img identity)" sha256:vieux-identity
 cat "$T/ctrl-c.log" >> "$SORTIES"
+done
+
+# Reprise suivie d'une porte rouge : le message ne dit pas que rien n'a été touché.
+jusqua sauvegarde
+jouer identity RETRAIT_PANNE=identity:coupure
+echo "0 1 5" > "$S/outbox"
+jouer identity
+expect "reprise puis porte rouge : code" "$R" 1
+dit "reprise puis porte rouge : motif" "$O" "remis identity dans son état d'avant"
+tait "reprise puis porte rouge" "$O" "la production n'a pas été touchée"
+# Conteneur changé depuis la sauvegarde : le retour remettrait autre chose.
+jusqua sauvegarde
+echo sha256:autre > "$S/img-identity"
+jouer identity
+refuse "image changée depuis la sauvegarde" "n'a plus l'image relevée"
 
 # ---------------------------------------------------------------- aucune valeur affichée ni passée en argument
 for x in valeur- jeton-factice motdepasse-factice; do
