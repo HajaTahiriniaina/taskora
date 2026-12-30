@@ -21,6 +21,10 @@ const config: CapacitorConfig = {
       },
       iosIsEncryption: true,
     },
+    // Fond clair : icônes sombres dans les barres système, même avec le thème sombre du téléphone.
+    SystemBars: {
+      style: 'LIGHT',
+    },
   },
   server: {
     androidScheme: 'https',

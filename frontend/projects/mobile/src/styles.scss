@@ -3,7 +3,22 @@
 @import '@ionic/angular/css/normalize.css';
 @import '@ionic/angular/css/structure.css';
 @import '@ionic/angular/css/typography.css';
+@import '@ionic/angular/css/padding.css';
 
 :root {
   color-scheme: light;
+}
+
+// Affichage bord à bord (API 37) : l'en-tête d'Ionic gère la barre d'état ; le contenu doit encore
+// s'écarter de la barre de navigation et des encoches en paysage.
+ion-content {
+  --padding-top: 16px;
+  --padding-bottom: calc(16px + var(--ion-safe-area-bottom, 0px));
+  --padding-start: calc(16px + var(--ion-safe-area-left, 0px));
+  --padding-end: calc(16px + var(--ion-safe-area-right, 0px));
+}
+
+// Contraste suffisant sur fond blanc (WCAG AA).
+.tk-error {
+  color: #a4161a;
 }

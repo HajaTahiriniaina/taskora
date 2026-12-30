@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Avant super.onCreate : le pont est construit à cet appel.
+        registerPlugin(DatabaseHeaderPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -1,0 +1,24 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">Contrôle technique</ion-title>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  <p data-testid="control-value" role="status">{{ value() }}</p>
+  <p data-testid="control-header">
+    Fichier sans en-tête SQLite en clair : {{ label(notPlain(proof().headerIsPlain)) }}
+  </p>
+  <p data-testid="control-key">
+    Ouverture refusée sans la clé : {{ label(proof().opensOnlyWithKey) }}
+  </p>
+  <p data-testid="control-server" role="status">Serveur : {{ server() }}</p>
+  @if (error(); as text) {
+    <p class="tk-error" data-testid="control-error" role="alert">{{ text }}</p>
+  }
+  <ion-button data-testid="control-write" expand="block" [disabled]="busy()" (click)="write()">
+    Écrire et relire
+  </ion-button>
+  <ion-button data-testid="control-back" expand="block" fill="clear" (click)="back()">
+    Retour
+  </ion-button>
+</ion-content>

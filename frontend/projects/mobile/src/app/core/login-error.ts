@@ -1,0 +1,47 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TimeoutError } from 'rxjs';
+
+/** Version construite sans adresse de serveur. */
+export class ServerNotConfiguredError extends Error {}
+
+const GENERIC = 'Une erreur est survenue.';
+const UNREACHABLE = 'Serveur injoignable. Vérifiez la connexion, puis réessayez.';
+
+/** Message affiché après un échec de connexion, sans détail technique. */
+export function loginErrorMessage(error: unknown): string {
+  if (error instanceof ServerNotConfiguredError) {
+    return 'Aucune adresse de serveur n’est configurée dans cette version.';
+  }
+  if (error instanceof TimeoutError) {
+    return UNREACHABLE;
+  }
+  if (!(error instanceof HttpErrorResponse)) {
+    return GENERIC;
+  }
+  switch (error.status) {
+    case 0:
+      return UNREACHABLE;
+    case 400:
+      return (error.error as null | { error?: string })?.error || GENERIC;
+    case 401:
+      return 'E-mail ou mot de passe incorrect.';
+    case 429:
+      return `Trop de tentatives de connexion. ${retryAdvice(error.headers.get('Retry-After'))}`;
+    case 502:
+    case 503:
+    case 504:
+      return 'Le service est momentanément indisponible. Réessayez plus tard.';
+    default:
+      return GENERIC;
+  }
+}
+
+/** Seul un nombre de secondes strictement positif est pris en compte. */
+function retryAdvice(retryAfter: null | string): string {
+  const seconds = /^\d+$/.test(retryAfter ?? '') ? Number(retryAfter) : 0;
+  if (seconds <= 0) {
+    return 'Réessayez plus tard.';
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return `Réessayez dans ${minutes} ${minutes > 1 ? 'minutes' : 'minute'}.`;
+}
