@@ -41,8 +41,9 @@ class CorsSameOriginWebTest extends AbstractCorsTest {
     List<LoggedRequest> received =
         FIX.server(service).findAll(anyRequestedFor(urlPathEqualTo(path)));
     assertThat(received).hasSize(1);
-    assertThat(received.get(0).getMethod().getName()).isEqualTo(method);
-    assertThat(received.get(0).header("Origin").values()).containsExactly("http://localhost:8080");
-    assertThat(received.get(0).getBody()).isEqualTo(body);
+    assertThat(received.getFirst().getMethod().getName()).isEqualTo(method);
+    assertThat(received.getFirst().header("Origin").values())
+        .containsExactly("http://localhost:8080");
+    assertThat(received.getFirst().getBody()).isEqualTo(body);
   }
 }

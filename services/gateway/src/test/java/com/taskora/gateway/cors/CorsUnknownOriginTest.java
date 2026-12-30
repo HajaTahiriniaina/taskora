@@ -24,7 +24,7 @@ class CorsUnknownOriginTest extends AbstractCorsTest {
     }
 
     String[] with(String... more) {
-      return Stream.concat(values.stream().map(v -> origin(v)), Stream.of(more))
+      return Stream.concat(values.stream().map(CorsAssertions::origin), Stream.of(more))
           .toArray(String[]::new);
     }
   }

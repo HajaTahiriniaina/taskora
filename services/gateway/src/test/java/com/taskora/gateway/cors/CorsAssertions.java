@@ -87,7 +87,7 @@ final class CorsAssertions {
 
   private static List<String> comparable(RawHttp.Response r) {
     return r.headers().stream()
-        .filter(h -> !h[0].equalsIgnoreCase("Date") && !h[0].equalsIgnoreCase("Retry-After"))
+        .filter(h -> !"Date".equalsIgnoreCase(h[0]) && !"Retry-After".equalsIgnoreCase(h[0]))
         .map(h -> h[0].toLowerCase(Locale.ROOT) + ": " + h[1])
         .toList();
   }
