@@ -10,7 +10,8 @@ remplacent. Cinq étapes, appelées « gestes », une commande chacune. Aucune d
 - **Rien entre les gestes** : ne pas lancer `docker compose up`, ne jamais ajouter `--remove-orphans`, ne pas
   redémarrer le Mac ni Docker, ne rien changer dans le dossier TrelloScoplan ni dans son fichier `.env`.
 - Si quelque chose échoue pendant un geste, le script revient seul en arrière et écrit `RETOUR CONFIRME`.
-- Si le script écrit `ARRET`, rien n'a été changé par la commande : copier tout ce qui est affiché et le transmettre.
+- Si le script écrit `ARRET`, `ROUGE` ou `RETOUR NON CONFIRME` : ne rien lancer d'autre, copier tout ce qui est
+  affiché et le transmettre.
 - Le journal de chaque commande est gardé dans le dossier `taskora-backups/retrait-symfony` de votre dossier
   personnel, avec la sauvegarde.
 
@@ -31,6 +32,8 @@ une seconde fois.
 ```bash
 security add-generic-password -s taskora-recette -a ADRESSE -w
 ```
+
+Si la réponse est « already exists », le mot de passe est déjà rangé : c'est normal, continuer.
 
 ## Avant le jour du go
 
