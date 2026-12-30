@@ -102,6 +102,7 @@ public final class RecordingUpstream implements Closeable {
   private final AtomicInteger connections = new AtomicInteger();
   private final AtomicInteger open = new AtomicInteger();
   private volatile Mode mode = Mode.RESPOND;
+  private volatile int status = 200;
   private volatile boolean closed;
 
   public RecordingUpstream() {
@@ -117,15 +118,20 @@ public final class RecordingUpstream implements Closeable {
     return "127.0.0.1:" + server.getLocalPort();
   }
 
-  /** Toutes les clés d'amont de la fixture vers cet amont. */
-  public Map<String, String> allKeys() {
+  /** Les cinq services de la fixture vers cet amont. */
+  public Map<String, String> allServices() {
     Map<String, String> m = new LinkedHashMap<>();
-    GatewayFixture.KEYS.forEach(k -> m.put(k, hostPort()));
+    GatewayFixture.SERVICES.forEach(k -> m.put(k, hostPort()));
     return m;
   }
 
   public void mode(Mode next) {
     this.mode = next;
+  }
+
+  /** Statut des réponses courtes suivantes (200 par défaut). */
+  public void status(int next) {
+    this.status = next;
   }
 
   public List<Exchange> exchanges() {
@@ -139,6 +145,7 @@ public final class RecordingUpstream implements Closeable {
   public void reset() {
     exchanges.clear();
     mode = Mode.RESPOND;
+    status = 200;
   }
 
   private void acceptLoop() {
@@ -199,7 +206,7 @@ public final class RecordingUpstream implements Closeable {
           }
           case HUGE_RESPONSE -> {
             current.over = false;
-            out.write(head(HUGE));
+            out.write(head(200, HUGE));
             byte[] block = new byte[65_536];
             for (long sent = 0; sent < HUGE; sent += block.length) {
               out.write(block);
@@ -207,7 +214,7 @@ public final class RecordingUpstream implements Closeable {
             current.over = true;
           }
           default -> {
-            out.write(head(2));
+            out.write(head(status, 2));
             out.write("ok".getBytes(StandardCharsets.US_ASCII));
             out.flush();
             if (applied == Mode.RESPOND_THEN_CLOSE) {
@@ -226,8 +233,12 @@ public final class RecordingUpstream implements Closeable {
     }
   }
 
-  private static byte[] head(long length) {
-    return ("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: " + length + "\r\n\r\n")
+  private static byte[] head(int status, long length) {
+    return ("HTTP/1.1 "
+            + status
+            + " Test\r\nContent-Type: text/plain\r\nContent-Length: "
+            + length
+            + "\r\n\r\n")
         .getBytes(StandardCharsets.ISO_8859_1);
   }
 

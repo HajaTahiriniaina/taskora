@@ -27,7 +27,7 @@ class PublicRouteIdentityUnreachableTest {
       "{\"error\":\"Erreur interne du serveur.\"}".getBytes(StandardCharsets.UTF_8);
 
   private static final GatewayFixture FIX =
-      GatewayFixture.create(Map.of("IDENTITY_UPSTREAM", "127.0.0.1:" + closedPort()));
+      GatewayFixture.create(Map.of("IDENTITY", "127.0.0.1:" + closedPort()));
 
   private static int closedPort() {
     try (ServerSocket s = new ServerSocket(0)) {

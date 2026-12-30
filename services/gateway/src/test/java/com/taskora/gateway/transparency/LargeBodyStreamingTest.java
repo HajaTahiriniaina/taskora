@@ -42,11 +42,11 @@ class LargeBodyStreamingTest {
   private static final long SAMPLING_PAUSE_MILLIS = 20;
 
   private static final RawUpstream UPSTREAM = new RawUpstream(LargeBodyStreamingTest::script);
-  private static final GatewayFixture FIX = GatewayFixture.create(allKeysTo(UPSTREAM), "60s");
+  private static final GatewayFixture FIX = GatewayFixture.create(allServicesTo(UPSTREAM), "60s");
 
-  private static Map<String, String> allKeysTo(RawUpstream upstream) {
+  private static Map<String, String> allServicesTo(RawUpstream upstream) {
     Map<String, String> m = new LinkedHashMap<>();
-    GatewayFixture.KEYS.forEach(k -> m.put(k, upstream.hostPort()));
+    GatewayFixture.SERVICES.forEach(k -> m.put(k, upstream.hostPort()));
     return m;
   }
 

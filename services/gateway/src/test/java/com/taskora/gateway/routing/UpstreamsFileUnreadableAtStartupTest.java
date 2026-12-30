@@ -21,7 +21,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 /**
  * SC-GW-019 (G-ADR-12) — fichier d'amonts illisible AU DÉMARRAGE : santé 503, 503 sur /api/**,
- * jamais Symfony par défaut ; la gateway en sort seule dès que le fichier est lisible.
+ * aucun amont appelé ; la gateway en sort seule dès que le fichier est lisible.
  */
 class UpstreamsFileUnreadableAtStartupTest {
   private static final GatewayFixture FIX = GatewayFixture.create(Map.of());
@@ -35,7 +35,7 @@ class UpstreamsFileUnreadableAtStartupTest {
         // rien à créer
       }
       case "sans droit de lecture" -> {
-        Files.writeString(file, FIX.upstreamsContent(Map.of()));
+        Files.writeString(file, FIX.upstreamsContent());
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("---------"));
         if (Files.isReadable(file)) {
           // exécution en root : un répertoire reste illisible comme fichier
@@ -44,6 +44,12 @@ class UpstreamsFileUnreadableAtStartupTest {
         }
       }
       case "vide" -> Files.writeString(file, "");
+      case "gel seul" ->
+          Files.writeString(file, "map \"\" $identity_write_freeze { default \"off\"; }\n");
+      case "tranche illisible seule" ->
+          Files.writeString(file, "map \"\" $upstream_identity { default api:80 }\n");
+      case "commentaires seuls" ->
+          Files.writeString(file, "# map \"\" $upstream_api_gateway { default \"legacy\"; }\n");
       default ->
           Files.writeString(
               file,
@@ -52,7 +58,16 @@ class UpstreamsFileUnreadableAtStartupTest {
   }
 
   @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"absent", "sans droit de lecture", "vide", "sans ligne reconnue"})
+  @ValueSource(
+      strings = {
+        "absent",
+        "sans droit de lecture",
+        "vide",
+        "sans ligne reconnue",
+        "gel seul",
+        "tranche illisible seule",
+        "commentaires seuls"
+      })
   @DisplayName(
       "SC-GW-019 — démarrage sans fichier d'amonts lisible : santé 503, /api/** en 503, puis UP sans redémarrage")
   void startupWithoutReadableFileServesNothing(String state) throws IOException {
@@ -63,15 +78,7 @@ class UpstreamsFileUnreadableAtStartupTest {
     try (ConfigurableApplicationContext context =
         new SpringApplicationBuilder(com.taskora.gateway.GatewayApplication.class)
             .web(WebApplicationType.REACTIVE)
-            // En ARGUMENTS : « properties(…) » ne pose que des valeurs par défaut,
-            // qu'application.yml
-            // écrase (server.port: 8080, le port de la pile de production).
-            .run(
-                "--server.port=0",
-                "--server.address=127.0.0.1",
-                "--GATEWAY_UPSTREAMS_FILE=" + file,
-                "--GATEWAY_UPSTREAMS_POLL=100ms",
-                "--JWT_PUBLIC_KEY_PATH=" + FIX.publicKeyFile)) {
+            .run(FIX.arguments(file))) {
       int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
       String bearer = FIX.bearer("camille@exemple.fr");
 
@@ -91,14 +98,13 @@ class UpstreamsFileUnreadableAtStartupTest {
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwx------"));
         Files.delete(file);
       }
-      Files.writeString(file, FIX.upstreamsContent(Map.of()));
+      Files.writeString(file, FIX.upstreamsContent());
 
       await()
           .atMost(Duration.ofSeconds(10))
           .untilAsserted(() ->
               assertThat(RawHttp.send(port, "GET", "/actuator/health").status()).isEqualTo(200));
-      assertThat(RawHttp.send(port, "GET", "/api/boards", bearer).bodyText())
-          .isEqualTo("BOARD_T1_UPSTREAM");
+      assertThat(RawHttp.send(port, "GET", "/api/boards", bearer).bodyText()).isEqualTo("BOARD");
     }
   }
 }

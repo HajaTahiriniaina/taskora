@@ -122,7 +122,7 @@ class InternalPathsNeverRoutedTest {
     assertThat(a.status())
         .as("segment « internal » non initial : route notification")
         .isEqualTo(200);
-    assertThat(a.bodyText()).isEqualTo("NOTIFICATION_T1_UPSTREAM");
+    assertThat(a.bodyText()).isEqualTo("NOTIFICATION");
     assertThat(b.status()).isEqualTo(200);
   }
 }

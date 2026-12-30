@@ -9,9 +9,9 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * Tant que les amonts n'ont jamais été lus, tout {@code /api/} répond 503 sans appel, avant même le
- * contrôle du jeton (G-ADR-12) : appeler les services par défaut annulerait en silence les réglages
- * du fichier. Cela vaut aussi pour la santé publique et les routes sans service.
+ * Tant que le fichier d'amonts n'a jamais été lu, tout {@code /api/} répond 503 sans appel, avant
+ * même le contrôle du jeton (G-ADR-12) : appeler les services par défaut annulerait en silence les
+ * réglages du fichier. Cela vaut aussi pour la santé publique et les routes sans service.
  */
 @Component
 public final class UpstreamReadinessFilter implements WebFilter, Ordered {

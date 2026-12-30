@@ -51,7 +51,7 @@ class LoginLimitSwitchTest {
   @DisplayName(
       "SC-GW-007 / G-ADR-8 — par défaut, 15 échecs de connexion consécutifs : aucun 429, identity appelée 15 fois")
   void noRateLimitByDefault() {
-    FIX.server("IDENTITY_UPSTREAM")
+    FIX.server("IDENTITY")
         .stubFor(
             com.github.tomakehurst.wiremock.client.WireMock.post(
                     com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo("/api/auth/login"))
@@ -72,6 +72,6 @@ class LoginLimitSwitchTest {
       assertThat(r.status()).isEqualTo(401);
       assertThat(r.hasHeader("Retry-After")).isFalse();
     }
-    assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents()).hasSize(15);
+    assertThat(FIX.server("IDENTITY").getAllServeEvents()).hasSize(15);
   }
 }

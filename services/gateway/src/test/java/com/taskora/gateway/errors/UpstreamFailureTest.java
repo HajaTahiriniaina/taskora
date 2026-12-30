@@ -15,6 +15,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -32,14 +34,10 @@ class UpstreamFailureTest {
       "{\"error\":\"Erreur interne du serveur.\"}".getBytes(StandardCharsets.UTF_8);
   private static final String CLOSED_PORT = closedPort();
 
-  /** BOARD_T1 refusé, ATTACHMENT_T3 sans amont résoluble (port hors plage : format valide). */
+  /** Board refusé, attachment sans amont résoluble (port hors plage : format valide). */
   private static final GatewayFixture FIX =
       GatewayFixture.create(
-          Map.of(
-              "BOARD_T1_UPSTREAM",
-              "127.0.0.1:" + CLOSED_PORT,
-              "ATTACHMENT_T3_UPSTREAM",
-              "127.0.0.1:99999"));
+          Map.of("BOARD", "127.0.0.1:" + CLOSED_PORT, "ATTACHMENT", "127.0.0.1:99999"));
 
   private static String closedPort() {
     try (ServerSocket s = new ServerSocket(0)) {
@@ -83,23 +81,31 @@ class UpstreamFailureTest {
         .doesNotContain("wiremock");
   }
 
-  @Test
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "/api/boards",
+        "/api/cards/1",
+        "/api/boards/1/labels",
+        "/api/comments/1",
+        "/api/trash/cards/1"
+      })
   @DisplayName(
       "SC-GW-009 — connexion refusée par l'amont : 502 au corps exact, sans nom d'hôte ni trace")
-  void refusedConnectionGives502() {
-    assertGatewayError(get("/api/boards"), 502);
+  void refusedConnectionGives502(String path) {
+    assertGatewayError(get(path), 502);
   }
 
   @Test
   @DisplayName(
-      "SC-GW-009 — un amont refusé n'affecte pas les autres familles (identity, board T2, attachment, notification)")
-  void otherFamiliesAreUnaffected() {
+      "SC-GW-009 — un service refusé et un autre à port hors plage n'affectent pas les autres services")
+  void otherServicesAreUnaffected() {
     assertGatewayError(get("/api/boards"), 502);
+    assertGatewayError(get("/api/attachments/1/content"), 503);
 
-    assertThat(get("/api/me").bodyText()).isEqualTo("IDENTITY_UPSTREAM");
-    assertThat(get("/api/cards/1").bodyText()).isEqualTo("BOARD_T2_UPSTREAM");
-    assertThat(get("/api/attachments/1/content").bodyText()).isEqualTo("ATTACHMENT_T1_UPSTREAM");
-    assertThat(get("/api/notifications").bodyText()).isEqualTo("NOTIFICATION_T1_UPSTREAM");
+    assertThat(get("/api/me").bodyText()).isEqualTo("IDENTITY");
+    assertThat(get("/api/notifications").bodyText()).isEqualTo("NOTIFICATION");
+    assertThat(get("/api/import/trello").bodyText()).isEqualTo("IMPORT");
     assertGatewayError(get("/api/boards"), 502);
   }
 
@@ -107,33 +113,35 @@ class UpstreamFailureTest {
   @DisplayName(
       "SC-GW-009 — délai de réponse dépassé : 504 au corps exact, avant la fin du délai de l'amont")
   void slowUpstreamGives504() {
-    FIX.server("BOARD_T2_UPSTREAM")
+    FIX.server("NOTIFICATION")
         .stubFor(
             any(anyUrl())
                 .atPriority(1)
                 .willReturn(aResponse().withStatus(200).withBody("tard").withFixedDelay(5000)));
     long start = System.nanoTime();
 
-    RawHttp.Response r = get("/api/cards/1");
+    RawHttp.Response r = get("/api/notifications");
     long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
 
     assertGatewayError(r, 504);
     assertThat(elapsedMillis)
         .as("répondu au délai configuré, pas à celui de l'amont")
         .isLessThan(4000);
-    assertThat(get("/api/me").bodyText())
-        .as("autres familles intactes")
-        .isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(get("/api/me").bodyText()).as("autres services intacts").isEqualTo("IDENTITY");
   }
 
-  @Test
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "/api/attachments/1/content",
+        "/api/cards/1/attachments",
+        "/api/attachments/1/preview"
+      })
   @DisplayName(
-      "SC-GW-009 — aucun amont résoluble pour la route (réglage hors plage sans repli) : 503 au corps exact")
-  void unresolvableUpstreamGives503() {
-    assertGatewayError(get("/api/attachments/1/preview"), 503);
-    assertThat(get("/api/attachments/1/content").bodyText())
-        .as("T1 intacte")
-        .isEqualTo("ATTACHMENT_T1_UPSTREAM");
+      "SC-GW-009 — aucun amont résoluble pour la route (port hors plage) : 503 au corps exact")
+  void unresolvableUpstreamGives503(String path) {
+    assertGatewayError(get(path), 503);
+    assertThat(get("/api/me").bodyText()).as("identity intact").isEqualTo("IDENTITY");
   }
 
   @Test
@@ -152,7 +160,7 @@ class UpstreamFailureTest {
   void upstreamOwnServerErrorsAreRelayedAsIs() {
     int[] statuses = {502, 503, 504};
     for (int status : statuses) {
-      FIX.server("IDENTITY_UPSTREAM")
+      FIX.server("IDENTITY")
           .stubFor(
               any(anyUrl())
                   .atPriority(1)

@@ -86,7 +86,7 @@ class IdentityHeadersStrippedTest {
     RawHttp.Response r = RawHttp.send(port, "GET", "/api/boards", headers);
 
     assertThat(r.status()).isEqualTo(200);
-    List<String> seen = headerNamesSeenBy("BOARD_T1_UPSTREAM");
+    List<String> seen = headerNamesSeenBy("BOARD");
     assertThat(seen).doesNotContain("x-user-id", "x-forwarded-user", "x-internal-secret");
     assertThat(seen).as("les autres en-têtes passent").contains("x-request-id", "authorization");
   }
@@ -109,7 +109,7 @@ class IdentityHeadersStrippedTest {
             "X-Forwarded-User: b");
 
     assertThat(r.status()).isEqualTo(200);
-    assertThat(headerNamesSeenBy("BOARD_T1_UPSTREAM"))
+    assertThat(headerNamesSeenBy("BOARD"))
         .noneMatch(n -> n.startsWith("x-internal-"))
         .doesNotContain("x-user-id", "x-forwarded-user");
   }
@@ -128,7 +128,7 @@ class IdentityHeadersStrippedTest {
             "X-Internal-Secret: s3cret-test");
 
     assertThat(r.status()).isEqualTo(200);
-    assertThat(headerNamesSeenBy("IDENTITY_UPSTREAM"))
+    assertThat(headerNamesSeenBy("IDENTITY"))
         .doesNotContain("x-user-id", "x-forwarded-user", "x-internal-secret");
   }
 
@@ -148,7 +148,7 @@ class IdentityHeadersStrippedTest {
   void noIdentityHeaderIsInjected() {
     RawHttp.send(port, "GET", "/api/boards", FIX.bearer("camille@exemple.fr"));
 
-    assertThat(headerNamesSeenBy("BOARD_T1_UPSTREAM"))
+    assertThat(headerNamesSeenBy("BOARD"))
         .noneMatch(n ->
             n.startsWith("x-user") || n.startsWith("x-internal") || "x-forwarded-user".equals(n));
   }

@@ -4,12 +4,11 @@ import static com.taskora.gateway.support.GatewayAnswers.assertNotFound;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import com.taskora.gateway.application.port.out.UpstreamSettingsSource;
-import com.taskora.gateway.domain.routing.Family;
+import com.taskora.gateway.adapter.out.upstreams.UpstreamsFileSource;
 import com.taskora.gateway.support.GatewayFixture;
-import com.taskora.gateway.support.JavaServices;
 import com.taskora.gateway.support.RawHttp;
 import com.taskora.gateway.support.RouteSamples;
+import com.taskora.gateway.support.UpstreamsFiles;
 import java.time.Duration;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -26,8 +25,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-BOARD-022, SC-ATTACH-050, SC-ATTACH-059, SC-NOTIF-036, SC-IMPORT-052 — un échantillon par
- * famille par la vraie gateway : la route, sa voisine sans service, et la commutation d'une seule
- * clé.
+ * groupe de routes par la vraie gateway : son service, sa voisine sans service, et l'ancienne clé
+ * de tranche sans effet.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RouteFamiliesThroughGatewayTest {
@@ -39,46 +38,60 @@ class RouteFamiliesThroughGatewayTest {
   }
 
   @LocalServerPort int port;
-  @Autowired UpstreamSettingsSource source;
+  @Autowired UpstreamsFileSource source;
 
   @BeforeEach
   void nominal() {
     FIX.resetAll();
-    FIX.writeUpstreams(Map.of());
-    awaitTarget("BOARD_T1_UPSTREAM", FIX.hostPort("BOARD_T1_UPSTREAM"));
-    for (String key : RouteSamples.BY_KEY.keySet()) {
-      awaitTarget(key, FIX.hostPort(key));
-    }
+    FIX.writeUpstreams();
+    awaitLimit(false);
   }
 
-  private void awaitTarget(String key, String hostPort) {
-    Family family = JavaServices.family(key);
+  private void awaitLimit(boolean on) {
     await()
         .atMost(Duration.ofSeconds(10))
-        .untilAsserted(() -> assertThat(source.current().hostPort(family)).isEqualTo(hostPort));
+        .untilAsserted(() -> assertThat(source.isOn()).isEqualTo(on));
   }
 
-  private String servedBy(String sample) {
-    String[] call = sample.split(" ");
-    RawHttp.Response r = RawHttp.send(port, call[0], call[1], FIX.bearer("camille@exemple.fr"));
+  private String servedBy(RouteSamples.Sample sample) {
+    RawHttp.Response r =
+        RawHttp.send(port, sample.method(), sample.path(), FIX.bearer("camille@exemple.fr"));
     return r.status() == 200 ? r.bodyText() : "HTTP " + r.status();
   }
 
-  static Stream<String> routedKeys() {
-    return GatewayFixture.KEYS.stream().filter(RouteSamples.BY_KEY::containsKey);
+  static Stream<RouteSamples.Sample> samples() {
+    return RouteSamples.ALL.stream();
   }
 
   @ParameterizedTest(name = "{0}")
-  @MethodSource("routedKeys")
+  @MethodSource("samples")
   @DisplayName(
-      "SC-BOARD-022, SC-ATTACH-050, SC-ATTACH-059, SC-IMPORT-052 — commuter une clé ne déplace que ses routes")
-  void switchingOneKeyMovesItsRoutesOnly(String key) {
-    String other = "ATTACHMENT_T4_UPSTREAM";
-    FIX.writeUpstreams(Map.of(key, FIX.hostPort(other)));
-    awaitTarget(key, FIX.hostPort(other));
+      "SC-BOARD-022, SC-ATTACH-050, SC-ATTACH-059, SC-IMPORT-052 — chaque groupe va à son service")
+  void eachSampleGoesToItsService(RouteSamples.Sample sample) {
+    assertThat(servedBy(sample)).isEqualTo(sample.service());
+    assertThat(FIX.totalHits()).isEqualTo(1);
+  }
 
-    RouteSamples.BY_KEY.forEach((k, sample) ->
-        assertThat(servedBy(sample)).as(sample).isEqualTo(k.equals(key) ? other : k));
+  static Stream<String> sliceVariables() {
+    return UpstreamsFiles.SLICE_VARIABLES.stream();
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("sliceVariables")
+  @DisplayName(
+      "SC-BOARD-022, SC-ATTACH-050, SC-ATTACH-059, SC-IMPORT-052 — une ancienne clé visant un autre service ne déplace aucune route")
+  void anOldSliceKeyMovesNothing(String variable) {
+    String other =
+        variable.startsWith("upstream_import") ? GatewayFixture.IDENTITY : GatewayFixture.IMPORT;
+    FIX.writeRaw(
+        UpstreamsFiles.withLine(
+            UpstreamsFiles.oldFormat("on"),
+            variable,
+            UpstreamsFiles.line(variable, FIX.hostPort(other))));
+    awaitLimit(true);
+
+    RouteSamples.ALL.forEach(
+        sample -> assertThat(servedBy(sample)).as(sample.request()).isEqualTo(sample.service()));
   }
 
   @ParameterizedTest(name = "{0} {1}")

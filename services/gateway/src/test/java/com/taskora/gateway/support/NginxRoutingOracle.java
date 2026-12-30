@@ -7,7 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,6 +25,18 @@ public final class NginxRoutingOracle {
   private static final String NOT_UPSTREAM = "NOT_UPSTREAM";
 
   private record Location(String modifier, String pattern, Pattern regex, String target) {}
+
+  /** Les cinq variables fixes, et la constante que nginx.conf doit donner à chacune. */
+  private static final Map<String, String> SERVICE_VARIABLES =
+      Map.of(
+          "upstream_identity", "IDENTITY",
+          "upstream_board", "BOARD",
+          "upstream_attachment", "ATTACHMENT",
+          "upstream_notification", "NOTIFICATION",
+          "upstream_import", "IMPORT");
+
+  private static final Pattern SLICE_VARIABLE =
+      Pattern.compile("\\$upstream_(?:identity|board|attachment|notification|import)_t[0-9]+");
 
   private final List<Location> locations;
 
@@ -62,6 +74,10 @@ public final class NginxRoutingOracle {
 
   static NginxRoutingOracle parse(String conf) {
     String text = conf.replaceAll("(?m)^\\s*#.*$", "");
+    Matcher slice = SLICE_VARIABLE.matcher(text);
+    if (slice.find()) {
+      throw new IllegalStateException("variable d'amont par tranche restante : " + slice.group());
+    }
     int first = text.indexOf("server {");
     int second = text.indexOf("server {", first + 1);
     String server = text.substring(first, second < 0 ? text.length() : second);
@@ -91,8 +107,8 @@ public final class NginxRoutingOracle {
 
   /**
    * G1 (G-ADR-10) : un emplacement peut lire {@code $route_…}, une {@code map} de {@code
-   * $upstream_api_gateway}. L'oracle la résout par sa branche {@code legacy} (le routage des
-   * tranches, que la gateway doit reproduire). Une {@code map} absente ou sans branche {@code
+   * $upstream_api_gateway}. L'oracle la résout par sa branche {@code legacy} (le routage par
+   * service, que la gateway doit reproduire). Une {@code map} absente ou sans branche {@code
    * legacy} échoue.
    */
   private static String legacyBranch(String variable, String conf) {
@@ -115,10 +131,10 @@ public final class NginxRoutingOracle {
   }
 
   /**
-   * Cible d'un emplacement. Sous /api/, ce qui ne vise aucune famille vaut {@link #DEFAULT} :
-   * {@code $route_default} quelle que soit sa branche {@code legacy}, {@code $upstream_api_gateway}
-   * seul, ou une réponse rendue par nginx ({@code return}). Les formes d'avant et d'après le
-   * retrait de Symfony sont lues toutes deux. Une variable d'amont inconnue échoue.
+   * Cible d'un emplacement. Sous /api/, ce qui ne vise aucun service vaut {@link #DEFAULT} : {@code
+   * $route_default} quelle que soit sa branche {@code legacy}, {@code $upstream_api_gateway} seul,
+   * ou une réponse rendue par nginx ({@code return}). Une variable d'amont inconnue échoue, de même
+   * qu'une variable de service sans sa définition constante.
    */
   private static String target(String pattern, String body, String conf) {
     Matcher set = Pattern.compile("set\\s+\\$\\w+\\s+\"http://\\$([a-z0-9_]+)\"").matcher(body);
@@ -129,26 +145,13 @@ public final class NginxRoutingOracle {
       }
       if (var.startsWith("route_")) {
         var = legacyBranch(var, conf);
-        if ("api:80".equals(var)) {
-          return DEFAULT;
-        }
       }
-      // Avant le retrait, une « map » par méthode ; après, la variable de T1 directement.
-      if ("attachment_t1_content_upstream".equals(var)) {
-        return "ATTACHMENT_T1_UPSTREAM";
+      String service = SERVICE_VARIABLES.get(var);
+      if (service == null) {
+        throw new IllegalStateException("variable d'amont inconnue : " + var);
       }
-      if ("upstream_identity".equals(var)) {
-        return "IDENTITY_UPSTREAM";
-      }
-      Matcher family =
-          Pattern.compile("upstream_(board|attachment|notification|import)_t(\\d)").matcher(var);
-      if (family.matches()) {
-        return family.group(1).toUpperCase(Locale.ROOT) + "_T" + family.group(2) + "_UPSTREAM";
-      }
-      throw new IllegalStateException("variable d'amont inconnue : " + var);
-    }
-    if (body.contains("proxy_pass http://api:80")) {
-      return DEFAULT;
+      requireConstant(var, JavaServices.address(service), conf);
+      return service;
     }
     boolean underApi = pattern.startsWith("/api") || pattern.startsWith("^/api");
     boolean answeredByNginx =
@@ -157,7 +160,23 @@ public final class NginxRoutingOracle {
     return underApi && answeredByNginx ? DEFAULT : NOT_UPSTREAM;
   }
 
-  /** Clé d'amont (ex. BOARD_T2_UPSTREAM) ou {@link #DEFAULT} pour un chemin sous /api/. */
+  /** Exige une seule {@code map "" $variable { default "adresse"; }}, et aucune autre forme. */
+  private static void requireConstant(String variable, String address, String conf) {
+    Matcher map =
+        Pattern.compile("map\\s+(\\S+)\\s+\\$" + Pattern.quote(variable) + "\\s*\\{([^}]*)\\}")
+            .matcher(conf);
+    boolean constant =
+        map.find()
+            && "\"\"".equals(map.group(1))
+            && map.group(2).strip().equals("default \"" + address + "\";")
+            && !map.find();
+    if (!constant) {
+      throw new IllegalStateException(
+          "définition constante attendue : map \"\" $" + variable + " vaut " + address);
+    }
+  }
+
+  /** Service (ex. BOARD) ou {@link #DEFAULT} pour un chemin sous /api/. */
   public String resolve(String method, String path) {
     String target = null;
     for (Location l : locations) {

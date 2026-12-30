@@ -154,8 +154,8 @@ class GatewayJwtFilterTest {
     RawHttp.Response r = RawHttp.send(port, "GET", "/api/boards", "Authorization: Bearer " + token);
 
     assertThat(r.status()).isEqualTo(200);
-    assertThat(r.bodyText()).isEqualTo("BOARD_T1_UPSTREAM");
-    assertThat(FIX.server("BOARD_T1_UPSTREAM").getAllServeEvents())
+    assertThat(r.bodyText()).isEqualTo("BOARD");
+    assertThat(FIX.server("BOARD").getAllServeEvents())
         .singleElement()
         .satisfies(e ->
             assertThat(e.getRequest().getHeader("Authorization")).isEqualTo("Bearer " + token));

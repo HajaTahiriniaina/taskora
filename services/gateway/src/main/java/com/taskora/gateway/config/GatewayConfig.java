@@ -2,8 +2,9 @@ package com.taskora.gateway.config;
 
 import com.taskora.gateway.adapter.out.upstreams.UpstreamsFileSource;
 import com.taskora.gateway.application.port.in.ResolveUpstreamUseCase;
-import com.taskora.gateway.application.port.out.UpstreamSettingsSource;
+import com.taskora.gateway.application.port.out.UpstreamsFileState;
 import com.taskora.gateway.application.service.UpstreamResolver;
+import com.taskora.gateway.domain.routing.ServiceAddresses;
 import com.taskora.security.jwt.LexikJwtValidator;
 import com.taskora.security.jwt.PublicKeyLoader;
 import java.nio.file.Path;
@@ -19,9 +20,12 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Assemblage de la gateway : clé publique (obligatoire), amonts à chaud, route unique. */
+/**
+ * Assemblage de la gateway : clé publique (obligatoire), adresses des services, fichier d'amonts
+ * relu à chaud, route unique.
+ */
 @Configuration
-@EnableConfigurationProperties(LoginLimitProperties.class)
+@EnableConfigurationProperties({LoginLimitProperties.class, ServicesProperties.class})
 public class GatewayConfig {
 
   /**
@@ -58,8 +62,9 @@ public class GatewayConfig {
   }
 
   @Bean
-  ResolveUpstreamUseCase resolveUpstreamUseCase(UpstreamSettingsSource source) {
-    return new UpstreamResolver(source);
+  ResolveUpstreamUseCase resolveUpstreamUseCase(
+      ServicesProperties properties, UpstreamsFileState upstreamsFile) {
+    return new UpstreamResolver(ServiceAddresses.of(properties.services()), upstreamsFile);
   }
 
   /**
