@@ -364,8 +364,6 @@ if [ "$GESTE" = preparer ]; then
   c5=$(ETAT=$ETAT5; etat_lit commit)
   [ -n "$c5" ] && git -C "$CHECKOUT" merge-base --is-ancestor "$c5" "$TETE" || stop "le checkout de production ne porte pas les gestes 1 à 5"
   [ "$TETE" != "$COMMIT" ] && git -C "$SRC" merge-base --is-ancestor "$TETE" "$COMMIT" || stop "le commit $COURT ne suit pas le checkout de production ($TETE)"
-  git -C "$SRC" show "$COMMIT:docker-compose.yml" > "$D/.compose-lu" || stop "docker-compose.yml du commit illisible"
-  for v in $ANCIENNES; do ! grep -q "$v" "$D/.compose-lu" || stop "le commit $COURT emploie encore $v : ce n'est pas le lot R6"; done
   repetition
   COMPOSE_FILE=$(fichiers_de web) || stop "fichiers compose de web illisibles"
   export COMPOSE_FILE
@@ -399,6 +397,10 @@ composes avant "$TETE" || stop "compose d'avant"
 AVANT=$LISTE
 composes apres "$COMMIT" || stop "compose d'après"
 APRES_C=$LISTE
+v=$(avec "$APRES_C" config --format json 2> /dev/null | jq -r --arg a "$ANCIENNES" '[.services.identity, .services.board]
+  | if any(.environment | type != "object") then error("illisible") else . end
+  | [.[].environment | keys[]] | map(select(. as $k | $a | split(" ") | index($k))) | join(" ")' 2> /dev/null) || stop "configuration à venir illisible"
+[ -z "$v" ] || stop "le commit $COURT transmet encore $v : ce n'est pas le lot R6"
 # Valeurs présentes dans les conteneurs, et identiques dans la configuration à venir.
 for s in identity board; do
   o="OBLIG_$s"

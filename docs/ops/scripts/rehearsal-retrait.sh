@@ -357,9 +357,10 @@ final() { # contrôles de fin, communs aux deux répétitions de gestes
   expect "aucun conteneur api" "$(docker ps -aq --filter "name=^$P-api-1\$" | grep -c .)" 0
   # Sans dépendances : avec elles, la simulation attend sans fin les services à exécution unique ; le vrai
   # « up -d » qui suit couvre la pile entière.
-  timeout 300 docker compose -p "$P" --project-directory "$PILE_DIR" --profile identity --profile board --profile attachment \
+  # Depuis le checkout de production : le compose lu est le sien, pas celui du dépôt des scripts.
+  (cd "$PILE_DIR" && timeout 300 docker compose -p "$P" --profile identity --profile board --profile attachment \
     --profile notification --profile import --profile gateway --dry-run up -d --no-deps --no-build \
-    database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1 || ko "dry-run final"
+    database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1) || ko "dry-run final"
   expect "« up -d » final ne recrée rien" "$(grep -cE 'Recreate' "$OUT/logs/dry-run-final.log")" 0
   avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)
   dc up -d --no-build --wait --wait-timeout 600 > "$OUT/logs/up-final.log" 2>&1 || ko "up -d réel final"
