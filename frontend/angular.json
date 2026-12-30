@@ -203,12 +203,36 @@
           },
           "defaultConfiguration": "production"
         },
+        "test-mobile": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "mobile:build:development",
+            "tsConfig": "projects/mobile/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "projects/mobile/vitest.config.ts",
+            "include": ["**/*.spec.ts"],
+            "coverageInclude": ["projects/mobile/src/app/**/*.ts"],
+            "coverageExclude": ["projects/mobile/src/**/*.spec.ts"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "reporters": [
+              "default",
+              [
+                "junit",
+                {
+                  "outputFile": "reports/mobile-unit-junit.xml"
+                }
+              ]
+            ]
+          }
+        },
         "lint-mobile": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
             "lintFilePatterns": [
               "projects/mobile/src/**/*.ts",
               "projects/mobile/src/**/*.html",
+              "projects/mobile/testing/**/*.ts",
+              "projects/mobile/vitest.config.ts",
               "capacitor.config.ts"
             ]
           }

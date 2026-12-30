@@ -12,7 +12,8 @@
     "lint": "ng lint",
     "mobile:debug": "ng run mobile:build:development && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleDebug",
     "mobile:release": "ng run mobile:build:production && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease",
-    "mobile:lint": "ng run mobile:lint-mobile"
+    "mobile:lint": "ng run mobile:lint-mobile",
+    "mobile:test": "ng run mobile:test-mobile --watch=false"
   },
   "private": true,
   "packageManager": "npm@11.19.1",

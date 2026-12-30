@@ -1,0 +1,39 @@
+# SC-MOB-005 : connexion, nom affiché, jeton dans le stockage sécurisé, retrouvé après redémarrage.
+#
+# Préalables : build debug installée, serveur joint par `adb reverse tcp:8080 tcp:8080`, compte de test.
+# L'état de l'application est effacé au début du parcours.
+# Lancement (aucune valeur par défaut ; ne jamais écrire d'identifiant dans ce fichier) :
+#   maestro test -e TASKORA_EMAIL=... -e TASKORA_PASSWORD=... -e TASKORA_NAME=... sc-mob-005-connexion.yaml
+# Les journaux de Maestro (~/.maestro/tests) contiennent les valeurs saisies : compte de test seulement.
+appId: com.taskora.app
+name: SC-MOB-005 connexion et session retrouvée
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- tapOn: 'E-mail'
+- inputText: ${TASKORA_EMAIL}
+- tapOn: 'Mot de passe'
+- inputText:
+    text: ${TASKORA_PASSWORD}
+    label: 'Saisir le mot de passe'
+- hideKeyboard
+- tapOn: 'Se connecter'
+- extendedWaitUntil:
+    visible: 'Mon compte'
+    timeout: 30000
+- assertVisible: ${TASKORA_NAME}
+- assertVisible: 'Jeton présent dans le stockage sécurisé'
+
+# Redémarrage sans effacer l'état.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Mon compte'
+    timeout: 30000
+- assertVisible: ${TASKORA_NAME}
+- assertVisible: 'Jeton présent dans le stockage sécurisé'
+- assertNotVisible: 'Se connecter'
