@@ -209,6 +209,24 @@ describe('SessionService', () => {
     },
   );
 
+  it.each([302, 400, 403, 404, 409, 413, 429])(
+    'SC-MOB-005 verify, statut %i : ni 2xx ni 401, injoignable et session conservée',
+    async (status) => {
+      const app = create();
+      const token = await signIn(app);
+
+      const result = app.session.verify();
+      await settle();
+      app.http.expectOne(ME).flush({ error: 'Refus.' }, { status, statusText: 'Erreur' });
+
+      await expect(result).resolves.toBe('unreachable');
+      expect(app.session.user()).toEqual(USER);
+      expect(app.session.expired()).toBe(false);
+      expect(app.secure.values.get('taskora.token')).toBe(token);
+      expect(app.local.destroyed).toBe(0);
+    },
+  );
+
   it.each([
     'https://exemple.com/api/me',
     'https://taskora.test.exemple.com/api/me',

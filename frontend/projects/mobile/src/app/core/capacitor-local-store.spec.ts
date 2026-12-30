@@ -281,4 +281,89 @@ describe('CapacitorLocalStore', () => {
     expect(device.secret).toBe(secure.values.get(KEY));
     await expect(store.read('marqueur')).resolves.toBe('TK-2');
   });
+
+  it('SC-MOB-009 secret du plugin non effacé : destroy échoue, puis un second efface tout', async () => {
+    const { sqlite, store } = start();
+    await store.write('marqueur', 'TK-1');
+    vi.spyOn(sqlite, 'clearEncryptionSecret').mockRejectedValueOnce(new Error('effacement refusé'));
+
+    await expect(store.destroy()).rejects.toBeDefined();
+    await expect(store.destroy()).resolves.toBeUndefined();
+
+    expect(device.files.size).toBe(0);
+    expect(device.secret).toBe('');
+    expect(secure.values.has(KEY)).toBe(false);
+  });
+
+  it('SC-MOB-009 secret résiduel sans clé : ancien secret et ancienne base purgés, nouvelle clé', async () => {
+    await start().store.write('marqueur', 'TK-1');
+    const old = secure.values.get(KEY);
+    secure.values.delete(KEY);
+    const { store } = start();
+
+    await expect(store.read('marqueur')).resolves.toBeNull();
+    await store.write('marqueur', 'TK-2');
+
+    await expect(store.read('marqueur')).resolves.toBe('TK-2');
+    expect(secure.values.get(KEY)).toBeDefined();
+    expect(secure.values.get(KEY)).not.toBe(old);
+    expect(device.secret).toBe(secure.values.get(KEY));
+    expect(device.files.get('taskora')!.encrypted).toBe(true);
+  });
+
+  it('SC-MOB-009 secret résiduel sans clé ni base : le magasin fonctionne avec une nouvelle clé', async () => {
+    device.secret = 'b2'.repeat(32);
+    const { store } = start();
+
+    await store.write('marqueur', 'TK-1');
+
+    await expect(store.read('marqueur')).resolves.toBe('TK-1');
+    expect(secure.values.get(KEY)).toBeDefined();
+    expect(secure.values.get(KEY)).not.toBe('b2'.repeat(32));
+    expect(device.secret).toBe(secure.values.get(KEY));
+  });
+
+  it.each<[string, (store: CapacitorLocalStore) => Promise<unknown>]>([
+    ['lecture', (store) => store.read('marqueur')],
+    ['écriture', (store) => store.write('marqueur', 'TK-2')],
+  ])(
+    'SC-MOB-009 stockage sécurisé illisible (%s) : opération rejetée, rien de purgé ni recréé',
+    async (_, operation) => {
+      await start().store.write('marqueur', 'TK-1');
+      const key = secure.values.get(KEY);
+      const file = device.files.get('taskora');
+      const get = vi.spyOn(secure, 'get').mockRejectedValue(new Error('Keystore indisponible'));
+      const set = vi.spyOn(secure, 'set');
+      const remove = vi.spyOn(secure, 'remove');
+      const random = vi.spyOn(crypto, 'getRandomValues');
+      const { sqlite, store } = start();
+
+      await expect(operation(store)).rejects.toBeDefined();
+
+      expect(random).not.toHaveBeenCalled();
+      expect(set).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      for (const call of ['clearEncryptionSecret', 'delete', 'setEncryptionSecret']) {
+        expect(sqlite.count(call)).toBe(0);
+      }
+      expect(device.files.get('taskora')).toBe(file);
+      expect(device.secret).toBe(key);
+      get.mockRestore();
+      await expect(start().store.read('marqueur')).resolves.toBe('TK-1');
+    },
+  );
+
+  it('SC-MOB-007 secret du plugin perdu, base existante : clé redonnée et valeur retrouvée', async () => {
+    await start().store.write('marqueur', 'TK-1');
+    const key = secure.values.get(KEY);
+    device.secret = '';
+    const random = vi.spyOn(crypto, 'getRandomValues');
+    const { store } = start();
+
+    await expect(store.read('marqueur')).resolves.toBe('TK-1');
+
+    expect(random).not.toHaveBeenCalled();
+    expect(secure.values.get(KEY)).toBe(key);
+    expect(device.secret).toBe(key);
+  });
 });

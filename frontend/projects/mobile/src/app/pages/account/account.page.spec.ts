@@ -32,6 +32,16 @@ describe('Page Mon compte et routes', () => {
     await app.settle();
   }
 
+  /** La vérification du compte lancée à l'entrée sur la page. */
+  async function verification(app: App) {
+    let request!: ReturnType<App['http']['expectOne']>;
+    await app.waitFor(() => {
+      request = app.http.expectOne(`${SERVER}/api/me`);
+    });
+    expect(request.request.method).toBe('GET');
+    return request;
+  }
+
   afterEach(cleanDocument);
 
   it('SC-MOB-005 après redémarrage, l’application rouvre sur Mon compte', async () => {
@@ -76,6 +86,45 @@ describe('Page Mon compte et routes', () => {
     expect(app.text('account-email')).toContain(USER.email);
     expect(app.text('account-logout')).toContain('Se déconnecter');
     expect(document.body.innerHTML).not.toContain(token);
+  });
+
+  it('SC-MOB-005 à l’entrée, compte vérifié auprès du serveur', async () => {
+    const app = await account();
+
+    (await verification(app)).flush(USER);
+
+    await app.waitFor(() =>
+      expect(app.text('account-server')).toContain('Compte vérifié auprès du serveur'),
+    );
+    expect(app.router.url).toBe('/compte');
+  });
+
+  it('SC-MOB-005 à l’entrée, session refusée : retour à la connexion avec avertissement', async () => {
+    const app = await account();
+
+    (await verification(app)).flush(
+      { code: 401, message: 'Expired JWT Token' },
+      { status: 401, statusText: 'Unauthorized' },
+    );
+
+    await app.waitFor(() => {
+      expect(app.router.url).toBe('/connexion');
+      expect(app.get('login-expired')).toBeTruthy();
+    });
+    expect(app.secure.values.has('taskora.token')).toBe(false);
+    expect(app.local.destroyed).toBe(0);
+  });
+
+  it('SC-MOB-005 à l’entrée, serveur injoignable : nom conservé et état indiqué', async () => {
+    const app = await account();
+
+    (await verification(app)).error(new ProgressEvent('error'));
+
+    await app.waitFor(() => expect(app.text('account-server')).toContain('Serveur injoignable'));
+    expect(app.text('account-server')).not.toContain('Compte vérifié');
+    expect(app.text('account-name')).toContain(USER.name);
+    expect(app.router.url).toBe('/compte');
+    expect(app.secure.values.has('taskora.token')).toBe(true);
   });
 
   it('SC-MOB-007 la page de contrôle s’ouvre depuis Mon compte', async () => {
