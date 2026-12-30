@@ -147,6 +147,25 @@ jobs:
           $COMPOSE exec -T web taskora-upstream show | grep -x 'API_GATEWAY_UPSTREAM=legacy'
           docker/compat-runner/gateway-run.sh d GatewayRoutingCompatTest
 
+      # Le vrai volume partagé, écrit par web et relu à chaud par la gateway.
+      - name: "Relecture à chaud : GATEWAY_LOGIN_LIMIT on puis off"
+        if: ${{ !cancelled() && steps.state.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          attendre() { # attendre VALEUR LIGNE_DU_JOURNAL
+            local since journal deadline=$((SECONDS + 15))
+            since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            $COMPOSE exec -T web taskora-upstream set "GATEWAY_LOGIN_LIMIT=$1" > /dev/null
+            while :; do
+              journal="$($COMPOSE logs --no-color --since "$since" gateway)"
+              if grep -qF "$2" <<< "$journal"; then echo "relu : $2"; return 0; fi
+              [ "$SECONDS" -lt "$deadline" ] || { echo "::error::la gateway n'a pas relu GATEWAY_LOGIN_LIMIT=$1"; return 1; }
+              sleep 1
+            done
+          }
+          attendre on "GATEWAY_LOGIN_LIMIT off → on"
+          attendre off "GATEWAY_LOGIN_LIMIT on → off"
+
       # Les tests arrêtent ou redémarrent web, gateway et notification ; aucun conteneur n'est recréé.
       - name: Aucun conteneur recréé, aucun redémarrage hors web, gateway et notification
         if: ${{ !cancelled() && steps.state.outcome == 'success' }}

@@ -358,8 +358,7 @@ jobs:
         if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}
         working-directory: .
         run: >-
-          docker/compat-runner/gateway-e2e.sh proof suite IDENTITY BOARD_T1 BOARD_T2 BOARD_T3 BOARD_T4 BOARD_T5
-          ATTACHMENT_T1 ATTACHMENT_T2 ATTACHMENT_T3 NOTIFICATION_T1 NOTIFICATION_T2 IMPORT_T1 IMPORT_T2
+          docker/compat-runner/gateway-e2e.sh proof suite IDENTITY BOARD ATTACHMENT NOTIFICATION IMPORT
 
       - name: Preuve des doublures
         if: ${{ !cancelled() && steps.gateway.outcome == 'success' }}

@@ -1341,6 +1341,8 @@ API publique (noms fixés pour les tests) :
 La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test du module (`LexikJwtValidatorCaseTableTest`) ; les tests d'identity ne bougent pas.
 
 ### G-ADR-3 — Hexagone de la gateway
+> **Révisé le 30/12/2026 (D-AMONTS-FIXES)** : une famille par service, adresses fixes dans `application.yml` et `nginx.conf` ; les clés par tranche et `api:80` ne sont plus lus. Le fichier ne donne plus à la gateway que sa disponibilité et `GATEWAY_LOGIN_LIMIT`.
+
 - `domain.routing` : modèle pur — `Family` (IDENTITY, BOARD_T1..T5, ATTACHMENT_T1..T4, NOTIFICATION_T1..T3, DEFAULT), `RouteTable.resolve(method, rawPath) → Family` (fonction pure, sans Spring), `UpstreamSettings` (clé → `host:port`, défaut `api:80`), `PublicRoutes`, `ForbiddenRoutes`.
 - `application` : `ResolveUpstreamUseCase` (famille + réglages → URI d'amont), port sortant `UpstreamSettingsSource`.
 - `adapter.out.upstreams` : `UpstreamsFileSource` lit le format de `taskora-upstream` (`map "" $upstream_x { default "valeur"; }`, une ligne par clé, clés de la liste fermée), relu à chaud (`GATEWAY_UPSTREAMS_FILE`, contrôle de `lastModified` toutes les `GATEWAY_UPSTREAMS_POLL` = 2 s). Fichier absent, illisible ou valeur hors format `^[a-z0-9.-]+:[0-9]{1,5}$` : la **dernière valeur valide** est gardée, sinon `api:80` (**révisé pour le démarrage par G-ADR-12**) ; une ligne `WARN` sans contenu du fichier.
@@ -1348,6 +1350,8 @@ La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test
 - ArchUnit (`GatewayArchitectureTest`) : `domain` sans Spring ; `application` sans `adapter` ; aucune dépendance vers `com.taskora.identity|board|attachment|notification` ; aucune classe `jakarta.servlet` ; `security-jwt` sans Spring (règle dans le module).
 
 ### G-ADR-4 — Table de routage = expressions de `frontend/nginx.conf`
+> **Révisé le 30/12/2026 (D-AMONTS-FIXES)** : une famille par service, adresses fixes dans `application.yml` et `nginx.conf` ; les clés par tranche et `api:80` ne sont plus lus. Le fichier ne donne plus à la gateway que sa disponibilité et `GATEWAY_LOGIN_LIMIT`.
+
 `RouteTable` reproduit, dans le même ordre de priorité que nginx (`=` exact, `^~`, expressions régulières dans l'ordre du fichier, puis `/api/` → DEFAULT), chaque emplacement de tranche ; méthode prise en compte là où nginx utilise un `map` (attachment T1 `/content` : GET et HEAD seulement, A-ATT-18). Les clés lues sont exactement celles de `taskora-upstream` (`IDENTITY_UPSTREAM`, `BOARD_T1..T5_UPSTREAM`, `ATTACHMENT_T1..T4_UPSTREAM`, `NOTIFICATION_T1..T3_UPSTREAM`). `IDENTITY_WRITE_FREEZE` et `TRASH_PURGE_OWNER` ne sont **pas** interprétés en G0 (nginx garde le gel ; G1 le reprendra ou le laissera à nginx, à décider). Le test SC-GW-001 génère le corpus de chemins à partir des expressions de `nginx.conf` (lecture du fichier, pas de copie) et compare.
 
 ### G-ADR-5 — Transparence (SC-GW-002, NF-GW-3)
@@ -1394,6 +1398,8 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 3. `Content-Length` avec `Transfer-Encoding`, valeurs multiples ou invalides : 400 ou fermeture, sans relais.
 
 ### G-ADR-12 — Fichier d'amonts : pas de repli silencieux au démarrage (G1, révise G-ADR-3)
+> **Révisé le 30/12/2026 (D-AMONTS-FIXES)** : une famille par service, adresses fixes dans `application.yml` et `nginx.conf` ; les clés par tranche et `api:80` ne sont plus lus. Le fichier ne donne plus à la gateway que sa disponibilité et `GATEWAY_LOGIN_LIMIT`.
+
 1. Tant qu'aucun fichier n'a été lu avec au moins une ligne reconnue : santé 503 (`OUT_OF_SERVICE`), 503 sur `/api/**`, aucun appel. La relecture périodique suffit pour en sortir.
 2. Après une première lecture : dernières valeurs gardées, santé `UP`, `WARN`.
 3. Clé connue absente d'un fichier lu : `api:80` et `WARN` nommant la clé, comme la migration de `taskora-upstream`. Le port `UpstreamSettingsSource` expose l'état « jamais lu ».

@@ -8,7 +8,7 @@ Créé le 26/11/2026 (phase 2 : socle de tests front et e2e d'identité).
 - `frontend/` : application Angular **22.3.0**, avec des composants autonomes, des signals et la détection de changement **sans zone.js** (zoneless). Le préfixe des sélecteurs est `tk-`.
 - Dépendances principales : HttpClient avec le backend XHR (pour la progression des envois), Tiptap, SweetAlert2 (toasts et dialogues), service worker Web Push.
 - Le build passe par `@angular/build:application`. L'image de production est `frontend/Dockerfile` : node 24 pour le build, puis nginx. nginx sert l'application et envoie `/api/` à la gateway (en secours `legacy`, directement aux services, à des adresses fixes ; D-AMONTS-FIXES).
-- En développement, `ng serve` passe par le proxy `frontend/proxy.conf.mjs`. Il ne lit que les clés `API_BIND`, `API_PORT`, `IDENTITY_UPSTREAM`, `IDENTITY_BIND` et `IDENTITY_PORT` dans l'environnement ou le `.env` racine, et route l'identité comme nginx (§6).
+- En développement, `ng serve` passe par le proxy `frontend/proxy.conf.mjs`. Il ne lit que `WEB_BIND` et `WEB_PORT` dans l'environnement ou le `.env` racine, et envoie `/api` et `/uploads` à nginx.
 - Gestion de la session :
   - `core/auth.service.ts` : jeton et profil dans `localStorage` (`taskora.token`, `taskora.user`) ; `isLoggedIn` lit `exp` ;
   - `core/auth.interceptor.ts` : ajoute `Bearer` hors `/auth/` ; un 401 hors `/auth/` déclenche la déconnexion et le toast de session ;
