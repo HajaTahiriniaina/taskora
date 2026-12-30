@@ -31,9 +31,9 @@ export function describeActivity(a: Activity): Seg[] {
     case 'moved':
       return [
         { t: 'a déplacé cette carte de ' },
-        { t: v(d['from']), b: true },
+        { t: `« ${v(d['from'])} »`, b: true },
         { t: ' vers ' },
-        { t: v(d['to']), b: true },
+        { t: `« ${v(d['to'])} »`, b: true },
       ];
     case 'completed':
       return [{ t: 'a marqué cette carte comme terminée' }];
