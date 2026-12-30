@@ -11,8 +11,7 @@ FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e591939
 # docker-compose.yml), créé au premier démarrage depuis ces valeurs (surchargées par l'environnement),
 # puis seule source : commutation par « taskora-upstream set », sans recréation. Les adresses des services
 # sont fixes, dans nginx.conf.
-ENV IDENTITY_WRITE_FREEZE=off \
-    TRASH_PURGE_OWNER=board \
+ENV TRASH_PURGE_OWNER=board \
     API_GATEWAY_UPSTREAM=gateway:8080 \
     GATEWAY_LOGIN_LIMIT=off
 COPY nginx.conf /etc/nginx/conf.d/default.conf

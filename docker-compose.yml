@@ -82,8 +82,6 @@ services:
     # elles diffèrent du fichier). Changer .env puis « up -d web » NE COMMUTE PLUS rien.
     # Les adresses des services sont fixes, dans nginx.conf (D-AMONTS-FIXES).
     environment:
-      # on = gel des écritures d'identité (503 sur POST /api/auth/register et PATCH /api/me).
-      IDENTITY_WRITE_FREEZE: ${IDENTITY_WRITE_FREEZE:-off}
       # Propriétaire de la purge planifiée de la corbeille : board ou none.
       TRASH_PURGE_OWNER: ${TRASH_PURGE_OWNER:-board}
       # Tout /api/ : gateway:8080, ou legacy (secours à chaud : nginx relaie aux services sans la gateway).
