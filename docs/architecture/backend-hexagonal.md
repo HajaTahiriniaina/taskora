@@ -1357,7 +1357,7 @@ La table de cas SC-IDENT-010 / SC-BOARD-020 est rejouée par un **nouveau** test
 ### G-ADR-5 — Transparence (SC-GW-002, NF-GW-3)
 - Relais en flux de Netty, **aucun** `modifyRequestBody`/`modifyResponseBody`, aucune lecture du corps (le filtre JWT ne lit que l'en-tête `Authorization`).
 - Chemin et chaîne de requête transmis **sous forme brute** (`%2F`, `[`, `]` non décodés ni ré-encodés).
-- `Location`, `Content-Length`, `Transfer-Encoding`, `Cache-Control`, `Content-Disposition`, `Allow`, `WWW-Authenticate` relayés tels quels : pas de `RewriteLocationResponseHeader`, pas de `DedupeResponseHeader`, pas de `SecureHeaders`, CORS désactivé (DP-GW-6).
+- `Location`, `Content-Length`, `Transfer-Encoding`, `Cache-Control`, `Content-Disposition`, `Allow`, `WWW-Authenticate` relayés tels quels : pas de `RewriteLocationResponseHeader`, pas de `DedupeResponseHeader`, pas de `SecureHeaders`, CORS limité à l'application mobile (G-ADR-17, qui remplace DP-GW-6).
 - En-têtes vers l'amont comme nginx : `Host` d'origine conservé (`PreserveHostHeader`), `X-Real-IP`, `X-Forwarded-For` (ajout), `X-Forwarded-Proto` ; l'en-tête `Forwarded` et `X-Forwarded-Host|Port|Prefix` ne sont **pas** ajoutés (`spring.cloud.gateway.server.webflux.forwarded.enabled=false`, `x-forwarded.*-enabled` limités à `for` et `proto`). Derrière nginx, `X-Real-IP` et `X-Forwarded-For` reçus de `web` sont conservés (réseau `backend` seul).
 - Délais : connexion 5 s ; réponse 300 s sur toutes les routes (valeur de `location /api/` dans nginx, borne haute des tranches), configurable `GATEWAY_RESPONSE_TIMEOUT`.
 
@@ -1374,7 +1374,7 @@ Corps `{"error":"Erreur interne du serveur."}`, `Content-Type: application/json`
 
 ### G-ADR-8 — Ce qui n'est pas fait en G0
 - E9 (SC-GW-007) : propriétés `gateway.login-limit.enabled=false` (interrupteur, `GATEWAY_LOGIN_LIMIT_ENABLED`), `max-failures=10`, `window=15m` présentes et liées ; **aucun** filtre (G1). Un test vérifie seulement que l'activer en G0 ne change rien et que la valeur par défaut est `false`.
-- U21 (2 Mio, G2), JWKS / `kid` (G1), CORS (jamais, DP-GW-6).
+- U21 (2 Mio, G2), JWKS / `kid` (G1), CORS (fait au lot 0 mobile, G-ADR-17).
 
 ### G-ADR-9 — Image et exploitation (NF-GW-4, NF-GW-5)
 Dockerfile multi-étapes `services/gateway/Dockerfile` (build Maven JDK 25, exécution JRE 25, utilisateur non-root `10001`, `/tmp` seul en écriture), santé `/actuator/health` sur le port 8080 interne ; seules `health` et `info` exposées. Variables (noms seulement) : `GATEWAY_UPSTREAMS_FILE`, `GATEWAY_UPSTREAMS_POLL`, `GATEWAY_RESPONSE_TIMEOUT`, `JWT_PUBLIC_KEY_PATH`, `GATEWAY_LOGIN_LIMIT_ENABLED`. Refus de démarrer si la clé publique est absente ou illisible. Le service compose `gateway` (profil `gateway`, non activé, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, réseau `backend`, aucun port publié, volumes `jwt_public` et `web_upstreams` en lecture seule) est demandé à Manuel ([gateway-g0.md](../ci/requests/gateway-g0.md)).
@@ -1435,6 +1435,15 @@ Ordre de travail : [phase-7-gateway-workorder-g1.md](../specs/phase-7-gateway-wo
 ### G-ADR-16 — `kid` et JWKS (G1, à confirmer : P-G1-2)
 1. `security-jwt` ignore `kid` : un jeton est accepté avec ou sans, si la signature correspond à la clé unique. Même règle que dans les services.
 2. `GET /internal/jwks.json` d'identity n'est pas livré en G1. Il le sera avec la rotation : clé courante et clé précédente, `kid` = empreinte RFC 7638, clé lue dans le PEM en secours, jamais routé par nginx ni par la gateway.
+
+### G-ADR-17 — CORS de l'application mobile (BackAli, 30/12/2026, remplace DP-GW-6)
+Scénarios SC-MOB-001 à 004 ([application-mobile.md](../specs/application-mobile.md)).
+1. Origines fixes dans `application.yml` (`gateway.cors.allowed-origins`) : `https://localhost` et `capacitor://localhost`, comparaison exacte, un seul en-tête `Origin`. Pas de `Access-Control-Allow-Credentials`.
+2. Ni `CorsWebFilter` de Spring ni `globalcors` de Spring Cloud Gateway : ils répondent 403 à une origine hors liste. Or le web envoie `Origin: http://localhost:8080` sur ses écritures et nginx transmet `Host` sans le port. Une origine absente ou hors liste traverse la gateway sans aucun effet.
+3. `MobileCorsFilter` (`adapter.in.web`) passe juste après le journal d'accès, avant tout filtre qui peut répondre ; les autres filtres gardent leur ordre relatif. Il pose les en-têtes au moment où la réponse part (`beforeCommit`) : ils remplacent ceux d'un service et couvrent 401, 404, 429 et 5xx. `Origin` est ajouté à `Vary` sans effacer les valeurs du service.
+4. Pré-contrôle : 204 immédiat, avant le jeton, la limite de connexion et la disponibilité des amonts. Il ne révèle rien d'une route : même réponse pour une route interne ou inexistante.
+5. Les 400 écrits sous WebFlux (`RequestFramingGuard`) ne passent par aucun filtre : la garde pose les mêmes en-têtes, d'après l'`Origin` de la requête fautive. Jamais d'après une requête précédente de la même connexion. Exceptions sans en-tête CORS : une tête de requête que Netty refuse lui-même, et une cible illisible (`%zz`) que WebFlux rejette en 400 avant les filtres. L'application n'émet ni l'une ni l'autre.
+6. Hors `/api/` : aucun en-tête CORS.
 
 ### N-ADR-11 — Tranche T1 : sécurité, ordre des contrôles, requêtes, `--notification.verify` (BackAli, 16/12/2026)
 - **Contexte** : T1 sert les 5 routes `^/api/notifications(/.*)?$` ([ordre de travail T1](../specs/phase-5-notification-workorder-t1.md), contrat `x-tranches.T1` publié). D-NOTIF-7 = a ; EN9–EN11, N-DV-6, N-DV-9, N-DV-10 confirmés par Paul le 16/12/2026.
