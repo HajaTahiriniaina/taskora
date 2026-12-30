@@ -593,9 +593,9 @@ class NginxClaimListenerStaticTest {
               .filter(b -> ("$upstream_" + family).equals(b.header().getLast()))
               .toList();
       assertThat(maps).as("une seule map $upstream_%s", family).hasSize(1);
-      assertThat(maps.getFirst().header()).containsExactly("map", "\"\"", "$upstream_" + family);
+      assertThat(maps.getFirst().header()).containsExactly("map", "", "$upstream_" + family);
       assertThat(maps.getFirst().children())
-          .containsExactly(new Directive(List.of("default", "\"" + family + ":8080\"")));
+          .containsExactly(new Directive(List.of("default", family + ":8080")));
     }
     List<String> defined = new ArrayList<>();
     for (Block b : allBlocks(root)) {
