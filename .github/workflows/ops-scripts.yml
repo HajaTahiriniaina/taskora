@@ -9,6 +9,7 @@ on:
       - docs/ops/scripts/**
       - docs/ops/commandes-maj-web.md
       - docs/ops/commandes-retrait-symfony.md
+      - docs/ops/commandes-retrait-geste-6.md
       # Libellés cités par ces pages : un changement du front doit les rejouer.
       - frontend/src/app/pages/**
       - frontend/src/app/shared/**
@@ -36,10 +37,10 @@ jobs:
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
           shellcheck -x -S warning docs/ops/scripts/{precontrole,test-precontrole,test-gardes-gateway}.sh
-          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
+          shellcheck -x -S warning docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait,go-retrait-6,test-gardes-retrait-6}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/ops-scripts.yml
           docs/ops/scripts/check-tubes.sh docs/ops/scripts/{precontrole,session,commun-gateway,test-precontrole,test-gardes-gateway}.sh
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{go-maj-web,test-gardes-maj-web,go-retrait,commun-retrait,test-gardes-retrait,go-retrait-6,test-gardes-retrait-6}.sh
 
   tests:
     name: tests (macOS)
@@ -59,3 +60,5 @@ jobs:
         run: /bin/bash docs/ops/scripts/test-gardes-maj-web.sh
       - name: Gardes du retrait de Symfony (gestes, retours, coupures) et blocs de sa page
         run: /bin/bash docs/ops/scripts/test-gardes-retrait.sh
+      - name: Gardes du geste 6 et blocs de sa page
+        run: /bin/bash docs/ops/scripts/test-gardes-retrait-6.sh

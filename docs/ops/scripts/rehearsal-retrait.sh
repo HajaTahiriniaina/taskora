@@ -6,15 +6,19 @@
 #                                gestes 1 à 5 avec le VRAI go-retrait.sh, retour de chacun, reprise après
 #                                kill -9, « up -d » entre deux gestes, .env sans les adresses internes,
 #                                sondes 10/s ; SC-RETRAIT-002, 006, 013, 014
+#   rehearsal-retrait.sh geste-6 même pile, gestes 1 à 5 d'une traite, puis geste 6 avec le VRAI go-retrait-6.sh
+#                                (rehearsal-retrait-6.sh) ; SC-RETRAIT-002, 006, 014
 #   rehearsal-retrait.sh neuf    installation neuve depuis .env.example, sans PHP ; SC-RETRAIT-004
-# Variables facultatives : OUT, REH_DEPART, REH_IMAGES. Secrets générés ici, jamais affichés.
+# Variables facultatives : OUT, REH_DEPART, REH_IMAGES, REH_CIBLE (commit posé par les gestes 1 à 5). Secrets générés ici, jamais affichés.
 # shellcheck disable=SC2016 # les $VARIABLES entre apostrophes sont développées dans les conteneurs
 # shellcheck disable=SC2015 # « test && ok || ko » : ok et ko réussissent toujours
 set -u -o pipefail
 MODE="${1:-}"
-case "$MODE" in gestes | neuf) ;; *) echo "usage : rehearsal-retrait.sh gestes|neuf"; exit 2 ;; esac
+case "$MODE" in gestes | geste-6 | neuf) ;; *) echo "usage : rehearsal-retrait.sh gestes|geste-6|neuf"; exit 2 ;; esac
 DEPART="${REH_DEPART:-f0876a20f2c95a9ba233b6c86b69a7e912492f83}"
 IMAGES="${REH_IMAGES:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
+# Dernier commit avant le lot R6 : le compose de R6 ne va qu'avec les images de R6 (geste 6).
+CIBLE="${REH_CIBLE:-a5b3a23}"
 P="taskora-rt-rehearsal-$MODE"
 W_PORT=19870
 D_PORT=19871
@@ -68,6 +72,11 @@ SECRETS=(APP_SECRET JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_
   INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD
   INTERNAL_SECRET_IMPORT_TO_ATTACHMENT DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD
   ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD)
+# Installation neuve : les secrets de Symfony n'existent plus. Sur la pile de production ils restent dans le .env.
+if [ "$MODE" = neuf ]; then
+  # shellcheck disable=SC2207 # noms sans espace
+  SECRETS=($(printf '%s\n' "${SECRETS[@]}" | grep -vxE 'APP_SECRET|INTERNAL_API_SECRET|INTERNAL_SECRET_BOARD_TO_SYMFONY'))
+fi
 for n in "${SECRETS[@]}"; do
   printf -v "$n" '%s' "$(openssl rand -hex 32)"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::${!n}"
@@ -160,9 +169,10 @@ etape M0 "pile de production au commit ${DEPART:0:12}, avec api, données et ses
 SHA=$(git -C "$REPO" rev-parse HEAD)
 git clone -q --bare "$REPO" "$OUT/origin.git" && git -C "$OUT/origin.git" update-ref refs/heads/main "$SHA" || die "dépôt distant jetable"
 git clone -q "$OUT/origin.git" "$OUT/src" && git -C "$OUT/src" checkout -q --detach "$SHA" || die "clone des scripts"
+CIBLE=$(git -C "$OUT/src" rev-parse "$CIBLE^{commit}") || die "commit cible"
 # Compte rendu d'essai, pour jouer la porte de « preparer » avant que le vrai ne soit écrit.
 mkdir -p "$OUT/src/docs/reviews" &&
-  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$SHA" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
+  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$CIBLE" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
 git clone -q "$OUT/origin.git" "$PILE_DIR" && git -C "$PILE_DIR" checkout -q --detach "$IMAGES" || die "clone de production"
 ecrire_env "$OUT/src/.env.example" "$PILE_DIR/.env" || die ".env"
 # Comme en production : pas de COMPOSE_PROFILES, et le secret propre à Symfony.
@@ -239,7 +249,8 @@ amonts_fichier() { dc exec -T web cat /etc/nginx/taskora-upstreams/upstreams.con
 vols() { docker volume ls -q --filter "label=com.docker.compose.project=$P" | sort; }
 
 etape M1 "préparation"
-gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
+SCRIPT=go-retrait.sh
+gs() { # gs NOM "ARGUMENTS" [VAR=val...] : lance $SCRIPT ; sortie dans $G, code dans $RC
   local nom=$1 args=$2
   N=$((${N:-0} + 1))
   G="$OUT/logs/$(printf '%02d' "$N")-$nom.log"
@@ -249,7 +260,7 @@ gs() { # gs NOM "ARGUMENTS" [VAR=val...] ; sortie dans $G, code dans $RC
   # shellcheck disable=SC2086 # arguments à découper
   env HOME="$OUT/home" DOCKER_CONFIG="$DCONF" PATH="$OUT/shims:$PATH" TASKORA_PROJECT="$P" TASKORA_CHECKOUT="$PILE_DIR" \
     TASKORA_URL="$BASE" PRECONTROLE_MIN_H=0 RECETTE_EMAIL=recette@exemple.test RETRAIT_OBSERVATION_S=10 RETRAIT_ATTENTE_S=180 \
-    "$@" timeout 1800 bash "$OUT/src/docs/ops/scripts/go-retrait.sh" $args > "$G" 2>&1 < /dev/null
+    "$@" timeout 1800 bash "$OUT/src/docs/ops/scripts/$SCRIPT" $args > "$G" 2>&1 < /dev/null
   RC=$?
   echo "----- $(basename "$G") (code $RC)" >> "$OUT/journal.txt"
   sed 's/^/    | /' "$G"
@@ -262,10 +273,10 @@ en_echec() { # en_echec DEBUT FIN : sondes en échec entre les deux (précision 
 }
 dit() { grep -qF -- "$2" "$G" && ok "$1" || ko "$1 : « $2 » absent de $(basename "$G")"; }
 reussit() { expect "$1, code" "$RC" 0; dit "$1" "$2"; [ "$RC" = 0 ] || die "$1 en échec"; }
-gs preparer-dry "preparer $SHA" DRY=1
+gs preparer-dry "preparer $CIBLE" DRY=1
 reussit "préparation DRY : les portes acceptent l'état de départ" "DRY : portes vertes"
 dit "DRY : checkout lu" "checkout de production : ${DEPART:0:12}"
-gs preparer "preparer $SHA"
+gs preparer "preparer $CIBLE"
 reussit "préparation" "Production inchangée"
 
 S0=$(schema) && D0=$(donnees) && K0=$(cles) && A0=$(amonts_fichier) && V0=$(vols) || die "relevés de départ"
@@ -323,6 +334,46 @@ restes_env() {
     echo API_GATEWAY_UPSTREAM=legacy
   } >> "$PILE_DIR/.env"
 }
+
+final() { # contrôles de fin, communs aux deux répétitions de gestes
+  etape FIN "sondes, données intactes, « up -d » qui ne recrée rien"
+  # shellcheck disable=SC2086 # liste de processus
+  kill $SONDES 2> /dev/null
+  SONDES=""
+  for f in "$OUT"/logs/sonde-*.log; do
+    r=$(awk 'FNR == NR { a[++n] = $1; b[n] = $2; next }
+      { t++; dans = 0; for (i = 1; i <= n; i++) if ($1 >= a[i] && $1 <= b[i]) dans = 1
+        if ($3 ~ /^5/ || $3 == "000") { if (dans) c++; else e++ } }
+      END { printf "%d %d %d", t, e, c }' "$OUT/fenetres" "$f")
+    read -r total hors dedans <<< "$r"
+    log "sonde $(basename "$f" .log) : $total requêtes, $hors en échec hors coupure de web, $dedans pendant"
+    [ "$total" -gt 0 ] && [ "$hors" = 0 ] && ok "0 x 5xx et aucune sans réponse hors coupure ($(basename "$f" .log))" || ko "sonde $(basename "$f" .log) : $hors échecs"
+  done
+  expect "schéma de taskora inchangé (SC-RETRAIT-002)" "$(schema | cksum)" "$(cksum <<< "$S0")"
+  expect "lignes de taskora inchangées" "$(donnees | cksum)" "$(cksum <<< "$D0")"
+  expect "clés JWT inchangées" "$(cles)" "$K0"
+  expect "fichier d'amonts inchangé" "$(amonts_fichier)" "$A0"
+  expect "liste des volumes inchangée" "$(vols)" "$V0"
+  expect "aucun conteneur api" "$(docker ps -aq --filter "name=^$P-api-1\$" | grep -c .)" 0
+  # Sans dépendances : avec elles, la simulation attend sans fin les services à exécution unique ; le vrai
+  # « up -d » qui suit couvre la pile entière.
+  timeout 300 docker compose -p "$P" --project-directory "$PILE_DIR" --profile identity --profile board --profile attachment \
+    --profile notification --profile import --profile gateway --dry-run up -d --no-deps --no-build \
+    database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1 || ko "dry-run final"
+  expect "« up -d » final ne recrée rien" "$(grep -cE 'Recreate' "$OUT/logs/dry-run-final.log")" 0
+  avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)
+  dc up -d --no-build --wait --wait-timeout 600 > "$OUT/logs/up-final.log" 2>&1 || ko "up -d réel final"
+  expect "après un vrai « up -d » : mêmes conteneurs en marche" "$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)" "$avant"
+  recette "après le retrait"
+  expect "jeton d'avant le geste 1 toujours accepté" "$(TOKEN=$JETON_INITIAL; appel -o /dev/null -w '%{http_code}' "$BASE/api/me")" 200
+}
+
+if [ "$MODE" = geste-6 ]; then
+  # shellcheck source=rehearsal-retrait-6.sh
+  . "$OUT/src/docs/ops/scripts/rehearsal-retrait-6.sh"
+  final
+  exit 0
+fi
 
 etape G1 "sauvegarde"
 gs g1-dry "sauvegarde" DRY=1
@@ -418,33 +469,4 @@ commun "retour 5"
 gs g5-bis "supprime-api"
 reussit "geste 5 rejoué" "GESTE 5 FAIT"
 
-etape FIN "sondes, données intactes, « up -d » qui ne recrée rien"
-# shellcheck disable=SC2086 # liste de processus
-kill $SONDES 2> /dev/null
-SONDES=""
-for f in "$OUT"/logs/sonde-*.log; do
-  r=$(awk 'FNR == NR { a[++n] = $1; b[n] = $2; next }
-    { t++; dans = 0; for (i = 1; i <= n; i++) if ($1 >= a[i] && $1 <= b[i]) dans = 1
-      if ($3 ~ /^5/ || $3 == "000") { if (dans) c++; else e++ } }
-    END { printf "%d %d %d", t, e, c }' "$OUT/fenetres" "$f")
-  read -r total hors dedans <<< "$r"
-  log "sonde $(basename "$f" .log) : $total requêtes, $hors en échec hors coupure de web, $dedans pendant"
-  [ "$total" -gt 0 ] && [ "$hors" = 0 ] && ok "0 x 5xx et aucune sans réponse hors coupure ($(basename "$f" .log))" || ko "sonde $(basename "$f" .log) : $hors échecs"
-done
-expect "schéma de taskora inchangé (SC-RETRAIT-002)" "$(schema | cksum)" "$(cksum <<< "$S0")"
-expect "lignes de taskora inchangées" "$(donnees | cksum)" "$(cksum <<< "$D0")"
-expect "clés JWT inchangées" "$(cles)" "$K0"
-expect "fichier d'amonts inchangé" "$(amonts_fichier)" "$A0"
-expect "liste des volumes inchangée" "$(vols)" "$V0"
-expect "aucun conteneur api" "$(docker ps -aq --filter "name=^$P-api-1\$" | grep -c .)" 0
-# Sans dépendances : avec elles, la simulation attend sans fin les services à exécution unique ; le vrai
-# « up -d » qui suit couvre la pile entière.
-timeout 300 docker compose -p "$P" --project-directory "$PILE_DIR" --profile identity --profile board --profile attachment \
-  --profile notification --profile import --profile gateway --dry-run up -d --no-deps --no-build \
-  database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1 || ko "dry-run final"
-expect "« up -d » final ne recrée rien" "$(grep -cE 'Recreate' "$OUT/logs/dry-run-final.log")" 0
-avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)
-dc up -d --no-build --wait --wait-timeout 600 > "$OUT/logs/up-final.log" 2>&1 || ko "up -d réel final"
-expect "après un vrai « up -d » : mêmes conteneurs en marche" "$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)" "$avant"
-recette "après le retrait"
-expect "jeton d'avant le geste 1 toujours accepté" "$(TOKEN=$JETON_INITIAL; appel -o /dev/null -w '%{http_code}' "$BASE/api/me")" 200
+final

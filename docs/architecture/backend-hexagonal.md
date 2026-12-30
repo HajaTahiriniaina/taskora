@@ -708,7 +708,7 @@ Numérotation de Paul (§6.3 de la spec) conservée pour B-ADR-1 à 10 ; B-ADR-1
 ### B-ADR-18 — Lot R6 : identity et board sans variable Symfony (BackAli, 30/12/2026)
 - **Décision** : `SYMFONY_INTERNAL_URL`, `INTERNAL_API_SECRET` et `INTERNAL_SECRET_BOARD_TO_SYMFONY` disparaissent, avec tout repli. Sont obligatoires, sans défaut : `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` (identity) ; `NOTIFICATION_INTERNAL_URL`, `STORAGE_INTERNAL_URL`, `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` et `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (board). Sinon, refus de démarrer avec le nom de la variable, jamais sa valeur. Une ancienne variable restée dans le `.env` est sans effet.
 - Révise les défauts de B-ADR-5 point 6 (tableau des secrets), N-ADR-13 et A-ATT-26.
-- **Gardés** : les destinations d'outbox `symfony-notifications`, `symfony-storage` et `symfony-users`, noms écrits en base. Les renommer demanderait une migration pour aucun gain ; un message en attente au moment du geste part donc normalement. Les noms de classes `Symfony*Client` décrivent encore le contrat d'origine.
+- **Gardés** : les destinations d'outbox `symfony-notifications`, `symfony-storage` et `symfony-invitations`, noms écrits en base. Les renommer demanderait une migration pour aucun gain ; un message en attente au moment du geste part donc normalement. Les noms de classes `Symfony*Client` décrivent encore le contrat d'origine.
 - **P-T3-1** : `q` de la recherche d'archives est coupé à 100 points de code, comme les filtres de cartes.
 
 ## 11. Décisions d'architecture d'attachment-service (phase 4)

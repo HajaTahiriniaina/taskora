@@ -1,5 +1,5 @@
 # Répétition du retrait de Symfony (docs/specs/phase-8-retrait-symfony.md §5) sur des piles jetables du runner :
-# les gestes de go-retrait.sh sur la pile de production (étiquette, avec api et données), puis une
+# les gestes de go-retrait.sh sur la pile de production (étiquette, avec api et données), le geste 6, puis une
 # installation neuve sans PHP. A la demande et sur les PR qui touchent ce qui est joué. Hors de ci.yml.
 # Aucun secret : valeurs jetables générées par le script.
 name: rehearsal-retrait
@@ -10,6 +10,10 @@ on:
     paths:
       - docs/ops/scripts/rehearsal-retrait.sh
       - docs/ops/scripts/go-retrait.sh
+      - docs/ops/scripts/rehearsal-retrait-6.sh
+      - docs/ops/scripts/go-retrait-6.sh
+      - services/identity-service/src/main/**
+      - services/board-service/src/main/**
       - docs/ops/scripts/commun-retrait.sh
       - docs/ops/scripts/session.sh
       - docs/ops/scripts/precontrole.sh
@@ -35,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [gestes, neuf]
+        mode: [gestes, geste-6, neuf]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,9 +52,9 @@ jobs:
           wrapper: "false"
       - name: Lint (shellcheck, actionlint, tubes)
         run: |
-          shellcheck -x -S warning docs/ops/scripts/{rehearsal-retrait,go-retrait,commun-retrait}.sh
+          shellcheck -x -S warning docs/ops/scripts/{rehearsal-retrait,go-retrait,commun-retrait,rehearsal-retrait-6,go-retrait-6}.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/rehearsal-retrait.yml
-          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-retrait,go-retrait,commun-retrait}.sh
+          docs/ops/scripts/check-tubes.sh docs/ops/scripts/{rehearsal-retrait,go-retrait,commun-retrait,rehearsal-retrait-6,go-retrait-6}.sh
       - name: Répétition
         env:
           OUT: ${{ runner.temp }}/rehearsal-retrait

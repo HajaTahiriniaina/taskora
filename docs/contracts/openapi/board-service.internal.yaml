@@ -20,7 +20,7 @@ info:
     Sécurité (U12 : un secret **par appelant**) : en-tête `X-Internal-Secret`. board-service n'accepte sur
     `/internal/invitations/claim` **que** `INTERNAL_SECRET_IDENTITY_TO_BOARD` (identity → board), comparé en temps
     constant ; tout autre secret → 401. Secret vide
-    ou égal à un autre secret de board-service → board-service refuse de démarrer. Jamais de JWT sur `/internal/**`. Architecture : docs/architecture/backend-hexagonal.md B-ADR-5.
+    ou égal à celui de notification ou d'attachment → board-service refuse de démarrer. Jamais de JWT sur `/internal/**`. Architecture : docs/architecture/backend-hexagonal.md B-ADR-5.
 servers:
   - url: http://board:8080
     description: board-service sur le réseau Docker (cible relayée par `web:8088` quand T1 est basculée, U14)
