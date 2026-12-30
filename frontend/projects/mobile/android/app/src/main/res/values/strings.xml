@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Taskora</string>
+    <string name="title_activity_main">Taskora</string>
+    <string name="package_name">com.taskora.app</string>
+    <string name="custom_url_scheme">com.taskora.app</string>
+</resources>

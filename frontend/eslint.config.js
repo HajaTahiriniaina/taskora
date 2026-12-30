@@ -9,7 +9,14 @@ const perfectionist = require('eslint-plugin-perfectionist');
 const sortOptions = { order: 'asc', type: 'natural' };
 
 module.exports = defineConfig([
-  globalIgnores(['dist/', '.angular/', 'node_modules/', 'reports/', 'public/']),
+  globalIgnores([
+    'dist/',
+    '.angular/',
+    'node_modules/',
+    'reports/',
+    'public/',
+    'projects/mobile/android/',
+  ]),
   {
     files: ['**/*.ts'],
     extends: [

@@ -1,0 +1,9 @@
+// Ionic en mode clair : aucune palette sombre n'est chargée. Aucune ressource distante.
+@import '@ionic/angular/css/core.css';
+@import '@ionic/angular/css/normalize.css';
+@import '@ionic/angular/css/structure.css';
+@import '@ionic/angular/css/typography.css';
+
+:root {
+  color-scheme: light;
+}

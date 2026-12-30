@@ -4,3 +4,6 @@ dist
 .git
 e2e
 reports
+# Application mobile : hors de l'image web.
+projects
+capacitor.config.ts
