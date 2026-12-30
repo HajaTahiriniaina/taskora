@@ -69,3 +69,26 @@ describe('RichEditorComponent — contenu produit par l’éditeur', () => {
     expect(editor.getHTML()).toBe(PRODUCED);
   });
 });
+
+describe('RichEditorComponent — mise en forme légitime conservée', () => {
+  it('SC-COMMENT-005 — liste numérotée : le numéro de départ ressort', async () => {
+    const { editor } = await open('<ol start="3"><li><p>trois</p></li></ol>');
+
+    const list = new DOMParser().parseFromString(editor.getHTML(), 'text/html').querySelector('ol');
+    expect(list?.getAttribute('start')).toBe('3');
+    expect(list?.textContent).toBe('trois');
+  });
+
+  it('SC-COMMENT-005 — image : la largeur et la hauteur ressortent', async () => {
+    const { editor } = await open(
+      '<img src="/uploads/ab/cd.png" alt="plan.png" width="320" height="200">',
+    );
+
+    const image = new DOMParser()
+      .parseFromString(editor.getHTML(), 'text/html')
+      .querySelector('img');
+    expect(image?.getAttribute('src')).toBe('/uploads/ab/cd.png');
+    expect(image?.getAttribute('width')).toBe('320');
+    expect(image?.getAttribute('height')).toBe('200');
+  });
+});

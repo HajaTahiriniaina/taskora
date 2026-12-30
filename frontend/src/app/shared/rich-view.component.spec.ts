@@ -268,6 +268,25 @@ describe('RichViewComponent — mise en forme à l’affichage', () => {
   });
 });
 
+describe('RichViewComponent — attributs de mise en forme à l’affichage', () => {
+  it('SC-COMMENT-005 — liste numérotée : le numéro de départ reste', async () => {
+    const root = await render('<ol start="3"><li><p>trois</p></li></ol>');
+
+    expect(root.querySelector('ol')?.getAttribute('start')).toBe('3');
+  });
+
+  it('SC-COMMENT-005 — image : la largeur et la hauteur restent', async () => {
+    const root = await render(
+      '<img src="/uploads/ab/cd.png" alt="plan.png" width="320" height="200">',
+    );
+
+    const image = root.querySelector('img');
+    expect(image?.getAttribute('src')).toBe('/uploads/ab/cd.png');
+    expect(image?.getAttribute('width')).toBe('320');
+    expect(image?.getAttribute('height')).toBe('200');
+  });
+});
+
 describe('RichViewComponent — contenu hérité en Markdown', () => {
   it('SC-COMMENT-011 — une description Markdown s’affiche mise en forme', async () => {
     const root = await render(
