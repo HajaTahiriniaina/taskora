@@ -424,3 +424,72 @@ describe('BoardComponent — re-rendu des aperçus', () => {
     expect(chips()).toEqual(all(['Interne secret']));
   });
 });
+
+describe('BoardComponent — étiquette créée depuis la fiche', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const URGENT = { color: '#dc2626', id: 1, name: 'Urgent' };
+  const CREATED = { color: '#16a34a', id: 9, name: 'Chantier' };
+
+  it('SC-CARD-027 — étiquette créée dans la fiche : proposée dans la fiche et affichée sur l’aperçu, sans modifier sur place les étiquettes du tableau', async () => {
+    const preview = card(1, { labelIds: [URGENT.id] });
+    const detail = {
+      ...preview,
+      attachments: [],
+      checklist: [],
+      comments: [],
+      createdBy: null,
+      listArchived: false,
+      listTitle: 'Colonne 1',
+    };
+    const ctx = await setup(shell(1, { labels: [URGENT] }), () => [preview]);
+    await ctx.answerCards();
+    const component = ctx.fixture.componentInstance;
+    const before = component.board()!.labels;
+    const texts = (selector: string) =>
+      Array.from(ctx.root.querySelectorAll(selector), (e) =>
+        e.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+
+    ctx.root.querySelector<HTMLElement>('tk-card-item')!.click();
+    // La fiche est chargée à la demande (@defer).
+    const request = await vi.waitFor(() =>
+      ctx.http.expectOne({ method: 'GET', url: `/api/cards/${preview.id}` }),
+    );
+    request.flush(detail);
+    await ctx.fixture.whenStable();
+    ctx.http
+      .expectOne((r) => r.url === `/api/cards/${preview.id}/activity`)
+      .flush({ hasMore: false, items: [] });
+    await ctx.fixture.whenStable();
+
+    ctx.root.querySelector<HTMLButtonElement>('button[aria-label="Gérer les étiquettes"]')!.click();
+    await ctx.fixture.whenStable();
+    const input = ctx.root.querySelector<HTMLInputElement>('.new-label input')!;
+    input.value = CREATED.name;
+    input.dispatchEvent(new Event('input'));
+    await ctx.fixture.whenStable();
+    ctx.button('Créer').click();
+
+    ctx.http.expectOne({ method: 'POST', url: '/api/boards/1/labels' }).flush(CREATED);
+    await ctx.fixture.whenStable();
+    const patch = ctx.http.expectOne({ method: 'PATCH', url: `/api/cards/${preview.id}` });
+    expect(patch.request.body).toEqual({ labelIds: [URGENT.id, CREATED.id] });
+    patch.flush({ ...detail, labelIds: [URGENT.id, CREATED.id] });
+    await ctx.fixture.whenStable();
+
+    expect(texts('tk-card-modal .popover .menu-item .grow'), 'liste de la fiche').toEqual([
+      URGENT.name,
+      CREATED.name,
+    ]);
+    expect(texts('tk-card-modal span.label'), 'étiquettes de la carte, fiche').toEqual([
+      URGENT.name,
+      CREATED.name,
+    ]);
+    expect(texts('tk-card-item .label'), 'étiquettes de l’aperçu').toEqual([
+      URGENT.name,
+      CREATED.name,
+    ]);
+    expect(before, 'tableau d’étiquettes d’origine non modifié').toEqual([URGENT]);
+  });
+});

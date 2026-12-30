@@ -6,7 +6,7 @@ import { RichViewComponent } from './rich-view.component';
 // Affichage d'un contenu riche (docs/specs/comments-mentions.md, SC-COMMENT-005 et 011). Le corpus
 // est celui du back (lu tel quel) ; les entrées sont rendues BRUTES, comme un contenu hérité que le
 // serveur stocke sans le nettoyer. Dans `style`, seules restent les déclarations gardées par le
-// serveur (RichText.java, board-service), moins `var(…)` que l'éditeur ne produit pas.
+// serveur (RichText.java, board-service), `var(--nom)` sans repli compris.
 
 const CASES = (corpus as { cases: { id: string; input?: null | string; scenarios?: string[] }[] })
   .cases;
@@ -16,7 +16,7 @@ const VECTORS = CASES.filter((c) => c.scenarios?.includes('SC-COMMENT-005') && c
 
 const FORBIDDEN = 'script,iframe,svg,math,object,embed,style,form,button,textarea,select,meta,base';
 
-const COLOR = String.raw`(?:#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\)|[a-z]+)`;
+const COLOR = String.raw`(?:#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\)|var\(--[a-z0-9-]+\)|[a-z]+)`;
 const ALLOWED_DECLARATION = new RegExp(
   String.raw`^\s*(?:(?:color|background-color)\s*:\s*${COLOR}|text-align\s*:\s*(?:left|right|center|justify))\s*$`,
   'i',
@@ -158,7 +158,18 @@ describe('RichViewComponent — mise en forme à l’affichage', () => {
       'p',
       'text-align: right',
     ],
-    ['var() seul (plus strict que le serveur)', '<p style="color: var(--marque)">x</p>', 'p', ''],
+    [
+      'var() seul, comme le serveur : color',
+      '<p style="color: var(--marque)">x</p>',
+      'p',
+      'color: var(--marque)',
+    ],
+    [
+      'var() seul, comme le serveur : background-color',
+      '<p><mark style="background-color: var(--marque-2)">x</mark></p>',
+      'mark',
+      'background-color: var(--marque-2)',
+    ],
     [
       'position et dimensions',
       '<p style="position:fixed; top:0; width:100%; height:100%; z-index:99; text-align: justify">x</p>',
@@ -226,7 +237,7 @@ describe('RichViewComponent — mise en forme à l’affichage', () => {
     'red;background-image:url(//evil.test/p)',
     'url(//evil.test/p)',
     '#fef08a; position: fixed',
-    'var(--x)',
+    'var(--x, url(//evil.test/p))',
   ])('SC-COMMENT-005 — data-color invalide retiré : %s', async (color) => {
     const root = await render(`<p><mark data-color="${color}">x</mark></p>`);
     const mark = root.querySelector('mark')!;
@@ -235,7 +246,7 @@ describe('RichViewComponent — mise en forme à l’affichage', () => {
     expect(mark.hasAttribute('data-color')).toBe(false);
   });
 
-  it.each(['#fef08a', '#abc', 'rgb(254, 240, 138)', 'yellow'])(
+  it.each(['#fef08a', '#abc', 'rgb(254, 240, 138)', 'yellow', 'var(--x)'])(
     'SC-COMMENT-005 — témoin : data-color valide gardé : %s',
     async (color) => {
       const root = await render(`<p><mark data-color="${color}">x</mark></p>`);
