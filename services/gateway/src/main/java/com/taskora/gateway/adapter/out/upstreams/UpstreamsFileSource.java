@@ -1,21 +1,15 @@
 package com.taskora.gateway.adapter.out.upstreams;
 
 import com.taskora.gateway.application.port.out.LoginLimitSwitchPort;
-import com.taskora.gateway.application.port.out.UpstreamSettingsSource;
-import com.taskora.gateway.domain.routing.Family;
-import com.taskora.gateway.domain.routing.UpstreamSettings;
+import com.taskora.gateway.application.port.out.UpstreamsFileState;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -27,40 +21,37 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Lit le fichier d'amonts de {@code taskora-upstream} ({@code map "" $upstream_x { default "v"; }},
- * une ligne par clé) et le relit à chaud (G-ADR-12, G-ADR-14).
+ * Lit le fichier d'amonts de {@code taskora-upstream} ({@code map "" $variable { default "v"; }},
+ * une ligne par variable) et le relit à chaud (G-ADR-12, G-ADR-14). Seule {@code
+ * $gateway_login_limit} est interprétée ; les autres variables, inconnues ou anciennes, sont
+ * ignorées sans journal.
  *
  * <ul>
- *   <li>Tant qu'aucune lecture n'a donné au moins un amont valide, {@link #loaded()} est faux.
- *   <li>Fichier devenu illisible ou sans amont reconnu : les dernières valeurs sont gardées.
- *   <li>Ligne hors commentaire qui cite une clé connue sans être lisible : tout le fichier est
- *       écarté, comme un fichier illisible.
- *   <li>Clé absente d'un fichier lu : service Java de la famille. Une valeur refusée ({@link
- *       UpstreamSettings#isRefused}) vaut une clé absente, mais sa ligne est reconnue.
- *   <li>Valeur hors format : la précédente est gardée ; à la première lecture, où il n'y en a pas,
- *       le fichier vaut un fichier illisible.
+ *   <li>Fichier reconnu : au moins une ligne lisible de variable {@code $upstream_*} ou {@code
+ *       $gateway_login_limit}. Tant qu'aucun n'a été lu, {@link #loaded()} est faux.
+ *   <li>Fichier devenu illisible ou non reconnu : le dernier état est gardé.
+ *   <li>Ligne hors commentaire qui cite {@code gateway_login_limit} sans être lisible : tout le
+ *       fichier est écarté, comme un fichier illisible.
+ *   <li>Limite absente d'un fichier reconnu : {@code off}. Valeur hors format : l'état précédent
+ *       est gardé ({@code off} à la première lecture).
  * </ul>
  *
- * <p>Les journaux ne reproduisent que des valeurs au format valide.
+ * <p>Les journaux ne reproduisent rien du fichier.
  */
 public final class UpstreamsFileSource
-    implements UpstreamSettingsSource, LoginLimitSwitchPort, AutoCloseable {
+    implements UpstreamsFileState, LoginLimitSwitchPort, AutoCloseable {
   private static final Logger LOG = LoggerFactory.getLogger(UpstreamsFileSource.class);
   private static final Pattern LINE =
       Pattern.compile(
           "^\\s*map\\s+\"\"\\s+\\$([a-z0-9_]+)\\s*\\{\\s*default\\s+\"([^\"]*)\"\\s*;\\s*\\}\\s*$");
-  // « set » échoue tant que le fichier porte api:80 : seule la réécriture par « init » répare.
-  private static final String REPAIR_COMMAND =
-      "docker compose run --rm --no-deps --entrypoint taskora-upstream web init --replace-api";
   private static final String LOGIN_LIMIT_VARIABLE = "gateway_login_limit";
+  private static final String UPSTREAM_PREFIX = "upstream_";
   // Quantificateur possessif : coût linéaire, même sur une très longue ligne.
   private static final Pattern WORD = Pattern.compile("[A-Za-z0-9_]++");
-  private static final Set<String> KNOWN_NAMES = knownNames();
 
   private final Path file;
   private final ScheduledExecutorService scheduler;
   private final List<Runnable> loginLimitOffListeners = new CopyOnWriteArrayList<>();
-  private volatile UpstreamSettings current = UpstreamSettings.defaults();
   private volatile boolean loaded;
   private volatile boolean loginLimitOn;
   private long lastModified = -1;
@@ -91,11 +82,6 @@ public final class UpstreamsFileSource
     source.scheduler.scheduleWithFixedDelay(
         source::refresh, periodMillis, periodMillis, TimeUnit.MILLISECONDS);
     return source;
-  }
-
-  @Override
-  public UpstreamSettings current() {
-    return current;
   }
 
   @Override
@@ -171,86 +157,19 @@ public final class UpstreamsFileSource
     if (variables == null) {
       return;
     }
-    UpstreamSettings previous = current;
-    UpstreamSettings next = UpstreamSettings.defaults();
-    List<Family> missing = new ArrayList<>();
-    Map<Family, String> refused = new EnumMap<>(Family.class);
-    int recognized = 0;
-    boolean invalid = false;
-    for (Family family : Family.values()) {
-      if (family == Family.DEFAULT) {
-        continue;
-      }
-      String value = variables.get(family.nginxVariable());
-      if (value == null) {
-        missing.add(family);
-      } else if (UpstreamSettings.isRefused(value)) {
-        refused.put(family, value);
-        recognized++;
-      } else if (UpstreamSettings.isValidFormat(value)) {
-        next = next.with(family, value);
-        recognized++;
-      } else {
-        invalid = true;
-        LOG.warn(
-            "Fichier d'amonts : valeur hors format pour {}, {}",
-            family.key(),
-            loaded ? "valeur précédente conservée" : kept());
-        String before = previous.hostPort(family);
-        if (before != null) {
-          next = next.with(family, before);
-        }
-      }
-    }
-    // Première lecture : retomber sur les défauts annulerait en silence une tranche basculée.
-    if (invalid && !loaded) {
+    if (variables.keySet().stream().noneMatch(UpstreamsFileSource::isRecognized)) {
+      LOG.warn("Fichier d'amonts sans ligne reconnue : {}", kept());
       return;
     }
-    if (recognized == 0) {
-      LOG.warn("Fichier d'amonts sans amont reconnu : {}", kept());
-      return;
-    }
-    UpstreamSettings effective = next;
-    missing.forEach(family ->
-        LOG.warn(
-            "Fichier d'amonts : clé {} absente, {} utilisé",
-            family.key(),
-            address(effective, family)));
-    refused.forEach((family, value) ->
-        LOG.warn(
-            "Fichier d'amonts : {}={} refusé, {} utilisé. Réparer : {}",
-            family.key(),
-            value,
-            address(effective, family),
-            REPAIR_COMMAND));
-    report(previous, next);
-    current = next;
     applyLoginLimit(variables.get(LOGIN_LIMIT_VARIABLE));
-    loaded = true;
-  }
-
-  private void report(UpstreamSettings previous, UpstreamSettings next) {
-    List<String> effective = new ArrayList<>();
-    for (Family family : Family.values()) {
-      if (family == Family.DEFAULT) {
-        continue;
-      }
-      String before = address(previous, family);
-      String after = address(next, family);
-      if (!loaded) {
-        effective.add(family.key() + "=" + after);
-      } else if (!before.equals(after)) {
-        LOG.info("Amont {} {} → {}", family.key(), before, after);
-      }
-    }
     if (!loaded) {
-      LOG.info("Amonts effectifs : {}", String.join(", ", effective));
+      loaded = true;
+      LOG.info("Fichier d'amonts lu : gateway prête");
     }
   }
 
-  /** Adresse à journaliser ; les familles du fichier ont toutes un amont. */
-  private static String address(UpstreamSettings settings, Family family) {
-    return String.valueOf(settings.hostPort(family));
+  private static boolean isRecognized(String variable) {
+    return variable.startsWith(UPSTREAM_PREFIX) || LOGIN_LIMIT_VARIABLE.equals(variable);
   }
 
   private void applyLoginLimit(@Nullable String value) {
@@ -269,7 +188,7 @@ public final class UpstreamsFileSource
     }
   }
 
-  /** Lignes lisibles du fichier, ou {@code null} si la ligne d'une clé connue ne l'est pas. */
+  /** Lignes lisibles du fichier, ou {@code null} si une ligne de la limite ne l'est pas. */
   private @Nullable Map<String, String> parse(String content) {
     Map<String, String> variables = new HashMap<>();
     int number = 0;
@@ -282,42 +201,26 @@ public final class UpstreamsFileSource
         if (variable != null && value != null) {
           variables.put(variable, value);
         }
-        continue;
-      }
-      String cited = citedName(line);
-      if (cited != null) {
-        LOG.warn("Fichier d'amonts : ligne {} illisible ({}), {}", number, cited, kept());
+      } else if (citesLoginLimit(line)) {
+        LOG.warn(
+            "Fichier d'amonts : ligne {} illisible ({}), {}", number, LOGIN_LIMIT_VARIABLE, kept());
         return null;
       }
     }
     return variables;
   }
 
-  /** Première clé connue citée par une ligne qui n'est pas un commentaire. */
-  private static @Nullable String citedName(String line) {
+  /** Vrai pour une ligne, hors commentaire, qui cite la limite de connexion. */
+  private static boolean citesLoginLimit(String line) {
     if (line.stripLeading().startsWith("#")) {
-      return null;
+      return false;
     }
     Matcher words = WORD.matcher(line);
     while (words.find()) {
-      String word = words.group().toLowerCase(Locale.ROOT);
-      if (KNOWN_NAMES.contains(word)) {
-        return word;
+      if (LOGIN_LIMIT_VARIABLE.equals(words.group().toLowerCase(Locale.ROOT))) {
+        return true;
       }
     }
-    return null;
-  }
-
-  /** Variables nginx et clés d'environnement lues par la gateway, en minuscules. */
-  private static Set<String> knownNames() {
-    Set<String> names = new HashSet<>();
-    names.add(LOGIN_LIMIT_VARIABLE);
-    for (Family family : Family.values()) {
-      if (family != Family.DEFAULT) {
-        names.add(family.nginxVariable());
-        names.add(family.key().toLowerCase(Locale.ROOT));
-      }
-    }
-    return Set.copyOf(names);
+    return false;
   }
 }

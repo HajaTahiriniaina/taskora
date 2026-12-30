@@ -5,7 +5,7 @@ import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
-/** Santé 503 ({@code OUT_OF_SERVICE}) tant que les amonts n'ont jamais été lus (G-ADR-12). */
+/** Santé 503 ({@code OUT_OF_SERVICE}) tant que le fichier d'amonts n'a jamais été lu (G-ADR-12). */
 @Component
 public final class UpstreamsHealthIndicator implements HealthIndicator {
   private final ResolveUpstreamUseCase resolver;

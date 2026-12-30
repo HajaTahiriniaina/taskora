@@ -21,27 +21,26 @@ public final class RouteTable {
               "^/api/(?:boards|boards/[^/]+|boards/[^/]+/(?:favorite|members)"
                   + "|boards/[^/]+/members/[^/]+|boards/[^/]+/invitations/[^/]+|trash/boards"
                   + "|trash/boards/[^/]+/restore)$",
-              Family.BOARD_T1),
+              Family.BOARD),
           rule(
               "^/api/(?:boards/[^/]+/(?:lists|lists/reorder|cards|archived|archived-lists|trash)"
                   + "|lists/[^/]+(?:/(?:cards|archive|restore))?|cards/[^/]+"
                   + "|cards/[^/]+/(?:move|archive|restore|assignees|activity)"
                   + "|trash/(?:cards|lists)/[^/]+/restore)$",
-              Family.BOARD_T2),
+              Family.BOARD),
           rule(
               "^/api/(?:boards/[^/]+/(?:labels|custom-fields)|labels/[^/]+|custom-fields/[^/]+"
                   + "|cards/[^/]+/custom-fields/[^/]+|cards/[^/]+/checklist|checklist/[^/]+)$",
-              Family.BOARD_T3),
-          rule("^/api/(?:cards/[^/]+/comments|comments/[^/]+)$", Family.BOARD_T4),
-          rule("^/api/trash/(?:cards|lists|boards)/[^/]+$", Family.BOARD_T5),
-          rule("^/api/attachments/[^/]+/content$", Family.ATTACHMENT_T1),
-          rule(
-              "^/api/(?:cards/[^/]+/attachments|attachments/[^/]+|uploads)$", Family.ATTACHMENT_T2),
-          rule("^/api/attachments/[^/]+/preview$", Family.ATTACHMENT_T3),
-          rule("^/api/import/trello(/check)?$", Family.IMPORT_T1),
-          rule("^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$", Family.IMPORT_T2),
-          rule("^/api/notifications(/.*)?$", Family.NOTIFICATION_T1),
-          rule("^/api/push(/.*)?$", Family.NOTIFICATION_T2));
+              Family.BOARD),
+          rule("^/api/(?:cards/[^/]+/comments|comments/[^/]+)$", Family.BOARD),
+          rule("^/api/trash/(?:cards|lists|boards)/[^/]+$", Family.BOARD),
+          rule("^/api/attachments/[^/]+/content$", Family.ATTACHMENT),
+          rule("^/api/(?:cards/[^/]+/attachments|attachments/[^/]+|uploads)$", Family.ATTACHMENT),
+          rule("^/api/attachments/[^/]+/preview$", Family.ATTACHMENT),
+          rule("^/api/import/trello(/check)?$", Family.IMPORT),
+          rule("^/api/boards/[^/]+/trello-files(?:/(?:transfer|retry))?$", Family.IMPORT),
+          rule("^/api/notifications(/.*)?$", Family.NOTIFICATION),
+          rule("^/api/push(/.*)?$", Family.NOTIFICATION));
 
   private RouteTable() {}
 
@@ -54,7 +53,7 @@ public final class RouteTable {
    *
    * @param method méthode HTTP en majuscules (aucun emplacement ne la distingue)
    * @param rawPath chemin brut (sans chaîne de requête)
-   * @return la famille ; {@link Family#DEFAULT} si aucun emplacement de tranche ne correspond
+   * @return la famille ; {@link Family#DEFAULT} si aucun emplacement de service ne correspond
    */
   public static Family resolve(String method, String rawPath) {
     String path = RequestPath.decodedNormalized(rawPath);
