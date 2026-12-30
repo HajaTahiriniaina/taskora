@@ -1,5 +1,5 @@
 # Schéma d'une base neuve et générateur des clés JWT (docs/specs/phase-8-retrait-symfony.md §2.1, §2.2 ;
-# SC-RETRAIT-001, 003, 005). L'installation neuve et la base reprise sont jouées par rehearsal-retrait.yml.
+# SC-RETRAIT-001, 003, 005). L'installation neuve est jouée par la suite e2e (frontend.yml).
 name: retrait-schema
 
 # Appelé par ci.yml (concurrence gérée par l'appelant), zone « retrait_schema » : requis par ci-gate.

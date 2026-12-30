@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SC-RETRAIT-001 et 003, partie statique (aucun Docker) : forme de initdb.d/05-taskora-schema.sql et égalité
 # de ses 20 CREATE TABLE avec les quatre copies de test. La comparaison aux migrations Doctrine a été faite en
-# dernier au lot R1a ; la base neuve et la base reprise sont jouées par docs/ops/scripts/rehearsal-retrait.sh.
+# dernier au lot R1a ; la base neuve est jouée par la suite e2e (frontend.yml).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../.." && pwd)
