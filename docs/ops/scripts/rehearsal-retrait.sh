@@ -19,6 +19,9 @@ case "$MODE" in gestes | derive | neuf) ;; *) echo "usage : rehearsal-retrait.sh
 DEPART="${REH_DEPART:-f0876a20f2c95a9ba233b6c86b69a7e912492f83}"
 IMAGES="${REH_IMAGES:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
 ANCIEN="${REH_ANCIEN:-a5b3a23800154787fa13d0efa193620f03b59b92}"
+# Cible du mode « gestes » : dernier commit d'avant le lot R6 (le compose de R6 ne va pas avec les images d'avant),
+# avec les scripts actuels, comme l'exige la porte du compte rendu.
+CIBLE="${REH_CIBLE:-ec97f1808205c008cae96d112ec1eb580064ec59}"
 P="taskora-rt-rehearsal-$MODE"
 W_PORT=19870
 D_PORT=19871
@@ -166,7 +169,7 @@ git clone -q --bare "$REPO" "$OUT/origin.git" && git -C "$OUT/origin.git" update
 git clone -q "$OUT/origin.git" "$OUT/src" && git -C "$OUT/src" checkout -q --detach "$SHA" || die "clone des scripts"
 # Compte rendu d'essai, pour jouer la porte de « preparer » avant que le vrai ne soit écrit.
 mkdir -p "$OUT/src/docs/reviews" &&
-  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$ANCIEN" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
+  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$CIBLE" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
 git clone -q "$OUT/origin.git" "$PILE_DIR" && git -C "$PILE_DIR" checkout -q --detach "$IMAGES" || die "clone de production"
 ecrire_env "$OUT/src/.env.example" "$PILE_DIR/.env" || die ".env"
 # Comme en production : pas de COMPOSE_PROFILES, et le secret propre à Symfony.
@@ -355,11 +358,10 @@ if [ "$MODE" = derive ]; then
   exit 0
 fi
 
-# $ANCIEN : dernier commit visé par les gestes 1 à 5 ; le compose du lot R6 ne va pas avec les images d'avant.
-gs preparer-dry "preparer $ANCIEN" DRY=1
+gs preparer-dry "preparer $CIBLE" DRY=1
 reussit "préparation DRY : les portes acceptent l'état de départ" "DRY : portes vertes"
 dit "DRY : checkout lu" "checkout de production : ${DEPART:0:12}"
-gs preparer "preparer $ANCIEN"
+gs preparer "preparer $CIBLE"
 reussit "préparation" "Production inchangée"
 
 S0=$(schema) && D0=$(donnees) && K0=$(cles) && A0=$(amonts_fichier) && V0=$(vols) || die "relevés de départ"
