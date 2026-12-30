@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   HostListener,
   inject,
@@ -86,6 +87,7 @@ const FIELD_ICONS: Record<string, string> = {
 })
 export class CardModalComponent {
   private api = inject(ApiService);
+  private destroyRef = inject(DestroyRef);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
   uploads = inject(AttachmentUploadsService);
@@ -94,6 +96,7 @@ export class CardModalComponent {
   cardId = input.required<number>();
   board = input.required<Board>();
   changed = output<CardDetail>();
+  boardChange = output<Board>();
   deleted = output<number>();
   /** The card was archived (leaves the board, the dialog stays open) or restored. */
   archivedChange = output<CardDetail>();
@@ -185,6 +188,9 @@ export class CardModalComponent {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.activityTimer) clearTimeout(this.activityTimer);
+    });
     this.uploads.added.pipe(takeUntilDestroyed()).subscribe(({ cardId, attachment }) => {
       const c = this.card();
       if (c && c.id === cardId && !c.attachments.some((a) => a.id === attachment.id)) {
@@ -244,6 +250,8 @@ export class CardModalComponent {
 
   /** After an edit, fetch the new history entries (debounced: several edits → one request). */
   private refreshActivity() {
+    // A PATCH may answer after the dialog was closed.
+    if (this.destroyRef.destroyed) return;
     if (this.activityTimer) clearTimeout(this.activityTimer);
     this.activityTimer = setTimeout(() => this.loadActivity(), 400);
   }
@@ -373,7 +381,7 @@ export class CardModalComponent {
     const name = this.newLabel.name.trim();
     if (!name) return;
     this.api.addLabel(this.board().id, name, this.newLabel.color).subscribe((l) => {
-      this.board().labels.push(l);
+      this.boardChange.emit({ ...this.board(), labels: [...this.board().labels, l] });
       this.newLabel.name = '';
       this.toggleLabel(l.id);
     });

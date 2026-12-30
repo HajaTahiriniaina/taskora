@@ -13,28 +13,55 @@ export function toHtml(value: null | string | undefined): string {
   return isHtml(v) ? v : (marked.parse(v, { async: false, gfm: true, breaks: true }) as string);
 }
 
-let hooked = false;
-function ensureHooks() {
-  if (hooked) return;
-  hooked = true;
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    if (node.tagName === 'A') {
-      node.setAttribute('target', '_blank');
-      node.setAttribute('rel', 'noopener noreferrer');
-    }
-    // The only inputs in rich text are task-list checkboxes: force the type (DOMPurify drops it) and make them read-only
-    if (node.tagName === 'INPUT') {
-      node.setAttribute('type', 'checkbox');
-      node.setAttribute('disabled', '');
-      if (node.closest('li[data-checked="true"]')) node.setAttribute('checked', '');
-    }
-  });
+// Same allow list as RichText.java (board-service)
+const COLOR = String.raw`(?:#[0-9a-f]{3,8}|rgba?\([\d\s,.%]+\)|var\(--[a-z0-9-]+\)|[a-z]+)`;
+const COLOR_DECLARATION = new RegExp(
+  String.raw`^\s*(color|background-color)\s*:\s*(${COLOR})\s*$`,
+  'i',
+);
+const ALIGN_DECLARATION = /^\s*(text-align)\s*:\s*(left|right|center|justify)\s*$/i;
+const COLOR_VALUE = new RegExp(String.raw`^\s*${COLOR}\s*$`, 'i');
+
+function keptDeclarations(style: string): string {
+  return style
+    .split(';')
+    .map((d) => COLOR_DECLARATION.exec(d) ?? ALIGN_DECLARATION.exec(d))
+    .filter((m) => m !== null)
+    .map((m) => `${m[1].toLowerCase()}: ${m[2]}`)
+    .join('; ');
 }
 
+// Dedicated instance: these hooks must not apply to the e-mails of the file viewer
+const purifier = DOMPurify(window);
+purifier.addHook('afterSanitizeAttributes', (node) => {
+  const style = node.getAttribute('style');
+  if (style !== null) {
+    const kept = keptDeclarations(style);
+    if (kept) node.setAttribute('style', kept);
+    else node.removeAttribute('style');
+  }
+  // The Highlight extension of the editor copies data-color into style
+  const color = node.getAttribute('data-color');
+  if (color !== null && !COLOR_VALUE.test(color)) node.removeAttribute('data-color');
+  if (node.tagName === 'A') {
+    node.setAttribute('target', '_blank');
+    node.setAttribute('rel', 'noopener noreferrer');
+  }
+  // The only inputs in rich text are task-list checkboxes: force the type (DOMPurify drops it) and make them read-only
+  if (node.tagName === 'INPUT') {
+    node.setAttribute('type', 'checkbox');
+    node.setAttribute('disabled', '');
+    if (node.closest('li[data-checked="true"]')) node.setAttribute('checked', '');
+  }
+});
+
+const DISPLAY_URL = /^(?:https?:|mailto:|\/(?!\/))/i;
+// Editor: also every URL without a scheme (UrlRules.java), or saving would lose it
+const EDITOR_URL = /^(?:(?:https?|mailto):|(?![a-z][a-z0-9+.-]*:))/i;
+
 /** Anything rendered with innerHTML goes through here (stored data is untrusted). */
-export function sanitizeHtml(html: string): string {
-  ensureHooks();
-  return DOMPurify.sanitize(html, {
+export function sanitizeHtml(html: string, allowedUrl = DISPLAY_URL): string {
+  return purifier.sanitize(html, {
     USE_PROFILES: { html: true },
     FORBID_TAGS: [
       'style',
@@ -48,12 +75,19 @@ export function sanitizeHtml(html: string): string {
       'svg',
       'math',
     ],
-    FORBID_ATTR: ['srcset', 'formaction'],
+    FORBID_ATTR: ['srcset', 'formaction', 'background'],
     ADD_ATTR: ['type', 'checked'],
-    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/(?!\/))/i,
+    // Not URLs (kept by the server): without this, ALLOWED_URI_REGEXP drops them and the editor loses them
+    ADD_URI_SAFE_ATTR: ['start', 'width', 'height'],
+    ALLOWED_URI_REGEXP: allowedUrl,
   });
 }
 
 export function renderRich(value: null | string | undefined): string {
   return sanitizeHtml(toHtml(value));
+}
+
+/** Content loaded into the rich editor: keeps every URL the server keeps. */
+export function editorContent(value: null | string | undefined): string {
+  return sanitizeHtml(toHtml(value), EDITOR_URL);
 }

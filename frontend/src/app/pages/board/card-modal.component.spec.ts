@@ -640,3 +640,37 @@ describe('CardModalComponent — compositeur (D-T4-6)', () => {
     ctx.http.verify();
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Historique relu 400 ms après une modification (SC-ACTIVITY-001 : la modification est
+// journalisée) : une fiche détruite entre-temps ne relit plus rien.
+// ---------------------------------------------------------------------------------------------
+
+describe('CardModalComponent — relecture de l’historique après modification', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    config.onUnhandledError = null;
+    vi.useRealTimers();
+  });
+
+  it('SC-ACTIVITY-001 — limite : fiche détruite moins de 400 ms après une modification : historique jamais relu', async () => {
+    const ctx = await setupComposer();
+    ctx.root
+      .querySelector<HTMLButtonElement>('button[aria-label="Marquer comme terminée"]')!
+      .click();
+    const patch = ctx.http.expectOne({ method: 'PATCH', url: '/api/cards/5' });
+    expect(patch.request.body).toEqual({ completed: true });
+    patch.flush({ ...commentedCard(), completed: true });
+    await ctx.settle();
+    expect(ctx.changed, 'modification appliquée').toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(100);
+    ctx.fixture.destroy();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    ctx.http.expectNone((r) => r.url === '/api/cards/5/activity');
+    ctx.http.verify();
+  });
+});

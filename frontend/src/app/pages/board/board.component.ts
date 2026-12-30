@@ -181,7 +181,10 @@ export class BoardComponent implements OnInit, OnDestroy {
   private queue = new Set<number>();
   private queueTimer: null | ReturnType<typeof setTimeout> = null;
 
+  // Intermediate signals: a card change must not give the card previews a new labelMap / fields
+  customFields = computed(() => this.board()?.customFields);
   lists = computed(() => this.board()?.lists ?? []);
+  labels = computed(() => this.board()?.labels);
   listCount = computed(() => this.lists().length);
   windowLists = computed(() => this.lists().slice(this.range().start, this.range().end));
   leftSpace = computed(() => this.range().start * this.colWidth());
@@ -195,8 +198,8 @@ export class BoardComponent implements OnInit, OnDestroy {
       .filter((x) => !q || x.l.title.toLowerCase().includes(q))
       .slice(0, 100);
   });
-  labelMap = computed(() => new Map((this.board()?.labels ?? []).map((l) => [l.id, l])));
-  fieldsOnCard = computed(() => (this.board()?.customFields ?? []).filter((f) => f.showOnCard));
+  labelMap = computed(() => new Map((this.labels() ?? []).map((l) => [l.id, l])));
+  fieldsOnCard = computed(() => (this.customFields() ?? []).filter((f) => f.showOnCard));
   filterCount = computed(() => activeFilterCount(this.filters()));
   filtering = computed(() => this.filterCount() > 0);
   totalCards = computed(() => (this.board()?.lists ?? []).reduce((s, l) => s + l.cardCount, 0));
