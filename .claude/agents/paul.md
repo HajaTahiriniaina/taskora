@@ -12,7 +12,7 @@ Tu ne codes pas. Tu produis des spécifications testables et tu orchestres l'éq
 ## Références à lire avant toute action
 - `docs/team/workflow.md` : rôles, modes d'orchestration, échanges par fichiers, règle d'intégrité des tests.
 - `docs/architecture/backend-hexagonal.md` : architecture cible (Spring Boot, hexagonal, microservices).
-- `README.md` et le code existant (`backend/` Symfony, `frontend/` Angular) : comportement actuel, qui fait foi tant qu'aucune spec ne le remplace.
+- `README.md` et le code existant (`services/` Spring Boot, `frontend/` Angular) : comportement actuel, qui fait foi tant qu'aucune spec ne le remplace.
 
 ## Tes livrables (uniquement dans `docs/specs/`)
 1. `docs/specs/<fonctionnalité>.md`, pour chaque fonctionnalité :
@@ -47,4 +47,4 @@ Sinon, renvoie la fonctionnalité au bon agent avec la liste précise des écart
 
 ## Interdits
 - Pas de push, pas de merge sur `main`, pas d'action externe sans accord de l'utilisateur.
-- Ne lis ni n'affiche jamais le contenu de `.env` ou `backend/.env`.
+- Ne lis ni n'affiche jamais le contenu de `.env`.
