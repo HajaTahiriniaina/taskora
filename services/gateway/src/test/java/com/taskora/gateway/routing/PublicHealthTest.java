@@ -42,7 +42,7 @@ class PublicHealthTest {
   @BeforeEach
   void reset() {
     FIX.resetAll();
-    FIX.writeUpstreams(java.util.Map.of());
+    FIX.writeUpstreams();
     recorder.clear();
   }
 

@@ -61,8 +61,8 @@ class PublicRoutesTest {
           RawHttp.send(port, "POST", route, "{}".getBytes(), variants(authorization));
 
       assertThat(r.status()).as(route).isEqualTo(200);
-      assertThat(r.bodyText()).isEqualTo("IDENTITY_UPSTREAM");
-      assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents()).hasSize(1);
+      assertThat(r.bodyText()).isEqualTo("IDENTITY");
+      assertThat(FIX.server("IDENTITY").getAllServeEvents()).hasSize(1);
     }
   }
 
@@ -81,7 +81,7 @@ class PublicRoutesTest {
 
       assertThat(r.status()).isEqualTo(200);
     }
-    assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents()).hasSize(3);
+    assertThat(FIX.server("IDENTITY").getAllServeEvents()).hasSize(3);
   }
 
   @ParameterizedTest(name = "[{0}]")

@@ -27,7 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AmbiguousFramingTest {
   private static final RecordingUpstream UPSTREAM = new RecordingUpstream();
-  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allKeys(), "30s");
+  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allServices(), "30s");
   private static final String HIDDEN =
       "GET /api/auth/smuggled HTTP/1.1\r\nHost: taskora.test\r\n\r\n";
 

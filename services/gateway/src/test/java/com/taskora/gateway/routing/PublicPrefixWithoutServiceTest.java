@@ -86,7 +86,7 @@ class PublicPrefixWithoutServiceTest {
     RawHttp.Response r = RawHttp.send(port, "POST", target, "{}".getBytes());
 
     assertThat(r.status()).isEqualTo(200);
-    assertThat(r.bodyText()).isEqualTo("IDENTITY_UPSTREAM");
+    assertThat(r.bodyText()).isEqualTo("IDENTITY");
     assertThat(FIX.totalHits()).isEqualTo(1);
   }
 }

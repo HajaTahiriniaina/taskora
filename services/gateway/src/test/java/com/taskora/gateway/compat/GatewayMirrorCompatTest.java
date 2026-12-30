@@ -307,5 +307,31 @@ class GatewayMirrorCompatTest {
                 !Pattern.compile(" /api/\\S* [0-9]{3} " + f + " [0-9]+ms").matcher(logs).find())
             .toList();
     assertThat(missing).as("familles absentes du journal de la gateway").isEmpty();
+    // Le journal n'écrit que le service : chaque groupe de routes se reconnaît à son chemin.
+    List<String> groups =
+        MirrorCorpus.cases().stream()
+            .filter(c -> c.path().startsWith("/api/") && c.gap() == null)
+            .filter(c -> c.body() == null || c.body().declared() < 0)
+            .map(c -> FamilyRoutes.groupOf(c.path()))
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .toList();
+    assertThat(
+            FamilyRoutes.GROUPS.stream()
+                .filter(g -> groups.contains(g.name()))
+                .filter(g ->
+                    g.paths().stream()
+                        .noneMatch(path ->
+                            Pattern.compile(
+                                    " "
+                                        + FamilyRoutes.regex(path)
+                                        + " [0-9]{3} "
+                                        + g.service()
+                                        + " [0-9]+ms")
+                                .matcher(logs)
+                                .find()))
+                .map(FamilyRoutes.Group::name))
+        .as("groupes de routes absents du journal de la gateway")
+        .isEmpty();
   }
 }

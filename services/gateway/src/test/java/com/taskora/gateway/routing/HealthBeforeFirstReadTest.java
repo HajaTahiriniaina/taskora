@@ -41,12 +41,7 @@ class HealthBeforeFirstReadTest {
     try (ConfigurableApplicationContext context =
         new SpringApplicationBuilder(GatewayApplication.class, TargetRecorder.class)
             .web(WebApplicationType.REACTIVE)
-            .run(
-                "--server.port=0",
-                "--server.address=127.0.0.1",
-                "--GATEWAY_UPSTREAMS_FILE=" + file,
-                "--GATEWAY_UPSTREAMS_POLL=100ms",
-                "--JWT_PUBLIC_KEY_PATH=" + FIX.publicKeyFile)) {
+            .run(FIX.arguments(file))) {
       int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
       String bearer = FIX.bearer("camille@exemple.fr");
 
@@ -61,7 +56,7 @@ class HealthBeforeFirstReadTest {
       }
       assertThat(RawHttp.send(port, "HEAD", "/api/health").status()).isEqualTo(503);
 
-      Files.writeString(file, FIX.upstreamsContent(Map.of()));
+      Files.writeString(file, FIX.upstreamsContent());
 
       await()
           .atMost(Duration.ofSeconds(10))

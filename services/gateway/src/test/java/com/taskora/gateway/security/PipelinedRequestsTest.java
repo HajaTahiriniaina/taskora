@@ -53,11 +53,11 @@ class PipelinedRequestsTest {
       new java.util.concurrent.ConcurrentHashMap<>();
 
   private static final RawUpstream UPSTREAM = new RawUpstream(PipelinedRequestsTest::answer);
-  private static final GatewayFixture FIX = GatewayFixture.create(allKeys(), "3s");
+  private static final GatewayFixture FIX = GatewayFixture.create(allServices(), "3s");
 
-  private static Map<String, String> allKeys() {
+  private static Map<String, String> allServices() {
     Map<String, String> m = new LinkedHashMap<>();
-    GatewayFixture.KEYS.forEach(k -> m.put(k, UPSTREAM.hostPort()));
+    GatewayFixture.SERVICES.forEach(k -> m.put(k, UPSTREAM.hostPort()));
     return m;
   }
 

@@ -30,7 +30,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NoReplayTest {
   private static final RecordingUpstream UPSTREAM = new RecordingUpstream();
-  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allKeys(), "30s");
+  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allServices(), "30s");
   private static final int ROUNDS = 5;
 
   @DynamicPropertySource

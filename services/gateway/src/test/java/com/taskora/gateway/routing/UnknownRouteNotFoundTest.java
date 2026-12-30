@@ -51,7 +51,7 @@ class UnknownRouteNotFoundTest {
   @BeforeEach
   void reset() {
     FIX.resetAll();
-    FIX.writeUpstreams(java.util.Map.of());
+    FIX.writeUpstreams();
     recorder.clear();
   }
 
@@ -192,12 +192,12 @@ class UnknownRouteNotFoundTest {
         out.flush();
         assertThat(RawHttp.read(in, "GET").bodyText())
             .as("requête suivante sur la même connexion")
-            .isEqualTo("BOARD_T1_UPSTREAM");
+            .isEqualTo("BOARD");
       }
     }
     assertThat(RawHttp.send(port, "GET", "/api/me", FIX.bearer("camille@exemple.fr")).bodyText())
         .as("requête suivante sur une connexion neuve")
-        .isEqualTo("IDENTITY_UPSTREAM");
+        .isEqualTo("IDENTITY");
     assertThat(recorder.targets()).doesNotContain("api:80");
   }
 }

@@ -21,7 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-RETRAIT-008 — toutes les méthodes de {@code /api/attachments/{id}/content} vont à
- * ATTACHMENT_T1 ; le 405 du service (même corps que Symfony) est relayé à l'identique.
+ * attachment-service ; le 405 du service (même corps que Symfony) est relayé à l'identique.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AttachmentContentMethodsTest {
@@ -40,7 +40,7 @@ class AttachmentContentMethodsTest {
   }
 
   private List<LoggedRequest> seenByAttachment() {
-    return FIX.server("ATTACHMENT_T1_UPSTREAM")
+    return FIX.server("ATTACHMENT")
         .findAll(com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor(anyUrl()));
   }
 
@@ -52,7 +52,7 @@ class AttachmentContentMethodsTest {
         "{\"error\":\"No route found for \\\""
             + method
             + " http://taskora.test/api/attachments/1/content\\\": Method Not Allowed (Allow: GET)\"}";
-    FIX.server("ATTACHMENT_T1_UPSTREAM")
+    FIX.server("ATTACHMENT")
         .stubFor(
             any(anyUrl())
                 .atPriority(1)
@@ -86,8 +86,8 @@ class AttachmentContentMethodsTest {
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
   @DisplayName(
-      "SC-RETRAIT-008 — toutes les méthodes de /content atteignent ATTACHMENT_T1, lui seul")
-  void everyMethodReachesAttachmentT1(String method) {
+      "SC-RETRAIT-008 — toutes les méthodes de /content atteignent attachment-service, lui seul")
+  void everyMethodReachesAttachment(String method) {
     RawHttp.Response r =
         RawHttp.send(
             port, method, "/api/attachments/abc/content", FIX.bearer("camille@exemple.fr"));

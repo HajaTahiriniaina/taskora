@@ -28,7 +28,7 @@ class GatewayArchitectureTest {
   void routingModelExistsWhereTheAdrPutsIt() {
     for (String name :
         new String[] {
-          "Family", "RouteTable", "UpstreamSettings", "PublicRoutes", "ForbiddenRoutes"
+          "Family", "RouteTable", "ServiceAddresses", "PublicRoutes", "ForbiddenRoutes"
         }) {
       classes()
           .that()
@@ -42,6 +42,12 @@ class GatewayArchitectureTest {
         .haveSimpleName("ResolveUpstreamUseCase")
         .should()
         .resideInAPackage("com.taskora.gateway.application..")
+        .check(classes);
+    classes()
+        .that()
+        .haveSimpleName("UpstreamsFileState")
+        .should()
+        .resideInAPackage("com.taskora.gateway.application.port.out")
         .check(classes);
     classes()
         .that()

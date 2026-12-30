@@ -53,8 +53,8 @@ class InterruptedExchangesLogTest {
   private static volatile CountDownLatch cutDone = new CountDownLatch(1);
 
   private static Map<String, String> keys() {
-    Map<String, String> m = UPSTREAM.allKeys();
-    m.put("NOTIFICATION_T1_UPSTREAM", CUTTING.hostPort());
+    Map<String, String> m = UPSTREAM.allServices();
+    m.put("NOTIFICATION", CUTTING.hostPort());
     return m;
   }
 

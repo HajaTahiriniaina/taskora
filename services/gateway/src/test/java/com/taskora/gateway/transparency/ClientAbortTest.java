@@ -22,7 +22,7 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ClientAbortTest {
   private static final RecordingUpstream UPSTREAM = new RecordingUpstream();
-  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allKeys(), "60s");
+  private static final GatewayFixture FIX = GatewayFixture.create(UPSTREAM.allServices(), "60s");
   private static final long SIZE = 100L * 1024 * 1024;
 
   @DynamicPropertySource

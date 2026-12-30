@@ -39,7 +39,7 @@ class LoginLimitSwitchEnabledNoOpTest {
   @DisplayName(
       "SC-GW-007 / G-ADR-8 — interrupteur activé en G0 : propriété liée, 15 échecs consécutifs, aucun 429 ni Retry-After")
   void enablingTheSwitchChangesNothingInG0() {
-    FIX.server("IDENTITY_UPSTREAM")
+    FIX.server("IDENTITY")
         .stubFor(
             WireMock.post(WireMock.urlEqualTo("/api/auth/login"))
                 .atPriority(1)
@@ -57,6 +57,6 @@ class LoginLimitSwitchEnabledNoOpTest {
       assertThat(r.status()).as("tentative " + (i + 1)).isEqualTo(401);
       assertThat(r.hasHeader("Retry-After")).isFalse();
     }
-    assertThat(FIX.server("IDENTITY_UPSTREAM").getAllServeEvents()).hasSize(15);
+    assertThat(FIX.server("IDENTITY").getAllServeEvents()).hasSize(15);
   }
 }

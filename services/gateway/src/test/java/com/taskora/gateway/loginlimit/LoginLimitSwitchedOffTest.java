@@ -1,7 +1,6 @@
 package com.taskora.gateway.loginlimit;
 
 import static com.taskora.gateway.support.LoginProbe.credentials;
-import static com.taskora.gateway.support.LoginProbe.identityAnswers;
 import static com.taskora.gateway.support.LoginProbe.login;
 import static com.taskora.gateway.support.LoginProbe.writeSwitch;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +27,9 @@ import org.springframework.test.context.DynamicPropertySource;
     properties = "gateway.login-limit.enabled=true")
 class LoginLimitSwitchedOffTest {
   private static final RecordingUpstream STREAMED = new RecordingUpstream();
-  private static final GatewayFixture FIX = GatewayFixture.create(Map.of(), "30s");
+  // Les adresses sont fixées au démarrage : identity est d'emblée l'amont qui note l'avancement.
+  private static final GatewayFixture FIX =
+      GatewayFixture.create(Map.of(GatewayFixture.IDENTITY, STREAMED.hostPort()), "30s");
 
   @DynamicPropertySource
   static void properties(DynamicPropertyRegistry registry) {
@@ -47,21 +48,12 @@ class LoginLimitSwitchedOffTest {
       "SC-GW-025 — clé off : le corps n'est pas lu, identity reçoit la requête avant sa fin ; aucun 429")
   void offMeansNoReadAndNoLimit() throws IOException {
     writeSwitch(FIX, "off");
-    identityAnswers(FIX, 401);
+    STREAMED.status(401);
     for (int i = 0; i < 15; i++) {
       RawHttp.Response r = login(port, credentials("jane@example.test"));
       assertThat(r.status()).isEqualTo(401);
     }
 
-    FIX.writeRaw(
-        FIX.upstreamsContent(Map.of("IDENTITY_UPSTREAM", STREAMED.hostPort()))
-            + "map \"\" $gateway_login_limit { default \"off\"; }\n");
-    await()
-        .atMost(Duration.ofSeconds(5))
-        .until(() -> {
-          login(port, credentials("jane@example.test"));
-          return !STREAMED.exchanges().isEmpty();
-        });
     STREAMED.reset();
 
     try (Socket socket = new Socket("127.0.0.1", port)) {

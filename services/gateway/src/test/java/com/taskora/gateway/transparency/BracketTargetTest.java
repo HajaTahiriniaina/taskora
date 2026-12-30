@@ -33,11 +33,11 @@ class BracketTargetTest {
 
   private static volatile boolean refuse;
   private static final RawUpstream UPSTREAM = new RawUpstream(BracketTargetTest::answer);
-  private static final GatewayFixture FIX = GatewayFixture.create(allKeysTo(UPSTREAM));
+  private static final GatewayFixture FIX = GatewayFixture.create(allServicesTo(UPSTREAM));
 
-  private static Map<String, String> allKeysTo(RawUpstream upstream) {
+  private static Map<String, String> allServicesTo(RawUpstream upstream) {
     Map<String, String> m = new LinkedHashMap<>();
-    GatewayFixture.KEYS.forEach(k -> m.put(k, upstream.hostPort()));
+    GatewayFixture.SERVICES.forEach(k -> m.put(k, upstream.hostPort()));
     return m;
   }
 
