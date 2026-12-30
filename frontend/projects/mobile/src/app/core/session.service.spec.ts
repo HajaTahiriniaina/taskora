@@ -16,6 +16,8 @@ import { SessionService } from './session.service';
 
 const LOGIN = `${SERVER}/api/auth/login`;
 const ME = `${SERVER}/api/me`;
+const PENDING = 'taskora.erase-pending';
+const OTHER = { ...USER, email: 'dominique@exemple.fr', id: 9, name: 'Dominique Petit' };
 
 describe('SessionService', () => {
   function create(options: Options = {}) {
@@ -325,7 +327,7 @@ describe('SessionService', () => {
   });
 
   it.each<[string, (secure: FakeSecureStore, local: FakeLocalStore) => void, string[]]>([
-    ['la base', (_, local) => (local.failDestroy = true), []],
+    ['la base', (_, local) => (local.failDestroy = true), ['taskora.erase-pending']],
     ['le jeton', (secure) => secure.failingRemovals.add('taskora.token'), ['taskora.token']],
     ['l’utilisateur', (secure) => secure.failingRemovals.add('taskora.user'), ['taskora.user']],
   ])(
@@ -342,4 +344,171 @@ describe('SessionService', () => {
       expect(app.session.user()).toBeNull();
     },
   );
+
+  /** Déconnexion dont l'effacement de la base échoue : les données restent sur le téléphone. */
+  async function failedErasure() {
+    const app = create();
+    await signIn(app);
+    await app.local.write('marqueur', 'donnée du compte précédent');
+    app.local.failDestroy = true;
+    await failure(app.session.logout());
+    return app;
+  }
+
+  /** Redémarrage de l'application : services neufs, mêmes stockages. */
+  async function restart(app: ReturnType<typeof create>) {
+    TestBed.resetTestingModule();
+    const next = create({ local: app.local, secure: app.secure });
+    await next.session.restore();
+    return next;
+  }
+
+  /** Connexion du compte donné ; répond à l'appel s'il est émis et rend l'erreur éventuelle. */
+  async function attempt(app: ReturnType<typeof create>, user = USER) {
+    let error: unknown = null;
+    const done = app.session.login(user.email, PASSWORD).catch((e: unknown) => (error = e));
+    await settle();
+    app.http.match(LOGIN).forEach((request) => request.flush({ token: jwt(), user }));
+    await done;
+    return error;
+  }
+
+  /** Session du premier compte terminée par un 401 : l'utilisateur et la base sont conservés. */
+  async function expiredSession() {
+    const app = create();
+    await signIn(app);
+    await app.local.write('marqueur', 'donnée du premier compte');
+    const result = app.session.verify();
+    await settle();
+    app.http.expectOne(ME).flush({ code: 401 }, { status: 401, statusText: 'Unauthorized' });
+    await result;
+    return app;
+  }
+
+  it('SC-MOB-009 effacement de la base en échec : témoin « 1 » gardé, sans donnée sensible', async () => {
+    const app = await failedErasure();
+
+    expect([...app.secure.values]).toEqual([[PENDING, '1']]);
+  });
+
+  it('SC-MOB-009 le témoin survit au redémarrage', async () => {
+    const app = await restart(await failedErasure());
+
+    expect([...app.secure.values]).toEqual([[PENDING, '1']]);
+    expect(app.session.user()).toBeNull();
+  });
+
+  it.each([
+    ['le même compte', USER],
+    ['un autre compte', OTHER],
+  ])(
+    'SC-MOB-009 après un échec et un redémarrage, %s : base effacée avant d’ouvrir la session, témoin retiré',
+    async (_, user) => {
+      const app = await restart(await failedErasure());
+      app.local.failDestroy = false;
+      const destroy = app.local.destroy.bind(app.local);
+      const openAtErasure: boolean[] = [];
+      vi.spyOn(app.local, 'destroy').mockImplementation(() => {
+        openAtErasure.push(app.session.user() !== null || app.secure.values.has('taskora.token'));
+        return destroy();
+      });
+
+      await expect(attempt(app, user)).resolves.toBeNull();
+
+      expect(openAtErasure).toEqual([false]);
+      await expect(app.local.read('marqueur')).resolves.toBeNull();
+      expect(app.secure.values.has(PENDING)).toBe(false);
+      expect(app.secure.values.has('taskora.token')).toBe(true);
+      expect(app.session.user()).toEqual(user);
+    },
+  );
+
+  it.each([
+    ['le même compte', USER],
+    ['un autre compte', OTHER],
+  ])(
+    'SC-MOB-009 effacement de nouveau en échec, %s : connexion refusée, rien enregistré, témoin gardé',
+    async (_, user) => {
+      const app = await restart(await failedErasure());
+
+      await expect(attempt(app, user)).resolves.not.toBeNull();
+
+      expect(app.local.destroyed).toBe(2);
+      expect([...app.secure.values]).toEqual([[PENDING, '1']]);
+      expect(app.session.user()).toBeNull();
+      TestBed.inject(HttpClient).get(ME).subscribe();
+      await settle();
+      const request = app.http.expectOne(ME);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush(user);
+    },
+  );
+
+  it('SC-MOB-009 sans redémarrage, un autre compte n’accède pas à la base non effacée', async () => {
+    const app = await failedErasure();
+
+    await expect(attempt(app, OTHER)).resolves.not.toBeNull();
+
+    expect(app.local.destroyed).toBe(2);
+    expect(app.session.user()).toBeNull();
+    expect(app.secure.values.has('taskora.token')).toBe(false);
+    expect(app.secure.values.has('taskora.user')).toBe(false);
+  });
+
+  it('SC-MOB-009 une fois l’effacement réussi, il n’est plus rejoué', async () => {
+    const app = await failedErasure();
+    app.local.failDestroy = false;
+    await attempt(app);
+    const next = await restart(app);
+
+    await expect(attempt(next)).resolves.toBeNull();
+
+    expect(next.local.destroyed).toBe(2);
+    expect(next.secure.values.has(PENDING)).toBe(false);
+  });
+
+  it('SC-MOB-009 une déconnexion réussie ne laisse aucun témoin', async () => {
+    const app = create();
+    await signIn(app);
+
+    await app.session.logout();
+
+    expect([...app.secure.values.keys()]).toEqual([]);
+  });
+
+  it('SC-MOB-009 session expirée puis autre compte : base du précédent effacée avant la session', async () => {
+    const app = await expiredSession();
+    const destroy = app.local.destroy.bind(app.local);
+    const userAtErasure: unknown[] = [];
+    vi.spyOn(app.local, 'destroy').mockImplementation(() => {
+      userAtErasure.push(app.session.user());
+      return destroy();
+    });
+
+    await expect(attempt(app, OTHER)).resolves.toBeNull();
+
+    expect(userAtErasure).toEqual([null]);
+    await expect(app.local.read('marqueur')).resolves.toBeNull();
+    expect(app.session.user()).toEqual(OTHER);
+  });
+
+  it('SC-MOB-009 session expirée puis même compte : la base est conservée', async () => {
+    const app = await expiredSession();
+
+    await expect(attempt(app)).resolves.toBeNull();
+
+    expect(app.local.destroyed).toBe(0);
+    await expect(app.local.read('marqueur')).resolves.toBe('donnée du premier compte');
+  });
+
+  it('SC-MOB-009 session expirée, autre compte et effacement en échec : connexion refusée', async () => {
+    const app = await expiredSession();
+    app.local.failDestroy = true;
+
+    await expect(attempt(app, OTHER)).resolves.not.toBeNull();
+
+    expect(app.session.user()).toBeNull();
+    expect(app.secure.values.has('taskora.token')).toBe(false);
+    expect(app.secure.values.get('taskora.user')).not.toContain(OTHER.email);
+  });
 });

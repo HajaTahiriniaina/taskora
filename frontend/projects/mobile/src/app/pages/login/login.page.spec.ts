@@ -1,4 +1,11 @@
-import { jwt, PASSWORD, SERVER, USER } from '../../../../testing/fakes';
+import {
+  FakeLocalStore,
+  FakeSecureStore,
+  jwt,
+  PASSWORD,
+  SERVER,
+  USER,
+} from '../../../../testing/fakes';
 import { cleanDocument, Options, startApp } from '../../../../testing/harness';
 
 const LOGIN = `${SERVER}/api/auth/login`;
@@ -129,5 +136,25 @@ describe('Page de connexion', () => {
     await app.click('login-control');
 
     await app.waitFor(() => expect(app.router.url).toBe('/controle'));
+  });
+
+  it('SC-MOB-009 effacement en attente impossible : message dédié, connexion refusée', async () => {
+    const secure = new FakeSecureStore();
+    secure.values.set('taskora.erase-pending', '1');
+    const local = new FakeLocalStore();
+    local.failDestroy = true;
+    const app = await open({ local, secure });
+
+    await submit(app);
+    app.http.match(LOGIN).forEach((request) => request.flush({ token: jwt(), user: USER }));
+
+    await app.waitFor(() =>
+      expect(app.text('login-error')).toBe(
+        'Les données locales du compte précédent n’ont pas pu être effacées. Réessayez, ou effacez les données de l’application dans les réglages Android.',
+      ),
+    );
+    expect(app.get('login-error').getAttribute('role')).toBe('alert');
+    expect(app.router.url).toBe('/connexion');
+    expect([...secure.values]).toEqual([['taskora.erase-pending', '1']]);
   });
 });

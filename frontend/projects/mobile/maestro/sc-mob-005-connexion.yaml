@@ -4,6 +4,8 @@
 # L'état de l'application est effacé au début du parcours.
 # Lancement (aucune valeur par défaut ; ne jamais écrire d'identifiant dans ce fichier) :
 #   maestro test -e TASKORA_EMAIL=... -e TASKORA_PASSWORD=... -e TASKORA_NAME=... sc-mob-005-connexion.yaml
+# TASKORA_NAME est comparé comme une expression régulière : précéder d'une barre oblique inverse chacun
+# des caractères . * + ? ^ $ { } ( ) | [ ] \ du nom (« Camille (test) » s'écrit « Camille \(test\) »).
 # Les journaux de Maestro (~/.maestro/tests) contiennent les valeurs saisies : compte de test seulement.
 appId: com.taskora.app
 name: SC-MOB-005 connexion et session retrouvée
