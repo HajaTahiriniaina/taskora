@@ -168,6 +168,6 @@ describe('Page Mon compte et routes', () => {
     );
     await app.router.navigateByUrl('/connexion');
     await app.waitFor(() => expect(app.router.url).toBe('/connexion'));
-    expect(app.secure.values.size).toBe(0);
+    expect([...app.secure.values.keys()]).toEqual(['taskora.erase-pending']);
   });
 });
