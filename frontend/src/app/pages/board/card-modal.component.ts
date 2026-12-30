@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   HostListener,
   inject,
@@ -86,6 +87,7 @@ const FIELD_ICONS: Record<string, string> = {
 })
 export class CardModalComponent {
   private api = inject(ApiService);
+  private destroyRef = inject(DestroyRef);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
   uploads = inject(AttachmentUploadsService);
@@ -186,6 +188,9 @@ export class CardModalComponent {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.activityTimer) clearTimeout(this.activityTimer);
+    });
     this.uploads.added.pipe(takeUntilDestroyed()).subscribe(({ cardId, attachment }) => {
       const c = this.card();
       if (c && c.id === cardId && !c.attachments.some((a) => a.id === attachment.id)) {
@@ -245,6 +250,8 @@ export class CardModalComponent {
 
   /** After an edit, fetch the new history entries (debounced: several edits → one request). */
   private refreshActivity() {
+    // A PATCH may answer after the dialog was closed.
+    if (this.destroyRef.destroyed) return;
     if (this.activityTimer) clearTimeout(this.activityTimer);
     this.activityTimer = setTimeout(() => this.loadActivity(), 400);
   }
