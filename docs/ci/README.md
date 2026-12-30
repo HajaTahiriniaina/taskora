@@ -24,7 +24,8 @@ Les filtres `paths` par workflow empêchaient de rendre leurs jobs obligatoires 
   | `notification_service` | `services/notification-service/**`, socle Java, `docker/mariadb/**`, `effects.internal.yaml`, contrats `notification-service*.yaml` et `board-service.internal.yaml` | PR, push `main` |
   | `import_service` | `services/import-service/**`, socle Java, contrats `import-service*.yaml`, `board-service.internal.yaml` et `attachment-service.imports.internal.yaml`, `import-trello-leak-check.sh` | PR, push `main` |
   | `board_security`, `attachment_security`, `notification_security`, `import_security` | le `pom.xml` du service, `services/pom.xml` | PR (+ planifié et manuel, en autonome) |
-  | `frontend` | `frontend/**`, `services/**`, `.github/actions/maven-mirror/**`, `docker-compose*.yml`, `docker/mariadb/**`, `docker/attachment-init/**`, `docker/compat-runner/{gateway-e2e,e2e-doubles}*` | PR, push `main` |
+  | `frontend` | `frontend/**` (sauf `frontend/projects/mobile/**`), `services/**`, `.github/actions/maven-mirror/**`, `docker-compose*.yml`, `docker/mariadb/**`, `docker/attachment-init/**`, `docker/compat-runner/{gateway-e2e,e2e-doubles}*` | PR, push `main` |
+  | `mobile` | `frontend/projects/mobile/**`, `frontend/{capacitor.config.ts,angular.json,package.json,package-lock.json,tsconfig.json,eslint.config.js,.prettierignore,.nvmrc,.npmrc}`, `.github/mobile/**` | PR, push `main` |
   | `gateway` | `services/gateway/**`, `services/security-jwt/**`, socle Java, `gateway.yaml`, `frontend/nginx.conf`, `frontend/Dockerfile`, `frontend/docker/**`, `docker-compose*.yml`, `docker/compat-runner/gateway-*`, `.github/scripts/gateway-*` | PR ; push `main` pour `gateway-service` seul |
   | `controles` | `.env.example`, `docker-compose*.yml`, `docker/{mariadb,attachment-init}/**`, `frontend/nginx.conf`, `frontend/Dockerfile`, `frontend/docker/**`, `services/{import,board}-service/src/main/**`, schéma de test d'import, `.github/scripts/**` | PR |
   | `retrait_schema` | `docker/{mariadb,attachment-init}/**`, `docker-compose.yml`, `docker-compose.identity-dev.yml`, `taskora-schema.sql` des tests | PR |
@@ -80,6 +81,7 @@ Tous les déclencheurs PR et push passent par `ci.yml` (voir ci-dessus) ; la col
 | `{attachment,notification,import}-service.yml`, `gateway-service.yml` | mêmes jobs que `board-service.yml` au préfixe près ; `gateway-service` ajoute `gateway-compose-check` et `gateway-nginx-routing`, sans `*-test-report` | `ci.yml` : PR et push sur `main` (zone du service) |
 | `{attachment,notification,import}-security.yml`, `gateway-security.yml` | OWASP Dependency-Check comme `identity-security` ; `gateway-trivy` en plus pour la gateway | `ci.yml` : PR (zone `*_security`, `gateway`) ; autonome : lundi 06:00 UTC, manuel |
 | `frontend.yml` | `frontend-quality` (`ng lint` : 0 erreur et avertissements ≤ ligne de base `LINT_MAX_WARNINGS` = 904 ; `prettier --check .` ; `tsc --noEmit` app, spec, e2e ; rapport `eslint.json`), `frontend-unit` (`ng test --watch=false --coverage` : JUnit `reports/unit-junit.xml`, couverture `reports/coverage/` sans seuil), `frontend-build` (`ng build --configuration production`), `frontend-image` (`docker build`, sans push), `frontend-e2e` (suite Playwright entière sur une pile compose jetable de services Java ; contrôles de fuite avant publication ; `down -v` toujours), `frontend-test-report` (JUnit unitaires + e2e, seul job avec `checks: write`, pas sur les PR de fork). Tous bloquants sauf `frontend-test-report`. | `ci.yml` : PR et push sur `main` (zone `frontend`) ; autonome : `workflow_dispatch` |
+| `mobile.yml` | `mobile-quality`, `mobile-apk`, `mobile-e2e` : voir « Application mobile » | `ci.yml` : PR et push sur `main` (zone `mobile`) ; autonome : `workflow_dispatch` |
 | `gateway-compat.yml`, `controles.yml`, `retrait-schema.yml` | pile entière par la gateway ; contrôles compose, nginx, droits de base et mémoire de l'import ; schéma d'une base neuve et clés JWT | `ci.yml` : PR (zones `gateway`, `controles`, `retrait_schema`) |
 | `ops-scripts.yml`, `rehearsal-maj-web.yml` | gardes des scripts de production (macOS, bouchons) ; répétitions des gestes sur des piles jetables du runner | PR touchant ces scripts, manuel ; hors de `ci-gate` |
 
@@ -135,6 +137,16 @@ Même stack que la CI : `docker compose --profile identity up -d --build`. Depui
 | `SONAR_ORGANIZATION` | variable de dépôt | Clé d'organisation SonarQube Cloud (`-Dsonar.organization`) ; inutile pour un serveur auto-hébergé |
 | `SONAR_PROJECT_KEY` | variable de dépôt | Clé de projet Sonar d'identity (`-Dsonar.projectKey`) ; sinon clé Maven par défaut |
 | `SONAR_BOARD_PROJECT_KEY` | variable de dépôt | Clé de projet Sonar de board-service (facultatif ; défaut `taskora-board-service`) |
+
+## Application mobile (`mobile.yml`, lot 0)
+Demande : [requests/frontend.md §13](requests/frontend.md#13-mobile-lot-0--frontpierre--manuel-30122026). Aucun secret, aucune image Docker, aucune publication.
+
+- `mobile-quality` : `shellcheck` et `actionlint` des outils mobiles, `prettier --check .`, lint, `tsc`, tests unitaires (artefact `mobile-unit-reports`).
+- `mobile-apk` : APK debug et release (JDK 17 pour Gradle, 21 pour la toolchain), puis SC-MOB-008 : VERT exigé sur la release, et ROUGE (sortie 1, défauts nommés) sur la debug pour prouver que le contrôle détecte. Artefacts `mobile-apk` (3 jours ; signés avec la clé de debug du runner, à ne pas distribuer) et `mobile-apk-reports` (7 jours, dont le `mapping.txt` de R8).
+- `mobile-e2e` : émulateur `android-37.0;google_apis;x86_64` avec KVM (`.github/mobile/emulateur.sh`), Maestro épinglé (version et SHA-256 dans le workflow). SC-MOB-007 sur l'APK **release**, puis SC-MOB-005 sur l'APK debug avec `.github/mobile/serveur-factice.mjs` sur 8080 (mêmes en-têtes CORS que la gateway) et `adb reverse`. Versions d'Android et de la WebView dans le résumé du run ; capture et journaux (`mobile-e2e-diagnostic`, 7 jours) en cas d'échec.
+- La zone `frontend` ignore `frontend/projects/mobile/**` : un changement mobile seul ne rejoue pas l'e2e web.
+- Limites : le serveur factice ne remplace pas la gateway (le CORS réel est testé par `gateway-service`) ; l'émulateur ne remplace pas l'essai sur téléphone (Keystore matériel, WebView du fabricant).
+- Changer la version de Maestro : mettre à jour `MAESTRO_VERSION` et `MAESTRO_SHA256` (`gh api repos/mobile-dev-inc/Maestro/releases`, champ `digest` de `maestro.zip`).
 
 ## Maven : résistance aux HTTP 429 de Maven Central
 Maven Central répond parfois 429 aux runners GitHub (POM parent, distribution du wrapper). Trois protections, sans contrôle désactivé :

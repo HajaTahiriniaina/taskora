@@ -148,6 +148,9 @@ caractères `. * + ? ^ $ { } ( ) | [ ] \` du nom (« Camille (test) » s'écrit 
 Le mot de passe reste visible dans la liste des processus pendant l'exécution, et les journaux de
 `~/.maestro/tests` peuvent le contenir : **compte de test seulement**.
 
+La CI joue les deux parcours sur un émulateur (SC-MOB-007 en release, SC-MOB-005 en debug avec un serveur
+factice) : voir `docs/ci/README.md`, « Application mobile ». L'essai sur téléphone reste à faire.
+
 ## 6. Contenu mixte et réseau local : à trancher sur le téléphone
 
 La page de l'application est `https://localhost` et appelle `http://localhost:8080`. `allowMixedContent` n'est pas

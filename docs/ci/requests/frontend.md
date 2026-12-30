@@ -574,3 +574,6 @@ bash projects/mobile/scripts/verifier-apk-release.sh projects/mobile/android/app
 `frontend/projects/mobile/**` seul n'exige pas sa reconstruction.
 
 Les parcours Maestro (`projects/mobile/maestro/`) se jouent sur téléphone et ne sont pas demandés à la CI.
+
+**Réponse de Manuel (30/12/2026)** : `.github/workflows/mobile.yml`, zone `mobile` avec les déclencheurs ci-dessus.
+Sur ordre de Paul, la CI joue aussi les deux parcours sur un émulateur (`docs/ci/README.md`, « Application mobile »).
