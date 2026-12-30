@@ -249,6 +249,7 @@ docker exec "$PREFIX-web" sh -c 'f=/etc/nginx/taskora-upstreams/upstreams.conf; 
     notification_t1:notification:8080 notification_t2:notification:8080 notification_t3:notification:8080 \
     import_t1:api:80 import_t2:api:80 upstream_api_gateway gateway_login_limit; do
     case "$p" in
+      identity_write_freeze) echo "map \"\" \$identity_write_freeze { default \"off\"; }" ;;
       *:*) echo "map \"\" \$upstream_${p%%:*} { default \"${p#*:}\"; }" ;;
       *) grep -F "\$$p " "$f" ;;
     esac
@@ -256,11 +257,11 @@ docker exec "$PREFIX-web" sh -c 'f=/etc/nginx/taskora-upstreams/upstreams.conf; 
 } > "$f.old" && mv -f "$f.old" "$f"'
 start_web -e IMPORT_T1_UPSTREAM=api:80
 shown="$(show)"
-[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
+[ "$(tr '\n' ' ' <<< "$shown")" = "TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
   || fail "(g) après reprise : « $shown »"
 logs="$(docker logs "$PREFIX-web" 2>&1)"
 grep -q "MIGRÉ.*IMPORT_T1_UPSTREAM" <<< "$logs" || fail "(g) WARN de migration absent ou sans les clés supprimées"
 if grep -q "IMPORT_T1_UPSTREAM=api:80 (environnement)" <<< "$logs"; then fail "(g) ancienne variable lue"; fi
 each T1 import
-echo "(g) OK : fichier antérieur repris à quatre clés, adresses d'import fixes, environnement ignoré."
+echo "(g) OK : fichier antérieur repris à trois clés, adresses d'import fixes, environnement ignoré."
 echo "TOUS LES CAS OK."

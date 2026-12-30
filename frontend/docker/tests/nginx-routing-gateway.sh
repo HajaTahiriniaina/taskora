@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Commutation de nginx vers la gateway (G1 ; phase-7-gateway-workorder-g1.md §4.2, G-ADR-10) :
 #   SC-GW-014  les 15 emplacements relayés de /api/, en « legacy », puis « gateway:8080 », puis « legacy » ;
-#              /uploads/, statique, /internal/ et écoute 8088 inchangés ; gel d'identité ; limites de corps ;
+#              /uploads/, statique, /internal/ et écoute 8088 inchangés ; inscription et profil routés ; limites de corps ;
 #              URI brute et en-têtes ; POST chunked invalide jamais relayé ; /index.php jamais relayé ;
 #   SC-GW-015  clés API_GATEWAY_UPSTREAM et GATEWAY_LOGIN_LIMIT : liste fermée, contrôle de santé avant un
 #              passage à gateway:8080 (la migration est dans taskora-upstream-migration.sh) ;
@@ -282,14 +282,11 @@ unchanged_outside_api() { # libellé
   expect_status "$1 8088" POST "$INTERNAL/api/boards" 404
 }
 
-freeze() { # libellé, amont de GET /api/me
-  set_keys IDENTITY_WRITE_FREEZE=on
-  expect_status "$1 gel" POST "$BASE/api/auth/register" 503
-  expect_status "$1 gel" PATCH "$BASE/api/me" 503
-  body="$(curl -s -X PATCH --max-time 10 "$BASE/api/me" || true)"
-  [[ "$body" == *'"error":"Maintenance en cours'* ]] || fail "$1 : corps du gel « $body »"
-  expect "$1 gel" GET /api/me "$2"
-  set_keys IDENTITY_WRITE_FREEZE=off
+# Inscription et mise à jour du profil : relayées à l'identité (ou à la gateway), jamais refusées par nginx.
+identity_writes() { # libellé, amont attendu
+  expect "$1" POST /api/auth/register "$2"
+  expect "$1" PATCH /api/me "$2"
+  expect "$1" GET /api/me "$2"
 }
 
 sized() { # méthode, chemin, taille en octets
@@ -407,9 +404,9 @@ index_php_never_relayed() { # libellé, amont témoin
   never_received "$1" "index.php" "$2"
 }
 
-switched_checks() { # libellé, amont témoin, amont de GET /api/me
+switched_checks() { # libellé, amont témoin, amont de l'identité
   unchanged_outside_api "$1"
-  freeze "$1" "$3"
+  identity_writes "$1" "$3"
   limits "$1"
   body_bounds "$1"
   local unknown under=
@@ -431,7 +428,7 @@ HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 
 # ---------------------------------------------------------------- SC-GW-014 / 015 : état initial
 shown="$(show)"
-[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off " ] \
+[ "$(tr '\n' ' ' <<< "$shown")" = "TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off " ] \
   || fail "SC-GW-015 : volume neuf, « $shown »"
 await_route gateway
 routes_to "SC-GW-014 volume neuf" gateway
@@ -475,7 +472,8 @@ refused() { # libellé, arguments de set
 }
 for arg in API_GATEWAY_UPSTREAM=gateway:9999 API_GATEWAY_UPSTREAM=api:80 API_GATEWAY_UPSTREAM=board:8080 \
   API_GATEWAY_UPSTREAM=GATEWAY:8080 API_GATEWAY_UPSTREAM= GATEWAY_LOGIN_LIMIT=true GATEWAY_LOGIN_LIMIT= \
-  BOARD_T1_UPSTREAM=board:8080 IDENTITY_UPSTREAM=identity:8080 API_GATEWAY_UPSTREAM_T1=legacy; do
+  BOARD_T1_UPSTREAM=board:8080 IDENTITY_UPSTREAM=identity:8080 API_GATEWAY_UPSTREAM_T1=legacy \
+  IDENTITY_WRITE_FREEZE=on IDENTITY_WRITE_FREEZE=off; do
   refused "SC-GW-015 liste fermée" "$arg"
 done
 set_keys GATEWAY_LOGIN_LIMIT=on
