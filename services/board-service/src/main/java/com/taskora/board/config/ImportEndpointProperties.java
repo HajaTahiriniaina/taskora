@@ -28,7 +28,6 @@ public record ImportEndpointProperties(@Nullable String secret) {
     }
     if (value.length() < MIN_SECRET_LENGTH
         || value.equals(board.internal().identityToBoardSecret())
-        || value.equals(board.internal().boardToSymfonySecret())
         || value.equals(notification.secret())) {
       LOG.error(
           "{} refusé (moins de {} caractères ou égal à un autre secret) : import Trello fermé"

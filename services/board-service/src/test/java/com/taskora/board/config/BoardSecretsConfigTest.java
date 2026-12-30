@@ -22,7 +22,8 @@ import org.junit.jupiter.api.Test;
 /**
  * SC-BOARD-020, B-ADR-2 point 1, U12 — board-service ne lit que la clé publique : ni clé privée ni
  * passphrase dans sa configuration, son code ou son environnement ; il ne lit jamais {@code
- * INTERNAL_API_SECRET} (secret d'identity vers Symfony).
+ * INTERNAL_API_SECRET} (secret d'identity vers Symfony). Lot R6 : plus aucune variable de Symfony
+ * ({@code INTERNAL_SECRET_BOARD_TO_SYMFONY}, {@code SYMFONY_INTERNAL_URL}).
  */
 class BoardSecretsConfigTest {
   private static final Path MAIN_JAVA = Path.of("src/main/java");
@@ -52,7 +53,7 @@ class BoardSecretsConfigTest {
 
   @Test
   @DisplayName(
-      "B-ADR-2 / U12 — application.yml : clé publique et deux secrets par appelant, jamais JWT_PASSPHRASE, JWT_PRIVATE_KEY_PATH ni INTERNAL_API_SECRET")
+      "B-ADR-2 / U12 / R6 — application.yml : clé publique, un secret par sens et les adresses fixes, jamais JWT_PASSPHRASE, JWT_PRIVATE_KEY_PATH, INTERNAL_API_SECRET ni une variable de Symfony")
   void applicationYml() throws IOException {
     assertThat(Files.exists(APPLICATION_YML))
         .as("src/main/resources/application.yml (BackCodeur)")
@@ -65,8 +66,13 @@ class BoardSecretsConfigTest {
     assertThat(yml)
         .contains("JWT_PUBLIC_KEY_PATH")
         .contains("INTERNAL_SECRET_IDENTITY_TO_BOARD")
-        .contains("INTERNAL_SECRET_BOARD_TO_SYMFONY")
+        .contains("INTERNAL_SECRET_BOARD_TO_NOTIFICATION")
+        .contains("INTERNAL_SECRET_BOARD_TO_ATTACHMENT")
+        .contains("NOTIFICATION_INTERNAL_URL")
+        .contains("STORAGE_INTERNAL_URL")
         .contains("BOARD_DB_PASSWORD")
+        .doesNotContain("INTERNAL_SECRET_BOARD_TO_SYMFONY")
+        .doesNotContain("SYMFONY_INTERNAL_URL")
         .doesNotContain("JWT_PASSPHRASE")
         .doesNotContain("JWT_PRIVATE_KEY_PATH")
         .doesNotContain("INTERNAL_API_SECRET");
@@ -74,7 +80,7 @@ class BoardSecretsConfigTest {
 
   @Test
   @DisplayName(
-      "B-ADR-2 / U12 — aucune chaîne du code ne cite JWT_PASSPHRASE, JWT_PRIVATE_KEY_PATH, INTERNAL_API_SECRET ni une clé privée PEM")
+      "B-ADR-2 / U12 / R6 — aucune chaîne du code ne cite JWT_PASSPHRASE, JWT_PRIVATE_KEY_PATH, INTERNAL_API_SECRET, INTERNAL_SECRET_BOARD_TO_SYMFONY, SYMFONY_INTERNAL_URL ni une clé privée PEM")
   void sourcesNeverReadForbiddenVariables() throws IOException {
     List<String> offenders = new ArrayList<>();
     try (Stream<Path> files = Files.walk(MAIN_JAVA)) {
@@ -85,6 +91,8 @@ class BoardSecretsConfigTest {
           if (lit.contains("JWT_PASSPHRASE")
               || lit.contains("JWT_PRIVATE_KEY_PATH")
               || lit.contains("INTERNAL_API_SECRET")
+              || lit.contains("INTERNAL_SECRET_BOARD_TO_SYMFONY")
+              || lit.contains("SYMFONY_INTERNAL_URL")
               || lit.contains("PRIVATE KEY")
               || lit.toLowerCase(Locale.ROOT).contains("private-key-path")) {
             offenders.add(f + " : " + lit);
@@ -93,6 +101,16 @@ class BoardSecretsConfigTest {
       }
     }
     assertThat(offenders).isEmpty();
+  }
+
+  @Test
+  @DisplayName("R6 — BoardProperties : ni composant symfony ni secret board → Symfony")
+  void propertiesHaveNoSymfony() {
+    List<String> names = new ArrayList<>();
+    collectComponents(BoardProperties.class, "", names);
+    assertThat(names)
+        .contains("internal.identityToBoardSecret")
+        .noneMatch(n -> n.toLowerCase(Locale.ROOT).contains("symfony"));
   }
 
   @Test

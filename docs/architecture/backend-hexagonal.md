@@ -705,6 +705,12 @@ Numérotation de Paul (§6.3 de la spec) conservée pour B-ADR-1 à 10 ; B-ADR-1
   - `api` et `board` montent le volume `web_upstreams` en **lecture seule** (déploiement de P3-T5, une seule recréation de chacun, hors bascule) ; le fichier ne contient aucun secret.
   - Coût du tic : une lecture de fichier par minute et par conteneur ; une ligne de journal par passe (4 par jour et par côté).
 
+### B-ADR-18 — Lot R6 : identity et board sans variable Symfony (BackAli, 30/12/2026)
+- **Décision** : `SYMFONY_INTERNAL_URL`, `INTERNAL_API_SECRET` et `INTERNAL_SECRET_BOARD_TO_SYMFONY` disparaissent, avec tout repli. Sont obligatoires, sans défaut : `INVITATION_CLAIM_URL` et `INVITATION_CLAIM_SECRET` (identity) ; `NOTIFICATION_INTERNAL_URL`, `STORAGE_INTERNAL_URL`, `INTERNAL_SECRET_BOARD_TO_NOTIFICATION` et `INTERNAL_SECRET_BOARD_TO_ATTACHMENT` (board). Sinon, refus de démarrer avec le nom de la variable, jamais sa valeur. Une ancienne variable restée dans le `.env` est sans effet.
+- Révise les défauts de B-ADR-5 point 6 (tableau des secrets), N-ADR-13 et A-ATT-26.
+- **Gardés** : les destinations d'outbox `symfony-notifications`, `symfony-storage` et `symfony-invitations`, noms écrits en base. Les renommer demanderait une migration pour aucun gain ; un message en attente au moment du geste part donc normalement. Les noms de classes `Symfony*Client` décrivent encore le contrat d'origine.
+- **P-T3-1** : `q` de la recherche d'archives est coupé à 100 points de code, comme les filtres de cartes.
+
 ## 11. Décisions d'architecture d'attachment-service (phase 4)
 
 Statut : **acceptées** (BackAli, 08/12/2026, étape 0 de la tranche T0), après les décisions de l'utilisateur D-ATT-1 = a, D-ATT-2 = a, D-ATT-3 = a, D-ATT-5 = b, D-ATT-9 = a ([decisions.md](../specs/decisions.md), 08/12/2026). Faits : [attachment-migration.md](attachment-migration.md) §1, vérification de BackAli au §1.6. Ordre de travail : [phase-4-attachment-workorder-t0.md](../specs/phase-4-attachment-workorder-t0.md). L'avis d'infrastructure de Manuel (08/12/2026) est intégré dans A-ATT-7 à A-ATT-9.

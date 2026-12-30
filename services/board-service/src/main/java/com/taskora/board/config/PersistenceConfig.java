@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
-/** Assemblage des adapters sortants (JDBC, Symfony, analyse JSON). */
+/** Assemblage des adapters sortants (JDBC, appels internes, analyse JSON). */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(NotificationEndpointProperties.class)
 public class PersistenceConfig {
@@ -89,9 +89,10 @@ public class PersistenceConfig {
   }
 
   /**
-   * Exécuteur de la livraison asynchrone (la réponse HTTP n'attend pas Symfony). File bornée à une
-   * demande, les suivantes sont écartées sans journal (§12.4 m3) : une demande en file n'a pas
-   * encore réservé son lot et verra tout message déjà validé ; le relais planifié reste le filet.
+   * Exécuteur de la livraison asynchrone (la réponse HTTP n'attend pas le destinataire). File
+   * bornée à une demande, les suivantes sont écartées sans journal (§12.4 m3) : une demande en file
+   * n'a pas encore réservé son lot et verra tout message déjà validé ; le relais planifié reste le
+   * filet.
    */
   @Bean(destroyMethod = "shutdownNow")
   public ExecutorService outboxDeliveryExecutor() {

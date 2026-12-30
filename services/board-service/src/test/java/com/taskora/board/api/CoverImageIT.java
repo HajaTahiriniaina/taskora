@@ -29,9 +29,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * SC-CARD-018 (couverture image : IDOR, non-image, couleur effacée, activité) et SC-CARD-037
  * (miniature déléguée à Symfony : {@code POST /internal/attachments/{id}/thumbnail} demandé AVANT
- * la transaction, secret {@code INTERNAL_SECRET_BOARD_TO_SYMFONY}, repli sur l'original si Symfony
- * échoue, jamais d'appel pour une pièce jointe refusée). Preuve de « avant la transaction » :
- * pendant que l'appel à Symfony est en vol (délai WireMock), aucune transaction du compte {@code
+ * la transaction, secret {@code INTERNAL_SECRET_BOARD_TO_ATTACHMENT}, repli sur l'original si
+ * Symfony échoue, jamais d'appel pour une pièce jointe refusée). Preuve de « avant la transaction »
+ * : pendant que l'appel à Symfony est en vol (délai WireMock), aucune transaction du compte {@code
  * board} n'est ouverte et aucun verrou n'est tenu sur {@code board}, {@code board_member}, {@code
  * board_list}, {@code card} ni {@code attachment} (B-ADR-4 point 5 : aucun appel réseau dans une
  * transaction).
@@ -163,8 +163,8 @@ class CoverImageIT extends T2ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-CARD-037 — l'appel à Symfony est un POST /internal/attachments/{id}/thumbnail avec X-Internal-Secret = INTERNAL_SECRET_BOARD_TO_SYMFONY (jamais un jeton utilisateur)")
-  void callCarriesTheBoardToSymfonySecret() {
+      "SC-CARD-037 — l'appel à Symfony est un POST /internal/attachments/{id}/thumbnail avec X-Internal-Secret = INTERNAL_SECRET_BOARD_TO_ATTACHMENT (jamais un jeton utilisateur)")
+  void callCarriesTheBoardToAttachmentSecret() {
     LotBThumbnailStub.answerKey(NO_THUMB, NO_THUMB_GENERATED, 0);
     assertStatus(cover(CARD, "5002"), 200);
     List<LoggedRequest> calls = LotBThumbnailStub.calls();
@@ -172,7 +172,7 @@ class CoverImageIT extends T2ApiTestBase {
     LoggedRequest call = calls.getFirst();
     assertThat(call.getMethod().getName()).isEqualTo("POST");
     assertThat(call.getUrl()).isEqualTo("/internal/attachments/5002/thumbnail");
-    assertThat(call.getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_SYMFONY_SECRET);
+    assertThat(call.getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_ATTACHMENT_SECRET);
     assertThat(call.getHeader("X-Internal-Secret")).isNotEqualTo(IDENTITY_TO_BOARD_SECRET);
     assertThat(call.getHeader("Authorization"))
         .as("le jeton de l'utilisateur n'est jamais transmis à Symfony")

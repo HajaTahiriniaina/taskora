@@ -28,8 +28,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * SC-NOTIF-037 — avec les deux variables, l'outbox livre à {@code NOTIFICATION_INTERNAL_URL} avec
- * le nouveau secret seulement ; stockage et miniatures gardent Symfony et l'ancien secret. Le
- * message est inséré comme avant la recréation (destination {@code symfony-notifications}).
+ * le secret de notification seulement ; stockage et miniatures gardent leur adresse et leur secret.
+ * Le message est inséré comme avant la recréation (destination {@code symfony-notifications}).
  */
 class NotificationFixedAddressIT extends ApiTestBase {
   private static final String NEW_SECRET =
@@ -101,7 +101,9 @@ class NotificationFixedAddressIT extends ApiTestBase {
           assertThat(request.getMethod().getName()).isEqualTo("POST");
           assertThat(request.getHeader("X-Internal-Secret")).isEqualTo(NEW_SECRET);
           assertThat(request.getBodyAsString()).contains(eventId);
-          assertThat(request.getHeaders().all().toString()).doesNotContain(BOARD_TO_SYMFONY_SECRET);
+          assertThat(request.getHeaders().all().toString())
+              .doesNotContain(BOARD_TO_SYMFONY_SECRET)
+              .doesNotContain(BOARD_TO_ATTACHMENT_SECRET);
         });
     assertThat(SymfonyStub.notifications()).isEmpty();
     assertThat(status(eventId)).isEqualTo("DELIVERED");
@@ -121,8 +123,8 @@ class NotificationFixedAddressIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-NOTIF-037 stockage et miniatures : Symfony direct avec l'ancien secret, rien à l'adresse"
-          + " fixe")
+      "SC-NOTIF-037 stockage et miniatures : leur adresse et leur secret, rien à l'adresse de"
+          + " notification")
   void storageAndThumbnailsUnchanged() {
     bean(ThumbnailPort.class).ensureThumbnail(1);
     bean(StorageReleasePort.class).release("{\"keys\":[\"a\"]}");
@@ -134,8 +136,8 @@ class NotificationFixedAddressIT extends ApiTestBase {
 
     assertThat(received(SymfonyStub.server()))
         .hasSize(3)
-        .allSatisfy(
-            r -> assertThat(r.getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_SYMFONY_SECRET));
+        .allSatisfy(r ->
+            assertThat(r.getHeader("X-Internal-Secret")).isEqualTo(BOARD_TO_ATTACHMENT_SECRET));
     assertThat(received(FIXED)).isEmpty();
   }
 }

@@ -274,6 +274,29 @@ class ArchivedSearchIT extends T2ApiTestBase {
     assertThat(archivedIds("q", "dans liste")).containsExactly(3312);
   }
 
+  @Test
+  @DisplayName(
+      "SC-ARCHIVE-006 (P-T3-1) — q trimé puis coupé à 100 points de code : la suite est ignorée, un q"
+          + " de 100 points de code est inchangé, un emoji n'est jamais coupé")
+  void queryCutAt100CodePoints() {
+    String letters = "a".repeat(99) + "b";
+    String emoji = "c".repeat(99) + "\uD83D\uDE00";
+    LotCReads.insertCard(
+        BOARD, T2Fixture.LIST_TODO, 3340, 62, letters, null, -1, "2026-11-16 08:00:00", null, null);
+    LotCReads.insertCard(
+        BOARD, T2Fixture.LIST_TODO, 3341, 63, emoji, null, -1, "2026-11-17 08:00:00", null, null);
+    LotCReads.syncCardSeq(BOARD);
+
+    assertThat(archivedIds("q", letters)).as("100 points de code").containsExactly(3340);
+    assertThat(archivedIds("q", letters + "zzz")).as("103 points de code").containsExactly(3340);
+    assertThat(archivedIds("q", "  " + letters + "zzz  "))
+        .as("trim avant la coupe")
+        .containsExactly(3340);
+    assertThat(archivedIds("q", "a".repeat(99) + "z")).as("le 100e point de code compte").isEmpty();
+    assertThat(archivedIds("q", emoji)).as("emoji en 100e position").containsExactly(3341);
+    assertThat(archivedIds("q", emoji + "zzz")).as("emoji gardé entier").containsExactly(3341);
+  }
+
   // ------------------------------------------------------------------ accès, erreurs
 
   @Test

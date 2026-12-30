@@ -69,8 +69,10 @@ public abstract class T5SchedulerTestBase {
     BoardDatabase.register(r);
     r.add("board.jwt.public-key-path", () -> TOKENS.publicPem().toString());
     r.add("board.internal.identity-to-board-secret", () -> ApiTestBase.IDENTITY_TO_BOARD_SECRET);
-    r.add("board.internal.board-to-symfony-secret", () -> ApiTestBase.BOARD_TO_SYMFONY_SECRET);
-    r.add("board.symfony.internal-url", SymfonyStub::baseUrl);
+    r.add("NOTIFICATION_INTERNAL_URL", SymfonyStub::baseUrl);
+    r.add("INTERNAL_SECRET_BOARD_TO_NOTIFICATION", () -> ApiTestBase.BOARD_TO_SYMFONY_SECRET);
+    r.add("STORAGE_INTERNAL_URL", SymfonyStub::baseUrl);
+    r.add("INTERNAL_SECRET_BOARD_TO_ATTACHMENT", () -> ApiTestBase.BOARD_TO_ATTACHMENT_SECRET);
     r.add("board.legacy.schema", () -> "taskora");
     r.add("board.legacy.zone", () -> "Europe/Paris");
     r.add("board.outbox.relay.enabled", () -> "false");

@@ -15,9 +15,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Client de {@code POST /internal/storage/release} (Symfony, {@code
+ * Client de {@code POST /internal/storage/release} (attachment-service, {@code
  * effects.internal.yaml#releaseStorageKeys}, B-ADR-17 point 7), secret {@code
- * INTERNAL_SECRET_BOARD_TO_SYMFONY} en {@code X-Internal-Secret}, connexion 1 s, réponse 20 s (5
+ * INTERNAL_SECRET_BOARD_TO_ATTACHMENT} en {@code X-Internal-Secret}, connexion 1 s, réponse 20 s (5
  * 000 clés = 5 {@code DeleteObjects}). 200 conforme ({@code released} et {@code skipped} entiers
  * positifs ou nuls) → livré ; 400, 401, 409 → échec définitif ; 404, autres statuts, 5xx, délai,
  * réseau, 200 non conforme → rejouable. Ni exception ni clé dans le journal.
@@ -55,8 +55,8 @@ public class SymfonyStorageReleaseClient implements StorageReleasePort {
   /**
    * Crée le client avec les délais de B-ADR-17 (connexion 1 s, réponse 20 s).
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    */
   public SymfonyStorageReleaseClient(String baseUrl, String secret) {
     this(baseUrl, secret, Duration.ofSeconds(1), Duration.ofSeconds(20));
@@ -65,8 +65,8 @@ public class SymfonyStorageReleaseClient implements StorageReleasePort {
   /**
    * Crée le client.
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    * @param connectTimeout délai de connexion
    * @param readTimeout délai de réponse
    */

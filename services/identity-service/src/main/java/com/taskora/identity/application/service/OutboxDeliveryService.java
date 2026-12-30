@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Relais de l'outbox vers Symfony (A10 : backoff 5 s, 10 s, 20 s… plafonné à 5 min). */
+/** Relais de l'outbox vers board-service (A10 : backoff 5 s, 10 s, 20 s… plafonné à 5 min). */
 public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
   static final Duration FIRST_DELAY = Duration.ofSeconds(5);
   static final Duration MAX_DELAY = Duration.ofMinutes(5);
@@ -31,7 +31,7 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
    * Assemble le relais.
    *
    * @param outbox messages d'outbox
-   * @param client client de l'endpoint Symfony
+   * @param client client de l'endpoint de consommation
    * @param unitOfWork transaction tenant les verrous du lot
    * @param clock horloge des échéances
    */
@@ -84,7 +84,8 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
         outbox.markFailed(eventId, PERMANENT);
         LOG.log(
             System.Logger.Level.ERROR,
-            "Message d''outbox {0} refusé définitivement par Symfony : intervention manuelle",
+            "Message d''outbox {0} refusé définitivement par le destinataire : "
+                + "intervention manuelle",
             eventId);
       }
       case RETRYABLE_FAILURE -> {

@@ -51,10 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 @Import(TestClockConfig.class)
 @TestPropertySource(
-    properties = {
-      "identity.password.bcrypt-cost=4",
-      "identity.symfony.internal-url=http://127.0.0.1:9"
-    })
+    properties = {"identity.password.bcrypt-cost=4", "INVITATION_CLAIM_URL=http://127.0.0.1:9"})
 class SymfonyDataContractIT {
   private static final MutableClock CLOCK = TestClockConfig.CLOCK;
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -106,7 +103,7 @@ class SymfonyDataContractIT {
     registry.add("identity.jwt.passphrase", keys::passphrase);
     registry.add("identity.jwt.ttl", () -> "604800");
     registry.add("identity.outbox.relay.enabled", () -> "false");
-    registry.add("identity.symfony.internal-secret", () -> "test-internal-secret-0123456789abcdef");
+    registry.add("INVITATION_CLAIM_SECRET", () -> "test-internal-secret-0123456789abcdef");
   }
 
   @BeforeEach

@@ -22,7 +22,7 @@ for tool in docker curl jq openssl awk; do command -v "$tool" > /dev/null || fai
 [ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")" ] \
   || fail "le projet $PROJECT a déjà des conteneurs"
 
-for name in JWT_PASSPHRASE INTERNAL_API_SECRET INTERNAL_SECRET_IDENTITY_TO_BOARD INTERNAL_SECRET_BOARD_TO_SYMFONY \
+for name in JWT_PASSPHRASE INTERNAL_SECRET_IDENTITY_TO_BOARD \
   INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD \
   ATTACHMENT_DB_PASSWORD NOTIFICATION_DB_PASSWORD DB_PASSWORD DB_ROOT_PASSWORD; do
   value="$(openssl rand -hex 32)"

@@ -13,12 +13,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Client de {@code POST /internal/attachments/{id}/thumbnail} (Symfony, effects.internal.yaml,
- * {@code ensureThumbnail}, B-ADR-14 point 7), secret {@code INTERNAL_SECRET_BOARD_TO_SYMFONY} (U12,
- * jamais un jeton d'utilisateur), connexion 1 s, lecture 4 s. Appelé <b>avant</b> la transaction.
- * Tout échec — délai dépassé, connexion coupée, statut autre que 200, corps illisible ou sans
- * {@code thumbKey} — donne {@link Optional#empty()} : l'original sert de couverture. Le journal
- * ({@code WARN}) ne contient ni nom de fichier, ni titre, ni corps de réponse.
+ * Client de {@code POST /internal/attachments/{id}/thumbnail} (attachment-service,
+ * effects.internal.yaml, {@code ensureThumbnail}, B-ADR-14 point 7), secret {@code
+ * INTERNAL_SECRET_BOARD_TO_ATTACHMENT} (U12, jamais un jeton d'utilisateur), connexion 1 s, lecture
+ * 4 s. Appelé <b>avant</b> la transaction. Tout échec — délai dépassé, connexion coupée, statut
+ * autre que 200, corps illisible ou sans {@code thumbKey} — donne {@link Optional#empty()} :
+ * l'original sert de couverture. Le journal ({@code WARN}) ne contient ni nom de fichier, ni titre,
+ * ni corps de réponse.
  */
 public class SymfonyThumbnailClient implements ThumbnailPort {
   static final String SECRET_HEADER = "X-Internal-Secret";
@@ -32,8 +33,8 @@ public class SymfonyThumbnailClient implements ThumbnailPort {
   /**
    * Crée le client avec les délais de B-ADR-14.
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    */
   public SymfonyThumbnailClient(String baseUrl, String secret) {
     this(baseUrl, secret, Duration.ofSeconds(1), Duration.ofSeconds(4));
@@ -42,8 +43,8 @@ public class SymfonyThumbnailClient implements ThumbnailPort {
   /**
    * Crée le client.
    *
-   * @param baseUrl URL interne de Symfony
-   * @param secret secret de board-service pour Symfony
+   * @param baseUrl adresse interne d'attachment-service
+   * @param secret secret de board-service pour attachment-service
    * @param connectTimeout délai de connexion
    * @param readTimeout délai de réponse
    */

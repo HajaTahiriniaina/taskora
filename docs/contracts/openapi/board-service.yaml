@@ -1171,8 +1171,8 @@ paths:
           required: false
           description: >-
             Mot recherché (trim PHP), dans le titre, la description ou le numéro (`12` ou `#12`).
-            Aucune borne côté serveur (parité Symfony, décision P-T3-1) ; le front le coupe à
-            100 points de code.
+            Coupé à ses 100 premiers points de code après le trim (décision P-T3-1), comme le `q` des
+            filtres de cartes ; jamais d'erreur.
           schema: { type: string }
       responses:
         '200':

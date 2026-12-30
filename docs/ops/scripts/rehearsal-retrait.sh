@@ -19,6 +19,9 @@ case "$MODE" in gestes | derive | neuf) ;; *) echo "usage : rehearsal-retrait.sh
 DEPART="${REH_DEPART:-f0876a20f2c95a9ba233b6c86b69a7e912492f83}"
 IMAGES="${REH_IMAGES:-16946a84b529a5e5fc88320e845e84dbbf310c60}"
 ANCIEN="${REH_ANCIEN:-a5b3a23800154787fa13d0efa193620f03b59b92}"
+# Cible du mode « gestes » : dernier commit d'avant le lot R6 (le compose de R6 ne va pas avec les images d'avant),
+# avec les scripts actuels, comme l'exige la porte du compte rendu.
+CIBLE="${REH_CIBLE:-ec97f1808205c008cae96d112ec1eb580064ec59}"
 P="taskora-rt-rehearsal-$MODE"
 W_PORT=19870
 D_PORT=19871
@@ -166,7 +169,7 @@ git clone -q --bare "$REPO" "$OUT/origin.git" && git -C "$OUT/origin.git" update
 git clone -q "$OUT/origin.git" "$OUT/src" && git -C "$OUT/src" checkout -q --detach "$SHA" || die "clone des scripts"
 # Compte rendu d'essai, pour jouer la porte de « preparer » avant que le vrai ne soit écrit.
 mkdir -p "$OUT/src/docs/reviews" &&
-  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$SHA" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
+  printf 'REPETITION_RETRAIT=REUSSIE\nREPETITION_RETRAIT_COMMIT=%s\n' "$CIBLE" > "$OUT/src/docs/reviews/essai-repetition-retrait.md" || die "compte rendu d'essai"
 git clone -q "$OUT/origin.git" "$PILE_DIR" && git -C "$PILE_DIR" checkout -q --detach "$IMAGES" || die "clone de production"
 ecrire_env "$OUT/src/.env.example" "$PILE_DIR/.env" || die ".env"
 # Comme en production : pas de COMPOSE_PROFILES, et le secret propre à Symfony.
@@ -355,10 +358,10 @@ if [ "$MODE" = derive ]; then
   exit 0
 fi
 
-gs preparer-dry "preparer $SHA" DRY=1
+gs preparer-dry "preparer $CIBLE" DRY=1
 reussit "préparation DRY : les portes acceptent l'état de départ" "DRY : portes vertes"
 dit "DRY : checkout lu" "checkout de production : ${DEPART:0:12}"
-gs preparer "preparer $SHA"
+gs preparer "preparer $CIBLE"
 reussit "préparation" "Production inchangée"
 
 S0=$(schema) && D0=$(donnees) && K0=$(cles) && A0=$(amonts_fichier) && V0=$(vols) || die "relevés de départ"
@@ -531,9 +534,10 @@ expect "liste des volumes inchangée" "$(vols)" "$V0"
 expect "aucun conteneur api" "$(docker ps -aq --filter "name=^$P-api-1\$" | grep -c .)" 0
 # Sans dépendances : avec elles, la simulation attend sans fin les services à exécution unique ; le vrai
 # « up -d » qui suit couvre la pile entière.
-timeout 300 docker compose -p "$P" --project-directory "$PILE_DIR" --profile identity --profile board --profile attachment \
+# Depuis le checkout de la pile : le compose lu est le sien, pas celui du dépôt des scripts.
+(cd "$PILE_DIR" && timeout 300 docker compose -p "$P" --profile identity --profile board --profile attachment \
   --profile notification --profile import --profile gateway --dry-run up -d --no-deps --no-build \
-  database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1 || ko "dry-run final"
+  database converter web identity board attachment notification import gateway > "$OUT/logs/dry-run-final.log" 2>&1) || ko "dry-run final"
 expect "« up -d » final ne recrée rien" "$(grep -cE 'Recreate' "$OUT/logs/dry-run-final.log")" 0
 avant=$(docker ps -q --no-trunc --filter "label=com.docker.compose.project=$P" | sort)
 dc up -d --no-build --wait --wait-timeout 600 > "$OUT/logs/up-final.log" 2>&1 || ko "up -d réel final"

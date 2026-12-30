@@ -45,7 +45,7 @@ class LegacyIdTakenRegistrationIT extends ApiTestBase {
 
   @DynamicPropertySource
   static void symfony(DynamicPropertyRegistry r) {
-    r.add("identity.symfony.internal-url", SYMFONY::baseUrl);
+    r.add("INVITATION_CLAIM_URL", SYMFONY::baseUrl);
   }
 
   @AfterAll

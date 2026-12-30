@@ -16,7 +16,7 @@ import com.taskora.board.domain.policy.CommentAccessView;
 
 /**
  * {@code deleteComment} (B-ADR-16 point 7) : accès hors transaction, 403 E2, puis verrou de la
- * carte et suppression ; ni activité, ni outbox, ni appel à Symfony.
+ * carte et suppression ; ni activité, ni outbox, ni appel à un autre service.
  */
 public class DeleteCommentService implements DeleteCommentUseCase {
   private final ChildAccessQueryPort access;

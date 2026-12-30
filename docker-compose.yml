@@ -15,11 +15,10 @@ name: taskora
 #   quality      + sonarqube (http://localhost:9000, pour BackReviewer)
 # Ports de développement : -f docker-compose.{identity,board,attachment,notification}-dev.yml (8082 à 8085).
 # Symfony est retiré (phase 8) : le schéma d'une base neuve vient de docker/mariadb/initdb.d, les clés JWT
-# du service jwt-keys. identity et board gardent jusqu'au lot R6 les secrets et l'adresse de repli qui le
-# nommaient : ils sont inertes (INVITATION_CLAIM_URL, NOTIFICATION_INTERNAL_URL, STORAGE_INTERNAL_URL posées).
-# Secrets internes (U12, un par appelant, tous distincts) : INTERNAL_API_SECRET,
-# INTERNAL_SECRET_IDENTITY_TO_BOARD, INTERNAL_SECRET_BOARD_TO_SYMFONY, INTERNAL_SECRET_BOARD_TO_ATTACHMENT,
-# INTERNAL_SECRET_BOARD_TO_NOTIFICATION, INTERNAL_SECRET_IMPORT_TO_BOARD, INTERNAL_SECRET_IMPORT_TO_ATTACHMENT.
+# du service jwt-keys. identity et board n'ont plus aucun repli vers lui (lot R6).
+# Secrets internes (U12, un par appelant, tous distincts) : INTERNAL_SECRET_IDENTITY_TO_BOARD,
+# INTERNAL_SECRET_BOARD_TO_ATTACHMENT, INTERNAL_SECRET_BOARD_TO_NOTIFICATION, INTERNAL_SECRET_IMPORT_TO_BOARD,
+# INTERNAL_SECRET_IMPORT_TO_ATTACHMENT.
 # Le claim des invitations passe par l'adresse fixe http://web:8088 (écoute interne de nginx).
 
 services:
@@ -202,14 +201,12 @@ services:
       JWT_PASSPHRASE: ${JWT_PASSPHRASE:-taskora_jwt_passphrase_change_me}
       LEGACY_SCHEMA: ${DB_NAME:-taskora}
       LEGACY_ZONE: Europe/Paris
-      SYMFONY_INTERNAL_URL: http://api:80
-      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:-}
       # Consommation des invitations (U14, workorder T0–T1 §14) : adresse fixe, jamais commutée.
       # nginx (web:8088) relaie le claim vers l'amont de T1 ; la bascule ne touche que web.
-      # Secret : INTERNAL_SECRET_IDENTITY_TO_BOARD (repli INTERNAL_API_SECRET s'il est vide).
+      # Secret : INTERNAL_SECRET_IDENTITY_TO_BOARD. Adresse ou secret vide = refus de démarrer.
       # Surcharges réservées au développement hors Docker ; aucune procédure ne les modifie.
       INVITATION_CLAIM_URL: ${INVITATION_CLAIM_URL:-http://web:8088}
-      INVITATION_CLAIM_SECRET: ${INVITATION_CLAIM_SECRET:-${INTERNAL_SECRET_IDENTITY_TO_BOARD:-${INTERNAL_API_SECRET:-}}}
+      INVITATION_CLAIM_SECRET: ${INVITATION_CLAIM_SECRET:-${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}}
     volumes:
       - jwt_keys:/run/taskora/jwt:ro
     # Réseau interne uniquement (pas d'accès Internet, port non publié) : nginx (web) y accède.
@@ -259,18 +256,14 @@ services:
       BOARD_DB_PASSWORD: ${BOARD_DB_PASSWORD:-}
       # Clé PUBLIQUE seulement : ni JWT_PASSPHRASE ni JWT_PRIVATE_KEY_PATH (B-ADR-2).
       JWT_PUBLIC_KEY_PATH: /run/taskora/jwt/public.pem
-      SYMFONY_INTERNAL_URL: http://api:80
-      # U12 : jamais INTERNAL_API_SECRET ici. Vides ou égaux = refus de démarrer.
+      # U12 : un secret par appelant. Vide ou égal à un autre = refus de démarrer.
       INTERNAL_SECRET_IDENTITY_TO_BOARD: ${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}
-      INTERNAL_SECRET_BOARD_TO_SYMFONY: ${INTERNAL_SECRET_BOARD_TO_SYMFONY:-}
-      # T3 de notification (N-ADR-13) : adresse fixe http://web:8088, jamais commutée, et son secret. Le
-      # secret n'est transmis à board QUE si l'adresse est posée : il peut déjà figurer dans .env pour le
-      # service notification (depuis T0) sans que board change de comportement ni refuse de démarrer.
-      # Adresse vide = repli vers Symfony, retiré au lot R6 : toujours la poser (.env.example).
+      # T3 de notification (N-ADR-13) : adresse fixe http://web:8088, jamais commutée, et son secret, tous
+      # deux obligatoires (.env.example) : board refuse de démarrer sans eux. Le secret n'est transmis que si
+      # l'adresse est posée : le refus nomme alors l'adresse manquante.
       NOTIFICATION_INTERNAL_URL: ${NOTIFICATION_INTERNAL_URL:-}
       INTERNAL_SECRET_BOARD_TO_NOTIFICATION: ${NOTIFICATION_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_NOTIFICATION:-}}
       # T4 d'attachment (A-ATT-26) : même règle pour le port de stockage (adresse fixe http://web:8088).
-      # Adresse vide = repli vers Symfony, retiré au lot R6 : toujours la poser (.env.example).
       STORAGE_INTERNAL_URL: ${STORAGE_INTERNAL_URL:-}
       INTERNAL_SECRET_BOARD_TO_ATTACHMENT: ${STORAGE_INTERNAL_URL:+${INTERNAL_SECRET_BOARD_TO_ATTACHMENT:-}}
       LEGACY_ZONE: Europe/Paris

@@ -1,6 +1,6 @@
 package com.taskora.board.application.port.out;
 
-/** Issue d'une livraison à Symfony. */
+/** Issue d'une livraison à son destinataire. */
 public enum DeliveryOutcome {
   /** 2xx. */
   DELIVERED,

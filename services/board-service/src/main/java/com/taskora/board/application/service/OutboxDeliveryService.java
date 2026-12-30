@@ -114,7 +114,8 @@ public class OutboxDeliveryService implements DeliverPendingMessagesUseCase {
       if (outbox.markFailed(message, outcome.name())) {
         LOG.log(
             System.Logger.Level.ERROR,
-            "Message d''outbox {0} ({1}) refusé définitivement par Symfony : intervention manuelle",
+            "Message d''outbox {0} ({1}) refusé définitivement par le destinataire : "
+                + "intervention manuelle",
             String.valueOf(message.id()),
             message.type());
       }

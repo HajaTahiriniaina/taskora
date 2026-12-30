@@ -6,8 +6,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Inspection synchrone des objets du stockage ({@code POST /internal/storage/inspect} de Symfony,
- * B-ADR-6), appelée <b>hors</b> transaction ; attachment-service la reprendra en phase 4.
+ * Inspection synchrone des objets du stockage ({@code POST /internal/storage/inspect}
+ * d'attachment-service, B-ADR-6), appelée <b>hors</b> transaction ; attachment-service la reprendra
+ * en phase 4.
  */
 public interface StorageInspectionPort {
 
