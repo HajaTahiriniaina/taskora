@@ -76,7 +76,7 @@ Chaque test porte l'identifiant du scénario dans son `@DisplayName` ; les scrip
 Étant donné des amonts factices et chaque clé de tranche commutée vers son service
 Quand `API_GATEWAY_UPSTREAM` vaut `legacy`, puis `gateway:8080`, puis `legacy`
 Alors en `legacy`, chaque route va à l'amont de sa tranche, comme avant G1 ; en `gateway:8080`, **toutes** les routes `/api/**` vont à la gateway, y compris `/content` en POST et les routes par défaut
-Et dans les deux états : `/uploads/`, le statique, l'écoute 80 `/internal/` (404) et l'écoute 8088 ne changent pas ; le gel `IDENTITY_WRITE_FREEZE` répond 503 ; les limites de corps restent 64 Kio (413 JSON), 21 Mio (import T1) et 105 Mio ; l'URI brute (`%2F`, `[`, chaîne de requête) arrive inchangée
+Et dans les deux états : `/uploads/`, le statique, l'écoute 80 `/internal/` (404) et l'écoute 8088 ne changent pas ; ~~le gel `IDENTITY_WRITE_FREEZE` répond 503~~ (retiré, D-RESTES-MIGRATION) ; les limites de corps restent 64 Kio (413 JSON), 21 Mio (import T1) et 105 Mio ; l'URI brute (`%2F`, `[`, chaîne de requête) arrive inchangée
 Validation : CI (`nginx-routing-gateway.sh`), statique (`NginxClaimListenerStaticTest`) — Acceptation : les 15 emplacements relayés, dans chaque état
 
 #### SC-GW-015 — Clés de `taskora-upstream` (critique)

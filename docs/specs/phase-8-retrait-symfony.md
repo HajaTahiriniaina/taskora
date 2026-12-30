@@ -68,8 +68,8 @@ Références : [phase-7-gateway-cadrage.md](phase-7-gateway-cadrage.md) §6 et �
 | `SymfonySource.java:12`, `TrelloTransferIT.java:34`, `TrelloImportAfterSymfonyIT.java:30`, `T4Oracle.java:31`, `CustomValueNormalizationTest.java:298` | **tests ordinaires qui lisent `backend/`** : rouges dès sa suppression | copie des fichiers PHP cités dans `src/test/resources/php-source/` ; seul le chemin change, aucune assertion |
 | `docker/compat-runner/{compat,import,notification}-run.sh`, `attachment-stack.sh:101-110`, `gateway-stack.sh:59`, `notification-t1-measure.sh:46` | lancent ou comparent `api` | adaptés aux contrats figés ; la mesure T1 est supprimée |
 | `docs/ops/scripts/precontrole.sh:89`, `session.sh:84,108` | exigent `api` ; `claim` s'exécute dans `api` | `api` retiré ; `claim` lancé depuis `identity` ou supprimé |
-| `docs/ops/scripts/go-maj-web.sh:362` | exige `api` ; refuse un commit qui touche autre chose que `frontend/` et la documentation | `api` retiré ; ne sert pas au retrait (§5) |
-| `go-*`, `check-*`, `commun-*`, `dc-*`, `prep-*`, `mesures-*`, `correctif-corps*`, `rehearsal-*` des tranches passées, et leurs workflows `rehearsal-*.yml` | bascules terminées, retour vers `api:80` | supprimés, gardés par l'étiquette. Restent : `precontrole`, `session`, `go-maj-web`, `check-gateway`, `retour-gateway`, `commun-gateway`, `recette*`, leurs tests et `rehearsal-maj-web` |
+| `docs/ops/scripts/go-maj-web.sh:362` | exige `api` ; refuse un commit qui touche autre chose que `frontend/` et la documentation | `api` retiré ; ne sert pas au retrait (§5). Script supprimé ensuite (D-RESTES-MIGRATION) |
+| `go-*`, `check-*`, `commun-*`, `dc-*`, `prep-*`, `mesures-*`, `correctif-corps*`, `rehearsal-*` des tranches passées, et leurs workflows `rehearsal-*.yml` | bascules terminées, retour vers `api:80` | supprimés, gardés par l'étiquette. Restent : `precontrole`, `session`, `go-maj-web`, `check-gateway`, `retour-gateway`, `commun-gateway`, `recette*`, leurs tests et `rehearsal-maj-web`. `go-maj-web`, ses tests et `rehearsal-maj-web` retirés ensuite (D-RESTES-MIGRATION) |
 | `.github/scripts/attachment-compose-check.sh:66`, `import-compose-check.sh:68` | attendent `api:80` par défaut | attendent les valeurs Java |
 | `README.md:8-38, 54-55, 72, 93-121, 155-167`, `CLAUDE.md:5,21`, `.env.example` | installation, commandes, variables | réécrits |
 
@@ -261,6 +261,6 @@ Un script `go-retrait.sh` (R4), répété en CI, un geste par commande, avec `DR
 
 **Réponses de Paul (29/12/2026)** : Q1, Q3 à Q8 : recommandations acceptées.
 **Q2 : repli retenu.** Contrats figés pour les seuls scénarios en gras du §4.2, sans test Java hors `compat`, et jeux de données écrits par Symfony (jetons, empreintes, objets, lignes) relus par les services. Les autres miroirs sont supprimés avec Symfony : leurs exigences ont déjà un test Java, à prouver scénario par scénario dans la PR de R4 (tableau scénario, test, exécuté en CI). Un scénario critique sans test trouvé à cette occasion rejoint la liste figée. SC-RETRAIT-015 porte sur cette liste.
-Le geste de mise à jour de `web` seul (`go-maj-web.sh`, PR #120) reste indépendant et vient avant.
+Le geste de mise à jour de `web` seul (`go-maj-web.sh`, PR #120) reste indépendant et vient avant. *(Outil retiré, D-RESTES-MIGRATION.)*
 
 **À confirmer par l'utilisateur** : suppression de `backend/.env` et révocation de la clé AWS d'`api`, après le geste 6.

@@ -15,7 +15,7 @@ Ce qu'elle ne fait pas :
 ## 2. État actuel du routage (faits, `origin/main` au 16/12/2026)
 
 - **Écoute publique 80 de `web` (nginx).** Elle sert le statique Angular, `/push-sw.js`, `/manifest.webmanifest` et `^~ /uploads/` (vers `$upstream_attachment_t1`). Pour `/api/**`, elle applique des expressions par tranche, déclarées avant `location /api/` :
-  - identity : `/api/auth/`, `= /api/me`, limite de 64 Kio, gel d'écriture `IDENTITY_WRITE_FREEZE` ;
+  - identity : `/api/auth/`, `= /api/me`, limite de 64 Kio, ~~gel d'écriture `IDENTITY_WRITE_FREEZE`~~ (retiré, D-RESTES-MIGRATION) ;
   - board T1 à T5 ;
   - attachment T1 (`/content` en GET et HEAD par `map`), T2 (105 Mio, délais de 300 s) et T3 (`/preview`, 300 s) ;
   - notification T1 (`/api/notifications`) et T2 (`/api/push`) ;
