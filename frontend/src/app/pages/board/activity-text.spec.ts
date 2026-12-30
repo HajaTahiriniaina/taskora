@@ -2,8 +2,6 @@ import { Activity } from '../../core/models';
 import { describeActivity } from './activity-text';
 
 // Textes d'activité (docs/specs/activity.md, SC-ACTIVITY-006) : un cas par type du tableau § 1.
-// `moved` n'est pas ici : son exemple dans la spécification (« a déplacé cette carte de « A » vers
-// « B » ») diffère du texte affiché, écart signalé en attente d'arbitrage.
 
 const ACTOR = { avatarColor: '#0079bf', email: 'alice@exemple.test', id: 1, name: 'Alice' };
 
@@ -26,6 +24,12 @@ const CASES: [string, Record<string, unknown>, string, string[]][] = [
   ['created', { list: 'À faire' }, 'a ajouté cette carte à À faire', ['À faire']],
   ['renamed', { from: 'A', to: 'B' }, 'a renommé cette carte en « B »', ['« B »']],
   ['description', {}, 'a modifié la description', []],
+  [
+    'moved',
+    { from: 'A', to: 'B' },
+    'a déplacé cette carte de « A » vers « B »',
+    ['« A »', '« B »'],
+  ],
   ['completed', {}, 'a marqué cette carte comme terminée', []],
   ['reopened', {}, 'a marqué cette carte comme non terminée', []],
   ['due_removed', {}, 'a retiré la date limite', []],
@@ -52,6 +56,16 @@ const CASES: [string, Record<string, unknown>, string, string[]][] = [
 describe('describeActivity — texte français par type', () => {
   it.each(CASES)('SC-ACTIVITY-006 — %s %j', (type, data, text, bold) => {
     expect(sentence(type, data)).toEqual({ bold, text });
+  });
+
+  it('SC-ACTIVITY-006 — moved : un nom de liste contenant du HTML ressort tel quel, en texte', () => {
+    const from = '<img src=x onerror=alert(1)>';
+    const to = '<b>Fait</b> &amp; « archivé »';
+
+    expect(sentence('moved', { from, to })).toEqual({
+      bold: [`« ${from} »`, `« ${to} »`],
+      text: `a déplacé cette carte de « ${from} » vers « ${to} »`,
+    });
   });
 
   it('SC-ACTIVITY-006 — due_set : date et heure en français, en gras', () => {

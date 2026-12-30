@@ -1,0 +1,71 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { RichEditorComponent } from './rich-editor.component';
+
+// Contenu stocké rouvert dans l'éditeur (docs/specs/comments-mentions.md, SC-COMMENT-005) : le
+// serveur peut avoir gardé un contenu hérité non nettoyé, que Tiptap recopie dans son DOM.
+
+async function open(value: string) {
+  TestBed.configureTestingModule({
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(RichEditorComponent);
+  fixture.componentRef.setInput('value', value);
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const editable = await vi.waitFor(() => {
+    const element = root.querySelector<HTMLElement>('.rich-editable');
+    expect(element).not.toBeNull();
+    return element!;
+  });
+  return { editable, editor: fixture.componentInstance };
+}
+
+describe('RichEditorComponent — contenu nettoyé avant l’éditeur', () => {
+  it.each([
+    ['data-color portant une adresse', '<p><mark data-color="url(//evil.test/p)">texte</mark></p>'],
+    [
+      'surlignage dont le style porte une adresse',
+      '<p><mark style="background-color: url(//evil.test/p)">texte</mark></p>',
+    ],
+    [
+      'data-color à deux déclarations',
+      '<p><mark data-color="red;background-image:url(//evil.test/p)">texte</mark></p>',
+    ],
+    [
+      'data-color portant une adresse, dans du Markdown hérité',
+      'texte <mark data-color="url(//evil.test/p)">surligné</mark>',
+    ],
+    ['image d’un autre hôte sans schéma', '<p>texte</p><img src="//evil.test/pixel.png">'],
+  ])('SC-COMMENT-005 — %s : rien n’atteint le DOM de l’éditeur', async (_case, value) => {
+    const { editable, editor } = await open(value);
+
+    expect(editable.textContent).toContain('texte');
+    expect(editable.innerHTML).not.toMatch(/evil\.test|url\(/);
+    expect(editor.getHTML()).not.toMatch(/evil\.test|url\(/);
+  });
+});
+
+/** Sortie de l'éditeur : alignement, couleur, surlignage, liste de tâches, mention, lien, image. */
+const PRODUCED = [
+  '<h2 style="text-align: center;">Titre</h2>',
+  '<p style="text-align: right;"><span style="color: rgb(220, 38, 38);">rouge</span> ',
+  '<mark data-color="#fef08a" style="background-color: rgb(254, 240, 138); color: inherit;">surligné</mark> ',
+  '<a target="_blank" rel="noopener noreferrer" href="https://exemple.test/x">lien</a></p>',
+  '<p style="text-align: justify;"><span data-type="mention" data-id="2" data-label="Bob">@Bob</span> ok</p>',
+  '<ul data-type="taskList">',
+  '<li data-checked="true" data-type="taskItem"><label><input type="checkbox" checked="checked"><span></span></label><div><p>fait</p></div></li>',
+  '<li data-checked="false" data-type="taskItem"><label><input type="checkbox"><span></span></label><div><p>à faire</p></div></li>',
+  '</ul>',
+  '<img src="/uploads/ab/cd.png" alt="plan.png">',
+].join('');
+
+describe('RichEditorComponent — contenu produit par l’éditeur', () => {
+  it('SC-COMMENT-005 — témoin : rouvert puis relu sans aucune différence', async () => {
+    const { editor } = await open(PRODUCED);
+
+    expect(editor.getHTML()).toBe(PRODUCED);
+  });
+});
