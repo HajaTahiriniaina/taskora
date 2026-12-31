@@ -8,14 +8,14 @@ Dans les commandes, remplacer ce qui est entre `<…>`. Les étapes 1 à 12 se f
 | | Minimum | Conseillé |
 |---|---|---|
 | Processeur | 2 cœurs **amd64 (x86-64)** : aucune image pour ARM | 2 à 4 cœurs |
-| Mémoire | @@MIN@@ | @@CONSEIL@@ |
+| Mémoire | 4 Go, avec 2 Go de mémoire d'échange (créée à l'étape 3) | 8 Go |
 | Disque | 40 Go | 80 Go, surtout avec les fichiers joints sur le serveur |
 | Système | Debian 12 ou 13, Ubuntu 24.04 | |
 | Réseau | une adresse IPv4 fixe | |
 
-@@MESURE@@
+Mesuré en CI, sur un serveur simulé de 2 processeurs avec 3,3 Gio pour tous les conteneurs (ce qui reste d'un serveur de 4 Go) : 1,5 Gio au repos, 1,8 avec 40 personnes actives, **2,9 au plus fort** (imports Trello de 20 Mo simultanés), sans arrêt ni redémarrage. **2 Go ne suffisent pas.** Avec 4 Go, tout passe, mais la marge est mince si plusieurs grosses opérations tombent ensemble ; 8 Go la donnent. Un vrai serveur, au disque plus lent ou au processeur partagé, sera moins rapide.
 
-Disque : une version pèse environ @@IMAGE@@ Go, deux sont gardées ; s'y ajoutent la base, 10 sauvegardes locales et la place d'une nouvelle version (8 Go libres exigés avant chaque déploiement). Avec les fichiers joints sur le serveur, ajouter leur taille.
+Disque : une version pèse environ 2,3 Go, deux sont gardées ; s'y ajoutent la base, 10 sauvegardes locales et la place d'une nouvelle version (8 Go libres exigés avant chaque déploiement). Avec les fichiers joints sur le serveur, ajouter leur taille.
 
 ## 2. Le nom du site
 Il faut un **nom**, sans rien acheter. Une adresse IP seule n'est **pas prise en charge**.
@@ -66,7 +66,7 @@ for USAGE in fichiers sauvegardes; do
   aws iam create-access-key --user-name "$BUCKET" --query 'AccessKey.[UserName,AccessKeyId,SecretAccessKey]' --output text
 done
 ```
-Les deux dernières lignes affichées de chaque tour donnent la clé de chaque bucket : **montrée une seule fois**, à garder pour l'étape 6 dans un gestionnaire de mots de passe. (En région `us-east-1`, retirer `--create-bucket-configuration …`.)
+La dernière ligne de chaque bucket donne son nom, puis les deux parties de sa clé : **montrée une seule fois**, à garder pour l'étape 6 dans un gestionnaire de mots de passe. (En région `us-east-1`, retirer `--create-bucket-configuration …`.)
 
 Un fichier supprimé ou écrasé reste récupérable 30 jours, une ancienne copie 14 jours. Les clés du serveur ne peuvent pas effacer d'anciennes versions : un serveur compromis ne détruit pas l'historique. `s3:ListBucket` est nécessaire : sans lui, S3 répond 403 au lieu de 404 pour un objet absent, et le site y voit une panne. Limite : fichiers et copies sont dans **le même compte** ; le perdre perd les deux. Un bucket de copies chez un autre fournisseur compatible S3 est possible (`BACKUP_S3_REPOSITORY`), pas nécessaire.
 

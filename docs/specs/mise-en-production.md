@@ -153,6 +153,8 @@ Décisions : un petit VPS est le seul achat. Nom prêté par l'hébergeur ou sou
 | SC-PROD-522 | important | Étant donné les commandes `aws` de la documentation, quand elles sont lues par `aws`, alors toutes sont valides et le préfixe des droits est celui du modèle | contrôle CI (DevOps) |
 | SC-PROD-523 | important | Étant donné une base en marche, quand un déploiement peut la remplacer, alors elle est sauvegardée avant ; une nouvelle version de MariaDB met ses tables système à niveau seule | unitaire shell, contrôle CI (DevOps) |
 
+Mémoire (SC-PROD-519) : plus haut mesuré hors cache, puis limite, en Mio. identity 348 / 448, board 979 / 1 152, attachment 281 / 640, notification 217 / 384, import 816 / 1 280, gateway 236 / 384, converter 267 / 1 024, database 337 / 512, caddy 25 / 128, web 11 / 128 ; ensemble 2 956 au plus. La somme des limites (6 080) dépasse 4 Go : tout ne culmine pas à la fois. `import` et `converter` restent en place : `import` coûte 200 Mio au repos et rend une partie de son tas (G1), LibreOffice s'arrête seul après 5 min ; les arrêter ajouterait un mécanisme et des pannes pour peu de gain.
+
 Non prouvé en CI : un vrai VPS, Debian, le certificat de Let's Encrypt, le vrai S3 d'AWS, une vraie montée de version de MariaDB.
 
 ## Lot 6 : pages légales

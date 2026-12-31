@@ -53,10 +53,14 @@ usermod -aG docker "$account"
 echo "$account ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/taskora
 chmod 440 /etc/sudoers.d/taskora
 keys="$(getent passwd "$account" | cut -d : -f 6)/.ssh/authorized_keys"
-if [ ! -s "$keys" ] && [ -s /root/.ssh/authorized_keys ]; then
+# Clés du compte qui lance sudo, sinon de root, sans les clés bridées (command=) que l'hébergeur met à root.
+for source in "$(getent passwd "${SUDO_USER:-root}" | cut -d : -f 6)" /root; do
+  if [ -s "$keys" ] || [ ! -s "$source/.ssh/authorized_keys" ]; then continue; fi
+  usable="$(grep -v 'command=' "$source/.ssh/authorized_keys" | grep -E '(ssh|ecdsa)-' || true)"
+  [ -n "$usable" ] || continue
   install -d -m 700 -o "$account" -g "$account" "$(dirname "$keys")"
-  install -m 600 -o "$account" -g "$account" /root/.ssh/authorized_keys "$keys"
-fi
+  install -m 600 -o "$account" -g "$account" /dev/stdin "$keys" <<< "$usable"
+done
 
 # Le port SSH réel d'abord : le pare-feu ne doit pas fermer la porte.
 mkdir -p /run/sshd
