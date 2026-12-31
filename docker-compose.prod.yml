@@ -47,7 +47,9 @@ services:
     ports: !reset []
     networks: !override
       backend: {}
-      edge: {}
+      # Fixe aussi : sinon web, démarré avant Caddy, pourrait prendre l'adresse de Caddy.
+      edge:
+        ipv4_address: 10.213.80.3
     environment:
       # Ne sert qu'à créer le fichier d'amonts ; deploy/taskora.sh la repose à chaque déploiement.
       GATEWAY_LOGIN_LIMIT: "on"
