@@ -175,8 +175,8 @@ class ReleaseUnusedFilesServiceTest {
     used(0);
     assertThat(service.release(keys(5_001), OptionalInt.of(5_001)).messages()).isEqualTo(2);
     List<StorageKeysReleased> messages = released(2);
-    assertThat(messages.get(0).keys()).hasSize(5_000);
+    assertThat(messages.getFirst().keys()).hasSize(5_000);
     assertThat(messages.get(1).keys()).hasSize(1);
-    assertThat(messages.get(0).eventId()).isNotEqualTo(messages.get(1).eventId());
+    assertThat(messages.getFirst().eventId()).isNotEqualTo(messages.get(1).eventId());
   }
 }
