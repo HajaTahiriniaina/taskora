@@ -6,7 +6,7 @@
 #                (b) corps de moins de 10 000 octets, connexion et inscription : aucun contrôle ajouté ;
 #                (c) 401 au corps du contrat, avec les en-têtes CORS de l'application mobile ;
 #                (d) service d'identité arrêté : 502 en JSON, sans écrire le corps ;
-#   SC-PROD-210  (e) 300 requêtes et 100 envois simultanés par adresse, au-delà 429 en JSON ; un usage normal
+#   SC-PROD-210  (e) 300 requêtes et 10 envois simultanés par adresse, au-delà 429 en JSON ; un usage normal
 #                (600 requêtes d'affilée) passe ; une autre adresse n'est pas touchée ; les fichiers de
 #                l'application ne sont jamais comptés ;
 #   SC-PROD-211  (f) robots.txt et X-Robots-Tag.
@@ -108,10 +108,10 @@ done
 
 n=0
 for entry in "/api/uploads 40-mio" "/api/cards/1/attachments 40-mio" "/api/attachments/1 40-mio" \
-  "/api/attachments/1/content 40-mio" "/api/attachments/1/preview 40-mio" "/api/import/trello 1-5-mio" \
+  "/api/attachments/1/content 1-5-mio" "/api/attachments/1/preview 1-5-mio" "/api/import/trello 1-5-mio" \
   "/api/import/trello/check 1-5-mio" "/api/boards 1-5-mio" "/api/cards/1/comments 1-5-mio" \
   "/api/boards/1/trello-files 1-5-mio" "/api/push/subscriptions 1-5-mio" "/api/inconnu 1-5-mio" \
-  "/uploads/a.png 40-mio"; do
+  "/uploads/a.png 1-5-mio"; do
   path="${entry% *}" file="$TMP/${entry#* }"
   for method in POST GET; do
     for mode in taille chunked; do
@@ -205,10 +205,10 @@ done
 [ "$other" = gateway ] || fail "(e) une autre adresse est touchée : « $other »"
 echo "(e) OK : au-delà de 300 requêtes simultanées, 429 en JSON ; application et autre adresse servies."
 
-# Gros corps : 100 envois simultanés par adresse, sans toucher aux lectures.
+# Gros corps : 10 envois simultanés par adresse (disque et partage : nginx-gros-envois.sh).
 parallel 110 "$TMP/codes" "$BASE/api/uploads?delai=8" -X POST -H 'Authorization: Bearer bon' \
   -H 'X-Forwarded-For: 203.0.113.15' --data-binary "@$TMP/1-5-mio"
-if [ "$(count "$TMP/codes" 200)" -lt 100 ] || [ $(($(count "$TMP/codes" 200) + $(count "$TMP/codes" 429))) != 110 ] \
+if [ "$(count "$TMP/codes" 200)" -lt 10 ] || [ $(($(count "$TMP/codes" 200) + $(count "$TMP/codes" 429))) != 110 ] \
   || [ "$(count "$TMP/codes" 429)" = 0 ]; then
   fail "(e) 110 envois simultanés : $(sort "$TMP/codes" | uniq -c | tr '\n' ' ')"
 fi
