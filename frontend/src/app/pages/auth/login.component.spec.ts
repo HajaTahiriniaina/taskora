@@ -33,6 +33,10 @@ async function setupAndSubmit() {
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
   });
   const fixture = TestBed.createComponent(LoginComponent);
+  fixture.detectChanges();
+  TestBed.inject(HttpTestingController)
+    .expectOne('/api/auth/config')
+    .flush({ registration: 'public' });
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
