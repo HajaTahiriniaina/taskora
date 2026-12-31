@@ -6,6 +6,7 @@ import com.taskora.identity.application.port.in.RegisterUserCommand;
 import com.taskora.identity.application.port.in.RegisterUserUseCase;
 import com.taskora.identity.application.port.out.InvitationClaim;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
+import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
 import com.taskora.identity.application.port.out.TokenIssuerPort;
@@ -13,12 +14,14 @@ import com.taskora.identity.application.port.out.UnitOfWorkPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.event.UserRegistered;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
+import com.taskora.identity.domain.exception.InvitationRequiredException;
 import com.taskora.identity.domain.model.AvatarColor;
 import com.taskora.identity.domain.model.Email;
 import com.taskora.identity.domain.model.HashedPassword;
 import com.taskora.identity.domain.model.NewUser;
 import com.taskora.identity.domain.model.PersonName;
 import com.taskora.identity.domain.model.PlainPassword;
+import com.taskora.identity.domain.model.RegistrationMode;
 import com.taskora.identity.domain.model.Roles;
 import com.taskora.identity.domain.model.User;
 import java.time.Clock;
@@ -47,6 +50,8 @@ public class RegisterUserService implements RegisterUserUseCase {
   private final Clock clock;
   private final ZoneId legacyZone;
   private final RandomGenerator random;
+  private final RegistrationMode mode;
+  private final LinkTokenPort links;
 
   /**
    * Assemble le cas d'utilisation.
@@ -61,6 +66,8 @@ public class RegisterUserService implements RegisterUserUseCase {
    * @param clock horloge (created_at, événements, échéances)
    * @param legacyZone fuseau de created_at (Europe/Paris, comme PHP)
    * @param random tirage de la couleur d'avatar
+   * @param mode inscription sur invitation ou publique
+   * @param links contrôle du jeton d'inscription
    */
   public RegisterUserService(
       UserRepositoryPort users,
@@ -72,7 +79,9 @@ public class RegisterUserService implements RegisterUserUseCase {
       DeliverPendingMessagesUseCase delivery,
       Clock clock,
       ZoneId legacyZone,
-      RandomGenerator random) {
+      RandomGenerator random,
+      RegistrationMode mode,
+      LinkTokenPort links) {
     this.users = users;
     this.hasher = hasher;
     this.tokens = tokens;
@@ -83,17 +92,21 @@ public class RegisterUserService implements RegisterUserUseCase {
     this.clock = clock;
     this.legacyZone = legacyZone;
     this.random = random;
+    this.mode = mode;
+    this.links = links;
   }
 
   @Override
   public AuthResult register(RegisterUserCommand command) {
     // Ordre des contrôles : name → email → longueur minimale puis maximale du mot de passe →
-    // unicité.
+    // jeton (mode invitation) → unicité.
     final PersonName name = PersonName.of(command.name());
     Email email = Email.fromRegistration(command.email());
     PlainPassword password = PlainPassword.of(command.password());
     password.requireMinimumLength();
     password.requireMaximumLength();
+    // Avant toute lecture du compte : la réponse ne dit pas si l'e-mail est inscrit (SC-PROD-103).
+    requireInvitation(command.inviteToken(), email);
     if (users.existsByEmail(email)) {
       throw new EmailAlreadyUsedException();
     }
@@ -134,6 +147,13 @@ public class RegisterUserService implements RegisterUserUseCase {
 
     deliverImmediately(immediateClaimId, user);
     return new AuthResult(tokens.issue(user), UserViews.of(user));
+  }
+
+  private void requireInvitation(String token, Email email) {
+    if (mode == RegistrationMode.INVITATION
+        && (token == null || !links.isValidSignup(token, email, clock.instant()))) {
+      throw new InvitationRequiredException();
+    }
   }
 
   /**

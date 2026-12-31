@@ -1,6 +1,7 @@
 package com.taskora.identity.application.port.out;
 
 import com.taskora.identity.domain.model.Email;
+import com.taskora.identity.domain.model.HashedPassword;
 import com.taskora.identity.domain.model.NewUser;
 import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
@@ -44,4 +45,14 @@ public interface UserRepositoryPort {
    * @param user état à persister
    */
   void update(User user);
+
+  /**
+   * Remplace le hash seulement si celui attendu est encore en place.
+   *
+   * @param id compte
+   * @param expected hash lu auparavant
+   * @param next nouveau hash
+   * @return {@code false} si rien n'a été écrit (compte absent ou hash déjà changé)
+   */
+  boolean replacePassword(UserId id, HashedPassword expected, HashedPassword next);
 }

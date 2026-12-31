@@ -1,5 +1,6 @@
 package com.taskora.identity.config;
 
+import com.taskora.identity.domain.model.RegistrationMode;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Duration;
@@ -17,16 +18,35 @@ import org.springframework.boot.convert.DurationUnit;
  */
 @ConfigurationProperties("identity")
 public record IdentityProperties(
-    Jwt jwt, Legacy legacy, Password password, Outbox outbox, Invitations invitations) {
+    Jwt jwt,
+    Legacy legacy,
+    Password password,
+    Outbox outbox,
+    Invitations invitations,
+    Registration registration,
+    @Nullable String publicUrl) {
+
+  static final String REUSED_SIGNUP_SECRET =
+      "SIGNUP_INVITE_SECRET doit être différent de INVITATION_CLAIM_SECRET et de JWT_PASSPHRASE.";
 
   /**
    * Valide les propriétés liées.
    *
-   * @throws IllegalStateException si la section identity.invitations est absente (donc sans URL)
+   * @throws IllegalStateException si la section identity.invitations est absente (donc sans URL),
+   *     ou si SIGNUP_INVITE_SECRET reprend un autre secret du service
    */
   public IdentityProperties {
     if (invitations == null) {
       throw new IllegalStateException(Invitations.INVALID_CLAIM_URL);
+    }
+    if (registration == null) {
+      registration = new Registration(null, null);
+    }
+    String signupSecret = registration.effectiveSecret();
+    if (!signupSecret.isEmpty()
+        && (signupSecret.equals(invitations.claimSecret())
+            || (jwt != null && signupSecret.equals(jwt.passphrase())))) {
+      throw new IllegalStateException(REUSED_SIGNUP_SECRET);
     }
   }
 
@@ -128,6 +148,60 @@ public record IdentityProperties(
       NATIVE,
       /** Moteur Java pur : Spring Security BCrypt, pour le développement hors Linux. */
       JAVA
+    }
+  }
+
+  /**
+   * Inscription (P-ADR-1) ; les messages de refus nomment la variable, jamais sa valeur.
+   *
+   * @param mode {@code TASKORA_REGISTRATION} : {@code invitation} (défaut) ou {@code public}
+   * @param secret {@code SIGNUP_INVITE_SECRET}, jamais dans {@link #toString()}
+   */
+  public record Registration(@Nullable String mode, @Nullable String secret) {
+
+    private static final String INVITATION = "invitation";
+    private static final String PUBLIC = "public";
+    private static final int MIN_SECRET_LENGTH = 32;
+
+    /**
+     * Valide le mode et le secret.
+     *
+     * @throws IllegalStateException mode inconnu, secret absent en mode invitation ou trop court
+     */
+    public Registration {
+      if (mode == null) {
+        mode = INVITATION;
+      }
+      if (!INVITATION.equals(mode) && !PUBLIC.equals(mode)) {
+        throw new IllegalStateException(
+            "TASKORA_REGISTRATION doit valoir « invitation » ou « public ».");
+      }
+      if (secret == null || secret.isBlank()) {
+        if (INVITATION.equals(mode)) {
+          throw new IllegalStateException(
+              "SIGNUP_INVITE_SECRET manque : posez SIGNUP_INVITE_SECRET (openssl rand -hex 32)"
+                  + " ou TASKORA_REGISTRATION=public.");
+        }
+      } else if (secret.length() < MIN_SECRET_LENGTH) {
+        throw new IllegalStateException(
+            "SIGNUP_INVITE_SECRET doit compter au moins " + MIN_SECRET_LENGTH + " caractères.");
+      }
+    }
+
+    /** Mode en vigueur. */
+    public RegistrationMode effectiveMode() {
+      return PUBLIC.equals(mode) ? RegistrationMode.PUBLIC : RegistrationMode.INVITATION;
+    }
+
+    /** Secret utilisable, ou vide (aucun lien). */
+    String effectiveSecret() {
+      String value = secret;
+      return value == null || value.isBlank() ? "" : value;
+    }
+
+    @Override
+    public String toString() {
+      return "Registration[mode=" + mode + "]";
     }
   }
 

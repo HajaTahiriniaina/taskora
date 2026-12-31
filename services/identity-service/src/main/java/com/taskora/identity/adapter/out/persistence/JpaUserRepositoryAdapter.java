@@ -79,6 +79,16 @@ public class JpaUserRepositoryAdapter implements UserRepositoryPort {
     repository.saveAndFlush(entity);
   }
 
+  @Override
+  public boolean replacePassword(UserId id, HashedPassword expected, HashedPassword next) {
+    return repository.replacePasswordHash(
+            id.value(),
+            expected.value(),
+            next.value(),
+            LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+        == 1;
+  }
+
   private static User toDomain(UserAccountEntity e) {
     return User.rehydrate(
         new UserId(e.getId()),
