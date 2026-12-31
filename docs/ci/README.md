@@ -30,7 +30,7 @@ Les filtres `paths` par workflow empêchaient de rendre leurs jobs obligatoires 
   | `retrait_schema` | `docker/{mariadb,attachment-init}/**`, `docker-compose.yml`, `docker-compose.identity-dev.yml`, `taskora-schema.sql` des tests | PR |
 - `retrait-traces` tourne sur chaque run : aucune trace active de Symfony hors d'une liste nommée.
 - Les autres workflows appelés sont **réutilisables** (`on: workflow_call`), par un job de même nom avec `if: needs.changes.outputs.<zone> == 'true'`. Rien ne tourne deux fois. Autonomes en plus : les `*-security` (lundi, entre 05:00 et 06:00 UTC, et manuel), `frontend` et `retrait-schema` (manuel).
-- Hors de `ci.yml` et de `ci-gate`, avec leurs propres chemins : `ops-scripts`, `rehearsal-maj-web`, `gateway-measures`.
+- Hors de `ci.yml` et de `ci-gate`, avec leurs propres chemins : `ops-scripts`, `gateway-measures`.
 - Permissions : `permissions: {}` partout au niveau du workflow. Chaque job appelant accorde l'union de ce que demandent les jobs appelés, qui gardent leurs propres permissions minimales. `checks: write` n'est accordé qu'aux appels `<service>-service` (hors gateway) et `frontend`, pour leurs seuls jobs `*-test-report` ; `security-events: write` qu'aux appels `*-security`.
 - Secrets : pas de `secrets: inherit`. Seuls `SONAR_TOKEN` (vers les `*-service`) et `NVD_API_KEY` (vers les `*-security`) sont transmis explicitement. `vars.SONAR_HOST_URL` reste lu directement.
 - Concurrence : seul `ci.yml` en a pour les runs de CI ; les workflows autonomes gardent un groupe à nom fixe (`frontend-<ref>`, `identity-security-<ref>`). Un appelé qui reprendrait `github.workflow` (qui vaut alors `ci`) partagerait le groupe de l'appelant et provoquerait un interblocage.
@@ -81,7 +81,7 @@ Tous les déclencheurs PR et push passent par `ci.yml` (voir ci-dessus) ; la col
 | `{attachment,notification,import}-security.yml`, `gateway-security.yml` | OWASP Dependency-Check comme `identity-security` ; `gateway-trivy` en plus pour la gateway | `ci.yml` : PR (zone `*_security`, `gateway`) ; autonome : lundi 06:00 UTC, manuel |
 | `frontend.yml` | `frontend-quality` (`ng lint` : 0 erreur et avertissements ≤ ligne de base `LINT_MAX_WARNINGS` = 904 ; `prettier --check .` ; `tsc --noEmit` app, spec, e2e ; rapport `eslint.json`), `frontend-unit` (`ng test --watch=false --coverage` : JUnit `reports/unit-junit.xml`, couverture `reports/coverage/` sans seuil), `frontend-build` (`ng build --configuration production`), `frontend-image` (`docker build`, sans push), `frontend-e2e` (suite Playwright entière sur une pile compose jetable de services Java ; contrôles de fuite avant publication ; `down -v` toujours), `frontend-test-report` (JUnit unitaires + e2e, seul job avec `checks: write`, pas sur les PR de fork). Tous bloquants sauf `frontend-test-report`. | `ci.yml` : PR et push sur `main` (zone `frontend`) ; autonome : `workflow_dispatch` |
 | `gateway-compat.yml`, `controles.yml`, `retrait-schema.yml` | pile entière par la gateway ; contrôles compose, nginx, droits de base et mémoire de l'import ; schéma d'une base neuve et clés JWT | `ci.yml` : PR (zones `gateway`, `controles`, `retrait_schema`) |
-| `ops-scripts.yml`, `rehearsal-maj-web.yml` | gardes des scripts de production (macOS, bouchons) ; répétitions des gestes sur des piles jetables du runner | PR touchant ces scripts, manuel ; hors de `ci-gate` |
+| `ops-scripts.yml` | gardes des scripts de production (macOS, bouchons) | PR touchant ces scripts, manuel ; hors de `ci-gate` |
 
 Non implémenté : publication d'images (GHCR) et déploiement (accord de l'utilisateur requis).
 `frontend` n'a qu'une zone (union des déclencheurs de la demande) : une PR qui ne touche que `services/**` relance aussi qualité, unitaires, build et image du front (quelques minutes).
@@ -170,16 +170,15 @@ Script idempotent exécuté en root : schéma `identity`, compte `identity` (dro
 - Contrôle sans hash : interroger `information_schema.SCHEMA_PRIVILEGES` / `TABLE_PRIVILEGES` (pas `SHOW GRANTS`).
 
 ### Amonts et commutations (nginx)
-`frontend/nginx.conf` est copié tel quel (plus de gabarit `envsubst`, lot N2). Les adresses des services y sont fixes (`identity:8080`, `board:8080`, `attachment:8080`, `notification:8080`, `import:8080` ; D-AMONTS-FIXES). Le fichier persistant `/etc/nginx/taskora-upstreams/upstreams.conf` (volume `web_upstreams`), géré par `taskora-upstream` (`frontend/docker/taskora-upstream`), ne porte que quatre commutations :
+`frontend/nginx.conf` est copié tel quel (plus de gabarit `envsubst`, lot N2). Les adresses des services y sont fixes (`identity:8080`, `board:8080`, `attachment:8080`, `notification:8080`, `import:8080` ; D-AMONTS-FIXES). Le fichier persistant `/etc/nginx/taskora-upstreams/upstreams.conf` (volume `web_upstreams`), géré par `taskora-upstream` (`frontend/docker/taskora-upstream`), ne porte que trois commutations :
 - `API_GATEWAY_UPSTREAM` : `gateway:8080` (défaut) ou `legacy` (secours : nginx sert les services sans la gateway).
-- `IDENTITY_WRITE_FREEZE` : `off` ou `on` (503 JSON sur `POST /api/auth/register` et `PATCH /api/me`).
 - `TRASH_PURGE_OWNER` : `board` ou `none` (purge planifiée de la corbeille).
 - `GATEWAY_LOGIN_LIMIT` : `off` ou `on` (lue par la gateway).
 - Commuter : `docker compose exec -T web taskora-upstream set CLE=valeur [CLE=valeur …]` (liste fermée, `nginx -t`, `nginx -s reload`, sans recréation) ; lire : `… taskora-upstream show`.
-- Les variables de `.env` ne servent qu'à créer le fichier sur un volume neuf ; ensuite elles sont ignorées (WARN au démarrage de `web` si elles diffèrent). Les anciennes variables d'adresse (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`…) sont sans effet.
-- Au démarrage, un fichier d'avant (19 clés, ou incomplet) est repris à ce format, valeurs des quatre clés conservées, avec un WARN qui nomme les clés retirées. `web` et `gateway` se mettent à jour **ensemble** : une gateway d'avant, redémarrée sur le nouveau fichier, reste en 503.
+- Les variables de `.env` ne servent qu'à créer le fichier sur un volume neuf ; ensuite elles sont ignorées (WARN au démarrage de `web` si elles diffèrent). Les anciennes variables d'adresse (`IDENTITY_UPSTREAM`, `BOARD_Tn_UPSTREAM`…) et `IDENTITY_WRITE_FREEZE` (gel d'identité retiré) sont sans effet, et `set` les refuse.
+- Au démarrage, un fichier d'avant (quatre clés avec le gel, 19 clés, ou incomplet) est repris à ce format, valeurs des trois clés conservées, avec un WARN qui nomme les clés retirées. `web` et `gateway` se mettent à jour **ensemble** : une gateway d'avant, redémarrée sur le nouveau fichier, reste en 503.
 - `web` refuse de démarrer si le fichier est invalide ; reprise : `docker compose run --rm --no-deps --entrypoint taskora-upstream web init --from-env` (valeurs **remplacées par celles de l'environnement** : relever d'abord le fichier).
-- Retour à une image `web` d'avant D-AMONTS-FIXES : elle refuse le fichier à quatre clés. Relever `show`, poser dans l'environnement les valeurs différentes du défaut, lancer son `init --from-env` (commande ci-dessus), et revenir aussi à la gateway d'avant.
+- Retour à une image `web` d'avant le retrait du gel : elle refuse le fichier à trois clés. Relever `show`, poser dans l'environnement les valeurs différentes du défaut, lancer son `init --from-env` (commande ci-dessus). Une image d'avant D-AMONTS-FIXES exige en plus de revenir à la gateway d'avant.
 - Corps plafonné à **64 Kio** sur `/api/auth/` et `/api/me` (A18, SC-IDENT-035) : au-delà, 413 `{"error":"Corps de requête trop volumineux."}` en JSON, y compris en `chunked` ; le reste de l'API garde 105 Mo (pièces jointes).
 
 ### Déploiement du lot N2 + m1 en exploitation (procédure, NON exécutée)

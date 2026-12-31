@@ -493,3 +493,8 @@ Complément D-TESTS-1612 (PR #71, porte SonarCloud rouge : S5852 persistant, S26
 - Adresses fixes dans `frontend/nginx.conf` (et dans la gateway). Le fichier d'amonts ne porte plus que `IDENTITY_WRITE_FREEZE`, `TRASH_PURGE_OWNER`, `API_GATEWAY_UPSTREAM` et `GATEWAY_LOGIN_LIMIT`.
 - Un fichier d'avant est repris au démarrage, valeurs gardées conservées, adresses abandonnées quelle que soit leur valeur. Une ancienne ligne d'un `.env` est sans effet.
 - Conséquences : on ne peut plus détourner une tranche seule (le seul secours est `API_GATEWAY_UPSTREAM=legacy`) ; `web` et `gateway` se mettent à jour ensemble ; une image `web` d'avant refuse le nouveau fichier (retour arrière : son `init --from-env`, voir docs/ci/README.md).
+
+## 2026-12-30 : retrait de deux restes de la migration Symfony (D-RESTES-MIGRATION)
+- Accord de l'utilisateur, transmis par Paul.
+- `IDENTITY_WRITE_FREEZE` (gel des écritures d'identité) est retiré : le fichier d'amonts porte trois clés (`TRASH_PURGE_OWNER`, `API_GATEWAY_UPSTREAM`, `GATEWAY_LOGIN_LIMIT`). Un fichier à quatre clés est repris au démarrage ; `set` refuse la clé ; la variable d'environnement est sans effet. Les mentions du gel dans les ordres de travail antérieurs ne s'appliquent plus.
+- L'outillage de mise à jour de `web` seul (`go-maj-web.sh`, sa répétition, ses gardes, sa page et `rehearsal-maj-web.yml`) est supprimé. Le compte rendu [2026-12-29](../reviews/2026-12-29-repetition-maj-web.md) reste comme historique.

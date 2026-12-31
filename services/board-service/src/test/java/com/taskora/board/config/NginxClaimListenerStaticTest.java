@@ -22,13 +22,12 @@ import org.junit.jupiter.api.Test;
  * m1) — analyse statique de {@code frontend/nginx.conf}.
  *
  * <p>Le fichier n'est plus un gabarit envsubst : il est copié tel quel dans {@code
- * /etc/nginx/conf.d/default.conf}. Le gel et la commutation vers la gateway ({@code
- * $identity_write_freeze}, {@code $upstream_api_gateway}) viennent du fichier monté et persistant
- * {@code /etc/nginx/taskora-upstreams/upstreams.conf}, inclus avant tout {@code map} et tout {@code
- * server}. Les adresses des services sont fixes (D-AMONTS-FIXES) : une {@code map} par famille
- * ({@code $upstream_identity}, {@code $upstream_board}…), pour que nginx les résolve à la requête.
- * Aucun motif {@code ${NOM}} ne subsiste : aucune valeur ne peut revenir de l'environnement du
- * conteneur au redémarrage.
+ * /etc/nginx/conf.d/default.conf}. La commutation vers la gateway ({@code $upstream_api_gateway})
+ * vient du fichier monté et persistant {@code /etc/nginx/taskora-upstreams/upstreams.conf}, inclus
+ * avant tout {@code map} et tout {@code server}. Les adresses des services sont fixes
+ * (D-AMONTS-FIXES) : une {@code map} par famille ({@code $upstream_identity}, {@code
+ * $upstream_board}…), pour que nginx les résolve à la requête. Aucun motif {@code ${NOM}} ne
+ * subsiste : aucune valeur ne peut revenir de l'environnement du conteneur au redémarrage.
  *
  * <p>Écoute interne 8088 : seul {@code POST /internal/invitations/claim} est relayé (toute autre
  * méthode → 404), vers board ({@code $upstream_board}, même variable que les routes de board), avec
@@ -616,29 +615,17 @@ class NginxClaimListenerStaticTest {
 
   @Test
   @DisplayName(
-      "SC-GW-014 / D-AMONTS-FIXES — comptes hors commentaires : $upstream_board ×7 (sa map, les routes T1 à T5, le claim), $upstream_identity ×2, $identity_write_freeze ×1")
+      "SC-GW-014 / D-AMONTS-FIXES — comptes hors commentaires : $upstream_board ×7 (sa map, les routes T1 à T5, le claim), $upstream_identity ×2")
   void upstreamVariableCounts() {
     String effective = withoutComments(source);
     assertThat(countVariable(effective, "upstream_board")).as("$upstream_board").isEqualTo(7);
     assertThat(countVariable(effective, "upstream_identity")).as("$upstream_identity").isEqualTo(2);
-    assertThat(countVariable(effective, "identity_write_freeze"))
-        .as("$identity_write_freeze")
-        .isEqualTo(1);
   }
 
   @Test
-  @DisplayName(
-      "N2 — gel d'identité : map \"$identity_write_freeze:$request_method:$uri\" $identity_write_frozen")
-  void freezeMapKeyedOnIncludedVariable() {
-    List<Block> maps =
-        allBlocks(root).stream()
-            .filter(b -> !b.header().isEmpty() && "map".equals(b.header().getFirst()))
-            .filter(b -> "$identity_write_frozen".equals(b.header().getLast()))
-            .toList();
-    assertThat(maps).as("un seul map vers $identity_write_frozen").hasSize(1);
-    assertThat(maps.getFirst().header())
-        .containsExactly(
-            "map", "$identity_write_freeze:$request_method:$uri", "$identity_write_frozen");
+  @DisplayName("Gel d'identité retiré : aucune variable du gel dans nginx.conf")
+  void noFreezeVariableLeft() {
+    assertThat(source).doesNotContainIgnoringCase("identity_write_freeze", "identity_write_frozen");
   }
 
   @Test

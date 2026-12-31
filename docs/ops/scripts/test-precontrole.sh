@@ -187,6 +187,8 @@ rouge "liste illisible, sans déclaration" "liste des conteneurs illisible"
 
 # ---------------------------------------------------------------- les appelants laissent passer la variable
 for f in "$OPS"/go-*.sh; do
+  # Sans script de go (go-maj-web.sh retiré), le motif reste tel quel : rien à contrôler, aucun « OK ».
+  [ -e "$f" ] || continue
   l=$(cat "$f")
   tait "${f##*/} : environnement non vidé" "$l" "env -i"
   # Une valeur écrite par un script vaudrait valeur par défaut : seul le texte d'aide peut montrer la forme.

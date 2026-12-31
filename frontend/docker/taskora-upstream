@@ -21,24 +21,26 @@
 #                                            qui termine une requête longue n'est pas attendu.
 #
 # Clés, valeurs admises (liste fermée) et défaut (le premier cité) :
-#   IDENTITY_WRITE_FREEZE                 off | on
 #   TRASH_PURGE_OWNER                     board | none (interrupteur de la purge planifiée)
 #   API_GATEWAY_UPSTREAM                  gateway:8080 | legacy (secours : /api/ sans la gateway)
 #   GATEWAY_LOGIN_LIMIT                   off | on (lue par la gateway seule)
 # Aucun secret n'est lu ni écrit ici.
 #
-# Les adresses des services sont fixes, dans nginx.conf (D-AMONTS-FIXES) : les clés de REMOVED_KEYS sont
-# refusées par « set » et ignorées dans l'environnement.
+# Les adresses des services sont fixes, dans nginx.conf (D-AMONTS-FIXES), et le gel d'identité
+# (IDENTITY_WRITE_FREEZE) est retiré : ces clés supprimées (removed) sont refusées par « set » et ignorées
+# dans l'environnement.
 #
 # Santé exigée : « set » qui fait PASSER API_GATEWAY_UPSTREAM à gateway:8080 exige que
 # http://gateway:8080/actuator/health réponde UP en 3 s, avant toute écriture. Aucun autre cas n'est
 # contrôlé : le retour à legacy et les autres commutations marchent gateway arrêtée.
 #
-# Reprise d'un fichier d'avant (19 clés, ou incomplet) : au démarrage seulement (init sans option), si ses
-# clés d'origine (LEGACY_REQUIRED) sont là, que les clés gardées sont admises et que le fichier est
-# exactement celui qu'écrivait ce script, il est réécrit (verrou, écriture atomique, WARN) : les valeurs
-# gardées sont conservées, les adresses abandonnées quelle que soit leur valeur, les clés gardées absentes
-# mises à leur défaut, jamais à la valeur de l'environnement. Tout autre écart refuse le démarrage ;
+# Reprise d'un fichier d'avant, de deux formats : à adresses (19 clés, ou incomplet ; reconnu par l'adresse
+# d'identité) ou à quatre clés (gel compris ; reconnu par la ligne du gel). Au démarrage seulement (init
+# sans option), si ses clés d'origine (LEGACY_REQUIRED, ou les quatre de FREEZE_KEYS) sont là, que les clés
+# gardées et le gel sont admis et que le fichier est exactement celui qu'écrivait ce script, il est réécrit
+# (verrou, écriture atomique, WARN) : les valeurs gardées sont conservées, le gel et les adresses
+# abandonnés (les adresses quelle que soit leur valeur), les clés gardées absentes mises à leur défaut,
+# jamais à la valeur de l'environnement. Tout autre écart refuse le démarrage ;
 # « set » et « show » ne reprennent jamais.
 #
 # Symfony est retiré : la purge « api » est refusée, sans écriture, avec la correction ; un fichier qui la
@@ -49,8 +51,10 @@ set -eu
 
 UPSTREAMS_DIR="${UPSTREAMS_DIR:-/etc/nginx/taskora-upstreams}"
 UPSTREAMS_FILE="$UPSTREAMS_DIR/upstreams.conf"
-KEYS="IDENTITY_WRITE_FREEZE TRASH_PURGE_OWNER API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
-# Clés des fichiers d'avant, dans leur ordre d'écriture ; celles de LEGACY_REQUIRED étaient dans tous.
+KEYS="TRASH_PURGE_OWNER API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
+# Fichier à quatre clés (avant le retrait du gel) : les quatre, dans cet ordre, toujours écrites ensemble.
+FREEZE_KEYS="IDENTITY_WRITE_FREEZE TRASH_PURGE_OWNER API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
+# Clés des fichiers à adresses, dans leur ordre d'écriture ; celles de LEGACY_REQUIRED étaient dans tous.
 LEGACY_KEYS="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
 LEGACY_REQUIRED="IDENTITY_UPSTREAM IDENTITY_WRITE_FREEZE BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM"
 
@@ -70,7 +74,6 @@ fallback_hint() {
 
 nginx_var() {
   case "$1" in
-    IDENTITY_WRITE_FREEZE) echo identity_write_freeze ;;
     TRASH_PURGE_OWNER) echo trash_purge_owner ;;
     API_GATEWAY_UPSTREAM) echo upstream_api_gateway ;;
     GATEWAY_LOGIN_LIMIT) echo gateway_login_limit ;;
@@ -78,9 +81,10 @@ nginx_var() {
   esac
 }
 
-# Vrai pour une clé d'adresse supprimée.
+# Vrai pour une clé supprimée : adresse, ou gel d'identité.
 removed() {
   case "$1" in
+    IDENTITY_WRITE_FREEZE) return 0 ;;
     IDENTITY_UPSTREAM | BOARD_T[1-5]_UPSTREAM | ATTACHMENT_T[1-4]_UPSTREAM) return 0 ;;
     NOTIFICATION_T[1-3]_UPSTREAM | IMPORT_T[1-2]_UPSTREAM) return 0 ;;
     *) return 1 ;;
@@ -89,7 +93,9 @@ removed() {
 
 # Variable nginx d'une clé d'un fichier d'avant.
 legacy_var() {
-  if removed "$1"; then
+  if [ "$1" = IDENTITY_WRITE_FREEZE ]; then
+    echo identity_write_freeze
+  elif removed "$1"; then
     echo "upstream_${1%_UPSTREAM}" | tr '[:upper:]' '[:lower:]'
   else
     nginx_var "$1"
@@ -98,7 +104,7 @@ legacy_var() {
 
 default_value() {
   case "$1" in
-    IDENTITY_WRITE_FREEZE | GATEWAY_LOGIN_LIMIT) echo off ;;
+    GATEWAY_LOGIN_LIMIT) echo off ;;
     TRASH_PURGE_OWNER) echo board ;;
     API_GATEWAY_UPSTREAM) echo gateway:8080 ;;
     *) return 1 ;;
@@ -117,7 +123,7 @@ refusal() { # clé valeur
 # Liste fermée par clé ; une clé inconnue n'admet rien.
 valid() {
   case "$1" in
-    IDENTITY_WRITE_FREEZE | GATEWAY_LOGIN_LIMIT) [ "$2" = on ] || [ "$2" = off ] ;;
+    GATEWAY_LOGIN_LIMIT) [ "$2" = on ] || [ "$2" = off ] ;;
     TRASH_PURGE_OWNER) [ "$2" = board ] || [ "$2" = none ] ;;
     API_GATEWAY_UPSTREAM) [ "$2" = legacy ] || [ "$2" = gateway:8080 ] ;;
     *) return 1 ;;
@@ -174,22 +180,39 @@ write_file() {
   mv -f "$tmp" "$UPSTREAMS_FILE"
 }
 
-# Vrai pour un fichier d'avant : il porte encore l'adresse d'identité.
-legacy_file() {
-  [ -f "$UPSTREAMS_FILE" ] && [ -n "$(read_var upstream_identity "$UPSTREAMS_FILE")" ]
+# Format d'un fichier d'avant : « adresses » (il porte l'adresse d'identité), « gel » (quatre clés) ; vide
+# sinon.
+legacy_format() {
+  [ -f "$UPSTREAMS_FILE" ] || return 0
+  if [ -n "$(read_var upstream_identity "$UPSTREAMS_FILE")" ]; then
+    echo adresses
+  elif grep '^map "" \$identity_write_freeze ' "$UPSTREAMS_FILE" > /dev/null; then
+    echo gel
+  fi
 }
 
-# Lit un fichier d'avant : V_<CLE> des clés gardées (défaut si absente), « dropped » (adresses
+legacy_file() {
+  [ -n "$(legacy_format)" ]
+}
+
+# Lit un fichier d'avant : V_<CLE> des clés gardées (défaut si absente), « dropped » (clés supprimées
 # abandonnées), « added » (clés gardées absentes). Code 1, avec « problem », s'il n'est pas exactement
 # un fichier qu'écrivait ce script. La purge « api » est admise ici : l'appelant la refuse ou la répare.
 read_legacy() {
   dropped=""
   added=""
   expected="$(header)"
-  for key in $LEGACY_KEYS; do
+  if [ "$(legacy_format)" = gel ]; then
+    old_keys="$FREEZE_KEYS"
+    required="$FREEZE_KEYS"
+  else
+    old_keys="$LEGACY_KEYS"
+    required="$LEGACY_REQUIRED"
+  fi
+  for key in $old_keys; do
     value="$(read_var "$(legacy_var "$key")" "$UPSTREAMS_FILE")"
     if [ -z "$value" ]; then
-      case " $LEGACY_REQUIRED " in
+      case " $required " in
         *" $key "*)
           problem="$key absente ou invalide"
           return 1
@@ -202,6 +225,11 @@ read_legacy() {
       continue
     fi
     if removed "$key"; then
+      # Le gel n'a jamais eu que ces deux valeurs ; une adresse abandonnée en a de quelconques.
+      if [ "$key" = IDENTITY_WRITE_FREEZE ] && [ "$value" != on ] && [ "$value" != off ]; then
+        problem="$key absente ou invalide"
+        return 1
+      fi
       dropped="$dropped $key"
     else
       valid "$key" "$value" || retired "$key" "$value" || {
@@ -233,7 +261,7 @@ load() {
   [ -f "$UPSTREAMS_FILE" ] || die "$UPSTREAMS_FILE absent"
   refuse_retired "$(read_var trash_purge_owner "$UPSTREAMS_FILE")"
   if legacy_file; then
-    die "$UPSTREAMS_FILE est au format d'avant (adresses supprimées) : redémarrer web le reprend. Fichier inchangé."
+    die "$UPSTREAMS_FILE est au format d'avant (clés supprimées) : redémarrer web le reprend. Fichier inchangé."
   fi
   for key in $KEYS; do
     value="$(read_var "$(nginx_var "$key")" "$UPSTREAMS_FILE")"
@@ -253,7 +281,7 @@ migrate() {
     read_legacy || die "$UPSTREAMS_FILE : $problem ; rien n'est changé."
     refuse_retired "$V_TRASH_PURGE_OWNER"
     write_file
-    log "WARN : fichier d'amonts d'avant MIGRÉ ; clés supprimées (adresses fixes) :$dropped ; clés ajoutées à leur défaut (jamais depuis l'environnement) :${added:- aucune}.$(fallback_hint "$added")"
+    log "WARN : fichier d'amonts d'avant MIGRÉ ; clés supprimées :$dropped ; clés ajoutées à leur défaut (jamais depuis l'environnement) :${added:- aucune}.$(fallback_hint "$added")"
   fi
   exec 9>&-
 }
@@ -287,7 +315,7 @@ replace_api() {
     return 0
   fi
   write_file
-  log "WARN : fichier d'amonts réécrit ; valeurs remplacées :${replaced:- aucune} ; clés supprimées (adresses fixes) :${dropped:- aucune} ; clés ajoutées à leur défaut :${added:- aucune}.$(fallback_hint "$added")"
+  log "WARN : fichier d'amonts réécrit ; valeurs remplacées :${replaced:- aucune} ; clés supprimées :${dropped:- aucune} ; clés ajoutées à leur défaut :${added:- aucune}.$(fallback_hint "$added")"
 }
 
 show() {
@@ -362,6 +390,7 @@ cmd_set() {
     key="${arg%%=*}"
     value="${arg#*=}"
     [ "$key" != "$arg" ] || die "argument sans « = » : $arg"
+    if [ "$key" = IDENTITY_WRITE_FREEZE ]; then die "$key : clé supprimée : gel d'identité retiré. Rien n'est changé."; fi
     if removed "$key"; then die "$key : clé supprimée : adresse fixe (nginx.conf). Rien n'est changé."; fi
     nginx_var "$key" > /dev/null || die "clé inconnue : $key"
     if retired "$key" "$value"; then die "$(refusal "$key" "$value")"; fi

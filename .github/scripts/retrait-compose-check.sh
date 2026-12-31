@@ -17,7 +17,7 @@ check() { # libellé, obtenu, attendu
     note "$1 : obtenu « $2 », attendu « $3 »"
   fi
 }
-for v in $(compgen -v | grep -E '_UPSTREAM$|^TRASH_PURGE_OWNER$|^INVITATION_CLAIM_|^INTERNAL_|^SYMFONY_' || true); do unset "$v"; done
+for v in $(compgen -v | grep -E '_UPSTREAM$|^IDENTITY_WRITE_FREEZE$|^TRASH_PURGE_OWNER$|^INVITATION_CLAIM_|^INTERNAL_|^SYMFONY_' || true); do unset "$v"; done
 
 cfg="$("${DC[@]}" "${ALL[@]}" config --format json)"
 a() { jq -r "$1" <<< "$cfg"; }
@@ -28,8 +28,8 @@ check "aucune construction depuis backend/" "$(a '[.services[] | select((.build.
 check "aucun service n'attend api" "$(a '[.services[] | select((.depends_on // {}) | has("api"))] | length')" "0"
 check "8081 non publiée" "$(a '[.services[].ports[]? | select(.published == "8081")] | length')" "0"
 # 2. Défauts Java de web.
-check "web ne reçoit que les quatre clés d'amonts (D-AMONTS-FIXES)" \
-  "$(a '.services.web.environment | keys | sort | join(",")')" "API_GATEWAY_UPSTREAM,GATEWAY_LOGIN_LIMIT,IDENTITY_WRITE_FREEZE,TRASH_PURGE_OWNER"
+check "web ne reçoit que les trois clés d'amonts (D-AMONTS-FIXES, gel retiré)" \
+  "$(a '.services.web.environment | keys | sort | join(",")')" "API_GATEWAY_UPSTREAM,GATEWAY_LOGIN_LIMIT,TRASH_PURGE_OWNER"
 check "API_GATEWAY_UPSTREAM par défaut" "$(a .services.web.environment.API_GATEWAY_UPSTREAM)" "gateway:8080"
 check "TRASH_PURGE_OWNER par défaut" "$(a .services.web.environment.TRASH_PURGE_OWNER)" "board"
 # 3. Clés JWT.
@@ -62,10 +62,12 @@ for variant in SYMFONY_INTERNAL_URL=http://x:1 INTERNAL_API_SECRET=sonde INTERNA
   check "aucun service changé avec ${variant%%=*}" "$(export "${variant?}"; "${DC[@]}" "${ALL[@]}" config --hash '*' | sort)" "$tous"
 done
 
-# D-AMONTS-FIXES : un .env qui porte encore les adresses supprimées, même à api:80, ne change aucun service.
+# D-AMONTS-FIXES : un .env qui porte encore les clés supprimées (adresses, gel), même à api:80, ne change
+# aucun service.
 supprimees=(IDENTITY_UPSTREAM BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM
   ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T1_UPSTREAM
-  NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM)
+  NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM
+  IDENTITY_WRITE_FREEZE)
 for v in "${supprimees[@]}"; do
   check "aucun service changé avec $v=api:80" "$(export "$v=api:80"; "${DC[@]}" "${ALL[@]}" config --hash '*' | sort)" "$tous"
 done

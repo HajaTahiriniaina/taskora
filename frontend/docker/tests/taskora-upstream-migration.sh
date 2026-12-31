@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Tests de taskora-upstream dans l'image de web : fichier d'amonts à quatre clés (D-AMONTS-FIXES), reprise d'un
-# fichier à 19 clés ou incomplet, refus, réparation de la purge « api » (SC-RETRAIT-011). La reprise des
+# Tests de taskora-upstream dans l'image de web : fichier d'amonts à trois clés (gel retiré), reprise d'un
+# fichier à quatre clés, à 19 clés ou incomplet, refus, réparation de la purge « api » (SC-RETRAIT-011). La reprise des
 # fichiers de chaque version du script est aussi jouée sans docker par taskora-upstream-reprise.sh.
-#   statique  aucun « api:80 » dans nginx.conf ni dans le Dockerfile ; ENV égal aux quatre défauts ; adresses
+#   statique  aucun « api:80 » dans nginx.conf ni dans le Dockerfile ; ENV égal aux trois défauts ; adresses
 #             fixes des services dans nginx.conf ;
 #   neuf      volume neuf : gateway:8080, purge board ;
 #   neufenv   volume neuf : anciennes clés à api:80 sans effet ; api (purge) et valeurs invalides refusés ;
 #   fromenv   « init --from-env » : refus, fichier intact ;
 #   set       « set » : clé supprimée ou purge api refusées, sans écriture ni rechargement ;
-#   listes    listes fermées des quatre clés ; valeurs admises ;
+#   listes    listes fermées des trois clés ; valeurs admises ;
 #   anciens   fichier qui porte la purge api : refus de démarrer, fichier intact, réparation nommée ;
 #   reparer   « init --replace-api » : rejouable, environnement jamais lu ;
 #   refus     « init --replace-api » refusé (fichier absent ou invalide pour une autre raison) ;
 #   option    « init » avec une option inconnue (faute de frappe) : refus, rien d'écrit ;
 #   verrou    ni « init --replace-api » ni la reprise n'écrivent tant que le verrou est pris ;
-#   migration fichier à 19 clés ou incomplet : réécrit à quatre clés au démarrage, une seule fois ;
+#   migration fichier à 4 ou 19 clés, ou incomplet : réécrit à trois clés au démarrage, une seule fois ;
 #   prod      fichier de la production : repris, valeurs gardées ; l'image précédente le refuse.
 # Les cas vont tous au bout : la CI montre tous les échecs ensemble.
 # Usage : taskora-upstream-migration.sh <image web> [préfixe des ressources jetables]
@@ -58,12 +58,14 @@ trap cleanup EXIT
 WORK="$(mktemp -d)"
 
 # ---------------------------------------------------------------- valeurs et fichiers attendus
-# Les quatre clés, dans l'ordre, à leur défaut : c'est aussi le contenu d'un volume neuf.
-JAVA=(IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off)
+# Les trois clés, dans l'ordre, à leur défaut : c'est aussi le contenu d'un volume neuf.
+JAVA=(TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=gateway:8080 GATEWAY_LOGIN_LIMIT=off)
+# Clés des fichiers d'avant le retrait du gel, dans leur ordre.
+FOUR_KEYS="IDENTITY_WRITE_FREEZE TRASH_PURGE_OWNER API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT"
 # Clés supprimées (adresses fixes dans nginx.conf) et ordre des 19 clés des fichiers d'avant.
 UPSTREAM_KEYS="IDENTITY_UPSTREAM BOARD_T1_UPSTREAM BOARD_T2_UPSTREAM BOARD_T3_UPSTREAM BOARD_T4_UPSTREAM BOARD_T5_UPSTREAM ATTACHMENT_T1_UPSTREAM ATTACHMENT_T2_UPSTREAM ATTACHMENT_T3_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM"
 
-# Les quatre paires « CLE=valeur », les défauts remplacés par les paires données (la dernière l'emporte).
+# Les trois paires « CLE=valeur », les défauts remplacés par les paires données (la dernière l'emporte).
 with() {
   local pair over out
   for pair in "${JAVA[@]}"; do
@@ -84,7 +86,7 @@ old_with() {
     ATTACHMENT_T4_UPSTREAM TRASH_PURGE_OWNER NOTIFICATION_T1_UPSTREAM NOTIFICATION_T2_UPSTREAM \
     NOTIFICATION_T3_UPSTREAM IMPORT_T1_UPSTREAM IMPORT_T2_UPSTREAM API_GATEWAY_UPSTREAM GATEWAY_LOGIN_LIMIT; do
     out=""
-    for pair in "${JAVA[@]}"; do
+    for pair in IDENTITY_WRITE_FREEZE=off "${JAVA[@]}"; do
       [ "${pair%%=*}" != "$key" ] || out="$pair"
     done
     [ -n "$out" ] || out="$key=$(service_of "$key")"
@@ -248,11 +250,13 @@ lacks_gateway_key() { # volume
 }
 
 # ---------------------------------------------------------------- scripts d'images antérieures
-# Copies exactes de « git show <commit>:frontend/docker/taskora-upstream ». Le checkout de CI est
+# Copies exactes de « git show <commit>:frontend/docker/taskora-upstream ». 09336b2 : image en service avant
+# le retrait du gel (4 clés). Le checkout de CI est
 # superficiel : l'empreinte remplace « git ». 9902741 : image « web » précédente (19 clés, retour arrière).
 # a2b018a : image à 15 clés, seulement pour ÉCRIRE de vrais fichiers anciens.
 OLD_PREV="$HERE/fixtures/taskora-upstream-9902741"
 OLD_A2B="$HERE/fixtures/taskora-upstream-a2b018a"
+OLD_FOUR="$HERE/fixtures/taskora-upstream-09336b2"
 fixture() { # fichier, empreinte
   local sum
   if command -v sha256sum > /dev/null 2>&1; then
@@ -264,28 +268,32 @@ fixture() { # fichier, empreinte
 }
 fixture "$OLD_PREV" 139d2ee6a345b6bde7495bc153a255e51a141554195fd88f0bbc4efb01afec18
 fixture "$OLD_A2B" 5521e08de7c3610dbdc8d5868caa53e7a6500850fe1b547a86686e041ff3e360
+fixture "$OLD_FOUR" 08ea1fd35bc3859f838aec5fa57c81d1852a61bea83913db5895bfe7ca313d35
 OLD_ENV=()
 old_script() { # script, volume, commande ; options « -e » dans OLD_ENV
   docker run --rm --network none ${OLD_ENV[@]+"${OLD_ENV[@]}"} -v "$2":/etc/nginx/taskora-upstreams \
     -v "$1":/ancien:ro --entrypoint sh "$IMAGE" /ancien "$3"
 }
-# Fichier à 15 clés écrit par a2b018a : volume, paires (les 19 ; les quatre inconnues sont ignorées).
-written_by_a2b018a() {
-  local volume="$1" pair out
-  shift
+# Fichier écrit par un ancien script (a2b018a : 15 clés ; 09336b2 : 4) : script, volume, paires (les
+# inconnues sont ignorées).
+written_by() {
+  local script="$1" volume="$2" pair out
+  shift 2
   OLD_ENV=()
   for pair in "$@"; do OLD_ENV+=(-e "$pair"); done
   new_volume "$volume"
-  out="$(old_script "$OLD_A2B" "$volume" init 2>&1)" || fail "a2b018a n'écrit pas le fichier : $out"
+  out="$(old_script "$script" "$volume" init 2>&1)" || fail "${script##*/} n'écrit pas le fichier : $out"
   docker run --rm --network none -v "$volume":/d --entrypoint touch "$IMAGE" -t 202001010000.00 /d/upstreams.conf
 }
-# L'image précédente refuse le fichier à quatre clés, sans le toucher (retour arrière : « init --from-env »).
+# Les images précédentes refusent le fichier à trois clés, sans le toucher (retour arrière : « init --from-env »).
 refused_by_previous() { # volume, libellé
-  local before
+  local before script
   before="$(stamp "$1")"
   OLD_ENV=()
-  if old_script "$OLD_PREV" "$1" init > /dev/null 2>&1; then fail "$2 : l'image précédente (9902741) lit le fichier"; fi
-  [ "$(stamp "$1")" = "$before" ] || fail "$2 : l'image précédente a réécrit le fichier"
+  for script in "$OLD_PREV" "$OLD_FOUR"; do
+    if old_script "$script" "$1" init > /dev/null 2>&1; then fail "$2 : ${script##*/} lit le fichier"; fi
+    [ "$(stamp "$1")" = "$before" ] || fail "$2 : ${script##*/} a réécrit le fichier"
+  done
 }
 
 # ---------------------------------------------------------------- statique
@@ -306,7 +314,7 @@ case_static() {
     n=$((n + 1))
     grep -qxF -- "$pair" <<< "$expected" || fail "SC-RETRAIT-011 : ENV du Dockerfile « $pair » différent du défaut"
   done <<< "$env"
-  [ "$n" = 4 ] || fail "statique : instruction ENV, $n paire(s) au lieu de 4"
+  [ "$n" = 3 ] || fail "statique : instruction ENV, $n paire(s) au lieu de 3"
   for n in identity board attachment notification import; do
     grep -qx "map \"\" \$upstream_$n { default \"$n:8080\"; }" "$FRONTEND/nginx.conf" \
       || fail "statique : adresse fixe de « $n » absente de nginx.conf"
@@ -326,7 +334,7 @@ case_fresh() {
   loaded_by_nginx "$name" || fail "volume neuf : nginx ne charge pas le fichier"
   logs="$(docker logs "$name" 2>&1)"
   has "$logs" "créé depuis l'ENVIRONNEMENT" "volume neuf"
-  echo "neuf OK : quatre clés, gateway:8080, purge board."
+  echo "neuf OK : trois clés, gateway:8080, purge board."
 }
 
 case_fresh_env() {
@@ -357,6 +365,14 @@ case_fresh_env() {
   # shellcheck disable=SC2046
   [ "$(file_of "$volume")" = "$(gen $(with API_GATEWAY_UPSTREAM=legacy TRASH_PURGE_OWNER=none IDENTITY_WRITE_FREEZE=on \
     GATEWAY_LOGIN_LIMIT=on))" ] || fail "volume neuf : valeurs de l'environnement non écrites"
+  # Le gel dans l'environnement : ignoré, quelle que soit sa valeur.
+  for bad in IDENTITY_WRITE_FREEZE=on IDENTITY_WRITE_FREEZE=1; do
+    new_volume "$volume"
+    one_off "$volume" -e "$bad" -- init
+    [ "$RC" = 0 ] || fail "volume neuf : $bad refusé : $OUT"
+    # shellcheck disable=SC2046
+    [ "$(file_of "$volume")" = "$(gen $(with))" ] || fail "volume neuf : $bad change le fichier"
+  done
   echo "neufenv OK : anciennes clés sans effet ; api refusé, rien d'écrit ; legacy, none et on admis."
 }
 
@@ -401,6 +417,10 @@ case_set_api() {
   done
   refused_set "SC-RETRAIT-011" TRASH_PURGE_OWNER=api
   names_correction "$OUT" "SC-RETRAIT-011 set"
+  for key in on off; do
+    refused_set "gel retiré" "IDENTITY_WRITE_FREEZE=$key"
+    has "$OUT" "IDENTITY_WRITE_FREEZE : clé supprimée" "set IDENTITY_WRITE_FREEZE=$key"
+  done
   refused_set "clé supprimée, avec une autre clé" GATEWAY_LOGIN_LIMIT=on BOARD_T1_UPSTREAM=api:80
   echo "set OK : clés supprimées et purge api refusées, sans écriture ni rechargement."
 }
@@ -411,18 +431,18 @@ case_lists() {
   up "$name" "$volume"
   serves "$name" || fail "listes : web ne démarre pas"
   for arg in TRASH_PURGE_OWNER=maybe API_GATEWAY_UPSTREAM=api:80 API_GATEWAY_UPSTREAM=board:8080 \
-    IDENTITY_WRITE_FREEZE=1 GATEWAY_LOGIN_LIMIT=true; do
+    GATEWAY_LOGIN_LIMIT=true; do
     refused_set "(c, d, k) liste fermée" "$arg"
   done
   # Chaque clé accepte sa valeur en place (aucun changement).
   # shellcheck disable=SC2046
   docker exec "$name" taskora-upstream set $(with) > /dev/null || fail "(e) « set » des défauts refusé"
-  for pair in TRASH_PURGE_OWNER=none TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy IDENTITY_WRITE_FREEZE=on \
-    IDENTITY_WRITE_FREEZE=off GATEWAY_LOGIN_LIMIT=on GATEWAY_LOGIN_LIMIT=off; do
+  for pair in TRASH_PURGE_OWNER=none TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy \
+    GATEWAY_LOGIN_LIMIT=on GATEWAY_LOGIN_LIMIT=off; do
     docker exec "$name" taskora-upstream set "$pair" > /dev/null || fail "(e, h) « set $pair » refusé"
     grep -qx "$pair" <<< "$(docker exec "$name" taskora-upstream show)" || fail "(e, h) « $pair » non appliquée"
   done
-  echo "listes OK : purge board et none, legacy, gel et limite admis ; autres valeurs refusées."
+  echo "listes OK : purge board et none, legacy et limite admis ; autres valeurs refusées."
 }
 
 # ---------------------------------------------------------------- anciens fichiers : refus de démarrer
@@ -453,6 +473,11 @@ case_old_full() {
 case_old_purge() {
   # shellcheck disable=SC2046
   gen $(with TRASH_PURGE_OWNER=api) | seed "$PREFIX-vancien"
+  refused_start "fichier à trois clés, purge api"
+}
+case_old_purge_four() {
+  # shellcheck disable=SC2046
+  gen_only "$FOUR_KEYS" $(old_with TRASH_PURGE_OWNER=api) | seed "$PREFIX-vancien"
   refused_start "fichier à quatre clés, purge api"
 }
 
@@ -486,18 +511,25 @@ repaired() {
 case_repair_full() {
   # shellcheck disable=SC2046
   gen $(symfony) | seed "$PREFIX-vreparer"
-  repaired "installation Symfony, legacy gardé" "$UPSTREAM_KEYS TRASH_PURGE_OWNER" API_GATEWAY_UPSTREAM=legacy
+  repaired "installation Symfony, legacy gardé" "$UPSTREAM_KEYS IDENTITY_WRITE_FREEZE TRASH_PURGE_OWNER" \
+    API_GATEWAY_UPSTREAM=legacy
 }
 case_repair_kept() {
-  local keep=(IDENTITY_WRITE_FREEZE=on TRASH_PURGE_OWNER=none API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=on)
+  local keep=(TRASH_PURGE_OWNER=none API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=on)
   # shellcheck disable=SC2046
-  gen $(symfony "${keep[@]}") | seed "$PREFIX-vreparer"
-  repaired "none, legacy, gel et limite gardés" "BOARD_T2_UPSTREAM IMPORT_T2_UPSTREAM" "${keep[@]}"
+  gen $(symfony IDENTITY_WRITE_FREEZE=on "${keep[@]}") | seed "$PREFIX-vreparer"
+  repaired "none, legacy et limite gardés, gel abandonné" \
+    "BOARD_T2_UPSTREAM IMPORT_T2_UPSTREAM IDENTITY_WRITE_FREEZE" "${keep[@]}"
 }
 case_repair_purge() {
   # shellcheck disable=SC2046
   gen $(with TRASH_PURGE_OWNER=api) | seed "$PREFIX-vreparer"
   repaired "purge api seule" TRASH_PURGE_OWNER
+}
+case_repair_four() {
+  # shellcheck disable=SC2046
+  gen_only "$FOUR_KEYS" $(old_with TRASH_PURGE_OWNER=api) | seed "$PREFIX-vreparer"
+  repaired "quatre clés, purge api" "IDENTITY_WRITE_FREEZE TRASH_PURGE_OWNER"
 }
 case_repair_7() {
   # shellcheck disable=SC2046
@@ -640,12 +672,33 @@ case_migrate() { # libellé, "clés du fichier", paires du fichier qui diffèren
   shift 2
   # shellcheck disable=SC2046
   gen_only "$keys" $(old_with "$@") | seed "$PREFIX-vmigration"
-  migrated "$label" "IDENTITY_UPSTREAM BOARD_T1_UPSTREAM" "$@"
+  migrated "$label" "IDENTITY_UPSTREAM BOARD_T1_UPSTREAM IDENTITY_WRITE_FREEZE" "$@"
 }
 case_migrate_15() {
   # shellcheck disable=SC2046
-  written_by_a2b018a "$PREFIX-vmigration" $(old_with)
-  migrated "15 clés de a2b018a" "IDENTITY_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T3_UPSTREAM"
+  written_by "$OLD_A2B" "$PREFIX-vmigration" $(old_with)
+  migrated "15 clés de a2b018a" \
+    "IDENTITY_UPSTREAM ATTACHMENT_T4_UPSTREAM NOTIFICATION_T3_UPSTREAM IDENTITY_WRITE_FREEZE"
+}
+# Le fichier en service aujourd'hui, écrit par le script 09336b2 : libellé, gel, paires non par défaut.
+case_migrate_four() {
+  local label="4 clés de 09336b2, $1" freeze="$2" volume="$PREFIX-vmigration" pair before env=()
+  shift 2
+  written_by "$OLD_FOUR" "$volume" "IDENTITY_WRITE_FREEZE=$freeze" "$@"
+  # Un seul WARN quand l'environnement dit les mêmes valeurs que le fichier ; aucun au second démarrage.
+  for pair in "$@"; do env+=(-e "$pair"); done
+  one_off "$volume" ${env[@]+"${env[@]}"} -- init
+  [ "$RC" = 0 ] || fail "$label : reprise refusée : $OUT"
+  [ "$(grep -c WARN <<< "$OUT")" = 1 ] || fail "$label : un seul WARN attendu : $OUT"
+  has "$OUT" IDENTITY_WRITE_FREEZE "$label"
+  before="$(stamp "$volume")"
+  one_off "$volume" ${env[@]+"${env[@]}"} -- init
+  [ "$RC" = 0 ] || fail "$label : second démarrage refusé : $OUT"
+  if grep -q WARN <<< "$OUT"; then fail "$label : WARN au second démarrage : $OUT"; fi
+  [ "$(stamp "$volume")" = "$before" ] || fail "$label : fichier réécrit au second démarrage"
+  # Même fichier, au démarrage de web, environnement hostile.
+  written_by "$OLD_FOUR" "$volume" "IDENTITY_WRITE_FREEZE=$freeze" "$@"
+  migrated "$label" "IDENTITY_WRITE_FREEZE" "$@"
 }
 case_missing_board_key() {
   local name="$PREFIX-migration" volume="$PREFIX-vmigration" before logs
@@ -698,10 +751,12 @@ run_case case_set_api
 run_case case_lists
 run_case case_old_full
 run_case case_old_purge
+run_case case_old_purge_four
 run_case case_repair_full
 run_case case_repair_kept
 run_case case_repair_purge
 run_case case_repair_7
+run_case case_repair_four
 run_case case_repair_noop
 run_case case_refuse_absent
 run_case case_refuse_added_line
@@ -718,6 +773,12 @@ run_case case_migrate "(l) SC-GW-015, 17 clés" "$KEYS_17"
 run_case case_migrate "(m) SC-GW-015, 18 clés, legacy gardé" "$KEYS_18" API_GATEWAY_UPSTREAM=legacy
 run_case case_migrate "19 clés, api:80 abandonné" "$KEYS_18 GATEWAY_LOGIN_LIMIT" BOARD_T1_UPSTREAM=api:80 GATEWAY_LOGIN_LIMIT=on
 run_case case_migrate_15
+run_case case_migrate_four "défauts, gel off" off
+run_case case_migrate_four "défauts, gel on" on
+run_case case_migrate_four "none legacy on, gel off" off TRASH_PURGE_OWNER=none API_GATEWAY_UPSTREAM=legacy \
+  GATEWAY_LOGIN_LIMIT=on
+run_case case_migrate_four "none legacy on, gel on" on TRASH_PURGE_OWNER=none API_GATEWAY_UPSTREAM=legacy \
+  GATEWAY_LOGIN_LIMIT=on
 run_case case_missing_board_key
 run_case case_production off
 run_case case_production on

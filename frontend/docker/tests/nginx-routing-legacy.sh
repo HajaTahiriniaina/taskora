@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Effets sur la production SANS gateway (phase-7-gateway-workorder-g1.md R5 ; phase 8, lot R3) : « web » en
 # « legacy » (API_GATEWAY_UPSTREAM=legacy posé dans l'environnement du volume neuf, jamais changé ici),
-# aucun conteneur « gateway ». C'est le secours : chaque famille est servie par son service Java et nginx
+# aucun conteneur « gateway » (hors R5-e, qui en lance un factice puis le retire). C'est le secours : chaque famille est servie par son service Java et nginx
 # répond lui-même au reste.
 #   R5-a  web démarre alors qu'aucun service n'existe : page d'accueil, /api/health (200) et route inconnue
 #         (404) servies par nginx, board en 502 en 10 s au plus ; board apparaît et répond sans
@@ -11,8 +11,8 @@
 #         en cache, puis 502 ; les autres routes sont servies ;
 #   R5-d  amont qui accepte la connexion et répond après 8 s : 200 sur les 14 emplacements relayés ; corps
 #         de requête envoyé en plus de 5 s : 200, reçu entier (le délai de connexion ne borne rien d'autre) ;
-#   R5-e  « set » (gel d'identité) pendant une requête longue : « set » n'attend pas la requête, les
-#         nouvelles requêtes voient la nouvelle configuration, la requête longue finit entière ;
+#   R5-e  « set » (vers une gateway de circonstance) pendant une requête longue : « set » n'attend pas la
+#         requête, les nouvelles requêtes voient la nouvelle configuration, la requête longue finit entière ;
 #   SC-RETRAIT-009, 010  /api/health et 404 rendus par nginx : statut, corps à l'octet près, tous les
 #         en-têtes, HEAD sans corps, avec et sans jeton, rien reçu par un service ; aucun de ces en-têtes
 #         ajouté à une réponse relayée ; /content, toutes méthodes, à attachment.
@@ -44,7 +44,7 @@ red() {
 . "$ROOT/frontend/docker/tests/fixtures/tranches.sh" # slice_of
 cleanup() {
   local name
-  for name in web identity board attachment notification import holder; do
+  for name in web gateway identity board attachment notification import holder; do
     docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true
   done
   docker volume rm -f "$PREFIX-v" > /dev/null 2>&1 || true
@@ -60,9 +60,9 @@ chmod 0755 "$SCRIPTS" "$SCRIPTS"/*
 docker network create "$NET" > /dev/null
 docker volume create "$PREFIX-v" > /dev/null
 
-fake() { # nom, port
+fake() { # nom, port, [réponse (défaut : le nom)]
   docker rm -f "$PREFIX-$1" > /dev/null 2>&1 || true
-  docker run -d --name "$PREFIX-$1" --network "$NET" --network-alias "$1" -e NAME="$1" -e PORT="$2" \
+  docker run -d --name "$PREFIX-$1" --network "$NET" --network-alias "$1" -e NAME="${3:-$1}" -e PORT="$2" \
     -v "$SCRIPTS/fake-upstream.py":/fake-upstream.py:ro "$FAKE_IMAGE" python -u /fake-upstream.py > /dev/null
   for _ in $(seq 1 60); do
     docker exec "$PREFIX-$1" python -c "import socket; socket.create_connection(('127.0.0.1', $2), 1)" \
@@ -194,7 +194,7 @@ HOME_PAGE="$(curl -s --max-time 10 "$BASE/")"
 state_before="$(web_state)"
 workers_before="$(workers)"
 shown="$(docker exec "$PREFIX-web" taskora-upstream show)"
-[ "$(tr '\n' ' ' <<< "$shown")" = "IDENTITY_WRITE_FREEZE=off TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
+[ "$(tr '\n' ' ' <<< "$shown")" = "TRASH_PURGE_OWNER=board API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off " ] \
   || fail "R5 : volume neuf, « $shown »"
 # nginx répond seul : curl d'abord (borné), puis la réponse exacte.
 measure="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$BASE/api/health" || true)"
@@ -304,6 +304,11 @@ done
 
 # ---------------------------------------------------------------- R5-e : « set » pendant une requête longue
 # 4 Mio à 200 Kio/s (environ 20 s), sur l'emplacement de T4, servie par board.
+# La gateway de circonstance répond un corps « UP » (contrôle de santé de « set ») que rien d'autre ne rend.
+UP='{"status":"UP"}'
+fake gateway 8080 "$UP"
+got="$(curl -s -X POST --max-time 10 "$BASE/api/auth/register" || true)"
+[ "$got" = identity ] || fail "R5-e : avant « set », POST /api/auth/register → « $got », attendu « identity »"
 LONG="$SCRIPTS/longue"
 curl -s -D "$LONG.entetes" -o "$LONG.corps" -w '%{http_code}' --max-time 90 \
   "$BASE/api/cards/1/comments?taille=4194304" > "$LONG.code" &
@@ -317,24 +322,25 @@ start="$(date +%s)"
 # « set » puis, dans le même shell du conteneur, 16 inscriptions simultanées sur une nouvelle connexion.
 answers="$(docker exec "$PREFIX-web" sh -c '
   d="$(mktemp -d)"
-  taskora-upstream set IDENTITY_WRITE_FREEZE=on > /dev/null 2> "$d/err" || { cat "$d/err" >&2; exit 1; }
+  taskora-upstream set API_GATEWAY_UPSTREAM=gateway:8080 > /dev/null 2> "$d/err" || { cat "$d/err" >&2; exit 1; }
   for i in $(seq 1 16); do
-    curl -s -o /dev/null -w "%{http_code}" -X POST --noproxy "*" --max-time 10 http://127.0.0.1/api/auth/register > "$d/$i" &
+    curl -s -X POST --noproxy "*" --max-time 10 http://127.0.0.1/api/auth/register > "$d/$i" &
   done
   wait
-  for i in $(seq 1 16); do echo "$(cat "$d/$i")"; done')" || fail "R5-e : set IDENTITY_WRITE_FREEZE=on refusé"
+  for i in $(seq 1 16); do echo "$(cat "$d/$i")"; done')" || fail "R5-e : set API_GATEWAY_UPSTREAM=gateway:8080 refusé"
 elapsed=$(($(date +%s) - start))
 kill -0 "$long_pid" 2> /dev/null || red "R5-e : requête longue déjà finie au retour de set (set l'a attendue ?)"
 [ "$elapsed" -le 10 ] || red "R5-e : set et rafale en $elapsed s pendant une requête longue (10 s au plus)"
-new="$(grep -cx 503 <<< "$answers" || true)"
-[ "$new" = 16 ] || red "R5-e : $new réponse(s) 503 sur 16 après le retour de set (gel non appliqué)"
+new="$(grep -cxF -- "$UP" <<< "$answers" || true)"
+[ "$new" = 16 ] || red "R5-e : $new réponse(s) de la gateway sur 16 après le retour de set (configuration non appliquée)"
 long_status=0
 wait "$long_pid" || long_status=$?
 [ "$long_status" = 0 ] || red "R5-e : requête longue interrompue (curl $long_status)"
 [ "$(cat "$LONG.code")" = 200 ] || red "R5-e : requête longue → $(cat "$LONG.code"), attendu 200"
 [ "$(tr -d '\r' < "$LONG.entetes" | sed -n 's/^X-Amont: //p')" = board ] || red "R5-e : requête longue non servie par board"
 head -c 4194304 /dev/zero | cmp -s - "$LONG.corps" || red "R5-e : corps de la requête longue incomplet ou changé"
-set_keys IDENTITY_WRITE_FREEZE=off
+set_keys API_GATEWAY_UPSTREAM=legacy
+docker rm -f "$PREFIX-gateway" > /dev/null
 echo "R5-e : cas joué (set et rafale en $elapsed s)."
 
 # ---------------------------------------------------------------- SC-RETRAIT-009 et 010 : réponses de nginx

@@ -18,8 +18,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * SC-GW-019 — fichier nominal : celui qu'écrit réellement {@code frontend/docker/taskora-upstream}
- * (exécuté ici par {@code init}, sans nginx), clés inconnues de la gateway comprises ({@code
- * IDENTITY_WRITE_FREEZE}, {@code TRASH_PURGE_OWNER}).
+ * (exécuté ici par {@code init}, sans nginx), clé inconnue de la gateway comprise ({@code
+ * TRASH_PURGE_OWNER}). Le gel retiré ({@code IDENTITY_WRITE_FREEZE}), encore posé dans
+ * l'environnement, n'est pas écrit.
  */
 class UpstreamsFileFromScriptTest {
   @TempDir Path dir;
@@ -63,6 +64,9 @@ class UpstreamsFileFromScriptTest {
     Process process = builder.start();
     assertThat(process.waitFor(Duration.ofSeconds(30))).isTrue();
     assertThat(process.exitValue()).as(Files.readString(dir.resolve("init.log"))).isZero();
+
+    assertThat(Files.readString(dir.resolve("upstreams.conf")))
+        .doesNotContain("identity_write_freeze");
 
     try (LogCapture logs = new LogCapture();
         UpstreamsFileSource source =
