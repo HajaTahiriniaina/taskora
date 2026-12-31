@@ -3,7 +3,9 @@ package com.taskora.identity.adapter.in.web;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
 import com.taskora.identity.domain.exception.InvalidCredentialsException;
 import com.taskora.identity.domain.exception.InvalidCurrentPasswordException;
+import com.taskora.identity.domain.exception.InvitationRequiredException;
 import com.taskora.identity.domain.exception.LegacyUserIdTakenException;
+import com.taskora.identity.domain.exception.LinkRejectedException;
 import com.taskora.identity.domain.exception.PasswordTooLongException;
 import com.taskora.identity.domain.exception.TokenRejectedException;
 import com.taskora.identity.domain.exception.ValidationException;
@@ -54,6 +56,16 @@ public class ApiErrorHandler {
   @ExceptionHandler(EmailAlreadyUsedException.class)
   public ResponseEntity<Map<String, String>> emailAlreadyUsed() {
     return error(HttpStatus.CONFLICT, ErrorMessages.EMAIL_ALREADY_USED);
+  }
+
+  @ExceptionHandler(InvitationRequiredException.class)
+  public ResponseEntity<Map<String, String>> invitationRequired() {
+    return error(HttpStatus.FORBIDDEN, ErrorMessages.INVITATION_REQUIRED);
+  }
+
+  @ExceptionHandler(LinkRejectedException.class)
+  public ResponseEntity<Map<String, String>> linkRejected() {
+    return error(HttpStatus.BAD_REQUEST, ErrorMessages.LINK_REJECTED);
   }
 
   /** Id déjà pris dans taskora.user (A9) : rien n'est écrit, un nouvel essai prend le suivant. */

@@ -382,9 +382,11 @@ paths:
           (`<nom de l'appelant> vous a ajouté au tableau « <titre> »`), `member_joined` aux autres membres
           (`<nom du nouveau membre> a rejoint le tableau « <titre> »`), jamais à l'appelant ; `MemberAdded` (`HELD`).
         Aucun compte : invitation (index unique `(board_id, email)`) → 202 ; invitation déjà en attente → 409.
+        La réponse 202 porte en plus `signupToken` (jeton d'inscription de 7 jours pour cet e-mail) si l'appelant figure
+        dans `TASKORA_INVITERS` et si `SIGNUP_INVITE_SECRET` est posé ; sinon la clé est **absente**, jamais `null`.
         Le rôle d'une invitation n'est pas mémorisé (E24 conservé). Requêtes concurrentes : une seule réussit, les
         autres → 409, jamais 500 (SC-BOARD-017, SC-BOARD-031).
-      x-scenarios: [SC-BOARD-009, SC-BOARD-010, SC-BOARD-011, SC-BOARD-013, SC-BOARD-017, SC-BOARD-021, SC-BOARD-025, SC-BOARD-031, U13]
+      x-scenarios: [SC-BOARD-009, SC-BOARD-010, SC-BOARD-011, SC-BOARD-013, SC-BOARD-017, SC-BOARD-021, SC-BOARD-025, SC-BOARD-031, U13, SC-PROD-106]
       requestBody:
         required: false
         content:
@@ -406,6 +408,9 @@ paths:
               examples:
                 invited:
                   value: { status: invited, message: 'Invitation enregistrée : nouveau@exemple.test rejoindra le tableau à son inscription.' }
+                invitedWithLink:
+                  summary: appelant de TASKORA_INVITERS
+                  value: { status: invited, message: 'Invitation enregistrée : nouveau@exemple.test rejoindra le tableau à son inscription.', signupToken: charge.signature }
         '400':
           description: Corps ou e-mail invalide
           content:
@@ -2325,6 +2330,7 @@ components:
       properties:
         status: { const: invited }
         message: { type: string }
+        signupToken: { type: string, description: 'facultatif, jamais null ; lien : /register#invite=<signupToken>' }
     TrashedBoard:
       type: object
       additionalProperties: false

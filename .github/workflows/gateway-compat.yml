@@ -38,6 +38,8 @@ jobs:
       GATEWAY_LOGIN_LIMIT: "off"
       NOTIFICATION_INTERNAL_URL: http://web:8088
       STORAGE_INTERNAL_URL: http://web:8088
+      # Les parcours s'inscrivent sans lien.
+      TASKORA_REGISTRATION: public
       # En-tête X-Taskora-Backend : preuve de l'amont.
       BOARD_ROUTING_MARKER: "on"
       ATTACHMENT_ROUTING_MARKER: "on"

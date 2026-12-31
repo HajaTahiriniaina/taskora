@@ -52,6 +52,7 @@ class ProfileServiceTest {
         new ProfileService(
             users, hasher, projection, outbox, uow, Clock.fixed(NOW, ZoneOffset.UTC));
     when(users.findById(new UserId(4))).thenAnswer(inv -> Optional.of(Users.camille()));
+    when(users.findByIdForUpdate(new UserId(4))).thenAnswer(inv -> Optional.of(Users.camille()));
     when(hasher.hash(any())).thenReturn(new HashedPassword("$2y$04$nouveauhash"));
     doAnswer(
             inv -> {

@@ -47,7 +47,10 @@ import org.springframework.test.web.servlet.MvcResult;
       // sur WireMock. Sous les noms de VARIABLES : une sous-classe peut donner la variable ou la
       // propriété.
       "INVITATION_CLAIM_URL=http://127.0.0.1:9",
-      "INVITATION_CLAIM_SECRET=" + ApiTestBase.INTERNAL_SECRET
+      "INVITATION_CLAIM_SECRET=" + ApiTestBase.INTERNAL_SECRET,
+      // Inscription ouverte et sans secret, comme avant ; les tests du lot 1 le remplacent.
+      "TASKORA_REGISTRATION=public",
+      "SIGNUP_INVITE_SECRET="
     })
 public abstract class ApiTestBase {
   protected static final MutableClock CLOCK = TestClockConfig.CLOCK;

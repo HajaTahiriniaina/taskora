@@ -17,6 +17,7 @@ import com.taskora.identity.application.port.in.DeliverPendingMessagesUseCase;
 import com.taskora.identity.application.port.in.RegisterUserCommand;
 import com.taskora.identity.application.port.out.InvitationClaim;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
+import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
 import com.taskora.identity.application.port.out.TokenIssuerPort;
@@ -31,6 +32,7 @@ import com.taskora.identity.domain.model.AvatarColor;
 import com.taskora.identity.domain.model.Email;
 import com.taskora.identity.domain.model.HashedPassword;
 import com.taskora.identity.domain.model.NewUser;
+import com.taskora.identity.domain.model.RegistrationMode;
 import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
 import java.time.Clock;
@@ -78,7 +80,9 @@ class RegisterUserServiceTest {
             delivery,
             Clock.fixed(NOW, ZoneOffset.UTC),
             PARIS,
-            new SplittableRandom(7));
+            new SplittableRandom(7),
+            RegistrationMode.PUBLIC,
+            mock(LinkTokenPort.class));
 
     when(hasher.hash(any())).thenReturn(new HashedPassword(Users.HASH));
     when(tokens.issue(any())).thenReturn("jeton.de.test");

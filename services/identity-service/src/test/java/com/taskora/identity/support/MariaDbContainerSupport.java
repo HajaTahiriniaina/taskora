@@ -50,8 +50,11 @@ public final class MariaDbContainerSupport {
               .withDatabaseName("identity")
               .withUsername("root")
               .withPassword(ROOT_PASSWORD)
+              // --max-connections : chaque contexte Spring en cache garde son pool Hikari ouvert
               .withCommand(
-                  "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci");
+                  "--character-set-server=utf8mb4",
+                  "--collation-server=utf8mb4_unicode_ci",
+                  "--max-connections=500");
       container.start();
       initSchemas();
     }
