@@ -23,17 +23,20 @@ jobs:
       - name: Lint (shellcheck, actionlint)
         run: |
           shellcheck -x -S warning deploy/*.sh deploy/tests/*.sh
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/ci.yml
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/publish-images.yml .github/workflows/ci.yml
       - name: SC-PROD-201 et 304
         run: deploy/tests/test-check-config.sh
+      - name: SC-PROD-301, paquet public détecté
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-check-private.sh
       - name: SC-PROD-202 et 206
         if: ${{ !cancelled() }}
         run: deploy/tests/compose-check.sh
 
   pile:
-    name: pile jetable (Caddy, adresse réelle, limites, journaux)
+    name: pile jetable (images, déploiement, retour, Caddy, limites, journaux)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -43,37 +46,28 @@ jobs:
       - uses: ./.github/actions/maven-mirror
         with:
           wrapper: "false"
+      # Registre du runner seulement : rien n'est publié.
+      - name: Registre local
+        run: >-
+          docker run -d --name registre -p 127.0.0.1:5000:5000
+          registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
       - name: Configuration jetable
-        run: deploy/tests/ci-env.sh "$GITHUB_WORKSPACE" taskora-ci.local/taskora
-      - name: Contrôle de la configuration
-        run: deploy/check-config.sh .env
+        run: deploy/tests/ci-env.sh "$GITHUB_WORKSPACE" localhost:5000/taskora
       # Caddy a besoin des ports 80 et 443 : dire qui les tient, le cas échéant.
       - name: Ports 80 et 443 du runner
         run: |
           sudo ss -ltnp '( sport = :80 or sport = :443 )'
           docker ps --format '{{.Names}} {{.Ports}}'
-      - name: Démarrer la pile
-        run: docker compose up -d --build
-      - name: Attendre la pile
-        run: |
-          deadline=$((SECONDS + 900))
-          until curl -skf -o /dev/null --resolve taskora.exemple.test:443:127.0.0.1 https://taskora.exemple.test/api/health \
-            && [ "$(docker compose ps --format '{{.Health}}' identity board attachment notification import gateway database \
-              | grep -c '^healthy$')" = 7 ]; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              docker compose ps
-              echo "::error::la pile n'est pas prête après 15 min"
-              exit 1
-            fi
-            sleep 5
-          done
+      - name: SC-PROD-301 à 304 (déploiement, échecs, retour, restauration)
+        run: deploy/tests/deploy-check.sh
       - name: SC-PROD-202 à 206
         run: deploy/tests/stack-check.sh
       # Secrets jetables seulement : la configuration n'est jamais publiée.
       - name: Journaux (échec seulement)
         if: failure()
-        run: docker compose logs --no-color --tail 200
+        run: |
+          [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose logs --no-color --tail 200
       - name: Arrêter la pile (projet taskora-ci-prod)
         if: always()
         run: |
-          [ ! -f .env ] || docker compose down -v --remove-orphans
+          [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose down -v --remove-orphans
