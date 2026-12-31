@@ -80,7 +80,7 @@ class Sampler(threading.Thread):
         for row in rows.splitlines():
             parts = row.split(" ")
             container, service, oneoff, image = parts[0], parts[1], parts[2], parts[-1]
-            if "versitygw" in image or image.startswith("registry"):
+            if "versitygw" in image or "seaweedfs" in image or image.startswith("registry"):
                 continue
             name = service or image.split("/")[-1].split(":")[0].split("@")[0]
             if oneoff == "True":

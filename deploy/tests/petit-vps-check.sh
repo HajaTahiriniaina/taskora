@@ -18,6 +18,7 @@ SLICE=taskora-serveur.slice
 SLICE_MEMORY="${SLICE_MEMORY:-3300M}"
 SLICE_SWAP="${SLICE_SWAP:-2G}"
 S3_IMAGE=versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
+FILES_IMAGE=chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
 SHA="$(git rev-parse HEAD)"
 
 fail() {
@@ -85,41 +86,53 @@ set_env() { # nom, valeur
 }
 
 parcours() { # dossier des exports
-  local gateway s3 admin_key files_key copies_key token id key
+  local gateway s3 files endpoint try admin_key files_key copies_key token id key
   work="$(mktemp -d)"
   trap finish EXIT
   gateway="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')"
   s3="http://$gateway:7070"
+  files="http://$gateway:7071"
 
-  echo "--- stockage S3 jetable, deux buckets, une clé limitée pour chacun (deploy/s3)"
+  echo "--- deux stockages S3 jetables, une clé limitée pour chacun (deploy/s3)"
   admin_key="$(openssl rand -hex 20)"
   files_key="$(openssl rand -hex 20)"
   copies_key="$(openssl rand -hex 20)"
   password="$(openssl rand -hex 16)"
   mask "$admin_key"; mask "$files_key"; mask "$copies_key"; mask "$password"
-  # Hors de la tranche : ce stockage n'est pas sur le serveur.
+  # Hors de la tranche : ces stockages ne sont pas sur le serveur. Fichiers : SeaweedFS, qui accepte le
+  # chiffrement SSE-S3 demandé par attachment ; copies : versitygw, comme sauvegarde-check.sh.
+  jq -n --arg a "$admin_key" --arg f "$files_key" '{identities: [
+    {name: "administrateur", credentials: [{accessKey: "administrateur", secretKey: $a}], actions: ["Admin", "Read", "Write", "List"]},
+    {name: "cle-fichiers", credentials: [{accessKey: "cle-fichiers", secretKey: $f}], actions: []}]}' > "$work/s3.json"
+  chmod 755 "$work"
+  chmod 644 "$work/s3.json"
+  docker run -d --name ci-fichiers --cgroup-parent system.slice -p "$gateway:7071:8333" -v "$work/s3.json:/etc/s3.json:ro" \
+    -e WEED_S3_SSE_KEK="$(openssl rand -hex 32)" "$FILES_IMAGE" \
+    server -dir=/data -s3 -s3.config=/etc/s3.json -master.volumeSizeLimitMB=1024 > /dev/null
   docker run -d --name ci-stockage --cgroup-parent system.slice -p "$gateway:7070:7070" -v /donnees -v /versions -v /comptes \
     -e ROOT_ACCESS_KEY=administrateur -e ROOT_SECRET_KEY="$admin_key" "$S3_IMAGE" \
     --port :7070 --iam-dir /comptes posix --versioning-dir /versions /donnees > /dev/null
-  admin() {
+  admin() { # stockage, arguments d'aws s3api
     AWS_ACCESS_KEY_ID=administrateur AWS_SECRET_ACCESS_KEY="$admin_key" AWS_DEFAULT_REGION=us-east-1 \
-      aws --endpoint-url "$s3" s3api "$@"
+      aws --endpoint-url "$1" s3api "${@:2}"
   }
-  for try in $(seq 1 30); do
-    if admin list-buckets > /dev/null 2>&1; then break; fi
-    [ "$try" != 30 ] || fail "stockage jetable muet"
-    sleep 1
+  for endpoint in "$files" "$s3"; do
+    for try in $(seq 1 60); do
+      if admin "$endpoint" list-buckets > /dev/null 2>&1; then break; fi
+      [ "$try" != 60 ] || fail "stockage jetable muet"
+      sleep 1
+    done
   done
-  bucket() { # bucket, compte, clé, politique
-    admin create-bucket --bucket "$1" > /dev/null
-    admin put-bucket-versioning --bucket "$1" --versioning-configuration Status=Enabled
-    docker exec -e ADMIN_ACCESS_KEY=administrateur -e ADMIN_SECRET_KEY="$admin_key" ci-stockage \
-      versitygw admin --endpoint-url http://127.0.0.1:7070 create-user -a "$2" -s "$3" -r user
-    sed -e "s/BUCKET/$1/g" -e 's/PREFIXE/taskora/g' "$4" | jq --arg u "$2" '.Statement[].Principal = {AWS: $u}' > "$work/droits"
-    admin put-bucket-policy --bucket "$1" --policy "file://$work/droits"
+  bucket() { # stockage, bucket, compte, droits
+    admin "$1" create-bucket --bucket "$2" > /dev/null
+    admin "$1" put-bucket-versioning --bucket "$2" --versioning-configuration Status=Enabled
+    sed -e "s/BUCKET/$2/g" -e 's/PREFIXE/taskora/g' "$4" | jq --arg u "$3" '.Statement[].Principal = {AWS: $u}' > "$work/droits"
+    admin "$1" put-bucket-policy --bucket "$2" --policy "file://$work/droits"
   }
-  bucket fichiers cle-fichiers "$files_key" deploy/s3/droits-fichiers.json
-  bucket copies cle-copies "$copies_key" deploy/s3/droits-sauvegardes.json
+  docker exec -e ADMIN_ACCESS_KEY=administrateur -e ADMIN_SECRET_KEY="$admin_key" ci-stockage \
+    versitygw admin --endpoint-url http://127.0.0.1:7070 create-user -a cle-copies -s "$copies_key" -r user
+  bucket "$files" fichiers arn:aws:iam::000000000000:user/cle-fichiers deploy/s3/droits-fichiers.json
+  bucket "$s3" copies cle-copies deploy/s3/droits-sauvegardes.json
 
   echo "--- .env d'un coup (SC-PROD-516)"
   ATTACHMENT_AWS_ACCESS_KEY_ID=cle-fichiers ATTACHMENT_AWS_SECRET_ACCESS_KEY=mauvaise-cle \
@@ -132,7 +145,7 @@ parcours() { # dossier des exports
   set_env TASKORA_PUBLIC_URL "$BASE"
   set_env TASKORA_ACME_EMAIL internal
   set_env TASKORA_IMAGE_PREFIX "$PREFIX"
-  set_env AWS_S3_ENDPOINT "$s3"
+  set_env AWS_S3_ENDPOINT "$files"
   set_env BACKUP_S3_REPOSITORY "s3:$s3/copies/taskora"
   set_env COMPOSE_PROJECT_NAME taskora-ci-petit
   # Purge de la corbeille toutes les 30 s au lieu de 6 h.
@@ -149,7 +162,7 @@ parcours() { # dossier des exports
   set_env ATTACHMENT_AWS_SECRET_ACCESS_KEY "$files_key"
 
   echo "--- premier déploiement en échec, port 443 déjà pris (SC-PROD-512)"
-  sudo python3 -m http.server 443 > /dev/null 2>&1 &
+  sudo python3 -m http.server 443 --bind 127.0.0.1 > /dev/null 2>&1 &
   sleep 1
   refused "premier déploiement" "$TOOL" deploy "$SHA"
   contains "premier déploiement"
@@ -200,7 +213,7 @@ parcours() { # dossier des exports
   check "carte" "$(api POST "/api/lists/$id/cards" "$token" '{"title":"C"}')" 201
   id="$(jq -r .id "$work/body")"
   check "envoi" "$(host -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" -F "file=@$work/piece.txt" "$BASE/api/cards/$id/attachments")" 201
-  key="$(admin list-objects-v2 --bucket fichiers --query 'Contents[].Key' --output text)"
+  key="$(admin "$files" list-objects-v2 --bucket fichiers --query 'Contents[].Key' --output text)"
   case "$key" in taskora/*) echo "OK : objet sous taskora/" ;; *) fail "objet hors du préfixe : $key" ;; esac
 
   echo "--- mémoire (SC-PROD-519)"
