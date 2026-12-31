@@ -1,0 +1,19 @@
+# TLS et HSTS devant web (docker-compose.prod.yml). Aucun journal d'accès : nginx journalise déjà, avec
+# l'adresse réelle transmise ici.
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$TASKORA_DOMAIN} {
+	# Adresse e-mail du compte ACME, ou « internal » (autorité locale : piles jetables).
+	tls {$TASKORA_ACME_EMAIL}
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Sans « trusted_proxies », Caddy remplace le X-Forwarded-For reçu par l'adresse du client.
+	reverse_proxy web:80 {
+		header_up -X-Real-IP
+	}
+}

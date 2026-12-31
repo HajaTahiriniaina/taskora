@@ -1,0 +1,224 @@
+#!/bin/bash
+# Contrôle de la configuration de production avant tout démarrage (SC-PROD-201 et 304).
+# Usage : deploy/check-config.sh [fichier .env]   (défaut : .env à la racine du dépôt)
+# Code 0 : configuration complète ; 1 : refus, un message par défaut constaté ; 2 : usage.
+# Nomme les variables et les champs fautifs, JAMAIS leur valeur. Comme docker compose, une variable de
+# l'environnement du shell prime sur le fichier. Compatible bash 3.2.
+set -euo pipefail
+set -f # aucune valeur n'est développée en noms de fichiers
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+[ "$#" -le 1 ] || { echo "usage : check-config.sh [fichier .env]" >&2; exit 2; }
+ENV_FILE="${1:-$ROOT/.env}"
+[ -r "$ENV_FILE" ] || { echo "configuration illisible : $ENV_FILE (copier .env.production.example)" >&2; exit 2; }
+ENV_DIR="$(cd "$(dirname "$ENV_FILE")" && pwd)"
+
+errors=0
+refuse() {
+  errors=$((errors + 1))
+  echo "REFUS : $*" >&2
+}
+
+# Fichier lu une fois : F_<nom> = valeur telle que docker compose la recevra (dernière définition,
+# guillemets retirés, commentaire de fin de ligne retiré hors guillemets).
+while IFS= read -r line || [ -n "$line" ]; do
+  line="${line%$'\r'}"
+  line="${line#"${line%%[![:space:]]*}"}"
+  [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+  name="${BASH_REMATCH[1]}"
+  value="${BASH_REMATCH[2]}"
+  case "$value" in
+    \"*\") value="${value#\"}" value="${value%\"}" ;;
+    \'*\') value="${value#\'}" value="${value%\'}" ;;
+    *)
+      value="${value%%[[:space:]]#*}"
+      value="${value%"${value##*[![:space:]]}"}"
+      ;;
+  esac
+  printf -v "F_$name" '%s' "$value"
+done < "$ENV_FILE"
+
+# Comme docker compose, l'environnement du shell prime sur le fichier.
+get() {
+  local file="F_$1"
+  if [ -n "${!1+x}" ]; then
+    printf '%s' "${!1}"
+  else
+    printf '%s' "${!file-}"
+  fi
+}
+
+required() { # nom
+  local value
+  value="$(get "$1")"
+  if [ -z "$value" ]; then
+    refuse "$1 absent ou vide"
+    return 1
+  fi
+  case "$value" in
+    *change_me*)
+      refuse "$1 contient encore « change_me »"
+      return 1
+      ;;
+  esac
+}
+
+# ---- secrets ----
+SECRETS="DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD
+NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD JWT_PASSPHRASE INTERNAL_SECRET_IDENTITY_TO_BOARD
+INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD
+INTERNAL_SECRET_IMPORT_TO_ATTACHMENT SIGNUP_INVITE_SECRET"
+
+driver="$(get STORAGE_DRIVER)"
+case "$driver" in
+  s3) SECRETS="$SECRETS ATTACHMENT_AWS_SECRET_ACCESS_KEY" ;;
+  local) echo "ATTENTION : fichiers sur le volume local du serveur (STORAGE_DRIVER=local), le choix retenu est s3." >&2 ;;
+  *) refuse "STORAGE_DRIVER doit valoir s3 ou local" ;;
+esac
+
+vapid=""
+for name in NOTIFICATION_VAPID_PUBLIC_KEY NOTIFICATION_VAPID_PRIVATE_KEY NOTIFICATION_VAPID_SUBJECT; do
+  [ -z "$(get "$name")" ] || vapid=oui
+done
+if [ -n "$vapid" ]; then
+  required NOTIFICATION_VAPID_PUBLIC_KEY || true
+  required NOTIFICATION_VAPID_SUBJECT || true
+  SECRETS="$SECRETS NOTIFICATION_VAPID_PRIVATE_KEY"
+fi
+
+seen_names=()
+seen_values=()
+for name in $SECRETS; do
+  required "$name" || continue
+  value="$(get "$name")"
+  case "$value" in
+    *'$'* | *[[:space:]]* | *\\*)
+      refuse "$name contient « \$ », une espace ou « \\ », que docker compose pourrait transformer"
+      ;;
+  esac
+  case "$name" in
+    INTERNAL_SECRET_* | SIGNUP_INVITE_SECRET)
+      [ "${#value}" -ge 32 ] || refuse "$name doit faire au moins 32 caractères (openssl rand -hex 32)"
+      ;;
+  esac
+  i=0
+  while [ "$i" -lt "${#seen_names[@]}" ]; do
+    [ "$value" != "${seen_values[$i]}" ] || refuse "$name et ${seen_names[$i]} doivent être différents"
+    i=$((i + 1))
+  done
+  seen_names[$i]="$name"
+  seen_values[$i]="$value"
+done
+
+# ---- inscription ----
+case "$(get TASKORA_REGISTRATION)" in
+  '' | invitation) ;;
+  public)
+    if [ "$(get TASKORA_PUBLIC_REGISTRATION_ACCEPTED)" != oui ]; then
+      refuse "TASKORA_REGISTRATION=public ne doit pas servir sur Internet avant le lot 9 ; pour passer outre, poser TASKORA_PUBLIC_REGISTRATION_ACCEPTED=oui"
+    else
+      echo "ATTENTION : inscription publique, sans vérification d'e-mail ni protection contre les robots." >&2
+    fi
+    ;;
+  *) refuse "TASKORA_REGISTRATION doit valoir invitation ou public" ;;
+esac
+
+# ---- adresse publique et certificat ----
+if required TASKORA_DOMAIN; then
+  [[ "$(get TASKORA_DOMAIN)" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || refuse "TASKORA_DOMAIN doit être un nom de domaine seul"
+fi
+[ "$(get TASKORA_PUBLIC_URL)" = "https://$(get TASKORA_DOMAIN)" ] \
+  || refuse "TASKORA_PUBLIC_URL doit valoir https://<TASKORA_DOMAIN>, sans chemin ni « / » final"
+if required TASKORA_ACME_EMAIL; then
+  [[ "$(get TASKORA_ACME_EMAIL)" =~ ^(internal|[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+)$ ]] \
+    || refuse "TASKORA_ACME_EMAIL doit être une adresse e-mail (ou internal, certificat non reconnu)"
+fi
+
+# ---- fichiers compose et profils ----
+files="$(get COMPOSE_FILE)"
+case ":$files:" in
+  :docker-compose.yml:*:docker-compose.prod.yml:*) ;;
+  *) refuse "COMPOSE_FILE doit commencer par docker-compose.yml et contenir docker-compose.prod.yml" ;;
+esac
+for file in $(printf '%s' "$files" | tr ':' ' '); do
+  case "$file" in
+    docker-compose.yml | docker-compose.prod.yml | docker-compose.prod.attachment-local.yml) ;;
+    docker-compose.attachment-s3.yml | docker-compose.attachment-local.yml) ;;
+    docker-compose.import-egress.yml | docker-compose.notification-egress.yml) ;;
+    docker-compose.images.yml) ;;
+    *) refuse "COMPOSE_FILE contient un fichier non admis en production : $file" ;;
+  esac
+done
+has_file() { case ":$files:" in *":$1:"*) return 0 ;; *) return 1 ;; esac; }
+if [ "$driver" = s3 ]; then
+  has_file docker-compose.attachment-s3.yml && ! has_file docker-compose.attachment-local.yml \
+    || refuse "COMPOSE_FILE : avec STORAGE_DRIVER=s3, docker-compose.attachment-s3.yml et non attachment-local"
+elif [ "$driver" = local ]; then
+  has_file docker-compose.attachment-local.yml && has_file docker-compose.prod.attachment-local.yml \
+    || refuse "COMPOSE_FILE : avec STORAGE_DRIVER=local, ajouter docker-compose.attachment-local.yml et docker-compose.prod.attachment-local.yml"
+fi
+
+profiles=",$(get COMPOSE_PROFILES),"
+for profile in identity board attachment notification import gateway; do
+  case "$profiles" in
+    *",$profile,"*) ;;
+    *) refuse "COMPOSE_PROFILES : profil $profile absent" ;;
+  esac
+done
+case "$profiles" in *,quality,*) refuse "COMPOSE_PROFILES : le profil quality ne va pas en production" ;; esac
+
+case "$(get API_GATEWAY_UPSTREAM)" in
+  '' | gateway:8080) ;;
+  *) refuse "API_GATEWAY_UPSTREAM doit rester gateway:8080 : sans la gateway, aucune limite de connexion" ;;
+esac
+per_ip="$(get TASKORA_LOGIN_MAX_FAILURES_PER_IP)"
+[[ "${per_ip:-30}" =~ ^[1-9][0-9]*$ ]] || refuse "TASKORA_LOGIN_MAX_FAILURES_PER_IP doit être un entier positif"
+
+for name in NOTIFICATION_INTERNAL_URL STORAGE_INTERNAL_URL; do
+  [ "$(get "$name")" = http://web:8088 ] || refuse "$name doit valoir http://web:8088"
+done
+
+# ---- stockage S3 ----
+if [ "$driver" = s3 ]; then
+  for name in AWS_S3_BUCKET AWS_S3_REGION ATTACHMENT_AWS_ACCESS_KEY_ID; do
+    required "$name" || true
+  done
+  required TASKORA_STORAGE_ORIGIN || true
+fi
+# Recopiée dans la CSP de nginx : des origines seules, sans chemin ni autre caractère.
+origins="$(get TASKORA_STORAGE_ORIGIN)"
+for origin in $origins; do
+  [[ "$origin" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] \
+    || refuse "TASKORA_STORAGE_ORIGIN : liste d'origines https://hôte[:port], séparées par une espace"
+done
+public_url="$(get AWS_S3_PUBLIC_URL)"
+if [ -n "$public_url" ]; then
+  public_origin="$(printf '%s' "$public_url" | sed -n 's#^\(https://[^/]*\).*#\1#p')"
+  case " $origins " in
+    *" ${public_origin:-aucune} "*) ;;
+    *) refuse "TASKORA_STORAGE_ORIGIN doit contenir l'origine de AWS_S3_PUBLIC_URL" ;;
+  esac
+fi
+
+# ---- informations légales (format : mise-en-production.md, lot 6) ----
+if required TASKORA_LEGAL_FILE; then
+  legal="$(get TASKORA_LEGAL_FILE)"
+  case "$legal" in /*) ;; *) legal="$ENV_DIR/$legal" ;; esac
+  if ! command -v jq > /dev/null; then
+    refuse "jq est nécessaire pour contrôler legal.json"
+  elif [ ! -f "$legal" ] || [ ! -r "$legal" ] || ! jq -e 'type == "object"' "$legal" > /dev/null 2>&1; then
+    refuse "legal.json (TASKORA_LEGAL_FILE) absent, illisible ou n'est pas un objet JSON"
+  else
+    for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact; do
+      jq -e --arg f "$field" '.[$f] | type == "string" and (gsub("\\s"; "") != "")
+        and (test("à compléter|change_me"; "i") | not) and (contains("À compléter") | not)' "$legal" > /dev/null 2>&1 \
+        || refuse "legal.json : champ $field absent, vide ou à compléter"
+    done
+  fi
+fi
+
+if [ "$errors" -ne 0 ]; then
+  echo "Configuration refusée : $errors défaut(s). Rien n'est démarré." >&2
+  exit 1
+fi
+echo "Configuration de production complète."
