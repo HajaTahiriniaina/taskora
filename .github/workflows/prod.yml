@@ -62,6 +62,9 @@ jobs:
         run: deploy/tests/deploy-check.sh
       - name: SC-PROD-202 à 206
         run: deploy/tests/stack-check.sh
+      # En dernier : passe la pile jetable en mode invitation.
+      - name: SC-PROD-101 à 108, mode invitation
+        run: deploy/tests/invitation-check.sh
       # Secrets jetables seulement : la configuration n'est jamais publiée.
       - name: Journaux (échec seulement)
         if: failure()

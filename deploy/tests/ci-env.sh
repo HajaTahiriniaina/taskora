@@ -12,7 +12,9 @@ legal="$repo/legal.json"
 [ ! -e "$env_file" ] && [ ! -e "$legal" ] || { echo "ci-env.sh : .env ou legal.json existe déjà" >&2; exit 1; }
 
 printf '%s\n' '{"editorName":"Exemple","editorAddress":"1 rue Exemple","contactEmail":"contact@exemple.test",' \
-  '"publicationDirector":"Exemple","hostName":"Exemple","hostAddress":"2 rue Exemple","hostContact":"contact@exemple.test"}' > "$legal"
+  '"publicationDirector":"Exemple","hostName":"Exemple","hostAddress":"2 rue Exemple","hostContact":"contact@exemple.test",' \
+  '"logRetention":"Exemple","backupRetention":"Exemple","legalBasis":"Exemple","supervisoryAuthority":"Exemple",' \
+  '"dataCountry":"Exemple","requestDelay":"Exemple"}' > "$legal"
 
 umask 077
 {

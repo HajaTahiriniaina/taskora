@@ -5,6 +5,7 @@ import com.taskora.board.application.port.in.AddMemberUseCase;
 import com.taskora.board.application.port.in.AuthenticatedUser;
 import com.taskora.board.application.port.in.CancelInvitationUseCase;
 import com.taskora.board.application.port.in.ChangeMemberRoleUseCase;
+import com.taskora.board.application.port.in.IssueSignupLinkUseCase;
 import com.taskora.board.application.port.in.RemoveMemberUseCase;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.UserId;
@@ -30,16 +31,19 @@ public class MemberController {
   private final ChangeMemberRoleUseCase changeRole;
   private final RemoveMemberUseCase removeMember;
   private final CancelInvitationUseCase cancelInvitation;
+  private final IssueSignupLinkUseCase signupLink;
 
   public MemberController(
       AddMemberUseCase addMember,
       ChangeMemberRoleUseCase changeRole,
       RemoveMemberUseCase removeMember,
-      CancelInvitationUseCase cancelInvitation) {
+      CancelInvitationUseCase cancelInvitation,
+      IssueSignupLinkUseCase signupLink) {
     this.addMember = addMember;
     this.changeRole = changeRole;
     this.removeMember = removeMember;
     this.cancelInvitation = cancelInvitation;
+    this.signupLink = signupLink;
   }
 
   @PostMapping("/members")
@@ -58,6 +62,8 @@ public class MemberController {
     AddMemberResult.Invited invited = (AddMemberResult.Invited) result;
     out.put("status", "invited");
     out.put("message", ErrorMessages.invited(invited.email()));
+    // Après la transaction de l'invitation ; la clé est absente, jamais nulle.
+    signupLink.issue(me.email(), invited.email()).ifPresent(token -> out.put("signupToken", token));
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(out);
   }
 

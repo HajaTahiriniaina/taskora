@@ -121,7 +121,7 @@ jobs:
           mobile="$(match '^(frontend/projects/mobile/|frontend/(capacitor\.config\.ts|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
-          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/workflows/retrait-schema\.yml$)')"
+          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/scripts/db-schema-compose-check\.sh$|\.github/workflows/retrait-schema\.yml$)')"
 
           # production (mise-en-production.md, lots 2 et 3) : surcouches, déploiement, nginx et images.
           production="$(match '^(deploy/|docker-compose[^/]*\.yml$|\.env\.production\.example$|frontend/(nginx\.conf|Dockerfile|angular\.json|docker/)|docker/(mariadb|attachment-init)/|services/([^/]+/(Dockerfile|src/main/)|pom\.xml$)|\.github/workflows/(prod|publish-images)\.yml$)')"

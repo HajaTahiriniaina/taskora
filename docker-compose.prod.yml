@@ -76,6 +76,12 @@ services:
     mem_limit: 1g
     logging: *logging
 
+  # Migrations de taskora (lot 4), tâche unique avant db-init.
+  db-schema:
+    environment:
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+    logging: *logging
+
   db-init:
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
@@ -101,7 +107,6 @@ services:
     environment:
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
       JWT_PASSPHRASE: ${JWT_PASSPHRASE:?}
-      TASKORA_REGISTRATION: ${TASKORA_REGISTRATION:-invitation}
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
       TASKORA_PUBLIC_URL: ${TASKORA_PUBLIC_URL:?}
     logging: *logging
@@ -109,7 +114,6 @@ services:
   board:
     environment:
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
-      TASKORA_INVITERS: ${TASKORA_INVITERS:-}
     logging: *logging
 
   attachment:

@@ -50,6 +50,7 @@ class InternalSecretStartupTest {
     props.put("identity.legacy.schema", "taskora");
     props.put("identity.legacy.zone", "Europe/Paris");
     props.put("identity.password.bcrypt-cost", "4");
+    props.put("identity.registration.mode", "public");
     props.put("identity.outbox.relay.enabled", "false");
     if (claimUrl != null) {
       props.put("identity.invitations.claim-url", claimUrl);
@@ -76,6 +77,7 @@ class InternalSecretStartupTest {
 
   /** Noms de variables seuls, reliés par le vrai {@code application.yml}. */
   private static ApplicationContextRunner environment(Map<String, Object> variables) {
+    variables.put("TASKORA_REGISTRATION", "public");
     return runner(variables).withInitializer(new ConfigDataApplicationContextInitializer());
   }
 

@@ -80,6 +80,14 @@ check "8088 non publiée" "$(a '[.services.web.ports[]? | select(.target == 8088
 dev="$("${DC[@]}" -f docker-compose.yml -f docker-compose.board-dev.yml "${ALL[@]}" config --format json)"
 check "board-dev publie 8088 sur 127.0.0.1 seulement" "$(jq -r '[.services.web.ports[]? | select(.target == 8088) | .host_ip] | join(",")' <<< "$dev")" "127.0.0.1"
 
+# Inscription (SC-PROD-105, 106) : invitation par défaut, secret sans valeur par défaut, le même pour les deux.
+check "inscription sur invitation par défaut" "$(a .services.identity.environment.TASKORA_REGISTRATION)" "invitation"
+check "secret d'inscription sans valeur par défaut" \
+  "$(a '[.services.identity, .services.board | .environment.SIGNUP_INVITE_SECRET] | join(",")')" ","
+secret_inscription="$(SIGNUP_INVITE_SECRET=sonde-inscription "${DC[@]}" "${ALL[@]}" config --format json \
+  | jq -r '[.services[] | .environment.SIGNUP_INVITE_SECRET? // empty] | join(",")')"
+check "secret d'inscription : identity et board seulement" "$secret_inscription" "sonde-inscription,sonde-inscription"
+
 # 6. .env.example : installation neuve complète.
 neuf="$(docker compose --env-file .env.example -p taskora-ci-retrait-cfg config --format json)"
 n() { jq -r "$1" <<< "$neuf"; }

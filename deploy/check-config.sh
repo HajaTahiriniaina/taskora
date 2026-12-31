@@ -216,7 +216,8 @@ if required TASKORA_LEGAL_FILE; then
   elif [ ! -f "$legal" ] || [ ! -r "$legal" ] || ! jq -e 'type == "object"' "$legal" > /dev/null 2>&1; then
     refuse "legal.json (TASKORA_LEGAL_FILE) absent, illisible ou n'est pas un objet JSON"
   else
-    for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact; do
+    for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact \
+      logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do
       jq -e --arg f "$field" '.[$f] | type == "string" and (gsub("\\s"; "") != "")
         and (test("à compléter|change_me"; "i") | not) and (contains("À compléter") | not)' "$legal" > /dev/null 2>&1 \
         || refuse "legal.json : champ $field absent, vide ou à compléter"
