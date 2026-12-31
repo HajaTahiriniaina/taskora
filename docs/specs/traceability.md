@@ -746,3 +746,24 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-MOB-007 | Base chiffrée en build release | critique | mobile | Maestro, téléphone | Frontend | `core/capacitor-local-store.spec.ts` ; `pages/control/control.page.spec.ts` ; `maestro/sc-mob-007-base-chiffree.yaml` | unitaires verts ; essai sur téléphone à faire |
 | SC-MOB-008 | APK release fermé | critique | mobile | contrôle CI | DevOps | `scripts/verifier-apk-release.sh` ; `capacitor-config.spec.ts` | vert (lot 0, 30/12/2026) |
 | SC-MOB-009 | Effacement à la déconnexion | important | mobile | unitaire | Frontend | `core/session.service.spec.ts` ; `core/capacitor-local-store.spec.ts` ; `pages/account/account.page.spec.ts` | vert (lot 0, 30/12/2026) |
+| SC-PROD-101 | Inscription refusée sans jeton valide | critique | identity | API, sécurité | Backend | `RegistrationInviteApiIT` ; `RegisterUserInvitationTest` ; `deploy/tests/invitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-102 | Inscription avec jeton et accès au tableau | critique | identity, board | API | Backend | `RegistrationInviteApiIT.invitedThenConflict` ; `invitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-103 | Aucune énumération des comptes | critique | identity | sécurité | Backend | `RegistrationInviteApiIT.noEnumeration` ; `RegisterUserInvitationTest.refusedBeforeAnyAccess` | CI de la PR (31/12/2026) |
+| SC-PROD-104 | Mode public inchangé | critique | identity | API | Backend | `RegistrationPublicApiIT` ; `registration-public.spec.ts` | CI de la PR (31/12/2026) |
+| SC-PROD-105 | Refus de démarrer | critique | identity | intégration | Backend | `RegistrationStartupIT` | CI de la PR (31/12/2026) |
+| SC-PROD-106 | Lien réservé aux inviteurs | critique | board | API, sécurité | Backend | `SignupTokenServiceTest` ; `SignupLinkIT` ; `invitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-107 | Commandes serveur | important | identity | intégration | Backend | `AccountLinkCommandIT` ; `LinkOptionRefusalTest` ; `invitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-108 | Lien de mot de passe à usage unique | critique | identity | API, sécurité | Backend | `PasswordResetApiIT` ; `PasswordResetServiceTest` ; `ReplacePasswordIT` ; `invitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-109 à 112 | Écrans d'inscription | important | web | unitaire, e2e | Frontend | `registration.spec.ts` ; `reset-password.component.spec.ts` ; `board-settings.component.spec.ts` ; `e2e/registration-invitation.spec.ts` | CI de la PR (31/12/2026) |
+| SC-PROD-201 | Secrets obligatoires | critique | transverse | contrôle CI | DevOps | `deploy/tests/test-check-config.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-202 | Seuls 80 et 443 publiés | critique | transverse | contrôle CI | DevOps | `compose-check.sh` ; `stack-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-203, 204 | Adresse réelle et limites de connexion | critique | transverse | API | DevOps | `stack-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-205 | En-têtes et CSP | important | web | e2e | DevOps | `e2e/security-headers.spec.ts` ; `stack-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-206 | Journaux et mémoire | important | transverse | contrôle CI | DevOps | `compose-check.sh` ; `stack-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-301 | Images privées | critique | transverse | contrôle CI | DevOps | `test-check-private.sh` ; `deploy-check.sh` ; publication réelle jamais lancée | CI de la PR (31/12/2026) |
+| SC-PROD-302, 303 | Déploiement et retour | critique | transverse | pile jetable | DevOps | `deploy-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-304 | Informations légales complètes | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-401, 402, 405 | Référence Flyway et écarts | critique | db-schema | intégration | Backend | `docker/mariadb/tools/test-db-schema.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-403, 404 | Droits, migration en échec | critique | db-schema | intégration | Backend | `test-db-schema-stack.sh` ; `db-schema-compose-check.sh` ; `deploy-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-601, 602, 604 | Pages légales, `legal.json`, aucun hôte tiers | critique | web | unitaire, e2e | Frontend | `legal-pages.component.spec.ts` ; `legal-info.service.spec.ts` ; `e2e/legal.spec.ts` ; `legal-local-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-603 | Confidentialité fidèle au code | important | web | relecture | Frontend | `privacy.component.spec.ts` ; relue par Paul ; validation de l'utilisateur à faire | CI de la PR (31/12/2026) |

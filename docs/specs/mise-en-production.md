@@ -21,12 +21,12 @@ Recommandations du plan, appliquées par défaut et modifiables par l'utilisateu
 ## Lots
 | Lot | Contenu | État |
 |---|---|---|
-| 1 | Inscription sur invitation ou publique, mot de passe perdu par lien | lancé |
-| 2 | Durcissement : surcouche de production, Caddy, secrets, en-têtes, limites, journaux | lancé |
-| 3 | Images GHCR privées, scripts de déploiement et de retour, sans serveur | lancé |
-| 4 | Flyway sur le schéma `taskora` | lancé |
+| 1 | Inscription sur invitation ou publique, mot de passe perdu par lien | fait |
+| 2 | Durcissement : surcouche de production, Caddy, secrets, en-têtes, limites, journaux | fait |
+| 3 | Images GHCR privées, scripts de déploiement et de retour, sans serveur | fait |
+| 4 | Flyway sur le schéma `taskora` | fait |
 | 5 | Sauvegardes hors site et surveillance | attend un achat ou un compte |
-| 6 | Pages légales, polices hébergées | lancé |
+| 6 | Pages légales, polices hébergées | fait |
 | 7 | Mise en ligne | attend un achat |
 | 8 | E-mails | après 7 |
 | 9 | Ouverture publique (vérification d'e-mail, anti-robots, quotas, suppression de compte) | après 8 |
