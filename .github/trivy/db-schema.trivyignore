@@ -1,0 +1,10 @@
+# Exceptions de l'image db-schema (docs/ci/README.md) : une ligne « CVE exp:AAAA-MM-JJ » par exception, justifiée.
+# Cette image garde l'empreinte MariaDB de « database » et n'installe aucun paquet (SC-PROD-403). À retirer en montant
+# ensemble docker-compose.yml, ce Dockerfile et les tests vers mariadb 11.8.10 ou plus récente.
+#
+# Les deux sont des élévations de privilèges LOCALES, qui passent par un programme setuid ou lancé par root. Sans
+# objet ici : tâche unique, uid 999, « no-new-privileges », aucune capacité, système de fichiers en lecture seule.
+# glibc (OUTPUT_CHARSET dans un programme setuid) : corrigé dans mariadb 11.8.10.
+CVE-2026-136270 exp:2027-03-31
+# shadow-utils (usermod --prefix lancé par root) : aucune image MariaDB corrigée au 31/12/2026.
+CVE-2026-150246 exp:2027-03-31

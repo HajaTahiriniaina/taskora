@@ -9,13 +9,8 @@ COPY --from=flyway/flyway:13.15.0@sha256:9066bae496d1a249a5e70d181e6cf9e0cf3541f
 
 # Outils inutiles ici, chacun porteur de vulnérabilités HIGH : gosu (bibliothèque standard de Go), utilisé par la
 # seule entrée de l'image MariaDB ; pilotes SQL Server et Google Cloud de Flyway (mssql-jdbc, guava).
-# glibc et shadow-utils (CVE-2026-136270, CVE-2026-150246) : mise à niveau ciblée, à retirer quand l'image de base
-# sera reconstruite.
-RUN rm -f /usr/local/bin/gosu /flyway/drivers/mssql-jdbc-*.jar \
- && rm -rf /flyway/drivers/gcp \
- && apt-get -o Acquire::Retries=3 update \
- && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin login passwd \
- && rm -rf /var/lib/apt/lists/*
+# Reste de l'image de base : .github/trivy/db-schema.trivyignore.
+RUN rm -f /usr/local/bin/gosu /flyway/drivers/mssql-jdbc-*.jar && rm -r /flyway/drivers/gcp
 
 # Dossier créé à part : « COPY --chmod » peut appliquer son mode au dossier parent qu'il crée.
 RUN mkdir -p /taskora && chmod 0755 /taskora
