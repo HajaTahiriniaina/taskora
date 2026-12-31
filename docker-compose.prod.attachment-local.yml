@@ -1,0 +1,10 @@
+# Production avec STORAGE_DRIVER=local seulement (piles jetables ; le choix retenu est S3) : limites du
+# service uploads-acl, qui n'existe qu'avec docker-compose.attachment-local.yml.
+services:
+  uploads-acl:
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

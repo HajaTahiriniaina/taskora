@@ -1,0 +1,254 @@
+#!/bin/bash
+# SC-PROD-201 et SC-PROD-304 : tests de deploy/check-config.sh. Sans Docker ni secret : fichiers
+# synthétiques dans un dossier temporaire. Compatible bash 3.2 (macOS).
+# Usage : deploy/tests/test-check-config.sh ; code 0 si tout est vert.
+set -u -o pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+CHECK="$ROOT/deploy/check-config.sh"
+T="$(mktemp -d)" || exit 1
+trap 'rm -rf "${T:?}"' EXIT
+N=0
+K=0
+ok() { N=$((N + 1)); }
+bad() {
+  K=$((K + 1))
+  echo "ECHEC $1"
+}
+
+SECRETS="DB_PASSWORD DB_ROOT_PASSWORD IDENTITY_DB_PASSWORD BOARD_DB_PASSWORD ATTACHMENT_DB_PASSWORD
+NOTIFICATION_DB_PASSWORD IMPORT_DB_PASSWORD JWT_PASSPHRASE INTERNAL_SECRET_IDENTITY_TO_BOARD
+INTERNAL_SECRET_BOARD_TO_ATTACHMENT INTERNAL_SECRET_BOARD_TO_NOTIFICATION INTERNAL_SECRET_IMPORT_TO_BOARD
+INTERNAL_SECRET_IMPORT_TO_ATTACHMENT SIGNUP_INVITE_SECRET ATTACHMENT_AWS_SECRET_ACCESS_KEY"
+
+# Valeur factice, distincte par variable et reconnaissable dans une sortie.
+value() { printf 'VALEUR-FACTICE-%s-0123456789abcdef0123456789' "$1"; }
+
+legal() { # fichier
+  printf '%s\n' '{"editorName":"Exemple","editorAddress":"1 rue Exemple","contactEmail":"contact@exemple.test",' \
+    '"publicationDirector":"Exemple","hostName":"Exemple","hostAddress":"2 rue Exemple","hostContact":"contact@exemple.test",' \
+    '"logRetention":"Exemple","backupRetention":"Exemple","legalBasis":"Exemple","supervisoryAuthority":"Exemple",' \
+    '"dataCountry":"Exemple","requestDelay":"Exemple"}' > "$1"
+}
+
+# Configuration complète et valide.
+fresh() {
+  local name
+  legal "$T/legal.json"
+  {
+    echo "# commentaire"
+    echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-s3.yml:docker-compose.import-egress.yml:docker-compose.notification-egress.yml:docker-compose.prod.yml"
+    echo "COMPOSE_PROFILES=identity,board,attachment,notification,import,gateway"
+    echo "TASKORA_DOMAIN=taskora.exemple.test"
+    echo "TASKORA_PUBLIC_URL=https://taskora.exemple.test"
+    echo "TASKORA_ACME_EMAIL=contact@exemple.test"
+    echo "TASKORA_REGISTRATION=invitation"
+    echo "TASKORA_INVITERS="
+    echo "TASKORA_LEGAL_FILE=$T/legal.json"
+    echo "STORAGE_DRIVER=s3"
+    echo "AWS_S3_BUCKET=exemple"
+    echo "AWS_S3_REGION=eu-west-3"
+    echo "ATTACHMENT_AWS_ACCESS_KEY_ID=identifiant-factice"
+    echo "TASKORA_STORAGE_ORIGIN=https://exemple.s3.eu-west-3.amazonaws.com"
+    echo "NOTIFICATION_INTERNAL_URL=http://web:8088"
+    echo "STORAGE_INTERNAL_URL=http://web:8088"
+    for name in $SECRETS; do echo "$name=$(value "$name")"; done
+  } > "$T/env"
+}
+
+set_var() { # nom valeur ; remplace ou ajoute
+  grep -v "^$1=" "$T/env" > "$T/env.new"
+  echo "$1=$2" >> "$T/env.new"
+  mv "$T/env.new" "$T/env"
+}
+unset_var() {
+  grep -v "^$1=" "$T/env" > "$T/env.new"
+  mv "$T/env.new" "$T/env"
+}
+
+run() { # [VAR=valeur ...] : environnement vidé, comme un shell de serveur propre
+  O="$(env -i PATH="$PATH" "$@" /bin/bash "$CHECK" "$T/env" 2>&1)"
+  R=$?
+}
+
+no_value() { # libellé
+  case "$O" in
+    *VALEUR-FACTICE*) bad "$1 : une valeur secrète est affichée" ;;
+    *) ok ;;
+  esac
+}
+passes() { # libellé
+  if [ "$R" = 0 ]; then ok; else bad "$1 : refusé (code $R) : $O"; fi
+  no_value "$1"
+}
+refuses() { # libellé, texte attendu (nom de la variable ou du champ)
+  if [ "$R" = 1 ]; then ok; else bad "$1 : code $R, attendu 1 : $O"; fi
+  case "$O" in *"$2"*) ok ;; *) bad "$1 : « $2 » non nommé : $O" ;; esac
+  no_value "$1"
+}
+
+fresh
+run
+passes "configuration complète"
+
+fresh
+set_var STORAGE_DRIVER local
+set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-local.yml:docker-compose.prod.yml:docker-compose.prod.attachment-local.yml
+unset_var ATTACHMENT_AWS_SECRET_ACCESS_KEY
+run
+passes "stockage local"
+
+# SC-PROD-201 : chaque secret absent, vide ou « change_me ».
+for name in $SECRETS; do
+  fresh
+  unset_var "$name"
+  run
+  refuses "$name absent" "$name"
+  fresh
+  set_var "$name" ""
+  run
+  refuses "$name vide" "$name"
+  fresh
+  set_var "$name" "change_me_$(value "$name")"
+  run
+  refuses "$name change_me" "$name"
+done
+
+# Le modèle livré, tel quel, est refusé.
+if [ -f "$ROOT/.env.production.example" ]; then
+  O="$(env -i PATH="$PATH" /bin/bash "$CHECK" "$ROOT/.env.production.example" 2>&1)"
+  R=$?
+  refuses "modèle .env.production.example" DB_PASSWORD
+  refuses "modèle .env.production.example" SIGNUP_INVITE_SECRET
+else
+  bad "modèle .env.production.example absent"
+fi
+
+# L'environnement du shell prime sur le fichier, comme pour docker compose.
+fresh
+run DB_PASSWORD=change_me
+refuses "environnement prioritaire" DB_PASSWORD
+
+# Secrets distincts : les deux noms sont donnés.
+fresh
+set_var INTERNAL_SECRET_IMPORT_TO_BOARD "$(value INTERNAL_SECRET_BOARD_TO_ATTACHMENT)"
+run
+refuses "secrets identiques (1)" INTERNAL_SECRET_IMPORT_TO_BOARD
+refuses "secrets identiques (2)" INTERNAL_SECRET_BOARD_TO_ATTACHMENT
+
+fresh
+set_var SIGNUP_INVITE_SECRET court
+run
+refuses "secret d'invitation court" SIGNUP_INVITE_SECRET
+fresh
+set_var INTERNAL_SECRET_BOARD_TO_NOTIFICATION court
+run
+refuses "secret interne court" INTERNAL_SECRET_BOARD_TO_NOTIFICATION
+# compose interpolerait « $ » : la valeur reçue ne serait pas celle contrôlée.
+fresh
+set_var DB_PASSWORD 'VALEUR-FACTICE-$HOME'
+run
+refuses "secret avec dollar" DB_PASSWORD
+fresh
+set_var DB_PASSWORD "\"$(value DB_PASSWORD)\""
+run
+passes "secret entre guillemets"
+
+# Inscription.
+fresh
+unset_var TASKORA_REGISTRATION
+run
+passes "inscription absente (invitation)"
+fresh
+set_var TASKORA_REGISTRATION ouverte
+run
+refuses "inscription inconnue" TASKORA_REGISTRATION
+fresh
+set_var TASKORA_REGISTRATION public
+run
+refuses "inscription publique sans accord explicite" TASKORA_PUBLIC_REGISTRATION_ACCEPTED
+set_var TASKORA_PUBLIC_REGISTRATION_ACCEPTED oui
+run
+passes "inscription publique avec accord"
+
+# Adresse publique.
+for url in "" http://taskora.exemple.test https://taskora.exemple.test/ https://autre.exemple.test; do
+  fresh
+  set_var TASKORA_PUBLIC_URL "$url"
+  run
+  refuses "adresse publique « $url »" TASKORA_PUBLIC_URL
+done
+for name in TASKORA_DOMAIN TASKORA_ACME_EMAIL TASKORA_LEGAL_FILE AWS_S3_BUCKET AWS_S3_REGION \
+  ATTACHMENT_AWS_ACCESS_KEY_ID TASKORA_STORAGE_ORIGIN NOTIFICATION_INTERNAL_URL STORAGE_INTERNAL_URL; do
+  fresh
+  unset_var "$name"
+  run
+  refuses "$name absent" "$name"
+done
+fresh
+set_var TASKORA_STORAGE_ORIGIN "https://exemple.test; script-src *"
+run
+refuses "origine de stockage injectée dans la CSP" TASKORA_STORAGE_ORIGIN
+
+# Fichiers compose et profils.
+fresh
+set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-s3.yml
+run
+refuses "surcouche de production absente" COMPOSE_FILE
+for extra in docker-compose.board-dev.yml docker-compose.attachment-ci.yml docker/compat-runner/e2e-doubles.yml; do
+  fresh
+  set_var COMPOSE_FILE "docker-compose.yml:$extra:docker-compose.attachment-s3.yml:docker-compose.prod.yml"
+  run
+  refuses "surcouche $extra" COMPOSE_FILE
+done
+fresh
+set_var COMPOSE_FILE docker-compose.yml:docker-compose.prod.yml
+run
+refuses "s3 sans sa surcouche" COMPOSE_FILE
+fresh
+set_var COMPOSE_PROFILES identity,board,attachment,notification,import
+run
+refuses "profil gateway absent" COMPOSE_PROFILES
+fresh
+set_var COMPOSE_PROFILES identity,board,attachment,notification,import,gateway,quality
+run
+refuses "profil quality en production" COMPOSE_PROFILES
+fresh
+set_var API_GATEWAY_UPSTREAM legacy
+run
+refuses "secours sans la gateway (sans limite de connexion)" API_GATEWAY_UPSTREAM
+fresh
+set_var NOTIFICATION_VAPID_PUBLIC_KEY cle-publique-factice
+run
+refuses "paire VAPID incomplète" NOTIFICATION_VAPID_PRIVATE_KEY
+
+# SC-PROD-304 : informations légales complètes.
+for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact \
+  logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do
+  for case_ in absent vide acompleter; do
+    fresh
+    case "$case_" in
+      absent) jq "del(.$field)" "$T/legal.json" > "$T/l" ;;
+      vide) jq ".$field = \"  \"" "$T/legal.json" > "$T/l" ;;
+      acompleter) jq ".$field = \"À compléter\"" "$T/legal.json" > "$T/l" ;;
+    esac
+    mv "$T/l" "$T/legal.json"
+    run
+    refuses "legal.json, $field $case_" "$field"
+  done
+done
+fresh
+echo '{' > "$T/legal.json"
+run
+refuses "legal.json illisible" legal.json
+fresh
+rm -f "$T/legal.json"
+run
+refuses "legal.json absent" legal.json
+
+O="$(env -i PATH="$PATH" /bin/bash "$CHECK" "$T/inexistant" 2>&1)"
+R=$?
+if [ "$R" != 0 ]; then ok; else bad "fichier de configuration absent accepté"; fi
+
+echo "check-config : $N OK, $K échec(s)"
+[ "$K" = 0 ] && [ "$N" -gt 0 ]

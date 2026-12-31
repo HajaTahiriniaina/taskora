@@ -124,6 +124,16 @@ public final class User {
   }
 
   /**
+   * Même compte avec un autre hash ; this reste inchangé.
+   *
+   * @param newPassword hash du nouveau mot de passe
+   * @return nouvel état
+   */
+  public User withPassword(HashedPassword newPassword) {
+    return new User(id, email, name, newPassword, avatarColor, roles, createdAt);
+  }
+
+  /**
    * Valide tout dans l'ordre (A8, E15, E18, E21) et produit un nouvel état ; this reste inchangé.
    */
   public ProfileUpdateResult updateProfile(ProfileUpdate update, PasswordHashing hashing) {

@@ -1679,3 +1679,14 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
   2. Contrôle et Flyway dans un seul conteneur : on ne peut pas poser la référence en sautant le contrôle.
   3. Aucun téléchargement hors registre ; les deux images sont épinglées par empreinte et existent en amd64 et arm64.
 - **Conséquences** : la référence (version 1) est copiée à la construction et `05-taskora-schema.sql` est figé ; reconstruire l'image à chaque mise à jour. Exploitation : [docs/ci/README.md](../ci/README.md).
+
+## 15. Mise en production du web (lot 1, BackAli, 31/12/2026)
+
+### P-ADR-2 — Inscription sur invitation et lien de mot de passe
+- **Décision** :
+  1. Jeton de [mise-en-production.md](../specs/mise-en-production.md) : code **copié** dans identity (émission et contrôle) et board (émission de `signup` seule), sans module partagé, comme A-ATT-5 : les images ne copient que leur module. Les deux copies sont tenues par `docs/contracts/fixtures/signup-token/vectors.json`.
+  2. Clé de `reset` : `HMAC-SHA256(SIGNUP_INVITE_SECRET, "taskora:reset-key:" + hachage actuel)`, 32 octets bruts. Aucune table : le lien meurt avec le hachage. Écriture conditionnée au hachage lu, donc un seul gagnant en cas de demandes simultanées.
+  3. Contrôle du jeton d'inscription après la forme des champs et avant toute lecture du compte (SC-PROD-103). Pour `reset`, le compte est toujours cherché et une signature toujours calculée, avec un hachage factice s'il est inconnu.
+  4. identity refuse de démarrer sur un mode inconnu, ou en mode invitation sans secret valable ; un secret posé mais trop court ou égal à un autre secret du service est refusé dans les deux modes. board démarre toujours : secret inutilisable = aucun `signupToken`, cause journalisée sans valeur (comme I-ADR-10 point 1).
+  5. `--identity.invite=ADRESSE` et `--identity.reset-link=ADRESSE` : sans serveur HTTP ni tâche planifiée, lien sur la sortie standard seule, code 0 ou 1. Une option apparentée mal écrite rend 1 et ne démarre pas le service.
+- **Limites** : un lien d'inscription ne se révoque pas avant 7 jours (sauf changement du secret) ; changer de mot de passe ne coupe pas les sessions.

@@ -51,7 +51,11 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 @Import(TestClockConfig.class)
 @TestPropertySource(
-    properties = {"identity.password.bcrypt-cost=4", "INVITATION_CLAIM_URL=http://127.0.0.1:9"})
+    properties = {
+      "identity.password.bcrypt-cost=4",
+      "INVITATION_CLAIM_URL=http://127.0.0.1:9",
+      "TASKORA_REGISTRATION=public"
+    })
 class SymfonyDataContractIT {
   private static final MutableClock CLOCK = TestClockConfig.CLOCK;
   private static final JsonMapper JSON = JsonMapper.builder().build();

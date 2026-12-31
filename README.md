@@ -16,6 +16,10 @@ cp .env.example .env    # puis remplacer chaque « change_me_… » (openssl ran
 docker compose up -d --build
 ```
 
+Inscription : sur invitation par défaut (`TASKORA_REGISTRATION=invitation`, `SIGNUP_INVITE_SECRET` obligatoire). Premier compte : `docker compose run --rm identity --identity.invite=ADRESSE` affiche un lien valable 7 jours ; mot de passe perdu : `--identity.reset-link=ADRESSE`, 1 heure. `TASKORA_REGISTRATION=public` ouvre l'inscription à tous (pas sur Internet pour l'instant).
+
+**Mise à jour d'une installation existante** : avant de reconstruire identity et board, ajouter au `.env` soit `SIGNUP_INVITE_SECRET` (`openssl rand -hex 32`), `TASKORA_PUBLIC_URL` et, au besoin, `TASKORA_INVITERS`, soit `TASKORA_REGISTRATION=public`. Sans cela, identity refuse de démarrer et plus personne ne se connecte. Créer les comptes des adresses de `TASKORA_INVITERS` avant de les y inscrire : l'adresse d'un compte n'est pas vérifiée. Pour redonner un lien expiré : annuler l'invitation puis réinviter, ou `--identity.invite`.
+
 - Application : http://localhost:8080 (API : http://localhost:8080/api)
 - MariaDB : 127.0.0.1:3307
 

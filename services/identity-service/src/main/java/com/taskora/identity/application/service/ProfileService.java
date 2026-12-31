@@ -17,6 +17,7 @@ import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Lecture et modification du profil (A8). */
@@ -55,13 +56,15 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
 
   @Override
   public UserView get(UserId id) {
-    return UserViews.of(load(id));
+    return UserViews.of(require(users.findById(id)));
   }
 
   @Override
   public UserView update(UserId id, ProfileUpdate update) {
     return unitOfWork.inTransaction(() -> {
-      User current = load(id);
+      // Première lecture de la transaction, verrouillante : update() réécrit nom, couleur et hash
+      // ensemble. Même ordre de verrous que PasswordResetService (user_account puis taskora.user).
+      User current = require(users.findByIdForUpdate(id));
       // Toute la validation a lieu ici ; une exception n'écrit rien (A8, SC-IDENT-019).
       ProfileUpdateResult result = current.updateProfile(update, hasher);
       if (!result.anyChange()) {
@@ -85,9 +88,7 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
   }
 
   /** Compte disparu entre la validation du jeton et l'appel : même refus que le filtre. */
-  private User load(UserId id) {
-    return users
-        .findById(id)
-        .orElseThrow(() -> new TokenRejectedException(TokenRejection.ACCOUNT_NOT_FOUND));
+  private static User require(Optional<User> found) {
+    return found.orElseThrow(() -> new TokenRejectedException(TokenRejection.ACCOUNT_NOT_FOUND));
   }
 }

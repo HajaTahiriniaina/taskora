@@ -34,6 +34,58 @@ tags:
   - name: profile
 security: []
 paths:
+  /auth/config:
+    get:
+      tags: [auth]
+      operationId: getAuthConfig
+      summary: Connaître le mode d'inscription
+      description: Public. Valeur de `TASKORA_REGISTRATION`, fixée au démarrage. Aucune autre information n'est donnée.
+      x-scenarios: [SC-PROD-101, SC-PROD-104, SC-PROD-112]
+      responses:
+        '200':
+          description: Mode en vigueur
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthConfig' }
+              examples:
+                invitation: { value: { registration: invitation } }
+                public: { value: { registration: public } }
+  /auth/password-reset:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Choisir un nouveau mot de passe avec un lien
+      description: |
+        Public. Ordre des contrôles : corps = objet JSON → type des champs présents `token`, `password` (chaîne
+        JSON, `null` refusé, E17) → mot de passe (≥ 8 points de code, puis ≤ 4096 octets UTF-8 ; clé absente = `""`)
+        → jeton. Aucun de ces contrôles de forme ne dépend du compte.
+        Jeton absent, mal formé, falsifié, expiré, d'un autre usage, déjà servi, périmé par un changement de mot de
+        passe, compte inconnu ou `SIGNUP_INVITE_SECRET` non posé : même 400, même corps, rien n'est modifié.
+        Deux demandes simultanées avec le même jeton : une seule réussit. Pas de connexion automatique ; les
+        sessions ouvertes ne sont pas coupées.
+      x-scenarios: [SC-PROD-107, SC-PROD-108]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
+            examples:
+              nominal: { value: { token: charge.signature, password: nouveaumdp1 } }
+      responses:
+        '204':
+          description: Mot de passe remplacé, sans corps
+        '400':
+          description: Corps, mot de passe ou jeton refusé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                linkRejected: { value: { error: "Ce lien n'est plus valable. Demandez-en un nouveau." } }
+                invalidJson: { value: { error: JSON invalide. } }
+                fieldNotString: { value: { error: 'Le champ "token" doit être une chaîne de caractères.' } }
+                passwordTooShort: { value: { error: Le mot de passe doit contenir au moins 8 caractères. } }
+                passwordTooLong: { value: { error: Le mot de passe ne doit pas dépasser 4096 octets. } }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
   /auth/register:
     post:
       tags: [auth]
@@ -44,13 +96,16 @@ paths:
         E16/E20) → type des champs présents `name`, `email`, `password` (chaîne JSON,
         `null` refusé, E17) → `name` → `email` (obligatoire, troncature à 180, minuscules, puis format
         `FILTER_VALIDATE_EMAIL` de PHP) → mot de passe (≥ 8 points de code, puis ≤ 4096 octets UTF-8, E15)
+        → en mode `invitation` seulement, `inviteToken` (403, avant toute recherche du compte)
         → unicité (collation `utf8mb4_unicode_ci` : casse, accents et espaces finaux ignorés).
+        `inviteToken` absent, `null`, non chaîne, falsifié, expiré, d'un autre usage ou émis pour un autre e-mail
+        que l'e-mail normalisé : même 403. En mode `public`, il est ignoré quelle que soit sa valeur.
         Les clés inconnues sont ignorées.
         Effet de bord : consommation des invitations en attente pour cet e-mail (adhésion `member`
         + notification `board_invite`), synchrone au mieux, rejouée par l'outbox sinon
         (voir identity-service.internal.yaml). La réponse est 201 même si cette consommation est différée.
         Les inscriptions concurrentes avec le même e-mail donnent un seul compte ; les autres reçoivent 409.
-      x-scenarios: [SC-IDENT-001, SC-IDENT-002, SC-IDENT-003, SC-IDENT-004, SC-IDENT-005, SC-IDENT-006, SC-IDENT-010, SC-IDENT-023, SC-IDENT-024, SC-IDENT-028, SC-IDENT-029, SC-IDENT-030, SC-IDENT-035]
+      x-scenarios: [SC-IDENT-001, SC-IDENT-002, SC-IDENT-003, SC-IDENT-004, SC-IDENT-005, SC-IDENT-006, SC-IDENT-010, SC-IDENT-023, SC-IDENT-024, SC-IDENT-028, SC-IDENT-029, SC-IDENT-030, SC-IDENT-035, SC-PROD-101, SC-PROD-102, SC-PROD-103, SC-PROD-104]
       requestBody:
         required: true
         content:
@@ -105,6 +160,14 @@ paths:
                   summary: plus de 4096 octets UTF-8 — E15 (SC-IDENT-028)
                   value: { error: Le mot de passe ne doit pas dépasser 4096 octets. }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '403':
+          description: Mode invitation, sans jeton valable pour cet e-mail ; même réponse que le compte existe ou non (SC-PROD-101, 103)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                invitationRequired:
+                  value: { error: "L'inscription se fait sur invitation. Demandez un nouveau lien à la personne qui vous a invité." }
         '409':
           description: E-mail déjà utilisé (SC-IDENT-002)
           content:
@@ -358,6 +421,18 @@ components:
       properties:
         name: { type: string, description: obligatoire après trim ; tronqué à 120 }
         email: { type: string, description: obligatoire après trim ; tronqué à 180 puis mis en minuscules }
+        password: { type: string, description: 'au moins 8 points de code, au plus 4096 octets UTF-8 (E15)' }
+        inviteToken: { description: 'chaîne ; jeton `signup` du lien /register#invite=…, exigé en mode invitation, ignoré en mode public (docs/contracts/fixtures/signup-token)' }
+    AuthConfig:
+      type: object
+      additionalProperties: false
+      required: [registration]
+      properties:
+        registration: { type: string, enum: [invitation, public] }
+    PasswordResetRequest:
+      type: object
+      properties:
+        token: { type: string, description: 'jeton `reset` du lien /reset-password#token=…' }
         password: { type: string, description: 'au moins 8 points de code, au plus 4096 octets UTF-8 (E15)' }
     LoginRequest:
       type: object

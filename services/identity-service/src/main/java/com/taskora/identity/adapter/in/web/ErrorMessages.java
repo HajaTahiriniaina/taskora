@@ -7,6 +7,10 @@ public final class ErrorMessages {
       "Un compte existe déjà avec cette adresse e-mail.";
   public static final String REGISTRATION_UNAVAILABLE =
       "Inscription momentanément impossible, réessayez dans quelques instants.";
+  public static final String INVITATION_REQUIRED =
+      "L'inscription se fait sur invitation. Demandez un nouveau lien à la personne qui vous a"
+          + " invité.";
+  public static final String LINK_REJECTED = "Ce lien n'est plus valable. Demandez-en un nouveau.";
   public static final String WRONG_CURRENT_PASSWORD = "Mot de passe actuel incorrect.";
   public static final String PASSWORD_TOO_LONG =
       "Le mot de passe ne doit pas dépasser 4096 octets.";
