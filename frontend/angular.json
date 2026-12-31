@@ -114,6 +114,7 @@
               "src/**/*.ts",
               "src/**/*.html",
               "e2e/**/*.ts",
+              "testing/**/*.ts",
               "playwright.config.ts",
               "vitest.config.ts"
             ]
@@ -125,6 +126,7 @@
             "tsConfig": "tsconfig.spec.json",
             "runner": "vitest",
             "runnerConfig": "vitest.config.ts",
+            "setupFiles": ["testing/jsdom.ts"],
             "include": ["**/*.spec.ts"],
             "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": ["src/**/*.spec.ts"],
