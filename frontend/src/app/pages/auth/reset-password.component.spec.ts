@@ -259,3 +259,51 @@ describe('/reset-password', () => {
     expectNoTrace();
   });
 });
+
+describe('/reset-password : autre lien et visiteur connecté', () => {
+  beforeAll(async () => {
+    // /boards est chargé d'avance : l'arrivée après le 204 est alors immédiate.
+    for (const route of routes) {
+      for (const child of route.children ?? []) await child.loadComponent?.();
+    }
+  });
+
+  it('SC-PROD-108 (front) — lien B collé pendant l’envoi du lien A : envoi de A abandonné, formulaire de B utilisable aussitôt', async () => {
+    const other = 'autre-jeton-factice.autre-signature-factice';
+    await start(`/reset-password#token=${TOKEN}`);
+    const pending = await submit();
+
+    window.location.hash = `token=${other}`;
+    await vi.waitFor(() => expect(window.location.hash).toBe(''));
+    await settle();
+
+    // Désabonnée : la réponse de A ne peut plus donner ni erreur, ni message, ni navigation.
+    expect(pending.cancelled, 'requête de A abandonnée').toBe(true);
+    expect(root().querySelector('.spinner'), 'plus d’état d’envoi').toBeNull();
+    expect(alertText()).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router().url).toBe('/reset-password');
+
+    const req = await submit('un-autre-mot-de-passe');
+    expect(req.request.body).toEqual({ password: 'un-autre-mot-de-passe', token: other });
+    req.flush({ error: EXPIRED }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    expect(alertText()).toBe(EXPIRED);
+  });
+
+  it('SC-PROD-108 (front) — visiteur connecté, 204 : session inchangée, « Mot de passe changé. », arrivée sur /boards', async () => {
+    await start(`/reset-password#token=${TOKEN}`, { loggedIn: true });
+
+    const req = await submit();
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    // /login est refusé par guestGuard à un visiteur connecté, qui arrive sur ses tableaux.
+    await vi.waitFor(() => expect(router().url).toBe('/boards'));
+    await settle();
+    http().match(() => true); // requêtes de l'application connectée
+
+    expect(toast.success).toHaveBeenCalledWith(CHANGED);
+    expect(localStorage.getItem('taskora.token')).toBe(SESSION_TOKEN);
+    expect(localStorage.getItem('taskora.user')).toBe(SESSION_USER);
+    expectNoTrace();
+  });
+});

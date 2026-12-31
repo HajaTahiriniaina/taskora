@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
+import vectors from '../../../../../docs/contracts/fixtures/signup-token/vectors.json';
 import { base64url, inviteToken, signSegment } from '../../../../e2e/support/invite-token';
 import { App } from '../../app';
 import { appConfig } from '../../app.config';
@@ -586,5 +587,111 @@ describe('/register#invite=', () => {
     expect(text()).not.toContain(EMAIL);
     expectNoTokenInAddress(token);
     expect(localStorage.getItem('taskora.token')).toBe(SESSION_TOKEN);
+  });
+});
+
+// Vecteur commun à identity, board et au front : lu depuis le contrat, aucune valeur recopiée ici.
+describe('/register#invite= : vecteur commun du jeton', () => {
+  const signups = vectors.valid.filter((v) => v.usage === 'signup');
+  const resets = vectors.valid.filter((v) => v.usage === 'reset');
+
+  it('SC-PROD-110 — vecteur commun : des jetons valides signup et reset et des cas refusés sont bien présents', () => {
+    // Aucun écran ici : seul le contrôle des requêtes, commun au fichier, a besoin du TestBed.
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    // Sans ce contrôle, les tableaux de cas ci-dessous pourraient être vides et ne rien tester.
+    expect(signups.length, 'valid, usage signup').toBeGreaterThan(0);
+    expect(resets.length, 'valid, usage reset').toBeGreaterThan(0);
+    expect(vectors.rejected.length, 'rejected').toBeGreaterThan(0);
+    for (const vector of [...signups, ...resets]) {
+      expect(vector.email).toContain('@');
+      expect(vector.token.split('.')).toHaveLength(2);
+    }
+    for (const vector of vectors.rejected) {
+      expect(typeof vector.case).toBe('string');
+      expect(typeof vector.token).toBe('string');
+    }
+    expect(vectors.rejected.some((v) => v.token !== '')).toBe(true);
+  });
+
+  it.each(signups)(
+    'SC-PROD-110 — vecteur commun, jeton signup valide (%#) : adresse préremplie et verrouillée, jeton brut envoyé',
+    async ({ email, token }) => {
+      await start(`/register#invite=${token}`);
+
+      expect(field('Adresse e-mail').value).toBe(email);
+      expect(field('Adresse e-mail').readOnly).toBe(true);
+      expectNoTokenInAddress(token);
+
+      const req = await register();
+      expect(wireBody(req)['email']).toBe(email);
+      expect(wireBody(req)['inviteToken']).toBe(token);
+      req.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    },
+  );
+
+  it.each(resets)(
+    'SC-PROD-110 — vecteur commun, jeton reset valide présenté à l’inscription (%#) : e-mail libre',
+    async ({ token }) => {
+      await start(`/register#invite=${token}`);
+
+      expect(field('Adresse e-mail').value).toBe('');
+      expect(field('Adresse e-mail').readOnly).toBe(false);
+      expectNoTokenInAddress(token);
+
+      const req = await register('saisie@example.com');
+      expect(wireBody(req)['inviteToken']).toBe(token);
+      req.flush({ error: REFUSED }, { status: 403, statusText: 'Forbidden' });
+    },
+  );
+
+  // Le front ne juge pas la signature : certains refusés restent lisibles (adresse verrouillée).
+  it.each(vectors.rejected)(
+    'SC-PROD-110 — vecteur commun, cas refusé « $case » : écran utilisable, le serveur tranche',
+    async ({ token }) => {
+      await start(`/register#invite=${token}`);
+      // Fragment vide : comme sans jeton, le formulaire attend la configuration.
+      if (token === '') await answerConfig('public');
+
+      expect(heading()).toBe('Créer un compte');
+      expect(alertText()).toBeNull();
+      const email = field('Adresse e-mail');
+      const locked = email.readOnly;
+      expect(email.value !== '', 'verrouillée si et seulement si préremplie').toBe(locked);
+      if (token !== '') expectNoTokenInAddress(token);
+
+      const req = await register(locked ? undefined : 'saisie@example.com');
+      expect(wireBody(req)['inviteToken']).toBe(token === '' ? undefined : token);
+      req.flush({ error: REFUSED }, { status: 403, statusText: 'Forbidden' });
+      await settle();
+      expect(alertText()).toBe(REFUSED);
+    },
+  );
+});
+
+describe('/register#invite= : autre lien pendant l’envoi', () => {
+  it('SC-PROD-110 — lien B collé pendant l’envoi du lien A : envoi de A abandonné, formulaire de B utilisable aussitôt', async () => {
+    const first = await inviteToken('camille@example.com');
+    const second = await inviteToken('dominique@example.com');
+    await start(`/register#invite=${first}`);
+    const pending = await register();
+
+    await paste(`invite=${second}`);
+    await vi.waitFor(() => {
+      expect(field('Adresse e-mail').value).toBe('dominique@example.com');
+      expect(window.location.hash).toBe('');
+    });
+    await settle();
+
+    // Désabonnée : la réponse de A ne peut plus donner ni erreur, ni session, ni navigation.
+    expect(pending.cancelled, 'requête de A abandonnée').toBe(true);
+    expect(root().querySelector('.spinner'), 'plus d’état d’envoi').toBeNull();
+    expect(alertText()).toBeNull();
+    expect(localStorage.getItem('taskora.token')).toBeNull();
+    expect(router().url).toBe('/register');
+
+    const req = await register();
+    expect(wireBody(req)['email']).toBe('dominique@example.com');
+    expect(wireBody(req)['inviteToken']).toBe(second);
+    req.flush({ error: REFUSED }, { status: 403, statusText: 'Forbidden' });
   });
 });
