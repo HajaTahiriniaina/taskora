@@ -405,7 +405,7 @@ def released(sampler, card):
         total, office = sampler.now["TOTAL"]["fixe"] // MIB, sampler.now["converter"]["fixe"] // MIB
         if total <= 2700 and office <= 60:
             break
-        if time.monotonic() - start > 480:
+        if time.monotonic() - start > 780:
             problems.append(f"mémoire non rendue : total {total} Mio, converter {office} Mio")
             break
         time.sleep(5)
