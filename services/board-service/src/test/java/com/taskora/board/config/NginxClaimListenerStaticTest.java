@@ -887,9 +887,9 @@ class NginxClaimListenerStaticTest {
             publicServer().blocks("location").stream()
                 .filter(l -> !l.allDirectives("proxy_connect_timeout").isEmpty())
                 .filter(l -> !relayed.contains(l))
-                .map(Block::headerText))
-        .as("emplacements hors des 15 (dont /uploads/) sans proxy_connect_timeout")
-        .isEmpty();
+                .map(l -> l.headerText() + " " + connectTimeouts(l)))
+        .as("hors des 15 : contrôle interne du jeton seul (SC-PROD-209), jamais /uploads/")
+        .containsExactly("location = /_jeton [5s]");
     assertThat(
             relayed.stream()
                 .filter(l ->
