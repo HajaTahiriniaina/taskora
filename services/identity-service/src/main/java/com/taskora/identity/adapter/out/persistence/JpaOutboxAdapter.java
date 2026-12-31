@@ -22,7 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Outbox transactionnelle (A11) : charges au format du contrat interne (UserRegistered,
- * UserProfileUpdated, InvitationClaimRequest), dates en UTC.
+ * UserProfileUpdated, InvitationClaimRequest), dates en UTC. Seul un claim non livré porte une
+ * donnée personnelle, l'e-mail (SC-IDENT-037).
  */
 public class JpaOutboxAdapter implements OutboxPort {
   static final String DESTINATION_SYMFONY = "symfony-invitations";
@@ -31,6 +32,10 @@ public class JpaOutboxAdapter implements OutboxPort {
   static final String STATUS_PENDING = "PENDING";
   static final String STATUS_HELD = "HELD";
   private static final int LAST_ERROR_MAX = 255;
+
+  /** Version des charges d'événement : 2 depuis le retrait du nom et de l'e-mail. */
+  private static final int EVENT_VERSION = 2;
+
   private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final DateTimeFormatter OCCURRED_AT =
       DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssxxx");
@@ -46,19 +51,16 @@ public class JpaOutboxAdapter implements OutboxPort {
   public void appendEvent(DomainEvent event) {
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("eventId", event.eventId().toString());
-    payload.put("version", 1);
+    payload.put("version", EVENT_VERSION);
     payload.put("occurredAt", OCCURRED_AT.format(event.occurredAt().atOffset(ZoneOffset.UTC)));
     payload.put("userId", event.userId().value());
     String type =
         switch (event) {
           case UserRegistered registered -> {
-            payload.put("email", registered.email());
-            payload.put("name", registered.name());
             payload.put("avatarColor", registered.avatarColor());
             yield "UserRegistered";
           }
           case UserProfileUpdated updated -> {
-            payload.put("name", updated.name());
             payload.put("avatarColor", updated.avatarColor());
             payload.put("changed", updated.changed());
             yield "UserProfileUpdated";

@@ -25,10 +25,11 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxMessageEntity, 
           + " FOR UPDATE SKIP LOCKED")
   Optional<OutboxMessageEntity> lockPending(@Param("eventId") String eventId);
 
+  /** Une seule écriture : jamais de message livré qui porte encore l'e-mail (SC-IDENT-037). */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
-  @Query(
-      "UPDATE OutboxMessageEntity m SET m.status = 'DELIVERED', m.deliveredAt = :at,"
-          + " m.lastError = null WHERE m.eventId = :eventId")
+  @NativeQuery(
+      "UPDATE outbox_message SET status = 'DELIVERED', delivered_at = :at, last_error = NULL,"
+          + " payload = JSON_REMOVE(payload, '$.email') WHERE event_id = :eventId")
   int markDelivered(@Param("eventId") String eventId, @Param("at") LocalDateTime at);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
