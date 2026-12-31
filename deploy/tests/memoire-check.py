@@ -407,7 +407,16 @@ def state():
     for service in SERVICES:
         container = run("docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={PROJECT}",
                         "--filter", f"label=com.docker.compose.service={service}", "--filter", "label=com.docker.compose.oneoff=False").split()  # fmt: skip
-        rows[service] = run("docker", "inspect", "-f", "{{.Id}} {{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}healthy{{end}} {{.RestartCount}} {{.State.OOMKilled}} {{.HostConfig.Memory}}", *container).split()
+        seen = json.loads(run("docker", "inspect", *container))[0]
+        status = seen["State"]
+        rows[service] = (
+            seen["Id"],
+            status["Status"],
+            (status.get("Health") or {"Status": "healthy"})["Status"],
+            str(seen["RestartCount"]),
+            str(status["OOMKilled"]).lower(),
+            seen["HostConfig"]["Memory"],
+        )
     return rows
 
 
@@ -444,7 +453,7 @@ def table(sampler, limits, phases):
 
 def main(folder):
     before = state()
-    limits = {service: int(row[5]) for service, row in before.items()}
+    limits = {service: row[5] for service, row in before.items()}
     sampler = Sampler()
     sampler.start()
     time.sleep(45)
