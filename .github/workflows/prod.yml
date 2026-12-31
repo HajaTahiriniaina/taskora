@@ -47,6 +47,11 @@ jobs:
         run: deploy/tests/ci-env.sh "$GITHUB_WORKSPACE" taskora-ci.local/taskora
       - name: Contrôle de la configuration
         run: deploy/check-config.sh .env
+      # Caddy a besoin des ports 80 et 443 : dire qui les tient, le cas échéant.
+      - name: Ports 80 et 443 du runner
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
+          docker ps --format '{{.Names}} {{.Ports}}'
       - name: Démarrer la pile
         run: docker compose up -d --build
       - name: Attendre la pile
