@@ -38,21 +38,26 @@ done
 
 "$adb" shell settings put global hide_error_dialogs 1
 
-# sys.boot_completed précède la fin réelle du démarrage : attendre que les gestionnaires de paquets et de fenêtres
-# répondent en moins de 5 s, six fois de suite. Au-delà de 4 min, avertir et laisser les parcours décider.
+# sys.boot_completed précède la fin réelle du démarrage : 30 à 75 tâches s'exécutent encore. Attendre que les
+# gestionnaires de paquets et de fenêtres répondent en moins de 5 s avec 8 tâches actives au plus (4e champ de
+# /proc/loadavg), trois fois de suite. Au-delà de 4 min, avertir et laisser les parcours décider.
 deadline=$((SECONDS + 240))
-prompt=0
-while [ "$prompt" -lt 6 ]; do
+calm=0
+while [ "$calm" -lt 3 ]; do
   if [ "$SECONDS" -ge "$deadline" ]; then
-    echo "::warning::émulateur encore lent après 4 min"
+    echo "::warning::émulateur encore occupé après 4 min"
     break
   fi
-  if timeout 5 "$adb" shell 'pm path android && wm size' >/dev/null 2>&1; then
-    prompt=$((prompt + 1))
+  load=$(timeout 5 "$adb" shell 'pm path android >/dev/null && wm size >/dev/null && cat /proc/loadavg' 2>/dev/null |
+    tr -d '\r' || true)
+  active=${load%%/*}
+  active=${active##* }
+  if [[ "$active" =~ ^[0-9]+$ ]] && [ "$active" -le 8 ]; then
+    calm=$((calm + 1))
   else
-    prompt=0
+    calm=0
   fi
-  echo "réponses rapides : $prompt/6, charge : $(timeout 5 "$adb" shell cat /proc/loadavg 2>/dev/null | tr -d '\r' || true)"
+  echo "calme : $calm/3, charge : ${load:-aucune réponse}"
   sleep 5
 done
 
