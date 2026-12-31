@@ -135,15 +135,20 @@ function section(root: HTMLElement, title: string): DocumentFragment {
   return range.cloneContents();
 }
 
-/** La page avec une lecture de legal.json laissée en attente : le texte fixe n'en dépend pas. */
-function render(): HTMLElement {
+/** La page, avec la réponse de legal.json ; sans réponse, la lecture reste en attente. */
+function render(legalJson?: string): HTMLElement {
   TestBed.configureTestingModule({
     imports: [PrivacyComponent],
     providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
   });
   const fixture = TestBed.createComponent(PrivacyComponent);
   fixture.detectChanges();
-  TestBed.inject(HttpTestingController).match('/legal.json');
+  const requests = TestBed.inject(HttpTestingController).match('/legal.json');
+  if (legalJson !== undefined) {
+    expect(requests).toHaveLength(1);
+    requests[0].flush(legalJson);
+    fixture.detectChanges();
+  }
   return fixture.nativeElement as HTMLElement;
 }
 
@@ -189,9 +194,9 @@ describe('PrivacyComponent', () => {
   });
 
   it.each(DEFINITIONS)(
-    'SC-PROD-603 — « %s » : libellés, valeurs et « À compléter »',
+    'SC-PROD-603 — « %s », legal.json vide : libellés, valeurs et « À compléter »',
     (title, pairs) => {
-      const terms = Array.from(section(render(), title).querySelectorAll('dt'), (dt) => [
+      const terms = Array.from(section(render('{}'), title).querySelectorAll('dt'), (dt) => [
         clean(dt.textContent),
         clean(dt.nextElementSibling?.textContent),
       ]);

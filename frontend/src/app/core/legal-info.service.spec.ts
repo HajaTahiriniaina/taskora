@@ -11,23 +11,35 @@ import { ToastService } from './toast.service';
 // Lot 6 (docs/specs/mise-en-production.md) : GET /legal.json. Valeurs toutes fictives.
 
 const EMPTY: LegalInfo = {
+  backupRetention: null,
   contactEmail: null,
+  dataCountry: null,
   editorAddress: null,
   editorName: null,
   hostAddress: null,
   hostContact: null,
   hostName: null,
+  legalBasis: null,
+  logRetention: null,
   publicationDirector: null,
+  requestDelay: null,
+  supervisoryAuthority: null,
 };
 
 const FULL: LegalInfo = {
+  backupRetention: 'Sauvegardes : durée fictive',
   contactEmail: 'contact@exemple.invalid',
+  dataCountry: 'Pays fictif',
   editorAddress: '1 rue Fictive\n00000 Villefictive',
   editorName: 'Éditeur Fictif',
   hostAddress: '2 rue Inventée',
   hostContact: 'hebergeur@exemple.invalid',
   hostName: 'Hébergeur Fictif',
+  legalBasis: 'Base légale fictive',
+  logRetention: 'Journaux : durée fictive',
   publicationDirector: 'Direction Fictive',
+  requestDelay: 'Délai fictif',
+  supervisoryAuthority: 'Autorité fictive',
 };
 
 /** Jeton de test non expiré, à signature factice. */
@@ -70,7 +82,7 @@ describe('LegalInfoService', () => {
     localStorage.clear();
   });
 
-  it('SC-PROD-602 — GET /legal.json, réponse lue en texte ; les 7 champs rendus tels quels', () => {
+  it('SC-PROD-602 — GET /legal.json, réponse lue en texte ; les 13 champs rendus tels quels', () => {
     const { errors, http, values } = setup();
 
     const request = http.expectOne('/legal.json');
@@ -92,7 +104,7 @@ describe('LegalInfoService', () => {
     request.flush(JSON.stringify(FULL));
   });
 
-  it('SC-PROD-602 — 401 en session : 7 champs null, aucun toast, aucune déconnexion', () => {
+  it('SC-PROD-602 — 401 en session : 13 champs null, aucun toast, aucune déconnexion', () => {
     const token = fakeToken();
     localStorage.setItem('taskora.token', token);
     const { errors, logout, toast, values } = answer('{"error":"Non autorisé."}', 401);
@@ -105,7 +117,7 @@ describe('LegalInfoService', () => {
   });
 
   it.each([404, 500])(
-    'SC-PROD-602 — statut %i : 7 champs null, sans erreur émise ni toast',
+    'SC-PROD-602 — statut %i : 13 champs null, sans erreur émise ni toast',
     (status) => {
       // Corps complet : seul le statut doit décider.
       const { errors, toast, values } = answer(JSON.stringify(FULL), status);
@@ -116,7 +128,7 @@ describe('LegalInfoService', () => {
     },
   );
 
-  it('SC-PROD-602 — erreur réseau : 7 champs null, sans erreur émise ni toast', () => {
+  it('SC-PROD-602 — erreur réseau : 13 champs null, sans erreur émise ni toast', () => {
     const { errors, http, toast, values } = setup();
 
     http.expectOne('/legal.json').error(new ProgressEvent('error'));
@@ -136,7 +148,7 @@ describe('LegalInfoService', () => {
     ['booléen', 'true'],
     ['chaîne', '"Éditeur Fictif"'],
     ['objet vide', '{}'],
-  ])('SC-PROD-602 — %s : 7 champs null, sans erreur émise', (_label, body) => {
+  ])('SC-PROD-602 — %s : 13 champs null, sans erreur émise', (_label, body) => {
     const { errors, values } = answer(body);
 
     expect(values).toEqual([EMPTY]);

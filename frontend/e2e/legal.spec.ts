@@ -16,13 +16,19 @@ const SCREENS = ['/', '/login', '/register'];
 const ALL_PATHS = [...SCREENS, ...LINKS.map((l) => l.path)];
 
 const INFO = {
+  backupRetention: 'Sauvegardes : durée fictive',
   contactEmail: 'contact.tres.long.sans.aucune.coupure@sous-domaine.exemple.invalid',
+  dataCountry: 'Pays fictif',
   editorAddress: '1 rue Fictive\n00000 Villefictive',
   editorName: 'Éditeur Fictif',
   hostAddress: '2 rue Inventée',
   hostContact: 'hebergeur@exemple.invalid',
   hostName: 'Hébergeur Fictif',
+  legalBasis: 'Base légale fictive',
+  logRetention: 'Journaux : durée fictive',
   publicationDirector: 'Direction Fictive',
+  requestDelay: 'Délai fictif',
+  supervisoryAuthority: 'Autorité fictive',
 };
 
 const legalNav = (page: Page) => page.getByRole('navigation', { name: 'Informations légales' });
@@ -103,9 +109,21 @@ test(
     await expect(definitions(page).nth(1)).toHaveCSS('white-space', 'pre-line');
 
     await page.goto('/confidentialite');
-    for (const value of [INFO.editorName, INFO.contactEmail, INFO.hostName]) {
+    for (const value of [
+      INFO.editorName,
+      INFO.contactEmail,
+      INFO.hostName,
+      INFO.logRetention,
+      INFO.backupRetention,
+      INFO.legalBasis,
+      INFO.supervisoryAuthority,
+      INFO.dataCountry,
+      INFO.requestDelay,
+    ]) {
       await expect(definitions(page).filter({ hasText: value })).toBeVisible();
     }
+    // Fichier complet : plus aucune valeur à compléter.
+    await expect(definitions(page).filter({ hasText: 'À compléter' })).toHaveCount(0);
   },
 );
 
@@ -129,6 +147,8 @@ test(
     for (const index of [0, 1, 2, 3]) {
       await expect(definitions(page).nth(index)).toHaveText('À compléter');
     }
+    // Avec les durées de conservation (2) et les droits (4).
+    await expect(definitions(page).filter({ hasText: 'À compléter' })).toHaveCount(10);
   },
 );
 

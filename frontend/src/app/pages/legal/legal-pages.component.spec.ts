@@ -13,13 +13,19 @@ import { PrivacyComponent } from './privacy.component';
 // Lot 6 : mentions légales et confidentialité. Valeurs toutes fictives.
 
 const INFO = {
+  backupRetention: 'Sauvegardes : durée fictive',
   contactEmail: 'contact@exemple.invalid',
+  dataCountry: 'Pays fictif',
   editorAddress: '1 rue Fictive\n00000 Villefictive',
   editorName: 'Éditeur Fictif',
   hostAddress: '2 rue Inventée',
   hostContact: 'hebergeur@exemple.invalid',
   hostName: 'Hébergeur Fictif',
+  legalBasis: 'Base légale fictive',
+  logRetention: 'Journaux : durée fictive',
   publicationDirector: 'Direction Fictive',
+  requestDelay: 'Délai fictif',
+  supervisoryAuthority: 'Autorité fictive',
 };
 
 type Key = keyof typeof INFO;
@@ -40,6 +46,12 @@ const PRIVACY_ROWS: Row[] = [
   ['Responsable de vos données', 'Adresse', 'editorAddress'],
   ['Responsable de vos données', 'Contact', 'contactEmail'],
   ['Responsable de vos données', 'Hébergeur', 'hostName'],
+  ['Durées de conservation', 'Journaux techniques', 'logRetention'],
+  ['Durées de conservation', 'Sauvegardes', 'backupRetention'],
+  ['Vos droits', 'Base légale des traitements', 'legalBasis'],
+  ['Vos droits', 'Autorité de contrôle compétente', 'supervisoryAuthority'],
+  ['Vos droits', 'Pays où se trouvent les données', 'dataCountry'],
+  ['Vos droits', 'Délai de réponse aux demandes', 'requestDelay'],
 ];
 
 const PAGES: [string, Type<unknown>, Row[]][] = [
