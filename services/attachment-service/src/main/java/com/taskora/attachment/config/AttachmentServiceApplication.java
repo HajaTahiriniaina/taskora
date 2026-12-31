@@ -1,13 +1,17 @@
 package com.taskora.attachment.config;
 
 import com.taskora.attachment.adapter.in.cli.StorageCheckRunner;
+import com.taskora.attachment.adapter.in.cli.StorageListRunner;
 import com.taskora.attachment.adapter.in.cli.VerifyCommandRunner;
 import com.taskora.attachment.application.port.in.VerifyAttachmentInvariantsUseCase;
 import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.RandomHexPort;
+import com.taskora.attachment.application.service.ListStoredFilesService;
 import com.taskora.attachment.application.service.StorageCheckService;
+import java.io.PrintStream;
 import java.nio.file.Path;
 import java.security.Security;
+import java.time.Clock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
@@ -31,7 +35,8 @@ import org.springframework.context.annotation.FilterType;
  *       nul, message exact sans valeur) ;
  *   <li>avec {@code --attachment.storage-check}, {@code main} exécute le contrôle du stockage dans
  *       un contexte sans serveur web, sans {@code DataSource} ni Flyway, écrit ses lignes sur la
- *       sortie standard et termine le processus avec le code 0 ou 1 ;
+ *       sortie standard et termine le processus avec le code 0 ou 1 ; {@code
+ *       --attachment.storage-list} (SC-ATTACH-070) fait de même, journaux sur l'erreur standard ;
  *   <li>API sur {@code server.port} (8080), gestion sur {@code management.server.port} (8091),
  *       {@code /actuator/health} seulement.
  * </ul>
@@ -53,7 +58,8 @@ import org.springframework.context.annotation.FilterType;
 public class AttachmentServiceApplication {
 
   /**
-   * Démarre le service, ou la commande {@code --attachment.storage-check}.
+   * Démarre le service, ou une commande ({@code --attachment.storage-check}, {@code
+   * --attachment.storage-list}, {@code --attachment.verify}).
    *
    * @param args arguments
    */
@@ -65,6 +71,9 @@ public class AttachmentServiceApplication {
     Security.setProperty("networkaddress.cache.ttl", "5");
     if (StorageCheckRunner.requested(args)) {
       System.exit(storageCheck(args));
+    }
+    if (StorageListRunner.requested(args)) {
+      System.exit(storageList(args));
     }
     if (VerifyCommandRunner.requested(args)) {
       System.exit(verify(args));
@@ -105,6 +114,32 @@ public class AttachmentServiceApplication {
       // Configuration, base ou schéma refusés : erreur technique, sans valeur dans la sortie.
       IO.println("attachment.verify : erreur technique (" + e.getClass().getSimpleName() + ")");
       return 1;
+    }
+  }
+
+  /**
+   * Liste des fichiers du stockage, dans le même contexte minimal que le contrôle. La sortie
+   * standard est lue par board-service : tout ce que Spring y écrirait part sur l'erreur standard.
+   *
+   * @param args arguments
+   * @return code de sortie (0 ou 1)
+   */
+  static int storageList(String... args) {
+    PrintStream list = System.out;
+    System.setOut(System.err);
+    try (ConfigurableApplicationContext context =
+        new SpringApplicationBuilder(StorageCheckContext.class)
+            .web(WebApplicationType.NONE)
+            .logStartupInfo(false)
+            .run(args)) {
+      ListStoredFilesService service =
+          new ListStoredFilesService(context.getBean(ObjectStoragePort.class), Clock.systemUTC());
+      return new StorageListRunner(service, list, System.err).run();
+    } catch (RuntimeException e) {
+      // Configuration refusée : déjà rapportée par Spring Boot, sans valeur.
+      return 1;
+    } finally {
+      System.setOut(list);
     }
   }
 

@@ -11,7 +11,8 @@ public interface FileUsagePort {
 
   /**
    * Fichiers encore cités quelque part, tous tableaux, corbeille et archives comprises : une pièce
-   * jointe, ou un texte. À appeler dans la transaction, <b>après</b> la suppression.
+   * jointe, ou un texte. À appeler dans la transaction, <b>après</b> la suppression s'il y en a
+   * une.
    *
    * @param objectIds identifiants d'objet ({@code UploadKey#objectId})
    * @return ceux qui servent encore

@@ -11,10 +11,11 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 
 /**
  * Flyway en mode ligne de commande (N3, phase-3-board-workorder-t0-t1.md §14.4 U14-C2,
- * board-migration.md §8) : avec {@code --board.verify} ou {@code --board.outbox-drain} (voir {@link
- * CommandLineMode}), le schéma {@code board} est validé, jamais migré. Une migration en attente ou
- * une somme de contrôle différente fait échouer le démarrage (code de sortie 1), sans toucher à
- * {@code flyway_schema_history}. Le démarrage HTTP normal garde la migration de Spring Boot.
+ * board-migration.md §8) : avec une commande ({@code --board.verify}, {@code --board.outbox-drain},
+ * {@code --board.unused-files} ; voir {@link CommandLineMode}), le schéma {@code board} est validé,
+ * jamais migré. Une migration en attente ou une somme de contrôle différente fait échouer le
+ * démarrage (code de sortie 1), sans toucher à {@code flyway_schema_history}. Le démarrage HTTP
+ * normal garde la migration de Spring Boot.
  */
 @Configuration(proxyBeanMethods = false)
 @Conditional(CommandFlywayStrategyConfig.CommandMode.class)
@@ -40,8 +41,8 @@ public class CommandFlywayStrategyConfig {
   }
 
   /**
-   * Vrai si la ligne de commande demande {@code verify} ou {@code outbox-drain} : prédicat unique
-   * {@link CommandLineMode}, mode {@link CommandLineMode.Mode#COMMAND}.
+   * Vrai si la ligne de commande demande une commande : prédicat unique {@link CommandLineMode},
+   * mode {@link CommandLineMode.Mode#COMMAND}.
    */
   static final class CommandMode implements Condition {
     @Override

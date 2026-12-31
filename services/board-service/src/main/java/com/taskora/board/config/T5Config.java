@@ -22,6 +22,7 @@ import com.taskora.board.application.port.out.TrashPurgeSwitchPort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
 import com.taskora.board.application.service.ExpiredTrashPurgeService;
 import com.taskora.board.application.service.PurgeTrashService;
+import com.taskora.board.application.service.ReleaseUnusedFilesService;
 import com.taskora.board.application.service.TrashPurger;
 import com.taskora.board.domain.model.PurgeCadence;
 import io.micrometer.core.instrument.Gauge;
@@ -98,6 +99,12 @@ public class T5Config {
       UnitOfWorkPort unitOfWork,
       Clock clock) {
     return new TrashPurger(commands, usages, html, outbox, unitOfWork, clock);
+  }
+
+  @Bean
+  public ReleaseUnusedFilesService releaseUnusedFilesService(
+      FileUsagePort usages, OutboxPort outbox, UnitOfWorkPort unitOfWork, Clock clock) {
+    return new ReleaseUnusedFilesService(usages, outbox, unitOfWork, clock);
   }
 
   @Bean

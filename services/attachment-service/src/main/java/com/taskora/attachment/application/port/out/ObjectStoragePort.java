@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Stockage des objets (A-ATT-2 point 1), à clés typées. « Absent » n'est pas « erreur » : toute
@@ -78,6 +79,18 @@ public interface ObjectStoragePort {
    */
   default ObjectStream read(StorageKey key) {
     throw new UnsupportedOperationException("T1 : ObjectStoragePort.read");
+  }
+
+  /**
+   * Parcourt tous les objets de cette installation, sans rien écrire (SC-ATTACH-070). Un parcours
+   * incomplet lève une exception, jamais une fin normale. Méthode par défaut pour les doublures du
+   * port, comme {@link #read}.
+   *
+   * @param consumer reçoit chaque objet, conforme ou non au motif des clés
+   * @throws StorageContainerMissingException si le compartiment ou la racine est absent
+   */
+  default void list(Consumer<StoredObject> consumer) {
+    throw new UnsupportedOperationException("ObjectStoragePort.list");
   }
 
   /**
