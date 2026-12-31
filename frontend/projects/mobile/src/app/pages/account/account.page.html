@@ -9,7 +9,7 @@
   <p data-testid="account-token" role="status">
     @switch (tokenStored()) {
       @case (true) {
-        Jeton présent dans le stockage sécurisé
+        {{ trial?.token ?? 'Jeton présent dans le stockage sécurisé' }}
       }
       @case (false) {
         Aucun jeton dans le stockage sécurisé

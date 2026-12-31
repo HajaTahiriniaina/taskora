@@ -6,10 +6,10 @@
 <ion-content>
   <p data-testid="control-value" role="status">{{ value() }}</p>
   <p data-testid="control-header" role="status">
-    Fichier sans en-tête SQLite en clair : {{ label(notPlain(proof().headerIsPlain)) }}
+    Fichier sans en-tête SQLite en clair : {{ label(notPlain()) }}
   </p>
   <p data-testid="control-key" role="status">
-    Ouverture refusée sans la clé : {{ label(proof().opensOnlyWithKey) }}
+    Ouverture refusée sans la clé : {{ label(proof()?.opensOnlyWithKey) }}
   </p>
   <p data-testid="control-server" role="status">Serveur : {{ server() }}</p>
   @if (error(); as text) {

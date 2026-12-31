@@ -11,6 +11,7 @@ import {
 
 import { SERVER_URL } from '../../core/server-url';
 import { SessionCheck, SessionService } from '../../core/session.service';
+import { PLATFORM_TRIAL } from '../../platform/platform-trial';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +24,7 @@ export class AccountPage {
   protected readonly server = inject(SERVER_URL);
   protected readonly session = inject(SessionService);
   protected readonly tokenStored = signal<boolean | null>(null);
+  protected readonly trial = inject(PLATFORM_TRIAL);
   private readonly alerts = inject(AlertController);
   private readonly navigation = inject(NavController);
 

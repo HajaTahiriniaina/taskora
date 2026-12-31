@@ -11,12 +11,9 @@ import { API_BASE_URL, PUBLIC_ORIGINS } from '@taskora/core/server-address';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
-import { CapacitorLocalStore } from './core/capacitor-local-store';
-import { CapacitorSecureStore } from './core/capacitor-secure-store';
-import { LocalStore } from './core/local-store';
-import { SecureStore } from './core/secure-store';
 import { SERVER_URL } from './core/server-url';
 import { SessionService } from './core/session.service';
+import { platformProviders } from './platform/platform';
 
 // Angular 22 : détection des changements sans zone.js (ni Ionic ni l'application n'en ont besoin).
 export const appConfig: ApplicationConfig = {
@@ -35,8 +32,7 @@ export const appConfig: ApplicationConfig = {
         return { files: server, links: server };
       },
     },
-    { provide: SecureStore, useExisting: CapacitorSecureStore },
-    { provide: LocalStore, useExisting: CapacitorLocalStore },
+    ...platformProviders,
     provideAppInitializer(() => inject(SessionService).restore()),
   ],
 };

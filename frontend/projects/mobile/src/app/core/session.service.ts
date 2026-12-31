@@ -62,11 +62,12 @@ export class SessionService {
     if (!this.server) {
       throw new ServerNotConfiguredError();
     }
+    // Avant l'appel : sans stockage sécurisé, ni le mot de passe ni un jeton inutilisable ne circulent.
+    const previous = await this.storedUser();
     const { token, user } = await firstValueFrom(
       this.api.login(email, password).pipe(timeout(SERVER_TIMEOUT_MS)),
     );
     // Effacement resté en échec, ou autre compte : les données du précédent ne doivent pas être montrées.
-    const previous = await this.storedUser();
     if ((await this.isErasePending()) || (previous && previous.id !== user.id)) {
       await this.eraseDatabase().catch(() => {
         throw new ErasurePendingError();
