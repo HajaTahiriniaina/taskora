@@ -70,7 +70,7 @@ describe('AttachmentUploadsService — file d’attente', () => {
     uploads.upload(5, files(50));
 
     expect(uploads.pending().map((p) => p.name)).toEqual(files(50).map((f) => f.name));
-    let running = sent();
+    const running = sent();
     expect(running).toHaveLength(3);
     while (running.length) {
       store(running.shift()!);
