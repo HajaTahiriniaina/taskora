@@ -6,7 +6,11 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npx ng build --configuration production
 
-FROM nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+# nginx 1.30.9, branche stable ; avis de sécurité : https://nginx.org/en/security_advisories.html
+FROM nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+# CVE-2026-140044, CVE-2026-38754 et CVE-2026-124747 (busybox, HIGH, corrigés en 1.37.0-r35) : image de base du
+# 09/12/2026 encore en r31. Mise à niveau ciblée : retirer cette ligne quand l'image de base sera reconstruite.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 # Commutations : fichier persistant /etc/nginx/taskora-upstreams/upstreams.conf (volume « web_upstreams » de
 # docker-compose.yml), créé au premier démarrage depuis ces valeurs (surchargées par l'environnement),
 # puis seule source : commutation par « taskora-upstream set », sans recréation. Les adresses des services

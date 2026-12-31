@@ -115,6 +115,15 @@ Job `identity-image` (check `identity-service / identity-image (build, Trivy)`),
   docker image rm throwaway/identity:scan && rm -rf /tmp/trivy
   ```
 
+### Analyse des autres images et du front (SC-PROD-207 et 208)
+`images-security.yml` (script `.github/scripts/trivy-image.sh`, mêmes réglages que ci-dessus) :
+- **PR** (zone `images`) : `web`, `init` et `db-schema`, une seule vulnérabilité HIGH ou CRITICAL corrigeable bloque ;
+- **lundi 07:00 UTC et à la main** : toutes nos images, `npm audit`, et Caddy, MariaDB et Gotenberg telles qu'épinglées dans les fichiers compose. Une image tierce est signalée (avertissement et artefact) ; elle met le contrôle au rouge seulement si son étiquette publiée en amont a moins de vulnérabilités : mettre alors l'empreinte à jour.
+- **Corriger** : monter l'image de base ; sinon mise à niveau ciblée du paquet dans le Dockerfile, ou retrait de l'outil inutile ; en dernier recours `.github/trivy/<image>.trivyignore`, mêmes règles que `services/*/.trivyignore` (justification, `exp:` à 90 jours au plus).
+- **Limite** : Trivy ne connaît pas toujours les avis de nginx lui-même (paquet de nginx.org) : suivre https://nginx.org/en/security_advisories.html.
+
+`frontend-quality` lance `npm audit --omit=dev --audit-level=high` (dépendances livrées seulement).
+
 ### Frontend : politique npm des scripts d'installation (m8)
 npm 11 (`packageManager: npm@11.19.1`) **bloque par défaut** les scripts `preinstall`/`install`/`postinstall` des dépendances et avertit pour chaque paquet non couvert par `package.json#allowScripts`.
 - Décision : **refus explicite** (`false`, nom seul) pour les quatre paquets signalés, écrit par `npm install-scripts deny` dans `frontend/package.json#allowScripts` :

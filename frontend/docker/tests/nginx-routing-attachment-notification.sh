@@ -13,13 +13,13 @@
 #   (e) liste fermée : valeurs croisées, hors liste et « api:80 » refusées (SC-RETRAIT-011).
 # « api » reste sur le réseau comme témoin : il ne doit plus rien recevoir.
 # Usage : nginx-routing-attachment-notification.sh [préfixe des ressources jetables]
-# Image légère (nginx:1.29-alpine + nginx.conf et scripts montés en lecture seule, sans build Angular) ;
+# Image légère (nginx:1.30-alpine + nginx.conf et scripts montés en lecture seule, sans build Angular) ;
 # amonts factices qui répondent leur nom ; réseau, conteneurs et volume jetables (préfixe), supprimés à la
 # fin. Aucune pile compose. Prérequis : docker, curl.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
+IMAGE="${WEB_BASE_IMAGE:-nginx:1.30-alpine}"
 PREFIX="${1:-taskora-routing-test}-$$"
 NET="$PREFIX-net"
 UPSTREAMS="api identity board attachment notification import"

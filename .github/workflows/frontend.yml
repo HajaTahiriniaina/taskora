@@ -39,6 +39,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
+      # SC-PROD-207 : dépendances livrées au navigateur seulement ; aucune exception.
+      - name: Vulnérabilités des dépendances (npm audit, HIGH et CRITICAL bloquants)
+        run: npm audit --omit=dev --audit-level=high
       # Échec si au moins une erreur, ou plus d'avertissements que la ligne de base.
       - name: Lint (ng lint, 0 erreur, avertissements ≤ ligne de base)
         run: |
