@@ -28,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationHook;
 import org.springframework.boot.SpringApplicationRunListener;
@@ -195,6 +196,34 @@ class AccountLinkCommandIT extends ApiTestBase {
             "--identity.invite=" + EMAIL);
     linkToken(r, INVITE);
     assertThat(r.out()).doesNotContain(BASE_URL + "//");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(
+      strings = {
+        "--spring.main.web-application-type=servlet",
+        "--spring.main.webApplicationType=servlet"
+      })
+  @DisplayName("SC-PROD-107 commande : un type web demandé en argument n'ouvre aucun port")
+  void webTypeArgumentIgnored(String override, CapturedOutput output) throws Exception {
+    linkToken(run(output, nominal(), "--identity.invite=" + EMAIL, override), INVITE);
+  }
+
+  @Test
+  @DisplayName("SC-PROD-107 commande : un type web en propriété système n'ouvre aucun port")
+  void webTypeSystemPropertyIgnored(CapturedOutput output) throws Exception {
+    String key = "spring.main.web-application-type";
+    String previous = System.getProperty(key);
+    System.setProperty(key, "servlet");
+    try {
+      linkToken(run(output, nominal(), "--identity.invite=" + EMAIL), INVITE);
+    } finally {
+      if (previous == null) {
+        System.clearProperty(key);
+      } else {
+        System.setProperty(key, previous);
+      }
+    }
   }
 
   static Stream<Arguments> failures() {
