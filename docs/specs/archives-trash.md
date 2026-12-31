@@ -182,7 +182,7 @@ Alors, dans la même transaction :
 3. les autres clés partent en messages `StorageKeysReleased` (5 000 au plus par message) ; le rapport et le journal de la purge ne comptent que ces clés
 
 Sécurité : citer le fichier d'un autre dans une carte puis la supprimer définitivement ne supprime jamais ce fichier tant qu'il sert quelque part. En cas de doute (clé hors motif), le fichier est gardé.
-Limites : l'historique et les fichiers Trello en attente de la carte purgée partent avec elle (cascade) et ne retiennent rien ; ceux d'une carte conservée comptent comme un usage ; aucun fichier → aucune recherche ; fichiers déjà orphelins → jamais touchés
+Limites : l'historique et les fichiers Trello en attente de la carte purgée partent avec elle (cascade) et ne retiennent rien ; ceux d'une carte conservée comptent comme un usage ; aucun fichier → aucune recherche ; fichiers déjà orphelins → jamais touchés par la purge (outil à part : SC-TRASH-025)
 Limites acceptées : un texte enregistré pendant la purge, et qui cite le même fichier, peut ne pas être vu ; deux purges simultanées qui partagent un fichier peuvent le garder toutes les deux (fichier orphelin, jamais de perte)
 Validation : unitaire, intégration MariaDB (carte, liste, tableau, purge planifiée) [back] — Acceptation : clés exactes, aucun fichier utilisé libéré
 
@@ -208,6 +208,23 @@ Quand on purge des cartes, puis un tableau de 12 000 fichiers
 Alors chaque requête reste loin du délai de la gateway et de nginx (300 s) et de l'attente de verrou (50 s) ; une seule recherche par purge, quel que soit le nombre de fichiers
 Mesure du 31/12/2026 (poste de développement) : environ 0,4 s par carte, 0,6 s pour le tableau (61 s avec une comparaison en SQL, écartée). La purge planifiée coûte donc environ 0,4 s par élément qui a des fichiers.
 Validation : intégration (volume) [back] — Acceptation : moins de 5 s par carte, moins de 40 s pour le tableau
+
+### SC-TRASH-024 — Compter les fichiers orphelins (critique)
+Ajouté le 31/12/2026. Commande `--board.unused-files=count`, qui lit la liste de [SC-ATTACH-070](attachments.md) sur l'entrée standard.
+Étant donné une liste de fichiers du stockage
+Quand la commande est lancée pendant que la pile tourne
+Alors elle affiche le total, les utilisés, les inutilisés et si une confirmation sera exigée ; même recherche d'usages que SC-TRASH-020 ; rien n'est écrit
+Limites : liste sans ligne de fin, au compte faux, avec une ligne non conforme ou répétée → refusée en entier, code 1 ; aucune clé ni aucun nom de fichier dans la sortie ou les journaux ; ni serveur web, ni tâche planifiée (relais, purge) ; option mal écrite → refusée
+Validation : unitaire, intégration MariaDB [back] — Acceptation : nombres exacts, base inchangée
+
+### SC-TRASH-025 — Supprimer les fichiers orphelins (critique)
+Ajouté le 31/12/2026. Commande `--board.unused-files=delete`.
+Étant donné la même liste, lue de nouveau
+Quand la suppression est demandée
+Alors les usages sont cherchés de nouveau dans la transaction, puis les seules clés inutilisées partent en messages `StorageKeysReleased` (5 000 au plus chacun, `aggregate_id` 0 : aucun tableau) ; le relais du service en marche les livre
+Sécurité : plus de la moitié de fichiers inutilisés, ou aucun fichier connu de la base → refus (code 2) sans `--board.unused-files.confirm=<nombre exact>` ; nombre différent → refus, même quand la confirmation n'était pas exigée
+Limites : relance → sans effet nuisible ; deux installations au même emplacement ne sont pas distinguées sous le seuil de la moitié : chacune doit avoir son bucket ou son préfixe
+Validation : unitaire, intégration MariaDB [back] — Acceptation : clés exactes, aucun fichier utilisé envoyé, aucun message après un refus
 
 ## 5. Cas critiques et limites
 - Corbeille transitive : un élément dont le parent est dans la corbeille est lui-même invisible (`Trash::isTrashed`).

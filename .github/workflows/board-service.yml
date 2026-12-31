@@ -46,7 +46,7 @@ jobs:
       - name: Pré-tirer l'image Testcontainers
         run: docker pull "$BOARD_IT_MARIADB_IMAGE"
         env:
-          BOARD_IT_MARIADB_IMAGE: mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          BOARD_IT_MARIADB_IMAGE: mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
       # Tag concurrency inclus (IT de concurrence) ; compat exclu (exige la stack : board-compat).
       - name: Unitaires, ArchUnit, intégration (Testcontainers), concurrence, JaCoCo
         run: ./mvnw -B -ntp -pl board-service -am verify
@@ -174,7 +174,7 @@ jobs:
       - if: steps.cfg.outputs.enabled == 'true'
         uses: ./.github/actions/maven-mirror
       - if: steps.cfg.outputs.enabled == 'true'
-        run: docker pull mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+        run: docker pull mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
       # Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
       - if: steps.cfg.outputs.enabled == 'true'
         name: Analyse Sonar (quality gate attendu)

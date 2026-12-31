@@ -7,6 +7,7 @@ import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
+import com.taskora.attachment.application.port.out.StoredObject;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
 import com.taskora.attachment.domain.model.PhpString;
@@ -28,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -54,6 +56,7 @@ import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.S3Error;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -318,6 +321,26 @@ public final class S3ObjectStorage implements ObjectStoragePort, AutoCloseable {
     if (errors > 0) {
       throw new StorageUnavailableException(
           "deleteMany", errors, firstCode == null ? "Unknown" : firstCode, null);
+    }
+  }
+
+  @Override
+  public void list(Consumer<StoredObject> consumer) {
+    try {
+      for (S3Object object :
+          client.listObjectsV2Paginator(r -> r.bucket(bucket).prefix(prefix)).contents()) {
+        String key = object.key();
+        if (key.startsWith(prefix)) {
+          consumer.accept(new StoredObject(key.substring(prefix.length()), object.lastModified()));
+        }
+      }
+    } catch (AwsServiceException e) {
+      if (NO_SUCH_BUCKET.equals(errorCode(e))) {
+        throw new StorageContainerMissingException("list", NO_SUCH_BUCKET, e);
+      }
+      throw unavailable("list", 0, e);
+    } catch (SdkException e) {
+      throw unavailable("list", 0, e);
     }
   }
 

@@ -2,7 +2,8 @@
 # Jamais seule : COMPOSE_FILE du .env (.env.production.example) la place après docker-compose.yml.
 # « !reset » et « !override » exigent docker compose 2.24.4 au moins.
 #   - seuls 80 et 443 de Caddy sont publiés ;
-#   - mémoire bornée et journaux tournants sur chaque service ;
+#   - mémoire bornée et journaux tournants sur chaque service. Limites mesurées sous charge pour un petit
+#     serveur (deploy/tests/memoire-check.py). JDK_JAVA_OPTIONS s'ajoute aux options de l'image et l'emporte ;
 #   - limites de connexion de la gateway actives.
 # Contrôler d'abord : deploy/check-config.sh (les « :? » ci-dessous ne couvrent que les variables qui ont
 # un défaut de développement dans docker-compose.yml).
@@ -39,7 +40,7 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    mem_limit: 256m
+    mem_limit: 128m
     pids_limit: 256
     logging: *logging
 
@@ -62,7 +63,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    mem_limit: 256m
+    mem_limit: 128m
     logging: *logging
 
   database:
@@ -73,7 +74,15 @@ services:
       MARIADB_PASSWORD: ${DB_PASSWORD:?}
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
       IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?}
-    mem_limit: 1g
+      # Image d'une version plus récente : tables système mises à niveau au démarrage (docs/production.md).
+      MARIADB_AUTO_UPGRADE: "1"
+    # Cinq services, dix connexions chacun, plus les tâches et les sauvegardes.
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=80
+    mem_limit: 512m
     logging: *logging
 
   # Migrations de taskora (lot 4), tâche unique avant db-init.
@@ -99,8 +108,10 @@ services:
     mem_limit: 64m
     logging: *logging
 
+  # LibreOffice s'arrête 3 à 6 min après la dernière conversion et rend sa mémoire ; il repart à la suivante.
   converter:
-    mem_limit: 1536m
+    command: ["gotenberg", "--api-timeout=240s", "--libreoffice-restart-after=20", "--libreoffice-idle-shutdown-timeout=3m", "--log-level=warn"]
+    mem_limit: 1g
     logging: *logging
 
   identity:
@@ -109,26 +120,45 @@ services:
       JWT_PASSPHRASE: ${JWT_PASSPHRASE:?}
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
       TASKORA_PUBLIC_URL: ${TASKORA_PUBLIC_URL:?}
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=35 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders
+    mem_limit: 448m
     logging: *logging
 
   board:
     environment:
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
+      # Comme import : G1 rend au système, en une minute, le tas agrandi par un import.
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=53 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
+    mem_limit: 1152m
     logging: *logging
 
   attachment:
+    environment:
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=40 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders
+    mem_limit: 640m
     logging: *logging
 
   notification:
+    environment:
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=35 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:+UseCompactObjectHeaders
+    mem_limit: 384m
+    memswap_limit: 384m
     logging: *logging
 
   import:
+    environment:
+      JDK_JAVA_OPTIONS: -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
+    mem_limit: 1280m
+    memswap_limit: 1280m
     logging: *logging
 
   gateway:
     environment:
       # Échecs de connexion tolérés par adresse sur 15 minutes (par e-mail : 10, application.yml).
       GATEWAY_LOGIN_LIMIT_MAX_FAILURES_PER_IP: ${TASKORA_LOGIN_MAX_FAILURES_PER_IP:-30}
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=35 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:+UseCompactObjectHeaders
+    mem_limit: 384m
+    memswap_limit: 384m
     logging: *logging
 
   sonarqube:

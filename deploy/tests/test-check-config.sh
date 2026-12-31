@@ -1,5 +1,5 @@
 #!/bin/bash
-# SC-PROD-201 et SC-PROD-304 : tests de deploy/check-config.sh. Sans Docker ni secret : fichiers
+# SC-PROD-201, 304, 510 et 515 : tests de deploy/check-config.sh. Sans Docker ni secret : fichiers
 # synthétiques dans un dossier temporaire. Compatible bash 3.2 (macOS).
 # Usage : deploy/tests/test-check-config.sh ; code 0 si tout est vert.
 set -u -o pipefail
@@ -43,6 +43,8 @@ fresh() {
     echo "TASKORA_DOMAIN=taskora.exemple.test"
     echo "TASKORA_PUBLIC_URL=https://taskora.exemple.test"
     echo "TASKORA_ACME_EMAIL=contact@exemple.test"
+    # Adresses fictives de ces tests, refusées sans cela (SC-PROD-515).
+    echo "TASKORA_DOMAINE_FICTIF=oui"
     echo "TASKORA_REGISTRATION=invitation"
     echo "TASKORA_INVITERS="
     echo "TASKORA_LEGAL_FILE=$T/legal.json"
@@ -190,6 +192,44 @@ fresh
 set_var TASKORA_STORAGE_ORIGIN "https://exemple.test; script-src *"
 run
 refuses "origine de stockage injectée dans la CSP" TASKORA_STORAGE_ORIGIN
+
+# SC-PROD-515 : adresse fictive, IP ou autorité locale refusées en production.
+for domain in taskora.exemple.test www.example.com serveur.local 203.0.113.7; do
+  fresh
+  unset_var TASKORA_DOMAINE_FICTIF
+  set_var TASKORA_ACME_EMAIL moi@monsite.fr
+  set_var TASKORA_DOMAIN "$domain"
+  set_var TASKORA_PUBLIC_URL "https://$domain"
+  run
+  refuses "adresse $domain" TASKORA_DOMAIN
+done
+fresh
+set_var TASKORA_DOMAIN 203.0.113.7
+set_var TASKORA_PUBLIC_URL https://203.0.113.7
+run
+refuses "adresse IP, même en essai" "adresse IP"
+for email in contact@exemple.test internal; do
+  fresh
+  unset_var TASKORA_DOMAINE_FICTIF
+  set_var TASKORA_DOMAIN essai.duckdns.org
+  set_var TASKORA_PUBLIC_URL https://essai.duckdns.org
+  set_var TASKORA_ACME_EMAIL "$email"
+  run
+  refuses "certificat, $email" TASKORA_ACME_EMAIL
+done
+for domain in essai.duckdns.org vps-1234.hebergeur.net; do
+  fresh
+  unset_var TASKORA_DOMAINE_FICTIF
+  set_var TASKORA_DOMAIN "$domain"
+  set_var TASKORA_PUBLIC_URL "https://$domain"
+  set_var TASKORA_ACME_EMAIL moi@monsite.fr
+  run
+  passes "nom gratuit ou de l'hébergeur, $domain"
+done
+fresh
+set_var AWS_S3_PREFIX "taskora prod"
+run
+refuses "préfixe S3 invalide" AWS_S3_PREFIX
 
 # Images par SHA : sans la surcouche, le serveur construirait les images.
 fresh

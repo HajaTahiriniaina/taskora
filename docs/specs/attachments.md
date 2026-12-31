@@ -159,6 +159,14 @@ Quand il appelle les routes `/api/cards/{id}/attachments` et `/api/attachments/{
 Alors 403 (écart E1)
 Validation : sécurité [back] — Acceptation : aucune donnée renvoyée
 
+### SC-ATTACH-070 — Lister les fichiers du stockage (critique)
+Ajouté le 31/12/2026. Commande `--attachment.storage-list`, première moitié de l'outil décrit dans [fichiers-orphelins.md](../ops/fichiers-orphelins.md).
+Étant donné un stockage S3 ou local, seul ou partagé avec une autre installation
+Quand la commande est lancée pendant que la pile tourne
+Alors elle écrit sur la sortie standard, et rien d'autre, une clé par ligne puis `fin <nombre>` : clés sous le préfixe de cette installation, conformes à `KeyPattern`, d'objets de plus de 7 jours ; journaux, nombres et erreurs sur l'erreur standard, sans aucune clé
+Limites : toutes les pages S3 lues ; panne, bucket ou racine absents, page refusée, dossier illisible, lecteur parti → code 1 sans ligne de fin ; objet sans date → tenu pour récent ; liens symboliques jamais suivis ; préfixe vide → les objets rangés sous le préfixe d'une autre installation sont hors motif, donc ignorés
+Validation : unitaire, intégration (s3mock, disque, processus séparé), contrat commun avec board-service (`docs/contracts/fixtures/stored-files/liste.txt`) [back] — Acceptation : liste exacte, octet pour octet ; ni serveur web, ni base
+
 ## 4. Cas critiques et limites
 - Tailles : 0, 100 Mo, 100 Mo + 1 ; images de 60 mégapixels et plus.
 - Contenu actif : HTML, SVG, JS, faux PNG/PDF → toujours téléchargés.

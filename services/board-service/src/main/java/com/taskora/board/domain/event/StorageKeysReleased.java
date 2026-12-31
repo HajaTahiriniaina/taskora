@@ -11,8 +11,13 @@ import java.util.UUID;
  *
  * @param eventId identifiant unique
  * @param occurredAt instant
- * @param boardId tableau de la purge ou du commentaire supprimé
+ * @param boardId tableau de la purge ou du commentaire supprimé ; {@link #NO_BOARD} pour les
+ *     fichiers orphelins. Rangé dans {@code aggregate_id}, jamais envoyé (contrat : {@code
+ *     eventId}, {@code keys})
  * @param keys clés
  */
 public record StorageKeysReleased(
-    UUID eventId, Instant occurredAt, BoardId boardId, List<String> keys) {}
+    UUID eventId, Instant occurredAt, BoardId boardId, List<String> keys) {
+  /** Fichiers orphelins (SC-TRASH-025) : aucun tableau ne les cite ; aucun tableau n'a l'id 0. */
+  public static final BoardId NO_BOARD = new BoardId(0);
+}

@@ -18,9 +18,10 @@ import org.springframework.core.env.SimpleCommandLinePropertySource;
  * SimpleCommandLinePropertySource#getPropertyNames()}).
  *
  * <p>Une option est « apparentée » à une commande si son nom commence, sans tenir compte de la
- * casse, par {@code board.verify} ou {@code board.outbox-drain}. Seules {@code board.verify},
- * {@code board.verify.baseline-file} et {@code board.outbox-drain} (casse exacte) sont autorisées ;
- * toute autre option apparentée (préfixe seul, faute de frappe, casse différente) est refusée.
+ * casse, par {@code board.verify}, {@code board.outbox-drain} ou {@code board.unused-files}. Seules
+ * {@code board.verify}, {@code board.verify.baseline-file}, {@code board.outbox-drain}, {@code
+ * board.unused-files} et {@code board.unused-files.confirm} (casse exacte) sont autorisées ; toute
+ * autre option apparentée (préfixe seul, faute de frappe, casse différente) est refusée.
  *
  * <p>{@code BoardServiceApplication} et {@code CommandFlywayStrategyConfig.CommandMode} appliquent
  * tous deux cette règle, via {@link #of(String...)} et {@link #of(Environment)}.
@@ -36,13 +37,23 @@ public final class CommandLineMode {
   /** Option complémentaire de {@code verify}. */
   private static final String BASELINE_FILE = "board.verify.baseline-file";
 
-  private static final Set<String> ALLOWED = Set.of(VERIFY, BASELINE_FILE, DRAIN);
+  /** Option de la commande {@code unused-files} (SC-TRASH-024). */
+  private static final String UNUSED_FILES = "board.unused-files";
+
+  /** Option complémentaire de {@code unused-files}. */
+  private static final String CONFIRM = "board.unused-files.confirm";
+
+  /** Options sans effet seules : elles accompagnent une commande. */
+  private static final Set<String> COMPLEMENTS = Set.of(BASELINE_FILE, CONFIRM);
+
+  private static final Set<String> ALLOWED =
+      Set.of(VERIFY, BASELINE_FILE, DRAIN, UNUSED_FILES, CONFIRM);
 
   /** Mode de démarrage déduit de la ligne de commande. */
   public enum Mode {
     /** Démarrage normal du service. */
     SERVE,
-    /** Exécution d'une commande ({@code verify} ou {@code outbox-drain}). */
+    /** Exécution d'une commande ({@code verify}, {@code outbox-drain} ou {@code unused-files}). */
     COMMAND,
     /** Option apparentée à une commande mais non reconnue : démarrage refusé. */
     REFUSED
@@ -100,7 +111,7 @@ public final class CommandLineMode {
       related = true;
       if (!ALLOWED.contains(name)) {
         forbidden = true;
-      } else if (!BASELINE_FILE.equals(name)) {
+      } else if (!COMPLEMENTS.contains(name)) {
         command = true;
       }
     }
@@ -112,7 +123,7 @@ public final class CommandLineMode {
 
   private static boolean related(String name) {
     String lower = name.toLowerCase(Locale.ROOT);
-    return lower.startsWith(VERIFY) || lower.startsWith(DRAIN);
+    return lower.startsWith(VERIFY) || lower.startsWith(DRAIN) || lower.startsWith(UNUSED_FILES);
   }
 
   private static List<String> namesOf(String[] args) {

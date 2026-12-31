@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rétablit les fichiers joints supprimés depuis une date, dans un bucket qui garde ses versions
-# (docs/production.md, §8) : utile après la restauration d'une base plus ancienne. À lancer avec une clé
+# (docs/production.md, « Sauvegardes ») : utile après la restauration d'une base plus ancienne. À lancer avec une clé
 # d'administration, jamais celle du serveur. Ne supprime que des marqueurs de suppression.
 # Usage : deploy/s3/retablir.sh <bucket> <AAAA-MM-JJTHH:MM:SS, UTC> [--oui]   sans --oui : compte seulement
 set -euo pipefail

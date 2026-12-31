@@ -5,7 +5,7 @@
       "Sid": "LireEcrireSupprimer",
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::BUCKET/*"
+      "Resource": "arn:aws:s3:::BUCKET/PREFIXE/*"
     },
     {
       "Sid": "ObjetAbsentRend404",

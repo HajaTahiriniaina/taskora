@@ -1,184 +1,257 @@
 # Mettre Taskora en production
 
-Un seul serveur, `docker compose`, Caddy devant `web` pour le TLS. Rien ici ne se fait tout seul : **la publication des images et le déploiement sont lancés à la main**. Spécification : `docs/specs/mise-en-production.md`.
+Marche à suivre complète, de haut en bas, pour une personne seule : **un petit serveur privé (VPS) est le seul achat**. Le nom, le certificat HTTPS et le service d'alerte sont gratuits ; les fichiers et les copies vont sur un compte S3 existant (facturé à l'usage). Rien ne se fait tout seul : publication et déploiement sont lancés à la main. Spécification : [mise-en-production.md](specs/mise-en-production.md).
 
-## 1. Préparer le serveur
-- Linux, 8 Go de mémoire au moins (les limites des services totalisent environ 7,5 Go), disque pour la base et ses sauvegardes.
-- Docker Engine avec `docker compose` 2.24.4 au moins, `git`, `jq`, `curl`, `gzip`, `openssl`, `flock` (paquet `util-linux`), systemd.
-- Pare-feu : entrées 80 et 443 (et SSH) seulement.
-- DNS : un enregistrement A vers le serveur. **Pas d'AAAA** tant qu'IPv6 n'est pas activé sur le réseau `edge` : sinon tous les visiteurs IPv6 auraient la même adresse, et partageraient la limite de connexion.
-- Le réseau `10.213.80.0/29` doit être libre sur le serveur (sinon, le changer dans `docker-compose.prod.yml` et `deploy/nginx/real-ip.conf`).
-- Cloner le dépôt. Accès aux images privées : un jeton GitHub limité à `read:packages`, puis `docker login ghcr.io` sur le serveur.
+Dans les commandes, remplacer ce qui est entre `<…>`. Les étapes 1 à 12 se font une fois, dans l'ordre.
 
-## 2. Remplir la configuration
+## 1. Le serveur à louer
+| | Minimum | Conseillé |
+|---|---|---|
+| Processeur | 2 cœurs **amd64 (x86-64)** : aucune image pour ARM | 2 à 4 cœurs |
+| Mémoire | 4 Go, avec 2 Go de mémoire d'échange (créée à l'étape 3) | 8 Go |
+| Disque | 40 Go | 80 Go, surtout avec les fichiers joints sur le serveur |
+| Système | Debian 12 ou 13, Ubuntu 24.04 | |
+| Réseau | une adresse IPv4 fixe | |
+
+Mesuré en CI, sur un serveur simulé de 2 processeurs avec 3,3 Gio pour tous les conteneurs (ce qui reste d'un serveur de 4 Go) : 1,5 Gio au repos, 1,8 avec 40 personnes actives, **2,9 au plus fort** (imports Trello de 20 Mo simultanés), sans arrêt ni redémarrage. **2 Go ne suffisent pas.** Avec 4 Go, tout passe, mais la marge est mince si plusieurs grosses opérations tombent ensemble ; 8 Go la donnent. Un vrai serveur, au disque plus lent ou au processeur partagé, sera moins rapide.
+
+Disque : une version pèse environ 2,3 Go, deux sont gardées ; s'y ajoutent la base, 10 sauvegardes locales et la place d'une nouvelle version (8 Go libres exigés avant chaque déploiement). Avec les fichiers joints sur le serveur, ajouter leur taille.
+
+## 2. Le nom du site
+Il faut un **nom**, sans rien acheter. Une adresse IP seule n'est **pas prise en charge**.
+
+- **Nom fourni par l'hébergeur** (souvent `vps-xxxx.<hébergeur>`) : rien à régler. Il doit mener au serveur : `getent ahostsv4 <nom>`. Risque : Let's Encrypt limite à 50 nouveaux certificats par semaine et par domaine ; cette limite peut être partagée avec les autres clients de l'hébergeur.
+- **Sous-domaine gratuit**, par exemple DuckDNS, qui a sa propre limite : créer le sous-domaine sur le site du service, puis, sur le serveur, lui donner l'adresse du serveur. L'adresse est fixe : une seule fois suffit.
 ```sh
-cp .env.production.example .env && chmod 600 .env
-openssl rand -hex 32          # une valeur par « change_me_… » de secret
+read -rsp 'Jeton DuckDNS : ' JETON; echo
+curl -fsS --config - <<< "url = \"https://www.duckdns.org/update?domains=<sous-domaine>&token=$JETON&ip=\""; echo; unset JETON
 ```
-Fichiers : bucket S3 et clé propres à la production (`AWS_S3_*`, `ATTACHMENT_AWS_*`, `TASKORA_STORAGE_ORIGIN`).
+La réponse attendue est `OK`. Ne pas créer d'adresse IPv6 (AAAA) : tous les visiteurs IPv6 partageraient la même limite de connexion.
 
-Informations légales, hors du dépôt, au chemin `TASKORA_LEGAL_FILE`, lisible par tous (`chmod 644`) :
-```json
-{
-  "editorName": "…",
-  "editorAddress": "…",
-  "contactEmail": "contact@exemple.test",
-  "publicationDirector": "…",
-  "hostName": "…",
-  "hostAddress": "…",
-  "hostContact": "…",
-  "logRetention": "…",
-  "backupRetention": "…",
-  "legalBasis": "…",
-  "supervisoryAuthority": "…",
-  "dataCountry": "…",
-  "requestDelay": "…"
-}
-```
-Les treize champs sont obligatoires, sauf l'adresse d'un éditeur non professionnel qui ne veut pas la publier : ajouter `"nonProfessionalEditor": true` (booléen, sans guillemets) et retirer `editorAddress`. Les pages affichent alors « Non publiée (éditeur non professionnel) ». Les coordonnées de l'hébergeur restent obligatoires. Contrôler : `deploy/check-config.sh`. Il nomme ce qui manque, sans afficher de valeur.
-
-## 3. Publier les images
-Aucune publication automatique. Avec le SHA complet d'un commit de `main` dont le `ci-gate` est vert :
+## 3. Préparer le serveur
+Depuis son ordinateur, créer une clé SSH si besoin (`ssh-keygen -t ed25519`), la déposer chez l'hébergeur ou avec `ssh-copy-id <compte>@<serveur>`, puis se connecter : `ssh <compte>@<serveur>`. Ensuite :
 ```sh
-gh workflow run publish-images.yml --ref main -f sha=<sha>
-gh run list --workflow publish-images.yml --limit 1
+sudo apt-get update && sudo apt-get install -y git
+sudo git clone https://github.com/<compte GitHub>/<dépôt>.git /opt/taskora
+sudo /opt/taskora/deploy/preparer-serveur.sh taskora
+sudo chown -R taskora: /opt/taskora
 ```
-Neuf images partent sur `ghcr.io`, privées (visibilité par défaut de GitHub à la première publication). **Un paquet rendu public ne redevient pas privé** : contrôler leur visibilité dans l'onglet Packages après la première publication. Le workflow échoue si un paquet est lisible sans identifiants, mais après l'avoir poussé.
+(Connecté en `root` sur un système sans `sudo` : les mêmes commandes sans `sudo`.)
 
-## 4. Déployer
-Prendre le SHA publié, puis :
+Le script installe les outils et Docker (dépôt officiel), les mises à jour de sécurité automatiques, 2 Go de mémoire d'échange, le pare-feu (SSH, 80 et 443), le compte `taskora`, et coupe la connexion SSH par mot de passe si une clé est présente. Il peut être relancé. **Dans une autre fenêtre**, vérifier la connexion avant de fermer la première ; toute la suite se fait avec ce compte :
 ```sh
-deploy/taskora.sh deploy <sha>
+ssh taskora@<serveur>
+cd /opt/taskora
 ```
-Dans l'ordre : contrôle de la configuration, téléchargement des images, sauvegarde de la base, migration (`db-schema` puis droits), démarrage, vérification en HTTPS. Un échec s'arrête avec son étape et la commande de retour. Le dépôt du serveur reste sur le SHA déployé.
+Si l'hébergeur a son propre pare-feu, y ouvrir aussi 80 et 443. Docker lui-même n'est pas mis à jour tout seul : `sudo apt-get update && sudo apt-get upgrade` de temps en temps (coupure d'une minute ou deux).
 
-Migration en échec : aucun service n'est changé, et les déploiements suivants sont refusés tant que la base n'est pas remise en état (au besoin `restore` de la sauvegarde faite juste avant, protégée de l'effacement automatique), puis, si l'échec reste inscrit, `deploy/taskora.sh compose run --rm --no-deps db-schema repair` (voir `docker/mariadb/migrations/README.md`).
-
-- État et journal : `deploy/taskora.sh status`, `var/deploiements.log`.
-- Toute commande compose : `deploy/taskora.sh compose logs gateway` (ne pas lancer `docker compose` seul).
-- Après avoir modifié `legal.json` : `deploy/taskora.sh compose up -d --no-deps --force-recreate web`.
-- Inscription : invitation par défaut (`TASKORA_INVITERS`, ou la commande serveur du lot 1).
-
-## 5. Revenir à la version précédente
+## 4. Le stockage S3
+Deux buckets privés : les fichiers joints, et les copies de sauvegarde. Chacun garde ses anciennes versions et a sa propre clé, limitée à lui. **Jamais depuis le serveur** : ouvrir AWS CloudShell (console AWS, icône `>_`), déjà connecté au compte, puis :
 ```sh
-deploy/taskora.sh rollback          # ou : rollback <sha>
+git clone https://github.com/<compte GitHub>/<dépôt>.git taskora && cd taskora
 ```
-Ni la base ni les volumes ne sont touchés : les migrations restent compatibles avec la version précédente.
-
-## 6. Sauvegarder et restaurer
-### Sur le serveur
-Une sauvegarde de la base est faite avant chaque déploiement, et à la demande (`deploy/taskora.sh backup`), dans `var/sauvegardes/` (données personnelles, fichiers en 600).
+Changer `NOM` (unique au monde, minuscules, chiffres et tirets) et au besoin `REGION` :
+<!-- aws -->
 ```sh
-deploy/taskora.sh restore var/sauvegardes/<fichier>.sql.gz --oui   # REMPLACE le contenu de la base
+NOM=taskora-1234 REGION=eu-west-3
+for USAGE in fichiers sauvegardes; do
+  BUCKET="$NOM-$USAGE"
+  aws s3api create-bucket --bucket "$BUCKET" --region "$REGION" --create-bucket-configuration "LocationConstraint=$REGION"
+  aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+  aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
+  aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration "file://deploy/s3/expiration-$USAGE.json"
+  aws iam create-user --user-name "$BUCKET"
+  sed -e "s/BUCKET/$BUCKET/g" -e "s/PREFIXE/taskora/g" "deploy/s3/droits-$USAGE.json" > /tmp/droits.json
+  aws iam put-user-policy --user-name "$BUCKET" --policy-name taskora --policy-document file:///tmp/droits.json
+  aws iam create-access-key --user-name "$BUCKET" --query 'AccessKey.[UserName,AccessKeyId,SecretAccessKey]' --output text
+done
 ```
-Les 10 dernières sont gardées, 90 jours au plus (`BACKUP_LOCAL_KEEP`, `BACKUP_LOCAL_MAX_DAYS`). Ne sont jamais effacées : la dernière, celle d'un déploiement qui n'a pas abouti, et tout fichier d'un autre nom.
+La dernière ligne de chaque bucket donne son nom, puis les deux parties de sa clé : **montrée une seule fois**, à garder pour l'étape 6 dans un gestionnaire de mots de passe. (En région `us-east-1`, retirer `--create-bucket-configuration …`.)
 
-### Hors du serveur
-Toutes les 6 heures, la base, `legal.json` et la version déployée partent, **chiffrés sur le serveur**, vers un bucket S3 ou compatible. À préparer une fois :
+Un fichier supprimé ou écrasé reste récupérable 30 jours, une ancienne copie 14 jours. Les clés du serveur ne peuvent pas effacer d'anciennes versions : un serveur compromis ne détruit pas l'historique. `s3:ListBucket` est nécessaire : sans lui, S3 répond 403 au lieu de 404 pour un objet absent, et le site y voit une panne. Limite : fichiers et copies sont dans **le même compte** ; le perdre perd les deux. Un bucket de copies chez un autre fournisseur compatible S3 est possible (`BACKUP_S3_REPOSITORY`), pas nécessaire.
 
-1. Créer un bucket privé **chez un autre fournisseur que le serveur**, avec ses versions et leur expiration, et une clé limitée à ce bucket (§8, fichiers `*-sauvegardes.json`). Elle ne peut pas effacer d'anciennes versions : un serveur compromis ne détruit pas l'historique avant 14 jours.
-2. Remplir `BACKUP_S3_*`, `BACKUP_PASSWORD` (`openssl rand -hex 32`) et `BACKUP_PING_URL` dans `.env`, puis `deploy/check-config.sh`.
-3. **Garder `.env` hors du serveur** (gestionnaire de mots de passe) et le remettre à jour à chaque changement. Il n'est dans aucune copie. Sans `BACKUP_PASSWORD`, aucune copie n'est lisible, par personne.
-4. Lancer une première fois :
+**Sans S3 pour les fichiers joints** : ils peuvent rester sur le disque du serveur (`--fichiers-locaux` à l'étape 6). Ils partent alors, chiffrés, avec chaque copie. S3 reste conseillé : disque plus petit, aucun fichier perdu entre deux copies, et une vérification mensuelle qui ne relit pas tous les fichiers (elle est facturée comme un téléchargement).
+
+## 5. Le service d'alerte (gratuit)
+Un service de « battement », hébergé ailleurs, prévient par e-mail quand le serveur ne donne plus signe de vie. healthchecks.io est gratuit jusqu'à 20 contrôles ; tout service de même format convient (succès sur l'adresse, échec sur `adresse/fail`). Y créer deux contrôles, et garder leurs deux adresses, qui sont des secrets :
+
+| Contrôle | Variable | Période | Marge |
+|---|---|---|---|
+| serveur | `MONITOR_PING_URL` | 5 min | 10 min |
+| copies | `BACKUP_PING_URL` | 6 h | 2 h |
+
+Sans service : laisser vide. Personne n'est alors prévenu ; il reste `deploy/surveillance.sh --sans-envoi`, à lancer soi-même, et les journaux (étape 11).
+
+## 6. La configuration
+```sh
+deploy/init-env.sh --domaine <nom du site> --email <votre adresse> --github <compte GitHub> \
+  --bucket <NOM>-fichiers --bucket-copies <NOM>-sauvegardes --region eu-west-3
+```
+Le script demande les deux clés S3 et les adresses d'alerte sans les afficher, crée tous les autres secrets et la paire VAPID des notifications, et écrit `.env` (droits 600). Il n'écrase jamais un `.env`.
+
+**Copier tout de suite `.env` hors du serveur**, dans un gestionnaire de mots de passe, et à chaque changement : il n'est dans aucune sauvegarde, et sans son `BACKUP_PASSWORD` aucune copie n'est lisible, par personne.
+
+## 7. Les informations légales
+```sh
+sudo install -D -m 644 docs/legal.example.json /etc/taskora/legal.json
+sudo nano /etc/taskora/legal.json
+```
+Remplacer toutes les valeurs. Les treize champs sont obligatoires, sauf l'adresse d'un éditeur non professionnel qui ne veut pas la publier : mettre `"nonProfessionalEditor": true` et retirer `editorAddress`. Les coordonnées de l'hébergeur restent obligatoires. `backupRetention` doit dire la durée réelle : « 3 mois » avec les réglages par défaut (§ Sauvegardes).
+
+Puis contrôler ; ce qui manque est nommé, sans afficher de valeur :
+```sh
+deploy/check-config.sh
+```
+
+## 8. Publier les images
+Noter la version à mettre en ligne, sur le serveur :
+```sh
+git fetch -q origin && git rev-parse origin/main
+```
+Sur GitHub : onglet **Actions**, `publish-images`, **Run workflow**, branche `main`, coller cette version (40 caractères). Ou, avec `gh` sur son ordinateur : `gh workflow run publish-images.yml --ref main -f sha=<version>`. Le commit doit avoir son contrôle `ci-gate` vert.
+
+Après la première publication, vérifier dans l'onglet **Packages** du compte que les neuf paquets sont **privés** : un paquet rendu public ne redevient pas privé.
+
+Pour que le serveur puisse les lire : GitHub, **Settings**, **Developer settings**, **Personal access tokens (classic)**, un jeton avec le seul droit `read:packages`. Puis, sur le serveur, coller ce jeton quand le mot de passe est demandé :
+```sh
+docker login ghcr.io -u <compte GitHub>
+```
+
+## 9. Déployer
+```sh
+deploy/taskora.sh deploy <version>
+```
+Dans l'ordre : configuration, place libre, téléchargement, essai d'écriture dans le bucket, sauvegarde de la base, migration, démarrage, vérification en HTTPS. Un échec s'arrête en nommant son étape et la suite à donner. **Premier déploiement en échec** : corriger, puis relancer la même commande ; `deploy/taskora.sh compose ps` et `compose logs` marchent déjà.
+
+## 10. Le premier compte
+L'inscription se fait sur invitation. Le lien s'affiche dans le terminal ; l'ouvrir dans un navigateur (valable 7 jours) :
+```sh
+deploy/taskora.sh compose run --rm --no-deps identity --identity.invite=<votre adresse>
+```
+Pour inviter ensuite depuis le site, mettre son adresse dans `.env` (plusieurs : séparées par des virgules), puis l'appliquer :
+```sh
+sed -i 's/^TASKORA_INVITERS=.*/TASKORA_INVITERS=<votre adresse>/' .env
+deploy/taskora.sh compose up -d --no-deps --wait board
+```
+Inviter une personne sans compte sur un tableau affiche alors un lien à lui envoyer soi-même : Taskora n'envoie pas d'e-mail. Mot de passe oublié (lien valable 1 heure) :
+```sh
+deploy/taskora.sh compose run --rm --no-deps identity --identity.reset-link=<adresse du compte>
+```
+
+## 11. Copies et surveillance automatiques
 ```sh
 deploy/sauvegarde.sh initialiser
 deploy/sauvegarde.sh envoyer
 deploy/sauvegarde.sh verifier
+sudo deploy/systemd/installer.sh
+deploy/surveillance.sh
 ```
+La dernière commande doit dire `ok : tout va bien`. Les minuteries lancent une copie toutes les 6 h, la surveillance toutes les 5 min, une vérification complète le 1er du mois.
+
+- État : `systemctl list-timers 'taskora-*'` ; journal : `journalctl -u taskora-surveillance -n 50`.
+- Essayer l'alerte une fois : `deploy/taskora.sh compose stop notification`, attendre l'e-mail, puis `deploy/taskora.sh compose up -d --no-deps notification`.
+- Sans service d'alerte : `sudo systemctl disable --now taskora-surveillance.timer`, sinon elle échoue toutes les 5 minutes.
+
+## 12. Essayer la restauration
+À faire avant d'y mettre de vraies données : créer un tableau, puis
+```sh
+deploy/sauvegarde.sh envoyer
+deploy/sauvegarde.sh recuperer
+```
+Effacer le tableau dans le site, lancer la commande `deploy/taskora.sh restore … --oui` affichée, recharger : le tableau est revenu. Effacer ensuite `var/recuperation-<copie>/`.
+
+---
+
+# Vie courante
+
+## Mettre à jour, revenir en arrière
+Mettre à jour : étapes 8 et 9, avec la nouvelle version. Le site est coupé une minute ou deux.
+```sh
+deploy/taskora.sh rollback          # version précédente ; ou : rollback <version>
+deploy/taskora.sh status
+```
+Le retour ne touche ni la base ni les volumes. Les images de la version en service et de la précédente sont gardées ; les plus anciennes sont effacées après un déploiement réussi.
+
+- Toute commande compose passe par `deploy/taskora.sh compose …`, jamais par `docker compose` seul.
+- Après avoir modifié `legal.json` : `deploy/taskora.sh compose up -d --no-deps --force-recreate web`. Après avoir modifié `.env` : `deploy/taskora.sh deploy <version en service>`.
+- **Migration en échec** : aucun service n'est changé. Au besoin, `restore` de la sauvegarde faite juste avant, puis `deploy/taskora.sh compose run --rm --no-deps db-schema repair` (la version en échec est prise d'office), puis redéployer.
+
+## Le certificat n'arrive pas
+```sh
+deploy/taskora.sh compose logs caddy | grep -i -E 'error|challenge' | tail -n 20
+getent ahostsv4 <nom du site>       # doit donner l'adresse du serveur :
+curl -4 -fsS https://api.ipify.org
+```
+| Cause | Que faire |
+|---|---|
+| le nom ne mène pas au serveur | étape 2, puis attendre quelques minutes |
+| port 80 ou 443 fermé (pare-feu de l'hébergeur) ou déjà pris | l'ouvrir ; `sudo ss -ltnp '( sport = :80 or sport = :443 )'` |
+| `too many certificates already issued` | limite du nom de l'hébergeur : prendre un sous-domaine gratuit |
+| `too many failed authorizations` | attendre une heure |
+
+**Ne pas relancer en boucle.** Let's Encrypt admet 5 essais ratés par heure et par nom, et 5 certificats par semaine pour un même nom. Caddy réessaie tout seul, de plus en plus lentement, et essaie aussi une seconde autorité. Corriger la cause, puis relancer une fois le déploiement. Ne jamais effacer le volume `caddy_data` : il garde le certificat.
+
+## Changer de nom
+Mettre le nouveau nom dans `TASKORA_DOMAIN` et `TASKORA_PUBLIC_URL` (`.env`), puis `deploy/taskora.sh deploy <version en service>`. Données et fichiers ne bougent pas. Ce qui casse : chacun doit se reconnecter et réactiver ses notifications ; les liens déjà envoyés ou collés dans des cartes gardent l'ancien nom. Garder l'ancien nom ne sert à rien : le site ne répond qu'au nouveau.
+
+## Sauvegardes
+Sur le serveur, dans `var/sauvegardes/` : une avant chaque déploiement, et à la demande (`deploy/taskora.sh backup`). Les 10 dernières, 90 jours au plus (`BACKUP_LOCAL_KEEP`, `BACKUP_LOCAL_MAX_DAYS`) ; jamais effacées : la dernière, celle d'un déploiement non abouti, un fichier d'un autre nom.
+```sh
+deploy/taskora.sh restore var/sauvegardes/<fichier>.sql.gz --oui   # REMPLACE le contenu de la base
+```
+Hors du serveur, chiffrées avant l'envoi : la base, `legal.json`, la version, et les fichiers joints s'ils sont sur le serveur.
 
 | Commande | Effet |
 |---|---|
 | `deploy/sauvegarde.sh envoyer` | copie, contrôle que la base est entière, envoie, puis nettoie |
-| `deploy/sauvegarde.sh lister` | copies présentes, avec leur version déployée |
-| `deploy/sauvegarde.sh recuperer [copie]` | dernière copie (ou celle demandée) dans `var/recuperation-<copie>/`, sans rien restaurer ; affiche la commande `restore` à lancer. À effacer après usage |
-| `deploy/sauvegarde.sh verifier` | contrôle tout le dépôt, restaure la dernière copie dans une base jetable sans réseau, compare tables et nombres de lignes, détruit tout |
+| `deploy/sauvegarde.sh lister` | copies présentes, avec leur version |
+| `deploy/sauvegarde.sh recuperer [copie]` | dernière copie (ou celle demandée) dans `var/recuperation-<copie>/`, sans rien restaurer |
+| `deploy/sauvegarde.sh verifier` | contrôle tout le dépôt, restaure la dernière copie dans une base jetable, compare, détruit tout |
+| `deploy/sauvegarde.sh restaurer-fichiers [copie]` | fichiers joints sur le serveur seulement : remet ceux qui manquent, n'en efface aucun |
 
-Copies gardées : les 4 dernières, puis la dernière de chacun des 7 jours, 4 semaines et 3 mois (`BACKUP_KEEP_*`). Le nettoyage n'a lieu qu'après un envoi réussi.
+Copies gardées : les 4 dernières, puis une par jour (7), semaine (4) et mois (3) (`BACKUP_KEEP_*`). Une donnée effacée du site disparaît donc des copies en 3 mois et 14 jours au plus, soit « 3 mois » environ dans `backupRetention` ; à revoir si ces réglages changent. Rien n'est nettoyé tant que les envois échouent.
 
-**`backupRetention` de `legal.json` doit dire la durée réelle.** Avec les réglages par défaut, une donnée effacée du site disparaît des copies hors site en 2 mois et demi environ (3 mois civils, plus 14 jours d'anciennes versions) et des sauvegardes locales en 90 jours : « 3 mois ». Deux exceptions : la dernière sauvegarde locale reste jusqu'à la suivante, et rien n'est nettoyé tant que les envois échouent. Changer `BACKUP_*` ou une règle d'expiration oblige à revoir ce champ.
-
-## 7. Surveiller
-`deploy/surveillance.sh` contrôle : conteneurs présents, sains et sans redémarrages en boucle ; disque et mémoire ; site et API en HTTPS ; certificat ; âge de la dernière copie et de la dernière vérification ; messages internes en échec ou bloqués.
-
-Le résultat part vers un service de type « battement », hébergé ailleurs : succès sur l'URL, échec sur `URL/fail`. **L'absence de signal alerte aussi**, donc un serveur mort est vu. Créer deux contrôles, avec deux adresses différentes :
-
-| Variable | Période attendue | Marge |
-|---|---|---|
-| `MONITOR_PING_URL` | 5 min | 10 min |
-| `BACKUP_PING_URL` | 6 h | 2 h |
-
-Ces adresses sont des secrets : elles ne sont ni affichées ni journalisées. Les messages ne contiennent ni donnée personnelle, ni adresse du site.
-
-Après le premier déploiement, la première copie et la première vérification, une seule commande installe les trois minuteries (copie toutes les 6 h, surveillance toutes les 5 min, vérification le 1er du mois) :
+Avec S3, après la restauration d'une base plus ancienne, rétablir les fichiers supprimés depuis (30 jours au plus), dans CloudShell :
 ```sh
-sudo deploy/systemd/installer.sh      # --depot <dossier> si le dépôt est ailleurs ; --retirer pour les enlever
-```
-- État : `systemctl list-timers 'taskora-*'` ; journal : `journalctl -u taskora-surveillance -n 50`.
-- Contrôle à la main, sans rien envoyer : `deploy/surveillance.sh --sans-envoi`.
-- Essayer l'alerte une fois : `deploy/taskora.sh compose stop notification`, attendre 5 minutes, puis `deploy/taskora.sh compose up -d notification`.
-- Pendant un déploiement ou une copie (30 minutes au plus), services et site ne sont pas jugés.
-- Sans URL, `surveillance.sh` refuse de tourner. `check-config.sh` avertit à chaque déploiement si la production part sans copie hors site ou sans alerte, sans le bloquer.
-- Limite : le site est contrôlé depuis le serveur lui-même. Une coupure entre Internet et le serveur se voit par l'absence de signal, pas une panne vue de certains réseaux seulement.
-
-## 8. Buckets S3 : fichiers joints et copies
-Les fichiers joints ne sont dans aucune copie de la base : ils sont dans le bucket de production, protégés par ses versions. Un fichier supprimé ou écrasé reste récupérable 30 jours. **Ils n'ont pas de copie chez un autre fournisseur** : la perte du compte S3 les perd.
-
-À lancer depuis le poste de l'utilisateur, avec sa clé d'administration, jamais depuis le serveur :
-```sh
-BUCKET=<bucket des fichiers>
-aws s3api put-public-access-block --bucket "$BUCKET" --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled
-aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-configuration file://deploy/s3/expiration-fichiers.json
-aws s3api get-bucket-versioning --bucket "$BUCKET"
-aws s3api get-bucket-lifecycle-configuration --bucket "$BUCKET"
-```
-`put-bucket-lifecycle-configuration` remplace toutes les règles du bucket. Ne pas lancer la première commande si `AWS_S3_PUBLIC_URL` sert le bucket directement. Pour le bucket des copies : mêmes commandes avec `expiration-sauvegardes.json` (14 jours), plus `--endpoint-url https://<hôte S3>` chez un fournisseur compatible. S'il ne gère ni versions ni expiration, les copies marchent, mais sans protection contre un serveur compromis.
-
-Une clé par bucket, limitée au nécessaire :
-```sh
-sed "s/BUCKET/$BUCKET/g" deploy/s3/droits-fichiers.json > /tmp/droits.json      # droits-sauvegardes.json pour les copies
-aws iam put-user-policy --user-name <utilisateur de la clé> --policy-name taskora --policy-document file:///tmp/droits.json
-```
-| Clé | Appels du code | Droits |
-|---|---|---|
-| fichiers (`ATTACHMENT_AWS_*`) | `PutObject`, `GetObject`, `HeadObject`, `DeleteObject`, `DeleteObjects`, liens signés en lecture | `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:ListBucket` |
-| copies (`BACKUP_S3_*`) | restic | les mêmes, plus `s3:GetBucketLocation` |
-
-`s3:ListBucket` n'est pas un luxe : sans lui, S3 répond 403 au lieu de 404 pour un objet absent. `attachment` ne reconnaît que 404 comme « absent » ; un 403 devient une panne du stockage (erreur 5xx). Ne pas y ajouter de condition sur le préfixe : `HeadObject` n'en envoie pas. Aucune des deux clés n'a `s3:DeleteObjectVersion`.
-
-Après la restauration d'une base plus ancienne, rétablir les fichiers supprimés depuis (date de la copie, en UTC, 30 jours au plus) :
-```sh
-deploy/s3/retablir.sh <bucket> 2026-01-31T06:17:00          # compte ; ajouter --oui pour rétablir
+deploy/s3/retablir.sh <NOM>-fichiers 2026-01-31T06:17:00          # compte ; ajouter --oui pour rétablir
 ```
 
-## 9. Reprendre après la perte totale du serveur
-Il faut : `.env` gardé hors du serveur, l'accès au dépôt et aux images, l'accès au DNS.
+## Ce que contrôle la surveillance
+Conteneurs présents, sains, sans redémarrages en boucle ; disque et mémoire ; site et API en HTTPS ; certificat ; âge de la dernière copie et de la dernière vérification ; messages internes en échec ou bloqués. L'absence de signal alerte aussi : un serveur mort est vu. Les messages ne contiennent ni donnée personnelle ni adresse du site. Pendant un déploiement ou une copie (30 minutes au plus), services et site ne sont pas jugés. Limite : le site est contrôlé depuis le serveur ; une panne vue de certains réseaux seulement passe inaperçue.
 
-1. Préparer un nouveau serveur (§1), cloner le dépôt, y remettre `.env` (`chmod 600 .env`).
-2. Pointer le DNS vers le nouveau serveur : le certificat en dépend.
-3. Récupérer la dernière copie ; la commande affiche la version à déployer :
+## Disque plein
+```sh
+df -h / && docker system df && du -sh var
+```
+Les anciennes versions de Taskora partent toutes seules. Peuvent être effacés à la main : `var/recuperation-*`, puis `docker image prune` (images sans nom). **Jamais** `docker system prune --volumes` ni `docker volume rm` : la base et les certificats sont des volumes. Sinon, agrandir le disque chez l'hébergeur. `TASKORA_DISK_MIN_GB` règle la place exigée avant un déploiement.
+
+## Nouvelle version de MariaDB
+Elle arrive avec une version de Taskora ; il n'y a rien à lancer. La base en marche est sauvegardée, puis la nouvelle image met ses tables système à niveau à son premier démarrage (`MARIADB_AUTO_UPGRADE`). `rollback` ne ramène pas l'ancienne base. Avant un changement de version majeure (11.8 vers une autre), lancer d'abord `deploy/sauvegarde.sh envoyer`.
+
+## Reprendre après la perte totale du serveur
+Il faut : `.env` gardé hors du serveur, l'accès au dépôt et aux images, l'accès au nom du site.
+
+1. Nouveau serveur : étape 3, puis `docker login` (étape 8). Remettre `.env` dans `/opt/taskora` (`chmod 600 .env`).
+2. Faire mener le nom au nouveau serveur (étape 2). Avec un nom d'hébergeur, il change : corriger `.env` (§ Changer de nom).
+3. Récupérer la dernière copie ; la commande affiche la version à déployer et la suite :
 ```sh
 deploy/sauvegarde.sh recuperer
-sudo install -D -m 644 var/recuperation-<copie>/legal.json /etc/taskora/legal.json      # TASKORA_LEGAL_FILE
-```
-4. Déployer la **même version**, puis restaurer :
-```sh
-deploy/taskora.sh deploy <sha affiché>
+sudo install -D -m 644 var/recuperation-<copie>/legal.json /etc/taskora/legal.json
+deploy/taskora.sh deploy <version affichée>
 deploy/taskora.sh restore var/recuperation-<copie>/base.sql.gz --oui
+deploy/sauvegarde.sh restaurer-fichiers        # seulement si les fichiers joints étaient sur le serveur
 ```
-5. Ouvrir le site, un tableau et une pièce jointe. Puis relancer copies et alertes :
-```sh
-deploy/sauvegarde.sh envoyer && deploy/sauvegarde.sh verifier
-sudo deploy/systemd/installer.sh
-```
-6. Effacer `var/recuperation-<copie>/`. Si le serveur perdu a pu être compromis, changer tous les secrets du `.env` **avant** l'étape 4 (sauf `BACKUP_PASSWORD`, nécessaire pour lire les copies ; en créer un nouveau dépôt ensuite).
+4. Ouvrir le site, un tableau et une pièce jointe. Puis `deploy/sauvegarde.sh envoyer && deploy/sauvegarde.sh verifier && sudo deploy/systemd/installer.sh`, et effacer `var/recuperation-<copie>/`.
 
-Si le registre d'images n'a plus cette version, la republier (§3) avec le même SHA.
+Si le serveur perdu a pu être compromis, changer tous les secrets du `.env` avant le déploiement (sauf `BACKUP_PASSWORD`, nécessaire pour lire les copies). Si le registre n'a plus cette version, la republier (étape 8). Tout le monde doit se reconnecter.
 
 | | Annoncé |
 |---|---|
-| Perte maximale de données (base) | 6 heures d'écritures si les copies réussissent ; une copie en échec est signalée aussitôt, mais allonge la perte d'autant |
-| Fichiers joints | aucune perte, sauf perte du bucket lui-même |
-| Durée | compter une demi-journée : **jamais mesurée sur un vrai serveur**. Les étapes 3 et 4 sont jouées par la CI en quelques minutes, avec une base minuscule ; s'y ajoutent la commande du serveur, le DNS et la taille réelle de la base |
+| Perte de données (base, et fichiers joints s'ils sont sur le serveur) | 6 heures au plus si les copies réussissent ; une copie en échec est signalée aussitôt |
+| Fichiers joints sur S3 | aucune, sauf perte du compte S3 |
+| Durée | compter une demi-journée : **jamais mesurée sur un vrai serveur** ; la CI joue l'étape 3 en quelques minutes, avec une base minuscule |
 
-Les clés de session sont recréées : tout le monde doit se reconnecter.
+## À savoir
+- Le réseau `10.213.80.0/29` doit être libre sur le serveur (sinon : `docker-compose.prod.yml` et `deploy/nginx/real-ip.conf`).
+- Docker ouvre ses ports sans passer par le pare-feu du système : seuls 80 et 443 sont publiés, c'est contrôlé en CI.
+- `TASKORA_REGISTRATION=public` ne doit pas servir sur Internet pour l'instant.

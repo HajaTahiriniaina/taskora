@@ -126,6 +126,22 @@ refused "envoi avant initialisation" "initialiser" "$BACKUP" envoyer
 check "échec signalé" "$(last_signal)" /copies-secret/fail
 "$BACKUP" initialiser
 check "compte témoin" "$(account register perte@exemple.test)" 201
+# Fichiers sur le disque du serveur (SC-PROD-520) : une pièce jointe, à retrouver après la perte.
+session="$(host -H 'Content-Type: application/json' -d "{\"email\":\"perte@exemple.test\",\"password\":\"$password\"}" \
+  "https://$DOMAIN/api/auth/login" | jq -r '.token // empty')"
+[ -n "$session" ] || fail "pas de session"
+echo "::add-mask::$session"
+as_user() { host -f -H "Authorization: Bearer $session" "$@"; }
+as_json() { as_user -H 'Content-Type: application/json' -d "$1" "https://$DOMAIN$2" | jq -er .id; }
+board="$(as_json '{"title":"Fichiers"}' /api/boards)"
+list="$(as_json '{"title":"Liste"}' "/api/boards/$board/lists")"
+card="$(as_json '{"title":"Carte"}' "/api/lists/$list/cards")"
+head -c 300000 /dev/urandom > "$work/piece.bin"
+piece="$(as_user -F "file=@$work/piece.bin" "https://$DOMAIN/api/cards/$card/attachments" | jq -er .id)"
+same_piece() { # jeton de session ; après une reprise, les clés de session sont neuves
+  host -f -H "Authorization: Bearer $1" "https://$DOMAIN/api/attachments/$piece/content" | cmp -s - "$work/piece.bin" && echo oui || echo non
+}
+check "pièce jointe lisible" "$(same_piece "$session")" oui
 time "$BACKUP" envoyer 2>&1 | tee "$work/envoi"
 check "succès signalé" "$(last_signal)" /copies-secret
 "$BACKUP" lister | tee "$work/liste"
@@ -182,6 +198,14 @@ deploy/taskora.sh deploy "$sha"
 check "serveur neuf : compte inconnu" "$(account login perte@exemple.test)" 401
 deploy/taskora.sh restore "$base" --oui
 check "compte témoin après perte totale" "$(account login perte@exemple.test)" 200
+session="$(host -H 'Content-Type: application/json' -d "{\"email\":\"perte@exemple.test\",\"password\":\"$password\"}" \
+  "https://$DOMAIN/api/auth/login" | jq -r '.token // empty')"
+echo "::add-mask::$session"
+check "pièce jointe absente du serveur neuf" "$(same_piece "$session")" non
+grep -F "deploy/sauvegarde.sh restaurer-fichiers" "$work/recuperation" > /dev/null || fail "commande des fichiers non annoncée"
+"$BACKUP" restaurer-fichiers
+check "pièce jointe après perte totale (SC-PROD-520)" "$(same_piece "$session")" oui
+check "envoi après la reprise" "$(as_user -o /dev/null -w '%{http_code}' -F "file=@$work/piece.bin" "https://$DOMAIN/api/cards/$card/attachments")" 201
 echo "Reprise (images locales, base minuscule) : $((SECONDS - start)) s"
 
 echo "--- surveillance : alerte, puis retour à la normale (SC-PROD-506 et 507)"
