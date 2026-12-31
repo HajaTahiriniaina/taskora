@@ -27,13 +27,19 @@ grep -F "clé SSH" /tmp/sortie > /dev/null || fail "absence de clé non dite"
 
 ssh-keygen -q -t ed25519 -N '' -f /tmp/cle
 sudo mkdir -p /root/.ssh
-sudo install -m 600 /tmp/cle.pub /root/.ssh/authorized_keys
+# cloud-init met dans le fichier de root une clé bridée (« se connecter avec ubuntu ») : jamais recopiée.
+{ printf 'no-pty,command="echo bridee" '; cat /tmp/cle.pub; } > /tmp/cles
+sudo install -m 600 /tmp/cles /root/.ssh/authorized_keys
+sudo deploy/preparer-serveur.sh essai
+[ ! -e /etc/ssh/sshd_config.d/00-taskora.conf ] || fail "mot de passe SSH coupé avec une clé bridée"
+cat /tmp/cle.pub | sudo tee -a /root/.ssh/authorized_keys > /dev/null
 sudo deploy/preparer-serveur.sh essai
 settings() { sudo cat /etc/fstab /etc/ssh/sshd_config.d/00-taskora.conf /home/essai/.ssh/authorized_keys /etc/sudoers.d/taskora | sha256sum; swapon --show=NAME,SIZE --noheadings; sudo ufw status; }
 before="$(settings)"
 sudo deploy/preparer-serveur.sh essai
 check "second passage sans effet" "$(settings)" "$before"
 
+check "clé utilisable seule recopiée" "$(sudo cat /home/essai/.ssh/authorized_keys)" "$(cat /tmp/cle.pub)"
 check "SSH par clé seulement" "$(sudo sshd -T | grep -c -e '^passwordauthentication no' -e '^kbdinteractiveauthentication no')" 2
 check "mémoire d'échange" "$(swapon --show=NAME --noheadings)" /swapfile
 check "une ligne dans fstab" "$(grep -c '^/swapfile ' /etc/fstab)" 1
