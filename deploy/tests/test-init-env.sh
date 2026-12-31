@@ -49,7 +49,7 @@ is "inscription" TASKORA_REGISTRATION invitation
 is "sujet VAPID" NOTIFICATION_VAPID_SUBJECT mailto:moi@monsite.fr
 # macOS ne connaît pas « stat -c ».
 case "$(ls -l "$ENV_FILE")" in -rw-------*) ok ;; *) bad "droits du fichier" ;; esac
-if grep change_me "$ENV_FILE" > /dev/null; then bad "valeur à remplir laissée"; else ok; fi
+if grep '^[A-Z].*change_me' "$ENV_FILE" > /dev/null; then bad "valeur à remplir laissée"; else ok; fi
 if [ "$(val NOTIFICATION_VAPID_PUBLIC_KEY | tr -d '\n' | wc -c | tr -d ' ')" = 87 ]; then ok; else bad "clé VAPID publique"; fi
 if [ "$(val NOTIFICATION_VAPID_PRIVATE_KEY | tr -d '\n' | wc -c | tr -d ' ')" = 43 ]; then ok; else bad "clé VAPID privée"; fi
 # Aucun secret affiché, ni généré, ni fourni.

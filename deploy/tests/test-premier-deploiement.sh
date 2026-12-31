@@ -46,13 +46,17 @@ case " $* " in
   " info "*) echo / ;;
   " compose config -q "*) ;;
   " compose config --format json "*) cat "$FAUX/config.json" ;;
-  " compose pull "*) ! fails images ;;
+  " compose pull "*)
+    ! fails images || exit 1
+    for name in web identity db-schema; do echo "ghcr.io/exemple/taskora-$name:$TASKORA_SHA"; done >> "$FAUX/images"
+    sort -u -o "$FAUX/images" "$FAUX/images" ;;
   *" --attachment.storage-check "*)
     if fails stockage; then echo "Échec : accès refusé"; exit 1; fi
     echo "Le stockage fonctionne." ;;
   *" healthcheck.sh "*) [ -f "$FAUX/base-en-marche" ] ;;
   *" up -d --wait --wait-timeout 300 database "*) touch "$FAUX/base-en-marche" ;;
   *"mariadb-dump"*) [ -f "$FAUX/base-en-marche" ] || exit 1; echo "-- Dump completed on 2026-12-31" ;;
+  *" db-schema repair "*) ;;
   *" run --rm "*" db-schema "*) ! fails migration ;;
   *" run --rm "*) ;;
   *" up -d --no-deps --force-recreate web caddy "*) if fails demarrage; then echo "port 443 déjà pris" >&2; exit 1; fi ;;
@@ -65,7 +69,7 @@ case " $* " in
   " image rm "*) for image; do :; done
     if [ -f "$FAUX/utilisee" ] && [ "$image" = "$(cat "$FAUX/utilisee")" ]; then exit 1; fi
     grep -vxF "$image" "$FAUX/images" > "$FAUX/images.new"; mv "$FAUX/images.new" "$FAUX/images" ;;
-  " compose ps "* | " compose logs "* | *" db-schema repair "*) ;;
+  " compose ps "* | " compose logs "*) ;;
   *) echo "faux docker : commande imprévue : $*" >&2; exit 97 ;;
 esac
 FIN
