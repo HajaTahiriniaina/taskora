@@ -54,6 +54,11 @@ SELECT 'C4' AS quoi, t AS reste, n FROM (
                    WHERE JSON_VALUE(payload, '$.actorId') = @uid
   UNION ALL SELECT 'board.outbox_message, destinataire', COUNT(*) FROM board.outbox_message
                    WHERE JSON_CONTAINS(payload, CAST(@uid AS CHAR), '$.recipientIds')
+  UNION ALL SELECT 'attachment.outbox_message, auteur', COUNT(*) FROM attachment.outbox_message
+                   WHERE JSON_VALUE(payload, '$.actorId') = @uid
+  UNION ALL SELECT 'auteur externe Trello du meme nom',
+                   (SELECT COUNT(*) FROM taskora.comment WHERE external_author = (SELECT name FROM taskora.`user` WHERE id = @uid))
+                 + (SELECT COUNT(*) FROM taskora.activity WHERE external_actor = (SELECT name FROM taskora.`user` WHERE id = @uid))
   UNION ALL SELECT 'commentaires des autres qui le mentionnent', COUNT(*) FROM taskora.comment
                    WHERE author_id <> @uid AND content LIKE '%data-type="mention"%'
                      AND content LIKE CONCAT('%data-id="', @uid, '"%')
@@ -91,6 +96,10 @@ UNION ALL
 SELECT 'C7 texte avec fichier', 'comment.content', k.id
 FROM taskora.comment k JOIN taskora.card c ON c.id = k.card_id JOIN taskora.board b ON b.id = c.board_id
 WHERE (b.owner_id = @uid OR k.author_id = @uid) AND k.content LIKE '%/uploads/%';
+
+-- C8. Notifications reçues par d'autres et dues à ce compte : leur texte garde son nom et parfois un extrait.
+SELECT 'C8 notification d un autre' AS quoi, id, type FROM taskora.notification
+WHERE actor_id = @uid AND recipient_id <> @uid ORDER BY id;
 
 ROLLBACK;
 SET SESSION TRANSACTION READ WRITE;
