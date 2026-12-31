@@ -1,5 +1,7 @@
 package com.taskora.board.application.service;
 
+import com.taskora.board.application.port.out.CommentHtmlPort;
+import com.taskora.board.application.port.out.FileUsagePort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.TrashPurgeCommandPort;
 import com.taskora.board.application.port.out.TrashPurgeCommandPort.LockedItem;
@@ -55,12 +57,19 @@ public class TrashPurger {
    * Assemble le cœur.
    *
    * @param commands ordres JDBC
+   * @param usages usages des fichiers dans toute la base
+   * @param html analyse HTML5 des textes riches
    * @param outbox outbox transactionnelle
    * @param unitOfWork transaction
    * @param clock horloge
    */
   public TrashPurger(
-      TrashPurgeCommandPort commands, OutboxPort outbox, UnitOfWorkPort unitOfWork, Clock clock) {
+      TrashPurgeCommandPort commands,
+      FileUsagePort usages,
+      CommentHtmlPort html,
+      OutboxPort outbox,
+      UnitOfWorkPort unitOfWork,
+      Clock clock) {
     this.commands = commands;
     this.outbox = outbox;
     this.unitOfWork = unitOfWork;

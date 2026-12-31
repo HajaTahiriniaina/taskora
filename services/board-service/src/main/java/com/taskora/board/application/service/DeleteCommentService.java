@@ -7,29 +7,18 @@ import com.taskora.board.application.port.out.CommentFileKeysPort;
 import com.taskora.board.application.port.out.CommentHtmlPort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.UnitOfWorkPort;
-import com.taskora.board.domain.event.StorageKeysReleased;
 import com.taskora.board.domain.exception.DomainMessages;
 import com.taskora.board.domain.exception.ForbiddenException;
 import com.taskora.board.domain.exception.ResourceNotFoundException;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
-import com.taskora.board.domain.model.CommentFiles;
 import com.taskora.board.domain.model.CommentId;
 import com.taskora.board.domain.model.Role;
-import com.taskora.board.domain.model.StorageKeys;
-import com.taskora.board.domain.model.UploadKey;
 import com.taskora.board.domain.model.UserId;
 import com.taskora.board.domain.policy.BoardAccessPolicy;
 import com.taskora.board.domain.policy.CommentAccessView;
 import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 /**
  * {@code deleteComment} (B-ADR-16 point 7, SC-COMMENT-024) : accès hors transaction, 403 E2, puis
@@ -41,8 +30,7 @@ public class DeleteCommentService implements DeleteCommentUseCase {
   private final ChildAccessQueryPort access;
   private final CommentCommandPort comments;
   private final CommentFileKeysPort files;
-  private final CommentHtmlPort html;
-  private final OutboxPort outbox;
+  private final FileRelease release;
   private final UnitOfWorkPort unitOfWork;
   private final Clock clock;
   private final BoardAccessPolicy policy = new BoardAccessPolicy();
@@ -69,8 +57,7 @@ public class DeleteCommentService implements DeleteCommentUseCase {
     this.access = access;
     this.comments = comments;
     this.files = files;
-    this.html = html;
-    this.outbox = outbox;
+    this.release = new FileRelease(files, html, outbox);
     this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
@@ -92,49 +79,13 @@ public class DeleteCommentService implements DeleteCommentUseCase {
     unitOfWork.inTransaction(() -> {
       // Carte disparue entre-temps : le commentaire l'est aussi (cascade), 0 ligne → 404.
       comments.lockCard(card);
-      Map<String, String> candidates = candidates(comment);
+      Map<String, String> candidates =
+          release.candidates(files.attachments(comment), files.content(comment).stream().toList());
       if (!comments.deleteComment(comment)) {
         throw new ResourceNotFoundException();
       }
-      release(board, candidates);
+      release.release(board, candidates, clock.instant());
       return comment;
     });
-  }
-
-  /**
-   * Clés du commentaire, avec leur identifiant d'objet : pièces jointes, puis fichiers cités par le
-   * contenu (pièce jointe déjà supprimée, ou au-delà des 50 retenues à la publication). Une clé
-   * hors motif est écartée : son usage ailleurs ne peut pas être vérifié.
-   */
-  private Map<String, String> candidates(CommentId comment) {
-    List<String> keys = new ArrayList<>(StorageKeys.collect(files.attachments(comment)));
-    files
-        .content(comment)
-        .map(html::links)
-        .map(CommentFiles::found)
-        .ifPresent(found -> found.forEach(file -> keys.add(file.key())));
-    Map<String, String> candidates = new LinkedHashMap<>();
-    for (String key : keys) {
-      UploadKey.objectId(key).ifPresent(id -> candidates.put(key, id));
-    }
-    return candidates;
-  }
-
-  /** Après la suppression : seules les clés qui ne servent plus nulle part sont publiées. */
-  private void release(BoardId board, Map<String, String> candidates) {
-    if (candidates.isEmpty()) {
-      return;
-    }
-    Set<String> used = files.stillUsed(new LinkedHashSet<>(candidates.values()));
-    List<String> unused = new ArrayList<>();
-    candidates.forEach((key, id) -> {
-      if (!used.contains(id)) {
-        unused.add(key);
-      }
-    });
-    Instant now = clock.instant();
-    for (List<String> block : StorageKeys.split(unused)) {
-      outbox.append(new StorageKeysReleased(UUID.randomUUID(), now, board, block));
-    }
   }
 }

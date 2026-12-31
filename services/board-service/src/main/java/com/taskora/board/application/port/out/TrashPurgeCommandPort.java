@@ -52,6 +52,15 @@ public interface TrashPurgeCommandPort {
   List<AttachmentFileKeys> readKeys(LockedItem item);
 
   /**
+   * Textes riches emportés qui peuvent citer un fichier : description du tableau, descriptions des
+   * cartes, puis commentaires, par id croissant.
+   *
+   * @param item élément verrouillé
+   * @return textes
+   */
+  List<String> readTexts(LockedItem item);
+
+  /**
    * Détache les couvertures puis supprime l'élément.
    *
    * @param item élément verrouillé

@@ -161,6 +161,11 @@ public class JdbcTrashPurgeCommands implements TrashPurgeCommandPort {
   }
 
   @Override
+  public List<String> readTexts(LockedItem item) {
+    return List.of();
+  }
+
+  @Override
   public Removed delete(LockedItem item) {
     return switch (item.target()) {
       case CARD -> {
