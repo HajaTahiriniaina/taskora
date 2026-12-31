@@ -35,7 +35,7 @@ Informations légales, hors du dépôt, au chemin `TASKORA_LEGAL_FILE`, lisible 
   "requestDelay": "…"
 }
 ```
-Les treize champs sont obligatoires. Contrôler : `deploy/check-config.sh`. Il nomme ce qui manque, sans afficher de valeur.
+Les treize champs sont obligatoires, sauf l'adresse d'un éditeur non professionnel qui ne veut pas la publier : ajouter `"nonProfessionalEditor": true` (booléen, sans guillemets) et retirer `editorAddress`. Les pages affichent alors « Non publiée (éditeur non professionnel) ». Les coordonnées de l'hébergeur restent obligatoires. Contrôler : `deploy/check-config.sh`. Il nomme ce qui manque, sans afficher de valeur.
 
 ## 3. Publier les images
 Aucune publication automatique. Avec le SHA complet d'un commit de `main` dont le `ci-gate` est vert :

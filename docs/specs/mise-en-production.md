@@ -118,7 +118,9 @@ Règle : migrations compatibles avec la version précédente (ajouter d'abord, s
 | SC-PROD-603 | important | La confidentialité décrit ce que le code fait vraiment : données, `localStorage`, S3, services push, import Trello, liens `/uploads` lisibles par qui les possède, corbeille de 30 jours, suppression de compte sur demande | relecture (Paul), validation (utilisateur) |
 | SC-PROD-604 | important | Aucune requête vers un hôte tiers au chargement (polices hébergées) | e2e (frontend) |
 
-`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`. Les treize champs sont obligatoires pour déployer (SC-PROD-304).
+`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`. Les treize champs sont obligatoires pour déployer (SC-PROD-304), sauf dans le cas suivant.
+
+Champ facultatif `nonProfessionalEditor`, booléen. À `true` et sans `editorAddress` (absent, nul ou vide), les deux pages affichent pour l'adresse de l'éditeur « Non publiée (éditeur non professionnel) », sans rien affirmer d'autre, et le déploiement est accepté. Une adresse fournie est affichée. Toute autre valeur que le booléen `true` est ignorée : adresse obligatoire, « À compléter » si elle manque. Les autres champs, dont `hostName`, `hostAddress` et `hostContact`, restent obligatoires.
 
 Les six derniers champs ne servent qu'à la page de confidentialité :
 

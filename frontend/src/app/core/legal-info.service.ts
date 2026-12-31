@@ -2,6 +2,9 @@ import { HttpBackend, HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of } from 'rxjs';
 
+/** Champs de texte de legal.json. */
+export type LegalField = Exclude<keyof LegalInfo, 'nonProfessionalEditor'>;
+
 export interface LegalInfo {
   backupRetention: null | string;
   contactEmail: null | string;
@@ -13,13 +16,15 @@ export interface LegalInfo {
   hostName: null | string;
   legalBasis: null | string;
   logRetention: null | string;
+  /** Présent seulement à `true` : l'éditeur peut alors ne pas publier son adresse. */
+  nonProfessionalEditor?: true;
   publicationDirector: null | string;
   requestDelay: null | string;
   supervisoryAuthority: null | string;
 }
 
 /** Valeur d'un champ : texte sans espaces de bord, ou null s'il est absent, vide ou pas un texte. */
-function field(source: Record<string, unknown>, key: keyof LegalInfo): null | string {
+function field(source: Record<string, unknown>, key: LegalField): null | string {
   const value = source[key];
   return typeof value === 'string' ? value.trim() || null : null;
 }
@@ -47,6 +52,7 @@ function parse(body: string): LegalInfo {
     publicationDirector: field(source, 'publicationDirector'),
     requestDelay: field(source, 'requestDelay'),
     supervisoryAuthority: field(source, 'supervisoryAuthority'),
+    ...(source['nonProfessionalEditor'] === true && { nonProfessionalEditor: true }),
   };
 }
 
