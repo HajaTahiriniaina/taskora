@@ -26,7 +26,9 @@ value() { printf 'VALEUR-FACTICE-%s-0123456789abcdef0123456789' "$1"; }
 
 legal() { # fichier
   printf '%s\n' '{"editorName":"Exemple","editorAddress":"1 rue Exemple","contactEmail":"contact@exemple.test",' \
-    '"publicationDirector":"Exemple","hostName":"Exemple","hostAddress":"2 rue Exemple","hostContact":"contact@exemple.test"}' > "$1"
+    '"publicationDirector":"Exemple","hostName":"Exemple","hostAddress":"2 rue Exemple","hostContact":"contact@exemple.test",' \
+    '"logRetention":"Exemple","backupRetention":"Exemple","legalBasis":"Exemple","supervisoryAuthority":"Exemple",' \
+    '"dataCountry":"Exemple","requestDelay":"Exemple"}' > "$1"
 }
 
 # Configuration complète et valide.
@@ -221,7 +223,8 @@ run
 refuses "paire VAPID incomplète" NOTIFICATION_VAPID_PRIVATE_KEY
 
 # SC-PROD-304 : informations légales complètes.
-for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact; do
+for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact \
+  logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do
   for case_ in absent vide acompleter; do
     fresh
     case "$case_" in
