@@ -41,7 +41,8 @@ const FACTS: [section: string, fragments: string[]][] = [
       'Supprimer un commentaire supprime aussi ses fichiers du stockage',
       'sauf s’ils servent encore ailleurs dans Taskora',
       'Si vous supprimez seulement le fichier joint, il reste dans le stockage tant que le commentaire existe',
-      'Un fichier inséré dans une description n’est pas supprimé',
+      'Un fichier inséré dans une description est supprimé avec la carte, à sa suppression définitive, sauf s’il sert encore ailleurs',
+      'Si vous le retirez seulement du texte, il reste dans le stockage',
       'commentaires supprimés avant la mise en place de cette règle',
       'Leur lien continue de fonctionner',
       'demandez leur suppression au contact',
@@ -50,7 +51,14 @@ const FACTS: [section: string, fragments: string[]][] = [
       'une image venant d’un autre site',
     ],
   ],
-  ['Archives et corbeille', ['sans limite de durée', 'gardé 30 jours']],
+  [
+    'Archives et corbeille',
+    [
+      'sans limite de durée',
+      'gardé 30 jours',
+      'avec ses pièces jointes et les fichiers insérés dans ses textes, sauf ceux qui servent encore ailleurs dans Taskora',
+    ],
+  ],
   [
     'Notifications du navigateur',
     [
