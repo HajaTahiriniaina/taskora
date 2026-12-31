@@ -71,3 +71,125 @@ jobs:
             "tables différentes de la copie de test"
           mutate version 's/Version20261128000100/Version20261128000101/' \
             "versions Doctrine différentes"
+
+  # ---------------------------------------------------------------- Flyway sur taskora (mise-en-production, lot 4)
+  # SC-PROD-401 à 405 : image db-schema contre une MariaDB jetable.
+  db-schema:
+    name: db-schema, image (SC-PROD-401 à 405)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning docker/mariadb/tools/test-db-schema.sh docker/mariadb/tools/test-db-schema-stack.sh \
+            .github/scripts/db-schema-compose-check.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/retrait-schema.yml
+      - name: Lint du script de l'image
+        if: ${{ !cancelled() }}
+        run: shellcheck -x -S warning docker/mariadb/schema/db-schema.sh
+      - name: Image db-schema
+        run: docker build -t taskora-db-schema:ci -f docker/mariadb/schema/Dockerfile docker/mariadb
+      - name: SC-PROD-401 à 405
+        run: docker/mariadb/tools/test-db-schema.sh taskora-db-schema:ci
+      # Le contrôle doit savoir échouer : chaque image faussée doit être refusée.
+      - name: Mutations de l'image refusées
+        run: |
+          set -euo pipefail
+          mutate() { # nom, instruction RUN, message attendu
+            dir="$RUNNER_TEMP/mutant-$1"
+            mkdir "$dir"
+            printf 'FROM taskora-db-schema:ci\nUSER 0\nRUN %s\n' "$2" > "$dir/Dockerfile"
+            # La commande RUN échoue si elle ne change rien : la mutation a bien un effet.
+            docker build -q -t "taskora-db-schema:mutant-$1" "$dir"
+            code=0
+            docker/mariadb/tools/test-db-schema.sh "taskora-db-schema:mutant-$1" > "$dir/journal.log" 2>&1 || code=$?
+            cat "$dir/journal.log"
+            if [ "$code" != 1 ] || ! grep -F "$3" "$dir/journal.log" > /dev/null; then
+              echo "::error title=mutation::image faussée « $1 » non détectée (code $code)"; exit 1
+            fi
+          }
+          # shellcheck disable=SC2016 # développé dans l'image
+          mutate controle-absent \
+            'f="$(command -v db-schema)" && cp "$f" /tmp/avant && printf "#!/bin/sh\necho db-schema : rien\n" > "$f" && ! cmp -s "$f" /tmp/avant' \
+            "SC-PROD-405 : colonne absente (migrate)"
+          mutate reference-faussee \
+            'sha256sum /taskora/reference.sql > /tmp/avant && sed -i "s/varchar(180)/varchar(181)/" /taskora/reference.sql && ! sha256sum -c /tmp/avant' \
+            "SC-PROD-401 : /taskora/reference.sql de l'image identique"
+
+  db-schema-compose:
+    name: db-schema, compose (SC-PROD-403, 404)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: docker compose config
+        run: .github/scripts/db-schema-compose-check.sh
+      - name: Mutations de compose refusées
+        run: |
+          set -euo pipefail
+          rendered() { docker compose --env-file /dev/null -f docker-compose.yml "$@" --profile identity config; }
+          mutate() { # nom, surcouche (sous « services: »), message attendu
+            file="$RUNNER_TEMP/$1.yml"
+            printf 'services:\n%b' "$2" > "$file"
+            rendered > "$RUNNER_TEMP/avant.yml"
+            rendered -f "$file" > "$RUNNER_TEMP/apres.yml"
+            if cmp -s "$RUNNER_TEMP/avant.yml" "$RUNNER_TEMP/apres.yml"; then
+              echo "::error::mutation $1 sans effet"; exit 1
+            fi
+            code=0
+            .github/scripts/db-schema-compose-check.sh "$file" > "$RUNNER_TEMP/$1.log" 2>&1 || code=$?
+            # Sans annotation « ::error:: » pour les échecs attendus.
+            sed 's/^::error::/attendu : /' "$RUNNER_TEMP/$1.log"
+            if [ "$code" != 1 ] || ! grep -F "$3" "$RUNNER_TEMP/$1.log" > /dev/null; then
+              echo "::error::mutation $1 non détectée (code $code)"; exit 1
+            fi
+          }
+          # shellcheck disable=SC2016 # syntaxe compose, développée par compose
+          mutate mdp-db-init '  db-init:\n    environment:\n      AUTRE: ${DB_PASSWORD:-x}\n' \
+            "seuls database et db-schema reçoivent"
+          # shellcheck disable=SC2016 # syntaxe compose, développée par compose
+          mutate root-db-schema '  db-schema:\n    environment:\n      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-x}\n' \
+            "ni root ni le secret"
+          mutate db-init-sans-attente '  db-init:\n    depends_on: !override\n      database:\n        condition: service_healthy\n' \
+            "db-init attend database puis db-schema"
+          mutate port '  db-schema:\n    ports: ["127.0.0.1:13306:3306"]\n' "db-schema sans port"
+          mutate capacites '  db-schema:\n    cap_drop: !reset []\n' "db-schema cap_drop ALL"
+
+  db-schema-pile:
+    name: db-schema, pile compose (SC-PROD-403, 404)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pile réelle avec bouchons
+        run: docker/mariadb/tools/test-db-schema-stack.sh
+      - name: Mutation refusée (db-init n'attend plus db-schema)
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/sans-attente.yml"
+          printf 'services:\n  db-init:\n    depends_on: !override\n      database:\n        condition: service_healthy\n' > "$file"
+          rendered() { docker compose --env-file /dev/null -f docker-compose.yml "$@" --profile identity config; }
+          rendered > "$RUNNER_TEMP/avant.yml"
+          rendered -f "$file" > "$RUNNER_TEMP/apres.yml"
+          if cmp -s "$RUNNER_TEMP/avant.yml" "$RUNNER_TEMP/apres.yml"; then
+            echo "::error::mutation sans effet"; exit 1
+          fi
+          code=0
+          docker/mariadb/tools/test-db-schema-stack.sh "$file" > "$RUNNER_TEMP/pile.log" 2>&1 || code=$?
+          sed 's/^::error::/attendu : /' "$RUNNER_TEMP/pile.log"
+          if [ "$code" != 1 ] || ! grep -F "SC-PROD-404 : db-init non démarré" "$RUNNER_TEMP/pile.log" > /dev/null; then
+            echo "::error::mutation non détectée (code $code)"; exit 1
+          fi
