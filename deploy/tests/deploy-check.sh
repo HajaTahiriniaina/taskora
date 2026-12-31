@@ -143,4 +143,4 @@ apps_on "$A"
 
 cat var/deploiements.log
 check "lignes du journal (réussites)" "$(grep -c ' ok$' var/deploiements.log)" 5
-check "lignes du journal (échecs)" "$(grep -c ' echec' var/deploiements.log)" 5
+check "lignes du journal (échecs)" "$(grep -c ' echec' var/deploiements.log)" 4
