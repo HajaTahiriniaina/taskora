@@ -141,6 +141,15 @@ final class MirrorCorpus {
         "/api/auth/login",
         "{\"email\":\"gw-owner-{run}@exemple.test\",\"password\":\"faux-mot-de-passe\"}",
         401);
+    // Inscription sur invitation (SC-PROD-101 à 108) : mode annoncé, et lien refusé sans compte
+    // touché.
+    get(Who.NONE, "/api/auth/config", 200);
+    json(
+        Who.NONE,
+        "POST",
+        "/api/auth/password-reset",
+        "{\"token\":\"jeton-invalide\",\"password\":\"motdepasse-{run}\"}",
+        400);
     get(Who.OWNER, "/api/me", 200);
     bare(Who.OWNER, "HEAD", "/api/me", 200);
     json(Who.OWNER, "PATCH", "/api/me", "{\"name\":\"Olga Renommée\"}", 200);

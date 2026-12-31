@@ -105,8 +105,11 @@ public final class BoardDatabase {
               .withEnv("IDENTITY_DB_PASSWORD", IDENTITY_PASSWORD)
               .withEnv("BOARD_DB_PASSWORD", BOARD_PASSWORD)
               .withEnv("BOARD_GRANT_COMMENT_FILES", "off")
+              // --max-connections : chaque contexte Spring en cache garde son pool Hikari ouvert
               .withCommand(
-                  "--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci")
+                  "--character-set-server=utf8mb4",
+                  "--collation-server=utf8mb4_unicode_ci",
+                  "--max-connections=500")
               .withCopyFileToContainer(
                   MountableFile.forClasspathResource("schema/taskora-schema.sql"),
                   "/docker-entrypoint-initdb.d/05-taskora-schema.sql")
