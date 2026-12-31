@@ -154,6 +154,7 @@ import { LogoComponent } from '../../shared/logo.component';
                 >
               }
             }
+            <tk-legal-links />
           </div>
         }
       </main>

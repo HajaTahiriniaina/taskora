@@ -111,7 +111,7 @@ Images, PDF, documents bureautiques (aperçu PDF), tableurs et CSV (onglets, tab
 | Élément | Valeur |
 |---|---|
 | Rôle | tous, connecté ou non (aucune garde) |
-| Composants | `LegalNoticeComponent`, `PrivacyComponent`, `LegalLinksComponent` (liens au bas de l'accueil, de la connexion et de l'inscription), `LegalInfoService` |
+| Composants | `LegalNoticeComponent`, `PrivacyComponent`, `LegalLinksComponent` (liens au bas de l'accueil, de la connexion, de l'inscription, même sur invitation, et de `/reset-password`), `LegalInfoService` |
 | Données | `GET /legal.json`, fichier du serveur ([mise-en-production.md](mise-en-production.md) lot 6), lu sans jeton ni intercepteur ; aucun appel d'API |
 | États | « Chargement… » ; valeur ; « À compléter » pour un champ absent, vide ou qui n'est pas un texte, et pour tous les champs si le fichier manque, est illisible ou est remplacé par `index.html` |
 | Scénarios | SC-PROD-601 à 603 |

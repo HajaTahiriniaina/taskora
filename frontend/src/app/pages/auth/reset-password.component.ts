@@ -8,10 +8,11 @@ import { ApiService } from '../../core/api.service';
 import { fragmentToken } from '../../core/invite-token';
 import { ToastService } from '../../core/toast.service';
 import { IconComponent } from '../../shared/icon.component';
+import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
-  imports: [FormsModule, RouterLink, IconComponent, LogoComponent],
+  imports: [FormsModule, RouterLink, IconComponent, LegalLinksComponent, LogoComponent],
   selector: 'tk-reset-password',
   styleUrl: './auth.scss',
   template: `
@@ -71,6 +72,7 @@ import { LogoComponent } from '../../shared/logo.component';
               }
             </button>
             <p class="switch"><a routerLink="/login">Retour à la connexion</a></p>
+            <tk-legal-links />
           </form>
         } @else {
           <div class="form-wrap">
@@ -78,6 +80,7 @@ import { LogoComponent } from '../../shared/logo.component';
             <h1>Nouveau mot de passe</h1>
             <p>Ce lien est incomplet. Demandez un nouveau lien à l’administrateur.</p>
             <p class="switch"><a routerLink="/login">Retour à la connexion</a></p>
+            <tk-legal-links />
           </div>
         }
       </main>
