@@ -149,7 +149,7 @@ Décidées par l'utilisateur le 09/12/2026 (« retiens les recommandations de Pa
 | D-ATT-8 (message d'échec de conversion explicite) | **b** (T3) |
 | D-ATT-10 (mesures M1–M12 avant la répétition de T1) | **a** ; chaque mesure exige l'accord explicite de l'utilisateur au moment de la lancer |
 | D-ATT-11 (`/uploads` public) | **a** |
-| D-ATT-12 (fichiers orphelins) | **a** : conservés et mesurés. Annoté le 31/12/2026 : supprimer un commentaire libère désormais ses fichiers (E11 corrigé, SC-COMMENT-024) ; les orphelins d'avant restent conservés |
+| D-ATT-12 (fichiers orphelins) | **a** : conservés et mesurés. Annoté le 31/12/2026 : supprimer un commentaire libère désormais ses fichiers (E11 corrigé, SC-COMMENT-024) ; la purge de la corbeille libère aussi ceux des textes et garde ceux qui servent encore ailleurs (SC-TRASH-020, SC-TRASH-021) ; les orphelins d'avant restent conservés |
 | D-T1-1 (latence de `/uploads`) | **b** : bloquant seulement si attachment-service dépasse Symfony de plus de 20 ms en p95 sur la même pile |
 | Q-T0-1 (type MIME des bureautiques) | **b** : affiner par l'extension finale quand Tika rend un type générique |
 | Q-T0-2 (heure ambiguë d'octobre) | **a**, après mesure de SC-BOARD-028 contre le même oracle (confiée à BackAli dans l'ordre T5) |

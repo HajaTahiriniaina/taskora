@@ -4,26 +4,33 @@ import com.taskora.board.application.port.out.CommentFileKeysPort;
 import com.taskora.board.domain.model.AttachmentFileKeys;
 import com.taskora.board.domain.model.CommentId;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Fichiers d'un commentaire supprimé (SC-COMMENT-024), lus dans la transaction de la suppression
- * avec les seuls droits {@code SELECT} du compte {@code board}.
+ * Fichiers d'un commentaire supprimé (SC-COMMENT-024) et usages d'un fichier dans toute la base
+ * (aussi pour la purge, SC-TRASH-020), lus dans la transaction de la suppression avec les seuls
+ * droits {@code SELECT} du compte {@code board}.
  *
  * <p>La recherche des usages est <b>une</b> requête, quel que soit le nombre de fichiers : toutes
  * les colonnes de {@code taskora} qui peuvent citer un fichier, sans filtre de tableau, d'archive
  * ni de corbeille. L'identifiant d'objet (32 chiffres hexadécimaux) est cherché seul, sans {@code
- * AAAA/MM/} : le JSON écrit par Symfony échappe les barres obliques ({@code \/}). Un texte sans
- * aucune suite de 32 chiffres hexadécimaux est écarté d'abord, une seule fois.
+ * AAAA/MM/} : le JSON écrit par Symfony échappe les barres obliques ({@code \/}). MariaDB ne rend
+ * que les textes qui contiennent une suite de 32 chiffres hexadécimaux ; la comparaison se fait ici
+ * en un seul parcours. Comparer chaque fichier à chaque texte en SQL prend une minute pour un
+ * tableau de 12 000 fichiers (SC-TRASH-023).
  */
 public class JdbcCommentFileKeys implements CommentFileKeysPort {
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  /** Longueur d'un identifiant d'objet ({@code UploadKey#objectId}). */
+  private static final int ID_LENGTH = 32;
 
-  private static final String STILL_USED =
+  /** Lignes lues par aller-retour : les textes ne sont jamais tous en mémoire. */
+  private static final int FETCH_SIZE = 500;
+
+  private static final String CITING_TEXTS =
       """
       WITH source AS (
         SELECT CONCAT_WS(' ', storage_key, thumb_key, preview_key) AS txt FROM attachment
@@ -40,13 +47,8 @@ public class JdbcCommentFileKeys implements CommentFileKeysPort {
         UNION ALL SELECT name FROM label
         UNION ALL SELECT data FROM activity
         UNION ALL SELECT url FROM trello_import_file
-      ), cited AS (
-        SELECT txt FROM source WHERE txt REGEXP '[0-9a-f]{32}'
       )
-      SELECT DISTINCT o.id
-      FROM cited
-      JOIN JSON_TABLE(?, '$[*]' COLUMNS (id VARCHAR(32) PATH '$')) o
-        ON LOCATE(BINARY o.id, cited.txt) > 0
+      SELECT txt FROM source WHERE txt REGEXP '[0-9a-f]{32}'
       """;
 
   private final JdbcClient jdbc;
@@ -88,10 +90,28 @@ public class JdbcCommentFileKeys implements CommentFileKeysPort {
     if (objectIds.isEmpty()) {
       return Set.of();
     }
-    return Set.copyOf(
-        jdbc.sql(STILL_USED)
-            .param(JSON.writeValueAsString(objectIds))
-            .query((rs, n) -> SqlRows.text(rs, "id"))
-            .list());
+    Set<String> wanted = Set.copyOf(objectIds);
+    Set<String> used = new HashSet<>();
+    jdbc.sql(CITING_TEXTS)
+        .withFetchSize(FETCH_SIZE)
+        .query(rs -> {
+          collectCited(SqlRows.text(rs, "txt"), wanted, used);
+        });
+    return used;
+  }
+
+  /** Ajoute à {@code used} les identifiants cherchés présents dans le texte (à l'octet près). */
+  private static void collectCited(String text, Set<String> wanted, Set<String> used) {
+    int run = 0;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      run = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ? run + 1 : 0;
+      if (run >= ID_LENGTH) {
+        String id = text.substring(i + 1 - ID_LENGTH, i + 1);
+        if (wanted.contains(id)) {
+          used.add(id);
+        }
+      }
+    }
   }
 }
