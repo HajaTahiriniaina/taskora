@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { jwt, SERVER } from '../../../../testing/fakes';
 import { cleanDocument, Options, signedIn, startApp } from '../../../../testing/harness';
+import { LocalStore } from '../../core/local-store';
 
 const HEALTH = `${SERVER}/api/health`;
 
@@ -90,6 +91,20 @@ describe('Page de contrôle technique', () => {
       });
     },
   );
+
+  it('SC-MOB-017 plateforme sans chiffrement : « non vérifiable ici », jamais « oui »', async () => {
+    const app = await open();
+    vi.spyOn(app.local as LocalStore, 'encryptionProof').mockResolvedValue(null);
+
+    await write(app);
+
+    await app.waitFor(() => {
+      expect(app.text('control-header')).toBe(
+        'Fichier sans en-tête SQLite en clair : non vérifiable ici',
+      );
+      expect(app.text('control-key')).toBe('Ouverture refusée sans la clé : non vérifiable ici');
+    });
+  });
 
   it('SC-MOB-007 erreur de la base : message visible', async () => {
     const app = await open();
