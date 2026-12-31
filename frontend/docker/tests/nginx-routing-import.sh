@@ -18,13 +18,13 @@
 #   (g) fichier persistant d'une image antérieure (sans IMPORT_*) : clés ajoutées à import:8080, jamais
 #       depuis l'environnement, les autres valeurs conservées.
 # Usage : nginx-routing-import.sh [préfixe des ressources jetables]
-# Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
+# Image légère (nginx:1.30-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
 # répondent leur nom ; réseau, conteneurs et volume jetables, supprimés à la fin. Aucune pile compose.
 # Prérequis : docker, curl.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
+IMAGE="${WEB_BASE_IMAGE:-nginx:1.30-alpine}"
 PREFIX="${1:-taskora-routing-import}-$$"
 NET="$PREFIX-net"
 UPSTREAMS="import board attachment notification identity gateway"

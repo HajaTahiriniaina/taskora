@@ -23,13 +23,13 @@
 # 010) ; les vrais fichiers statiques gardent leur cache d'un an.
 # « api » reste sur le réseau comme témoin : il ne doit plus rien recevoir.
 # Usage : nginx-routing-gateway.sh [préfixe des ressources jetables]
-# Image légère (nginx:1.29-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
+# Image légère (nginx:1.30-alpine, nginx.conf et scripts montés en lecture seule) ; amonts factices qui
 # répondent leur nom ; réseau, conteneurs et volume jetables, supprimés à la fin. Aucune pile compose.
 # Prérequis : docker, curl.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
+IMAGE="${WEB_BASE_IMAGE:-nginx:1.30-alpine}"
 PREFIX="${1:-taskora-routing-gateway}-$$"
 NET="$PREFIX-net"
 SERVICES="api identity board attachment notification import"

@@ -18,12 +18,12 @@
 #         ajouté à une réponse relayée ; /content, toutes méthodes, à attachment.
 # (Le « set » de API_GATEWAY_UPSTREAM pendant une requête longue est dans nginx-routing-gateway.sh.)
 # Usage : nginx-routing-legacy.sh [préfixe des ressources jetables]
-# Images légères (nginx:1.29-alpine pour web, python:3.13-alpine pour les amonts factices) ; réseau,
+# Images légères (nginx:1.30-alpine pour web, python:3.13-alpine pour les amonts factices) ; réseau,
 # conteneurs et volume jetables, supprimés à la fin. Aucune pile compose. Prérequis : docker, curl.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
+IMAGE="${WEB_BASE_IMAGE:-nginx:1.30-alpine}"
 FAKE_IMAGE="${FAKE_UPSTREAM_IMAGE:-python:3.13-alpine}"
 PREFIX="${1:-taskora-routing-legacy}-$$"
 NET="$PREFIX-net"

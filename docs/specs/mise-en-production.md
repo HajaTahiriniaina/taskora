@@ -86,6 +86,19 @@ Limites assumées : annuler l'invitation au tableau ne révoque pas le lien ; ch
 | SC-PROD-204 | critique | Limites de connexion actives par défaut en production, par e-mail et par IP : 429 au-delà | API (DevOps) |
 | SC-PROD-205 | important | CSP, `X-Content-Type-Options`, `Referrer-Policy`, anti-iframe sur l'application ; HSTS par Caddy ; la CSP propre à `/uploads/` est conservée ; éditeur, visionneuses, aperçus, Web Push et import marchent sous CSP | e2e (DevOps, frontend) |
 | SC-PROD-206 | important | Rotation des journaux et `mem_limit` sur tous les services ; aucun jeton dans les journaux d'accès | contrôle CI (DevOps) |
+| SC-PROD-207 | critique | Aucune vulnérabilité HIGH ou CRITICAL corrigeable dans les images construites (`web`, `init`, `db-schema`, comme les services Java) ni dans les dépendances livrées du front ; toute exception est écrite, justifiée et datée ; une analyse impossible est un échec | contrôle CI (DevOps) |
+| SC-PROD-208 | important | Chaque semaine, toutes les images sont analysées, y compris Caddy, MariaDB et Gotenberg : une image tierce est signalée, et ne met le contrôle au rouge que si l'étiquette publiée en amont corrige des vulnérabilités | contrôle CI (DevOps) |
+| SC-PROD-209 | critique | Sans jeton valable, une requête à gros corps reçoit 401 avant que son corps soit lu : des envois parallèles n'écrivent rien sur le disque et rien n'atteint les services. Connexion, inscription et petits corps inchangés ; 401 lisible par l'application mobile ; contrôle impossible → 502 | sécurité (DevOps) |
+| SC-PROD-210 | critique | Débit et requêtes simultanées bornés par adresse réelle sur `/api/` : au-delà, 429 en JSON et en français ; un usage normal, à plusieurs derrière une adresse, et les fichiers de l'application ne sont pas gênés | sécurité (DevOps) |
+| SC-PROD-211 | important | `/robots.txt` interdit tout ; `X-Robots-Tag: noindex, nofollow` sur l'application et `/uploads/` | API, e2e (DevOps, frontend) |
+| SC-PROD-212 | important | Adresse inconnue de l'application : page « Page introuvable » en français avec un lien vers l'accueil, adresse conservée, avec ou sans session | unitaire, e2e (frontend) |
+
+Limites de SC-PROD-210, par adresse (`frontend/nginx.conf`) :
+- **50 requêtes par seconde, réserve de 1000** : un tableau à plusieurs centaines d'images, ou dix personnes qui rechargent ensemble, tiennent dans la réserve ; l'actualisation périodique reste très en dessous.
+- **300 requêtes simultanées** : un navigateur en ouvre une centaine au plus en HTTP/2 ; chacune occupe deux connexions sur les 1024 d'un processus nginx.
+- **100 envois à gros corps simultanés** : le front envoie d'un coup tous les fichiers déposés sur une carte. Une personne connectée peut donc encore occuper jusqu'à 10 Go pendant ses envois.
+
+Le jeton est contrôlé par `GET /api/me` (gateway, ou identity en `legacy`) quand le corps annoncé fait 10 000 octets ou plus, ou n'annonce pas sa taille. Les corps restent mis en tampon par nginx : un client lent n'occupe pas les services. Service d'identité arrêté : ces envois échouent (502) jusqu'à son retour.
 
 La pile locale sans la surcouche garde son comportement.
 
