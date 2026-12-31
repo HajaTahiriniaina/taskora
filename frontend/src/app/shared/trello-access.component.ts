@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiService } from '../core/api.service';
+import { AuthService } from '../core/auth.service';
 import { TrelloTransferService } from '../core/trello-transfer.service';
 import { IconComponent } from './icon.component';
 
@@ -145,6 +146,7 @@ import { IconComponent } from './icon.component';
 })
 export class TrelloAccessComponent {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private transfer = inject(TrelloTransferService);
   verified = output<void>();
 
@@ -174,14 +176,17 @@ export class TrelloAccessComponent {
       return false;
     }
     this.checking.set(true);
+    const session = this.auth.sessionId;
     try {
       const me = await firstValueFrom(this.api.checkTrello({ key, token }));
+      if (session !== this.auth.sessionId) return false; // logged out meanwhile: keep nothing
       const account = me.fullName || me.username;
       this.account.set(account);
       this.transfer.setCredentials({ key, token, account });
       this.verified.emit();
       return true;
     } catch (e) {
+      if (session !== this.auth.sessionId) return false;
       this.error.set(
         (e as HttpErrorResponse | undefined)?.error?.error ?? 'Vérification impossible.',
       );

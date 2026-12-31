@@ -3,6 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, Subject } from 'rxjs';
 
 import { ApiService, TrelloCredentials, TrelloFilesState } from './api.service';
+import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
 
 export interface TrelloTransferState extends TrelloFilesState {
@@ -17,12 +18,14 @@ export interface TrelloTransferState extends TrelloFilesState {
 /**
  * Copies the files of an imported Trello board, slice by slice (each API call works ~40 s).
  * The Trello key / token live ONLY in this service's memory: never in localStorage, never sent
- * anywhere but to our API with each slice. Reloading the page forgets them.
+ * anywhere but to our API with each slice. Reloading the page or ending the session (logout, 401,
+ * expired token) forgets them, and answers that arrive afterwards are ignored.
  * Root service: the copy goes on while the user browses other boards.
  */
 @Injectable({ providedIn: 'root' })
 export class TrelloTransferService {
   private api = inject(ApiService);
+  private auth = inject(AuthService);
   private toast = inject(ToastService);
 
   /** Key / token given in this tab (memory only). */
@@ -31,6 +34,13 @@ export class TrelloTransferService {
   /** Emitted when files were copied on a board (the board view refreshes its cards). */
   readonly progressed = new Subject<number>();
   private stopRequested = false;
+
+  constructor() {
+    this.auth.sessionEnded.subscribe(() => {
+      this.credentials.set(null);
+      this.state.set(null);
+    });
+  }
 
   setCredentials(c: null | (TrelloCredentials & { account: string })) {
     this.credentials.set(c);
@@ -47,9 +57,13 @@ export class TrelloTransferService {
       );
       return;
     }
+    const session = this.auth.sessionId;
+    const ended = () => session !== this.auth.sessionId;
     this.stopRequested = false;
+    const status = await this.inSession(this.status(boardId));
+    if (!status) return;
     this.state.set({
-      ...(await this.status(boardId)),
+      ...status,
       boardId,
       running: true,
       recent: [],
@@ -62,6 +76,7 @@ export class TrelloTransferService {
       if (current.pending === 0) break;
       try {
         const r = await firstValueFrom(this.api.transferTrelloFiles(boardId, creds));
+        if (ended()) return;
         const recent = [...r.transferred.map((t) => t.name).reverse(), ...current.recent].slice(
           0,
           5,
@@ -76,8 +91,10 @@ export class TrelloTransferService {
           error: null,
         });
         if (r.transferred.length) this.progressed.next(boardId);
-        if (r.retryAfter) await this.wait(r.retryAfter); // Trello rate limit
+        if (r.retryAfter) await this.wait(r.retryAfter, ended); // Trello rate limit
+        if (ended()) return;
       } catch (e) {
+        if (ended()) return;
         const err = e as HttpErrorResponse | undefined;
         const error =
           err?.error?.error ?? 'La copie a été interrompue (réseau ?). Vous pouvez la reprendre.';
@@ -107,8 +124,10 @@ export class TrelloTransferService {
   async refresh(boardId: number) {
     const s = this.state();
     if (s?.running) return;
+    const status = await this.inSession(this.status(boardId));
+    if (!status) return;
     this.state.set({
-      ...(await this.status(boardId)),
+      ...status,
       boardId,
       running: false,
       recent: s?.boardId === boardId ? s.recent : [],
@@ -118,26 +137,42 @@ export class TrelloTransferService {
   }
 
   async retryFailed(boardId: number) {
-    await firstValueFrom(this.api.retryTrelloFiles(boardId));
+    const session = this.auth.sessionId;
+    if (!(await this.inSession(firstValueFrom(this.api.retryTrelloFiles(boardId))))) return;
     await this.refresh(boardId);
+    if (session !== this.auth.sessionId) return;
     if (this.credentials()) this.start(boardId);
   }
 
   async abandon(boardId: number) {
     this.stop();
-    const s = await firstValueFrom(this.api.abandonTrelloFiles(boardId));
+    const s = await this.inSession(firstValueFrom(this.api.abandonTrelloFiles(boardId)));
+    if (!s) return;
     this.state.set({ ...s, boardId, running: false, recent: [], waitingSeconds: 0, error: null });
     this.progressed.next(boardId);
+  }
+
+  /** The answer, or null when the session ended meanwhile (its error is then ignored too). */
+  private async inSession<T>(answer: Promise<T>): Promise<null | T> {
+    const session = this.auth.sessionId;
+    try {
+      const value = await answer;
+      return session === this.auth.sessionId ? value : null;
+    } catch (e) {
+      if (session !== this.auth.sessionId) return null;
+      throw e;
+    }
   }
 
   private status(boardId: number) {
     return firstValueFrom(this.api.trelloFiles(boardId));
   }
 
-  private async wait(seconds: number) {
+  private async wait(seconds: number, ended: () => boolean) {
     for (let s = seconds; s > 0 && !this.stopRequested; s--) {
       this.state.update((x) => x && { ...x, waitingSeconds: s });
       await new Promise((r) => setTimeout(r, 1000));
+      if (ended()) return;
     }
     this.state.update((x) => x && { ...x, waitingSeconds: 0 });
   }

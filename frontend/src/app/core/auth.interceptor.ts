@@ -10,6 +10,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const toast = inject(ToastService);
   const token = auth.token();
+  const session = auth.sessionId;
   const isAuthCall = req.url.includes('/auth/');
 
   if (token && !isAuthCall) {
@@ -18,8 +19,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
+      // Answer to a finished session: no toast, and never end the session opened since.
+      if (session !== auth.sessionId) return throwError(() => err);
       if (err.status === 401 && !isAuthCall) {
-        auth.logout();
+        auth.logout('expired');
         toast.show('Votre session a expiré, reconnectez-vous.', 'error');
       } else if (!isAuthCall && !req.url.includes('unread-count')) {
         toast.show(serverMessage(err), 'error');
