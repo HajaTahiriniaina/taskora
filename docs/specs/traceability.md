@@ -770,5 +770,13 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-PROD-304 | Informations légales complètes | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-401, 402, 405 | Référence Flyway et écarts | critique | db-schema | intégration | Backend | `docker/mariadb/tools/test-db-schema.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-403, 404 | Droits, migration en échec | critique | db-schema | intégration | Backend | `test-db-schema-stack.sh` ; `db-schema-compose-check.sh` ; `deploy-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-501, 502 | Copie hors site, échecs | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-503, 504 | Récupération, restauration, vérification | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-505 | Rotation locale | important | transverse | unitaire shell | DevOps | `test-sauvegarde-surveillance.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-506, 507 | Surveillance et alerte | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` ; vrai service d'alerte à essayer par l'utilisateur | CI de la PR (31/12/2026) |
+| SC-PROD-508 | Minuteries systemd | important | transverse | contrôle CI, pile jetable | DevOps | `exploitation-check.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-509 | Perte totale du serveur, droits S3 | critique | transverse | pile jetable | DevOps | `sauvegarde-check.sh` ; `exploitation-check.sh` ; vrais fournisseurs non éprouvés | CI de la PR (31/12/2026) |
+| SC-PROD-510 | Production sans copie ni alerte | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-511 | Aucun secret, verrou commun | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-601, 602, 604 | Pages légales, `legal.json`, aucun hôte tiers | critique | web | unitaire, e2e | Frontend | `legal-pages.component.spec.ts` ; `legal-info.service.spec.ts` ; `e2e/legal.spec.ts` ; `legal-local-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-603 | Confidentialité fidèle au code | important | web | relecture | Frontend | `privacy.component.spec.ts` ; relue par Paul ; validation de l'utilisateur à faire | CI de la PR (31/12/2026) |

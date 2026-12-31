@@ -1,0 +1,9 @@
+[Unit]
+Description=Taskora : vérification de la dernière copie (chaque mois)
+
+[Timer]
+OnCalendar=*-*-01 03:47:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -11,27 +11,10 @@
 # Le corps est lu en entier avant de s'exécuter (dernière ligne) : « git checkout » remplace ce fichier.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-STATE="${TASKORA_STATE_DIR:-$ROOT/var}"
-ACTION=""
-TARGET=""
+# shellcheck source=deploy/commun.sh
+. "$(dirname "$0")/commun.sh"
 STEP=""
 RESTORE_HEAD=""
-LOCKED=""
-
-say() { echo "taskora: $*"; }
-die() {
-  echo "taskora: ERREUR : $*" >&2
-  exit 1
-}
-read_state() { if [ -f "$STATE/$1" ]; then cat "$STATE/$1"; fi; }
-write_state() {
-  printf '%s\n' "$2" > "$STATE/$1.tmp"
-  mv -f "$STATE/$1.tmp" "$STATE/$1"
-}
-journal() { # résultat
-  printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ACTION" "${TARGET:--}" "$1" >> "$STATE/deploiements.log"
-}
 
 # Toute sortie en échec : journal, commande de retour, version du dépôt remise si rien n'a changé.
 on_exit() {
@@ -45,22 +28,20 @@ on_exit() {
     fi
     echo "taskora: pour revenir à la dernière version qui marchait : deploy/taskora.sh rollback" >&2
   fi
-  [ -z "$LOCKED" ] || rmdir "$STATE/verrou" 2> /dev/null || true
 }
 
 begin() { # action cible
   ACTION="$1"
   TARGET="$2"
-  mkdir "$STATE/verrou" 2> /dev/null \
-    || { ACTION=""; die "une autre opération est en cours (sinon, supprimer $STATE/verrou)"; }
-  LOCKED=oui
+  need_tools flock
+  [ ! -f "$ROOT/.env" ] || load_env "$ROOT/.env"
+  # Quelques secondes : la surveillance ne tient le verrou qu'un instant.
+  lock 5 || { ACTION=""; die "une autre opération est en cours ($(read_state operation)) : réessayer ensuite"; }
 }
 
 prerequisites() {
-  local tool version
-  for tool in docker git jq curl gzip; do
-    command -v "$tool" > /dev/null || die "$tool est nécessaire"
-  done
+  local version
+  need_tools docker git jq curl gzip
   version="$(docker compose version --short)" || die "docker compose absent"
   version="${version#v}"
   [ "$(printf '%s\n' 2.24.4 "$version" | sort -V | head -n 1)" = 2.24.4 ] \
@@ -75,7 +56,8 @@ checkout() { # sha
   local before
   before="$(git rev-parse HEAD)"
   if ! git cat-file -e "$1^{commit}" 2> /dev/null; then
-    git fetch -q origin || die "git fetch impossible"
+    # Sans le verrou : git peut laisser une tâche d'entretien en arrière-plan.
+    git fetch -q origin 9>&- || die "git fetch impossible"
   fi
   git checkout -q --detach "$1" || die "SHA inconnu : $1"
   RESTORE_HEAD="$before"
@@ -172,24 +154,18 @@ migrate() {
   docker compose run --rm -T --no-deps db-init
 }
 
-DUMP='set -e
-export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
-dbs="$(mariadb -uroot -N -B -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN (\"information_schema\",\"performance_schema\",\"sys\",\"mysql\")")"
-[ -n "$dbs" ]
-exec mariadb-dump -uroot --single-transaction --routines --events --triggers --hex-blob --add-drop-database --databases $dbs'
-
 backup() { # étiquette
-  local file last
+  local file
   mkdir -p "$STATE/sauvegardes"
   chmod 700 "$STATE/sauvegardes"
   file="$STATE/sauvegardes/$(date -u +%Y%m%dT%H%M%SZ)-$1.sql.gz"
   # La base porte des données personnelles : fichier lisible par son seul propriétaire.
-  (umask 077 && docker compose exec -T database sh -c "$DUMP" | gzip > "$file.part") \
-    || die "sauvegarde de la base en échec"
-  last="$(gzip -dc "$file.part" | tail -n 1)" || die "sauvegarde illisible"
-  case "$last" in "-- Dump completed"*) ;; *) die "sauvegarde incomplète : $file.part" ;; esac
+  (umask 077 && dump_database | gzip > "$file.part") \
+    || { rm -f "$file.part"; die "sauvegarde de la base en échec"; }
+  gzip -dc "$file.part" | complete_dump || { rm -f "$file.part"; die "sauvegarde incomplète, effacée"; }
   mv "$file.part" "$file"
   say "base sauvegardée : $file"
+  BACKUP_FILE="${file##*/}"
 }
 
 deploy() { # sha
@@ -210,6 +186,9 @@ deploy() { # sha
   docker compose up -d --wait --wait-timeout 300 database
   STEP=sauvegarde
   backup "$1"
+  # Gardée tant qu'aucun déploiement ni restauration n'aboutit : des essais répétés ne l'effacent pas.
+  [ -f "$STATE/sauvegarde-protegee" ] || write_state sauvegarde-protegee "$BACKUP_FILE"
+  rotate_local
   # Migrations puis droits avant tout service : un échec laisse les services en place.
   migrate
   STEP=demarrage
@@ -217,6 +196,7 @@ deploy() { # sha
   apps="$(app_services)"
   # shellcheck disable=SC2086 # liste de noms de services
   start_apps $apps
+  rm -f "$STATE/sauvegarde-protegee"
   success
 }
 
@@ -248,13 +228,6 @@ rollback() { # [sha]
   success
 }
 
-in_service() { # pose TASKORA_SHA sur la version en service
-  local current
-  current="$(read_state courant)"
-  [ -n "$current" ] || die "aucun déploiement réussi"
-  export TASKORA_SHA="$current"
-}
-
 restore() { # fichier --oui
   local file="${1:-}" apps
   [ -f "$file" ] && [ "${2:-}" = --oui ] \
@@ -278,6 +251,7 @@ restore() { # fichier --oui
   docker compose up -d
   # shellcheck disable=SC2086
   start_apps $apps
+  rm -f "$STATE/sauvegarde-protegee"
   success
 }
 
@@ -300,6 +274,7 @@ main() {
       STEP=sauvegarde
       prerequisites
       backup "$TASKORA_SHA"
+      rotate_local
       journal ok
       ;;
     restore) restore "$@" ;;
@@ -307,6 +282,7 @@ main() {
       echo "en service : $(read_state courant)"
       echo "précédente : $(read_state precedent)"
       [ ! -f "$STATE/echec" ] || echo "dernier essai en échec : $(read_state echec)"
+      [ ! -f "$STATE/sauvegardes.log" ] || grep ' envoyer .* ok$' "$STATE/sauvegardes.log" | tail -n 1 || true
       [ ! -f "$STATE/deploiements.log" ] || tail -n 5 "$STATE/deploiements.log"
       ;;
     compose)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Contrôle de la configuration de production avant tout démarrage (SC-PROD-201 et 304).
+# Contrôle de la configuration de production avant tout démarrage (SC-PROD-201, 304 et 510).
 # Usage : deploy/check-config.sh [fichier .env]   (défaut : .env à la racine du dépôt)
 # Code 0 : configuration complète ; 1 : refus, un message par défaut constaté ; 2 : usage.
 # Nomme les variables et les champs fautifs, JAMAIS leur valeur. Comme docker compose, une variable de
@@ -7,7 +7,8 @@
 set -euo pipefail
 set -f # aucune valeur n'est développée en noms de fichiers
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=deploy/commun.sh
+. "$(dirname "$0")/commun.sh"
 [ "$#" -le 1 ] || { echo "usage : check-config.sh [fichier .env]" >&2; exit 2; }
 ENV_FILE="${1:-$ROOT/.env}"
 [ -r "$ENV_FILE" ] || { echo "configuration illisible : $ENV_FILE (copier .env.production.example)" >&2; exit 2; }
@@ -19,34 +20,7 @@ refuse() {
   echo "REFUS : $*" >&2
 }
 
-# Fichier lu une fois : F_<nom> = valeur telle que docker compose la recevra (dernière définition,
-# guillemets retirés, commentaire de fin de ligne retiré hors guillemets).
-while IFS= read -r line || [ -n "$line" ]; do
-  line="${line%$'\r'}"
-  line="${line#"${line%%[![:space:]]*}"}"
-  [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
-  name="${BASH_REMATCH[1]}"
-  value="${BASH_REMATCH[2]}"
-  case "$value" in
-    \"*\") value="${value#\"}" value="${value%\"}" ;;
-    \'*\') value="${value#\'}" value="${value%\'}" ;;
-    *)
-      value="${value%%[[:space:]]#*}"
-      value="${value%"${value##*[![:space:]]}"}"
-      ;;
-  esac
-  printf -v "F_$name" '%s' "$value"
-done < "$ENV_FILE"
-
-# Comme docker compose, l'environnement du shell prime sur le fichier.
-get() {
-  local file="F_$1"
-  if [ -n "${!1+x}" ]; then
-    printf '%s' "${!1}"
-  else
-    printf '%s' "${!file-}"
-  fi
-}
+load_env "$ENV_FILE"
 
 required() { # nom
   local value
@@ -86,6 +60,13 @@ if [ -n "$vapid" ]; then
   SECRETS="$SECRETS NOTIFICATION_VAPID_PRIVATE_KEY"
 fi
 
+# Sauvegardes hors site : tout ou rien. Un premier déploiement reste possible sans elles.
+backups=""
+for name in BACKUP_S3_REPOSITORY BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY BACKUP_PASSWORD; do
+  [ -z "$(get "$name")" ] || backups=oui
+done
+[ -z "$backups" ] || SECRETS="$SECRETS BACKUP_S3_SECRET_ACCESS_KEY BACKUP_PASSWORD"
+
 seen_names=()
 seen_values=()
 for name in $SECRETS; do
@@ -97,7 +78,7 @@ for name in $SECRETS; do
       ;;
   esac
   case "$name" in
-    INTERNAL_SECRET_* | SIGNUP_INVITE_SECRET)
+    INTERNAL_SECRET_* | SIGNUP_INVITE_SECRET | BACKUP_PASSWORD)
       [ "${#value}" -ge 32 ] || refuse "$name doit faire au moins 32 caractères (openssl rand -hex 32)"
       ;;
   esac
@@ -206,6 +187,35 @@ if [ -n "$public_url" ]; then
     *) refuse "TASKORA_STORAGE_ORIGIN doit contenir l'origine de AWS_S3_PUBLIC_URL" ;;
   esac
 fi
+
+# ---- sauvegardes hors site et surveillance (docs/production.md) ----
+if [ -n "$backups" ]; then
+  required BACKUP_S3_ACCESS_KEY_ID || true
+  if required BACKUP_S3_REPOSITORY; then
+    [[ "$(get BACKUP_S3_REPOSITORY)" =~ ^s3:https?://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9._/-]+$ ]] \
+      || refuse "BACKUP_S3_REPOSITORY doit s'écrire s3:https://<hôte>/<bucket>/<dossier>"
+    case "$(get BACKUP_S3_REPOSITORY)" in
+      s3:http://*) echo "ATTENTION : BACKUP_S3_REPOSITORY sans TLS (les copies restent chiffrées)." >&2 ;;
+    esac
+  fi
+  [ -n "$(get BACKUP_PING_URL)" ] \
+    || echo "ATTENTION : BACKUP_PING_URL vide, l'arrêt des sauvegardes hors site ne préviendra personne." >&2
+else
+  echo "ATTENTION : production SANS SAUVEGARDE HORS SITE (BACKUP_*) : la perte du serveur perd la base." >&2
+fi
+[ -n "$(get MONITOR_PING_URL)" ] \
+  || echo "ATTENTION : production SANS ALERTE (MONITOR_PING_URL) : une panne ne préviendra personne." >&2
+for name in BACKUP_PING_URL MONITOR_PING_URL; do
+  value="$(get "$name")"
+  [ -z "$value" ] || ping_url_valid "$value" || refuse "$name doit être une adresse https:// sans « ? » ni guillemet"
+done
+if [ -n "$(get BACKUP_PING_URL)" ] && [ "$(get BACKUP_PING_URL)" = "$(get MONITOR_PING_URL)" ]; then
+  refuse "BACKUP_PING_URL et MONITOR_PING_URL doivent être différentes : un signal masquerait l'autre"
+fi
+for name in BACKUP_KEEP_DAILY BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_LOCAL_KEEP BACKUP_LOCAL_MAX_DAYS \
+  MONITOR_DISK_PERCENT MONITOR_MEMORY_PERCENT MONITOR_CERT_DAYS MONITOR_BACKUP_MAX_HOURS MONITOR_VERIFY_MAX_DAYS; do
+  (number "$name" 1 > /dev/null 2>&1) || refuse "$name doit être un entier positif"
+done
 
 # ---- informations légales (format : mise-en-production.md, lot 6) ----
 if required TASKORA_LEGAL_FILE; then
