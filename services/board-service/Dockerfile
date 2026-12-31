@@ -46,7 +46,9 @@ EXPOSE 8080 8091
 # à identity, qui charge libcrypt pour bcrypt).
 # Tas à 60 % de mem_limit (1024m dans compose, soit environ 614 Mio ; I-ADR-11) : à 75 % le tas suivait la
 # limite et le pic cumulé de SC-IMPORT-050 dépassait 921 Mio faute de marge hors tas.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError" \
+# Messages de la JVM sur l'erreur standard : la sortie standard est aux commandes, qui sont lues (SC-ATTACH-070).
+# UsePerfData : son fichier de /tmp est pris par le service en marche quand une commande partage le volume.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -XX:-UsePerfData -XX:+DisplayVMOutputToStderr -Xlog:disable -Xlog:all=warning:stderr" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash).
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \

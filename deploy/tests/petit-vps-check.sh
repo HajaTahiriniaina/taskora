@@ -216,6 +216,20 @@ parcours() { # dossier des exports
   key="$(admin "$files" list-objects-v2 --bucket fichiers --query 'Contents[].Key' --output text)"
   case "$key" in taskora/*) echo "OK : objet sous taskora/" ;; *) fail "objet hors du préfixe : $key" ;; esac
 
+  echo "--- sortie des commandes : jamais une ligne de la JVM (SC-ATTACH-070)"
+  local service
+  for service in identity board attachment import; do
+    # Une option de journal inconnue fait écrire la JVM avant tout programme.
+    check "$service : message de la JVM hors de la sortie standard" \
+      "$(docker run --rm --entrypoint java "$PREFIX-$service:$SHA" -Xlog:inconnu=warning -version 2> /dev/null)" ""
+  done
+  # Service en marche, même /tmp : deux JVM de même numéro de processus. Le fichier envoyé a moins de 7 jours.
+  "$TOOL" compose run --rm --no-deps -T attachment --attachment.storage-list < /dev/null > "$work/liste"
+  check "liste des fichiers seule" "$(cat "$work/liste")" "fin 0"
+  "$TOOL" compose run --rm --no-deps -T board --board.unused-files=count < "$work/liste" > "$work/compte"
+  check "compte des fichiers orphelins seul" "$(tr '\n' ' ' < "$work/compte")" \
+    "fichiers.total=0 fichiers.utilises=0 fichiers.inutilises=0 fichiers.confirmation-requise=0 "
+
   echo "--- mémoire (SC-PROD-519)"
   deploy/sauvegarde.sh initialiser
   echo "127.0.0.1 $DOMAIN" | sudo tee -a /etc/hosts > /dev/null

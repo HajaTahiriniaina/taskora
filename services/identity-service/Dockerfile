@@ -45,7 +45,9 @@ USER 10001:10001
 EXPOSE 8080 8091
 # Clés JWT montées en lecture seule (volume jwt_keys) ; aucun secret dans l'image.
 # B1 : --enable-native-access pour le moteur bcrypt natif (crypt_rn de libcrypt.so.1 via FFM).
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED" \
+# Messages de la JVM sur l'erreur standard : la sortie standard est aux commandes, qui sont lues (SC-ATTACH-070).
+# UsePerfData : son fichier de /tmp est pris par le service en marche quand une commande partage le volume.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED -XX:-UsePerfData -XX:+DisplayVMOutputToStderr -Xlog:disable -Xlog:all=warning:stderr" \
     JWT_PRIVATE_KEY_PATH=/run/taskora/jwt/private.pem \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash).
