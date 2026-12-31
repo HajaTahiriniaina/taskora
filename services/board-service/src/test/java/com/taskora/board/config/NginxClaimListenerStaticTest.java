@@ -234,7 +234,52 @@ class NginxClaimListenerStaticTest {
   private static Block publicServer() {
     Optional<Block> s = server("80");
     assertThat(s).as("bloc server « listen 80; »").isPresent();
-    return s.orElseThrow();
+    return followingNamedLocations(s.orElseThrow());
+  }
+
+  /**
+   * Envois (SC-PROD-213) : « try_files /_absent @nom; » mène toujours à l'emplacement nommé, qui
+   * relaie. Les deux sont lus comme un seul emplacement, celui du chemin public ; un emplacement
+   * nommé doit servir exactement une fois.
+   */
+  private static Block followingNamedLocations(Block server) {
+    List<Block> named =
+        server.blocks("location").stream()
+            .filter(l -> l.header().getLast().startsWith("@"))
+            .toList();
+    List<Block> followed = new ArrayList<>();
+    List<Node> children = new ArrayList<>();
+    for (Node node : server.children()) {
+      if (!(node instanceof Block location) || !isBlock(node, "location")) {
+        children.add(node);
+        continue;
+      }
+      if (named.contains(location)) {
+        continue;
+      }
+      List<Node> merged = new ArrayList<>(location.children());
+      for (Directive jump : location.directives("try_files")) {
+        if (!"/_absent".equals(jump.args().getFirst())) {
+          continue;
+        }
+        assertThat(jump.args()).as("saut de « %s »", location.headerText()).hasSize(2);
+        Block target =
+            named.stream()
+                .filter(n -> n.header().equals(List.of("location", jump.args().get(1))))
+                .findFirst()
+                .orElseThrow();
+        merged.remove(jump);
+        merged.addAll(target.children());
+        followed.add(target);
+      }
+      children.add(new Block(location.header(), merged));
+    }
+    assertThat(followed)
+        .as("emplacements nommés, suivis une fois")
+        .hasSameElementsAs(
+            named.stream().filter(n -> !n.allDirectives("proxy_pass").isEmpty()).toList());
+    assertThat(followed).doesNotHaveDuplicates();
+    return new Block(server.header(), children);
   }
 
   private static Block claimLocation() {

@@ -1,15 +1,22 @@
-import { HttpEventType } from '@angular/common/http';
+import { HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { ApiService } from '@taskora/core/api.service';
 import { Attachment } from '@taskora/core/models';
-import { Subject } from 'rxjs';
+import { serverMessage } from '@taskora/core/server-message';
+import { finalize, Observable, Subject, Subscription, takeUntil } from 'rxjs';
 
+import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
 
 export const MAX_ATTACHMENT = 100 * 1024 * 1024;
+/** Files sent at the same time. nginx accepts 10 per address (frontend/nginx.conf): about three people. */
+const AT_ONCE = 3;
+/** Refusals (429, 503) of one file before giving up: about 10 minutes. */
+const MAX_REFUSALS = 20;
 
 export interface PendingUpload {
   cardId: number;
+  /** 0: waiting for its turn */
   loaded: number;
   name: string;
   /** 0-100: bytes sent to the server */
@@ -22,13 +29,19 @@ export interface PendingUpload {
 
 /**
  * Card attachment uploads, shared by the board (file dropped on a card) and the card modal
- * (button, drop). Keeps the in-flight uploads with their progress so both views can show them.
+ * (button, drop). Keeps the uploads, waiting or in flight, with their progress so both views can show them.
+ * All uploads of the application, rich text included, go through one queue (`queued`).
  */
 @Injectable({ providedIn: 'root' })
 export class AttachmentUploadsService {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private sessionEnded = inject(AuthService).sessionEnded;
   private seq = 0;
+  private running = 0;
+  private subscriptions = new Map<number, Subscription>();
+  /** Starts of the waiting uploads, in order. Rich text files first: someone is writing around them. */
+  private waiting: { first: (() => void)[]; then: (() => void)[] } = { first: [], then: [] };
 
   readonly pending = signal<PendingUpload[]>([]);
   /** Emitted for each attachment once stored. */
@@ -50,6 +63,69 @@ export class AttachmentUploadsService {
       ]),
     );
   });
+
+  constructor() {
+    // Before any `takeUntil` below frees a place: a waiting file never leaves under the next account.
+    this.sessionEnded.subscribe(() => (this.waiting = { first: [], then: [] }));
+  }
+
+  /**
+   * Sends `request` when a place is free, and again after a 429 or 503 (Retry-After), keeping its place
+   * meanwhile. Unsubscribing cancels it. Completes without a response when the session ends.
+   */
+  queued<T>(request: Observable<HttpEvent<T>>, first = false): Observable<HttpEvent<T>> {
+    return new Observable<HttpEvent<T>>((subscriber) => {
+      const queue = first ? this.waiting.first : this.waiting.then;
+      let started = false;
+      let refusals = 0;
+      let sent: Subscription | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const send = () => {
+        sent = request.subscribe({
+          complete: () => subscriber.complete(),
+          error: (err: unknown) => {
+            const refused =
+              err instanceof HttpErrorResponse && (err.status === 429 || err.status === 503);
+            if (!refused || ++refusals > MAX_REFUSALS) {
+              if (refused) this.toast.show(serverMessage(err), 'error');
+              subscriber.error(err);
+              return;
+            }
+            subscriber.next({ loaded: 0, type: HttpEventType.UploadProgress });
+            timer = setTimeout(send, retryDelay(err, refusals));
+          },
+          next: (e) => subscriber.next(e),
+        });
+      };
+      const start = () => {
+        started = true;
+        this.running++;
+        send();
+      };
+      queue.push(start);
+      this.startNext();
+      return () => {
+        clearTimeout(timer);
+        sent?.unsubscribe();
+        if (started) this.running--;
+        else if (queue.includes(start)) queue.splice(queue.indexOf(start), 1);
+        this.startNext();
+      };
+    }).pipe(takeUntil(this.sessionEnded));
+  }
+
+  private startNext() {
+    while (this.running < AT_ONCE) {
+      const start = this.waiting.first.shift() ?? this.waiting.then.shift();
+      if (!start) return;
+      start();
+    }
+  }
+
+  /** Drops a waiting file or interrupts its upload. */
+  cancel(uid: number) {
+    this.subscriptions.get(uid)?.unsubscribe();
+  }
 
   upload(cardId: number, files: Iterable<File>) {
     for (const file of files) {
@@ -74,8 +150,12 @@ export class AttachmentUploadsService {
           saving: false,
         },
       ]);
-      const done = () => this.pending.update((p) => p.filter((x) => x.uid !== uid));
-      this.api.addAttachment(cardId, file).subscribe({
+      const done = () => {
+        this.subscriptions.delete(uid);
+        this.pending.update((p) => p.filter((x) => x.uid !== uid));
+      };
+      const sent = this.queued(this.api.addAttachment(cardId, file)).pipe(finalize(done));
+      const subscription = sent.subscribe({
         next: (e) => {
           if (e.type === HttpEventType.UploadProgress) {
             const total = e.total ?? file.size;
@@ -90,10 +170,18 @@ export class AttachmentUploadsService {
             this.added.next({ cardId, attachment: e.body });
           }
         },
-        error: () => done(), // error toast shown by the interceptor
+        error: () => undefined, // error toast already shown (interceptor or queue)
       });
+      this.subscriptions.set(uid, subscription);
     }
   }
+}
+
+/** Milliseconds before sending again: Retry-After (5 s without it), doubled each time up to 30 s, spread over 1 s. */
+function retryDelay(err: HttpErrorResponse, refusals: number): number {
+  const asked = Number(err.headers.get('Retry-After')) || 5;
+  const seconds = Math.min(asked * 2 ** (refusals - 1), Math.max(30, asked));
+  return (seconds + Math.random()) * 1000;
 }
 
 /** Files of a drag event (only when the user drags files from the OS, not text or cards). */

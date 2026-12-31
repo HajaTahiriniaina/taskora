@@ -26,8 +26,9 @@ import { TextAlign } from '@tiptap/extension-text-align';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
+import { finalize, Subscription } from 'rxjs';
 
-import { MAX_ATTACHMENT } from '../core/attachment-uploads.service';
+import { AttachmentUploadsService, MAX_ATTACHMENT } from '../core/attachment-uploads.service';
 import { ToastService } from '../core/toast.service';
 
 const TEXT_COLORS = [
@@ -68,6 +69,7 @@ const HIGHLIGHTS = [
 export class RichEditorComponent implements OnDestroy {
   private api = inject(ApiService);
   private toast = inject(ToastService);
+  private uploads = inject(AttachmentUploadsService);
 
   value = input<null | string>('');
   placeholder = input('Écrivez ici…');
@@ -95,6 +97,7 @@ export class RichEditorComponent implements OnDestroy {
   fileUploads = signal<{ name: string; progress: number; saving: boolean; uid: number }[]>([]);
   uploading = computed(() => this.fileUploads().length);
   private uploadSeq = 0;
+  private uploadSubscriptions = new Map<number, Subscription>();
   pop = signal<'color' | 'heading' | 'highlight' | 'link' | null>(null);
   linkUrl = '';
 
@@ -200,6 +203,7 @@ export class RichEditorComponent implements OnDestroy {
   }
 
   ngOnDestroy() {
+    for (const uid of [...this.uploadSubscriptions.keys()].reverse()) this.cancelUpload(uid);
     this.editor?.destroy();
   }
 
@@ -372,6 +376,11 @@ export class RichEditorComponent implements OnDestroy {
     input.value = '';
   }
 
+  /** Drops a waiting file or interrupts its upload. */
+  cancelUpload(uid: number) {
+    this.uploadSubscriptions.get(uid)?.unsubscribe();
+  }
+
   /**
    * Uploads files (button, paste or drop) then inserts them: images are shown inline,
    * other files become a "📎 name" download link. In a comment, they are also listed
@@ -387,8 +396,12 @@ export class RichEditorComponent implements OnDestroy {
       }
       const uid = ++this.uploadSeq;
       this.fileUploads.update((u) => [...u, { uid, name: file.name, progress: 0, saving: false }]);
-      const done = () => this.fileUploads.update((u) => u.filter((x) => x.uid !== uid));
-      this.api.uploadFileEvents(file).subscribe({
+      const done = () => {
+        this.uploadSubscriptions.delete(uid);
+        this.fileUploads.update((u) => u.filter((x) => x.uid !== uid));
+      };
+      const sent = this.uploads.queued(this.api.uploadFileEvents(file), true).pipe(finalize(done));
+      const subscription = sent.subscribe({
         next: (e) => {
           if (e.type === HttpEventType.UploadProgress) {
             const progress = Math.min(
@@ -420,8 +433,9 @@ export class RichEditorComponent implements OnDestroy {
             ).run();
           }
         },
-        error: () => done(), // error toast already shown by the interceptor
+        error: () => undefined, // error toast already shown (interceptor or queue)
       });
+      this.uploadSubscriptions.set(uid, subscription);
     }
     return true;
   }

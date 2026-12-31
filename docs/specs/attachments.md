@@ -159,6 +159,14 @@ Quand il appelle les routes `/api/cards/{id}/attachments` et `/api/attachments/{
 Alors 403 (écart E1)
 Validation : sécurité [back] — Acceptation : aucune donnée renvoyée
 
+### SC-ATTACH-071 — Beaucoup de fichiers à la fois (critique)
+Ajouté le 31/12/2026.
+Étant donné 50 fichiers déposés d'un coup sur une carte
+Quand ils sont envoyés
+Alors trois envois à la fois au plus, dans l'ordre du dépôt, et les 50 sont enregistrés ; chaque fichier montre sa progression ou « En attente… » et peut être annulé tant qu'il n'est pas entièrement envoyé
+Limites : 429 ou 503 → le même fichier est renvoyé après `Retry-After` (5 s sans lui, doublé jusqu'à 30 s), sans message, 20 fois au plus, puis le message du serveur ; autre erreur → message, jamais renvoyé, le suivant part ; les fichiers de l'éditeur passent avant les pièces jointes en attente et sont abandonnés à sa fermeture ; fin de session → file vidée ; onglet fermé → fichiers en attente perdus
+Validation : unitaire, e2e [front] — Acceptation : 50 pièces jointes, jamais plus de trois requêtes à la fois
+
 ### SC-ATTACH-070 — Lister les fichiers du stockage (critique)
 Ajouté le 31/12/2026. Commande `--attachment.storage-list`, première moitié de l'outil décrit dans [fichiers-orphelins.md](../ops/fichiers-orphelins.md).
 Étant donné un stockage S3 ou local, seul ou partagé avec une autre installation
@@ -175,6 +183,6 @@ Validation : unitaire, intégration (s3mock, disque, processus séparé), contra
 - Coexistence : attachment-service devra servir `/uploads/<clé>` à l'identique (mêmes clés, même bucket) ; les URL déjà enregistrées dans les contenus ne changent jamais.
 
 ## 5. Exigences non fonctionnelles
-- Envoi de 100 Mo sans charger le fichier en mémoire (flux) ; délai d'envoi ≥ 300 s côté proxy.
+- Envoi de 100 Mo sans charger le fichier en mémoire (flux) ; durée totale d'envoi non bornée côté proxy, coupure après 60 s sans aucun octet reçu.
 - `GET /uploads/<clé>` p95 < 50 ms (simple redirection).
 - Accessibilité : visionneuse modale au clavier (← → Échap), boutons d'action avec libellés.

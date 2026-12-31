@@ -321,6 +321,81 @@ test.describe('Pièces jointes — envoi', () => {
   );
 
   test(
+    'SC-ATTACH-071 — 50 fichiers déposés d’un coup : tous enregistrés, trois envois à la fois au plus ; un refus 429 est repris, un fichier annulé n’est pas envoyé',
+    { tag: '@attachment' },
+    async ({ page, request }) => {
+      test.setTimeout(120_000);
+      const alice = await createBoardAccount(request, 'SC-ATTACH-071', 'Alice');
+      const { boardId, card } = await seedCard(request, alice, 'Dépôt 071');
+      const path = `/api/cards/${card.id}/attachments`;
+      // Compté dans la page : Playwright peut annoncer la fin d'un envoi après le départ du suivant.
+      await page.addInitScript((path) => {
+        const uploads = { most: 0, running: 0 };
+        Object.assign(window, { uploads });
+        const paths = new WeakMap<XMLHttpRequest, string>();
+        const { open, send } = XMLHttpRequest.prototype;
+        XMLHttpRequest.prototype.open = function (method: string, url: string | URL) {
+          paths.set(this, `${method} ${new URL(url, location.href).pathname}`);
+          open.call(this, method, url, true);
+        };
+        XMLHttpRequest.prototype.send = function (body) {
+          if (paths.get(this) === `POST ${path}`) {
+            uploads.most = Math.max(uploads.most, ++uploads.running);
+            this.addEventListener('readystatechange', () => {
+              if (this.readyState === XMLHttpRequest.DONE) uploads.running--;
+            });
+          }
+          send.call(this, body);
+        };
+      }, path);
+      const counted = () =>
+        page.evaluate(
+          () => (window as unknown as { uploads: { most: number; running: number } }).uploads,
+        );
+      await openCard(page, alice, boardId, card.id);
+      const modal = cardModal(page);
+      await expect(
+        modal.getByRole('button', { name: 'Glissez des fichiers ici ou parcourez' }),
+      ).toBeVisible();
+
+      let refused = 0;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await page.route(`**${path}`, async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        await gate;
+        // Le premier envoi reçoit le refus de nginx ; tous les autres vont au vrai serveur.
+        if (!refused++)
+          return route.fulfill({
+            headers: { 'Retry-After': '1' },
+            json: { error: 'Trop de requêtes. Réessayez dans quelques secondes.' },
+            status: 429,
+          });
+        return route.continue();
+      });
+
+      const files = await page.evaluateHandle(() => {
+        const data = new DataTransfer();
+        for (let i = 1; i <= 51; i++)
+          data.items.add(new File([`${i} `.repeat(8000)], `lot-${i}.txt`, { type: 'text/plain' }));
+        return data;
+      });
+      for (const type of ['dragenter', 'dragover', 'drop'])
+        await modal.dispatchEvent(type, { dataTransfer: files });
+      await expect(modal.getByRole('progressbar')).toHaveCount(51);
+      await expect.poll(async () => (await counted()).running).toBe(3);
+      await modal.getByRole('button', { name: 'Annuler l’envoi de lot-51.txt' }).click();
+      await expect(modal.getByRole('progressbar')).toHaveCount(50);
+      release();
+
+      await expect(modal.getByRole('progressbar')).toHaveCount(0, { timeout: 90_000 });
+      const names = (await listAttachments(request, alice, card.id)).map((a) => a.name);
+      expect(names.sort()).toEqual(Array.from({ length: 50 }, (_, i) => `lot-${i + 1}.txt`).sort());
+      expect(await counted()).toEqual({ most: 3, running: 0 });
+    },
+  );
+
+  test(
     'SC-ATTACH-004 — POST /api/uploads : 201 {url, name, mime, size, image:true} pour toute personne connectée (aucun tableau), 401 sans jeton, URL utilisable aussitôt',
     { tag: '@attachment' },
     async ({ page, request }) => {

@@ -148,6 +148,7 @@ public final class PushServiceSimulator {
     WireMockServer server =
         new WireMockServer(
             options()
+                .httpServerFactory(new ExactBodyServerFactory())
                 .bindAddress("127.0.0.1")
                 .httpDisabled(true)
                 .dynamicHttpsPort()

@@ -377,7 +377,20 @@
             aria-valuemax="100"
             ><span [style.width.%]="u.progress"></span
           ></span>
-          <b class="u-pct">{{ u.saving ? 'Enregistrement…' : u.progress + ' %' }}</b>
+          <b class="u-pct">{{
+            u.saving ? 'Enregistrement…' : u.progress ? u.progress + ' %' : 'En attente…'
+          }}</b>
+          @if (!u.saving) {
+            <button
+              type="button"
+              class="u-cancel"
+              (click)="cancelUpload(u.uid)"
+              title="Annuler l’envoi"
+              [attr.aria-label]="'Annuler l’envoi de ' + u.name"
+            >
+              <tk-icon name="x" [size]="13" />
+            </button>
+          }
         </li>
       }
     </ul>
