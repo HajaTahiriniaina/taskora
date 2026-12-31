@@ -30,7 +30,7 @@ public final class UnroutedPathFilter implements WebFilter, Ordered {
   /** Après la limite de connexion, qui ne concerne qu'une route servie. */
   @Override
   public int getOrder() {
-    return Ordered.HIGHEST_PRECEDENCE + 6;
+    return Ordered.HIGHEST_PRECEDENCE + 7;
   }
 
   @Override

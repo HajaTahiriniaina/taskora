@@ -9,7 +9,11 @@
     "test": "ng test",
     "test:ci": "ng test --watch=false --coverage",
     "e2e": "playwright test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "mobile:debug": "ng run mobile:build:development && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleDebug",
+    "mobile:release": "ng run mobile:build:production && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease",
+    "mobile:lint": "ng run mobile:lint-mobile",
+    "mobile:test": "ng run mobile:test-mobile --watch=false"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
@@ -21,6 +25,11 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@aparajita/capacitor-secure-storage": "9.0.0",
+    "@capacitor-community/sqlite": "9.0.0",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@ionic/angular": "9.1.2",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extension-highlight": "^3.35.0",
     "@tiptap/extension-image": "^3.35.0",
@@ -44,6 +53,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@capacitor/cli": "9.2.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "@vitest/coverage-v8": "5.1.1",
@@ -60,6 +70,7 @@
     "@parcel/watcher": false,
     "esbuild": false,
     "lmdb": false,
-    "msgpackr-extract": false
+    "msgpackr-extract": false,
+    "fsevents": false
   }
 }

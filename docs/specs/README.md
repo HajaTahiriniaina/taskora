@@ -17,6 +17,7 @@ Objectif : permettre la migration vers les microservices Spring Boot (`docs/arch
 | [attachments.md](attachments.md) | Pièces jointes, uploads, `/uploads/…`, miniatures, aperçus, visionneuses | `SC-ATTACH-` | attachment-service |
 | [notifications-push.md](notifications-push.md) | Notifications internes, Web Push | `SC-NOTIF-`, `SC-PUSH-` | notification-service |
 | [trello-import.md](trello-import.md) | Import Trello et transfert des fichiers | `SC-IMPORT-` | import-service |
+| [application-mobile.md](application-mobile.md) | Application mobile (Ionic, Capacitor, Android, hors ligne) : plan, lots, scénarios | `SC-MOB-` | gateway, FrontPierre |
 | [pages.md](pages.md) | Pages et vues du frontend | — | FrontPierre |
 | [traceability.md](traceability.md) | Matrice scénario → test → statut | — | tous |
 | [phase-1-identity.md](phase-1-identity.md) | Plan d'exécution de la migration d'identity-service | — | BackAli, FrontPierre, Manuel |

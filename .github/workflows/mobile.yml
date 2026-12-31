@@ -1,0 +1,252 @@
+# Application Android (frontend/projects/mobile) : demande docs/ci/requests/frontend.md §13, lot 0.
+# Aucun secret, aucune image Docker, aucune publication : les APK sont signés avec une clé de debug jetable.
+name: mobile
+
+# PR et push sur main : appelé par ci.yml (zone « mobile »). Manuel : autonome.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+# Nom fixe : appelé, github.workflow vaudrait « ci » et le groupe de l'appelant (interblocage évité).
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  mobile-quality:
+    name: mobile-quality (lint, prettier, tsc, unitaires)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint des scripts et du workflow mobiles
+        working-directory: .
+        run: |
+          shellcheck -S warning .github/mobile/*.sh frontend/projects/mobile/scripts/*.sh
+          node --check .github/mobile/serveur-factice.mjs
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/mobile.yml
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Prettier
+        run: npx prettier --check .
+      - name: Lint mobile
+        run: npm run mobile:lint
+      - name: tsc
+        run: |
+          npx tsc -p projects/mobile/tsconfig.app.json --noEmit
+          npx tsc -p projects/mobile/tsconfig.spec.json --noEmit
+      - name: Tests unitaires
+        run: npx ng run mobile:test-mobile --watch=false --coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mobile-unit-reports
+          path: |
+            frontend/reports/mobile-unit-junit.xml
+            frontend/reports/mobile-coverage/
+          if-no-files-found: warn
+          retention-days: 7
+
+  mobile-apk:
+    name: mobile-apk (debug, release, SC-MOB-008)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Le dernier JDK listé devient JAVA_HOME : 17 lance Gradle, 21 ne sert qu'à la toolchain.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+          cache: gradle
+      - name: Gradle trouve le JDK 21
+        run: |
+          mkdir -p "$HOME/.gradle"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >>"$HOME/.gradle/gradle.properties"
+      - name: Composants du SDK Android
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          yes | "$sdkmanager" --install "platforms;android-37.1" "build-tools;36.0.0" "build-tools;37.0.0" >/dev/null
+      - run: npm ci --no-audit --no-fund
+      - name: APK debug
+        run: npm run mobile:debug
+      - name: APK release (R8)
+        run: npm run mobile:release
+      - name: SC-MOB-008, APK release conforme
+        run: |
+          mkdir -p reports
+          bash projects/mobile/scripts/verifier-apk-release.sh \
+            projects/mobile/android/app/build/outputs/apk/release/app-release.apk 2>&1 |
+            tee reports/sc-mob-008-release.txt
+          [ "${PIPESTATUS[0]}" -eq 0 ]
+        shell: bash
+      # Preuve que le contrôle détecte : sur l'APK debug il doit sortir 1 (non conforme, pas « vérification
+      # impossible ») et nommer les défauts attendus.
+      - name: SC-MOB-008, le même contrôle est rouge sur l'APK debug
+        run: |
+          status=0
+          bash projects/mobile/scripts/verifier-apk-release.sh \
+            projects/mobile/android/app/build/outputs/apk/debug/app-debug.apk >reports/sc-mob-008-debug.txt 2>&1 ||
+            status=$?
+          cat reports/sc-mob-008-debug.txt
+          [ "$status" -eq 1 ] || { echo "::error::sortie $status au lieu de 1"; exit 1; }
+          for attendu in 'ROUGE : application débogable' 'ROUGE : networkSecurityConfig présent' \
+            'ROUGE : adresse http://localhost:8080'; do
+            grep -F "$attendu" reports/sc-mob-008-debug.txt >/dev/null ||
+              { echo "::error::défaut non détecté : $attendu"; exit 1; }
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-apk
+          path: |
+            frontend/projects/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            frontend/projects/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mobile-apk-reports
+          path: |
+            frontend/reports/sc-mob-008-*.txt
+            frontend/projects/mobile/android/app/build/outputs/mapping/release/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Parcours Maestro sur un émulateur. SC-MOB-007 sur l'APK RELEASE (SQLCipher et Keystore après R8), puis
+  # SC-MOB-005 sur l'APK debug avec un serveur factice sur 8080, atteint par « adb reverse ».
+  mobile-e2e:
+    name: mobile-e2e (Maestro, SC-MOB-007 et 005)
+    needs: mobile-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SYSTEM_IMAGE: system-images;android-37.0;google_apis;x86_64
+      MAESTRO_VERSION: 2.14.0
+      # Somme publiée par GitHub pour maestro.zip de l'étiquette cli-2.14.0.
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: "1"
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+      # Compte synthétique, connu du seul serveur factice ; le mot de passe est tiré à chaque run.
+      TASKORA_EMAIL: ci-mobile@exemple.test
+      TASKORA_NAME: Camille Essai
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-apk
+          path: ${{ runner.temp }}/apk
+      - name: Maestro (version épinglée, somme vérifiée)
+        working-directory: .
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-cli"
+          echo "$RUNNER_TEMP/maestro-cli/maestro/bin" >>"$GITHUB_PATH"
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Émulateur
+        id: emulator
+        working-directory: .
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          bash .github/mobile/emulateur.sh "$SYSTEM_IMAGE" "$RUNNER_TEMP/mobile-e2e"
+          { echo '### Émulateur'; sed 's/^/- /' "$RUNNER_TEMP/mobile-e2e/versions.txt"; } >>"$GITHUB_STEP_SUMMARY"
+      - name: SC-MOB-007, base chiffrée (APK release)
+        id: sc007
+        working-directory: .
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          "$adb" install "$RUNNER_TEMP/apk/release/app-release.apk"
+          "$adb" logcat -c
+          maestro test --debug-output "$RUNNER_TEMP/mobile-e2e/sc-mob-007/maestro" \
+            frontend/projects/mobile/maestro/sc-mob-007-base-chiffree.yaml
+      - name: Diagnostic SC-MOB-007
+        if: failure() && steps.sc007.outcome == 'failure'
+        working-directory: .
+        run: bash .github/mobile/diagnostic.sh "$RUNNER_TEMP/mobile-e2e" sc-mob-007
+      # Joué même si 007 échoue : les deux réponses du lot 0 sont indépendantes.
+      - name: SC-MOB-005, connexion (APK debug, serveur factice)
+        id: sc005
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        working-directory: .
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          logs="$RUNNER_TEMP/mobile-e2e"
+          TASKORA_PASSWORD="ci-$(openssl rand -hex 12)"
+          echo "::add-mask::$TASKORA_PASSWORD"
+          export TASKORA_PASSWORD
+          # La release porte la même signature : désinstaller évite d'hériter de ses données.
+          "$adb" uninstall com.taskora.app || true
+          "$adb" install "$RUNNER_TEMP/apk/debug/app-debug.apk"
+          node .github/mobile/serveur-factice.mjs >"$logs/serveur-factice.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; echo "--- serveur factice ---"; cat "$logs/serveur-factice.log"' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/api/health >/dev/null
+          "$adb" reverse tcp:8080 tcp:8080
+          "$adb" logcat -c
+          maestro test --debug-output "$logs/sc-mob-005/maestro" \
+            -e TASKORA_EMAIL="$TASKORA_EMAIL" -e TASKORA_NAME="$TASKORA_NAME" \
+            -e TASKORA_PASSWORD="$TASKORA_PASSWORD" \
+            frontend/projects/mobile/maestro/sc-mob-005-connexion.yaml
+          # Le parcours n'attend pas la vérification du compte : le serveur prouve que la requête portant le
+          # jeton a passé le pré-contrôle CORS et a été acceptée, avec l'origine de l'application.
+          for attendu in 'POST /api/auth/login 200 origine=https://localhost' \
+            'GET /api/me 200 origine=https://localhost'; do
+            grep -F "$attendu" "$logs/serveur-factice.log" >/dev/null ||
+              { echo "::error::requête absente du serveur factice : $attendu"; exit 1; }
+          done
+      - name: Diagnostic SC-MOB-005
+        if: failure() && steps.sc005.outcome == 'failure'
+        working-directory: .
+        run: bash .github/mobile/diagnostic.sh "$RUNNER_TEMP/mobile-e2e" sc-mob-005
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: mobile-e2e-diagnostic
+          path: ${{ runner.temp }}/mobile-e2e/
+          if-no-files-found: warn
+          retention-days: 7

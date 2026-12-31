@@ -1,0 +1,45 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
+buildscript {
+    
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.4.1'
+        classpath 'com.google.gms:google-services:4.5.0'
+
+        // NOTE: Do not place your application dependencies here; they belong
+        // in the individual module build.gradle files
+    }
+}
+
+apply from: "variables.gradle"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// Réglages communs à l'application et aux modules des plugins, sans modifier node_modules.
+subprojects {
+    pluginManager.withPlugin('com.android.base') {
+        // Les modules Capacitor visent Java 21 : Gradle reste sur le JDK 17 et compile avec un JDK 21 installé.
+        java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+        androidComponents.finalizeDsl { extension ->
+            extension.compileSdk {
+                version = release(rootProject.ext.compileSdkVersion) {
+                    minorApiLevel = rootProject.ext.compileSdkMinorVersion
+                }
+            }
+        }
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

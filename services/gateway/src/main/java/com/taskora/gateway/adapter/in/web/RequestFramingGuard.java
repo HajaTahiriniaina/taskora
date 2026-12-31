@@ -18,6 +18,7 @@ import io.netty.handler.codec.http.HttpVersion;
 import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.util.ReferenceCountUtil;
 import java.nio.channels.ClosedChannelException;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.reactor.netty.NettyReactiveWebServerFactory;
@@ -39,6 +40,9 @@ import reactor.netty.NettyPipeline;
  * l'amont est coupée sans bloc final. Une réponse antérieure qui ne vient pas reste soumise au
  * délai de réponse de l'amont, qui produit lui-même la réponse attendue. Une tête invalide placée
  * derrière une réponse due est traitée de même.
+ *
+ * <p>Ce 400 ne passe par aucun filtre : il porte ici les en-têtes CORS de la requête fautive
+ * (G-ADR-17), jamais d'une précédente.
  */
 @Component
 public final class RequestFramingGuard
@@ -46,11 +50,17 @@ public final class RequestFramingGuard
   private static final Logger LOG = LoggerFactory.getLogger(RequestFramingGuard.class);
   private static final String HANDLER = "gateway.framing-guard";
 
+  private final CorsPolicy cors;
+
+  RequestFramingGuard(CorsPolicy cors) {
+    this.cors = cors;
+  }
+
   @Override
   public void customize(NettyReactiveWebServerFactory factory) {
     factory.addServerCustomizers(server ->
         server.doOnChannelInit((observer, channel, address) ->
-            channel.pipeline().addAfter(NettyPipeline.HttpCodec, HANDLER, new Guard())));
+            channel.pipeline().addAfter(NettyPipeline.HttpCodec, HANDLER, new Guard(cors))));
   }
 
   /**
@@ -59,6 +69,11 @@ public final class RequestFramingGuard
    * elles partent.
    */
   private static final class Guard extends ChannelDuplexHandler {
+    private final CorsPolicy cors;
+
+    /** Origine CORS admise de la dernière requête lue. */
+    private @Nullable String corsOrigin;
+
     /** Têtes de requête lues. */
     private long requests;
 
@@ -79,6 +94,10 @@ public final class RequestFramingGuard
     /** La connexion est condamnée : plus rien n'est écrit. */
     private boolean sealed;
 
+    Guard(CorsPolicy cors) {
+      this.cors = cors;
+    }
+
     @Override
     public void channelRead(ChannelHandlerContext context, Object message) throws Exception {
       if (faulty) {
@@ -87,6 +106,12 @@ public final class RequestFramingGuard
       }
       if (message instanceof HttpRequest request) {
         requests++;
+        // Une tête refusée par Netty n'a pas de CORS.
+        corsOrigin =
+            request.decoderResult().isFailure()
+                ? null
+                : cors.allowedOrigin(
+                    request.uri(), request.headers().getAll(HttpHeaderNames.ORIGIN));
         // Seule dans le pipeline, une tête invalide est traitée par le serveur (400, 414, 431).
         // Derrière une réponse due, il la ferait suivre d'une fermeture sans réponse.
         if (request.decoderResult().isFailure() && completed < requests - 1) {
@@ -151,6 +176,14 @@ public final class RequestFramingGuard
           new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.BAD_REQUEST);
       response.headers().setInt(HttpHeaderNames.CONTENT_LENGTH, 0);
       response.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
+      String origin = corsOrigin;
+      if (origin != null) {
+        response.headers().set(HttpHeaderNames.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        response
+            .headers()
+            .set(HttpHeaderNames.ACCESS_CONTROL_EXPOSE_HEADERS, CorsPolicy.EXPOSED_HEADERS);
+        response.headers().set(HttpHeaderNames.VARY, HttpHeaderNames.ORIGIN);
+      }
       // Le vidage emporte aussi la fin de la réponse précédente.
       context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE);
     }

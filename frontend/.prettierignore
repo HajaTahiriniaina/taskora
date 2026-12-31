@@ -3,3 +3,5 @@ reports
 dist
 .angular
 coverage
+# Projet Android (généré par Capacitor, formats propres à Android)
+projects/mobile/android

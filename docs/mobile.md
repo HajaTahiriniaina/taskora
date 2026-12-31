@@ -1,0 +1,203 @@
+# Application mobile (Android) : construire, installer, essayer
+
+Lot 0 : connexion, « Mon compte » et « Contrôle technique ». Spécification : `docs/specs/application-mobile.md`.
+Code : `frontend/projects/mobile`. Toutes les commandes partent de `frontend/`, sauf mention contraire.
+
+> **Le port 8080 est la pile locale de l'utilisateur.** L'application debug s'y connecte : n'utiliser qu'un compte
+> de test, et ne rien redémarrer ni modifier sur cette pile pour les essais. « production » désigne ci-dessous la
+> configuration de build Angular (`ng run mobile:build:production`) : aucune commande Docker n'est à lancer.
+
+## 1. Prérequis
+
+| Outil | Version |
+|---|---|
+| Node | 24, au moins 24.15 (`nvm use`, fichier `frontend/.nvmrc`) |
+| JDK | 17 pour lancer Gradle (`JAVA_HOME`) et 21 installé aussi (toolchain de compilation) |
+| SDK Android (`ANDROID_HOME`) | plateforme `android-37.1` ; build-tools `36.0.0` (AGP 9.4.1) et `37.0.0` (contrôle de l'APK) ; platform-tools (`adb`) |
+
+```bash
+export ANDROID_HOME=$HOME/Library/Android/sdk
+export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
+export PATH=$ANDROID_HOME/platform-tools:$PATH
+npm ci
+```
+
+Gradle ne télécharge ni composant du SDK ni JDK : un composant absent fait échouer la construction.
+
+Côté serveur, la gateway doit inclure les en-têtes CORS du lot 0 (SC-MOB-001 et 002). Sans eux, la connexion
+depuis le téléphone affiche « Serveur injoignable ».
+
+## 2. Construire
+
+```bash
+npm run mobile:debug     # android/app/build/outputs/apk/debug/app-debug.apk
+npm run mobile:release   # android/app/build/outputs/apk/release/app-release.apk
+```
+
+(chemins relatifs à `projects/mobile/`).
+
+| | debug | release |
+|---|---|---|
+| Adresse du serveur | `http://localhost:8080` | aucune |
+| HTTP en clair | vers `localhost` seulement | interdit |
+| Débogage de la webview | oui | non |
+| R8 | non | oui |
+| Usage | connexion au serveur | contrôle de la base chiffrée |
+
+Les deux ont le même identifiant `com.taskora.app` et la même signature de debug : **installer l'une remplace
+l'autre**, et les données de l'application sont conservées. La clé de distribution reste à créer : ne publier
+aucun de ces APK.
+
+### Changer l'adresse du serveur
+
+Elle est fixée à la construction, sans barre finale. `https://` est accepté partout ; `http://` seulement vers
+`localhost` et en build debug.
+
+```bash
+npx ng run mobile:build:production --define "TASKORA_SERVER_URL='https://taskora.exemple.fr'"
+npx cap sync android
+(cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease)
+```
+
+Ne pas utiliser `npm run mobile:release` ensuite sans vouloir revenir à une release sans adresse.
+
+## 3. Installer sur le téléphone
+
+Sur le téléphone : activer les options pour les développeurs, puis le débogage USB ou le débogage sans fil.
+
+**USB**
+
+```bash
+adb devices                       # accepter l'empreinte sur le téléphone
+adb install -r projects/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+adb reverse tcp:8080 tcp:8080
+```
+
+**Débogage sans fil** (même réseau Wi-Fi). « Associer l'appareil avec un code » affiche une adresse, un port
+d'association et un code ; l'écran « Débogage sans fil » affiche un **autre** port pour la connexion.
+
+```bash
+adb pair IP:PORT_ASSOCIATION      # saisir le code
+adb connect IP:PORT_CONNEXION
+adb install -r projects/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+adb reverse tcp:8080 tcp:8080
+```
+
+`adb reverse` est à refaire après chaque rebranchement, reconnexion ou redémarrage du téléphone. Il fait de
+`localhost:8080` du téléphone le port 8080 du Mac : rien n'est exposé sur le réseau.
+
+## 4. Essais, scénario par scénario
+
+Créer d'abord un compte de test avec l'application web.
+
+**SC-MOB-005, connexion (debug).**
+1. `adb reverse tcp:8080 tcp:8080`, ouvrir Taskora : la page « Connexion » s'affiche.
+2. Se connecter : « Mon compte » affiche le nom, « Jeton présent dans le stockage sécurisé » et « Compte vérifié
+   auprès du serveur ».
+3. Fermer l'application (la retirer des applications récentes), la rouvrir : « Mon compte » s'affiche sans
+   ressaisie.
+
+**SC-MOB-006, erreurs (debug, déconnecté).**
+1. Mauvais mot de passe : « E-mail ou mot de passe incorrect. », l'e-mail reste saisi.
+2. `adb reverse --remove tcp:8080`, puis « Se connecter » : « Serveur injoignable. Vérifiez la connexion, puis
+   réessayez. » Rétablir avec `adb reverse tcp:8080 tcp:8080`.
+3. Limite de connexion : elle n'est visible que si elle est active sur le serveur (10 échecs en 15 minutes pour un
+   e-mail). Elle bloque alors ce compte pendant ce délai.
+
+**SC-MOB-007, base chiffrée (release).**
+1. Installer la release, ouvrir « Contrôle technique » (depuis la connexion ou « Mon compte »).
+2. « Écrire et relire » : « Valeur retrouvée : TK-… », « Fichier sans en-tête SQLite en clair : oui »,
+   « Ouverture refusée sans la clé : oui ». « non prouvé » n'est pas un succès.
+3. Noter la valeur, fermer l'application, la rouvrir, revenir sur la page : même valeur, mêmes « oui ».
+4. « Serveur : non configuré » est normal en release.
+
+**SC-MOB-008, APK release.** Sur le Mac, sans téléphone :
+
+```bash
+bash projects/mobile/scripts/verifier-apk-release.sh projects/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+Attendu : `VERT`. Le même script sur l'APK debug doit être `ROUGE` (débogable, HTTP en clair).
+
+**SC-MOB-009, déconnexion.**
+1. Connecté, « Se déconnecter », puis « Annuler » : rien ne change.
+2. « Se déconnecter » et confirmer : retour à la connexion. Après fermeture et réouverture, la connexion est
+   toujours demandée.
+3. « Contrôle technique » : « Aucune valeur enregistrée » (base effacée).
+
+## 5. Parcours Maestro
+
+Téléphone branché et application installée (`debug` pour 005, `release` pour 007). Les parcours **effacent les
+données** de l'application.
+
+```bash
+adb reverse tcp:8080 tcp:8080
+read -r TASKORA_EMAIL          # compte de test
+read -r TASKORA_NAME           # nom affiché de ce compte
+read -rs TASKORA_PASSWORD      # ni affiché, ni dans l'historique du shell, ni dans un fichier
+maestro test -e TASKORA_EMAIL="$TASKORA_EMAIL" -e TASKORA_NAME="$TASKORA_NAME" \
+  -e TASKORA_PASSWORD="$TASKORA_PASSWORD" projects/mobile/maestro/sc-mob-005-connexion.yaml
+unset TASKORA_PASSWORD
+
+maestro test projects/mobile/maestro/sc-mob-007-base-chiffree.yaml
+```
+
+Maestro lit `TASKORA_NAME` comme une **expression régulière** : précéder d'une barre oblique inverse chacun des
+caractères `. * + ? ^ $ { } ( ) | [ ] \` du nom (« Camille (test) » s'écrit `Camille \(test\)`).
+
+Le mot de passe reste visible dans la liste des processus pendant l'exécution, et les journaux de
+`~/.maestro/tests` peuvent le contenir : **compte de test seulement**.
+
+La CI joue les deux parcours sur un émulateur (SC-MOB-007 en release, SC-MOB-005 en debug avec un serveur
+factice) : voir `docs/ci/README.md`, « Application mobile ». L'essai sur téléphone reste à faire.
+
+## 6. Contenu mixte et réseau local : à trancher sur le téléphone
+
+La page de l'application est `https://localhost` et appelle `http://localhost:8080`. `allowMixedContent` n'est pas
+activé. D'après les sources (lues le 30/12/2026), l'appel doit passer :
+
+- `http://localhost` est une adresse « potentiellement digne de confiance »
+  ([Secure Contexts](https://w3c.github.io/webappsec-secure-contexts/)), donc pas du contenu mixte
+  ([Mixed Content](https://w3c.github.io/webappsec-mixed-content/)) ; Chromium décide de même
+  ([`mixed_content_checker.cc`](https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/loader/mixed_content_checker.cc),
+  `IsInsecureUrl`). Le réglage de Capacitor (`MIXED_CONTENT_ALWAYS_ALLOW`, seulement avec `allowMixedContent`) n'est
+  donc pas nécessaire.
+- L'autorisation « Local Network Access » de Chrome ne s'applique pas à WebView, qui l'accorde d'office
+  ([`aw_permission_manager.cc`](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/aw_permission_manager.cc)).
+- La [protection du réseau local d'Android 17](https://developer.android.com/privacy-and-security/local-network-permission)
+  vise les adresses du réseau local ; la page ne dit rien de la boucle locale (`localhost`).
+
+Ces sources décrivent la version en développement de Chromium, pas forcément la WebView du téléphone. **La preuve
+est à faire** : installer la debug, ouvrir `chrome://inspect/#devices` dans Chrome sur le Mac, « inspect » sous
+`com.taskora.app`, onglets Console et Network, puis tenter une connexion.
+
+| Ce qu'on voit | Cause probable |
+|---|---|
+| `OPTIONS` puis `POST /api/auth/login`, statut 200 | tout passe : pas de contenu mixte à autoriser |
+| `Mixed Content: … requested an insecure … This request has been blocked` | contenu mixte bloqué : le signaler, ne rien activer sans décision |
+| message citant `loopback` ou `local network` et une permission refusée | Local Network Access |
+| `blocked by CORS policy` (souvent sur le pré-contrôle) | gateway sans les en-têtes CORS du lot 0 |
+| `net::ERR_CLEARTEXT_NOT_PERMITTED` | APK sans la configuration réseau de debug |
+| `net::ERR_CONNECTION_REFUSED` | `adb reverse` absent ou pile arrêtée |
+
+## 7. Base chiffrée : comment la preuve est obtenue
+
+- Clé de 32 octets aléatoires, dans le stockage sécurisé (Keystore) ; le plugin SQLite en garde une copie chiffrée.
+- « Sans en-tête SQLite en clair » : les 16 premiers octets du fichier. La webview ne peut pas les lire (le serveur
+  local de Capacitor ne sert pas `databases/`) : un petit plugin de l'application, `DatabaseHeaderPlugin.java`, les
+  lit, dans ce seul dossier. Il faudra son équivalent sur iOS.
+- `DatabaseHeaderPlugin` est un plugin local Android : à retirer au lot 4, avec la page « Contrôle technique ».
+- « Ouverture refusée sans la clé » : `isDatabaseEncrypted` du plugin SQLite, qui tente une ouverture sans clé.
+
+## 8. Dépannage
+
+| Problème | Que faire |
+|---|---|
+| `SDK location not found` | définir `ANDROID_HOME` |
+| échec sur une plateforme ou des build-tools absents | les installer avec le gestionnaire SDK d'Android Studio |
+| `No matching toolchains found` | installer un JDK 21 |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | APK signé avec une autre clé (autre machine) : `adb uninstall com.taskora.app`, qui efface les données |
+| `unauthorized` dans `adb devices` | accepter l'empreinte sur le téléphone |
+| « Les données locales du compte précédent n’ont pas pu être effacées. » | réessayer ; si le message persiste, effacer les données de l'application (réglages Android) |
+| « La base locale est indisponible. » | effacer les données de l'application (réglages Android), puis recommencer ; noter les étapes |
+| Aucun détail dans `logcat` sur les plugins | voulu (`loggingBehavior: 'none'`) : la journalisation exposerait le jeton et la clé |

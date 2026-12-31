@@ -40,6 +40,7 @@ jobs:
       import_service: ${{ steps.diff.outputs.import_service }}
       import_security: ${{ steps.diff.outputs.import_security }}
       frontend: ${{ steps.diff.outputs.frontend }}
+      mobile: ${{ steps.diff.outputs.mobile }}
       gateway: ${{ steps.diff.outputs.gateway }}
       controles: ${{ steps.diff.outputs.controles }}
       retrait_schema: ${{ steps.diff.outputs.retrait_schema }}
@@ -109,9 +110,14 @@ jobs:
           # gateway-compat (ces deux derniers jamais sur push).
           # e2e (frontend.yml) : toute la pile sur les services Java, donc services, compose et base compris.
           # controles : ce qui était dans les workflows *-compat sans être un miroir (controles.yml).
-          frontend="$(match '^(frontend/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
+          # L'application mobile seule n'entre ni dans le web ni dans son e2e (frontend/.dockerignore) :
+          # prettier, lint et tests la couvrent dans mobile.yml.
+          frontend="$(files="$(printf '%s\n' "$files" | grep -v '^frontend/projects/mobile/' || true)"; match '^(frontend/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
           controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
+
+          # mobile (frontend.md §13.3), plus les outils CI de ses parcours.
+          mobile="$(match '^(frontend/projects/mobile/|frontend/(capacitor\.config\.ts|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
           retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/workflows/retrait-schema\.yml$)')"
@@ -137,6 +143,7 @@ jobs:
             echo "import_service=$import_service"
             echo "import_security=$import_security"
             echo "frontend=$frontend"
+            echo "mobile=$mobile"
             echo "gateway=$gateway"
             echo "controles=$controles"
             echo "retrait_schema=$retrait_schema"
@@ -261,6 +268,13 @@ jobs:
       checks: write # frontend-test-report (seul job appelé qui l'utilise)
     uses: ./.github/workflows/frontend.yml
 
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mobile.yml
+
   gateway-service:
     needs: changes
     if: needs.changes.outputs.gateway == 'true'
@@ -321,7 +335,7 @@ jobs:
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces]
+    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, mobile, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
