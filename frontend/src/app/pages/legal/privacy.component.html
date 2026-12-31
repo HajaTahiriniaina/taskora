@@ -109,10 +109,17 @@
       lire, mais il sait quand un message est envoyé et à quel navigateur. Le message contient le
       nom du tableau et le texte de la notification. L’abonnement est supprimé quand vous désactivez
       les notifications ou que vous cliquez sur «&nbsp;Déconnexion&nbsp;». Si votre session expire
-      sans cela, les messages continuent d’arriver sur cet appareil. Si une autre personne se
-      connecte ensuite avec le même navigateur, l’abonnement passe à son compte au prochain
-      chargement de l’application. D’ici là, cet appareil reçoit encore les notifications du compte
-      précédent.
+      sans cela, le contenu des messages n’est plus affiché. Si Taskora est ouvert, il désabonne ce
+      navigateur dès qu’il constate l’expiration. Sinon, un dernier message peut encore parvenir au
+      navigateur : Taskora le désabonne à ce moment-là et affiche seulement que votre session a
+      expiré. Notre serveur supprime l’abonnement à l’envoi suivant. Exception : les messages
+      continuent de s’afficher si vous n’avez pas rouvert Taskora depuis l’ajout de cette
+      protection, ou si votre navigateur refuse le stockage décrit plus bas. Si vous vous
+      reconnectez avec le même compte, les notifications sont réactivées sans nouvelle demande,
+      quand le navigateur le permet. Si une autre personne se connecte avec le même navigateur alors
+      que l’abonnement existe encore, l’abonnement passe à son compte au prochain chargement de
+      l’application. D’ici là, cet appareil reçoit encore les notifications du compte précédent,
+      sans en afficher le contenu si sa session a expiré.
     </p>
 
     <h2>Import depuis Trello</h2>
