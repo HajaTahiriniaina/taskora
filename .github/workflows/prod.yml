@@ -61,6 +61,8 @@ jobs:
       - uses: ./.github/actions/maven-mirror
         with:
           wrapper: "false"
+      - name: Ports publiés sur 127.0.0.1 seulement
+        run: deploy/tests/ci-ports.sh
       # Registre du runner seulement : rien n'est publié.
       - name: Registre local
         run: >-
@@ -108,6 +110,8 @@ jobs:
       - uses: ./.github/actions/maven-mirror
         with:
           wrapper: "false"
+      - name: Ports publiés sur 127.0.0.1 seulement
+        run: deploy/tests/ci-ports.sh
       - name: Registre local
         run: >-
           docker run -d --name registre -p 127.0.0.1:5000:5000
