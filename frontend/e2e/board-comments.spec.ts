@@ -356,7 +356,7 @@ test.describe('Commentaires et mentions', () => {
   );
 
   test(
-    'SC-COMMENT-008 / SC-COMMENT-009 — supprimer un commentaire : bouton visible pour l’auteur seulement, refus d’un autre membre (E2) et d’un non-membre, suppression par l’auteur avec ses deux fichiers (objets conservés), par un admin, refus dans la corbeille',
+    'SC-COMMENT-008 / SC-COMMENT-009 — supprimer un commentaire : bouton visible pour l’auteur seulement, refus d’un autre membre (E2) et d’un non-membre, suppression par l’auteur avec ses deux fichiers (fichiers supprimés du stockage), par un admin, refus dans la corbeille',
     { tag: '@board' },
     async ({ page, request }) => {
       const alice = await createBoardAccount(request, 'SC-COMMENT-008', 'Alice');
@@ -432,15 +432,18 @@ test.describe('Commentaires et mentions', () => {
       await expect(commentArticles(page)).toHaveCount(1);
       await expect(attachmentNames(page)).toHaveCount(0);
 
-      // E11 : objets conservés dans le stockage ; reposté, le lien redevient une pièce jointe.
+      // SC-COMMENT-024 : fichiers supprimés du stockage (relais de l'outbox) ; reposté, le lien ne
+      // désigne plus rien.
+      await expect
+        .poll(async () => (await request.get(first.url)).status(), { timeout: 30_000 })
+        .toBe(404);
       const again = await postComment(
         request,
         alice,
         card.id,
         `<p>Relance t4-secret-009 <a href="${first.url}">📎 t4-b1.txt</a></p>`,
       );
-      expect(again.attachments.map((a) => [a.name, a.url])).toEqual([['t4-b1.txt', first.url]]);
-      expect(await attachmentText(request, alice, again.attachments[0].id)).toBe('un');
+      expect(again.attachments).toEqual([]);
 
       // Un admin supprime le commentaire d'un autre ; carte dans la corbeille : refus.
       await deleteComment(request, gaby, carlas.id);
