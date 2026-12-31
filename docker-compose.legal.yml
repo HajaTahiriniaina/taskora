@@ -1,0 +1,14 @@
+# Pile locale : informations légales des pages /mentions-legales et /confidentialite, servies par web.
+#   docker compose -f docker-compose.yml -f docker-compose.legal.yml up -d web
+# ou, avec COMPOSE_FILE dans .env, ajouter « :docker-compose.legal.yml » à la fin de sa valeur.
+# Fichier : ./legal.json (jamais commité), ou TASKORA_LEGAL_FILE ; modèle : docs/legal.example.json. Absent :
+# erreur au démarrage de web. Jamais en production : docker-compose.prod.yml a déjà ce montage.
+services:
+  web:
+    volumes:
+      - type: bind
+        source: ${TASKORA_LEGAL_FILE:-./legal.json}
+        target: /usr/share/nginx/html/legal.json
+        read_only: true
+        bind:
+          create_host_path: false

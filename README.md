@@ -22,6 +22,7 @@ Inscription : sur invitation par défaut (`TASKORA_REGISTRATION=invitation`, `SI
 
 - Application : http://localhost:8080 (API : http://localhost:8080/api)
 - MariaDB : 127.0.0.1:3307
+- Informations légales en local : `cp docs/legal.example.json legal.json`, remplir le fichier (`chmod 644`), ajouter `docker-compose.legal.yml` à la fin de `COMPOSE_FILE`, puis `docker compose up -d web`. En production, voir [docs/production.md](docs/production.md).
 
 Sur une base neuve, le schéma vient de `docker/mariadb/initdb.d/` ; `db-schema` y applique ensuite les migrations (`docker/mariadb/migrations/`) ; `db-init` crée les schémas et les comptes des services, `jwt-keys` la paire de clés (volume `jwt_keys`).
 

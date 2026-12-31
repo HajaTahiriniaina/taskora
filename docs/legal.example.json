@@ -1,0 +1,16 @@
+{
+  "editorName": "Camille Exemple",
+  "nonProfessionalEditor": false,
+  "editorAddress": "1 rue Fictive\n00000 Villefictive",
+  "contactEmail": "contact@exemple.test",
+  "publicationDirector": "Camille Exemple",
+  "hostName": "Hébergeur Fictif",
+  "hostAddress": "2 avenue Inventée\n00000 Villefictive",
+  "hostContact": "https://hebergeur.exemple.test/contact",
+  "logRetention": "30 jours (exemple)",
+  "backupRetention": "30 jours (exemple)",
+  "legalBasis": "Base légale (exemple)",
+  "supervisoryAuthority": "Autorité de contrôle (exemple)",
+  "dataCountry": "Pays (exemple)",
+  "requestDelay": "Un mois (exemple)"
+}
