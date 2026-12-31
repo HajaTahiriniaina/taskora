@@ -758,7 +758,7 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-PROD-201 | Secrets obligatoires | critique | transverse | contrôle CI | DevOps | `deploy/tests/test-check-config.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-202 | Seuls 80 et 443 publiés | critique | transverse | contrôle CI | DevOps | `compose-check.sh` ; `stack-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-203, 204 | Adresse réelle et limites de connexion | critique | transverse | API | DevOps | `stack-check.sh` | CI de la PR (31/12/2026) |
-| SC-PROD-205 | En-têtes et CSP | important | web | e2e | DevOps | `e2e/security-headers.spec.ts` ; `stack-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-205 | En-têtes et CSP | important | web | e2e | DevOps | `e2e/security-headers.spec.ts` ; `stack-check.sh` ; origine S3 : `S3DeliveryOriginTest`, `entetes-stockage-compose-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-206 | Journaux et mémoire | important | transverse | contrôle CI | DevOps | `compose-check.sh` ; `stack-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-301 | Images privées | critique | transverse | contrôle CI | DevOps | `test-check-private.sh` ; `deploy-check.sh` ; publication réelle jamais lancée | CI de la PR (31/12/2026) |
 | SC-PROD-302, 303 | Déploiement et retour | critique | transverse | pile jetable | DevOps | `deploy-check.sh` | CI de la PR (31/12/2026) |

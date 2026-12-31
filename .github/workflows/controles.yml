@@ -38,6 +38,9 @@ jobs:
       - name: U14, purge de la corbeille et retrait de Symfony
         if: ${{ !cancelled() }}
         run: .github/scripts/retrait-compose-check.sh
+      - name: SC-PROD-205, CSP de web et redirections vers S3
+        if: ${{ !cancelled() }}
+        run: .github/scripts/entetes-stockage-compose-check.sh
 
   nginx:
     name: nginx (routage des emplacements)
