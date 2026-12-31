@@ -25,7 +25,7 @@ class PurgeKeysIT extends T5ApiTestBase {
     BoardDatabase.rootExecute(
         "INSERT INTO taskora.attachment (id, name, storage_key, mime_type, size, created_at,"
             + " card_id, uploader_id, comment_id, thumb_key, preview_key)"
-            + " SELECT 70000 + seq, 'f.bin', CONCAT('2026/12/', LPAD(HEX(seq), 32, '0'), '.png'),"
+            + " SELECT 70000 + seq, 'f.bin', CONCAT('2026/12/', LPAD(LOWER(HEX(seq)), 32, '0'), '.png'),"
             + " 'image/png', 10, '2026-11-02 10:00:00', 52301, 1, NULL, NULL, NULL FROM seq_1_to_"
             + n);
   }

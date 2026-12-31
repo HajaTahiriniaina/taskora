@@ -39,7 +39,7 @@ class LargeBoardPurgeIT extends T5ApiTestBase {
     BoardDatabase.rootExecute(
         "INSERT INTO taskora.attachment (id, name, storage_key, mime_type, size, created_at,"
             + " card_id, uploader_id, comment_id, thumb_key, preview_key)"
-            + " SELECT 80000 + seq, 'v.bin', CONCAT('2026/12/', LPAD(HEX(seq), 32, '0'), '.png'),"
+            + " SELECT 80000 + seq, 'v.bin', CONCAT('2026/12/', LPAD(LOWER(HEX(seq)), 32, '0'), '.png'),"
             + " 'image/png', 10, '2026-11-02 10:00:00', 70000 + seq, 1, NULL, NULL, NULL"
             + " FROM seq_1_to_"
             + CARDS);
