@@ -49,7 +49,9 @@ USER 10003:10003
 EXPOSE 8080 8091
 # Clé PUBLIQUE seule (volume jwt_public, copiée par le service jetable jwt-public) ; ni clé privée ni passphrase.
 # JVM à 75 % de mem_limit (1g dans compose, justifié dans A-ATT-7) ; arrêt net sur OutOfMemoryError.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED" \
+# Messages de la JVM sur l'erreur standard : la sortie standard est aux commandes, qui sont lues (SC-ATTACH-070).
+# UsePerfData : son fichier de /tmp est pris par le service en marche quand une commande partage le volume.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED -XX:-UsePerfData -XX:+DisplayVMOutputToStderr -Xlog:disable -Xlog:all=warning:stderr" \
     JWT_PUBLIC_KEY_PATH=/run/taskora/jwt/public.pem
 # Sans curl dans l'image JRE : requête HTTP minimale par /dev/tcp (bash). La santé ne dépend pas du stockage.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \

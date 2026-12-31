@@ -166,6 +166,7 @@ Quand la commande est lancée pendant que la pile tourne
 Alors elle écrit sur la sortie standard, et rien d'autre, une clé par ligne puis `fin <nombre>` : clés sous le préfixe de cette installation, conformes à `KeyPattern`, d'objets de plus de 7 jours ; journaux, nombres et erreurs sur l'erreur standard, sans aucune clé
 Limites : toutes les pages S3 lues ; panne, bucket ou racine absents, page refusée, dossier illisible, lecteur parti → code 1 sans ligne de fin ; objet sans date → tenu pour récent ; liens symboliques jamais suivis ; préfixe vide → les objets rangés sous le préfixe d'une autre installation sont hors motif, donc ignorés
 Validation : unitaire, intégration (s3mock, disque, processus séparé), contrat commun avec board-service (`docs/contracts/fixtures/stored-files/liste.txt`) [back] — Acceptation : liste exacte, octet pour octet ; ni serveur web, ni base
+- Corrigé le 31/12/2026 : la JVM écrit ses propres messages sur l'erreur standard (options des images). Elle écrivait un avertissement avant la liste quand le service en marche partageait `/tmp`, et la liste était refusée. Contrôlé sur la pile jetable (`deploy/tests/petit-vps-check.sh`).
 
 ## 4. Cas critiques et limites
 - Tailles : 0, 100 Mo, 100 Mo + 1 ; images de 60 mégapixels et plus.
