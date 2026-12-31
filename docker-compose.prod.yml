@@ -108,9 +108,9 @@ services:
     mem_limit: 64m
     logging: *logging
 
-  # LibreOffice s'arrête après 5 min sans conversion et rend sa mémoire ; il repart à la suivante.
+  # LibreOffice s'arrête 3 à 6 min après la dernière conversion et rend sa mémoire ; il repart à la suivante.
   converter:
-    command: ["gotenberg", "--api-timeout=240s", "--libreoffice-restart-after=20", "--libreoffice-idle-shutdown-timeout=5m", "--log-level=warn"]
+    command: ["gotenberg", "--api-timeout=240s", "--libreoffice-restart-after=20", "--libreoffice-idle-shutdown-timeout=3m", "--log-level=warn"]
     mem_limit: 1g
     logging: *logging
 
