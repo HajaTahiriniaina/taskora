@@ -8,27 +8,33 @@ import com.taskora.attachment.application.port.out.ObjectStoragePort;
 import com.taskora.attachment.application.port.out.ObjectStream;
 import com.taskora.attachment.application.port.out.StorageContainerMissingException;
 import com.taskora.attachment.application.port.out.StorageUnavailableException;
+import com.taskora.attachment.application.port.out.StoredObject;
 import com.taskora.attachment.domain.model.AsciiFallback;
 import com.taskora.attachment.domain.model.ContentDisposition;
 import com.taskora.attachment.domain.model.MimeRefinement;
 import com.taskora.attachment.domain.model.Slugger;
 import com.taskora.attachment.domain.model.StorageKey;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Stockage local (A-ATT-2 point 4) : {@code <racine>/<clé>}, dossiers créés ({@code rwxrwxr-x}
@@ -162,6 +168,50 @@ public final class LocalObjectStorage implements ObjectStoragePort {
     }
     if (errors > 0) {
       throw new StorageUnavailableException("deleteMany", errors, firstCode, null);
+    }
+  }
+
+  @Override
+  public void list(Consumer<StoredObject> consumer) {
+    if (!Files.isDirectory(root)) {
+      throw new StorageContainerMissingException("list", "MissingRoot", null);
+    }
+    try {
+      Path realRoot = root.toRealPath();
+      Files.walkFileTree(realRoot, new Lister(realRoot, consumer));
+    } catch (IOException e) {
+      throw new StorageUnavailableException("list", 0, e.getClass().getSimpleName(), e);
+    }
+  }
+
+  /**
+   * Parcours sans suivre les liens. Un fichier supprimé pendant le parcours est ignoré ; un dossier
+   * illisible est une erreur : la liste serait incomplète.
+   */
+  private static final class Lister extends SimpleFileVisitor<Path> {
+    private final Path root;
+    private final Consumer<StoredObject> consumer;
+
+    Lister(Path root, Consumer<StoredObject> consumer) {
+      this.root = root;
+      this.consumer = consumer;
+    }
+
+    @Override
+    public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+      if (attributes.isRegularFile()) {
+        String path = root.relativize(file).toString().replace(File.separatorChar, '/');
+        consumer.accept(new StoredObject(path, attributes.lastModifiedTime().toInstant()));
+      }
+      return FileVisitResult.CONTINUE;
+    }
+
+    @Override
+    public FileVisitResult visitFileFailed(Path file, IOException e) throws IOException {
+      if (e instanceof NoSuchFileException) {
+        return FileVisitResult.CONTINUE;
+      }
+      throw e;
     }
   }
 

@@ -1,10 +1,13 @@
 package com.taskora.board;
 
+import com.taskora.board.adapter.in.cli.UnusedFilesCommand;
 import com.taskora.board.config.CommandLineMode;
+import java.io.PrintStream;
 import java.security.Security;
 import java.util.Arrays;
 import java.util.OptionalInt;
 import java.util.stream.Stream;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -18,11 +21,11 @@ import org.springframework.context.ConfigurableApplicationContext;
 public class BoardServiceApplication {
 
   /**
-   * Démarre le service ; avec {@code --board.verify} ou {@code --board.outbox-drain}, exécute la
-   * commande sans serveur web ni relais planifié et sort avec son code (0, 1 ou 2).
+   * Démarre le service ; avec {@code --board.verify}, {@code --board.outbox-drain} ou {@code
+   * --board.unused-files}, exécute la commande sans serveur web ni tâche planifiée et sort avec son
+   * code (0, 1 ou 2).
    *
-   * @param args arguments de la ligne de commande (dont {@code --board.verify} et {@code
-   *     --board.outbox-drain})
+   * @param args arguments de la ligne de commande
    */
   public static void main(String[] args) {
     // D-DNS : un service appelé arrêté ou recréé doit être rejoint vite ; la JVM garderait sinon
@@ -51,18 +54,39 @@ public class BoardServiceApplication {
         yield OptionalInt.of(1);
       }
       case COMMAND -> {
-        SpringApplication app = new SpringApplication(BoardServiceApplication.class);
-        app.setWebApplicationType(WebApplicationType.NONE);
-        String[] commandArgs =
-            Stream.concat(Arrays.stream(args), Stream.of("--board.outbox.relay.enabled=false"))
-                .toArray(String[]::new);
-        ConfigurableApplicationContext context = app.run(commandArgs);
-        yield OptionalInt.of(SpringApplication.exit(context));
+        if (UnusedFilesCommand.requested(args)) {
+          yield OptionalInt.of(unusedFiles(args));
+        }
+        yield OptionalInt.of(SpringApplication.exit(commandContext(args)));
       }
       case SERVE -> {
         new SpringApplication(BoardServiceApplication.class).run(args);
         yield OptionalInt.empty();
       }
     };
+  }
+
+  private static ConfigurableApplicationContext commandContext(String... args) {
+    SpringApplication app = new SpringApplication(BoardServiceApplication.class);
+    app.setWebApplicationType(WebApplicationType.NONE);
+    String[] commandArgs =
+        Stream.concat(Arrays.stream(args), Stream.of("--board.outbox.relay.enabled=false"))
+            .toArray(String[]::new);
+    return app.run(commandArgs);
+  }
+
+  /**
+   * Nombres seuls sur la sortie standard : les journaux de Spring partent sur l'erreur standard.
+   */
+  private static int unusedFiles(String... args) {
+    PrintStream numbers = System.out;
+    System.setOut(System.err);
+    try (ConfigurableApplicationContext context = commandContext(args)) {
+      return context
+          .getBean(UnusedFilesCommand.class)
+          .run(new DefaultApplicationArguments(args), System.in, numbers);
+    } finally {
+      System.setOut(numbers);
+    }
   }
 }
