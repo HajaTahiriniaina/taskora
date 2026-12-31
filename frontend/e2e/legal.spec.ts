@@ -11,7 +11,7 @@ const LINKS = [
   { link: 'Confidentialité', path: '/confidentialite' },
 ];
 
-const SCREENS = ['/', '/login', '/register'];
+const SCREENS = ['/', '/login', '/register', '/reset-password'];
 
 const ALL_PATHS = [...SCREENS, ...LINKS.map((l) => l.path)];
 
