@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../core/auth.service';
 import { IconComponent } from '../../shared/icon.component';
+import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
   selector: 'tk-login',
-  imports: [FormsModule, RouterLink, IconComponent, LogoComponent],
+  imports: [FormsModule, RouterLink, IconComponent, LegalLinksComponent, LogoComponent],
   styleUrl: './auth.scss',
   template: `
     <div class="auth">
@@ -84,6 +85,7 @@ import { LogoComponent } from '../../shared/logo.component';
             }
           </button>
           <p class="switch">Pas encore de compte ? <a routerLink="/register">Créer un compte</a></p>
+          <tk-legal-links />
         </form>
       </main>
     </div>

@@ -21,6 +21,15 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/auth/register.component').then((m) => m.RegisterComponent),
   },
   {
+    loadComponent: () =>
+      import('./pages/legal/legal-notice.component').then((m) => m.LegalNoticeComponent),
+    path: 'mentions-legales',
+  },
+  {
+    loadComponent: () => import('./pages/legal/privacy.component').then((m) => m.PrivacyComponent),
+    path: 'confidentialite',
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/shell/shell.component').then((m) => m.ShellComponent),

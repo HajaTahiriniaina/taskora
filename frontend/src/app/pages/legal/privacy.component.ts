@@ -1,8 +1,17 @@
 import { Component } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-/** Squelette (lot 6) : interface figée, aucun comportement. */
+import { LegalLinksComponent } from '../../shared/legal-links.component';
+import { LogoComponent } from '../../shared/logo.component';
+import { legalValues } from './legal-values';
+
+/** Page « Confidentialité » (SC-PROD-603) : son texte décrit le code ; le tenir à jour avec lui. */
 @Component({
+  imports: [RouterLink, LegalLinksComponent, LogoComponent],
   selector: 'tk-privacy',
-  template: '',
+  styleUrl: './legal.scss',
+  templateUrl: './privacy.component.html',
 })
-export class PrivacyComponent {}
+export class PrivacyComponent {
+  values = legalValues();
+}

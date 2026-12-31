@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
-import { NEVER, Observable } from 'rxjs';
+import { HttpBackend, HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { catchError, map, Observable, of } from 'rxjs';
 
 export interface LegalInfo {
   contactEmail: null | string;
@@ -11,10 +12,42 @@ export interface LegalInfo {
   publicationDirector: null | string;
 }
 
-/** Squelette (lot 6) : interface figée, aucun comportement. */
+/** Valeur d'un champ : texte sans espaces de bord, ou null s'il est absent, vide ou pas un texte. */
+function field(source: Record<string, unknown>, key: keyof LegalInfo): null | string {
+  const value = source[key];
+  return typeof value === 'string' ? value.trim() || null : null;
+}
+
+function parse(body: string): LegalInfo {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    json = null;
+  }
+  // Seul un objet porte ces clés : sur un tableau, un nombre ou une chaîne, elles sont absentes.
+  const source = (json ?? {}) as Record<string, unknown>;
+  return {
+    contactEmail: field(source, 'contactEmail'),
+    editorAddress: field(source, 'editorAddress'),
+    editorName: field(source, 'editorName'),
+    hostAddress: field(source, 'hostAddress'),
+    hostContact: field(source, 'hostContact'),
+    hostName: field(source, 'hostName'),
+    publicationDirector: field(source, 'publicationDirector'),
+  };
+}
+
+/** Lit /legal.json, fichier statique du serveur (SC-PROD-602). N'émet jamais d'erreur. */
 @Injectable({ providedIn: 'root' })
 export class LegalInfoService {
+  // Sans intercepteur : ni en-tête Authorization, ni toast, ni déconnexion sur un 401.
+  private http = new HttpClient(inject(HttpBackend));
+
   load(): Observable<LegalInfo> {
-    return NEVER;
+    return this.http.get('/legal.json', { responseType: 'text' }).pipe(
+      catchError(() => of('')),
+      map(parse),
+    );
   }
 }
