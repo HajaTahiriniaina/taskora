@@ -19,23 +19,44 @@ const FACTS: [section: string, fragments: string[]][] = [
       'le texte des notifications reçues',
       'l’adresse IP',
       'comptés en mémoire',
+      'Une empreinte courte et une adresse IP raccourcie peuvent figurer dans les journaux',
     ],
   ],
-  ['Qui voit vos données', ['Les membres d’un tableau', 'ni publicité ni outil de mesure']],
+  [
+    'Qui voit vos données',
+    [
+      'Les membres d’un tableau',
+      'L’éditeur, qui administre le serveur, l’hébergeur et le fournisseur du stockage des fichiers',
+      'peuvent techniquement y avoir accès',
+      'ni publicité ni outil de mesure',
+    ],
+  ],
   [
     'Fichiers et liens de partage',
     [
       'stockage compatible S3',
       'commençant par /uploads/',
       'sans se connecter',
-      'ne sont pas effacés automatiquement',
+      'même si elle a été retirée du tableau',
+      'Un fichier joint à un commentaire reste dans le stockage',
+      'même si vous supprimez le fichier ou le commentaire',
+      'Un fichier inséré dans un texte aussi',
+      'Leur lien continue de fonctionner',
+      'Demandez leur suppression au contact',
       'une image venant d’un autre site',
     ],
   ],
   ['Archives et corbeille', ['sans limite de durée', 'gardé 30 jours']],
   [
     'Notifications du navigateur',
-    ['qu’avec votre accord', 'Google, Mozilla, Apple ou Microsoft', 'est chiffré'],
+    [
+      'qu’avec votre accord',
+      'Google, Mozilla, Apple ou Microsoft',
+      'est chiffré',
+      'ou que vous cliquez sur « Déconnexion »',
+      'Si votre session expire sans cela, les messages continuent d’arriver sur cet appareil',
+      'l’abonnement passe à son compte',
+    ],
   ],
   [
     'Import depuis Trello',
@@ -56,7 +77,12 @@ const FACTS: [section: string, fragments: string[]][] = [
   ['Durée des sessions', ['7 jours au plus', 'ne ferme pas les sessions ouvertes']],
   [
     'Vos droits',
-    ['écrivez au contact', 'traitées à la main', 'entraîne celle des tableaux dont vous êtes'],
+    [
+      'écrivez au contact',
+      'traitées à la main',
+      'entraîne celle des tableaux dont vous êtes',
+      'des extraits de vos commentaires dans les notifications reçues par d’autres membres',
+    ],
   ],
 ];
 
@@ -68,9 +94,13 @@ const DEFINITIONS: [section: string, pairs: [string, string][]][] = [
       ['Notifications reçues', 'jusqu’à leur suppression, ou celle de la carte ou du tableau'],
       ['Corbeille', '30 jours'],
       ['Messages envoyés aux navigateurs', 'environ 7 jours après l’envoi'],
-      ['Messages techniques entre services', 'environ 30 jours après leur livraison'],
       [
-        'Trace d’inscription et de changement de profil (nom, adresse e-mail)',
+        'Messages de notification entre services',
+        'environ 30 jours après leur livraison ; sans limite de durée aujourd’hui s’ils n’ont pas pu être livrés',
+      ],
+      ['Traces techniques des actions (identifiants)', 'sans limite de durée aujourd’hui'],
+      [
+        'Traces d’inscription et de changement de profil (nom, adresse e-mail)',
         'sans limite de durée aujourd’hui',
       ],
       ['Journaux techniques', 'À compléter'],
@@ -143,6 +173,15 @@ describe('PrivacyComponent', () => {
     const text = clean(section(render(), title).textContent);
 
     for (const fragment of fragments) expect(text).toContain(fragment);
+  });
+
+  it('SC-PROD-603 — les affirmations fausses ne figurent plus', () => {
+    const text = clean(render().textContent);
+
+    // Les messages non livrés ne sont pas purgés au bout de 30 jours.
+    expect(text).not.toContain('Messages techniques entre services');
+    // Seul le bouton « Déconnexion » supprime l'abonnement, pas l'expiration de la session.
+    expect(text).not.toContain('ou que vous vous déconnectez');
   });
 
   it.each(DEFINITIONS)(
