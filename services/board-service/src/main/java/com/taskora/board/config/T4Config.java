@@ -4,6 +4,7 @@ import com.taskora.board.adapter.out.html.JsoupCommentHtml;
 import com.taskora.board.adapter.out.persistence.JdbcAttachmentKeys;
 import com.taskora.board.adapter.out.persistence.JdbcCommentCommands;
 import com.taskora.board.adapter.out.persistence.JdbcCommentContext;
+import com.taskora.board.adapter.out.persistence.JdbcCommentFileKeys;
 import com.taskora.board.adapter.out.persistence.LegacyClock;
 import com.taskora.board.adapter.out.symfony.SymfonyStorageInspectionClient;
 import com.taskora.board.application.port.out.ActivityWriterPort;
@@ -11,6 +12,7 @@ import com.taskora.board.application.port.out.AttachmentKeysPort;
 import com.taskora.board.application.port.out.ChildAccessQueryPort;
 import com.taskora.board.application.port.out.CommentCommandPort;
 import com.taskora.board.application.port.out.CommentContextPort;
+import com.taskora.board.application.port.out.CommentFileKeysPort;
 import com.taskora.board.application.port.out.CommentHtmlPort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.RequestBodyParser;
@@ -44,6 +46,11 @@ public class T4Config {
   @Bean
   public JdbcCommentContext commentContext(JdbcClient jdbc) {
     return new JdbcCommentContext(jdbc);
+  }
+
+  @Bean
+  public JdbcCommentFileKeys commentFileKeys(JdbcClient jdbc) {
+    return new JdbcCommentFileKeys(jdbc);
   }
 
   @Bean
@@ -93,7 +100,13 @@ public class T4Config {
 
   @Bean
   public DeleteCommentService deleteCommentService(
-      ChildAccessQueryPort access, CommentCommandPort comments, UnitOfWorkPort unitOfWork) {
-    return new DeleteCommentService(access, comments, unitOfWork);
+      ChildAccessQueryPort access,
+      CommentCommandPort comments,
+      CommentFileKeysPort files,
+      CommentHtmlPort html,
+      OutboxPort outbox,
+      UnitOfWorkPort unitOfWork,
+      Clock clock) {
+    return new DeleteCommentService(access, comments, files, html, outbox, unitOfWork, clock);
   }
 }
