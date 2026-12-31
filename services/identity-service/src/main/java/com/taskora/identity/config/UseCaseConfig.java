@@ -1,5 +1,6 @@
 package com.taskora.identity.config;
 
+import com.taskora.identity.adapter.in.cli.AccountLinkRunner;
 import com.taskora.identity.adapter.in.cli.LegacyImportRunner;
 import com.taskora.identity.adapter.in.scheduling.OutboxRelayScheduler;
 import com.taskora.identity.adapter.out.legacy.JdbcLegacyUserProjection;
@@ -11,27 +12,33 @@ import com.taskora.identity.adapter.out.persistence.JpaUnitOfWork;
 import com.taskora.identity.adapter.out.persistence.JpaUserRepositoryAdapter;
 import com.taskora.identity.adapter.out.persistence.OutboxJpaRepository;
 import com.taskora.identity.adapter.out.persistence.UserAccountJpaRepository;
+import com.taskora.identity.adapter.out.security.HmacLinkTokens;
 import com.taskora.identity.adapter.out.security.LexikKeyLoader;
 import com.taskora.identity.adapter.out.security.NimbusTokenIssuer;
 import com.taskora.identity.adapter.out.security.NimbusTokenVerifier;
 import com.taskora.identity.adapter.out.security.SymfonyCompatiblePasswordHasher;
+import com.taskora.identity.application.port.in.CreateAccountLinkUseCase;
 import com.taskora.identity.application.port.in.DeliverPendingMessagesUseCase;
 import com.taskora.identity.application.port.in.ImportLegacyUsersUseCase;
 import com.taskora.identity.application.port.out.InvitationClaimPort;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.LegacyUserSourcePort;
+import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
 import com.taskora.identity.application.port.out.TokenIssuerPort;
 import com.taskora.identity.application.port.out.TokenVerifierPort;
 import com.taskora.identity.application.port.out.UnitOfWorkPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
+import com.taskora.identity.application.service.AccountLinkService;
 import com.taskora.identity.application.service.AuthenticateService;
 import com.taskora.identity.application.service.AuthenticatedUserResolver;
 import com.taskora.identity.application.service.LegacyImportService;
 import com.taskora.identity.application.service.OutboxDeliveryService;
+import com.taskora.identity.application.service.PasswordResetService;
 import com.taskora.identity.application.service.ProfileService;
 import com.taskora.identity.application.service.RegisterUserService;
+import com.taskora.identity.domain.model.RegistrationMode;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -123,7 +130,34 @@ public class UseCaseConfig {
     return new SymfonyInvitationClaimClient(invitations.claimUrl(), invitations.claimSecret());
   }
 
+  @Bean
+  public LinkTokenPort linkTokens(IdentityProperties properties) {
+    return new HmacLinkTokens(properties.registration().effectiveSecret());
+  }
+
+  @Bean
+  public RegistrationMode registrationMode(IdentityProperties properties) {
+    return properties.registration().effectiveMode();
+  }
+
   // ------------------------------------------------------------------ cas d'utilisation
+
+  @Bean
+  public PasswordResetService passwordReset(
+      UserRepositoryPort users,
+      PasswordHasherPort hasher,
+      LegacyUserProjectionPort projection,
+      LinkTokenPort links,
+      UnitOfWorkPort unitOfWork,
+      Clock clock) {
+    return new PasswordResetService(users, hasher, projection, links, unitOfWork, clock);
+  }
+
+  @Bean
+  public AccountLinkService accountLinks(
+      UserRepositoryPort users, LinkTokenPort links, Clock clock) {
+    return new AccountLinkService(users, links, clock);
+  }
 
   @Bean
   public OutboxDeliveryService outboxDelivery(
@@ -142,7 +176,9 @@ public class UseCaseConfig {
       DeliverPendingMessagesUseCase delivery,
       Clock clock,
       RandomGenerator random,
-      IdentityProperties properties) {
+      IdentityProperties properties,
+      RegistrationMode mode,
+      LinkTokenPort links) {
     return new RegisterUserService(
         users,
         hasher,
@@ -153,7 +189,9 @@ public class UseCaseConfig {
         delivery,
         clock,
         ZoneId.of(properties.legacy().zone()),
-        random);
+        random,
+        mode,
+        links);
   }
 
   @Bean
@@ -199,6 +237,13 @@ public class UseCaseConfig {
   public LegacyImportRunner legacyImportRunner(
       ImportLegacyUsersUseCase importer, DeliverPendingMessagesUseCase relay) {
     return new LegacyImportRunner(importer, relay);
+  }
+
+  @Bean
+  public AccountLinkRunner accountLinkRunner(
+      CreateAccountLinkUseCase links, IdentityProperties properties) {
+    return new AccountLinkRunner(
+        links, properties.publicUrl(), !properties.registration().effectiveSecret().isEmpty());
   }
 
   private static boolean isBlank(String value) {

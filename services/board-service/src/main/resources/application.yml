@@ -71,6 +71,11 @@ board:
     # T1 d'import (I-ADR-10) : facultatif. Absent, court (< 32) ou égal à un autre secret :
     # /internal/imports/** répond 401 à tout, le service démarre.
     secret: ${INTERNAL_SECRET_IMPORT_TO_BOARD:}
+  signup:
+    # SC-PROD-106 : facultatif. Secret absent, court (< 32) ou égal à un autre secret, ou liste
+    # vide : aucun lien d'inscription, le service démarre.
+    secret: ${SIGNUP_INVITE_SECRET:}
+    inviters: ${TASKORA_INVITERS:}
   notification:
     # T3 (N-ADR-13) : les deux obligatoires (secret d'au moins 32 caractères, différent des autres).
     internal-url: ${NOTIFICATION_INTERNAL_URL:}

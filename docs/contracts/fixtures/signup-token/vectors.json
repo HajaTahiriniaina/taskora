@@ -1,0 +1,84 @@
+{
+  "description": "Vecteur commun du jeton d'inscription et de mot de passe (docs/specs/mise-en-production.md, lot 1). Valeurs factices, vérifié par identity, board et le front. Clé de reset : HMAC-SHA256(secret, 'taskora:reset-key:' + hachage du mot de passe), 32 octets bruts. Expiré quand maintenant >= x.",
+  "secret": "vecteur-de-test-commun-secret-0123456789",
+  "passwordHash": "$2y$13$hachageFactice.pour.le.vecteur.de.test.commun.00000000",
+  "resetKeyHex": "a7195ce715c6ca0b7275d281ca5e9b537b5ca095f2f643061fc3063f4239739f",
+  "valid": [
+    {
+      "usage": "signup",
+      "email": "camille@exemple.test",
+      "expiresAt": 1800000000,
+      "payload": "{\"v\":1,\"p\":\"signup\",\"e\":\"camille@exemple.test\",\"x\":1800000000}",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.EqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI"
+    },
+    {
+      "usage": "reset",
+      "email": "camille@exemple.test",
+      "expiresAt": 1800000000,
+      "payload": "{\"v\":1,\"p\":\"reset\",\"e\":\"camille@exemple.test\",\"x\":1800000000}",
+      "token": "eyJ2IjoxLCJwIjoicmVzZXQiLCJlIjoiY2FtaWxsZUBleGVtcGxlLnRlc3QiLCJ4IjoxODAwMDAwMDAwfQ.tKvbM8h9qxr2IQtOX-2yiLTMAgv1tt1QxO4_3fuqHes"
+    }
+  ],
+  "rejected": [
+    {
+      "case": "charge remplacée, signature d'origine",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImF1dHJlQGV4ZW1wbGUudGVzdCIsIngiOjE4MDAwMDAwMDB9.EqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI"
+    },
+    {
+      "case": "signature modifiée",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.AqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI"
+    },
+    {
+      "case": "version inconnue",
+      "usage": "signup",
+      "token": "eyJ2IjoyLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.8nVyqGH606xa_LFnEtEq_Sesz8bsC3z5Em548COzydg"
+    },
+    {
+      "case": "usage inconnu",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoiYWRtaW4iLCJlIjoiY2FtaWxsZUBleGVtcGxlLnRlc3QiLCJ4IjoxODAwMDAwMDAwfQ.bnWB1L4q4CliID4eWviPE3Hw-hF_4z84T6SsTrU343E"
+    },
+    {
+      "case": "jeton reset présenté à l'inscription",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoicmVzZXQiLCJlIjoiY2FtaWxsZUBleGVtcGxlLnRlc3QiLCJ4IjoxODAwMDAwMDAwfQ.tKvbM8h9qxr2IQtOX-2yiLTMAgv1tt1QxO4_3fuqHes"
+    },
+    {
+      "case": "charge reset signée pour signup",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoicmVzZXQiLCJlIjoiY2FtaWxsZUBleGVtcGxlLnRlc3QiLCJ4IjoxODAwMDAwMDAwfQ.h6Zgp4LrNkmMZ6IAgqSlf64tJq5hZbV2ZGs0Jw3jnV0"
+    },
+    {
+      "case": "jeton signup présenté au changement de mot de passe",
+      "usage": "reset",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.EqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI"
+    },
+    {
+      "case": "reset signé pour un autre hachage",
+      "usage": "reset",
+      "token": "eyJ2IjoxLCJwIjoicmVzZXQiLCJlIjoiY2FtaWxsZUBleGVtcGxlLnRlc3QiLCJ4IjoxODAwMDAwMDAwfQ.lgXhcC-A5H5BsTu-ezjlkQmbGHUiFMxNM36xzNPq6sA"
+    },
+    {
+      "case": "signature absente",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0"
+    },
+    {
+      "case": "remplissage ajouté",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.EqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI="
+    },
+    {
+      "case": "partie en trop",
+      "usage": "signup",
+      "token": "eyJ2IjoxLCJwIjoic2lnbnVwIiwiZSI6ImNhbWlsbGVAZXhlbXBsZS50ZXN0IiwieCI6MTgwMDAwMDAwMH0.EqqKTFyLyf5ogichzpcjPQHrzP6v-4kxMUz8rFMybyI.x"
+    },
+    {
+      "case": "vide",
+      "usage": "signup",
+      "token": ""
+    }
+  ]
+}

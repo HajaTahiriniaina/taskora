@@ -180,6 +180,8 @@ jobs:
       ATTACHMENT_GRANT_TRELLO_FILES: "on"
       NOTIFICATION_INTERNAL_URL: http://web:8088
       STORAGE_INTERNAL_URL: http://web:8088
+      # Les parcours s'inscrivent sans lien.
+      TASKORA_REGISTRATION: public
       E2E_DOUBLES_DIR: ${{ github.workspace }}/e2e-doubles
       SECRET_NAMES: >-
         JWT_PASSPHRASE INTERNAL_SECRET_IDENTITY_TO_BOARD

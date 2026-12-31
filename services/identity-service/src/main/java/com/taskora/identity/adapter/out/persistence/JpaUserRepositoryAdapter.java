@@ -42,6 +42,11 @@ public class JpaUserRepositoryAdapter implements UserRepositoryPort {
   }
 
   @Override
+  public Optional<User> findByIdForUpdate(UserId id) {
+    return repository.findForUpdateById(id.value()).map(JpaUserRepositoryAdapter::toDomain);
+  }
+
+  @Override
   public boolean existsByEmail(Email email) {
     return repository.existsByEmail(email.value());
   }
@@ -77,6 +82,16 @@ public class JpaUserRepositoryAdapter implements UserRepositoryPort {
         user.avatarColor().value(),
         LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
     repository.saveAndFlush(entity);
+  }
+
+  @Override
+  public boolean replacePassword(UserId id, HashedPassword expected, HashedPassword next) {
+    return repository.replacePasswordHash(
+            id.value(),
+            expected.value(),
+            next.value(),
+            LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC))
+        == 1;
   }
 
   private static User toDomain(UserAccountEntity e) {

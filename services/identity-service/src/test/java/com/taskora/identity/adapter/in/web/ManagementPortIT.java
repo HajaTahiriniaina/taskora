@@ -45,6 +45,7 @@ class ManagementPortIT {
     // A18 / SC-IDENT-036 : sans URL ni secret de claim, identity refuse de démarrer.
     r.add("INVITATION_CLAIM_URL", () -> "http://127.0.0.1:9");
     r.add("INVITATION_CLAIM_SECRET", () -> "test-internal-secret-0123456789abcdef");
+    r.add("TASKORA_REGISTRATION", () -> "public");
   }
 
   private HttpResponse<String> get(int p, String path) throws Exception {

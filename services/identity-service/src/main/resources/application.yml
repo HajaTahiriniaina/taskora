@@ -74,6 +74,13 @@ identity:
     # ensemble, sans repli (absent ou blanc → refus de démarrer).
     claim-url: ${INVITATION_CLAIM_URL:}
     claim-secret: ${INVITATION_CLAIM_SECRET:}
+  registration:
+    # Inscription (P-ADR-2) : invitation (défaut) ou public. SIGNUP_INVITE_SECRET (32 caractères au
+    # moins, le même pour board) est obligatoire en mode invitation : sinon refus de démarrer.
+    mode: ${TASKORA_REGISTRATION:invitation}
+    secret: ${SIGNUP_INVITE_SECRET:}
+  # Base des liens affichés par --identity.invite et --identity.reset-link.
+  public-url: ${TASKORA_PUBLIC_URL:}
   password:
     bcrypt-cost: ${IDENTITY_BCRYPT_COST:13}
     # B1 : native (défaut, libxcrypt via FFM, exige --enable-native-access=ALL-UNNAMED) ou java

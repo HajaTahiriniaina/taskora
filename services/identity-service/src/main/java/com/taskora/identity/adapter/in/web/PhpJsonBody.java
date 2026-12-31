@@ -63,6 +63,12 @@ public final class PhpJsonBody {
     return asString(key, value);
   }
 
+  /** Champ facultatif dont tout ce qui n'est pas une chaîne vaut « absent » (inviteToken). */
+  public @Nullable String stringOrAbsent(String key) {
+    JsonNode value = object.get(key);
+    return value != null && value.isString() ? value.stringValue() : null;
+  }
+
   /** PATCH /api/me : null si absente ou null ; autre non-chaîne → même exception (E17). */
   public @Nullable String optionalString(String key) {
     JsonNode value = object.get(key);

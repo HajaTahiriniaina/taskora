@@ -166,6 +166,8 @@ jobs:
       COMPOSE: >-
         docker compose --env-file /dev/null -p taskora-ci-import-mem
         -f docker-compose.yml --profile identity --profile board --profile import
+      # Les parcours s'inscrivent sans lien.
+      TASKORA_REGISTRATION: public
       # Pas de gateway dans cette mesure : nginx sert identity et board directement.
       API_GATEWAY_UPSTREAM: legacy
       WEB_BIND: 127.0.0.1
