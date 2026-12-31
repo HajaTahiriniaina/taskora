@@ -15,6 +15,7 @@
 #                                sinon origines déduites des AWS_S3_* (docker-compose.attachment-s3.yml) ;
 #   worker-src, manifest-src     service worker Web Push et manifeste, tous deux sur le site.
 # Les polices sont servies par le site (lot 6) : aucun hôte tiers.
+# X-Robots-Tag : service privé sur invitation, jamais référencé (SC-PROD-211 ; voir aussi public/robots.txt).
 # Argument facultatif : dossier de sortie (contrôles).
 set -eu
 
@@ -75,4 +76,5 @@ add_header Content-Security-Policy "$csp" always;
 add_header X-Content-Type-Options nosniff always;
 add_header Referrer-Policy same-origin always;
 add_header X-Frame-Options DENY always;
+add_header X-Robots-Tag "noindex, nofollow" always;
 EOF

@@ -1,0 +1,113 @@
+# Vulnérabilités des images (docs/specs/mise-en-production.md, SC-PROD-207 et 208).
+#   PR (ci.yml, zone « images ») : web, init et db-schema ; les services Java ont leur job *-image.
+#   Hebdomadaire et manuel : toutes nos images, npm, et les images tierces de la production.
+# HIGH et CRITICAL corrigeables bloquants pour nos images : voir .github/scripts/trivy-image.sh.
+name: images-security
+
+on:
+  workflow_call:
+  schedule:
+    - cron: "0 7 * * 1" # lundi 07:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  regles:
+    name: règles d'analyse (bouchons)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning .github/scripts/trivy-image.sh .github/scripts/test-trivy-image.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/images-security.yml
+      - name: Décisions de trivy-image.sh
+        run: .github/scripts/test-trivy-image.sh
+
+  images:
+    name: ${{ matrix.image }} (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # Liste complète : deploy/build-images.sh --list, plus les images tierces de la production.
+        image: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push') && '["web","init","db-schema"]' || '["web","identity","board","attachment","notification","import","gateway","init","db-schema","caddy","mariadb","gotenberg"]') }}
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Dossiers et jour (clé de cache Trivy)
+        id: day
+        run: |
+          {
+            echo "TRIVY_WORK=$RUNNER_TEMP/trivy"
+            echo "TRIVY_CACHE=$RUNNER_TEMP/trivy-cache"
+          } >> "$GITHUB_ENV"
+          echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      # Même cache que les jobs *-image des services, qui le sauvegardent.
+      - name: Cache des bases Trivy
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/trivy-cache
+          key: trivy-db-${{ steps.day.outputs.day }}
+          restore-keys: trivy-db-
+      # Rien n'est publié.
+      - name: Construire et analyser
+        run: |
+          set -euo pipefail
+          case "$IMAGE" in
+            caddy | mariadb | gotenberg)
+              # Telle qu'épinglée dans les fichiers compose : une seule référence par image.
+              ref="$(sed -nE "s#^ +image: (([a-z0-9.-]+/)*$IMAGE:[^ ]+@sha256:[0-9a-f]{64})\$#\1#p" \
+                docker-compose.yml docker-compose.prod.yml | sort -u)"
+              [ "$(grep -c . <<< "$ref")" = 1 ] || { echo "::error::$IMAGE : référence unique attendue, « $ref »"; exit 1; }
+              .github/scripts/trivy-image.sh --tiers "$IMAGE" "$ref"
+              ;;
+            *)
+              sha="$(git rev-parse HEAD)"
+              deploy/build-images.sh taskora-analyse "$sha" "$IMAGE"
+              .github/scripts/trivy-image.sh "$IMAGE" "taskora-analyse-$IMAGE:$sha"
+              ;;
+          esac
+      - name: Rapports Trivy
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.image }}-trivy
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/trivy/trivy-*.json
+            ${{ runner.temp }}/trivy/trivy-*.txt
+
+  # Sur PR : frontend-quality (frontend.yml).
+  npm:
+    name: npm audit (front)
+    if: github.event_name != 'pull_request' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend

@@ -9,13 +9,13 @@
 #   (d) commutations répétées (legacy, gateway) sous trafic : aucune réponse autre que 200 de notification,
 #       conteneur web ni recréé ni redémarré ; « api:80 » et valeurs hors liste refusées.
 # Usage : nginx-routing-notification-internal.sh [préfixe des ressources jetables]
-# Image légère (nginx:1.29-alpine + nginx.conf et scripts montés en lecture seule, sans build Angular) ;
+# Image légère (nginx:1.30-alpine + nginx.conf et scripts montés en lecture seule, sans build Angular) ;
 # amonts factices (notification, board, identity, gateway) ; réseau, conteneurs et volume jetables (préfixe), supprimés
 # à la fin. Aucune pile compose. Prérequis : docker, curl.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-IMAGE="${WEB_BASE_IMAGE:-nginx:1.29-alpine}"
+IMAGE="${WEB_BASE_IMAGE:-nginx:1.30-alpine}"
 PREFIX="${1:-taskora-routing-internal}-$$"
 NET="$PREFIX-net"
 fail() {

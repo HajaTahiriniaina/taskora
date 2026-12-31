@@ -281,3 +281,9 @@ jobs:
       - name: Journal de l'écoute publique
         working-directory: .
         run: frontend/docker/tests/nginx-public-log.sh "$PROJECT-web" taskora-ci-gateway-log
+      - name: Requêtes sans jeton, débit par adresse et robots (SC-PROD-209 à 211)
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          shellcheck -x -S warning frontend/docker/tests/nginx-requetes-anonymes.sh
+          frontend/docker/tests/nginx-requetes-anonymes.sh "$PROJECT-web" taskora-ci-gateway-anonymes

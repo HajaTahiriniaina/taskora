@@ -5,6 +5,8 @@ Chemin quelconque ; la chaîne de requête choisit le comportement :
   taille=N   répond N octets nuls, à 200 Kio/s.
 Le corps reçu est lu en entier ; sa longueur est renvoyée dans X-Body-Length. Chaque requête écrit
 « MÉTHODE URI » sur la sortie standard, dès la réception des en-têtes.
+Avec la variable JETON, /api/me répond comme identity à travers la gateway : 200 pour « Bearer <JETON> »,
+sinon 401 ; l'origine de l'application mobile y reçoit ses en-têtes CORS.
 """
 
 import os
@@ -14,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 NAME = os.environ["NAME"]
 CHUNK = 20 * 1024
+TOKEN = os.environ.get("JETON", "")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -22,6 +25,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def answer(self):
         print(self.command, self.path, flush=True)
+        if TOKEN and self.path == "/api/me":
+            self.answer_me()
+            return
         query = parse_qs(urlsplit(self.path).query)
         remaining = int(self.headers.get("Content-Length") or 0)
         received = 0
@@ -50,6 +56,19 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(bytes(block))
             size -= block
             time.sleep(0.1)
+
+    def answer_me(self):
+        accepted = self.headers.get("Authorization") == "Bearer " + TOKEN
+        body = b'{"id":1}' if accepted else b'{"code":401,"message":"Invalid JWT Token"}'
+        self.send_response(200 if accepted else 401)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        if not accepted:
+            self.send_header("WWW-Authenticate", "Bearer")
+        if self.headers.get("Origin") == "https://localhost":
+            self.send_header("Access-Control-Allow-Origin", "https://localhost")
+        self.end_headers()
+        self.wfile.write(body)
 
     do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = answer
 

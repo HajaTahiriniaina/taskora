@@ -8,5 +8,8 @@
 # Exécutés avec network_mode: none, système de fichiers en lecture seule, capacités minimales.
 # Seul jwt-keys lit un secret (JWT_PASSPHRASE, par l'environnement) et écrit une clé privée.
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-RUN apk add --no-cache acl openssl
+# HIGH corrigées après l'image de base du 05/11/2026 : busybox (CVE-2026-140044, CVE-2026-38754, CVE-2026-124747) et
+# OpenSSL (CVE-2026-107494, CVE-2026-124709). Retirer la mise à niveau quand l'image de base sera reconstruite.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 \
+ && apk add --no-cache acl openssl
 COPY jwt-keys.sh /usr/local/bin/jwt-keys
