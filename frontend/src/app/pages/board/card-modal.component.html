@@ -480,12 +480,26 @@
                       <span class="f-meta pct">
                         @if (p.saving) {
                           Enregistrement en cours…
+                        } @else if (!p.loaded) {
+                          En attente… · {{ formatSize(p.size) }}
                         } @else {
                           <b>{{ p.progress }} %</b> · {{ formatSize(p.loaded) }} /
                           {{ formatSize(p.size) }}
                         }
                       </span>
                     </div>
+                    @if (!p.saving) {
+                      <div class="f-actions">
+                        <button
+                          class="icon-btn sm del"
+                          (click)="uploads.cancel(p.uid)"
+                          title="Annuler l’envoi"
+                          [attr.aria-label]="'Annuler l’envoi de ' + p.name"
+                        >
+                          <tk-icon name="x" [size]="15" />
+                        </button>
+                      </div>
+                    }
                   </li>
                 }
                 @for (a of visibleAttachments(); track a.id) {

@@ -1,4 +1,10 @@
-import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpContextToken,
+  HttpEvent,
+  HttpParams,
+} from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -22,6 +28,14 @@ import {
   User,
 } from './models';
 import { effectiveKeyword, serverKeyword } from './search-keyword';
+
+/** Upload sent again by the caller after a 429 or 503: the interceptor shows no message for those. */
+export const RETRIED_UPLOAD = new HttpContextToken(() => false);
+const UPLOAD_OPTIONS = {
+  context: new HttpContext().set(RETRIED_UPLOAD, true),
+  observe: 'events',
+  reportProgress: true,
+} as const;
 
 export interface TrelloImportReport {
   assignments: number;
@@ -188,7 +202,7 @@ export class ApiService {
     }>(`${this.base}/uploads`, form);
   }
 
-  /** Same as uploadFile, with progress events. */
+  /** Same as uploadFile, with progress events. To send through AttachmentUploadsService.queued. */
   uploadFileEvents(file: File) {
     const form = new FormData();
     form.append('file', file);
@@ -198,7 +212,7 @@ export class ApiService {
       name: string;
       size: number;
       url: string;
-    }>(`${this.base}/uploads`, form, { reportProgress: true, observe: 'events' });
+    }>(`${this.base}/uploads`, form, UPLOAD_OPTIONS);
   }
 
   // Attachments
@@ -206,10 +220,11 @@ export class ApiService {
   addAttachment(cardId: number, file: File): Observable<HttpEvent<Attachment>> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post<Attachment>(`${this.base}/cards/${cardId}/attachments`, form, {
-      reportProgress: true,
-      observe: 'events',
-    });
+    return this.http.post<Attachment>(
+      `${this.base}/cards/${cardId}/attachments`,
+      form,
+      UPLOAD_OPTIONS,
+    );
   }
   renameAttachment(id: number, name: string) {
     return this.http.patch<Attachment>(`${this.base}/attachments/${id}`, { name });

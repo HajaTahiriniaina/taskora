@@ -264,6 +264,20 @@
       transition: width 0.2s;
     }
   }
+  .u-cancel {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--text-3);
+    cursor: pointer;
+    &:hover {
+      color: var(--danger);
+    }
+  }
   .u-pct {
     min-width: 92px;
     text-align: right;
