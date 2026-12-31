@@ -12,8 +12,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-
-import { DialogService } from '../../core/dialog.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
 import {
   activeFilterCount,
   Board,
@@ -21,9 +21,9 @@ import {
   DueFilter,
   EMPTY_FILTERS,
   User,
-} from '../../core/models';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
+} from '@taskora/core/models';
+
+import { DialogService } from '../../core/dialog.service';
 
 @Component({
   selector: 'tk-filter-panel',

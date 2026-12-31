@@ -1,10 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { IconComponent } from '@taskora/core/icon.component';
 
 import { AuthService } from '../../core/auth.service';
 import { RegistrationConfigService } from '../../core/registration-config.service';
-import { IconComponent } from '../../shared/icon.component';
 import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 

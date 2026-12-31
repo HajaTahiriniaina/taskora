@@ -1,9 +1,8 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ApiService } from '@taskora/core/api.service';
+import { User } from '@taskora/core/models';
 import { Subject, tap } from 'rxjs';
-
-import { ApiService } from './api.service';
-import { User } from './models';
 
 const TOKEN_KEY = 'taskora.token';
 const USER_KEY = 'taskora.user';

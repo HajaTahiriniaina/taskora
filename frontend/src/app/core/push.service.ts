@@ -1,8 +1,8 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ApiService, PushDevice } from '@taskora/core/api.service';
 import { firstValueFrom } from 'rxjs';
 
-import { ApiService, PushDevice } from './api.service';
 import { AuthService, SessionEnd } from './auth.service';
 import { NotificationService } from './notification.service';
 import { clearPushSession, readPushSession, writePushSession } from './push-session';

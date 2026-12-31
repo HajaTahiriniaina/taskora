@@ -3,8 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Board } from '@taskora/core/models';
 
-import { Board } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { BoardSettingsComponent } from './board-settings.component';
 

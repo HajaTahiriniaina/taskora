@@ -10,6 +10,7 @@ import {
   RouterStateSnapshot,
   UrlTree,
 } from '@angular/router';
+import { User } from '@taskora/core/models';
 
 import { ENDPOINT, FakeCaches, fakePushManager } from '../../../testing/push';
 import { routes } from '../app.routes';
@@ -17,7 +18,6 @@ import { DashboardComponent } from '../pages/dashboard/dashboard.component';
 import { TrelloAccessComponent } from '../shared/trello-access.component';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
-import { User } from './models';
 import { ToastService } from './toast.service';
 import { TrelloTransferService } from './trello-transfer.service';
 

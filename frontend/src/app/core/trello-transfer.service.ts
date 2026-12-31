@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
+import { ApiService, TrelloCredentials, TrelloFilesState } from '@taskora/core/api.service';
 import { firstValueFrom, Subject } from 'rxjs';
 
-import { ApiService, TrelloCredentials, TrelloFilesState } from './api.service';
 import { AuthService } from './auth.service';
 import { ToastService } from './toast.service';
 

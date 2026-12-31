@@ -1,4 +1,4 @@
-import { Activity, PRIORITIES } from '../../core/models';
+import { Activity, PRIORITIES } from './models';
 
 /** A sentence piece: plain text, bold value, or colored label chip. Rendered with interpolation only (no innerHTML). */
 export interface Seg {

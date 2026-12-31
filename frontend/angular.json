@@ -113,6 +113,7 @@
             "lintFilePatterns": [
               "src/**/*.ts",
               "src/**/*.html",
+              "projects/core/**/*.ts",
               "e2e/**/*.ts",
               "testing/**/*.ts",
               "playwright.config.ts",
@@ -137,6 +138,36 @@
                 "junit",
                 {
                   "outputFile": "reports/unit-junit.xml"
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "core": {
+      "projectType": "library",
+      "root": "projects/core",
+      "sourceRoot": "projects/core/src",
+      "prefix": "tk",
+      "architect": {
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "frontend:build:development",
+            "tsConfig": "projects/core/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "projects/core/vitest.config.ts",
+            "include": ["**/*.spec.ts"],
+            "coverageInclude": ["projects/core/src/**/*.ts"],
+            "coverageExclude": ["projects/core/src/**/*.spec.ts"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "reporters": [
+              "default",
+              [
+                "junit",
+                {
+                  "outputFile": "reports/core-unit-junit.xml"
                 }
               ]
             ]

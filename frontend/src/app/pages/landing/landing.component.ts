@@ -1,8 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IconComponent } from '@taskora/core/icon.component';
 
 import { RegistrationConfigService } from '../../core/registration-config.service';
-import { IconComponent } from '../../shared/icon.component';
 import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 

@@ -1,7 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { ApiService } from '@taskora/core/api.service';
+import { AppNotification } from '@taskora/core/models';
 
-import { ApiService } from './api.service';
-import { AppNotification } from './models';
 import { ToastService } from './toast.service';
 
 /** Polls the API for notifications and exposes them as signals. */

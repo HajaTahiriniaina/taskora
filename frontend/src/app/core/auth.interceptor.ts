@@ -1,9 +1,9 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { serverMessage } from '@taskora/core/server-message';
 import { catchError, throwError } from 'rxjs';
 
 import { AuthService } from './auth.service';
-import { serverMessage } from './server-message';
 import { ToastService } from './toast.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {

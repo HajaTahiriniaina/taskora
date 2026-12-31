@@ -22,16 +22,9 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, map, of } from 'rxjs';
-
-import { ApiService } from '../../core/api.service';
-import {
-  AttachmentUploadsService,
-  draggedFiles,
-  formatSize,
-} from '../../core/attachment-uploads.service';
-import { AuthService } from '../../core/auth.service';
-import { DialogService } from '../../core/dialog.service';
+import { ApiService } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
 import {
   activeFilterCount,
   Board,
@@ -42,12 +35,19 @@ import {
   CardPage,
   EMPTY_FILTERS,
   PALETTE,
-} from '../../core/models';
+} from '@taskora/core/models';
+import { forkJoin, map, of } from 'rxjs';
+
+import {
+  AttachmentUploadsService,
+  draggedFiles,
+  formatSize,
+} from '../../core/attachment-uploads.service';
+import { AuthService } from '../../core/auth.service';
+import { DialogService } from '../../core/dialog.service';
 import { NotificationService } from '../../core/notification.service';
 import { ToastService } from '../../core/toast.service';
 import { TrelloTransferService } from '../../core/trello-transfer.service';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
 import { InViewDirective } from '../../shared/in-view.directive';
 import { TrelloAccessComponent } from '../../shared/trello-access.component';
 import { BoardSettingsComponent } from './board-settings.component';

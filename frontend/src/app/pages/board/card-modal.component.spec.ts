@@ -7,10 +7,18 @@ import {
 import { Component, input, OnDestroy, OnInit, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import {
+  Attachment,
+  Board,
+  BoardList,
+  CardDetail,
+  Comment,
+  Member,
+  User,
+} from '@taskora/core/models';
 import { config } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
-import { Attachment, Board, BoardList, CardDetail, Comment, Member, User } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { RichEditorComponent } from '../../shared/rich-editor.component';
 import { CardModalComponent } from './card-modal.component';

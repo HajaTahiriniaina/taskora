@@ -1,8 +1,7 @@
 import { inject, Injectable, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ApiService } from '@taskora/core/api.service';
 import { catchError, map, Observable, of, shareReplay, timeout } from 'rxjs';
-
-import { ApiService } from './api.service';
 
 /** `open` : mode public, ou configuration indisponible (le serveur tranche à l'inscription). */
 export type RegistrationMode = 'invitation' | 'open';

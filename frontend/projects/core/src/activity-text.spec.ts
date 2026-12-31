@@ -1,5 +1,5 @@
-import { Activity } from '../../core/models';
 import { describeActivity } from './activity-text';
+import { Activity } from './models';
 
 // Textes d'activité (docs/specs/activity.md, SC-ACTIVITY-006) : un cas par type du tableau § 1.
 

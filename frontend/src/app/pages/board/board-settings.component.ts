@@ -16,10 +16,9 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-
-import { ApiService, BoardTrash } from '../../core/api.service';
-import { AuthService } from '../../core/auth.service';
-import { DialogService } from '../../core/dialog.service';
+import { ApiService, BoardTrash } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
 import {
   BACKGROUNDS,
   Board,
@@ -32,11 +31,12 @@ import {
   Member,
   PALETTE,
   SelectOption,
-} from '../../core/models';
+} from '@taskora/core/models';
+import { TimeAgoPipe } from '@taskora/core/time-ago.pipe';
+
+import { AuthService } from '../../core/auth.service';
+import { DialogService } from '../../core/dialog.service';
 import { ToastService } from '../../core/toast.service';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
-import { TimeAgoPipe } from '../../shared/time-ago.pipe';
 
 type Tab = 'archived' | 'background' | 'fields' | 'labels' | 'members' | 'trash';
 

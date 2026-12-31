@@ -3,9 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { Board, CardDetail } from '@taskora/core/models';
 
 import { AttachmentUploadsService } from '../../core/attachment-uploads.service';
-import { Board, CardDetail } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { BoardComponent } from './board.component';
 import { CardItemComponent } from './card-item.component';

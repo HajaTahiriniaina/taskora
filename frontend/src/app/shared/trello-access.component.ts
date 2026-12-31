@@ -1,12 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ApiService } from '@taskora/core/api.service';
+import { IconComponent } from '@taskora/core/icon.component';
 import { firstValueFrom } from 'rxjs';
 
-import { ApiService } from '../core/api.service';
 import { AuthService } from '../core/auth.service';
 import { TrelloTransferService } from '../core/trello-transfer.service';
-import { IconComponent } from './icon.component';
 
 /**
  * Trello API key + token form (copy of the attachments of an imported board).

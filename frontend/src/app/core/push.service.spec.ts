@@ -2,12 +2,12 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { User } from '@taskora/core/models';
 
 import { ENDPOINT, FakeCaches, fakePushManager } from '../../../testing/push';
 import { ShellComponent } from '../pages/shell/shell.component';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
-import { User } from './models';
 import { PushService } from './push.service';
 import { ToastService } from './toast.service';
 

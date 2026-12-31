@@ -1,13 +1,13 @@
 import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ApiService } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
+import { PALETTE } from '@taskora/core/models';
 
-import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { PALETTE } from '../../core/models';
 import { PushService } from '../../core/push.service';
 import { ToastService } from '../../core/toast.service';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
 
 /**
  * linkedSignal computation for a form field: follow the source unless the user has edited the
