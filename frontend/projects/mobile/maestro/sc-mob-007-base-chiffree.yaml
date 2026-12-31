@@ -1,0 +1,40 @@
+# SC-MOB-007 : base chiffrée en build release (R8 actif), valeur retrouvée après redémarrage.
+#
+# Préalable : build release installée (`npm run mobile:release`). Aucun serveur ni compte : la page de
+# contrôle est ouverte depuis la connexion. L'état de l'application est effacé au début du parcours.
+#   maestro test sc-mob-007-base-chiffree.yaml
+appId: com.taskora.app
+name: SC-MOB-007 base chiffrée et persistante
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- tapOn: 'Contrôle technique'
+- extendedWaitUntil:
+    visible: 'Aucune valeur enregistrée'
+    timeout: 30000
+- tapOn: 'Écrire et relire'
+- extendedWaitUntil:
+    visible: 'Valeur retrouvée : TK-.*'
+    timeout: 30000
+- assertVisible: 'Fichier sans en-tête SQLite en clair : oui'
+- assertVisible: 'Ouverture refusée sans la clé : oui'
+- copyTextFrom:
+    text: 'Valeur retrouvée : TK-.*'
+- evalScript: ${output.marqueur = maestro.copiedText}
+
+# Redémarrage sans effacer l'état : même marqueur, sans nouvelle écriture.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- tapOn: 'Contrôle technique'
+- extendedWaitUntil:
+    visible: ${output.marqueur}
+    timeout: 30000
+- assertVisible: 'Fichier sans en-tête SQLite en clair : oui'
+- assertVisible: 'Ouverture refusée sans la clé : oui'

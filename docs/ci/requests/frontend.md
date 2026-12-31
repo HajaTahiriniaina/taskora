@@ -532,3 +532,48 @@ Les règles du §9.2 s'appliquent à l'identique : dossier hors de `frontend/rep
 - Contrôle de fuite : `t5-secret-` absent des journaux de `board` (tous niveaux) et des lignes d'`api` contenant `/internal/storage/release`, toujours exécuté avant publication. Artefacts : `reports/board/C5/` fait partie de `reports/board/`.
 - Rythme de purge de cette pile : valeurs par défaut (pas de rythme court, §12.2). Env de démarrage : `BOARD_T5_UPSTREAM: api:80`, `TRASH_PURGE_OWNER: api`.
 - Durée : estimation 19 à 21 min (inchangée), à mesurer ; seuil de signalement 30 min.
+
+## 13. Mobile (lot 0) — FrontPierre → Manuel, 30/12/2026
+
+Application Android `frontend/projects/mobile`. Guide : `docs/mobile.md`. SC-MOB-008 est un contrôle de CI.
+
+### 13.1 Commandes exactes (depuis `frontend/`)
+
+```bash
+npm ci --no-audit --no-fund
+npx prettier --check .
+npm run mobile:lint
+npx tsc -p projects/mobile/tsconfig.app.json --noEmit
+npx tsc -p projects/mobile/tsconfig.spec.json --noEmit
+npx ng run mobile:test-mobile --watch=false --coverage
+npm run mobile:debug
+npm run mobile:release
+bash projects/mobile/scripts/verifier-apk-release.sh projects/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+`npm run mobile:debug` et `mobile:release` passent déjà `-Pandroid.builder.sdkDownload=false` à Gradle. Rapports :
+`reports/mobile-unit-junit.xml` et `reports/mobile-coverage/`. Aucun secret de dépôt, aucune commande Docker.
+
+### 13.2 Runner
+
+- Node 24 (au moins 24.15), comme les jobs web.
+- Deux JDK : 17 (`JAVA_HOME`, lance Gradle) et 21 (toolchain de compilation, `auto-download` désactivé). Avec
+  `actions/setup-java`, installer les deux et vérifier que Gradle trouve le 21.
+- `ANDROID_HOME`, et installation explicite puisque rien n'est téléchargé par Gradle :
+  `sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "build-tools;37.0.0"`, licences acceptées.
+  `36.0.0` est la version par défaut d'AGP 9.4.1 ; `37.0.0` fournit l'`aapt2` du script de vérification
+  (autre chemin possible : variable `AAPT2`).
+- Signature : la release d'essai utilise la clé de debug, générée par AGP sur le runner. Elle change d'un runner à
+  l'autre : les APK de CI ne sont pas à publier ni à installer par-dessus un APK local.
+
+### 13.3 Déclencheurs
+
+`frontend/projects/mobile/**`, `frontend/capacitor.config.ts`, `frontend/angular.json`, `frontend/package.json`,
+`frontend/package-lock.json`, `frontend/tsconfig.json`, `frontend/eslint.config.js`, `frontend/.prettierignore`,
+`frontend/.nvmrc`, `frontend/.npmrc` et le workflow. `frontend/.dockerignore` exclut le mobile : l'image web ne le contient pas et un changement sous
+`frontend/projects/mobile/**` seul n'exige pas sa reconstruction.
+
+Les parcours Maestro (`projects/mobile/maestro/`) se jouent sur téléphone et ne sont pas demandés à la CI.
+
+**Réponse de Manuel (30/12/2026)** : `.github/workflows/mobile.yml`, zone `mobile` avec les déclencheurs ci-dessus.
+Sur ordre de Paul, la CI joue aussi les deux parcours sur un émulateur (`docs/ci/README.md`, « Application mobile »).

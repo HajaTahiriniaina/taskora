@@ -60,6 +60,11 @@ gateway:
     attachment: attachment:8080
     notification: notification:8080
     import: import:8080
+  # Application mobile (G-ADR-17), liste fixe ; une autre origine n'est jamais refusée (pas de 403).
+  cors:
+    allowed-origins:
+      - https://localhost
+      - capacitor://localhost
   # Fichier d'amonts : disponibilité (G-ADR-12) et clé GATEWAY_LOGIN_LIMIT, relu à chaud.
   upstreams:
     file: ${GATEWAY_UPSTREAMS_FILE:/run/taskora-switches/upstreams.conf}

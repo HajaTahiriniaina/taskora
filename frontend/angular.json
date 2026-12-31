@@ -137,6 +137,107 @@
           }
         }
       }
+    },
+    "mobile": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss",
+          "skipTests": true
+        },
+        "@schematics/angular:service": {
+          "skipTests": true
+        }
+      },
+      "root": "projects/mobile",
+      "sourceRoot": "projects/mobile/src",
+      "prefix": "tk",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "projects/mobile/src/main.ts",
+            "index": "projects/mobile/src/index.html",
+            "tsConfig": "projects/mobile/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "styles": ["projects/mobile/src/styles.scss"],
+            "outputPath": "dist/mobile"
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "1MB",
+                  "maximumError": "2MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "16kB",
+                  "maximumError": "24kB"
+                }
+              ],
+              "define": {
+                "TASKORA_SERVER_URL": "''",
+                "TASKORA_ALLOW_CLEARTEXT": "false"
+              },
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": false
+              }
+            },
+            "development": {
+              "define": {
+                "TASKORA_SERVER_URL": "'http://localhost:8080'",
+                "TASKORA_ALLOW_CLEARTEXT": "true"
+              },
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test-mobile": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "mobile:build:development",
+            "tsConfig": "projects/mobile/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "projects/mobile/vitest.config.ts",
+            "include": ["**/*.spec.ts"],
+            "coverageInclude": ["projects/mobile/src/app/**/*.ts"],
+            "coverageExclude": ["projects/mobile/src/**/*.spec.ts"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "reporters": [
+              "default",
+              [
+                "junit",
+                {
+                  "outputFile": "reports/mobile-unit-junit.xml"
+                }
+              ]
+            ]
+          }
+        },
+        "lint-mobile": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "projects/mobile/src/**/*.ts",
+              "projects/mobile/src/**/*.html",
+              "projects/mobile/testing/**/*.ts",
+              "projects/mobile/vitest.config.ts",
+              "capacitor.config.ts"
+            ]
+          }
+        }
+      }
     }
   }
 }

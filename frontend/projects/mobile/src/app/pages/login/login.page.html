@@ -1,0 +1,54 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title role="heading" aria-level="1">Connexion</ion-title>
+  </ion-toolbar>
+</ion-header>
+<ion-content>
+  @if (session.expired()) {
+    <p data-testid="login-expired" role="alert">Votre session a expiré. Reconnectez-vous.</p>
+  }
+  <ion-input
+    data-testid="login-email"
+    label="E-mail"
+    labelPlacement="stacked"
+    fill="outline"
+    type="email"
+    inputmode="email"
+    autocomplete="username"
+    autocapitalize="off"
+    enterkeyhint="next"
+    [value]="email()"
+    (ionInput)="email.set(value($event))"
+    (ionChange)="email.set(value($event))"
+    (keyup.enter)="submit()"
+  />
+  <ion-input
+    class="ion-margin-top"
+    data-testid="login-password"
+    label="Mot de passe"
+    labelPlacement="stacked"
+    fill="outline"
+    type="password"
+    autocomplete="current-password"
+    enterkeyhint="go"
+    [value]="password()"
+    (ionInput)="password.set(value($event))"
+    (ionChange)="password.set(value($event))"
+    (keyup.enter)="submit()"
+  />
+  @if (message(); as text) {
+    <p class="tk-error" data-testid="login-error" role="alert">{{ text }}</p>
+  }
+  <ion-button
+    class="ion-margin-top"
+    data-testid="login-submit"
+    expand="block"
+    [disabled]="busy()"
+    (click)="submit()"
+  >
+    Se connecter
+  </ion-button>
+  <ion-button data-testid="login-control" expand="block" fill="clear" (click)="openControl()">
+    Contrôle technique
+  </ion-button>
+</ion-content>
