@@ -18,6 +18,7 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 | Nom d'auteur importé de Trello | `comment.external_author`, `activity.external_actor` | **gardé** (aucun lien avec le compte) |
 | Traces d'inscription et de profil (nom, e-mail) | `identity.outbox_message`, tous statuts, livrés compris | **gardées** : la purge existe dans le code mais rien ne l'appelle |
 | Messages entre services | `board.outbox_message` | livrés : effacés après 30 jours ; en échec (`FAILED`, avec le texte de la notification) et `HELD` (identifiants) : gardés |
+| Fichiers Trello à copier (nom, adresse Trello) | `trello_import_file.uploader_id` | gardés, auteur vidé ; supprimés avec le tableau ou la carte |
 | Traces de pièces jointes | `attachment.outbox_message` (`HELD`, identifiants), `attachment.import_file_receipt` (clés, donc noms de fichiers) | gardées, sans purge |
 | Messages push | `notification.push_delivery` | effacés par la purge après 7 jours |
 | Invitation reçue par e-mail | `taskora.invitation.email` | gardée (aucun lien avec le compte) |
@@ -40,7 +41,7 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 5. **Repérer de nouveau**, sans jeter le premier relevé, puis sauvegarder la base.
 6. **Effacer le reste**, avec un compte administrateur : aucun compte de service n'a le droit de supprimer une ligne de `taskora.user`.
    - Les deux copies du compte, dans la même intervention. S'il ne reste que `identity.user_account`, une modification du profil recrée l'autre copie.
-   - Ses lignes d'`identity.outbox_message`, les invitations à son adresse, ses lignes de `notification.push_delivery`.
+   - Ses lignes d'`identity.outbox_message`, les invitations à son adresse, ses lignes de `notification.push_delivery`, les messages `FAILED` de `board.outbox_message` dont il est l'auteur ou le destinataire.
    - Les fichiers S3 relevés en `C5` et `C7` à l'étape 3 et encore présents, un par un, après avoir vérifié qu'aucune autre carte ne les cite.
    - Au choix du responsable : les mentions et textes où son nom subsiste, et les fichiers laissés chez les autres (`C6`).
 7. **Contrôler** : le repérage ne trouve plus le compte ; un ancien jeton reçoit 401 ; un fichier effacé n'est plus dans S3 (`/uploads/…` peut encore rediriger : l'erreur vient alors de S3). Un navigateur, ou un cache devant S3, a pu garder une copie.
