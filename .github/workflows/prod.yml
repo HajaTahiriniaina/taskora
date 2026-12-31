@@ -1,0 +1,74 @@
+# Mise en production (docs/specs/mise-en-production.md, lots 2 et 3), sans serveur : contrôle de
+# configuration, configuration compose résolue, puis pile de production JETABLE sur le runner.
+# Aucun .env réel, aucun secret du dépôt, aucune connexion à un serveur.
+name: prod
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « production ».
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  controles:
+    name: contrôles (configuration, compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning deploy/*.sh deploy/tests/*.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/ci.yml
+      - name: SC-PROD-201 et 304
+        run: deploy/tests/test-check-config.sh
+      - name: SC-PROD-202 et 206
+        if: ${{ !cancelled() }}
+        run: deploy/tests/compose-check.sh
+
+  pile:
+    name: pile jetable (Caddy, adresse réelle, limites, journaux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Configuration jetable
+        run: deploy/tests/ci-env.sh "$GITHUB_WORKSPACE" taskora-ci.local/taskora
+      - name: Contrôle de la configuration
+        run: deploy/check-config.sh .env
+      - name: Démarrer la pile
+        run: docker compose up -d --build
+      - name: Attendre la pile
+        run: |
+          deadline=$((SECONDS + 900))
+          until curl -skf -o /dev/null --resolve taskora.exemple.test:443:127.0.0.1 https://taskora.exemple.test/api/health \
+            && [ "$(docker compose ps --format '{{.Health}}' identity board attachment notification import gateway database \
+              | grep -c '^healthy$')" = 7 ]; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              docker compose ps
+              echo "::error::la pile n'est pas prête après 15 min"
+              exit 1
+            fi
+            sleep 5
+          done
+      - name: SC-PROD-202 à 206
+        run: deploy/tests/stack-check.sh
+      # Secrets jetables seulement : la configuration n'est jamais publiée.
+      - name: Journaux (échec seulement)
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+      - name: Arrêter la pile (projet taskora-ci-prod)
+        if: always()
+        run: |
+          [ ! -f .env ] || docker compose down -v --remove-orphans
