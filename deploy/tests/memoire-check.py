@@ -397,6 +397,25 @@ def purge(boards):
         time.sleep(3)
 
 
+def released(sampler, card):
+    """Sans activité, la mémoire d'une grosse charge est rendue : sinon la surveillance (90 %) alerterait sans fin
+    sur un serveur de 4 Go. LibreOffice s'arrête, puis repart à la demande."""
+    start = time.monotonic()
+    while True:
+        total, office = sampler.now["TOTAL"]["fixe"] // MIB, sampler.now["converter"]["fixe"] // MIB
+        if total <= 2300 and office <= 60:
+            break
+        if time.monotonic() - start > 480:
+            problems.append(f"mémoire non rendue : total {total} Mio, converter {office} Mio")
+            break
+        time.sleep(5)
+    print(f"  mémoire rendue en {time.monotonic() - start:.0f} s : total {total} Mio, converter {office} Mio")
+    status, body = upload(f"/api/cards/{card}/attachments", "court.docx", docx(20),
+                          "application/vnd.openxmlformats-officedocument.wordprocessingml.document")  # fmt: skip
+    if status != 201 or call("GET", f"/api/attachments/{json.loads(body)['id']}/preview")[0] != 200:
+        problems.append("conversion après l'arrêt de LibreOffice")
+
+
 def copies():
     taskora("envoyer", tool="sauvegarde.sh")
     taskora("verifier", tool="sauvegarde.sh")
@@ -481,6 +500,7 @@ def main(folder):
     phase("conversion", lambda: documents(card))
     boards = phase("imports", lambda: imports(folder))
     phase("purge", lambda: purge(boards))
+    phase("retour au calme", lambda: released(sampler, card))
     phase("copies", copies)
     # Tous les services recréés à la fois : le site est coupé un moment, c'est attendu.
     reader.pause.set()
