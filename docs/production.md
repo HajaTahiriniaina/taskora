@@ -223,7 +223,7 @@ Conteneurs présents, sains, sans redémarrages en boucle ; disque et mémoire ;
 ```sh
 df -h / && docker system df && du -sh var
 ```
-Les anciennes versions de Taskora partent toutes seules. Peuvent être effacés à la main : `var/recuperation-*`, puis `docker image prune` (images sans nom). **Jamais** `docker system prune --volumes` ni `docker volume rm` : la base et les certificats sont des volumes. Sinon, agrandir le disque chez l'hébergeur. `TASKORA_DISK_MIN_GB` règle la place exigée avant un déploiement.
+Pendant de gros envois de fichiers, jusqu'à 5,2 Go sont occupés un moment puis rendus tout seuls : garder cette place libre. Les anciennes versions de Taskora partent toutes seules. Peuvent être effacés à la main : `var/recuperation-*`, puis `docker image prune` (images sans nom). **Jamais** `docker system prune --volumes` ni `docker volume rm` : la base et les certificats sont des volumes. Sinon, agrandir le disque chez l'hébergeur. `TASKORA_DISK_MIN_GB` règle la place exigée avant un déploiement.
 
 ## Nouvelle version de MariaDB
 Elle arrive avec une version de Taskora ; il n'y a rien à lancer. La base en marche est sauvegardée, puis la nouvelle image met ses tables système à niveau à son premier démarrage (`MARIADB_AUTO_UPGRADE`). `rollback` ne ramène pas l'ancienne base. Avant un changement de version majeure (11.8 vers une autre), lancer d'abord `deploy/sauvegarde.sh envoyer`.
