@@ -9,6 +9,16 @@ services:
   attachment:
     networks: [backend, converter, storage_egress]
 
+  # /uploads/ redirige le navigateur vers S3 : la CSP de web doit autoriser cette origine (PDF, vidéo, audio).
+  # Déduite de l'emplacement du bucket (aucune clé), sauf si TASKORA_STORAGE_ORIGIN la donne.
+  web:
+    environment:
+      TASKORA_STORAGE_ORIGIN: ${TASKORA_STORAGE_ORIGIN:-}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_S3_REGION: ${AWS_S3_REGION:-}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      AWS_S3_PUBLIC_URL: ${AWS_S3_PUBLIC_URL:-}
+
 networks:
   # Réseau dédié, non interne, auquel SEUL attachment est attaché (aucun voisin, contrairement à « default »).
   storage_egress:

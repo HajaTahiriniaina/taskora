@@ -126,7 +126,7 @@ Droits IAM minimaux pour la clé (remplacer le bucket / préfixe) :
 }
 ```
 
-Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…).
+Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…). La CSP de l’application autorise l’origine du stockage (aperçus PDF, vidéo, audio) : `web` la déduit de ces variables à son démarrage ; `TASKORA_STORAGE_ORIGIN` ne sert qu’à l’imposer.
 
 ## Développement local
 
