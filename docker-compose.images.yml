@@ -1,0 +1,32 @@
+# Production : images publiées, étiquetées par SHA complet ; rien n'est construit sur le serveur.
+# Après docker-compose.prod.yml dans COMPOSE_FILE. TASKORA_SHA est posé par deploy/taskora.sh
+# (à la main : deploy/taskora.sh compose …). La liste des images est celle de deploy/build-images.sh.
+# uploads-acl (stockage local) : docker-compose.prod.attachment-local.yml.
+services:
+  web:
+    image: ${TASKORA_IMAGE_PREFIX:?}-web:${TASKORA_SHA:?}
+    build: !reset null
+  identity:
+    image: ${TASKORA_IMAGE_PREFIX:?}-identity:${TASKORA_SHA:?}
+    build: !reset null
+  board:
+    image: ${TASKORA_IMAGE_PREFIX:?}-board:${TASKORA_SHA:?}
+    build: !reset null
+  attachment:
+    image: ${TASKORA_IMAGE_PREFIX:?}-attachment:${TASKORA_SHA:?}
+    build: !reset null
+  notification:
+    image: ${TASKORA_IMAGE_PREFIX:?}-notification:${TASKORA_SHA:?}
+    build: !reset null
+  import:
+    image: ${TASKORA_IMAGE_PREFIX:?}-import:${TASKORA_SHA:?}
+    build: !reset null
+  gateway:
+    image: ${TASKORA_IMAGE_PREFIX:?}-gateway:${TASKORA_SHA:?}
+    build: !reset null
+  jwt-keys:
+    image: ${TASKORA_IMAGE_PREFIX:?}-init:${TASKORA_SHA:?}
+    build: !reset null
+  jwt-public:
+    image: ${TASKORA_IMAGE_PREFIX:?}-init:${TASKORA_SHA:?}
+    build: !reset null

@@ -328,6 +328,19 @@ jobs:
       contents: read
     uses: ./.github/workflows/prod.yml
 
+  # Images de production (SC-PROD-301) : sur push vers main seulement, après un ci-gate réussi.
+  # « !cancelled() » : sans lui, un seul job ignoré en amont de ci-gate ferait ignorer celui-ci.
+  publication:
+    needs: ci-gate
+    if: >-
+      !cancelled() && needs.ci-gate.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      checks: read
+      packages: write
+    uses: ./.github/workflows/publish-images.yml
+
   # SC-RETRAIT-016, sur chaque PR et push : aucune trace active de Symfony hors de la liste nommée.
   retrait-traces:
     runs-on: ubuntu-latest

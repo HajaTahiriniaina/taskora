@@ -134,6 +134,12 @@ if required TASKORA_ACME_EMAIL; then
     || refuse "TASKORA_ACME_EMAIL doit être une adresse e-mail (ou internal, certificat non reconnu)"
 fi
 
+# ---- images ----
+if required TASKORA_IMAGE_PREFIX; then
+  [[ "$(get TASKORA_IMAGE_PREFIX)" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9._-]+)+$ ]] \
+    || refuse "TASKORA_IMAGE_PREFIX : registre et chemin en minuscules, sans étiquette (ghcr.io/<compte>/taskora)"
+fi
+
 # ---- fichiers compose et profils ----
 files="$(get COMPOSE_FILE)"
 case ":$files:" in
@@ -150,6 +156,7 @@ for file in $(printf '%s' "$files" | tr ':' ' '); do
   esac
 done
 has_file() { case ":$files:" in *":$1:"*) return 0 ;; *) return 1 ;; esac; }
+has_file docker-compose.images.yml || refuse "COMPOSE_FILE doit contenir docker-compose.images.yml"
 if [ "$driver" = s3 ]; then
   has_file docker-compose.attachment-s3.yml && ! has_file docker-compose.attachment-local.yml \
     || refuse "COMPOSE_FILE : avec STORAGE_DRIVER=s3, docker-compose.attachment-s3.yml et non attachment-local"
