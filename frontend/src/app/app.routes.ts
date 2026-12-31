@@ -1,23 +1,23 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard, registerGuard } from './core/auth.guard';
+import { authGuard, expiredSessionGuard, guestGuard, registerGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    canActivate: [guestGuard],
+    canActivate: [expiredSessionGuard, guestGuard],
     loadComponent: () =>
       import('./pages/landing/landing.component').then((m) => m.LandingComponent),
   },
   {
     path: 'login',
-    canActivate: [guestGuard],
+    canActivate: [expiredSessionGuard, guestGuard],
     loadComponent: () => import('./pages/auth/login.component').then((m) => m.LoginComponent),
   },
   {
     path: 'register',
-    canActivate: [registerGuard],
+    canActivate: [expiredSessionGuard, registerGuard],
     loadComponent: () => import('./pages/auth/register.component').then((m) => m.RegisterComponent),
   },
   {
@@ -36,7 +36,7 @@ export const routes: Routes = [
   },
   {
     path: '',
-    canActivate: [authGuard],
+    canActivate: [expiredSessionGuard, authGuard],
     loadComponent: () => import('./pages/shell/shell.component').then((m) => m.ShellComponent),
     children: [
       {
