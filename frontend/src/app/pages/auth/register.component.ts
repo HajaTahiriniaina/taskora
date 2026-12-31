@@ -2,6 +2,7 @@ import { Component, computed, ElementRef, inject, signal, viewChild } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
 import { fragmentToken, readInviteEmail } from '../../core/invite-token';
@@ -166,6 +167,7 @@ export class RegisterComponent {
   private passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private sending?: Subscription;
   name = '';
   email = signal('');
   password = signal('');
@@ -204,7 +206,7 @@ export class RegisterComponent {
   submit() {
     this.loading.set(true);
     this.error.set('');
-    this.auth
+    this.sending = this.auth
       .register(this.name, this.email(), this.password(), this.inviteToken() ?? undefined)
       .subscribe({
         next: () => this.router.navigateByUrl('/boards'),
@@ -220,6 +222,9 @@ export class RegisterComponent {
   private readInvite(fragment: null | string) {
     const token = fragmentToken(fragment, 'invite');
     if (!token) return; // dont le fragment vide qui suit le retrait
+    // L'envoi de l'ancien lien est abandonné : ni session, ni erreur, ni navigation.
+    this.sending?.unsubscribe();
+    this.loading.set(false);
     const email = readInviteEmail(token);
     this.connected.set(this.auth.isLoggedIn());
     this.inviteToken.set(token);

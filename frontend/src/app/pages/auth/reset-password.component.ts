@@ -2,6 +2,7 @@ import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { ApiService } from '../../core/api.service';
 import { fragmentToken } from '../../core/invite-token';
@@ -95,12 +96,16 @@ export class ResetPasswordComponent {
   private passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private sending?: Subscription;
   private toast = inject(ToastService);
 
   constructor() {
     this.route.fragment.pipe(takeUntilDestroyed()).subscribe((fragment) => {
       const token = fragmentToken(fragment, 'token');
       if (!token) return; // dont le fragment vide qui suit le retrait
+      // L'envoi de l'ancien lien est abandonné : ni erreur ni navigation.
+      this.sending?.unsubscribe();
+      this.loading.set(false);
       this.token.set(token);
       this.error.set('');
       this.router.navigate([], { relativeTo: this.route, replaceUrl: true });
@@ -112,7 +117,7 @@ export class ResetPasswordComponent {
     if (!token) return;
     this.loading.set(true);
     this.error.set('');
-    this.api
+    this.sending = this.api
       .resetPassword(token, this.password())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
