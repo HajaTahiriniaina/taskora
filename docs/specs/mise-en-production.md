@@ -25,7 +25,7 @@ Recommandations du plan, appliquées par défaut et modifiables par l'utilisateu
 | 2 | Durcissement : surcouche de production, Caddy, secrets, en-têtes, limites, journaux | fait |
 | 3 | Images GHCR privées, scripts de déploiement et de retour, sans serveur | fait |
 | 4 | Flyway sur le schéma `taskora` | fait |
-| 5 | Sauvegardes hors site et surveillance | attend un achat ou un compte |
+| 5 | Sauvegardes hors site et surveillance | scripts prêts ; comptes à créer par l'utilisateur |
 | 6 | Pages légales, polices hébergées | fait |
 | 7 | Mise en ligne | attend un achat |
 | 8 | E-mails | après 7 |
@@ -109,6 +109,30 @@ Aucun déploiement réel dans ce lot : ni serveur, ni clé SSH, ni workflow qui 
 | SC-PROD-405 | important | Une base dont le schéma diffère de la référence est refusée avec un message clair, sans écriture | intégration (backend) |
 
 Règle : migrations compatibles avec la version précédente (ajouter d'abord, supprimer à la version suivante). Aucune table supprimée dans ce lot (F4 reste à part).
+
+## Lot 5 : sauvegardes hors site et surveillance
+Scripts prêts, éprouvés sur une pile et un stockage jetables ; les comptes (stockage des copies, service d'alerte) sont à créer par l'utilisateur. Mode d'emploi : [production.md](../production.md), §6 à §9.
+
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-PROD-501 | critique | Étant donné la base et la configuration des copies, quand l'envoi est lancé, alors un dump entier de toutes les bases, `legal.json` et la version partent chiffrés dans un dépôt hors site ; `.env` n'y est jamais ; la rétention (7 jours, 4 semaines, 3 mois, réglable) s'applique ensuite | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-502 | critique | Étant donné un dump tronqué, un disque plein, une base arrêtée, un dépôt injoignable ou un mauvais mot de passe, quand l'envoi est lancé, alors rien n'est nettoyé, la copie n'est pas datée comme réussie, l'échec est signalé, les fichiers en clair (600) sont effacés | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-503 | critique | Étant donné une base altérée après une copie, quand la copie est récupérée puis restaurée par `taskora.sh restore`, alors les données d'avant reviennent ; une copie incomplète n'est jamais proposée à la restauration | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-504 | critique | Étant donné la dernière copie, quand la vérification est lancée, alors le dépôt entier est contrôlé, la copie est restaurée dans une base jetable sans réseau ni port, tables et nombres de lignes sont comparés, tout est détruit ; un écart est signalé | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-505 | important | Étant donné des sauvegardes locales qui s'accumulent, quand une sauvegarde ou un envoi réussit, alors les N dernières restent, sous un âge maximal ; jamais effacées : la dernière, celle d'un déploiement non abouti, un fichier étranger à l'outil | unitaire shell (DevOps) |
+| SC-PROD-506 | critique | Étant donné un conteneur absent, arrêté, malade ou qui redémarre en boucle, un site, une API ou un certificat en défaut, un disque ou une mémoire pleins, une copie ou une vérification trop ancienne, un message d'outbox en échec ou bloqué, quand la surveillance passe, alors l'échec est envoyé avec sa cause ; une lecture impossible est un échec ; au retour à la normale, un succès est envoyé | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-507 | critique | Étant donné le serveur arrêté, ou la surveillance interrompue, quand aucun signal n'arrive, alors le service qui reçoit les signaux alerte ; sans URL configurée, la surveillance refuse de tourner | unitaire shell ; alerte réelle à essayer par l'utilisateur |
+| SC-PROD-508 | important | Étant donné les unités systemd, quand elles sont installées par une commande, alors copie toutes les 6 h, surveillance toutes les 5 min, vérification mensuelle, rattrapées après un arrêt (`Persistent=true`) | `systemd-analyze verify`, pile jetable (DevOps) |
+| SC-PROD-509 | critique | Étant donné la perte totale du serveur, quand un serveur neuf suit la procédure de `docs/production.md`, alors même version, base et `legal.json` retrouvés avec le seul `.env` gardé ailleurs ; la clé du serveur ne peut pas détruire l'historique des copies | pile jetable (DevOps) |
+| SC-PROD-510 | important | Étant donné une configuration sans copie hors site ou sans alerte, quand elle est contrôlée avant un déploiement, alors un avertissement net est affiché, sans bloquer ; une configuration incomplète ou une URL sans TLS est refusée | contrôle CI (DevOps) |
+| SC-PROD-511 | critique | Étant donné les copies et la surveillance, quand elles réussissent ou échouent, alors aucun secret (URL de signal comprise) ni donnée personnelle dans une ligne de commande, un journal ou un signal ; une seule opération à la fois avec les déploiements | unitaire shell, pile jetable (DevOps) |
+
+Choix :
+- restic, en image épinglée : chiffrement sur le serveur, rétention et contrôle intégrés.
+- Un ancien message d'outbox en échec (plus de 24 h) et l'absence de copie configurée sont des rappels, pas des alertes : une alerte permanente masquerait la panne suivante.
+- Les fichiers joints reposent sur les versions du bucket S3 (30 jours), sans copie chez un autre fournisseur.
+
+Non prouvé en CI : les vrais fournisseurs, l'application de la règle d'expiration par S3, la réponse 403 de S3 sans `s3:ListBucket` (documentation d'AWS, comportement du code lu), la durée d'une vraie reprise.
 
 ## Lot 6 : pages légales
 | Id | Priorité | Attendu | Validation (pôle) |
