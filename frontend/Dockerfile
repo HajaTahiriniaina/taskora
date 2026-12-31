@@ -17,6 +17,8 @@ ENV TRASH_PURGE_OWNER=board \
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chmod=0755 docker/taskora-upstream /usr/local/bin/taskora-upstream
 COPY --chmod=0755 docker/15-taskora-upstreams.sh /docker-entrypoint.d/15-taskora-upstreams.sh
+# En-têtes de sécurité et CSP de l'application, écrits au démarrage (TASKORA_STORAGE_ORIGIN).
+COPY --chmod=0755 docker/16-taskora-headers.sh /docker-entrypoint.d/16-taskora-headers.sh
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 # 80 : écoute publique ; 8088 : écoute interne du claim des invitations (U14) et du port de stockage
 # de board-service (T4 d'attachment), jamais publiée par docker-compose.yml (documentaire).

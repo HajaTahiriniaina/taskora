@@ -4,5 +4,7 @@ backend/
 .DS_Store
 .claude/settings.local.json
 .claude/worktrees/
-# Mentions légales réelles de l’instance (dépôt public) : jamais commitées.
-frontend/public/legal.json
+# Production : configuration, informations légales et état du déploiement, propres au serveur.
+.env.production
+legal.json
+/var/

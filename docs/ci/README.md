@@ -85,7 +85,7 @@ Tous les déclencheurs PR et push passent par `ci.yml` (voir ci-dessus) ; la col
 | `gateway-compat.yml`, `controles.yml`, `retrait-schema.yml` | pile entière par la gateway ; contrôles compose, nginx, droits de base et mémoire de l'import ; schéma d'une base neuve, clés JWT et `db-schema` (voir « Schéma taskora ») | `ci.yml` : PR (zones `gateway`, `controles`, `retrait_schema`) |
 | `ops-scripts.yml` | gardes des scripts de production (macOS, bouchons) | PR touchant ces scripts, manuel ; hors de `ci-gate` |
 
-Non implémenté : publication d'images (GHCR) et déploiement (accord de l'utilisateur requis).
+Publication des images (GHCR) : `publish-images.yml`, à la main seulement ([production.md](../production.md)). Non implémenté : déploiement par la CI (accord de l'utilisateur requis).
 `frontend` n'a qu'une zone (union des déclencheurs de la demande) : une PR qui ne touche que `services/**` relance aussi qualité, unitaires, build et image du front (quelques minutes).
 
 Règles appliquées : `permissions: {}` au niveau du workflow puis minimales par job ; actions épinglées par SHA (version en commentaire) ; `persist-credentials: false` ; pas de `pull_request_target` ; secrets éphémères générés à l'exécution (`openssl rand`, masqués) ; paire de clés JWT de test générée par le conteneur `api` dans le volume `jwt_keys` ; artefacts conservés 14 jours ; journaux compose publiés seulement s'ils ne contiennent ni secret ni jeton `eyJ…​.eyJ…`.

@@ -92,7 +92,7 @@ La pile locale sans la surcouche garde son comportement.
 ## Lot 3 : images et déploiement
 | Id | Priorité | Attendu | Validation (pôle) |
 |---|---|---|---|
-| SC-PROD-301 | critique | Images publiées sur GHCR seulement depuis `main` après CI verte, étiquetées par SHA complet, **privées** ; aucun secret dans une image | contrôle CI (DevOps) |
+| SC-PROD-301 | critique | Images publiées sur GHCR seulement depuis `main` après CI verte, étiquetées par SHA complet, **privées** ; aucun secret dans une image. Publication lancée à la main seulement (`gh workflow run publish-images.yml --ref main -f sha=<sha>`), jamais à la fusion | contrôle CI (DevOps) |
 | SC-PROD-302 | critique | Le script de déploiement contrôle la configuration, sauvegarde la base, tire les images du SHA demandé, migre, démarre et vérifie ; un échec s'arrête avec un message et la commande de retour | pile jetable en CI (DevOps) |
 | SC-PROD-303 | critique | Le retour au SHA précédent marche en une commande, sans toucher à la base ni aux volumes | pile jetable en CI (DevOps) |
 | SC-PROD-304 | important | Le déploiement est refusé tant que les informations légales sont incomplètes | contrôle CI (DevOps) |
@@ -118,7 +118,7 @@ Règle : migrations compatibles avec la version précédente (ajouter d'abord, s
 | SC-PROD-603 | important | La confidentialité décrit ce que le code fait vraiment : données, `localStorage`, S3, services push, import Trello, liens `/uploads` lisibles par qui les possède, corbeille de 30 jours, suppression de compte sur demande | relecture (Paul), validation (utilisateur) |
 | SC-PROD-604 | important | Aucune requête vers un hôte tiers au chargement (polices hébergées) | e2e (frontend) |
 
-`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`.
+`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`. Les treize champs sont obligatoires pour déployer (SC-PROD-304).
 
 Les six derniers champs ne servent qu'à la page de confidentialité :
 

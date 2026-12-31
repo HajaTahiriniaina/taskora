@@ -44,6 +44,7 @@ jobs:
       gateway: ${{ steps.diff.outputs.gateway }}
       controles: ${{ steps.diff.outputs.controles }}
       retrait_schema: ${{ steps.diff.outputs.retrait_schema }}
+      production: ${{ steps.diff.outputs.production }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,6 +124,9 @@ jobs:
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
           retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/scripts/db-schema-compose-check\.sh$|\.github/workflows/retrait-schema\.yml$)')"
 
+          # production (mise-en-production.md, lots 2 et 3) : surcouches, déploiement, nginx et images.
+          production="$(match '^(deploy/|docker-compose[^/]*\.yml$|\.env\.production\.example$|frontend/(nginx\.conf|Dockerfile|angular\.json|docker/)|docker/(mariadb|attachment-init)/|services/([^/]+/(Dockerfile|src/main/)|pom\.xml$)|\.github/workflows/(prod|publish-images)\.yml$)')"
+
           # Sur push vers main : ni les jobs de sécurité ni les contrôles (PR seulement).
           if [ "$EVENT" = push ]; then
             identity_security=false
@@ -148,6 +152,7 @@ jobs:
             echo "gateway=$gateway"
             echo "controles=$controles"
             echo "retrait_schema=$retrait_schema"
+            echo "production=$production"
           } | tee -a "$GITHUB_OUTPUT"
 
   identity-service:
@@ -317,6 +322,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/retrait-schema.yml
 
+  prod:
+    needs: changes
+    if: needs.changes.outputs.production == 'true' && github.event_name != 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/prod.yml
+
   # SC-RETRAIT-016, sur chaque PR et push : aucune trace active de Symfony hors de la liste nommée.
   retrait-traces:
     runs-on: ubuntu-latest
@@ -336,7 +348,7 @@ jobs:
   # annulation) : échec si un job requis a échoué ou a été annulé ; « ignoré » = zone non concernée.
   ci-gate:
     name: ci-gate
-    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, mobile, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces]
+    needs: [changes, identity-service, identity-security, board-service, board-security, attachment-service, attachment-security, notification-service, notification-security, import-service, import-security, frontend, mobile, gateway-service, gateway-security, gateway-compat, controles, retrait-schema, retrait-traces, prod]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

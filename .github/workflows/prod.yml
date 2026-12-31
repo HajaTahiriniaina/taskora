@@ -1,0 +1,79 @@
+# Mise en production (docs/specs/mise-en-production.md, lots 2 et 3), sans serveur : contrôle de
+# configuration, configuration compose résolue, puis pile de production JETABLE sur le runner.
+# Aucun .env réel, aucun secret du dépôt, aucune connexion à un serveur.
+name: prod
+
+# Appelé par ci.yml (concurrence gérée par l'appelant), zone « production ».
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  controles:
+    name: contrôles (configuration, compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint (shellcheck, actionlint)
+        run: |
+          shellcheck -x -S warning deploy/*.sh deploy/tests/*.sh
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/publish-images.yml .github/workflows/ci.yml
+      - name: SC-PROD-201 et 304
+        run: deploy/tests/test-check-config.sh
+      - name: SC-PROD-301, paquet public détecté
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-check-private.sh
+      - name: SC-PROD-301, publication à la main et liste complète
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-publication.sh
+      - name: SC-PROD-202 et 206
+        if: ${{ !cancelled() }}
+        run: deploy/tests/compose-check.sh
+
+  pile:
+    name: pile jetable (images, déploiement, retour, Caddy, limites, journaux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      # Registre du runner seulement : rien n'est publié.
+      - name: Registre local
+        run: >-
+          docker run -d --name registre -p 127.0.0.1:5000:5000
+          registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+      - name: Configuration jetable
+        run: deploy/tests/ci-env.sh "$GITHUB_WORKSPACE" localhost:5000/taskora
+      # Caddy a besoin des ports 80 et 443 : dire qui les tient, le cas échéant.
+      - name: Ports 80 et 443 du runner
+        run: |
+          sudo ss -ltnp '( sport = :80 or sport = :443 )'
+          docker ps --format '{{.Names}} {{.Ports}}'
+      - name: SC-PROD-301 à 304 (déploiement, échecs, retour, restauration)
+        run: deploy/tests/deploy-check.sh
+      - name: SC-PROD-202 à 206
+        run: deploy/tests/stack-check.sh
+      # En dernier : passe la pile jetable en mode invitation.
+      - name: SC-PROD-101 à 108, mode invitation
+        run: deploy/tests/invitation-check.sh
+      # Secrets jetables seulement : la configuration n'est jamais publiée.
+      - name: Journaux (échec seulement)
+        if: failure()
+        run: |
+          [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose logs --no-color --tail 200
+      - name: Arrêter la pile (projet taskora-ci-prod)
+        if: always()
+        run: |
+          [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose down -v --remove-orphans
