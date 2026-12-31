@@ -24,6 +24,10 @@ services:
   gateway:
     image: ${TASKORA_IMAGE_PREFIX:?}-gateway:${TASKORA_SHA:?}
     build: !reset null
+  # Migrations de taskora : celles du SHA déployé.
+  db-schema:
+    image: ${TASKORA_IMAGE_PREFIX:?}-db-schema:${TASKORA_SHA:?}
+    build: !reset null
   jwt-keys:
     image: ${TASKORA_IMAGE_PREFIX:?}-init:${TASKORA_SHA:?}
     build: !reset null

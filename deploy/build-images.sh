@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGES="web identity board attachment notification import gateway init"
+IMAGES="web identity board attachment notification import gateway init db-schema"
 
 if [ "${1:-}" = --list ]; then
   for name in $IMAGES; do echo "$name"; done
@@ -41,6 +41,7 @@ for name in $names; do
     web) context=frontend dockerfile=frontend/Dockerfile ;;
     init) context=docker/attachment-init dockerfile=docker/attachment-init/Dockerfile ;;
     gateway) context=services dockerfile=services/gateway/Dockerfile ;;
+    db-schema) context=docker/mariadb dockerfile=docker/mariadb/schema/Dockerfile ;;
     *) context=services dockerfile="services/$name-service/Dockerfile" ;;
   esac
   docker build -f "$ROOT/$dockerfile" -t "$image" \

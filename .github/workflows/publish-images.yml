@@ -1,10 +1,9 @@
 # Publication des images de production sur ghcr.io (SC-PROD-301), étiquetées par le SHA complet, en
-# paquets PRIVÉS. Deux entrées seulement : ci.yml sur un push vers main après ci-gate, ou à la main depuis
-# main pour un SHA de main dont le ci-gate est vert. Jamais depuis une PR. Aucun déploiement.
+# paquets PRIVÉS. Une seule entrée : à la main, depuis main, pour un SHA de main dont le ci-gate est vert
+# (docs/production.md). Aucun autre workflow ne l'appelle. Aucun déploiement.
 name: publish-images
 
 on:
-  workflow_call:
   workflow_dispatch:
     inputs:
       sha:
@@ -16,7 +15,7 @@ permissions: {}
 
 jobs:
   verification:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,25 +32,19 @@ jobs:
         id: sha
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          INPUT_SHA: ${{ inputs.sha }}
+          SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          sha="$GITHUB_SHA"
-          if [ "$EVENT" = workflow_dispatch ]; then
-            sha="$INPUT_SHA"
-            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA complet attendu"; exit 1; }
-            git merge-base --is-ancestor "$sha" origin/main || { echo "::error::ce SHA n'est pas sur main"; exit 1; }
-            gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci-gate&filter=latest" \
-              --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | unique | join(",")')"
-            [ "$gate" = success ] || { echo "::error::ci-gate de ce SHA : ${gate:-absent}"; exit 1; }
-          fi
+          sha="$SHA"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA complet attendu"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::ce SHA n'est pas sur main"; exit 1; }
+          gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci-gate&filter=latest" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | unique | join(",")')"
+          [ "$gate" = success ] || { echo "::error::ci-gate de ce SHA : ${gate:-absent}"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   image:
     needs: verification
-    # Appelé après des jobs ignorés : la condition implicite « success() » ne suffit pas.
-    if: ${{ !cancelled() && needs.verification.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -61,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         # Liste de deploy/build-images.sh (contrôlée plus bas).
-        image: [web, identity, board, attachment, notification, import, gateway, init]
+        image: [web, identity, board, attachment, notification, import, gateway, init, db-schema]
     env:
       SHA: ${{ needs.verification.outputs.sha }}
     steps:
@@ -96,7 +89,6 @@ jobs:
 
   liste:
     needs: verification
-    if: ${{ !cancelled() && needs.verification.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

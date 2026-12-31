@@ -165,6 +165,13 @@ success() {
   say "$ACTION réussi : $TARGET"
 }
 
+# Une tâche unique par commande : les migrations jouées sont bien celles de la version demandée.
+migrate() {
+  STEP=migration
+  docker compose run --rm -T db-schema
+  docker compose run --rm -T --no-deps db-init
+}
+
 DUMP='set -e
 export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
 dbs="$(mariadb -uroot -N -B -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN (\"information_schema\",\"performance_schema\",\"sys\",\"mysql\")")"
@@ -203,9 +210,8 @@ deploy() { # sha
   docker compose up -d --wait --wait-timeout 300 database
   STEP=sauvegarde
   backup "$1"
-  # db-init et ce dont il dépend (migrations) avant tout service : un échec laisse les services en place.
-  STEP=migration
-  docker compose run --rm -T db-init
+  # Migrations puis droits avant tout service : un échec laisse les services en place.
+  migrate
   STEP=demarrage
   docker compose up -d
   apps="$(app_services)"
@@ -267,8 +273,7 @@ restore() { # fichier --oui
   docker compose up -d --wait --wait-timeout 300 database
   # shellcheck disable=SC2016 # développée dans le conteneur
   gzip -dc "$file" | docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot'
-  STEP=migration
-  docker compose run --rm -T db-init
+  migrate
   STEP=demarrage
   docker compose up -d
   # shellcheck disable=SC2086

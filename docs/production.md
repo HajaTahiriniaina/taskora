@@ -1,6 +1,6 @@
 # Mettre Taskora en production
 
-Un seul serveur, `docker compose`, Caddy devant `web` pour le TLS. Rien ici ne se fait tout seul : la CI publie les images, **le déploiement est lancé à la main sur le serveur**. Spécification : `docs/specs/mise-en-production.md`.
+Un seul serveur, `docker compose`, Caddy devant `web` pour le TLS. Rien ici ne se fait tout seul : **la publication des images et le déploiement sont lancés à la main**. Spécification : `docs/specs/mise-en-production.md`.
 
 ## 1. Préparer le serveur
 - Linux, 8 Go de mémoire au moins (les limites des services totalisent environ 7,5 Go), disque pour la base et ses sauvegardes.
@@ -26,30 +26,46 @@ Informations légales, hors du dépôt, au chemin `TASKORA_LEGAL_FILE`, lisible 
   "publicationDirector": "…",
   "hostName": "…",
   "hostAddress": "…",
-  "hostContact": "…"
+  "hostContact": "…",
+  "logRetention": "…",
+  "backupRetention": "…",
+  "legalBasis": "…",
+  "supervisoryAuthority": "…",
+  "dataCountry": "…",
+  "requestDelay": "…"
 }
 ```
-Contrôler : `deploy/check-config.sh`. Il nomme ce qui manque, sans afficher de valeur.
+Les treize champs sont obligatoires. Contrôler : `deploy/check-config.sh`. Il nomme ce qui manque, sans afficher de valeur.
 
-## 3. Déployer
-Prendre le SHA complet d'un commit de `main` dont la publication des images a réussi (onglet Actions), puis :
+## 3. Publier les images
+Aucune publication automatique. Avec le SHA complet d'un commit de `main` dont le `ci-gate` est vert :
+```sh
+gh workflow run publish-images.yml --ref main -f sha=<sha>
+gh run list --workflow publish-images.yml --limit 1
+```
+Neuf images partent sur `ghcr.io`, privées (visibilité par défaut de GitHub à la première publication). **Un paquet rendu public ne redevient pas privé** : contrôler leur visibilité dans l'onglet Packages après la première publication. Le workflow échoue si un paquet est lisible sans identifiants, mais après l'avoir poussé.
+
+## 4. Déployer
+Prendre le SHA publié, puis :
 ```sh
 deploy/taskora.sh deploy <sha>
 ```
-Dans l'ordre : contrôle de la configuration, téléchargement des images, sauvegarde de la base, migration, démarrage, vérification en HTTPS. Un échec s'arrête avec son étape et la commande de retour. Le dépôt du serveur reste sur le SHA déployé.
+Dans l'ordre : contrôle de la configuration, téléchargement des images, sauvegarde de la base, migration (`db-schema` puis droits), démarrage, vérification en HTTPS. Un échec s'arrête avec son étape et la commande de retour. Le dépôt du serveur reste sur le SHA déployé.
+
+Migration en échec : aucun service n'est changé, et les déploiements suivants sont refusés tant que la base n'est pas remise en état (au besoin `restore` de la sauvegarde faite juste avant), puis, si l'échec reste inscrit, `deploy/taskora.sh compose run --rm --no-deps db-schema repair` (voir `docker/mariadb/migrations/README.md`).
 
 - État et journal : `deploy/taskora.sh status`, `var/deploiements.log`.
 - Toute commande compose : `deploy/taskora.sh compose logs gateway` (ne pas lancer `docker compose` seul).
 - Après avoir modifié `legal.json` : `deploy/taskora.sh compose up -d --no-deps --force-recreate web`.
 - Inscription : invitation par défaut (`TASKORA_INVITERS`, ou la commande serveur du lot 1).
 
-## 4. Revenir à la version précédente
+## 5. Revenir à la version précédente
 ```sh
 deploy/taskora.sh rollback          # ou : rollback <sha>
 ```
 Ni la base ni les volumes ne sont touchés : les migrations restent compatibles avec la version précédente.
 
-## 5. Sauvegarder et restaurer
+## 6. Sauvegarder et restaurer
 Une sauvegarde est faite avant chaque déploiement, et à la demande (`deploy/taskora.sh backup`), dans `var/sauvegardes/` (données personnelles, fichiers en 600). Elles restent **sur le serveur** : la copie hors site est le lot 5 ; rien n'est supprimé automatiquement. Les fichiers joints sont dans S3, pas dans ces sauvegardes.
 ```sh
 deploy/taskora.sh restore var/sauvegardes/<fichier>.sql.gz --oui   # REMPLACE le contenu de la base

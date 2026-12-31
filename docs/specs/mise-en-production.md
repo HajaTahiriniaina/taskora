@@ -92,7 +92,7 @@ La pile locale sans la surcouche garde son comportement.
 ## Lot 3 : images et déploiement
 | Id | Priorité | Attendu | Validation (pôle) |
 |---|---|---|---|
-| SC-PROD-301 | critique | Images publiées sur GHCR seulement depuis `main` après CI verte, étiquetées par SHA complet, **privées** ; aucun secret dans une image | contrôle CI (DevOps) |
+| SC-PROD-301 | critique | Images publiées sur GHCR seulement depuis `main` après CI verte, étiquetées par SHA complet, **privées** ; aucun secret dans une image. Publication lancée à la main seulement (`gh workflow run publish-images.yml --ref main -f sha=<sha>`), jamais à la fusion | contrôle CI (DevOps) |
 | SC-PROD-302 | critique | Le script de déploiement contrôle la configuration, sauvegarde la base, tire les images du SHA demandé, migre, démarre et vérifie ; un échec s'arrête avec un message et la commande de retour | pile jetable en CI (DevOps) |
 | SC-PROD-303 | critique | Le retour au SHA précédent marche en une commande, sans toucher à la base ni aux volumes | pile jetable en CI (DevOps) |
 | SC-PROD-304 | important | Le déploiement est refusé tant que les informations légales sont incomplètes | contrôle CI (DevOps) |
