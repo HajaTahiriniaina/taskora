@@ -14,7 +14,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ExitCodeGenerator;
 
 /**
- * Commandes {@code --identity.invite=ADRESSE} et {@code --identity.reset-link=ADRESSE} (P-ADR-1
+ * Commandes {@code --identity.invite=ADRESSE} et {@code --identity.reset-link=ADRESSE} (P-ADR-2
  * point 5) : le lien sur la sortie standard, code 0 ; sinon un message sans adresse ni valeur sur
  * la sortie d'erreur, code 1.
  */

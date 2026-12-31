@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Lien d'inscription des personnes invitées (P-ADR-1). */
+/** Lien d'inscription des personnes invitées (P-ADR-2). */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SignupProperties.class)
 public class SignupConfig {

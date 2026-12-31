@@ -18,7 +18,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 /**
- * SC-PROD-107, P-ADR-1 point 5 : tri des options par {@code launch}. Tout démarrage de Spring est
+ * SC-PROD-107, P-ADR-2 point 5 : tri des options par {@code launch}. Tout démarrage de Spring est
  * interrompu avant son contexte : aucun port ne peut être ouvert.
  */
 @ExtendWith(OutputCaptureExtension.class)

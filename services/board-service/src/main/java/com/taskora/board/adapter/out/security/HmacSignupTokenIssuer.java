@@ -1,6 +1,6 @@
 package com.taskora.board.adapter.out.security;
 
-// Format de jeton figé (docs/specs/mise-en-production.md, lot 1 ; P-ADR-1). Copie de l'émission
+// Format de jeton figé (docs/specs/mise-en-production.md, lot 1 ; P-ADR-2). Copie de l'émission
 // « signup » d'identity-service (com.taskora.identity.adapter.out.security.HmacLinkTokens), qui le
 // contrôle : toute modification vaut pour les deux ; le vecteur commun
 // docs/contracts/fixtures/signup-token/vectors.json les tient ensemble.

@@ -1680,9 +1680,9 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
   3. Aucun téléchargement hors registre ; les deux images sont épinglées par empreinte et existent en amd64 et arm64.
 - **Conséquences** : la référence (version 1) est copiée à la construction et `05-taskora-schema.sql` est figé ; reconstruire l'image à chaque mise à jour. Exploitation : [docs/ci/README.md](../ci/README.md).
 
-## 14. Mise en production du web (lot 1, BackAli, 31/12/2026)
+## 15. Mise en production du web (lot 1, BackAli, 31/12/2026)
 
-### P-ADR-1 — Inscription sur invitation et lien de mot de passe
+### P-ADR-2 — Inscription sur invitation et lien de mot de passe
 - **Décision** :
   1. Jeton de [mise-en-production.md](../specs/mise-en-production.md) : code **copié** dans identity (émission et contrôle) et board (émission de `signup` seule), sans module partagé, comme A-ATT-5 : les images ne copient que leur module. Les deux copies sont tenues par `docs/contracts/fixtures/signup-token/vectors.json`.
   2. Clé de `reset` : `HMAC-SHA256(SIGNUP_INVITE_SECRET, "taskora:reset-key:" + hachage actuel)`, 32 octets bruts. Aucune table : le lien meurt avec le hachage. Écriture conditionnée au hachage lu, donc un seul gagnant en cas de demandes simultanées.

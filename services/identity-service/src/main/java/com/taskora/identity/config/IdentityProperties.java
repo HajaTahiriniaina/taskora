@@ -152,7 +152,7 @@ public record IdentityProperties(
   }
 
   /**
-   * Inscription (P-ADR-1) ; les messages de refus nomment la variable, jamais sa valeur.
+   * Inscription (P-ADR-2) ; les messages de refus nomment la variable, jamais sa valeur.
    *
    * @param mode {@code TASKORA_REGISTRATION} : {@code invitation} (défaut) ou {@code public}
    * @param secret {@code SIGNUP_INVITE_SECRET}, jamais dans {@link #toString()}

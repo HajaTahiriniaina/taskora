@@ -75,7 +75,7 @@ identity:
     claim-url: ${INVITATION_CLAIM_URL:}
     claim-secret: ${INVITATION_CLAIM_SECRET:}
   registration:
-    # Inscription (P-ADR-1) : invitation (défaut) ou public. SIGNUP_INVITE_SECRET (32 caractères au
+    # Inscription (P-ADR-2) : invitation (défaut) ou public. SIGNUP_INVITE_SECRET (32 caractères au
     # moins, le même pour board) est obligatoire en mode invitation : sinon refus de démarrer.
     mode: ${TASKORA_REGISTRATION:invitation}
     secret: ${SIGNUP_INVITE_SECRET:}

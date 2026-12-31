@@ -15,7 +15,7 @@ import com.taskora.identity.domain.model.User;
 import java.time.Clock;
 import java.util.Optional;
 
-/** Nouveau mot de passe par lien (P-ADR-1) : tous les refus de jeton sont identiques. */
+/** Nouveau mot de passe par lien (P-ADR-2) : tous les refus de jeton sont identiques. */
 public class PasswordResetService implements ResetPasswordUseCase {
   /** Sert à vérifier une signature même sans compte : mêmes calculs, résultat jamais retenu. */
   private static final HashedPassword UNKNOWN_ACCOUNT_HASH =
