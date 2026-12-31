@@ -11,12 +11,17 @@ const ROOT_URL = /^https?:\/\/[^/]+\/$/;
 /**
  * Appels à l'API émis par la page. La garde doit rediriger AVANT tout appel : sinon c'est le 401
  * de l'intercepteur (SC-IDENT-025), et non la garde, qui ramènerait à /login.
+ * Seule exception, exacte : GET /api/auth/config, route publique (jamais de 401) que l'écran /login
+ * lit lui-même pour connaître le mode d'inscription (SC-PROD-109).
  */
+const LOGIN_SCREEN_CALL = 'GET /api/auth/config';
+
 function recordApiCalls(page: Page): string[] {
   const calls: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
-    if (url.pathname.startsWith('/api/')) calls.push(`${request.method()} ${url.pathname}`);
+    const call = `${request.method()} ${url.pathname}`;
+    if (url.pathname.startsWith('/api/') && call !== LOGIN_SCREEN_CALL) calls.push(call);
   });
   return calls;
 }
