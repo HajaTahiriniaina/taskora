@@ -55,9 +55,5 @@ export const routes: Routes = [
       },
     ],
   },
-  {
-    loadComponent: () =>
-      import('./pages/not-found/not-found.component').then((m) => m.NotFoundComponent),
-    path: '**',
-  },
+  { path: '**', redirectTo: '' },
 ];

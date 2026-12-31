@@ -773,8 +773,7 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-PROD-208 | Analyse hebdomadaire, images tierces | important | transverse | contrôle CI | DevOps | `images-security.yml` (lundi) ; `test-trivy-image.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-209 | Gros corps sans jeton refusé avant lecture | critique | web | sécurité | DevOps | `nginx-requetes-anonymes.sh`, cas (a) à (d) | CI de la PR (31/12/2026) |
 | SC-PROD-210 | Débit et simultanéité par adresse | critique | web | sécurité | DevOps | `nginx-requetes-anonymes.sh`, cas (e) | CI de la PR (31/12/2026) |
-| SC-PROD-211 | Service jamais référencé | important | web | API, e2e | DevOps, frontend | `nginx-requetes-anonymes.sh`, cas (f) ; `e2e/not-found.spec.ts` | CI de la PR (31/12/2026) |
-| SC-PROD-212 | Adresse inconnue | important | web | unitaire, e2e | Frontend | `app.routes.spec.ts` ; `not-found.component.spec.ts` ; `e2e/not-found.spec.ts` | CI de la PR (31/12/2026) |
+| SC-PROD-211 | Service jamais référencé | important | web | API, e2e | DevOps, frontend | `nginx-requetes-anonymes.sh`, cas (f) ; `e2e/robots.spec.ts` | CI de la PR (31/12/2026) |
 | SC-PROD-301 | Images privées | critique | transverse | contrôle CI | DevOps | `test-check-private.sh` ; `deploy-check.sh` ; publication réelle jamais lancée | CI de la PR (31/12/2026) |
 | SC-PROD-302, 303 | Déploiement et retour | critique | transverse | pile jetable | DevOps | `deploy-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-304 | Informations légales complètes | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |

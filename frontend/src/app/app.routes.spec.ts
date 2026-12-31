@@ -8,7 +8,6 @@ import { routes } from './app.routes';
 import { AuthService } from './core/auth.service';
 import { LegalNoticeComponent } from './pages/legal/legal-notice.component';
 import { PrivacyComponent } from './pages/legal/privacy.component';
-import { NotFoundComponent } from './pages/not-found/not-found.component';
 
 const LEGAL: [string, Type<unknown>][] = [
   ['mentions-legales', LegalNoticeComponent],
@@ -61,29 +60,5 @@ describe('app.routes — pages légales', () => {
         ).toBe(component);
       },
     );
-  });
-});
-
-describe('app.routes — adresse inconnue', () => {
-  it.each([
-    ['sans session', false],
-    ['avec une session', true],
-  ])('SC-PROD-212 — %s : page « introuvable », adresse conservée', async (_label, loggedIn) => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: AuthService, useValue: { isLoggedIn: signal(loggedIn) } },
-      ],
-    });
-    const router = TestBed.inject(Router);
-
-    await router.navigateByUrl('/adresse/inconnue?x=1');
-
-    expect(router.url).toBe('/adresse/inconnue?x=1');
-    const route = router.routerState.snapshot.root.firstChild?.routeConfig ?? undefined;
-    expect(route?.path).toBe('**');
-    expect(await load(route)).toBe(NotFoundComponent);
   });
 });

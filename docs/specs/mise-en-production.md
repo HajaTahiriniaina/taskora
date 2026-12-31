@@ -91,7 +91,6 @@ Limites assumées : annuler l'invitation au tableau ne révoque pas le lien ; ch
 | SC-PROD-209 | critique | Sans jeton valable, une requête à gros corps reçoit 401 avant que son corps soit lu : des envois parallèles n'écrivent rien sur le disque et rien n'atteint les services. Connexion, inscription et petits corps inchangés ; 401 lisible par l'application mobile ; contrôle impossible → 502 | sécurité (DevOps) |
 | SC-PROD-210 | critique | Débit et requêtes simultanées bornés par adresse réelle sur `/api/` : au-delà, 429 en JSON et en français ; un usage normal, à plusieurs derrière une adresse, et les fichiers de l'application ne sont pas gênés | sécurité (DevOps) |
 | SC-PROD-211 | important | `/robots.txt` interdit tout ; `X-Robots-Tag: noindex, nofollow` sur l'application et `/uploads/` | API, e2e (DevOps, frontend) |
-| SC-PROD-212 | important | Adresse inconnue de l'application : page « Page introuvable » en français avec un lien vers l'accueil, adresse conservée, avec ou sans session | unitaire, e2e (frontend) |
 
 Limites de SC-PROD-210, par adresse (`frontend/nginx.conf`) :
 - **50 requêtes par seconde, réserve de 1000** : un tableau à plusieurs centaines d'images, ou dix personnes qui rechargent ensemble, tiennent dans la réserve ; l'actualisation périodique reste très en dessous.
