@@ -208,7 +208,7 @@ fresh
 set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-s3.yml
 run
 refuses "surcouche de production absente" COMPOSE_FILE
-for extra in docker-compose.board-dev.yml docker-compose.attachment-ci.yml docker/compat-runner/e2e-doubles.yml; do
+for extra in docker-compose.legal.yml docker-compose.board-dev.yml docker-compose.attachment-ci.yml docker/compat-runner/e2e-doubles.yml; do
   fresh
   set_var COMPOSE_FILE "docker-compose.yml:$extra:docker-compose.attachment-s3.yml:docker-compose.prod.yml"
   run
@@ -281,6 +281,11 @@ for field in editorName contactEmail publicationDirector hostName hostAddress ho
   refuses "éditeur non professionnel, $field absent" "champ $field "
 done
 
+# L'exemple de la documentation est complet.
+fresh
+set_var TASKORA_LEGAL_FILE "$ROOT/docs/legal.example.json"
+run
+passes "docs/legal.example.json"
 fresh
 echo '{' > "$T/legal.json"
 run

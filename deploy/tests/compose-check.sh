@@ -5,7 +5,8 @@
 #   - chaque service a une limite de mémoire et des journaux tournants ;
 #   - web ne partage un réseau avec Caddy que sur « edge », adresse fixe de Caddy = adresse de confiance de
 #     nginx ;
-#   - la pile locale (sans la surcouche) garde ses ports.
+#   - la pile locale (sans la surcouche) garde ses ports ;
+#   - legal.json : un seul montage, en lecture seule, en production comme avec docker-compose.legal.yml.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -29,6 +30,9 @@ done
 
 PROFILES=(--profile identity --profile board --profile attachment --profile notification
   --profile import --profile gateway --profile quality)
+
+LEGAL_MOUNTS='[.services[].volumes[]? | select(.target == "/usr/share/nginx/html/legal.json")
+  | "\(.type) \(.source) \(.read_only)"] | join(" ; ")'
 
 for storage in s3 local; do
   files=(-f docker-compose.yml)
@@ -66,6 +70,7 @@ for storage in s3 local; do
     "$(q '[.services | to_entries[] | select((.value.mem_limit // "0" | tostring) == "0") | .key] | join(" ")')" ""
   check "[$storage] services sans journaux tournants" \
     "$(q '[.services | to_entries[] | select(.value.logging.driver != "json-file" or (.value.logging.options["max-size"] // "") == "" or (.value.logging.options["max-file"] // "") == "") | .key] | join(" ")')" ""
+  check "[$storage] montages de legal.json" "$(q "$LEGAL_MOUNTS")" "bind /dev/null true"
   check "[$storage] réseaux de Caddy" "$(q '.services.caddy.networks | keys | join(" ")')" edge
   check "[$storage] réseaux de web" "$(q '.services.web.networks | keys | sort | join(" ")')" "backend edge"
   check "[$storage] réseaux de la base" "$(q '.services.database.networks | keys | join(" ")')" backend
@@ -94,5 +99,14 @@ check "pile locale : ports publiés" \
   "$(jq -r '[.services | to_entries[] | .key as $s | .value.ports[]? | "\($s):\(.published)"] | sort | join(" ")' <<< "$cfg")" \
   "database:3307 sonarqube:9000 web:8080"
 check "pile locale : pas de Caddy" "$(jq -r '.services | has("caddy")' <<< "$cfg")" false
+check "pile locale : legal.json non monté" "$(jq -r "$LEGAL_MOUNTS" <<< "$cfg")" ""
+
+# Surcouche locale des informations légales : chemin par défaut, puis chemin donné.
+legal_mounts() {
+  docker compose --env-file /dev/null -f docker-compose.yml -f docker-compose.legal.yml "${PROFILES[@]}" \
+    config --format json | jq -r "$LEGAL_MOUNTS"
+}
+check "legal.json en local, chemin par défaut" "$(unset TASKORA_LEGAL_FILE; legal_mounts)" "bind $PWD/legal.json true"
+check "legal.json en local, chemin donné" "$(legal_mounts)" "bind /dev/null true"
 
 exit "$fail"

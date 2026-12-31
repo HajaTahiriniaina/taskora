@@ -65,6 +65,8 @@ jobs:
         run: deploy/tests/deploy-check.sh
       - name: SC-PROD-202 à 206
         run: deploy/tests/stack-check.sh
+      - name: SC-PROD-602, legal.json de la pile locale
+        run: deploy/tests/legal-local-check.sh
       # En dernier : passe la pile jetable en mode invitation.
       - name: SC-PROD-101 à 108, mode invitation
         run: deploy/tests/invitation-check.sh
