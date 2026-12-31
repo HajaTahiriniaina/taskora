@@ -46,7 +46,7 @@ jobs:
       # compose). WireMock tourne dans la JVM de test : aucun accès réseau sortant pendant « verify ».
       - name: Pré-tirer les images Testcontainers
         env:
-          IMPORT_IT_MARIADB_IMAGE: mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          IMPORT_IT_MARIADB_IMAGE: mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
         run: docker pull "$IMPORT_IT_MARIADB_IMAGE"
       # Oracle PHP lu depuis les JSON versionnés (la CI ne relance jamais PHP) ; Trello simulé par WireMock
       # HTTPS dans la JVM de test ; compat exclu (pile compose : import-compat). Aucun secret Trello.
@@ -216,7 +216,7 @@ jobs:
         uses: ./.github/actions/maven-mirror
       - if: steps.cfg.outputs.enabled == 'true'
         run: |
-          docker pull mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+          docker pull mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
       # Le jeton est lu par le plugin dans la variable d'environnement SONAR_TOKEN.
       - if: steps.cfg.outputs.enabled == 'true'
         name: Analyse Sonar (quality gate attendu)

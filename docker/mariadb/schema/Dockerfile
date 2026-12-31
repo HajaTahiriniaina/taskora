@@ -2,7 +2,7 @@
 # Contexte : docker/mariadb.   docker build -f docker/mariadb/schema/Dockerfile docker/mariadb
 # Base : la même image que « database » (client MariaDB, bash, awk), même empreinte. Flyway et son JRE sont
 # copiés de l'image officielle (amd64 et arm64). Rien n'est téléchargé hors registre.
-FROM mariadb:11.8@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc
+FROM mariadb:11.8@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
 
 COPY --from=flyway/flyway:13.15.0@sha256:9066bae496d1a249a5e70d181e6cf9e0cf3541f7aa9c910c9be28c80cae2e824 /flyway /flyway
 COPY --from=flyway/flyway:13.15.0@sha256:9066bae496d1a249a5e70d181e6cf9e0cf3541f7aa9c910c9be28c80cae2e824 /opt/java/openjdk /opt/java/openjdk

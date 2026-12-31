@@ -31,9 +31,9 @@ import org.testcontainers.utility.MountableFile;
  * SC-IMPORT-031/034).
  */
 public final class ImportDatabase {
-  /** Image de compose ({@code mariadb:11.8@sha256:e1d5…}), digest seul (Testcontainers). */
+  /** Image de compose ({@code mariadb:11.8@sha256:2b25…}), digest seul (Testcontainers). */
   public static final String IMAGE =
-      "mariadb@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc";
+      "mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8";
 
   public static final String IMPORT_USER = "import";
   public static final String IMPORT_PASSWORD = Sentinels.DB_PASSWORD;
