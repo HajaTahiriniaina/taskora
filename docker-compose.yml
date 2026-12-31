@@ -2,14 +2,14 @@ name: taskora
 
 # Profils :
 #   (aucun)      database, converter, web (nginx) : insuffisant seul, voir COMPOSE_PROFILES dans .env.example
-#   identity     + db-init (droits MariaDB) + jwt-keys + identity
-#   board        + db-init (schéma et compte board) + jwt-keys + board
-#   attachment   + db-init + jwt-keys + jwt-public + attachment. Pilote de stockage par surcouche :
+#   identity     + db-schema (schéma taskora) + db-init (droits MariaDB) + jwt-keys + identity
+#   board        + db-schema + db-init (schéma et compte board) + jwt-keys + board
+#   attachment   + db-schema + db-init + jwt-keys + jwt-public + attachment. Pilote de stockage par surcouche :
 #                -f docker-compose.attachment-s3.yml    (sortie réseau vers S3, réseau storage_egress)
 #                -f docker-compose.attachment-local.yml (volume uploads + ACL de l'uid 10003, uploads-acl)
-#   notification + db-init + jwt-keys + jwt-public + notification ; sortie vers les services push avec
+#   notification + db-schema + db-init + jwt-keys + jwt-public + notification ; sortie vers les services push avec
 #                -f docker-compose.notification-egress.yml
-#   import       + db-init + jwt-keys + jwt-public + import ; sortie vers Trello avec
+#   import       + db-schema + db-init + jwt-keys + jwt-public + import ; sortie vers Trello avec
 #                -f docker-compose.import-egress.yml
 #   gateway      + jwt-keys + jwt-public + gateway (Spring Cloud Gateway), seule à recevoir /api/
 #   quality      + sonarqube (http://localhost:9000, pour BackReviewer)
@@ -99,6 +99,35 @@ services:
     networks: [default, backend]
 
   # ---------------------------------------------------------------- profils identity, board, attachment, notification et import
+  # Schéma taskora (mise en production, lot 4) : contrôle d'écart avec la référence puis Flyway, tâche unique
+  # avant db-init. Mise à jour d'une pile existante (docs/ci/README.md) : jouer db-schema AVANT « up -d ».
+  db-schema:
+    build:
+      context: ./docker/mariadb
+      dockerfile: schema/Dockerfile
+    profiles: [identity, board, attachment, notification, import]
+    restart: "no"
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    pids_limit: 256
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_HOST: database
+      MARIADB_DATABASE: ${DB_NAME:-taskora}
+      # Compte applicatif (ALL sur taskora, utilisé par aucun service) : jamais root.
+      MARIADB_USER: ${DB_USER:-taskora}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-taskora}
+    # Réseau interne seul : aucun accès Internet.
+    networks: [backend]
+
   # Init root idempotente sur un volume existant, (les tables de taskora existent : base reprise,
   # ou 05-taskora-schema.sql sur un volume neuf).
   db-init:
@@ -109,6 +138,8 @@ services:
     depends_on:
       database:
         condition: service_healthy
+      db-schema:
+        condition: service_completed_successfully
     entrypoint: ["/docker-entrypoint-initdb.d/10-taskora-init.sh"]
     environment:
       DB_HOST: database

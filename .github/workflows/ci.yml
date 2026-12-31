@@ -120,7 +120,7 @@ jobs:
           mobile="$(match '^(frontend/projects/mobile/|frontend/(capacitor\.config\.ts|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
-          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/workflows/retrait-schema\.yml$)')"
+          retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/scripts/db-schema-compose-check\.sh$|\.github/workflows/retrait-schema\.yml$)')"
 
           # Sur push vers main : ni les jobs de sécurité ni les contrôles (PR seulement).
           if [ "$EVENT" = push ]; then
