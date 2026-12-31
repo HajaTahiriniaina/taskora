@@ -19,6 +19,10 @@ public final class UploadKey {
   private static final Pattern UPLOAD_PATH =
       Pattern.compile("^/uploads/(" + KEY_PATTERN + ")\n?\\z");
 
+  /** Clé entière, dont l'identifiant d'objet est le groupe 1. */
+  private static final Pattern WHOLE_KEY =
+      Pattern.compile("(?=" + KEY_PATTERN + "\\z)\\d{4}/\\d{2}/([a-f0-9]{32}).*", Pattern.DOTALL);
+
   private static final int MAX_PORT = 65535;
   private static final int MAX_PORT_DIGITS = 5;
   private static final int SCHEME_PORT_LIMIT = 7;
@@ -44,6 +48,18 @@ public final class UploadKey {
     }
     String key = m.group(1);
     return key == null || key.isEmpty() ? Optional.empty() : Optional.of(key);
+  }
+
+  /**
+   * Identifiant d'objet d'une clé : ses 32 chiffres hexadécimaux, tirés au hasard au téléversement,
+   * donc propres à un seul fichier.
+   *
+   * @param key clé de stockage
+   * @return identifiant, ou vide si la clé ne suit pas {@link #KEY_PATTERN}
+   */
+  public static Optional<String> objectId(String key) {
+    Matcher m = WHOLE_KEY.matcher(key);
+    return m.matches() ? Optional.ofNullable(m.group(1)) : Optional.empty();
   }
 
   /**

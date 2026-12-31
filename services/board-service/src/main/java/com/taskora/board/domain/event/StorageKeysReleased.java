@@ -11,7 +11,7 @@ import java.util.UUID;
  *
  * @param eventId identifiant unique
  * @param occurredAt instant
- * @param boardId tableau de la purge
+ * @param boardId tableau de la purge ou du commentaire supprimé
  * @param keys clés
  */
 public record StorageKeysReleased(
