@@ -14,9 +14,14 @@ Plan établi en lecture seule : rien n'a été modifié, installé ni exécuté 
 | JDK / Gradle / AGP | [JDK 17 minimum](https://developer.android.com/build/releases/agp-9-4-0-release-notes), Gradle 9.8.2, AGP 9.4.1 | JDK 17 et 21 présents | rien |
 | Émulateur | image avec Google Play (nécessaire pour les notifications) | aucun détecté dans `~/.android/avd` | en créer un |
 
+> **RISQUE OUVERT : le lot 0 n'a pas encore été essayé sur un vrai téléphone** (au 31/12/2026). Le stockage sécurisé,
+> la base chiffrée en release et l'accès au serveur ne sont prouvés que sur l'émulateur de la CI.
+> **Règle : aucun lot suivant (2 et plus) avant cet essai, sauf décision de l'utilisateur.** L'essai dans le navigateur
+> ne le remplace pas. Marche à suivre : `docs/mobile.md` §3 et §4.
+
 ## 1. Réutilisation du front et organisation
 
-**Réutilisable presque tel quel** (`frontend/src/app/`) :
+**Réutilisable presque tel quel** (`frontend/src/app/` au moment du plan ; dans `frontend/projects/core/src/` depuis le lot 1) :
 - `core/models.ts`, `core/api.service.ts`, `core/search-keyword.ts`, `core/server-message.ts` ;
 - `pages/board/card-format.ts`, `pages/board/activity-text.ts` ;
 - `shared/rich-text.ts` (assainissement DOMPurify), `shared/time-ago.pipe.ts`, avatar, icônes.
@@ -194,7 +199,7 @@ Il faudra alors : ajouter la plateforme iOS (Xcode 27, iOS 16 minimum, Swift Pac
 - Les valeurs de `.env` (amonts nginx) n'ont pas été lues : Manuel doit confirmer que toutes les routes `/api` passent bien par la passerelle avant d'y placer le CORS.
 
 ### Fichiers clés pour l'implémentation
-- `frontend/src/app/core/api.service.ts`
+- `frontend/projects/core/src/api.service.ts`
 - `frontend/src/app/core/auth.service.ts`
 - `frontend/angular.json`
 - `frontend/nginx.conf`
@@ -240,3 +245,35 @@ Application minimale dans `frontend/projects/mobile` : connexion, compte connect
 ### Hors du lot 0
 - En-têtes CORS sur les erreurs émises par nginx lui-même (413) : avec le premier envoi de fichier (lot 5).
 - Jeton de rafraîchissement (lot 2) : à l'expiration, le lot 0 demande une reconnexion.
+
+## Lot 1 : bibliothèque partagée et essai dans le navigateur
+
+`frontend/projects/core` contient ce que le web et le mobile partagent : modèles, client d'API, mot-clé de recherche, message du serveur, formats de carte, textes d'activité, texte riche assaini, « il y a… », avatar, icônes. Rien des lots 2 et suivants.
+
+### Règles
+- **Le web ne change pas à l'usage** : `/api` en même origine, `localStorage`, même réaction à un 401, mêmes adresses de fichiers et mêmes liens copiés.
+- **Import par module** (`@taskora/core/api.service`), sans fichier qui réexporte tout : un tel fichier grossissait le bundle initial du web de 12,7 Ko.
+- **Adresses** : `API_BASE_URL` pour l'API ; `PublicUrls.file()` pour `/uploads/…` et `PublicUrls.link()` pour les liens copiés. Les gabarits du web gardent leurs adresses relatives.
+- **401** : `sessionInterceptor` applique la règle fournie par l'application. Le web déconnecte ; le mobile oublie le jeton seul et garde la base et sa clé.
+- **Frontières** : ni Capacitor, ni Ionic, ni `projects/mobile` dans le web ou dans `core` (ESLint) ; l'image web reçoit `projects/core`, rien du mobile.
+- **Essai navigateur** : les stockages de remplacement sont en mémoire et n'existent que dans la configuration de construction `browser`. Aucun choix n'est fait à l'exécution.
+
+### Scénarios
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-MOB-010 | critique | Étant donné le web après l'extraction, quand on l'utilise, alors les requêtes vont à `/api`, les fichiers à `/uploads/…` et les liens copiés à l'adresse de la page, comme avant | unitaire, Playwright existant (frontend) |
+| SC-MOB-011 | critique | Étant donné un 401 hors `/auth/`, quand la réponse arrive, alors le web déconnecte comme avant, et le mobile demande une reconnexion sans effacer la base ni sa clé | unitaire (frontend) |
+| SC-MOB-012 | important | Étant donné le mobile, quand il appelle l'API ou affiche un texte riche, alors les adresses `/api` et `/uploads/…` portent celle de son serveur, et une adresse externe reste inchangée | unitaire (frontend) |
+| SC-MOB-013 | critique | Étant donné l'image web, quand on la construit, alors elle reçoit `projects/core` seule et son bundle ne contient aucun code mobile | contrôle CI, ESLint (DevOps, frontend) |
+| SC-MOB-014 | important | Étant donné `npm run mobile:serve`, quand l'utilisateur se connecte puis recharge la page, alors le compte s'affiche, le bandeau « Mode essai navigateur : données non chiffrées, non conservées » reste visible, le rechargement déconnecte et rien n'est gardé par le navigateur | Playwright (frontend) |
+| SC-MOB-015 | critique | Étant donné les remplaçants du navigateur, quand on construit les APK debug et release, alors ils en sont absents ; placés dans le dossier que Capacitor copie, ils sont refusés | unitaire, contrôle CI avec contre-épreuve (DevOps) |
+| SC-MOB-016 | critique | Étant donné une version normale ouverte dans un navigateur, quand l'utilisateur se connecte, alors elle refuse avant d'envoyer le mot de passe et n'écrit rien dans le navigateur | unitaire, Playwright (frontend) |
+| SC-MOB-017 | important | Étant donné le mode essai navigateur, quand la page de contrôle s'affiche, alors le chiffrement est « non vérifiable ici », jamais « oui » | unitaire, Playwright (frontend) |
+
+### Essayer dans le navigateur
+Commandes et limites : `docs/mobile.md` §9. **Ce mode ne vérifie pas** : le chiffrement SQLite, le Keystore, R8 et la release, le HTTP en clair d'Android, le CORS réel de `https://localhost`, le cycle de vie et le bouton retour, le mode avion, les performances, la WebView du téléphone.
+
+### Constats
+- `@ionic/cli` 7.2.1 n'est **pas** une dépendance : 6 vulnérabilités dont 1 critique et 2 hautes, sans correctif publié (31/12/2026), 209 paquets, 45 Mo. `ionic.config.json` est fourni, donc `ionic serve` fonctionne pour qui a déjà cette CLI.
+- `cap copy` et `cap sync` journalisent l'échec du contrôle préalable et n'effectuent pas la copie, mais **sortent 0**. `mobile:debug` et `mobile:release` jouent donc le même contrôle eux-mêmes, avant `cap sync`.
+- Le plugin de stockage sécurisé écrit dans `localStorage`, en clair, quand il tourne dans un navigateur : l'application ne l'appelle plus hors d'un téléphone.
