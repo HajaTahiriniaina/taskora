@@ -288,6 +288,12 @@ Paquet racine `com.taskora.identity`.
 - **Décision** : table `identity.outbox_message` (`id BIGINT AUTO_INCREMENT`, `event_id CHAR(36) UNIQUE`, `type VARCHAR(64)`, `destination VARCHAR(32)` ∈ {`symfony-invitations`, `broker`}, `aggregate_id INT`, `payload JSON`, `occurred_at DATETIME(6)` UTC, `available_at DATETIME(6)` UTC, `status VARCHAR(16)` ∈ {`PENDING`, `DELIVERED`, `FAILED`, `HELD`}, `attempts INT`, `last_error VARCHAR(255)` sans donnée personnelle, `delivered_at DATETIME(6)`), index `(destination, status, available_at)`.
 - En phase 1, les messages `broker` sont écrits en `HELD` (aucun transport : pas de RabbitMQ, U2) ; le futur relais RabbitMQ les publiera dans l'ordre d'`id`. Le format JSON des charges est celui du contrat interne (schémas `UserRegistered`, `UserProfileUpdated`, `InvitationClaimRequest`).
 - Purge des messages `DELIVERED` de plus de 30 jours (tâche planifiée).
+- **Révision du 31/12/2026 (Paul, SC-IDENT-037) : minimisation, plutôt qu'une durée de conservation.**
+  - Les événements `HELD` passent en **version 2** : ni `email` ni `name` ; un consommateur lira le profil par `userId`. Des charges de version 1 peuvent subsister, avec ou sans ces champs.
+  - L'e-mail d'un `InvitationClaimRequested` est effacé de la charge dans la **même écriture** que le passage à `DELIVERED` (`JSON_REMOVE`). Un message livré n'est donc plus rejouable : ne jamais le remettre en `PENDING`.
+  - `FAILED` garde l'e-mail, sans limite de durée : il est nécessaire au rejeu manuel, qui l'efface en aboutissant.
+  - La purge à 30 jours ci-dessus **n'est pas en service** : `purgeDelivered` existe, rien ne l'appelle. Les lignes restent, sans donnée personnelle.
+  - Aucune donnée existante n'est modifiée par la mise à jour (ni Flyway, ni tâche). Pour l'effacer : `docs/ops/effacement-traces-inscription.sql`, à la main, avec l'accord de l'utilisateur.
 
 ### A12 — Seuils de qualité
 - JaCoCo : **lignes ≥ 90 %** et **branches ≥ 80 %** sur `domain` et `application` ; lignes ≥ 80 % sur le module ; la build échoue en dessous.

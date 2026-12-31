@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** Outbox transactionnelle (A11). */
 public interface OutboxPort {
-  /** Statut HELD, destination broker. */
+  /** Statut HELD, destination broker ; charge sans nom ni e-mail (SC-IDENT-037). */
   void appendEvent(DomainEvent event);
 
   /**
@@ -37,7 +37,7 @@ public interface OutboxPort {
   Optional<PendingClaim> lockClaim(UUID eventId);
 
   /**
-   * Marque le message livré.
+   * Marque le claim livré et efface l'e-mail de sa charge, dans la même écriture (SC-IDENT-037).
    *
    * @param eventId identifiant du message
    * @param at instant de livraison
@@ -55,7 +55,8 @@ public interface OutboxPort {
   void markRetry(UUID eventId, int attempts, Instant nextAttemptAt, String errorCode);
 
   /**
-   * Marque le message en échec définitif (intervention manuelle).
+   * Marque le message en échec définitif (intervention manuelle) ; l'e-mail est gardé pour le
+   * rejeu.
    *
    * @param eventId identifiant du message
    * @param errorCode cause sans donnée personnelle

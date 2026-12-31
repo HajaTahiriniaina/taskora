@@ -105,7 +105,7 @@ class OutboxRelayIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-IDENT-005 A11 — UserRegistered : HELD, destination broker, charge conforme au schéma UserRegistered v1")
+      "SC-IDENT-005 A11 — UserRegistered : HELD, destination broker, charge conforme au schéma UserRegistered v2 (sans nom ni e-mail)")
   void userRegisteredPayload() throws Exception {
     String token = registeredToken("Camille Martin", "camille@exemple.fr", "motdepasse");
     List<Map<String, Object>> rows =
@@ -117,10 +117,8 @@ class OutboxRelayIT extends ApiTestBase {
     JsonNode p = JSON.readTree((String) row.get("payload"));
     assertThat(new ArrayList<>(p.propertyNames()))
         .containsExactlyInAnyOrder(
-            "eventId", "type", "version", "occurredAt", "userId", "email", "name", "avatarColor");
+            "eventId", "type", "version", "occurredAt", "userId", "avatarColor");
     assertEnvelope(p, "UserRegistered", row);
-    assertThat(p.get("email").asString()).isEqualTo("camille@exemple.fr");
-    assertThat(p.get("name").asString()).isEqualTo("Camille Martin");
     assertThat(p.get("avatarColor").asString()).hasSizeLessThanOrEqualTo(20);
     assertThat(token).isNotBlank();
   }
@@ -143,9 +141,8 @@ class OutboxRelayIT extends ApiTestBase {
     JsonNode p = JSON.readTree((String) rows.getFirst().get("payload"));
     assertThat(new ArrayList<>(p.propertyNames()))
         .containsExactlyInAnyOrder(
-            "eventId", "type", "version", "occurredAt", "userId", "name", "avatarColor", "changed");
+            "eventId", "type", "version", "occurredAt", "userId", "avatarColor", "changed");
     assertEnvelope(p, "UserProfileUpdated", rows.getFirst());
-    assertThat(p.get("name").asString()).isEqualTo("Camille M.");
     assertThat(p.get("avatarColor").asString()).isEqualTo("#0EA5E9");
     assertThat(p.get("changed").size()).isEqualTo(2);
     assertThat(p.get("changed").get(0).asString()).isEqualTo("name");
@@ -155,7 +152,7 @@ class OutboxRelayIT extends ApiTestBase {
 
   private static void assertEnvelope(JsonNode p, String type, Map<String, Object> row) {
     assertThat(p.get("type").asString()).isEqualTo(type);
-    assertThat(p.get("version").asInt()).isEqualTo(1);
+    assertThat(p.get("version").asInt()).isEqualTo(2);
     assertThat(UUID.fromString(p.get("eventId").asString()).version()).isEqualTo(4);
     assertThat(p.get("eventId").asString()).isEqualTo(row.get("event_id"));
     assertThat(p.get("userId").isIntegralNumber()).isTrue();

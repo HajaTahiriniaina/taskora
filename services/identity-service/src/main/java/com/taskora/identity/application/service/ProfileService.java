@@ -79,7 +79,6 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
                 UUID.randomUUID(),
                 clock.instant(),
                 next.id(),
-                next.name().value(),
                 next.avatarColor().value(),
                 List.copyOf(result.changedFields())));
       }

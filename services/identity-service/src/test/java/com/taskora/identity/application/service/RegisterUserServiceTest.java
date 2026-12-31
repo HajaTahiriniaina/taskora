@@ -35,6 +35,7 @@ import com.taskora.identity.domain.model.NewUser;
 import com.taskora.identity.domain.model.RegistrationMode;
 import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
+import java.lang.reflect.RecordComponent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -264,8 +265,10 @@ class RegisterUserServiceTest {
     assertThat(events.getValue()).isInstanceOf(UserRegistered.class);
     UserRegistered e = (UserRegistered) events.getValue();
     assertThat(e.userId()).isEqualTo(new UserId(4));
-    assertThat(e.email()).isEqualTo("camille@exemple.fr");
-    assertThat(e.name()).isEqualTo("Camille Martin");
+    assertThat(UserRegistered.class.getRecordComponents())
+        .as("SC-IDENT-037 : ni nom ni e-mail dans l'événement")
+        .extracting(RecordComponent::getName)
+        .containsExactlyInAnyOrder("eventId", "occurredAt", "userId", "avatarColor");
     assertThat(AvatarColor.PALETTE).contains(e.avatarColor());
     assertThat(e.occurredAt()).isEqualTo(NOW);
     assertThat(e.eventId()).isNotIn(first.eventId(), catchUp.eventId());

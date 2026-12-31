@@ -309,6 +309,17 @@ Alors le démarrage échoue avec un message qui nomme `INTERNAL_API_SECRET` ; av
 Limites : le message et les journaux ne contiennent jamais la valeur du secret ni d'autre secret (SC-IDENT-024)
 Validation : intégration (démarrage du contexte Spring) [back] — Acceptation : échec de démarrage constaté, message exact sans secret
 
+### SC-IDENT-037 — L'outbox ne garde ni nom ni e-mail (critique, confidentialité, 31/12/2026)
+Étant donné une personne qui s'inscrit, puis change son nom
+Quand les deux messages `InvitationClaimRequested` de l'inscription sont livrés
+Alors aucune colonne d'`identity.outbox_message` ne contient son nom, son nouveau nom ni son e-mail ; `UserRegistered` et `UserProfileUpdated` ne portent que des identifiants, la couleur et les noms des champs modifiés ; board-service a bien reçu l'e-mail nécessaire aux invitations
+Limites :
+- `PENDING` : l'e-mail reste, il sert à la livraison ; il est effacé dans la **même écriture** que le passage à `DELIVERED`, au premier essai comme après un rejeu.
+- `FAILED` : l'e-mail reste sans limite de durée, nécessaire au rejeu manuel (remise en `PENDING`) ; il est effacé si le rejeu aboutit.
+- Un message `DELIVERED` n'est plus rejouable : ne jamais le remettre en `PENDING`.
+- L'existant n'est pas modifié par la mise à jour : `docs/ops/effacement-traces-inscription.sql`, lancé à la main avec l'accord de l'utilisateur, nettoie les lignes `HELD` et `DELIVERED`.
+Validation : unitaire, intégration (MariaDB, WireMock) [back] — Acceptation : sentinelles absentes de toute la ligne ; fichier SQL exécuté tel quel, `PENDING` et `FAILED` intactes, seconde exécution sans effet
+
 ## 5. Cas critiques et limites (synthèse)
 - Valeurs vides : `name` d'espaces, mot de passe vide → 400 attendus (SC-IDENT-003) ; corps vide → 400 `JSON invalide.` sur `register`, `login`, `PATCH /me` (SC-IDENT-033) ; `newPassword` `"0"` = vrai mot de passe (SC-IDENT-034).
 - Valeurs maximales : nom 120, e-mail 180 (SC-IDENT-004) ; mot de passe 4096 octets (SC-IDENT-028).

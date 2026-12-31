@@ -109,7 +109,7 @@ const DEFINITIONS: [section: string, pairs: [string, string][]][] = [
       ['Traces techniques des actions (identifiants)', 'sans limite de durée aujourd’hui'],
       [
         'Traces d’inscription et de changement de profil (nom, adresse e-mail)',
-        'sans limite de durée aujourd’hui',
+        'plus conservés une fois l’inscription traitée ; ceux enregistrés avant la mise en place de cette règle, ou dont le traitement n’a pas abouti, restent jusqu’à leur effacement par l’éditeur',
       ],
       ['Journaux techniques', 'À compléter'],
       ['Sauvegardes', 'À compléter'],
