@@ -22,6 +22,7 @@ import {
   User,
 } from './models';
 import { effectiveKeyword, serverKeyword } from './search-keyword';
+import { API_BASE_URL } from './server-address';
 
 export interface TrelloImportReport {
   assignments: number;
@@ -93,7 +94,7 @@ export interface TrelloFilesState {
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
-  private base = '/api';
+  private base = inject(API_BASE_URL);
 
   // Auth
   authConfig() {

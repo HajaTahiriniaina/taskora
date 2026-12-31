@@ -32,6 +32,7 @@ import {
   PALETTE,
   SelectOption,
 } from '@taskora/core/models';
+import { PublicUrls } from '@taskora/core/server-address';
 import { TimeAgoPipe } from '@taskora/core/time-ago.pipe';
 
 import { AuthService } from '../../core/auth.service';
@@ -50,6 +51,7 @@ export class BoardSettingsComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
+  private urls = inject(PublicUrls);
   private injector = inject(Injector);
   private linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
   private router = inject(Router);
@@ -300,7 +302,7 @@ export class BoardSettingsComponent implements OnInit {
           this.toast.success(`${r.member.name} a été ajouté au tableau`);
         } else {
           if (r.status === 'invited' && r.signupToken) {
-            const url = `${window.location.origin}/register#invite=${r.signupToken}`;
+            const url = this.urls.link(`/register#invite=${r.signupToken}`);
             this.inviteLink.set({ email, url });
           }
           this.emit({

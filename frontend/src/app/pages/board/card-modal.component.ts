@@ -30,6 +30,7 @@ import {
   PRIORITIES,
   Priority,
 } from '@taskora/core/models';
+import { PublicUrls } from '@taskora/core/server-address';
 import { TimeAgoPipe } from '@taskora/core/time-ago.pipe';
 import { map, Observable, of, switchMap } from 'rxjs';
 
@@ -90,6 +91,7 @@ export class CardModalComponent {
   private destroyRef = inject(DestroyRef);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
+  private urls = inject(PublicUrls);
   uploads = inject(AttachmentUploadsService);
   auth = inject(AuthService);
 
@@ -301,7 +303,7 @@ export class CardModalComponent {
 
   copyLink() {
     const c = this.card()!;
-    const url = `${location.origin}/boards/${this.board().id}?card=${c.id}`;
+    const url = this.urls.link(`/boards/${this.board().id}?card=${c.id}`);
     navigator.clipboard?.writeText(url).then(
       () => this.toast.success(`Lien de la carte #${c.number} copié`),
       () => this.toast.show(url, 'info', 8000),

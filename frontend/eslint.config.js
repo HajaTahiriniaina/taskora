@@ -8,6 +8,17 @@ const perfectionist = require('eslint-plugin-perfectionist');
 // Tri perfectionist : natural, asc (docs/architecture/frontend.md §5.2).
 const sortOptions = { order: 'asc', type: 'natural' };
 
+// Frontières (docs/specs/application-mobile.md, SC-MOB-013) : le web n'embarque rien du mobile, et la
+// bibliothèque partagée ne dépend ni de l'un ni de l'autre.
+const mobileOnly = {
+  group: ['@aparajita/**', '@capacitor/**', '@capacitor-community/**', '@ionic/**', '**/mobile/**'],
+  message: 'Réservé à projects/mobile.',
+};
+const outsideCore = {
+  group: ['../**', '**/src/app/**'],
+  message: 'projects/core ne dépend ni du web ni du mobile.',
+};
+
 module.exports = defineConfig([
   globalIgnores([
     'dist/',
@@ -62,6 +73,14 @@ module.exports = defineConfig([
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       'no-irregular-whitespace': 'error',
     },
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [mobileOnly] }] },
+  },
+  {
+    files: ['projects/core/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [mobileOnly, outsideCore] }] },
   },
   {
     files: ['**/*.html'],

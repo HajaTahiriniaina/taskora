@@ -31,6 +31,9 @@ function keptDeclarations(style: string): string {
     .join('; ');
 }
 
+/** Address shown for a file link; set for the duration of one renderRich() call. */
+let resolveUrl: ((url: string) => string) | null = null;
+
 // Dedicated instance: these hooks must not apply to the e-mails of the file viewer
 const purifier = DOMPurify(window);
 purifier.addHook('afterSanitizeAttributes', (node) => {
@@ -46,6 +49,12 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
+  }
+  if (resolveUrl) {
+    for (const name of ['href', 'src']) {
+      const url = node.getAttribute(name);
+      if (url !== null) node.setAttribute(name, resolveUrl(url));
+    }
   }
   // The only inputs in rich text are task-list checkboxes: force the type (DOMPurify drops it) and make them read-only
   if (node.tagName === 'INPUT') {
@@ -83,8 +92,20 @@ export function sanitizeHtml(html: string, allowedUrl = DISPLAY_URL): string {
   });
 }
 
-export function renderRich(value: null | string | undefined): string {
-  return sanitizeHtml(toHtml(value));
+/**
+ * Rich text ready for innerHTML. `fileUrl` (mobile: PublicUrls.file) rewrites the addresses of links
+ * and images, once sanitized; without it (web) they stay relative.
+ */
+export function renderRich(
+  value: null | string | undefined,
+  fileUrl: ((url: string) => string) | null = null,
+): string {
+  resolveUrl = fileUrl;
+  try {
+    return sanitizeHtml(toHtml(value));
+  } finally {
+    resolveUrl = null;
+  }
 }
 
 /** Content loaded into the rich editor: keeps every URL the server keeps. */

@@ -2,10 +2,11 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiService } from '@taskora/core/api.service';
 import { User } from '@taskora/core/models';
+import { TOKEN_KEY, USER_KEY } from '@taskora/core/session-store';
+import { tokenExpiry } from '@taskora/core/session-token';
 import { Subject, tap } from 'rxjs';
 
-const TOKEN_KEY = 'taskora.token';
-const USER_KEY = 'taskora.user';
+import { BrowserSessionStore } from './browser-session-store';
 
 /** logout: asked by the user · expired: refused by the API (401) or found expired by a route guard */
 export type SessionEndReason = 'expired' | 'logout';
@@ -23,11 +24,12 @@ export class AuthService {
   private api = inject(ApiService);
   private endedSessions = 0;
   private router = inject(Router);
+  private stored = inject(BrowserSessionStore);
 
   /** Emitted at each end of session, once the token and the profile are cleared. */
   readonly sessionEnded = new Subject<SessionEnd>();
-  readonly token = signal<null | string>(this.read(TOKEN_KEY));
-  readonly user = signal<null | User>(JSON.parse(this.read(USER_KEY) ?? 'null'));
+  readonly token = signal<null | string>(this.stored.get(TOKEN_KEY));
+  readonly user = signal<null | User>(JSON.parse(this.stored.get(USER_KEY) ?? 'null'));
 
   /**
    * Changes at each end of session. Compare it before and after a wait: when it differs, the
@@ -41,24 +43,20 @@ export class AuthService {
   endSession(reason: SessionEndReason) {
     const end = { account: this.user()?.id ?? null, expiresAt: this.expiresAt(), reason };
     // Expired here, but logged in again from another tab: that newer session stays stored.
-    const keepStored = reason === 'expired' && this.read(TOKEN_KEY) !== this.token();
+    const keepStored = reason === 'expired' && this.stored.get(TOKEN_KEY) !== this.token();
     this.endedSessions += 1;
     this.token.set(null);
     this.user.set(null);
-    try {
-      if (!keepStored) {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-      }
-    } catch {
-      /* ignore */
+    if (!keepStored) {
+      this.stored.remove(TOKEN_KEY);
+      this.stored.remove(USER_KEY);
     }
     this.sessionEnded.next(end);
   }
 
   /** Expiry of the current token, in milliseconds. */
   expiresAt(): null | number {
-    const exp = this.expiry(this.token() ?? '');
+    const exp = tokenExpiry(this.token() ?? '');
     return Number.isFinite(exp) ? exp : null;
   }
 
@@ -87,7 +85,7 @@ export class AuthService {
 
   setUser(user: User) {
     this.user.set(user);
-    this.write(USER_KEY, JSON.stringify(user));
+    this.stored.set(USER_KEY, JSON.stringify(user));
   }
 
   logout(reason: SessionEndReason = 'logout') {
@@ -97,37 +95,11 @@ export class AuthService {
 
   private store(token: string, user: User) {
     this.token.set(token);
-    this.write(TOKEN_KEY, token);
+    this.stored.set(TOKEN_KEY, token);
     this.setUser(user);
   }
 
-  /** Expiry in milliseconds: NaN without `exp`, -Infinity when the token is unreadable. */
-  private expiry(token: string): number {
-    try {
-      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      return payload.exp * 1000;
-    } catch {
-      return -Infinity;
-    }
-  }
-
   private isExpired(token: string): boolean {
-    return this.expiry(token) < Date.now();
-  }
-
-  private read(key: string): null | string {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-
-  private write(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      /* ignore */
-    }
+    return tokenExpiry(token) < Date.now();
   }
 }

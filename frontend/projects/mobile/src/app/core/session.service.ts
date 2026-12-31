@@ -1,6 +1,10 @@
-import { HttpClient, HttpErrorResponse, HttpRequest } from '@angular/common/http';
+import { HttpErrorResponse, HttpRequest } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { ApiService } from '@taskora/core/api.service';
+import { User } from '@taskora/core/models';
+import { TOKEN_KEY, USER_KEY } from '@taskora/core/session-store';
+import { tokenExpiry, withBearer } from '@taskora/core/session-token';
+import { firstValueFrom, timeout } from 'rxjs';
 
 import { LocalStore } from './local-store';
 import { ErasurePendingError, ServerNotConfiguredError } from './login-error';
@@ -9,16 +13,6 @@ import { SERVER_TIMEOUT_MS, SERVER_URL } from './server-url';
 
 /** Témoin « effacement de la base à refaire » : présent tant qu'un effacement n'a pas réussi. */
 const ERASE_PENDING_KEY = 'taskora.erase-pending';
-const TOKEN_KEY = 'taskora.token';
-const USER_KEY = 'taskora.user';
-
-/** Schéma `User` du contrat identity-service. */
-export interface User {
-  avatarColor: string;
-  email: string;
-  id: number;
-  name: string;
-}
 
 export type SessionCheck = 'expired' | 'ok' | 'unreachable';
 
@@ -32,9 +26,11 @@ export class SessionService {
   readonly expired = this.expiredState.asReadonly();
   private readonly userState = signal<null | User>(null);
   readonly user = this.userState.asReadonly();
+  private readonly api = inject(ApiService);
   /** Double du témoin, au cas où son écriture échouerait. */
   private erasePending = false;
-  private readonly http = inject(HttpClient);
+  /** Effacement du jeton refusé, à attendre avant d'en enregistrer un autre. */
+  private expiring: Promise<void> = Promise.resolve();
   private readonly local = inject(LocalStore);
   private restoring: null | Promise<void> = null;
   private readonly secure = inject(SecureStore);
@@ -54,7 +50,7 @@ export class SessionService {
     ) {
       return request;
     }
-    return request.clone({ setHeaders: { Authorization: `Bearer ${this.token}` } });
+    return withBearer(request, this.token);
   }
 
   async hasStoredToken(): Promise<boolean> {
@@ -67,11 +63,7 @@ export class SessionService {
       throw new ServerNotConfiguredError();
     }
     const { token, user } = await firstValueFrom(
-      this.http.post<{ token: string; user: User }>(
-        `${this.server}/api/auth/login`,
-        { email, password },
-        { timeout: SERVER_TIMEOUT_MS },
-      ),
+      this.api.login(email, password).pipe(timeout(SERVER_TIMEOUT_MS)),
     );
     // Effacement resté en échec, ou autre compte : les données du précédent ne doivent pas être montrées.
     const previous = await this.storedUser();
@@ -80,6 +72,7 @@ export class SessionService {
         throw new ErasurePendingError();
       });
     }
+    await this.expiring;
     await this.secure.set(USER_KEY, JSON.stringify(user));
     await this.secure.set(TOKEN_KEY, token);
     this.token = token;
@@ -105,32 +98,36 @@ export class SessionService {
     }
   }
 
+  /**
+   * 401 reçu par cette requête. La session ne se termine que si la requête portait le jeton actuel, et
+   * seul ce jeton est oublié : la base locale, donc les saisies non envoyées, est conservée.
+   */
+  refused(request: HttpRequest<unknown>): void {
+    if (this.token && request.headers.get('Authorization') === `Bearer ${this.token}`) {
+      this.expiring = this.expire();
+    }
+  }
+
   /** Reprend la session enregistrée, sans réseau. Exécutée une seule fois par démarrage. */
   restore(): Promise<void> {
     this.restoring ??= this.readStoredSession();
     return this.restoring;
   }
 
-  /** Vérifie le jeton auprès du serveur ; seul un 401 met fin à la session. */
+  /** Vérifie le jeton auprès du serveur ; seul un 401 met fin à la session (`refused`). */
   async verify(): Promise<SessionCheck> {
-    const token = this.token;
-    if (!token) {
+    if (!this.token) {
       return 'expired';
     }
     if (!this.server) {
       return 'unreachable';
     }
     try {
-      await firstValueFrom(
-        this.http.get<User>(`${this.server}/api/me`, { timeout: SERVER_TIMEOUT_MS }),
-      );
+      await firstValueFrom(this.api.me().pipe(timeout(SERVER_TIMEOUT_MS)));
       return 'ok';
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401 && token === this.token) {
-        await this.expire();
-        return 'expired';
-      }
-      return 'unreachable';
+      const refused = error instanceof HttpErrorResponse && error.status === 401;
+      return refused && this.expired() ? 'expired' : 'unreachable';
     }
   }
 
@@ -168,7 +165,7 @@ export class SessionService {
         return;
       }
       const user = await this.storedUser();
-      if (user && isUnexpired(token)) {
+      if (user && tokenExpiry(token) > Date.now()) {
         this.token = token;
         this.userState.set(user);
       } else {
@@ -186,16 +183,5 @@ export class SessionService {
     } catch {
       return null;
     }
-  }
-}
-
-/** La signature n'est pas contrôlée ici : c'est le rôle du serveur. */
-function isUnexpired(token: string): boolean {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { exp } = JSON.parse(atob(payload)) as { exp?: unknown };
-    return typeof exp === 'number' && exp * 1000 > Date.now();
-  } catch {
-    return false;
   }
 }

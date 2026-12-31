@@ -4,8 +4,10 @@ dist
 .git
 e2e
 reports
-# Application mobile : hors de l'image web.
-projects
+# Application mobile : hors de l'image web, qui ne reçoit que la bibliothèque partagée projects/core.
+projects/*
+!projects/core
 capacitor.config.ts
+ionic.config.json
 # Mentions légales réelles de l’instance : hors de l’image.
 public/legal.json

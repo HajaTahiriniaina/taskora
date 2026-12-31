@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { serverMessage } from '@taskora/core/server-message';
 import { TimeoutError } from 'rxjs';
 
 /** Version construite sans adresse de serveur. */
@@ -28,7 +29,7 @@ export function loginErrorMessage(error: unknown): string {
     case 0:
       return UNREACHABLE;
     case 400:
-      return (error.error as null | { error?: string })?.error || GENERIC;
+      return serverMessage(error);
     case 401:
       return 'E-mail ou mot de passe incorrect.';
     case 429:
