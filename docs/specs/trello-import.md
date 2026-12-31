@@ -148,6 +148,15 @@ Quand on lance la commande d'import
 Alors le même résultat qu'en API ; e-mail inconnu → erreur explicite
 Validation : intégration [back] — Acceptation : tableau créé (HYPOTHÈSE: la commande est reprise dans import-service, à confirmer par BackAli)
 
+### SC-IMPORT-067 — Fin de session : l'accès Trello est oublié (critique)
+Étant donné une clé et un jeton Trello donnés dans un onglet, et une copie de fichiers en cours
+Quand la session se termine : bouton « Déconnexion », réponse 401 de l'API, ou garde de route qui trouve un jeton expiré
+Alors la clé, le jeton et l'état de la copie sont vidés tout de suite, et aucune nouvelle tranche ne part
+Et une réponse qui arrive ensuite (tranche, état des fichiers, nouvel essai, abandon, vérification de la clé, import) ne remet ni clé, ni état, ni toast, et ne déclenche aucun appel
+Et un autre compte qui se connecte dans le même onglet part d'un état vide et peut lancer sa propre copie, même si la dernière réponse de l'ancienne n'est pas encore arrivée ; un 401 tardif de l'ancienne session ne le déconnecte pas
+Limites : la tranche déjà envoyée au serveur n'est pas annulée, elle se termine côté serveur (~40 s au plus)
+Validation : unitaire (`TrelloTransferService`, `TrelloAccessComponent`, intercepteur, gardes), e2e (clé oubliée après déconnexion puis reconnexion sans rechargement) [front] — Acceptation : mémoire vide, aucun appel après la fin de session
+
 ## 4. Cas critiques et limites
 - Tailles : export 20 Mo ; fichiers 100 Mo ; tableaux Trello de plusieurs milliers de cartes (temps d'import < 60 s pour 5 000 cartes).
 - Services externes : Trello 401, 404, 429, 5xx, réseau ; S3 indisponible pendant la copie (fichier en échec, reprise possible).
