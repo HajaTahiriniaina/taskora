@@ -399,11 +399,11 @@ def purge(boards):
 
 def released(sampler, card):
     """Sans activité, la mémoire d'une grosse charge est rendue : sinon la surveillance (90 %) alerterait sans fin
-    sur un serveur de 4 Go. LibreOffice s'arrête, puis repart à la demande."""
+    sur un serveur de 4 Go. 2 700 Mio : 90 % de 3 900, moins 500 pour le système et 300 de marge. LibreOffice s'arrête, puis repart à la demande."""
     start = time.monotonic()
     while True:
         total, office = sampler.now["TOTAL"]["fixe"] // MIB, sampler.now["converter"]["fixe"] // MIB
-        if total <= 2300 and office <= 60:
+        if total <= 2700 and office <= 60:
             break
         if time.monotonic() - start > 480:
             problems.append(f"mémoire non rendue : total {total} Mio, converter {office} Mio")
