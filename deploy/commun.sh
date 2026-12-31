@@ -74,10 +74,12 @@ lock() { # secondes d'attente
   write_state operation "$ACTION"
 }
 
-in_service() { # pose TASKORA_SHA sur la version en service
+# Pose TASKORA_SHA sur la version en service ; à défaut (premier déploiement non abouti), sur celle en échec.
+in_service() {
   local current
   current="$(read_state courant)"
-  [ -n "$current" ] || die "aucun déploiement réussi"
+  [ -n "$current" ] || current="$(read_state echec)"
+  [ -n "$current" ] || die "aucun déploiement : commencer par deploy/taskora.sh deploy <sha>"
   export TASKORA_SHA="$current"
 }
 

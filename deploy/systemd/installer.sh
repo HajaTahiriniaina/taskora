@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installe et démarre les minuteries de Taskora (copie, surveillance, vérification) : docs/production.md, §7.
+# Installe et démarre les minuteries de Taskora (copie, surveillance, vérification) : docs/production.md, §11.
 # Usage : sudo deploy/systemd/installer.sh [--depot <dossier>]   défaut : le dépôt de ce script
 #         sudo deploy/systemd/installer.sh --retirer
 #         deploy/systemd/installer.sh --rendre <dossier>         écrit seulement les unités (contrôle)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Surveillance du serveur, lancée toutes les 5 minutes par systemd (docs/production.md, §7) : conteneurs,
+# Surveillance du serveur, lancée toutes les 5 minutes par systemd (docs/production.md, §11) : conteneurs,
 # disque, mémoire, site et API en HTTPS, certificat, âge des copies hors site, messages d'outbox.
 # Usage : deploy/surveillance.sh [--sans-envoi]
 # Résultat envoyé à MONITOR_PING_URL : succès sur l'URL, échec sur URL/fail. L'absence de signal alerte
@@ -190,7 +190,7 @@ main() {
   trap on_exit EXIT
   trap 'exit 130' INT TERM HUP
   if [ -z "$(read_state courant)" ]; then
-    problem "aucun déploiement réussi"
+    if [ -n "$(read_state echec)" ]; then problem "premier déploiement non abouti"; else problem "aucun déploiement réussi"; fi
   elif in_service && operation_running; then
     note "$(read_state operation) en cours, services non contrôlés"
   else

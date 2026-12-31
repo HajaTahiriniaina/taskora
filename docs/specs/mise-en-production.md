@@ -111,7 +111,7 @@ Aucun déploiement réel dans ce lot : ni serveur, ni clé SSH, ni workflow qui 
 Règle : migrations compatibles avec la version précédente (ajouter d'abord, supprimer à la version suivante). Aucune table supprimée dans ce lot (F4 reste à part).
 
 ## Lot 5 : sauvegardes hors site et surveillance
-Scripts prêts, éprouvés sur une pile et un stockage jetables ; les comptes (stockage des copies, service d'alerte) sont à créer par l'utilisateur. Mode d'emploi : [production.md](../production.md), §6 à §9.
+Scripts prêts, éprouvés sur une pile et un stockage jetables ; buckets et service d'alerte sont à créer par l'utilisateur. Mode d'emploi : [production.md](../production.md).
 
 | Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
 |---|---|---|---|
@@ -130,9 +130,30 @@ Scripts prêts, éprouvés sur une pile et un stockage jetables ; les comptes (s
 Choix :
 - restic, en image épinglée : chiffrement sur le serveur, rétention et contrôle intégrés.
 - Un ancien message d'outbox en échec (plus de 24 h) et l'absence de copie configurée sont des rappels, pas des alertes : une alerte permanente masquerait la panne suivante.
-- Les fichiers joints reposent sur les versions du bucket S3 (30 jours), sans copie chez un autre fournisseur.
+- Les fichiers joints reposent sur les versions du bucket S3 (30 jours), sans seconde copie ; avec `STORAGE_DRIVER=local`, ils partent dans chaque copie (SC-PROD-520).
+- Copies et fichiers peuvent être dans le même compte S3 : deux buckets, deux clés. Limite : perdre le compte perd les deux.
 
 Non prouvé en CI : les vrais fournisseurs, l'application de la règle d'expiration par S3, la réponse 403 de S3 sans `s3:ListBucket` (documentation d'AWS, comportement du code lu), la durée d'une vraie reprise.
+
+## Lot 5 bis : petit serveur, seul achat
+Décisions : un petit VPS est le seul achat. Nom prêté par l'hébergeur ou sous-domaine gratuit, jamais une adresse IP ; copies dans le compte S3 existant ; service d'alerte gratuit ou aucun ; fichiers joints sur S3 (conseillé) ou sur le disque du serveur ; images amd64 seulement.
+
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-PROD-512 | critique | Étant donné un premier déploiement en échec, quand on lance `compose`, `backup`, une copie ou la surveillance, alors la version en échec est utilisée et aucun retour impossible n'est conseillé ; relancer le déploiement suffit. Une réparation de l'historique des migrations utilise toujours l'image de la version en échec | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-513 | critique | Étant donné le mode invitation dès le premier démarrage et une base vide, quand la commande de `docs/production.md` est lancée, alors le lien affiché crée le premier compte ; après `TASKORA_INVITERS`, ce compte peut inviter ; le lien de mot de passe s'obtient de même | pile jetable (DevOps) |
+| SC-PROD-514 | critique | Étant donné un bucket, une clé ou des droits faux, quand on déploie, alors l'essai d'écriture échoue avant tout changement, avec un message clair | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-515 | critique | Étant donné un nom d'exemple ou réservé, une adresse IP ou un e-mail fictif, quand la configuration est contrôlée, alors elle est refusée ; seule la CI l'admet, par une variable explicite, IP exceptée | contrôle CI (DevOps) |
+| SC-PROD-516 | important | Étant donné un serveur neuf, quand `deploy/init-env.sh` est lancé, alors un `.env` complet (secrets, paire VAPID, S3, copies) est écrit en 600, accepté par le contrôle, sans secret affiché ni `.env` écrasé | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-517 | important | Étant donné un processeur autre qu'amd64 ou un disque presque plein, quand on déploie, alors refus avant tout téléchargement ; après une réussite, seules restent les images de la version en service et de la précédente, aucune autre image n'est touchée | unitaire shell (DevOps) |
+| SC-PROD-518 | important | Étant donné un nom partagé avec d'autres, quand le site répond, alors HSTS ne vaut que pour ce nom, sans `includeSubDomains` ni `preload` | contrôle CI, pile jetable (DevOps) |
+| SC-PROD-519 | critique | Étant donné un petit serveur, quand 40 personnes travaillent, que 4 fichiers de 100 Mo, des images, des conversions, des imports à la limite, une purge, une copie et un déploiement passent, alors aucun arrêt OOM, aucun redémarrage, et chaque conteneur reste sous 90 % de sa limite | pile jetable (DevOps) |
+| SC-PROD-520 | critique | Étant donné `STORAGE_DRIVER=local`, quand le serveur est perdu, alors les fichiers joints reviennent de la dernière copie ; une copie sans eux est signalée | unitaire shell, pile jetable (DevOps) |
+| SC-PROD-521 | important | Étant donné un serveur Ubuntu neuf, quand `deploy/preparer-serveur.sh` est lancé une ou deux fois, alors Docker, pare-feu, mises à jour, mémoire d'échange et compte sont prêts ; le mot de passe SSH n'est coupé que si une clé existe | runner jetable (DevOps) |
+| SC-PROD-522 | important | Étant donné les commandes `aws` de la documentation, quand elles sont lues par `aws`, alors toutes sont valides et le préfixe des droits est celui du modèle | contrôle CI (DevOps) |
+| SC-PROD-523 | important | Étant donné une base en marche, quand un déploiement peut la remplacer, alors elle est sauvegardée avant ; une nouvelle version de MariaDB met ses tables système à niveau seule | unitaire shell, contrôle CI (DevOps) |
+
+Non prouvé en CI : un vrai VPS, Debian, le certificat de Let's Encrypt, le vrai S3 d'AWS, une vraie montée de version de MariaDB.
 
 ## Lot 6 : pages légales
 | Id | Priorité | Attendu | Validation (pôle) |

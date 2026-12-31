@@ -26,7 +26,13 @@ on_exit() {
       git -C "$ROOT" checkout -q "$RESTORE_HEAD" || echo "taskora: version du dépôt non remise." >&2
       echo "taskora: aucun conteneur n'a été modifié." >&2
     fi
-    echo "taskora: pour revenir à la dernière version qui marchait : deploy/taskora.sh rollback" >&2
+    if [ -n "$(read_state courant)" ]; then
+      echo "taskora: pour revenir à la dernière version qui marchait : deploy/taskora.sh rollback" >&2
+    else
+      echo "taskora: premier déploiement non abouti, rien à quoi revenir : corriger la cause, puis relancer la même commande." >&2
+      [ ! -f "$STATE/echec" ] \
+        || echo "taskora: état : deploy/taskora.sh compose ps ; journaux : deploy/taskora.sh compose logs --tail 100 caddy" >&2
+    fi
   fi
 }
 
@@ -47,6 +53,50 @@ prerequisites() {
   [ "$(printf '%s\n' 2.24.4 "$version" | sort -V | head -n 1)" = 2.24.4 ] \
     || die "docker compose $version : 2.24.4 au moins"
   [ -f "$ROOT/.env" ] || die ".env absent (.env.production.example)"
+}
+
+# Images publiées pour amd64 seulement ; place pour une version de plus, avant de rien tirer.
+check_host() {
+  local arch root free need
+  arch="$(docker info -f '{{.Architecture}}')" || die "Docker ne répond pas"
+  case "$arch" in
+    x86_64 | amd64) ;;
+    *) die "processeur $arch : les images n'existent que pour amd64 (x86-64)" ;;
+  esac
+  need="$(number TASKORA_DISK_MIN_GB 8)" || exit 1
+  root="$(docker info -f '{{.DockerRootDir}}')"
+  free="$(df -Pk "$root" | awk 'NR == 2 { printf "%d", $4 / 1048576 }')"
+  [[ "$free" =~ ^[0-9]+$ ]] || die "espace libre illisible ($root)"
+  [ "$free" -ge "$need" ] || die "$free Go libres sur le disque, $need Go nécessaires (docs/production.md, « Disque plein »)"
+}
+
+# Écriture, lecture et suppression d'un objet, avec la version demandée et avant tout changement.
+check_storage() {
+  local seen
+  [ "$(get STORAGE_DRIVER)" = s3 ] || return 0
+  if ! seen="$(docker compose run --rm -T --no-deps attachment --attachment.storage-check 2>&1)"; then
+    printf '%s\n' "$seen" | tail -n 15 >&2
+    die "le stockage S3 est refusé : contrôler bucket, région, préfixe et clé (AWS_S3_*, ATTACHMENT_AWS_*) et ses droits (deploy/s3/droits-fichiers.json)"
+  fi
+  say "stockage S3 vérifié"
+}
+
+# Garde la version en service et la précédente. Jamais une autre image que celles de TASKORA_IMAGE_PREFIX.
+clean_images() {
+  local prefix image name tag names
+  prefix="$(get TASKORA_IMAGE_PREFIX)"
+  [ -n "$prefix" ] || return 0
+  names=" $(deploy/build-images.sh --list | tr '\n' ' ')"
+  while IFS= read -r image; do
+    case "$image" in "$prefix"-*:*) ;; *) continue ;; esac
+    tag="${image##*:}"
+    name="${image#"$prefix"-}"
+    name="${name%:*}"
+    case "$names" in *" $name "*) ;; *) continue ;; esac
+    [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || continue
+    if [ "$tag" = "$(read_state courant)" ] || [ "$tag" = "$(read_state precedent)" ]; then continue; fi
+    docker image rm "$image" > /dev/null 2>&1 || say "image encore utilisée, gardée : $image"
+  done <<< "$(docker image ls --format '{{.Repository}}:{{.Tag}}')"
 }
 
 # Place le dépôt sur le SHA demandé ; la version quittée est remise en cas d'échec avant tout changement.
@@ -150,7 +200,10 @@ success() {
 # Une tâche unique par commande : les migrations jouées sont bien celles de la version demandée.
 migrate() {
   STEP=migration
+  # Reste après un retour : la réparation de l'historique demande les migrations de cette version.
+  write_state migration "$TASKORA_SHA"
   docker compose run --rm -T db-schema
+  rm -f "$STATE/migration"
   docker compose run --rm -T --no-deps db-init
 }
 
@@ -169,7 +222,7 @@ backup() { # étiquette
 }
 
 deploy() { # sha
-  local apps
+  local apps saved=""
   begin deploy "$1"
   prerequisites
   STEP=version
@@ -177,15 +230,27 @@ deploy() { # sha
   STEP=configuration
   deploy/check-config.sh .env
   docker compose config -q
+  STEP=serveur
+  check_host
   STEP=images
   docker compose pull -q
+  STEP=stockage
+  check_storage
   # À partir d'ici, des conteneurs changent.
   RESTORE_HEAD=""
   write_state echec "$1"
+  # Une base en marche est sauvegardée avant d'être remplacée : sa montée de version ne se défait pas.
+  if docker compose exec -T database healthcheck.sh --connect --innodb_initialized > /dev/null 2>&1; then
+    STEP=sauvegarde
+    backup "$1"
+    saved=oui
+  fi
   STEP=base
   docker compose up -d --wait --wait-timeout 300 database
-  STEP=sauvegarde
-  backup "$1"
+  if [ -z "$saved" ]; then
+    STEP=sauvegarde
+    backup "$1"
+  fi
   # Gardée tant qu'aucun déploiement ni restauration n'aboutit : des essais répétés ne l'effacent pas.
   [ -f "$STATE/sauvegarde-protegee" ] || write_state sauvegarde-protegee "$BACKUP_FILE"
   rotate_local
@@ -198,6 +263,7 @@ deploy() { # sha
   start_apps $apps
   rm -f "$STATE/sauvegarde-protegee"
   success
+  clean_images || true
 }
 
 # Ne touche ni à la base, ni à db-init, ni aux volumes. Les migrations restent compatibles avec la
@@ -256,7 +322,7 @@ restore() { # fichier --oui
 }
 
 main() {
-  local command="${1:-}"
+  local command="${1:-}" failed
   [ "$#" -eq 0 ] || shift
   cd "$ROOT"
   umask 077
@@ -287,6 +353,16 @@ main() {
       ;;
     compose)
       in_service
+      # « db-schema repair » compare l'historique aux migrations de l'image : celles de la version en échec.
+      failed="$(read_state migration)"
+      case " $* " in
+        *" db-schema "*)
+          if [ -n "$failed" ]; then
+            export TASKORA_SHA="$failed"
+            say "db-schema de la version en échec : $failed" >&2
+          fi
+          ;;
+      esac
       exec docker compose "$@"
       ;;
     *) die "usage : deploy/taskora.sh deploy|rollback|backup|restore|status|compose" ;;

@@ -46,7 +46,7 @@ INTERNAL_SECRET_IMPORT_TO_ATTACHMENT SIGNUP_INVITE_SECRET"
 driver="$(get STORAGE_DRIVER)"
 case "$driver" in
   s3) SECRETS="$SECRETS ATTACHMENT_AWS_SECRET_ACCESS_KEY" ;;
-  local) echo "ATTENTION : fichiers sur le volume local du serveur (STORAGE_DRIVER=local), le choix retenu est s3." >&2 ;;
+  local) echo "ATTENTION : fichiers joints sur le disque du serveur (STORAGE_DRIVER=local) : seules les copies hors site les protègent." >&2 ;;
   *) refuse "STORAGE_DRIVER doit valoir s3 ou local" ;;
 esac
 
@@ -105,14 +105,30 @@ case "$(get TASKORA_REGISTRATION)" in
 esac
 
 # ---- adresse publique et certificat ----
+# Noms réservés, sans certificat possible. TASKORA_DOMAINE_FICTIF=oui les admet : piles jetables de la CI seulement.
+fictional() { # nom
+  [ "$(get TASKORA_DOMAINE_FICTIF)" != oui ] || return 1
+  [[ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" =~ (^|\.)(test|example|invalid|localhost|local|lan|internal|home|example\.(com|net|org))$ ]]
+}
 if required TASKORA_DOMAIN; then
-  [[ "$(get TASKORA_DOMAIN)" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || refuse "TASKORA_DOMAIN doit être un nom de domaine seul"
+  domain="$(get TASKORA_DOMAIN)"
+  if ! [[ "$domain" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]]; then
+    refuse "TASKORA_DOMAIN doit être un nom de domaine seul"
+  elif [[ "$domain" =~ \.[0-9]+$ ]]; then
+    refuse "TASKORA_DOMAIN : une adresse IP n'est pas prise en charge, il faut un nom (docs/production.md, §2)"
+  elif fictional "$domain"; then
+    refuse "TASKORA_DOMAIN est encore un nom d'exemple : mettre le vrai nom du serveur"
+  fi
 fi
 [ "$(get TASKORA_PUBLIC_URL)" = "https://$(get TASKORA_DOMAIN)" ] \
   || refuse "TASKORA_PUBLIC_URL doit valoir https://<TASKORA_DOMAIN>, sans chemin ni « / » final"
 if required TASKORA_ACME_EMAIL; then
   [[ "$(get TASKORA_ACME_EMAIL)" =~ ^(internal|[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+)$ ]] \
-    || refuse "TASKORA_ACME_EMAIL doit être une adresse e-mail (ou internal, certificat non reconnu)"
+    || refuse "TASKORA_ACME_EMAIL doit être une adresse e-mail"
+  if [ "$(get TASKORA_DOMAINE_FICTIF)" != oui ] \
+    && { [ "$(get TASKORA_ACME_EMAIL)" = internal ] || fictional "$(get TASKORA_ACME_EMAIL | sed 's/.*@//')"; }; then
+    refuse "TASKORA_ACME_EMAIL doit être une vraie adresse e-mail"
+  fi
 fi
 
 # ---- images ----
@@ -172,6 +188,7 @@ if [ "$driver" = s3 ]; then
     required "$name" || true
   done
   required TASKORA_STORAGE_ORIGIN || true
+  [[ "$(get AWS_S3_PREFIX)" =~ ^[A-Za-z0-9._/-]*$ ]] || refuse "AWS_S3_PREFIX : lettres, chiffres, « . », « _ », « - » et « / »"
 fi
 # Recopiée dans la CSP de nginx : des origines seules, sans chemin ni autre caractère.
 origins="$(get TASKORA_STORAGE_ORIGIN)"
@@ -201,7 +218,7 @@ if [ -n "$backups" ]; then
   [ -n "$(get BACKUP_PING_URL)" ] \
     || echo "ATTENTION : BACKUP_PING_URL vide, l'arrêt des sauvegardes hors site ne préviendra personne." >&2
 else
-  echo "ATTENTION : production SANS SAUVEGARDE HORS SITE (BACKUP_*) : la perte du serveur perd la base." >&2
+  echo "ATTENTION : production SANS SAUVEGARDE HORS SITE (BACKUP_*) : la perte du serveur perd la base$([ "$driver" != local ] || echo " et les fichiers joints")." >&2
 fi
 [ -n "$(get MONITOR_PING_URL)" ] \
   || echo "ATTENTION : production SANS ALERTE (MONITOR_PING_URL) : une panne ne préviendra personne." >&2

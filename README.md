@@ -109,22 +109,7 @@ rm vapid.pem
 
 La première valeur va dans `NOTIFICATION_VAPID_PUBLIC_KEY`, la seconde dans `NOTIFICATION_VAPID_PRIVATE_KEY` ; `NOTIFICATION_VAPID_SUBJECT` est une adresse `mailto:`. Ne pas les changer ensuite : les appareils abonnés ne recevraient plus rien.
 
-Droits IAM minimaux pour la clé (remplacer le bucket / préfixe) :
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [{
-    "Effect": "Allow",
-    "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
-    "Resource": "arn:aws:s3:::mon-bucket-taskora/taskora/*"
-  }, {
-    "Effect": "Allow",
-    "Action": "s3:ListBucket",
-    "Resource": "arn:aws:s3:::mon-bucket-taskora"
-  }]
-}
-```
+Droits IAM minimaux de la clé : [deploy/s3/droits-fichiers.json](deploy/s3/droits-fichiers.json) (remplacer `BUCKET`, et `PREFIXE` par la valeur de `AWS_S3_PREFIX`). Commandes complètes : [docs/production.md](docs/production.md), étape 4.
 
 Le bucket peut garder « Bloquer tout accès public » activé ; aucune configuration CORS n’est nécessaire (les images sont chargées par des balises `<img>`). Les objets sont chiffrés côté serveur (SSE-S3). `AWS_S3_ENDPOINT` permet d’utiliser un service compatible S3 (Scaleway, OVH, Cloudflare R2…). La CSP de l’application autorise l’origine du stockage (aperçus PDF, vidéo, audio) : `web` la déduit de ces variables à son démarrage ; `TASKORA_STORAGE_ORIGIN` ne sert qu’à l’imposer.
 

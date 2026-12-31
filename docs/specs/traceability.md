@@ -778,5 +778,17 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-PROD-509 | Perte totale du serveur, droits S3 | critique | transverse | pile jetable | DevOps | `sauvegarde-check.sh` ; `exploitation-check.sh` ; vrais fournisseurs non éprouvés | CI de la PR (31/12/2026) |
 | SC-PROD-510 | Production sans copie ni alerte | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-511 | Aucun secret, verrou commun | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-512 | Premier déploiement en échec | critique | transverse | unitaire shell, pile jetable | DevOps | `test-premier-deploiement.sh` ; `test-sauvegarde-surveillance.sh` ; `petit-vps-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-513 | Premier compte par la commande du serveur | critique | transverse | pile jetable | DevOps | `petit-vps-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-514 | S3 essayé avant de déployer | critique | transverse | unitaire shell, pile jetable | DevOps | `test-premier-deploiement.sh` ; `petit-vps-check.sh` ; vrai S3 non éprouvé | CI de la PR (31/12/2026) |
+| SC-PROD-515 | Adresse d'exemple ou IP refusée | critique | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-516 | `.env` complet par une commande | important | transverse | unitaire shell, pile jetable | DevOps | `test-init-env.sh` ; `petit-vps-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-517 | amd64, place libre, anciennes images | important | transverse | unitaire shell | DevOps | `test-premier-deploiement.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-518 | HSTS sur un nom partagé | important | transverse | contrôle CI, pile jetable | DevOps | `compose-check.sh` ; `petit-vps-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-519 | Mémoire d'un petit serveur | critique | transverse | pile jetable | DevOps | `memoire-check.py` ; `compose-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-520 | Fichiers locaux dans les copies | critique | transverse | unitaire shell, pile jetable | DevOps | `test-sauvegarde-surveillance.sh` ; `sauvegarde-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-521 | Préparation du serveur | important | transverse | runner jetable | DevOps | `preparer-serveur-check.sh` (Ubuntu ; Debian non éprouvé) | CI de la PR (31/12/2026) |
+| SC-PROD-522 | Commandes aws et droits | important | transverse | contrôle CI | DevOps | `exploitation-check.sh` | CI de la PR (31/12/2026) |
+| SC-PROD-523 | Base sauvegardée avant remplacement | important | transverse | unitaire shell, contrôle CI | DevOps | `test-premier-deploiement.sh` ; `compose-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-601, 602, 604 | Pages légales, `legal.json`, aucun hôte tiers | critique | web | unitaire, e2e | Frontend | `legal-pages.component.spec.ts` ; `legal-info.service.spec.ts` ; `e2e/legal.spec.ts` ; `legal-local-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-603 | Confidentialité fidèle au code | important | web | relecture | Frontend | `privacy.component.spec.ts` ; relue par Paul ; validation de l'utilisateur à faire | CI de la PR (31/12/2026) |

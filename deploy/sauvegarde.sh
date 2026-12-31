@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # Copies hors site de la base, chiffrées sur le serveur avant l'envoi (restic), SUR LE SERVEUR
-# (docs/production.md, §6). Dépôt S3 ou compatible chez un AUTRE fournisseur : BACKUP_* du .env.
+# (docs/production.md). Dépôt S3 ou compatible, hors du serveur : BACKUP_* du .env.
 # Usage : deploy/sauvegarde.sh initialiser        une seule fois : crée le dépôt chiffré
 #         deploy/sauvegarde.sh envoyer            copie, puis nettoyage selon la rétention
 #         deploy/sauvegarde.sh lister
 #         deploy/sauvegarde.sh recuperer [copie]  sans argument : la dernière ; rien n'est restauré
 #         deploy/sauvegarde.sh verifier           restaure la dernière copie dans une base jetable
-# Une copie contient la base, legal.json et la version déployée. JAMAIS le .env : à garder hors du serveur,
+#         deploy/sauvegarde.sh restaurer-fichiers [copie]   STORAGE_DRIVER=local : remet les fichiers joints
+#                                                 manquants, n'en efface aucun
+# Une copie contient la base, legal.json, la version déployée et, avec STORAGE_DRIVER=local, les fichiers
+# joints (avec s3, ils sont protégés par les versions de leur bucket). JAMAIS le .env : à garder hors du serveur,
 # avec BACKUP_PASSWORD, sans lequel aucune copie n'est lisible.
 set -euo pipefail
 
@@ -21,6 +24,8 @@ STEP=controle
 WORK=""
 CONTAINER=""
 SIGNAL=""
+# Compte et montages de restic : celui de l'appelant, sauf pour le volume des fichiers joints.
+RUN_AS=(--user "$(id -u):$(id -g)")
 
 on_exit() {
   local code=$?
@@ -76,7 +81,7 @@ prepare() {
 # Sans journal Docker : « dump » écrit la base en clair sur sa sortie.
 restic() {
   local code=0
-  docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
+  docker run --rm "${RUN_AS[@]}" --read-only --tmpfs /tmp --cap-drop ALL \
     --security-opt no-new-privileges --memory 1g --log-driver none --hostname taskora \
     -v "$WORK/secrets:/secrets:ro" -v "$WORK/donnees:/donnees:ro" \
     -e RESTIC_REPOSITORY_FILE=/secrets/depot -e RESTIC_PASSWORD_FILE=/secrets/mot-de-passe \
@@ -110,6 +115,28 @@ legal_file() {
   printf '%s' "$legal"
 }
 
+# Volume des fichiers joints (STORAGE_DRIVER=local). Ils appartiennent au compte du service : root, avec les
+# seuls droits de lire, ou de remettre des fichiers.
+mount_files() { # ro | rw
+  local volume
+  volume="$(docker compose config --format json | jq -r '.volumes.uploads.name // empty')"
+  if [ -z "$volume" ] || ! docker volume inspect "$volume" > /dev/null 2>&1; then
+    die "volume des fichiers joints introuvable (déployer d'abord)"
+  fi
+  if [ "$1" = ro ]; then
+    RUN_AS=(--user 0:0 --cap-add DAC_READ_SEARCH -v "$volume:/fichiers:ro")
+  else
+    RUN_AS=(--user 0:0 --cap-add DAC_READ_SEARCH --cap-add DAC_OVERRIDE --cap-add CHOWN --cap-add FOWNER
+      -v "$volume:/fichiers")
+  fi
+}
+local_files() { [ "$(get STORAGE_DRIVER)" = local ]; }
+snapshot() { # copie voulue ; rend sa description JSON
+  [[ "$1" =~ ^(latest|[0-9a-f]{8,64})$ ]] || die "identifiant de copie invalide (deploy/sauvegarde.sh lister)"
+  restic snapshots --json --host taskora --tag taskora "$1" | jq -c '.[-1] // empty'
+}
+with_files() { jq -e '(.paths // []) | index("/fichiers") != null' <<< "$1" > /dev/null; }
+
 begin() { # action
   SIGNAL=oui
   in_service
@@ -125,7 +152,7 @@ initialiser() {
 }
 
 envoyer() {
-  local daily weekly monthly
+  local daily weekly monthly paths=(/donnees)
   begin
   daily="$(number BACKUP_KEEP_DAILY 7)"
   weekly="$(number BACKUP_KEEP_WEEKLY 4)"
@@ -138,7 +165,11 @@ envoyer() {
   cat "$(legal_file)" > "$WORK/donnees/legal.json" || die "legal.json illisible"
   printf '%s\n' "$TARGET" > "$WORK/donnees/version"
   STEP=envoi
-  restic backup --quiet --host taskora --tag taskora --tag "$TARGET" /donnees
+  if local_files; then
+    mount_files ro
+    paths+=(/fichiers)
+  fi
+  restic backup --quiet --host taskora --tag taskora --tag "$TARGET" "${paths[@]}"
   write_state derniere-copie "$(date +%s)"
   say "copie envoyée"
   # Seulement après un envoi réussi : une panne n'efface jamais les bonnes copies.
@@ -158,11 +189,11 @@ lister() {
 }
 
 recuperer() { # [identifiant]
-  local wanted="${1:-latest}" id out file
-  [[ "$wanted" =~ ^(latest|[0-9a-f]{8,64})$ ]] || die "identifiant de copie invalide (deploy/sauvegarde.sh lister)"
+  local copy id out file
   STEP=depot
-  id="$(restic snapshots --json --host taskora --tag taskora "$wanted" | jq -r '.[-1].short_id // empty')"
-  [ -n "$id" ] || die "copie introuvable (deploy/sauvegarde.sh lister)"
+  copy="$(snapshot "${1:-latest}")"
+  [ -n "$copy" ] || die "copie introuvable (deploy/sauvegarde.sh lister)"
+  id="$(jq -r .short_id <<< "$copy")"
   STEP=recuperation
   out="$STATE/recuperation-$id"
   mkdir -p "$out"
@@ -175,6 +206,24 @@ recuperer() { # [identifiant]
   say "copie $id récupérée dans $out (données personnelles, à effacer après usage)"
   echo "Serveur neuf seulement : remettre legal.json en place, puis deploy/taskora.sh deploy $(cat "$out/version")"
   echo "Restaurer (REMPLACE le contenu de la base) : deploy/taskora.sh restore $out/base.sql.gz --oui"
+  if with_files "$copy"; then echo "Puis remettre les fichiers joints : deploy/sauvegarde.sh restaurer-fichiers $id"; fi
+}
+
+restaurer_fichiers() { # [identifiant]
+  local copy id
+  local_files || die "fichiers joints sur S3 : ils ne sont pas dans les copies, voir deploy/s3/retablir.sh"
+  in_service
+  STEP=verrou
+  lock "${TASKORA_LOCK_WAIT:-900}" || die "une autre opération est en cours ($(read_state operation))"
+  STEP=depot
+  copy="$(snapshot "${1:-latest}")"
+  [ -n "$copy" ] || die "copie introuvable (deploy/sauvegarde.sh lister)"
+  id="$(jq -r .short_id <<< "$copy")"
+  with_files "$copy" || die "la copie $id ne contient pas les fichiers joints"
+  STEP=fichiers
+  mount_files rw
+  restic restore "$id:/fichiers" --target /fichiers --overwrite if-changed
+  say "fichiers joints de la copie $id remis en place"
 }
 
 # Tables identiques ; chaque nombre de lignes entre ceux relevés juste avant et juste après la copie.
@@ -206,6 +255,9 @@ verifier() {
   begin
   STEP=depot
   restic check --read-data --quiet
+  if local_files; then
+    with_files "$(snapshot latest)" || die "la dernière copie ne contient pas les fichiers joints"
+  fi
   STEP=recuperation
   mkdir "$dir"
   for file in base.sql releve-avant releve-apres; do
@@ -242,11 +294,11 @@ verifier() {
 }
 
 main() {
-  local command="${1:-}" usage="usage : deploy/sauvegarde.sh initialiser|envoyer|lister|recuperer [copie]|verifier"
+  local command="${1:-}" usage="usage : deploy/sauvegarde.sh initialiser|envoyer|lister|recuperer [copie]|verifier|restaurer-fichiers [copie]"
   [ "$#" -eq 0 ] || shift
   case "$command" in
     initialiser | envoyer | lister | verifier) [ "$#" -eq 0 ] || die "$usage" ;;
-    recuperer) [ "$#" -le 1 ] || die "$usage" ;;
+    recuperer | restaurer-fichiers) [ "$#" -le 1 ] || die "$usage" ;;
     *) die "$usage" ;;
   esac
   cd "$ROOT"
@@ -256,7 +308,7 @@ main() {
   trap 'exit 130' INT TERM HUP
   ACTION="$command"
   prepare
-  "$command" "$@"
+  "${command//-/_}" "$@"
 }
 
 main "$@"; exit
