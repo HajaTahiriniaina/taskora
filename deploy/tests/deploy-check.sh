@@ -68,7 +68,8 @@ refused() { # libellé, commande… : code non nul et commande de retour annonc�
   echo "OK : $label refusé, retour annoncé"
 }
 
-# Quatre commits : A, B (sans changement), C (db-init en échec), D (images jamais publiées).
+# Cinq commits : A, B (sans changement), C (db-init en échec), D (images jamais publiées),
+# E (migration de taskora en échec, image db-schema construite depuis E).
 A="$(git rev-parse HEAD)"
 B="$(commit 'ci: B')"
 echo 'exit 1' > "$work/init"
@@ -76,6 +77,10 @@ sed -i "1r $work/init" docker/mariadb/initdb.d/10-taskora-init.sh
 C="$(commit 'ci: C, db-init en échec')"
 git checkout -q "$B"
 D="$(commit 'ci: D, sans images')"
+git checkout -q "$B"
+echo 'SELECT 1 FROM ci_table_absente;' > docker/mariadb/migrations/V999__ci_echec.sql
+git add docker/mariadb/migrations/V999__ci_echec.sql
+E="$(commit 'ci: E, migration en échec')"
 git checkout -q "$A"
 
 echo "--- images de A, étiquetées aussi pour B et C (SC-PROD-301)"
@@ -84,6 +89,12 @@ deploy/build-images.sh --verify "$PREFIX" "$A"
 for name in $(deploy/build-images.sh --list); do docker push -q "$PREFIX-$name:$A" > /dev/null; done
 tag_images "$A" "$B"
 tag_images "$A" "$C"
+# Pour E, seule db-schema diffère : elle porte la migration fautive.
+tag_images "$A" "$E"
+git checkout -q "$E"
+deploy/build-images.sh "$PREFIX" "$E" db-schema
+docker push -q "$PREFIX-db-schema:$E" > /dev/null
+git checkout -q "$A"
 
 echo "--- premier déploiement (SC-PROD-302)"
 refused "retour sans déploiement antérieur" "$TOOL" rollback
@@ -120,6 +131,15 @@ refused "db-init en échec" "$TOOL" deploy "$C"
 check "services applicatifs ni recréés ni remplacés" "$(for s in $APP; do container "$s"; done)" "$before_apps"
 apps_on "$B"
 
+echo "--- migration en échec (SC-PROD-404)"
+before="$(ids)"
+refused "migration en échec" "$TOOL" deploy "$E"
+grep -qF 'ÉCHEC de « flyway migrate »' "$work/out" || fail "échec d'une autre cause que la migration"
+grep -qF "à l'étape « migration »" "$work/out" || fail "étape fautive non nommée"
+check "aucun conteneur touché" "$(ids)" "$before"
+apps_on "$B"
+check "services toujours en service" "$(login temoin@exemple.test)" 200
+
 echo "--- retour après un échec : la dernière version qui marchait (SC-PROD-303)"
 database="$(container database)"
 data="$(volumes)"
@@ -143,4 +163,4 @@ apps_on "$A"
 
 cat var/deploiements.log
 check "lignes du journal (réussites)" "$(grep -c ' ok$' var/deploiements.log)" 5
-check "lignes du journal (échecs)" "$(grep -c ' echec' var/deploiements.log)" 4
+check "lignes du journal (échecs)" "$(grep -c ' echec' var/deploiements.log)" 5

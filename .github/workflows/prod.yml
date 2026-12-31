@@ -29,6 +29,9 @@ jobs:
       - name: SC-PROD-301, paquet public détecté
         if: ${{ !cancelled() }}
         run: deploy/tests/test-check-private.sh
+      - name: SC-PROD-301, publication à la main et liste complète
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-publication.sh
       - name: SC-PROD-202 et 206
         if: ${{ !cancelled() }}
         run: deploy/tests/compose-check.sh
