@@ -151,7 +151,7 @@ Bilan : 142 couverts, 8 figés, 8 sans objet (front), 0 trou.
 | SC-COMMENT-006 | secondaire | couvert | `HtmlSanitizerCorpusTest#linksAreForced` | board-build |
 | SC-COMMENT-007 | critique | couvert | `CommentFilesIT#oneOfThree` | board-build |
 | SC-COMMENT-008 | critique | couvert | `DeleteCommentIT#concurrentDeletes` | board-build |
-| SC-COMMENT-009 | important | couvert | `DeleteCommentIT#cascades` | board-build |
+| SC-COMMENT-009 | critique (révisé le 31/12/2026) | couvert | `DeleteCommentIT#cascades`, `CommentFileReleaseIT#exactMessage` | board-build |
 | SC-COMMENT-010 | secondaire | couvert | `AddCommentIT#externalAuthorReadBack` | board-build |
 | SC-COMMENT-011 | secondaire | sans objet (front, sans miroir) | en partie seulement : e2e `SC-CARD-041` (`board-card-fields.spec.ts`) affiche un Markdown hérité ; mise en forme et conversion à la modification non vérifiées | — |
 | SC-COMMENT-012 | important | couvert | `CommentBodyIT#longTextTruncated` | board-build |
