@@ -115,7 +115,7 @@ jobs:
           # prettier, lint et tests la couvrent dans mobile.yml.
           # signup-token : vecteurs du jeton d'inscription, lus par les tests unitaires du front.
           frontend="$(files="$(printf '%s\n' "$files" | grep -v '^frontend/projects/mobile/' || true)"; match '^(frontend/|docs/contracts/fixtures/signup-token/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
-          controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|\.github/scripts/|\.github/workflows/controles\.yml$)')"
+          controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|services/attachment-service/src/test/resources/storage-origins\.csv$|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # mobile (frontend.md §13.3), plus les outils CI de ses parcours.

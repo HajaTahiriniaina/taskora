@@ -1,0 +1,10 @@
+# Origine des redirections d'attachment-service vers S3, lue par S3DeliveryOriginTest (ce que le service envoie)
+# et par .github/scripts/entetes-stockage-compose-check.sh (ce que la CSP de web autorise) : SC-PROD-205.
+# bucket;région;point d'accès;URL publique;origine présignée;origine publique
+exemple;eu-west-3;;;https://exemple.s3.eu-west-3.amazonaws.com;
+exemple;us-east-1;;;https://exemple.s3.amazonaws.com;
+exemple.fichiers;eu-west-3;;;https://s3.eu-west-3.amazonaws.com;
+exemple;eu-west-3;;https://cdn.exemple.test/;https://exemple.s3.eu-west-3.amazonaws.com;https://cdn.exemple.test
+exemple;eu-west-3;;https://cdn.exemple.test/dossier;https://exemple.s3.eu-west-3.amazonaws.com;https://cdn.exemple.test
+exemple;fr-par;https://s3.fr-par.exemple.test;;https://s3.fr-par.exemple.test;
+exemple;eu-west-3;http://s3.exemple.test:9090;;http://s3.exemple.test:9090;
