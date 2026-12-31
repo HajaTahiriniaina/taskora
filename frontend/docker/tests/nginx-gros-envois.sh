@@ -35,7 +35,7 @@ red() {
   failures=$((failures + 1))
 }
 cleanup() {
-  for name in caddy web gateway; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
+  for name in caddy web temoin gateway; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
   docker network rm "$NET" > /dev/null 2>&1 || true
   if [ -n "$TMP" ]; then rm -rf "$TMP"; fi
 }
@@ -69,7 +69,8 @@ done
   fail "web ne relaie pas à la gateway"
 }
 
-disk_kib() { docker exec "$PREFIX-web" df -k /var/cache/nginx | awk 'END { print $3 }'; }
+MEASURED=web # conteneur mesuré
+disk_kib() { docker exec "$PREFIX-$MEASURED" df -k /var/cache/nginx | awk 'END { print $3 }'; }
 count() { grep -cxF -- "$2" "$1" || true; } # fichier de codes, code
 tally() { sort "$1" | uniq -c | tr -s ' \n' ' '; }
 base_kib="$(disk_kib)"
@@ -149,14 +150,34 @@ done
 echo "(d) joué : corps de plus de 2 Mio réservés aux envois et à l'import."
 
 # ---------------------------------------------------------------- (e) SC-PROD-212
-for path in /api/attachments/1/content /uploads/a.bin; do
-  for _ in $(seq 1 40); do
-    curl -s -o /dev/null --max-time 10 --limit-rate 10k -H 'X-Forwarded-For: 203.0.113.60' "$BASE$path?taille=3000000" &
-  done
-  peak
-  echo "(e) 40 téléchargements lents de $path : $PEAK Mio sur le disque"
-  [ "$PEAK" -le 1 ] || red "(e) $path : $PEAK Mio écrits par des téléchargements lents"
+# 100 Mo chacun, bien plus que les tampons du noyau. Témoin : même image sans « proxy_max_temp_file_size », pour
+# prouver que la mesure voit ces écritures.
+docker exec "$PREFIX-web" sed '/proxy_max_temp_file_size/d' /etc/nginx/conf.d/default.conf > "$TMP/temoin.conf"
+chmod 0644 "$TMP/temoin.conf"
+docker run -d --name "$PREFIX-temoin" --network "$NET" -p 127.0.0.1::80 --tmpfs /var/cache/nginx:size=2g \
+  -v "$TMP/temoin.conf":/etc/nginx/conf.d/default.conf:ro "$IMAGE" > /dev/null
+CONTROL="http://127.0.0.1:$(docker inspect -f '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$PREFIX-temoin")"
+for _ in $(seq 1 60); do
+  [ "$(curl -s --max-time 5 "$CONTROL/api/boards" || true)" = gateway ] && break
+  sleep 0.5
 done
+for path in /api/attachments/1/content /uploads/a.bin; do
+  for MEASURED in temoin web; do
+    url="$BASE"
+    [ "$MEASURED" = web ] || url="$CONTROL"
+    for _ in $(seq 1 10); do
+      curl -s -o /dev/null --max-time 12 --limit-rate 10k "$url$path?taille=100000000&rapide=1" &
+    done
+    peak
+    echo "(e) 10 téléchargements lents de $path, $MEASURED : $PEAK Mio sur le disque"
+    if [ "$MEASURED" = web ]; then
+      [ "$PEAK" -le 1 ] || red "(e) $path : $PEAK Mio écrits par des téléchargements lents"
+    else
+      [ "$PEAK" -ge 100 ] || red "(e) $path, témoin : la mesure ne voit que $PEAK Mio"
+    fi
+  done
+done
+MEASURED=web
 
 # ---------------------------------------------------------------- (f), (i) SC-PROD-213
 : > "$TMP/codes"

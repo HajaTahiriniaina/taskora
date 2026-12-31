@@ -2,7 +2,7 @@
 
 Chemin quelconque ; la chaîne de requête choisit le comportement :
   delai=N    attend N secondes avant de répondre ;
-  taille=N   répond N octets nuls, à 200 Kio/s.
+  taille=N   répond N octets nuls, à 200 Kio/s, ou sans attendre avec « rapide=1 ».
 Le corps reçu est lu en entier ; sa longueur est renvoyée dans X-Body-Length. Chaque requête écrit
 « MÉTHODE URI » sur la sortie standard, dès la réception des en-têtes.
 Avec la variable JETON, /api/me répond comme identity à travers la gateway : 200 pour « Bearer <JETON> »,
@@ -55,7 +55,8 @@ class Handler(BaseHTTPRequestHandler):
             block = min(size, CHUNK)
             self.wfile.write(bytes(block))
             size -= block
-            time.sleep(0.1)
+            if "rapide" not in query:
+                time.sleep(0.1)
 
     def answer_me(self):
         accepted = self.headers.get("Authorization") == "Bearer " + TOKEN
