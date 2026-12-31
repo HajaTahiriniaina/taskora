@@ -192,16 +192,19 @@ Lot 4 de la [mise en production](../specs/mise-en-production.md). Le service com
 |---|---|
 | `docker compose run --rm --no-deps db-schema check` | contrôle en lecture seule, Flyway non lancé |
 | `docker compose run --rm --no-deps db-schema` | contrôle, référence si absente, migrations (`migrate`) |
-| `docker compose run --rm --no-deps db-schema repair` | `flyway repair`, après correction d'une migration en échec |
+| `docker compose run --rm --no-deps db-schema repair` | `flyway repair`, après correction d'une migration en échec. Il réaligne aussi les sommes de contrôle : il accepterait une migration publiée puis modifiée, à ne jamais faire |
 
 **Mise à jour d'une pile existante**, dans cet ordre (avec les profils habituels, `COMPOSE_PROFILES`) :
 1. `docker compose build db-schema` (n'arrête rien ; sans ce build, l'ancienne image et ses anciennes migrations seraient rejouées) ;
 2. `docker compose run --rm --no-deps db-schema check` (lecture seule) ;
-3. sauvegarder la base ;
+3. sauvegarder la base, fichier non vide et terminé par `Dump completed` :
+   ```bash
+   mkdir -p ~/taskora-backups && ( umask 077; docker compose exec -T database sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb-dump -uroot --single-transaction --quick --routines --triggers --events --databases taskora' > ~/taskora-backups/avant-db-schema.sql ) && tail -n 1 ~/taskora-backups/avant-db-schema.sql
+   ```
 4. `docker compose run --rm --no-deps db-schema` ;
-5. le `docker compose up -d` habituel.
+5. `docker compose up -d --build`, avec les mêmes surcouches `-f` que d'habitude.
 
-`up -d` recrée les conteneurs **avant** de lancer les dépendances : une migration en échec pendant `up -d` laisserait les services arrêtés. Jouée d'abord (étape 4), elle les laisse tourner.
+`up -d` recrée les conteneurs **avant** de lancer les dépendances : une migration en échec pendant `up -d` laisserait les services arrêtés. Jouée d'abord (étape 4), elle les laisse tourner. `up -d --no-deps <service>` fonctionne avec ou sans référence posée, mais ne joue jamais `db-schema` : jouer l'étape 4 avant, dès qu'une version apporte une migration.
 
 CI (`retrait-schema.yml`) : `db-schema` (lint, image, `docker/mariadb/tools/test-db-schema.sh`, images faussées refusées), `db-schema-compose` (`.github/scripts/db-schema-compose-check.sh`, mutations refusées), `db-schema-pile` (`docker/mariadb/tools/test-db-schema-stack.sh`, mutation refusée).
 
