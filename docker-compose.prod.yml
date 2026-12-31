@@ -127,7 +127,9 @@ services:
   board:
     environment:
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
-      JDK_JAVA_OPTIONS: -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders
+      # Comme import : G1 rend au système, en une minute, le tas agrandi par un import.
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=53 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
+    mem_limit: 1152m
     logging: *logging
 
   attachment:
@@ -145,7 +147,7 @@ services:
 
   import:
     environment:
-      JDK_JAVA_OPTIONS: -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders
+      JDK_JAVA_OPTIONS: -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
     mem_limit: 1280m
     memswap_limit: 1280m
     logging: *logging
