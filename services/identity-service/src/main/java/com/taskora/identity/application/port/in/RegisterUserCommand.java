@@ -14,4 +14,10 @@ public record RegisterUserCommand(String name, String email, String password, St
   public RegisterUserCommand(String name, String email, String password) {
     this(name, email, password, null);
   }
+
+  /** Masqué : mot de passe, jeton et données personnelles ne sont jamais cités. */
+  @Override
+  public String toString() {
+    return "RegisterUserCommand[***]";
+  }
 }

@@ -29,6 +29,14 @@ public interface UserRepositoryPort {
   Optional<User> findById(UserId id);
 
   /**
+   * Comme {@link #findById}, en verrouillant la ligne jusqu'à la fin de la transaction en cours.
+   *
+   * @param id identifiant
+   * @return le compte dans son dernier état validé, s'il existe
+   */
+  Optional<User> findByIdForUpdate(UserId id);
+
+  /**
    * Indique si l'e-mail est déjà pris (collation : casse, accents, espaces finaux).
    *
    * @param email e-mail normalisé

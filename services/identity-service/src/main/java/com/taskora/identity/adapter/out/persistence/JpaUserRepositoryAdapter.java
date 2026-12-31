@@ -42,6 +42,11 @@ public class JpaUserRepositoryAdapter implements UserRepositoryPort {
   }
 
   @Override
+  public Optional<User> findByIdForUpdate(UserId id) {
+    return repository.findForUpdateById(id.value()).map(JpaUserRepositoryAdapter::toDomain);
+  }
+
+  @Override
   public boolean existsByEmail(Email email) {
     return repository.existsByEmail(email.value());
   }

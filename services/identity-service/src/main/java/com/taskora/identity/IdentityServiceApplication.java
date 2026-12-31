@@ -39,26 +39,23 @@ public class IdentityServiceApplication {
    * --identity.outbox-drain}, {@code --identity.invite=ADRESSE} ou {@code
    * --identity.reset-link=ADRESSE}, exécute la commande sans serveur web ni relais planifié.
    *
-   * <p>Une option apparentée aux deux commandes de lien mais mal écrite, répétée ou combinée à une
-   * autre commande est refusée avant tout contexte Spring, sans citer sa valeur.
+   * <p>Une option apparentée aux deux commandes de lien (avec deux tirets, un seul ou aucun, quelle
+   * que soit la casse) mais mal écrite, répétée ou combinée à une autre commande est refusée avant
+   * tout contexte Spring, sans citer sa valeur.
    *
    * @param args arguments de la ligne de commande Spring Boot
    * @return le code de sortie d'une commande ou d'un refus ; vide si le service a démarré
    */
   public static OptionalInt launch(String... args) {
-    List<String> linkOptions =
-        Arrays.stream(args)
-            .filter(a -> a.startsWith("--"))
-            .map(a -> a.substring(2).split("=", 2)[0])
-            .filter(IdentityServiceApplication::looksLikeLinkOption)
-            .toList();
+    List<String> linkArgs =
+        Arrays.stream(args).filter(IdentityServiceApplication::looksLikeLinkOption).toList();
     boolean batch =
         Arrays.stream(args)
             .anyMatch(a ->
                 a.startsWith("--identity.legacy-import")
                     || a.startsWith("--identity.outbox-drain"));
-    boolean link = !linkOptions.isEmpty();
-    if (link && (batch || linkOptions.size() > 1 || !isLinkOption(linkOptions.getFirst()))) {
+    boolean link = !linkArgs.isEmpty();
+    if (link && (batch || linkArgs.size() > 1 || !isLinkOption(linkArgs.getFirst()))) {
       System.err.println(
           "Commande refusée : --identity.invite=ADRESSE ou --identity.reset-link=ADRESSE, seule.");
       return OptionalInt.of(1);
@@ -69,12 +66,15 @@ public class IdentityServiceApplication {
       return OptionalInt.empty();
     }
     // Commande ponctuelle : sans serveur web ni relais planifié. L'option passe en argument :
-    // application.yml l'emporterait sur une propriété par défaut.
+    // application.yml l'emporterait sur une propriété par défaut. De même, une propriété
+    // spring.main.* écraserait setWebApplicationType : l'argument ajouté ici prime sur
+    // l'environnement et les propriétés système.
     app.setWebApplicationType(WebApplicationType.NONE);
     String[] commandArgs =
         Stream.concat(
-                Arrays.stream(args).filter(a -> !a.startsWith("--" + RELAY_PROPERTY + "=")),
-                Stream.of("--" + RELAY_PROPERTY + "=false"))
+                Arrays.stream(args).filter(a -> !isOverriddenByCommand(a)),
+                Stream.of(
+                    "--" + RELAY_PROPERTY + "=false", "--spring.main.web-application-type=none"))
             .toArray(String[]::new);
     try {
       ConfigurableApplicationContext context = app.run(commandArgs);
@@ -88,14 +88,22 @@ public class IdentityServiceApplication {
     }
   }
 
-  private static boolean looksLikeLinkOption(String name) {
-    String lower = name.toLowerCase(Locale.ROOT);
-    return lower.startsWith(AccountLinkRunner.INVITE_OPTION)
-        || lower.startsWith(AccountLinkRunner.RESET_OPTION);
+  private static boolean isOverriddenByCommand(String arg) {
+    return arg.startsWith("--" + RELAY_PROPERTY + "=")
+        || arg.toLowerCase(Locale.ROOT).startsWith("--spring.main.web");
   }
 
-  private static boolean isLinkOption(String name) {
-    return AccountLinkRunner.INVITE_OPTION.equals(name)
-        || AccountLinkRunner.RESET_OPTION.equals(name);
+  /** Les propriétés identity.invitations.* du service ne sont pas des commandes. */
+  private static boolean looksLikeLinkOption(String arg) {
+    String name = arg.replaceFirst("^-+", "").split("=", 2)[0].toLowerCase(Locale.ROOT);
+    return (name.startsWith("identity.reset") || name.startsWith("identity.invit"))
+        && !name.startsWith("identity.invitations.");
+  }
+
+  /** Seules écritures acceptées : deux tirets, nom exact, avec ou sans « = ». */
+  private static boolean isLinkOption(String arg) {
+    String name = arg.split("=", 2)[0];
+    return name.equals("--" + AccountLinkRunner.INVITE_OPTION)
+        || name.equals("--" + AccountLinkRunner.RESET_OPTION);
   }
 }
