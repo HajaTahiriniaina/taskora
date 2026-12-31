@@ -1,5 +1,5 @@
 #!/bin/bash
-# SC-PROD-501 à 511 : tests de deploy/sauvegarde.sh, deploy/surveillance.sh et de la rotation locale, avec
+# SC-PROD-501 à 512 et 520 : tests de deploy/sauvegarde.sh, deploy/surveillance.sh et de la rotation locale, avec
 # de faux docker, curl, df et openssl : ni conteneur, ni réseau, ni secret. Compatible bash 3.2 (macOS).
 # Usage : deploy/tests/test-sauvegarde-surveillance.sh ; code 0 si tout est vert.
 set -u -o pipefail
@@ -58,7 +58,9 @@ case " $* " in
         rm -rf "${FAUX:?}/copie"
         cp -R "$source" "$FAUX/copie" ;;
       dump) cat "$FAUX/copie/${last#/donnees/}" ;;
-      snapshots) case " $* " in *" --json "*) echo '[{"short_id":"abcd1234"}]' ;; *) echo "abcd1234 taskora" ;; esac ;;
+      snapshots) case " $* " in *" --json "*) 
+        if [ -f "$FAUX/copie-sans-fichiers" ]; then echo '[{"short_id":"abcd1234","paths":["/donnees"]}]'
+        else echo '[{"short_id":"abcd1234","paths":["/donnees","/fichiers"]}]'; fi ;; *) echo "abcd1234 taskora" ;; esac ;;
     esac ;;
   " compose version "*) echo 2.30.0 ;;
   " compose config --format json "*) cat "$FAUX/config.json" ;;
@@ -71,6 +73,7 @@ case " $* " in
       *) read_or releve "" ;;
     esac ;;
   " inspect "*) read_or "etat-${last#id-}" "running healthy 0 2020-01-01T00:00:00.123456789Z" ;;
+  " volume inspect "*) [ ! -f "$FAUX/volume-absent" ] ;;
   " info "*) echo / ;;
   " run -d "*) touch "$FAUX/mariadb-jetable"; echo identifiant ;;
   " exec "*" healthcheck.sh "*) exit 0 ;;
@@ -545,6 +548,49 @@ rm "$VAR/courant"
 run surveillance.sh
 fails "rien de déployé" "aucun déploiement"
 pinged "rien de déployé" "$PING_MONITOR/fail|*"
+
+# ---- SC-PROD-512 : premier déploiement non abouti ----
+fresh
+rm "$VAR/courant"
+echo "$SHA" > "$VAR/echec"
+alerts "premier déploiement non abouti" "premier déploiement"
+run sauvegarde.sh envoyer
+passes "copie pendant un premier déploiement non abouti"
+if [ "$(cat "$F/copie/version")" = "$SHA" ]; then ok; else bad "version de la copie"; fi
+
+# ---- SC-PROD-520 : fichiers joints sur le disque du serveur ----
+local_files() {
+  fresh
+  set_var STORAGE_DRIVER local
+  jq '.volumes.uploads.name = "essai_uploads"' "$F/config.json" > "$F/c" && mv "$F/c" "$F/config.json"
+}
+fresh
+run sauvegarde.sh envoyer
+if grep /fichiers "$F/args" > /dev/null; then bad "S3 : volume local copié"; else ok; fi
+run sauvegarde.sh restaurer-fichiers
+fails "S3 : rien à rétablir depuis les copies" "S3"
+local_files
+run sauvegarde.sh envoyer
+passes "envoi avec les fichiers locaux"
+grep -e '-v essai_uploads:/fichiers:ro .* backup .*/donnees /fichiers$' "$F/args" > /dev/null && ok || bad "volume des fichiers absent de la copie"
+run sauvegarde.sh recuperer
+passes "récupération avec fichiers"
+case "$O" in *"deploy/sauvegarde.sh restaurer-fichiers abcd1234"*) ok ;; *) bad "commande des fichiers non annoncée : $O" ;; esac
+run sauvegarde.sh verifier
+passes "vérification avec fichiers"
+run sauvegarde.sh restaurer-fichiers
+passes "fichiers rétablis"
+grep -e '-v essai_uploads:/fichiers .* restore abcd1234:/fichiers --target /fichiers' "$F/args" > /dev/null && ok || bad "rétablissement des fichiers"
+touch "$F/copie-sans-fichiers"
+run sauvegarde.sh restaurer-fichiers
+fails "copie sans fichiers" "ne contient pas"
+echo 1000 > "$VAR/derniere-verification"
+run sauvegarde.sh verifier
+fails "vérification d'une copie sans fichiers" "ne contient pas"
+verified "copie sans fichiers" non
+touch "$F/volume-absent"
+run sauvegarde.sh envoyer
+fails "volume absent" "volume"
 
 echo "sauvegarde et surveillance : $N OK, $K échec(s)"
 [ "$K" = 0 ] && [ "$N" -gt 0 ]

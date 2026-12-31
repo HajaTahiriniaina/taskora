@@ -24,6 +24,7 @@ umask 077
   echo "TASKORA_DOMAIN=taskora.exemple.test"
   echo "TASKORA_PUBLIC_URL=https://taskora.exemple.test"
   echo "TASKORA_ACME_EMAIL=internal"
+  echo "TASKORA_DOMAINE_FICTIF=oui"
   # Mode public : la pile de CI crée ses comptes par l'API, sans lien d'invitation.
   echo "TASKORA_REGISTRATION=public"
   echo "TASKORA_PUBLIC_REGISTRATION_ACCEPTED=oui"

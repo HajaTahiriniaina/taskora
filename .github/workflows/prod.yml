@@ -26,6 +26,12 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/publish-images.yml .github/workflows/ci.yml
       - name: SC-PROD-201 et 304
         run: deploy/tests/test-check-config.sh
+      - name: SC-PROD-512, 514, 517 et 523, déploiement avec de faux outils
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-premier-deploiement.sh
+      - name: SC-PROD-516, configuration écrite d'un coup
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-init-env.sh
       - name: SC-PROD-301, paquet public détecté
         if: ${{ !cancelled() }}
         run: deploy/tests/test-check-private.sh
@@ -38,7 +44,7 @@ jobs:
       - name: SC-PROD-501 à 508, échecs provoqués
         if: ${{ !cancelled() }}
         run: deploy/tests/test-sauvegarde-surveillance.sh
-      - name: SC-PROD-508 et 509, unités systemd et règles S3
+      - name: SC-PROD-508, 509 et 522, unités systemd, règles S3 et commandes aws
         if: ${{ !cancelled() }}
         run: deploy/tests/exploitation-check.sh
 
@@ -88,3 +94,46 @@ jobs:
         if: always()
         run: |
           [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose down -v --remove-orphans
+
+  serveur:
+    name: petit serveur jetable (S3, mode invitation, mémoire)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Registre local
+        run: >-
+          docker run -d --name registre -p 127.0.0.1:5000:5000
+          registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+      - name: Images
+        run: deploy/tests/petit-vps-check.sh images
+      - name: Exports Trello synthétiques
+        run: python3 -I .github/scripts/import-memory.py generate "$RUNNER_TEMP/exports"
+      - name: Mémoire et processeurs d'un petit serveur
+        run: deploy/tests/petit-vps-check.sh bornes
+      - name: SC-PROD-512 à 516, 518 et 519
+        run: deploy/tests/petit-vps-check.sh parcours "$RUNNER_TEMP/exports"
+      - name: Journaux (échec seulement)
+        if: failure()
+        run: |
+          [ ! -f .env ] || TASKORA_SHA="$(git rev-parse HEAD)" docker compose logs --no-color --tail 100
+          sudo dmesg | grep -i -E 'oom|killed' | tail -n 20 || true
+
+  preparation:
+    name: préparation du serveur (SC-PROD-521)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: deploy/tests/preparer-serveur-check.sh
