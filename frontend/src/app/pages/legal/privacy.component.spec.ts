@@ -56,6 +56,8 @@ const FACTS: [section: string, fragments: string[]][] = [
       'ou que vous cliquez sur « Déconnexion »',
       'Si votre session expire sans cela, les messages continuent d’arriver sur cet appareil',
       'l’abonnement passe à son compte',
+      'passe à son compte au prochain chargement de l’application',
+      'D’ici là, cet appareil reçoit encore les notifications du compte précédent',
     ],
   ],
   [
@@ -81,6 +83,8 @@ const FACTS: [section: string, fragments: string[]][] = [
       'écrivez au contact',
       'traitées à la main',
       'entraîne celle des tableaux dont vous êtes',
+      'Les cartes que vous avez créées et les fichiers que vous avez joints aux cartes',
+      'Les fichiers joints à vos commentaires disparaissent des tableaux, mais pas du stockage',
       'des extraits de vos commentaires dans les notifications reçues par d’autres membres',
     ],
   ],
