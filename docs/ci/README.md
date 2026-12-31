@@ -28,7 +28,7 @@ Les filtres `paths` par workflow empêchaient de rendre leurs jobs obligatoires 
   | `mobile` | `frontend/projects/mobile/**`, `frontend/{capacitor.config.ts,angular.json,package.json,package-lock.json,tsconfig.json,eslint.config.js,.prettierignore,.nvmrc,.npmrc}`, `.github/mobile/**` | PR, push `main` |
   | `gateway` | `services/gateway/**`, `services/security-jwt/**`, socle Java, `gateway.yaml`, `frontend/nginx.conf`, `frontend/Dockerfile`, `frontend/docker/**`, `docker-compose*.yml`, `docker/compat-runner/gateway-*`, `.github/scripts/gateway-*` | PR ; push `main` pour `gateway-service` seul |
   | `controles` | `.env.example`, `docker-compose*.yml`, `docker/{mariadb,attachment-init}/**`, `frontend/nginx.conf`, `frontend/Dockerfile`, `frontend/docker/**`, `services/{import,board}-service/src/main/**`, schéma de test d'import, `.github/scripts/**` | PR |
-  | `retrait_schema` | `docker/{mariadb,attachment-init}/**`, `docker-compose.yml`, `docker-compose.identity-dev.yml`, `taskora-schema.sql` des tests | PR |
+  | `retrait_schema` | `docker/{mariadb,attachment-init}/**`, `docker-compose.yml`, `docker-compose.identity-dev.yml`, `taskora-schema.sql` des tests, `.github/scripts/db-schema-compose-check.sh` | PR |
 - `retrait-traces` tourne sur chaque run : aucune trace active de Symfony hors d'une liste nommée.
 - Les autres workflows appelés sont **réutilisables** (`on: workflow_call`), par un job de même nom avec `if: needs.changes.outputs.<zone> == 'true'`. Rien ne tourne deux fois. Autonomes en plus : les `*-security` (lundi, entre 05:00 et 06:00 UTC, et manuel), `frontend` et `retrait-schema` (manuel).
 - Hors de `ci.yml` et de `ci-gate`, avec leurs propres chemins : `ops-scripts`, `gateway-measures`.
@@ -82,7 +82,7 @@ Tous les déclencheurs PR et push passent par `ci.yml` (voir ci-dessus) ; la col
 | `{attachment,notification,import}-security.yml`, `gateway-security.yml` | OWASP Dependency-Check comme `identity-security` ; `gateway-trivy` en plus pour la gateway | `ci.yml` : PR (zone `*_security`, `gateway`) ; autonome : lundi 06:00 UTC, manuel |
 | `frontend.yml` | `frontend-quality` (`ng lint` : 0 erreur et avertissements ≤ ligne de base `LINT_MAX_WARNINGS` = 904 ; `prettier --check .` ; `tsc --noEmit` app, spec, e2e ; rapport `eslint.json`), `frontend-unit` (`ng test --watch=false --coverage` : JUnit `reports/unit-junit.xml`, couverture `reports/coverage/` sans seuil), `frontend-build` (`ng build --configuration production`), `frontend-image` (`docker build`, sans push), `frontend-e2e` (suite Playwright entière sur une pile compose jetable de services Java ; contrôles de fuite avant publication ; `down -v` toujours), `frontend-test-report` (JUnit unitaires + e2e, seul job avec `checks: write`, pas sur les PR de fork). Tous bloquants sauf `frontend-test-report`. | `ci.yml` : PR et push sur `main` (zone `frontend`) ; autonome : `workflow_dispatch` |
 | `mobile.yml` | `mobile-quality`, `mobile-apk`, `mobile-e2e` : voir « Application mobile » | `ci.yml` : PR et push sur `main` (zone `mobile`) ; autonome : `workflow_dispatch` |
-| `gateway-compat.yml`, `controles.yml`, `retrait-schema.yml` | pile entière par la gateway ; contrôles compose, nginx, droits de base et mémoire de l'import ; schéma d'une base neuve et clés JWT | `ci.yml` : PR (zones `gateway`, `controles`, `retrait_schema`) |
+| `gateway-compat.yml`, `controles.yml`, `retrait-schema.yml` | pile entière par la gateway ; contrôles compose, nginx, droits de base et mémoire de l'import ; schéma d'une base neuve, clés JWT et `db-schema` (voir « Schéma taskora ») | `ci.yml` : PR (zones `gateway`, `controles`, `retrait_schema`) |
 | `ops-scripts.yml` | gardes des scripts de production (macOS, bouchons) | PR touchant ces scripts, manuel ; hors de `ci-gate` |
 
 Non implémenté : publication d'images (GHCR) et déploiement (accord de l'utilisateur requis).
@@ -169,7 +169,7 @@ Maven Central répond parfois 429 aux runners GitHub (POM parent, distribution d
 | Profil | Services | Commande |
 |---|---|---|
 | (aucun) | `database`, `api`, `converter`, `web` | `docker compose up -d --build` |
-| `identity` | + `db-init`, `identity` | `docker compose --profile identity up -d --build` |
+| `identity` | + `db-schema`, `db-init`, `identity` | `docker compose --profile identity up -d --build` |
 | `quality` | + `sonarqube` (http://127.0.0.1:9000) | `docker compose --profile quality up -d sonarqube` |
 
 - Ports (réglables dans `.env` : `*_PORT` et `*_BIND`, voir README) : `web` 8080 ; `api` **127.0.0.1**:8081 ; `identity` non publié (réseau interne `backend`), ou 127.0.0.1:8082 avec `-f docker-compose.yml -f docker-compose.identity-dev.yml` ; 8091 (management) jamais publié.
@@ -180,6 +180,32 @@ Script idempotent exécuté en root : schéma `identity`, compte `identity` (dro
 - Volume neuf : exécuté par `/docker-entrypoint-initdb.d` (le droit sur `taskora.user` est accordé plus tard par `db-init`, la table n'existant qu'après les migrations Symfony).
 - Volume existant : `docker compose exec database /docker-entrypoint-initdb.d/10-taskora-init.sh` (ou `db-init`, lancé automatiquement par le profil `identity`).
 - Contrôle sans hash : interroger `information_schema.SCHEMA_PRIVILEGES` / `TABLE_PRIVILEGES` (pas `SHOW GRANTS`).
+
+### Schéma taskora (`db-schema`, Flyway)
+Lot 4 de la [mise en production](../specs/mise-en-production.md). Le service compose `db-schema` (profils de `db-init`) s'exécute une fois, après `database` (saine) et avant `db-init` : une migration en échec empêche le démarrage des services. Image construite par `docker/mariadb/schema/Dockerfile` (contexte `docker/mariadb`) ; migrations : [docker/mariadb/migrations](../../docker/mariadb/migrations/README.md).
+
+- Version 1 : `docker/mariadb/initdb.d/05-taskora-schema.sql`, figé. Sans référence Flyway posée, `db-schema` compare la base à ce fichier (lignes `BLOQUANT : …` et `SANS EFFET : …`) ; sans écart bloquant, il pose la référence (`baseline`), puis joue les migrations.
+- Compte : `DB_USER` / `DB_PASSWORD` (compte applicatif, jamais root). **`DB_PASSWORD` doit être celui de la création du volume `db_data`** : aucun service ne l'utilisait depuis le retrait de Symfony, une valeur changée depuis dans `.env` n'apparaît qu'ici.
+- Codes : 0 bon ; 1 écart bloquant ou migration en échec ; 2 erreur technique (base injoignable, authentification, lecture en échec).
+
+| Commande | Effet |
+|---|---|
+| `docker compose run --rm --no-deps db-schema check` | contrôle en lecture seule, Flyway non lancé |
+| `docker compose run --rm --no-deps db-schema` | contrôle, référence si absente, migrations (`migrate`) |
+| `docker compose run --rm --no-deps db-schema repair` | `flyway repair`, après correction d'une migration en échec |
+
+**Mise à jour d'une pile existante**, dans cet ordre (avec les profils habituels, `COMPOSE_PROFILES`) :
+1. `docker compose build db-schema` (n'arrête rien ; sans ce build, l'ancienne image et ses anciennes migrations seraient rejouées) ;
+2. `docker compose run --rm --no-deps db-schema check` (lecture seule) ;
+3. sauvegarder la base ;
+4. `docker compose run --rm --no-deps db-schema` ;
+5. le `docker compose up -d` habituel.
+
+`up -d` recrée les conteneurs **avant** de lancer les dépendances : une migration en échec pendant `up -d` laisserait les services arrêtés. Jouée d'abord (étape 4), elle les laisse tourner.
+
+CI (`retrait-schema.yml`) : `db-schema` (lint, image, `docker/mariadb/tools/test-db-schema.sh`, images faussées refusées), `db-schema-compose` (`.github/scripts/db-schema-compose-check.sh`, mutations refusées), `db-schema-pile` (`docker/mariadb/tools/test-db-schema-stack.sh`, mutation refusée).
+
+Édition gratuite de Flyway : la page Redgate [MariaDB](https://documentation.red-gate.com/flyway/reference/database-driver-reference/mariadb) (mise à jour le 16/12/2026) donne les versions vérifiées 5.1 à 12.3.2, donc 11.8 comprise.
 
 ### Amonts et commutations (nginx)
 `frontend/nginx.conf` est copié tel quel (plus de gabarit `envsubst`, lot N2). Les adresses des services y sont fixes (`identity:8080`, `board:8080`, `attachment:8080`, `notification:8080`, `import:8080` ; D-AMONTS-FIXES). Le fichier persistant `/etc/nginx/taskora-upstreams/upstreams.conf` (volume `web_upstreams`), géré par `taskora-upstream` (`frontend/docker/taskora-upstream`), ne porte que trois commutations :

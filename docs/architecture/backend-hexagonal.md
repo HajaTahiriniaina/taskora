@@ -1669,3 +1669,13 @@ Aucune autre divergence n'est admise : un écart à l'oracle non listé ici est 
 
 ### I-ADR-17 — T2 : adresses internes
 - `location = /internal/imports/files` vers `attachment:8080` et `/internal/imports/trello/<id>/abandon` vers `board:8080` sur l'écoute 8088, amonts constants comme en I-ADR-12 point 2. L'interrupteur reste `IMPORT_T2_UPSTREAM`. Détail : [import-t2.md](../ci/requests/import-t2.md).
+
+## 14. Décision d'architecture : migrations de `taskora` (mise en production, lot 4)
+
+### P-ADR-1 — Image `db-schema` : image `mariadb` de `database`, Flyway et JRE copiés de l'image officielle
+- **Décision** : `FROM` la même image `mariadb:11.8` (même empreinte), plus `/flyway` et `/opt/java/openjdk` copiés de `flyway/flyway:13.15.0` épinglée par empreinte ; service compose `db-schema`, tâche unique avant `db-init`, compte applicatif.
+- **Justification** :
+  1. Le contrôle d'écart a besoin du client MariaDB, de bash et d'awk, déjà dans l'image de `database`.
+  2. Contrôle et Flyway dans un seul conteneur : on ne peut pas poser la référence en sautant le contrôle.
+  3. Aucun téléchargement hors registre ; les deux images sont épinglées par empreinte et existent en amd64 et arm64.
+- **Conséquences** : la référence (version 1) est copiée à la construction et `05-taskora-schema.sql` est figé ; reconstruire l'image à chaque mise à jour. Exploitation : [docs/ci/README.md](../ci/README.md).
