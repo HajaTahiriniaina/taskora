@@ -19,7 +19,7 @@ printf '%s\n' '{"editorName":"Exemple","editorAddress":"1 rue Exemple","contactE
 umask 077
 {
   echo "COMPOSE_PROJECT_NAME=taskora-ci-prod"
-  echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-local.yml:docker-compose.import-egress.yml:docker-compose.notification-egress.yml:docker-compose.prod.yml:docker-compose.prod.attachment-local.yml"
+  echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-local.yml:docker-compose.import-egress.yml:docker-compose.notification-egress.yml:docker-compose.prod.yml:docker-compose.prod.attachment-local.yml:docker-compose.images.yml"
   echo "COMPOSE_PROFILES=identity,board,attachment,notification,import,gateway"
   echo "TASKORA_DOMAIN=taskora.exemple.test"
   echo "TASKORA_PUBLIC_URL=https://taskora.exemple.test"

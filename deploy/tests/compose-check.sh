@@ -39,6 +39,7 @@ for storage in s3 local; do
   fi
   files+=(-f docker-compose.import-egress.yml -f docker-compose.notification-egress.yml -f docker-compose.prod.yml)
   if [ "$storage" = local ]; then files+=(-f docker-compose.prod.attachment-local.yml); fi
+  files+=(-f docker-compose.images.yml)
 
   cfg="$(docker compose --env-file /dev/null "${files[@]}" "${PROFILES[@]}" config --format json)"
   q() { jq -r "$1" <<< "$cfg"; }
@@ -46,6 +47,19 @@ for storage in s3 local; do
   check "[$storage] ports publiés" \
     "$(q '[.services | to_entries[] | .key as $s | .value.ports[]? | "\($s):\(.published)->\(.target)/\(.protocol)"] | sort | join(" ")')" \
     "caddy:443->443/tcp caddy:80->80/tcp"
+  # Déploiement par images : plus rien à construire sur le serveur, chaque image portant le SHA demandé
+  # figure dans la liste publiée (deploy/build-images.sh).
+  check "[$storage] services encore construits sur place" \
+    "$(q '[.services | to_entries[] | select(.value.build != null) | .key] | join(" ")')" ""
+  published="$(deploy/build-images.sh --list | tr '\n' ' ')"
+  for image in $(q '[.services[].image | select(startswith("ghcr.io/exemple/"))] | unique | .[]'); do
+    name="${image#ghcr.io/exemple/taskora-}"
+    check "[$storage] étiquette de $image" "${name#*:}" "$TASKORA_SHA"
+    case " $published" in
+      *" ${name%%:*} "*) ;;
+      *) bad "[$storage] image ${name%%:*} jamais publiée" ;;
+    esac
+  done
   check "[$storage] aucun réseau hôte" \
     "$(q '[.services[] | select(.network_mode == "host")] | length')" 0
   check "[$storage] services sans mem_limit" \

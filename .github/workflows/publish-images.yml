@@ -1,0 +1,106 @@
+# Publication des images de production sur ghcr.io (SC-PROD-301), étiquetées par le SHA complet, en
+# paquets PRIVÉS. Une seule entrée : à la main, depuis main, pour un SHA de main dont le ci-gate est vert
+# (docs/production.md). Aucun autre workflow ne l'appelle. Aucun déploiement.
+name: publish-images
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "SHA complet d'un commit de main au ci-gate vert"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  verification:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: SHA de main au ci-gate vert
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          sha="$SHA"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA complet attendu"; exit 1; }
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::ce SHA n'est pas sur main"; exit 1; }
+          gate="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=ci-gate&filter=latest" \
+            --jq '[.check_runs[] | select(.app.slug == "github-actions") | .conclusion] | unique | join(",")')"
+          [ "$gate" = success ] || { echo "::error::ci-gate de ce SHA : ${gate:-absent}"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # ce seul job
+    strategy:
+      fail-fast: false
+      matrix:
+        # Liste de deploy/build-images.sh (contrôlée plus bas).
+        image: [web, identity, board, attachment, notification, import, gateway, init, db-schema]
+    env:
+      SHA: ${{ needs.verification.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verification.outputs.sha }}
+      - uses: ./.github/actions/maven-mirror
+        with:
+          wrapper: "false"
+      - name: Construire
+        env:
+          TASKORA_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/taskora" >> "$GITHUB_ENV"
+          deploy/build-images.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/taskora" "$SHA" "${{ matrix.image }}"
+      - name: Aucun secret dans l'image
+        run: deploy/build-images.sh --verify "$PREFIX" "$SHA" "${{ matrix.image }}"
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$PREFIX-${{ matrix.image }}:$SHA"
+          docker manifest inspect "$PREFIX-${{ matrix.image }}:$SHA" > /dev/null
+          docker logout ghcr.io
+      # Sans identifiants : un paquet lisible anonymement fait échouer le job.
+      - name: Paquet privé
+        run: deploy/check-private.sh "$PREFIX-${{ matrix.image }}" "$SHA"
+
+  liste:
+    needs: verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verification.outputs.sha }}
+      - name: La matrice publie toute la liste
+        run: |
+          set -euo pipefail
+          matrix="$(sed -n 's/^        image: \[\(.*\)\]$/\1/p' .github/workflows/publish-images.yml | tr -d ',')"
+          [ "$matrix" = "$(deploy/build-images.sh --list | tr '\n' ' ' | sed 's/ $//')" ] \
+            || { echo "::error::matrice « $matrix » différente de deploy/build-images.sh --list"; exit 1; }

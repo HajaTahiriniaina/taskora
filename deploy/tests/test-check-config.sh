@@ -37,7 +37,8 @@ fresh() {
   legal "$T/legal.json"
   {
     echo "# commentaire"
-    echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-s3.yml:docker-compose.import-egress.yml:docker-compose.notification-egress.yml:docker-compose.prod.yml"
+    echo "COMPOSE_FILE=docker-compose.yml:docker-compose.attachment-s3.yml:docker-compose.import-egress.yml:docker-compose.notification-egress.yml:docker-compose.prod.yml:docker-compose.images.yml"
+    echo "TASKORA_IMAGE_PREFIX=ghcr.io/exemple/taskora"
     echo "COMPOSE_PROFILES=identity,board,attachment,notification,import,gateway"
     echo "TASKORA_DOMAIN=taskora.exemple.test"
     echo "TASKORA_PUBLIC_URL=https://taskora.exemple.test"
@@ -93,7 +94,7 @@ passes "configuration complète"
 
 fresh
 set_var STORAGE_DRIVER local
-set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-local.yml:docker-compose.prod.yml:docker-compose.prod.attachment-local.yml
+set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-local.yml:docker-compose.prod.yml:docker-compose.prod.attachment-local.yml:docker-compose.images.yml
 unset_var ATTACHMENT_AWS_SECRET_ACCESS_KEY
 run
 passes "stockage local"
@@ -189,6 +190,18 @@ fresh
 set_var TASKORA_STORAGE_ORIGIN "https://exemple.test; script-src *"
 run
 refuses "origine de stockage injectée dans la CSP" TASKORA_STORAGE_ORIGIN
+
+# Images par SHA : sans la surcouche, le serveur construirait les images.
+fresh
+set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-s3.yml:docker-compose.prod.yml
+run
+refuses "surcouche des images absente" COMPOSE_FILE
+for prefix in "" ghcr.io/Exemple/taskora ghcr.io/exemple/taskora:latest ghcr.io/change_me/taskora; do
+  fresh
+  set_var TASKORA_IMAGE_PREFIX "$prefix"
+  run
+  refuses "préfixe d’images « $prefix »" TASKORA_IMAGE_PREFIX
+done
 
 # Fichiers compose et profils.
 fresh

@@ -11,6 +11,9 @@ PROJECT="$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env)"
 DOMAIN=taskora.exemple.test
 CADDY=10.213.80.2
 CURL_IMAGE=curlimages/curl@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+# Version en service (deploy/taskora.sh), exigée par docker-compose.images.yml.
+TASKORA_SHA="$(cat var/courant)"
+export TASKORA_SHA
 work="$(mktemp -d)"
 trap 'rm -rf "${work:?}"' EXIT
 
