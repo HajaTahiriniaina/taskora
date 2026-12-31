@@ -61,6 +61,10 @@ for storage in s3 local; do
   check "[$storage] adresse de Caddy = adresse de confiance de nginx" \
     "$(q '.services.caddy.networks.edge.ipv4_address')" \
     "$(sed -n 's/^set_real_ip_from \([0-9.]*\);$/\1/p' deploy/nginx/real-ip.conf)"
+  # Sans adresse fixe, web démarré avant Caddy pourrait prendre la sienne : Caddy ne démarre plus, et
+  # nginx croirait les en-têtes de web lui-même.
+  check "[$storage] adresse fixe de web, différente de celle de Caddy" \
+    "$(q '.services.web.networks.edge.ipv4_address // "" | . != "" and . != "10.213.80.2"')" true
   check "[$storage] limite de connexion à la création du fichier d'amonts" \
     "$(q '.services.web.environment.GATEWAY_LOGIN_LIMIT')" on
   check "[$storage] limite par IP de la gateway active" \
