@@ -391,7 +391,7 @@ echo x > "$VAR/sauvegardes/$(name_of 0).part"
 name_of 1 > "$VAR/sauvegarde-protegee"
 run taskora.sh backup
 passes "sauvegarde locale"
-kept="$(cd "$VAR/sauvegardes" && ls | grep -c "^20.*-$SHA.sql.gz$")"
+kept="$(find "$VAR/sauvegardes" -name "20*-$SHA.sql.gz" | grep -c .)"
 if [ "$kept" = 4 ]; then ok; else bad "rotation : $kept fichiers gardés, attendu 3 et le protégé"; fi
 for file in a-garder.sql.gz "$(name_of 1)" "$(name_of 4)"; do
   if [ -f "$VAR/sauvegardes/$file" ]; then ok; else bad "rotation : $file effacé"; fi

@@ -205,7 +205,7 @@ for unit in sauvegarde surveillance verification; do
   sudo systemctl start "taskora-$unit.service" || { sudo journalctl -u "taskora-$unit" --no-pager; fail "service $unit"; }
 done
 check "surveillance par systemd" "$(last_signal)" /surveillance-secret
-sudo journalctl -u 'taskora-*' --no-pager > "$work/journal"
+sudo journalctl -u 'taskora-*' --no-pager | tee "$work/journal" > /dev/null
 grep -F 'surveillance' "$work/journal" > /dev/null || fail "journal vide"
 sudo deploy/systemd/installer.sh --retirer
 if systemctl is-active --quiet taskora-surveillance.timer; then fail "minuterie non retirée"; fi
