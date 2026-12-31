@@ -113,14 +113,14 @@ jobs:
           # e2e (frontend.yml) : toute la pile sur les services Java, donc services, compose et base compris.
           # controles : ce qui était dans les workflows *-compat sans être un miroir (controles.yml).
           # L'application mobile seule n'entre ni dans le web ni dans son e2e (frontend/.dockerignore) :
-          # prettier, lint et tests la couvrent dans mobile.yml.
+          # prettier, lint et tests la couvrent dans mobile.yml. frontend/projects/core, partagée, déclenche les deux.
           # signup-token : vecteurs du jeton d'inscription, lus par les tests unitaires du front.
           frontend="$(files="$(printf '%s\n' "$files" | grep -v '^frontend/projects/mobile/' || true)"; match '^(frontend/|docs/contracts/fixtures/signup-token/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
           controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|services/attachment-service/src/test/resources/storage-origins\.csv$|\.github/scripts/|\.github/workflows/controles\.yml$)')"
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # mobile (frontend.md §13.3), plus les outils CI de ses parcours.
-          mobile="$(match '^(frontend/projects/mobile/|frontend/(capacitor\.config\.ts|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
+          mobile="$(match '^(frontend/projects/(core|mobile)/|frontend/(capacitor\.config\.ts|ionic\.config\.json|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
           retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/scripts/db-schema-compose-check\.sh$|\.github/workflows/retrait-schema\.yml$)')"

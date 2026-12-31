@@ -34,6 +34,8 @@ jobs:
         run: |
           shellcheck -S warning .github/mobile/*.sh frontend/projects/mobile/scripts/*.sh
           node --check .github/mobile/serveur-factice.mjs
+          node --check frontend/projects/mobile/scripts/verifier-webdir.mjs
+          node --check frontend/projects/mobile/proxy.conf.mjs
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/mobile.yml
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -49,6 +51,7 @@ jobs:
         run: |
           npx tsc -p projects/mobile/tsconfig.app.json --noEmit
           npx tsc -p projects/mobile/tsconfig.spec.json --noEmit
+          npx tsc -p projects/mobile/e2e/tsconfig.json --noEmit
       - name: Tests unitaires
         run: npx ng run mobile:test-mobile --watch=false --coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -121,6 +124,17 @@ jobs:
             grep -F "$attendu" reports/sc-mob-008-debug.txt >/dev/null ||
               { echo "::error::défaut non détecté : $attendu"; exit 1; }
           done
+          # SC-MOB-015 : contrôle mené jusqu'au bout, sans remplaçant du navigateur dans l'APK debug non plus.
+          grep -F 'APK non conforme (' reports/sc-mob-008-debug.txt >/dev/null ||
+            { echo "::error::contrôle interrompu"; exit 1; }
+          if grep -F 'remplaçants du mode essai navigateur' reports/sc-mob-008-debug.txt; then
+            echo "::error::mode essai navigateur dans l'APK debug"; exit 1
+          fi
+      # La même recherche trouve les remplaçants quand ils y sont. En dernier : vide les ressources web Android.
+      - name: SC-MOB-015, contre-épreuve du mode essai navigateur
+        run: |
+          bash projects/mobile/scripts/contre-epreuve-navigateur.sh \
+            projects/mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-apk
@@ -136,6 +150,64 @@ jobs:
           path: |
             frontend/reports/sc-mob-008-*.txt
             frontend/projects/mobile/android/app/build/outputs/mapping/release/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Mode essai navigateur (npm run mobile:serve) avec le serveur factice, à travers le proxy de développement.
+  mobile-browser:
+    name: mobile-browser (Playwright, SC-MOB-014, 016 et 017)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      # Navigateurs de la version exacte de @playwright/test du lockfile (1.65.1).
+      - name: Version de Playwright
+        id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Cache des navigateurs Playwright
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # Le dépôt apt packages.microsoft.com préinstallé sur l'image du runner peut répondre 403
+      # (« no longer signed ») et faire échouer l'apt-get update de Playwright. Chromium n'en a
+      # pas besoin : on désactive ces sources sur ce runner éphémère, sans toucher aux autres.
+      - name: Désactiver les sources apt Microsoft du runner
+        working-directory: .
+        run: |
+          shopt -s nullglob
+          for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            if grep -q 'packages\.microsoft\.com' "$f"; then
+              echo "Source désactivée : $f"
+              sudo mv "$f" "$f.disabled"
+            fi
+          done
+      - name: Installer Chromium et ses dépendances
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Dépendances système de Chromium (cache présent)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Parcours du mode essai navigateur
+        run: npm run mobile:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mobile-browser-reports
+          path: |
+            frontend/reports/mobile-e2e-junit.xml
+            frontend/reports/mobile-e2e-artifacts/
           if-no-files-found: warn
           retention-days: 7
 
