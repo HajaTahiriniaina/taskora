@@ -152,6 +152,22 @@ test(
   },
 );
 
+test(
+  'SC-PROD-602 — éditeur non professionnel sans adresse : « Non publiée » sur les deux pages',
+  { tag: '@legal' },
+  async ({ page }) => {
+    await page.route('**/legal.json', (route) =>
+      route.fulfill({ json: { ...INFO, editorAddress: undefined, nonProfessionalEditor: true } }),
+    );
+
+    for (const { path } of LINKS) {
+      await page.goto(path);
+      await expect(definitions(page).nth(1)).toHaveText('Non publiée (éditeur non professionnel)');
+      await expect(definitions(page).filter({ hasText: 'À compléter' })).toHaveCount(0);
+    }
+  },
+);
+
 for (const { link, path } of LINKS) {
   test(
     `SC-PROD-601 — ${path} à 320 px : aucun défilement horizontal`,

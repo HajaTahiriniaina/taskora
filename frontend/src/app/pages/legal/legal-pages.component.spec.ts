@@ -223,4 +223,62 @@ describe.each(PAGES)('Page « %s »', (title, component, rows) => {
     expect(root.querySelector('img')).toBeNull();
     expect((window as { __legalXss?: number }).__legalXss).toBeUndefined();
   });
+
+  describe('éditeur non professionnel', () => {
+    const UNPUBLISHED = 'Non publiée (éditeur non professionnel)';
+    const editorSection = rows[0][0];
+    const address = (root: HTMLElement) => clean(value(root, editorSection, 'Adresse').textContent);
+
+    it.each([
+      ['absente', undefined],
+      ['vide', '  '],
+      ['nulle', null],
+    ])(
+      `SC-PROD-602 — « ${title} », adresse %s : « Non publiée », les autres champs inchangés`,
+      async (_label, editorAddress) => {
+        const { respond, root } = await render(component);
+
+        await respond(JSON.stringify({ ...INFO, editorAddress, nonProfessionalEditor: true }));
+
+        for (const [sectionTitle, label, key] of rows) {
+          expect(value(root, sectionTitle, label).textContent?.trim(), label).toBe(
+            key === 'editorAddress' ? UNPUBLISHED : INFO[key],
+          );
+        }
+      },
+    );
+
+    it(`SC-PROD-602 — « ${title} » : les autres champs manquants restent « À compléter »`, async () => {
+      const { respond, root } = await render(component);
+
+      await respond('{"nonProfessionalEditor":true}');
+
+      for (const [sectionTitle, label, key] of rows) {
+        expect(clean(value(root, sectionTitle, label).textContent), label).toBe(
+          key === 'editorAddress' ? UNPUBLISHED : 'À compléter',
+        );
+      }
+    });
+
+    it(`SC-PROD-602 — « ${title} » : une adresse fournie est affichée`, async () => {
+      const { respond, root } = await render(component);
+
+      await respond(JSON.stringify({ ...INFO, nonProfessionalEditor: true }));
+
+      expect(address(root)).toBe(clean(INFO.editorAddress));
+      expect(root.textContent).not.toContain('Non publiée');
+    });
+
+    it.each([false, 'true', 1, null])(
+      `SC-PROD-602 — « ${title} », nonProfessionalEditor à %j sans adresse : « À compléter »`,
+      async (nonProfessionalEditor) => {
+        const { respond, root } = await render(component);
+
+        await respond(JSON.stringify({ ...INFO, editorAddress: undefined, nonProfessionalEditor }));
+
+        expect(address(root)).toBe('À compléter');
+        expect(root.textContent).not.toContain('Non publiée');
+      },
+    );
+  });
 });

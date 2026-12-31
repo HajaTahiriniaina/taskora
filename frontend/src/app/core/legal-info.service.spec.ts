@@ -180,4 +180,22 @@ describe('LegalInfoService', () => {
     expect(values).toEqual([FULL]);
     expect(Object.keys(values[0] ?? {}).sort()).toEqual(Object.keys(FULL).sort());
   });
+
+  it('SC-PROD-602 — nonProfessionalEditor à true : gardé, les 13 champs inchangés', () => {
+    const { values } = answer(JSON.stringify({ ...FULL, nonProfessionalEditor: true }));
+
+    expect(values).toEqual([{ ...FULL, nonProfessionalEditor: true }]);
+  });
+
+  it.each([
+    ['false', false],
+    ['la chaîne « true »', 'true'],
+    ['1', 1],
+    ['null', null],
+    ['un objet', {}],
+  ])('SC-PROD-602 — nonProfessionalEditor à %s : ignoré', (_label, value) => {
+    const { values } = answer(JSON.stringify({ ...FULL, nonProfessionalEditor: value }));
+
+    expect(values).toEqual([FULL]);
+  });
 });
