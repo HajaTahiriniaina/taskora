@@ -1,7 +1,7 @@
 # Supprimer un compte sur demande (procédure manuelle)
 
 SC-PROD-603. Taskora n'a ni bouton ni API de suppression de compte (prévu au lot 9). La demande arrive au contact affiché sur `/confidentialite`.
-Ce document décrit et repère ; **il ne contient volontairement aucune commande qui efface**. Le jour venu, les requêtes d'effacement s'écrivent pour le cas précis, après sauvegarde, et sont relues par une seconde personne.
+Ce document décrit et repère ; **il ne contient volontairement aucune commande qui efface un compte**. Le jour venu, les requêtes d'effacement s'écrivent pour le cas précis, après sauvegarde, et sont relues par une seconde personne.
 
 Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte.sql).
 
@@ -16,7 +16,7 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 | Cartes créées, fichiers joints, historique, chez les autres | `card.created_by_id`, `attachment.uploader_id`, `activity.actor_id` | gardés, auteur vidé |
 | Nom écrit dans un texte (mention, historique d'assignation), et extrait de ses commentaires dans les notifications des autres (80 caractères) | `comment.content`, `activity.data`, `notification.message` | **gardé** ; la notification n'est plus reliée au compte |
 | Nom d'auteur importé de Trello | `comment.external_author`, `activity.external_actor` | **gardé** (aucun lien avec le compte) |
-| Traces d'inscription et de profil (nom, e-mail) | `identity.outbox_message`, tous statuts, livrés compris | **gardées** : la purge existe dans le code mais rien ne l'appelle |
+| Traces d'inscription et de profil | `identity.outbox_message` | **gardées**, sans purge. Depuis SC-IDENT-037, l'e-mail n'y figure que dans un message en attente (`PENDING`) ou en échec (`FAILED`), le nom jamais. Les lignes antérieures gardent nom et e-mail jusqu'à l'effacement décrit [plus bas](#effacer-les-anciennes-traces-dinscription) |
 | Messages entre services | `board.outbox_message` | livrés : effacés après 30 jours ; en échec (`FAILED`, avec le texte de la notification) et `HELD` (identifiants) : gardés |
 | Fichiers Trello à copier (nom, adresse Trello) | `trello_import_file.uploader_id` | gardés, auteur vidé ; supprimés avec le tableau ou la carte |
 | Traces de pièces jointes | `attachment.outbox_message` (`HELD`, identifiants), `attachment.import_file_receipt` (clés, donc noms de fichiers) | gardées, sans purge |
@@ -47,6 +47,15 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 7. **Contrôler** : le repérage ne trouve plus le compte ; un ancien jeton reçoit 401 ; un fichier effacé n'est plus dans S3 (`/uploads/…` peut encore rediriger : l'erreur vient alors de S3). Un navigateur, ou un cache devant S3, a pu garder une copie.
 8. **Répondre** à la personne, et garder une trace minimale (date, identifiant numérique) pour **refaire la suppression si une sauvegarde antérieure est restaurée**.
 
+## Effacer les anciennes traces d'inscription
+
+Opération unique, pour tous les comptes à la fois, distincte d'une demande de suppression : [effacement-traces-inscription.sql](effacement-traces-inscription.sql). Elle retire `email` et `name` des messages `HELD` et `DELIVERED` d'`identity.outbox_message`, garde les lignes et n'affiche que des nombres.
+
+- **Irréversible** : accord du responsable et sauvegarde d'abord. Les sauvegardes antérieures gardent ces données jusqu'à leur expiration.
+- À lancer **après** la mise à jour d'identity-service, sinon de nouvelles traces complètes s'ajoutent.
+- Les messages `PENDING` et `FAILED` ne sont pas touchés. Un `FAILED` se traite à part : corriger la cause et le remettre en `PENDING`, ou effacer la ligne. Ne jamais remettre un `DELIVERED` en `PENDING` : il n'a plus d'e-mail.
+- Contrôle : dans les lignes `apres`, la dernière colonne vaut 0 pour `HELD` et `DELIVERED`. Une seconde exécution modifie 0 ligne.
+
 ## Ce qui n'est pas possible proprement aujourd'hui
 
 | Manque | Conséquence |
@@ -54,7 +63,7 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 | Transférer la propriété d'un tableau | supprimer le compte détruit un tableau partagé |
 | Relier au compte un fichier inséré dans un texte (`POST /api/uploads`) | ni l'auteur ni la clé ne sont en base : un fichier retiré du texte est introuvable, sauf en comparant S3 et la base |
 | Effacer un fichier joint à un commentaire, en supprimant le fichier ou le commentaire | il reste dans S3, lisible par qui possède le lien (sauf si la carte entière est supprimée définitivement avant) |
-| Purger les traces d'identity | nom et e-mail gardés sans limite |
+| Purger les traces d'identity | les lignes restent sans limite ; l'e-mail reste dans un message `FAILED`, et nom et e-mail dans les lignes antérieures à SC-IDENT-037 tant que le fichier d'effacement n'a pas été lancé |
 | Retirer un nom des textes déjà écrits | à la main, texte par texte |
 | Couper une session (jeton de 7 jours) | sans effet ici : sans compte, le jeton est refusé |
 | Effacer une personne d'une sauvegarde | attendre l'expiration de la sauvegarde |
