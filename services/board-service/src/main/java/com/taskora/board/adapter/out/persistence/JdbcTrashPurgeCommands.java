@@ -5,6 +5,7 @@ import com.taskora.board.domain.model.AttachmentFileKeys;
 import com.taskora.board.domain.model.PurgeMode;
 import com.taskora.board.domain.model.PurgeTarget;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -31,6 +32,16 @@ public class JdbcTrashPurgeCommands implements TrashPurgeCommandPort {
   private static final String KEYS_PREFIX =
       "SELECT a.id, a.storage_key, a.thumb_key, a.preview_key FROM attachment a";
   private static final String KEYS_SUFFIX = " ORDER BY a.id";
+
+  /**
+   * Seuls les textes qui contiennent un identifiant d'objet (32 chiffres hexadécimaux) sont lus :
+   * les autres ne citent aucun fichier.
+   */
+  private static final String CITES = " REGEXP '[0-9a-f]{32}'";
+
+  private static final String DESCRIPTIONS = "SELECT c.description AS txt FROM card c WHERE ";
+  private static final String COMMENTS =
+      "SELECT m.content AS txt FROM comment m JOIN card c ON c.id = m.card_id WHERE ";
 
   /** Ligne d'un élément verrouillé : tableau, éventuelle liste de la carte, état de corbeille. */
   private record Row(int id, int boardId, @Nullable LocalDateTime deletedAt) {}
@@ -162,7 +173,27 @@ public class JdbcTrashPurgeCommands implements TrashPurgeCommandPort {
 
   @Override
   public List<String> readTexts(LockedItem item) {
-    return List.of();
+    String cards =
+        switch (item.target()) {
+          case CARD -> "c.id = ?";
+          case LIST -> "c.list_id = ?";
+          case BOARD -> "c.board_id = ?";
+        };
+    List<String> texts = new ArrayList<>();
+    if (item.target() == PurgeTarget.BOARD) {
+      texts.addAll(
+          texts(
+              "SELECT description AS txt FROM board WHERE id = ? AND description" + CITES,
+              item.id()));
+    }
+    texts.addAll(
+        texts(DESCRIPTIONS + cards + " AND c.description" + CITES + " ORDER BY c.id", item.id()));
+    texts.addAll(texts(COMMENTS + cards + " AND m.content" + CITES + " ORDER BY m.id", item.id()));
+    return texts;
+  }
+
+  private List<String> texts(String sql, int id) {
+    return jdbc.sql(sql).param(id).query((rs, n) -> SqlRows.text(rs, "txt")).list();
   }
 
   @Override

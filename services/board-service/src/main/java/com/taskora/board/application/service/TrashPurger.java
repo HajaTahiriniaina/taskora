@@ -12,19 +12,17 @@ import com.taskora.board.domain.event.CardPurged;
 import com.taskora.board.domain.event.DomainEvent;
 import com.taskora.board.domain.event.ListPurged;
 import com.taskora.board.domain.event.PurgeTrigger;
-import com.taskora.board.domain.event.StorageKeysReleased;
 import com.taskora.board.domain.exception.BoardInTrashException;
 import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
 import com.taskora.board.domain.model.ListId;
 import com.taskora.board.domain.model.PurgeMode;
 import com.taskora.board.domain.model.PurgeTarget;
-import com.taskora.board.domain.model.StorageKeys;
 import com.taskora.board.domain.model.UserId;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -33,12 +31,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
  * Cœur partagé par les routes et le planificateur (B-ADR-17 point 3) : une transaction par élément,
  * Java pur (aucune dépendance Spring).
  *
- * <p>Dans la transaction : verrous et relecture de {@code deleted_at}, lecture des clés de
- * stockage, suppression, puis messages {@code StorageKeysReleased} et événement {@code HELD}. Rien
- * ne part vers le réseau : la libération des fichiers passe par l'outbox, après validation.
+ * <p>Dans la transaction : verrous et relecture de {@code deleted_at}, lecture des clés des pièces
+ * jointes et des textes, suppression, recherche des fichiers qui servent encore ailleurs
+ * (SC-TRASH-020), puis messages {@code StorageKeysReleased} et événement {@code HELD}. Rien ne part
+ * vers le réseau : la libération des fichiers passe par l'outbox, après validation.
  */
 public class TrashPurger {
   private final TrashPurgeCommandPort commands;
+  private final FileRelease release;
   private final OutboxPort outbox;
   private final UnitOfWorkPort unitOfWork;
   private final Clock clock;
@@ -71,6 +71,7 @@ public class TrashPurger {
       UnitOfWorkPort unitOfWork,
       Clock clock) {
     this.commands = commands;
+    this.release = new FileRelease(usages, html, outbox);
     this.outbox = outbox;
     this.unitOfWork = unitOfWork;
     this.clock = clock;
@@ -114,17 +115,15 @@ public class TrashPurger {
       // Tableau mis dans la corbeille entre le contrôle d'accès et le verrou.
       throw new BoardInTrashException();
     }
-    List<List<String>> keyBlocks = StorageKeys.messages(commands.readKeys(item));
+    Map<String, String> candidates =
+        release.candidates(commands.readKeys(item), commands.readTexts(item));
     Removed removed = commands.delete(item);
     Instant now = clock.instant();
     BoardId board = new BoardId(item.boardId());
-    int keys = 0;
-    for (List<String> block : keyBlocks) {
-      outbox.append(new StorageKeysReleased(UUID.randomUUID(), now, board, block));
-      keys += block.size();
-    }
+    FileRelease.Released released = release.release(board, candidates, now);
     outbox.append(event(target, id, board, actor, trigger, removed, now));
-    return Optional.of(new Purged(removed.lists(), removed.cards(), keys, keyBlocks.size()));
+    return Optional.of(
+        new Purged(removed.lists(), removed.cards(), released.keys(), released.messages()));
   }
 
   private static DomainEvent event(
