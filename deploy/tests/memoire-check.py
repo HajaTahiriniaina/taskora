@@ -9,12 +9,14 @@ Variables : SESSION (jeton), SUIVANTE (SHA à déployer), SLICE (cgroup commun).
 """
 
 import collections
+import functools
 import http.client
 import io
 import json
 import os
 import random
 import secrets
+import socket
 import ssl
 import struct
 import subprocess
@@ -26,6 +28,8 @@ import zlib
 
 HOST = "taskora.exemple.test"
 PROJECT = "taskora-ci-petit"
+CADDY = "10.213.80.2"  # docker-compose.prod.yml
+VISITORS = 40
 MIB = 1024 * 1024
 SERVICES = ("caddy", "web", "gateway", "identity", "board", "attachment", "notification", "import", "converter", "database")
 SLICE = os.environ["SLICE"]
@@ -121,9 +125,16 @@ class Sampler(threading.Thread):
 # ------------------------------------------------------------------ requêtes
 
 
-def call(method, path, body=None, headers=None, timeout=600, discard=False):
+def from_address(address):
+    """Connexion directe à Caddy depuis cette adresse : par le port publié, toutes se confondraient."""
+    return lambda _, timeout, source: socket.create_connection((CADDY, 443), timeout, (address, 0))
+
+
+def call(method, path, body=None, headers=None, timeout=600, discard=False, address=None):
     """Code et corps ; 0 si la connexion est coupée."""
     connection = http.client.HTTPSConnection(HOST, context=TLS, timeout=timeout)
+    if address:
+        connection._create_connection = from_address(address)
     try:
         if isinstance(body, (dict, list)):
             body, headers = json.dumps(body).encode(), {**(headers or {}), "Content-Type": "application/json"}
@@ -284,23 +295,28 @@ def prepare():
 
 
 def visitors(board, lists):
-    """40 personnes à la fois, 90 s : lectures et écritures."""
+    """40 personnes à la fois, 90 s : lectures et écritures. Une adresse chacune, sinon la limite par adresse de
+    web (50 requêtes par seconde) refuserait cette charge, bien plus rapide que de vraies personnes."""
+    addresses = [f"198.18.0.{i + 1}" for i in range(VISITORS)]  # plage réservée aux essais de charge
+    for address in addresses:
+        run("sudo", "ip", "address", "add", address + "/32", "dev", "lo")
     codes = collections.Counter()
     end = time.monotonic() + 90
 
     def visitor(i):
         source = random.Random(i)
+        ask = functools.partial(call, address=addresses[i])
         while time.monotonic() < end:
             listed = source.choice(lists)
-            status, content = call("POST", f"/api/lists/{listed}/cards", {"title": f"Carte {i}"})
+            status, content = ask("POST", f"/api/lists/{listed}/cards", {"title": f"Carte {i}"})
             codes[status] += 1
             if status == 201:
                 card = json.loads(content)["id"]
-                codes[call("POST", f"/api/cards/{card}/comments", {"content": "Un commentaire"})[0]] += 1
+                codes[ask("POST", f"/api/cards/{card}/comments", {"content": "Un commentaire"})[0]] += 1
             for path in ("/api/boards", f"/api/boards/{board}", f"/api/boards/{board}/cards", "/api/notifications", "/api/me", "/"):
-                codes[call("GET", path, discard=True)[0]] += 1
+                codes[ask("GET", path, discard=True)[0]] += 1
 
-    together([lambda i=i: visitor(i) for i in range(40)])
+    together([lambda i=i: visitor(i) for i in range(VISITORS)])
     print(f"  réponses : {dict(codes)}")
     if set(codes) - {200, 201}:
         problems.append(f"visiteurs : {dict(codes)}")

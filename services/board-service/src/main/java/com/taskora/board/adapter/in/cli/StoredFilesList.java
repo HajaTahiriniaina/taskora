@@ -59,7 +59,8 @@ final class StoredFilesList {
     if (!line.equals("fin " + keys.size())) {
       throw new InvalidListException("compte-faux");
     }
-    if (reader.readLine() != null) {
+    String rest = reader.readLine();
+    if (rest != null) {
       throw new InvalidListException("ligne-non-conforme");
     }
     return List.copyOf(keys);
