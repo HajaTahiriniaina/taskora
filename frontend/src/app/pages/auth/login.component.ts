@@ -5,11 +5,12 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { RegistrationConfigService } from '../../core/registration-config.service';
 import { IconComponent } from '../../shared/icon.component';
+import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
   selector: 'tk-login',
-  imports: [FormsModule, RouterLink, IconComponent, LogoComponent],
+  imports: [FormsModule, RouterLink, IconComponent, LegalLinksComponent, LogoComponent],
   styleUrl: './auth.scss',
   template: `
     <div class="auth">
@@ -92,6 +93,7 @@ import { LogoComponent } from '../../shared/logo.component';
           } @else if (registration() === 'invitation') {
             <p class="switch">L’inscription se fait sur invitation.</p>
           }
+          <tk-legal-links />
         </form>
       </main>
     </div>

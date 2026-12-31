@@ -1,0 +1,235 @@
+<div class="legal">
+  <header>
+    <tk-logo />
+    <a routerLink="/"><span aria-hidden="true">← </span>Retour à l’accueil</a>
+  </header>
+  <main>
+    <h1>Confidentialité</h1>
+    <p>
+      Cette page décrit les données que Taskora utilise, où elles vont et combien de temps elles
+      sont gardées. Les points marqués «&nbsp;À compléter&nbsp;» restent à préciser par l’éditeur.
+    </p>
+
+    <h2>Responsable de vos données</h2>
+    <dl>
+      <div>
+        <dt>Nom</dt>
+        <dd>{{ values().editorName }}</dd>
+      </div>
+      <div>
+        <dt>Adresse</dt>
+        <dd>{{ values().editorAddress }}</dd>
+      </div>
+      <div>
+        <dt>Contact</dt>
+        <dd>{{ values().contactEmail }}</dd>
+      </div>
+      <div>
+        <dt>Hébergeur</dt>
+        <dd>{{ values().hostName }}</dd>
+      </div>
+    </dl>
+
+    <h2>Les données utilisées</h2>
+    <ul>
+      <li>
+        Compte : votre nom, votre adresse e-mail, la couleur de votre avatar et la date de création.
+        Votre mot de passe n’est pas gardé en clair : seule une empreinte (bcrypt) est enregistrée.
+      </li>
+      <li>
+        Contenu : les tableaux, listes, cartes, commentaires, étiquettes, champs et fichiers que
+        vous ajoutez, et l’historique des actions sur les cartes, avec leur auteur et leur date.
+      </li>
+      <li>
+        Invitations : l’adresse e-mail de la personne invitée, même si elle n’a pas de compte,
+        jusqu’à son inscription ou l’annulation de l’invitation.
+      </li>
+      <li>
+        Notifications : le texte des notifications reçues, avec le nom de la personne à l’origine de
+        l’action.
+      </li>
+      <li>
+        Journaux techniques : pour chaque requête, l’adresse IP, la date, l’adresse demandée, la
+        page d’origine et le navigateur. Ils servent à faire fonctionner et à protéger le service.
+      </li>
+      <li>
+        Protection de la connexion : quand elle est active, les échecs récents sont comptés en
+        mémoire, par adresse IP et par empreinte de l’adresse e-mail. Une empreinte courte et une
+        adresse IP raccourcie peuvent figurer dans les journaux.
+      </li>
+    </ul>
+
+    <h2>Qui voit vos données</h2>
+    <p>
+      Les membres d’un tableau voient son contenu, ainsi que le nom, l’adresse e-mail et l’avatar
+      des autres membres et les adresses e-mail invitées.
+    </p>
+    <p>
+      L’éditeur, qui administre le serveur, l’hébergeur et le fournisseur du stockage des fichiers
+      peuvent techniquement y avoir accès.
+    </p>
+    <p>Taskora ne contient ni publicité ni outil de mesure d’audience.</p>
+
+    <h2>Fichiers et liens de partage</h2>
+    <ul>
+      <li>
+        Les fichiers sont gardés dans un stockage compatible S3. Quand vous ouvrez un fichier, votre
+        navigateur peut le télécharger directement depuis ce stockage, qui reçoit alors votre
+        adresse IP.
+      </li>
+      <li class="warning">
+        Toute personne qui possède le lien d’un fichier (adresse commençant par /uploads/) peut
+        l’ouvrir sans se connecter, même si elle a été retirée du tableau. Ne partagez pas ces liens
+        et évitez d’y déposer des documents sensibles.
+      </li>
+      <li>
+        Un fichier joint à un commentaire reste dans le stockage, même si vous supprimez le fichier
+        ou le commentaire. Un fichier inséré dans un texte aussi. Leur lien continue de fonctionner.
+        Demandez leur suppression au contact ci-dessus.
+      </li>
+      <li>
+        Si une carte affiche une image venant d’un autre site, votre navigateur la demande à ce
+        site.
+      </li>
+    </ul>
+
+    <h2>Archives et corbeille</h2>
+    <p>
+      Un élément archivé est gardé sans limite de durée. Un tableau, une liste ou une carte mis à la
+      corbeille est gardé 30 jours, puis supprimé définitivement par une tâche automatique, avec ses
+      pièces jointes.
+    </p>
+
+    <h2>Notifications du navigateur</h2>
+    <p>
+      Elles ne sont activées qu’avec votre accord. Taskora enregistre alors l’adresse d’envoi
+      fournie par votre navigateur, ses clés de chiffrement et le nom de l’appareil (par exemple
+      «&nbsp;Chrome · macOS&nbsp;»). Les messages passent par le service de l’éditeur du navigateur
+      (Google, Mozilla, Apple ou Microsoft). Leur contenu est chiffré : ce service ne peut pas le
+      lire, mais il sait quand un message est envoyé et à quel navigateur. Le message contient le
+      nom du tableau et le texte de la notification. L’abonnement est supprimé quand vous désactivez
+      les notifications ou que vous cliquez sur «&nbsp;Déconnexion&nbsp;». Si votre session expire
+      sans cela, les messages continuent d’arriver sur cet appareil. Si une autre personne se
+      connecte ensuite avec le même navigateur, l’abonnement passe à son compte au prochain
+      chargement de l’application. D’ici là, cet appareil reçoit encore les notifications du compte
+      précédent.
+    </p>
+
+    <h2>Import depuis Trello</h2>
+    <ul>
+      <li>
+        Le fichier exporté de Trello est lu pour créer le tableau, puis n’est pas conservé. Le
+        contenu importé, y compris les noms des auteurs Trello, est enregistré dans Taskora.
+      </li>
+      <li>
+        Pour copier les pièces jointes, Taskora vous demande une clé et un jeton Trello en lecture
+        seule. Ils restent dans la mémoire de l’onglet et sont envoyés à notre serveur à chaque
+        étape de la copie. Le serveur ne les utilise que pour interroger Trello et ne les enregistre
+        pas. Le nom et l’adresse Trello des fichiers à copier sont enregistrés.
+      </li>
+    </ul>
+
+    <h2>Stockage dans votre navigateur</h2>
+    <p>Taskora ne dépose aucun cookie. Il garde dans votre navigateur :</p>
+    <ul>
+      <li>
+        <code>taskora.token</code> : votre jeton de connexion, qui contient votre adresse e-mail ;
+      </li>
+      <li><code>taskora.user</code> : votre profil (nom, adresse e-mail, avatar) ;</li>
+      <li><code>taskora.theme</code> : le thème clair ou sombre choisi ;</li>
+      <li>
+        <code>taskora.card.details</code> : l’affichage des détails dans l’activité d’une carte ;
+      </li>
+      <li>
+        <code>taskora.pushPrompt</code> : le masquage de la proposition de notifications, jusqu’à la
+        fermeture de l’onglet.
+      </li>
+    </ul>
+    <p>Les deux premiers sont effacés à la déconnexion.</p>
+
+    <h2>Durée des sessions</h2>
+    <p>
+      Une connexion dure 7 jours au plus. Se déconnecter efface le jeton de ce navigateur. Changer
+      de mot de passe ne ferme pas les sessions ouvertes sur d’autres appareils : elles prennent fin
+      à leur expiration.
+    </p>
+
+    <h2>Durées de conservation</h2>
+    <dl>
+      <div>
+        <dt>Compte et contenu</dt>
+        <dd>jusqu’à leur suppression</dd>
+      </div>
+      <div>
+        <dt>Notifications reçues</dt>
+        <dd>jusqu’à leur suppression, ou celle de la carte ou du tableau</dd>
+      </div>
+      <div>
+        <dt>Corbeille</dt>
+        <dd>30 jours</dd>
+      </div>
+      <div>
+        <dt>Messages envoyés aux navigateurs</dt>
+        <dd>environ 7 jours après l’envoi</dd>
+      </div>
+      <div>
+        <dt>Messages de notification entre services</dt>
+        <dd>
+          environ 30 jours après leur livraison ; sans limite de durée aujourd’hui s’ils n’ont pas
+          pu être livrés
+        </dd>
+      </div>
+      <div>
+        <dt>Traces techniques des actions (identifiants)</dt>
+        <dd>sans limite de durée aujourd’hui</dd>
+      </div>
+      <div>
+        <dt>Traces d’inscription et de changement de profil (nom, adresse e-mail)</dt>
+        <dd>sans limite de durée aujourd’hui</dd>
+      </div>
+      <div>
+        <dt>Journaux techniques</dt>
+        <dd>{{ values().logRetention }}</dd>
+      </div>
+      <div>
+        <dt>Sauvegardes</dt>
+        <dd>{{ values().backupRetention }}</dd>
+      </div>
+    </dl>
+
+    <h2>Vos droits</h2>
+    <p>
+      Vous pouvez modifier votre nom et la couleur de votre avatar dans votre profil. Pour accéder à
+      vos données, les corriger ou supprimer votre compte, écrivez au contact indiqué en haut de
+      cette page. Ces demandes sont traitées à la main.
+    </p>
+    <p>
+      La suppression du compte entraîne celle des tableaux dont vous êtes propriétaire, y compris
+      pour leurs autres membres, et de vos commentaires. Les cartes que vous avez créées et les
+      fichiers que vous avez joints aux cartes dans les tableaux d’autres personnes restent, sans
+      être rattachés à votre compte. Les fichiers joints à vos commentaires disparaissent des
+      tableaux, mais pas du stockage. Votre nom peut subsister dans des textes déjà écrits, par
+      exemple une mention ou l’historique d’une carte, et des extraits de vos commentaires dans les
+      notifications reçues par d’autres membres.
+    </p>
+    <dl>
+      <div>
+        <dt>Base légale des traitements</dt>
+        <dd>{{ values().legalBasis }}</dd>
+      </div>
+      <div>
+        <dt>Autorité de contrôle compétente</dt>
+        <dd>{{ values().supervisoryAuthority }}</dd>
+      </div>
+      <div>
+        <dt>Pays où se trouvent les données</dt>
+        <dd>{{ values().dataCountry }}</dd>
+      </div>
+      <div>
+        <dt>Délai de réponse aux demandes</dt>
+        <dd>{{ values().requestDelay }}</dd>
+      </div>
+    </dl>
+  </main>
+  <footer><tk-legal-links /></footer>
+</div>
