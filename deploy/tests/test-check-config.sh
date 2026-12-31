@@ -235,6 +235,77 @@ set_var NOTIFICATION_VAPID_PUBLIC_KEY cle-publique-factice
 run
 refuses "paire VAPID incomplète" NOTIFICATION_VAPID_PRIVATE_KEY
 
+# SC-PROD-510 : sauvegardes hors site et surveillance. Absentes : accepté, mais dit nettement.
+backup_vars() {
+  set_var BACKUP_S3_REPOSITORY s3:https://stockage.exemple.test/copies/taskora
+  set_var BACKUP_S3_REGION region-1
+  set_var BACKUP_S3_ACCESS_KEY_ID identifiant-factice
+  set_var BACKUP_S3_SECRET_ACCESS_KEY "$(value BACKUP_S3_SECRET_ACCESS_KEY)"
+  set_var BACKUP_PASSWORD "$(value BACKUP_PASSWORD)"
+  set_var BACKUP_PING_URL https://battement.exemple.test/VALEUR-FACTICE-copies
+  set_var MONITOR_PING_URL https://battement.exemple.test/VALEUR-FACTICE-surveillance
+}
+says() { # libellé, texte attendu
+  case "$O" in *"$2"*) ok ;; *) bad "$1 : « $2 » absent : $O" ;; esac
+}
+fresh
+run
+passes "ni sauvegarde ni surveillance"
+says "sauvegarde absente" "SANS SAUVEGARDE HORS SITE"
+says "surveillance absente" "SANS ALERTE"
+fresh
+backup_vars
+run
+passes "sauvegarde et surveillance configurées"
+case "$O" in *ATTENTION*) bad "avertissement alors que tout est configuré : $O" ;; *) ok ;; esac
+for name in BACKUP_S3_REPOSITORY BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY BACKUP_PASSWORD; do
+  fresh
+  backup_vars
+  set_var "$name" ""
+  run
+  refuses "sauvegarde incomplète, $name vide" "$name"
+done
+fresh
+backup_vars
+set_var BACKUP_PING_URL ""
+run
+passes "sauvegarde sans signal"
+says "sauvegarde sans signal" BACKUP_PING_URL
+fresh
+backup_vars
+set_var BACKUP_PASSWORD "$(value DB_PASSWORD)"
+run
+refuses "mot de passe du dépôt déjà utilisé" BACKUP_PASSWORD
+fresh
+backup_vars
+set_var BACKUP_S3_REPOSITORY https://stockage.exemple.test/copies
+run
+refuses "dépôt mal écrit" BACKUP_S3_REPOSITORY
+for name in BACKUP_KEEP_DAILY BACKUP_KEEP_WEEKLY BACKUP_KEEP_MONTHLY BACKUP_LOCAL_KEEP BACKUP_LOCAL_MAX_DAYS \
+  MONITOR_DISK_PERCENT MONITOR_MEMORY_PERCENT MONITOR_CERT_DAYS MONITOR_BACKUP_MAX_HOURS MONITOR_VERIFY_MAX_DAYS; do
+  for wrong in 0 sept; do
+    fresh
+    set_var "$name" "$wrong"
+    run
+    refuses "$name à $wrong" "$name"
+  done
+done
+for name in BACKUP_PING_URL MONITOR_PING_URL; do
+  for wrong in http://battement.exemple.test/VALEUR-FACTICE 'https://battement.exemple.test/VALEUR-FACTICE?etat=1' \
+    'https://battement.exemple.test/VALEUR-FACTICE"'; do
+    fresh
+    backup_vars
+    set_var "$name" "$wrong"
+    run
+    refuses "$name « $wrong »" "$name"
+  done
+done
+fresh
+backup_vars
+set_var BACKUP_PING_URL https://battement.exemple.test/VALEUR-FACTICE-surveillance
+run
+refuses "même URL pour les deux signaux" BACKUP_PING_URL
+
 # SC-PROD-304 : informations légales complètes.
 for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact \
   logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do

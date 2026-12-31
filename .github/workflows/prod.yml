@@ -1,4 +1,4 @@
-# Mise en production (docs/specs/mise-en-production.md, lots 2 et 3), sans serveur : contrôle de
+# Mise en production (docs/specs/mise-en-production.md, lots 2, 3 et 5), sans serveur : contrôle de
 # configuration, configuration compose résolue, puis pile de production JETABLE sur le runner.
 # Aucun .env réel, aucun secret du dépôt, aucune connexion à un serveur.
 name: prod
@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Lint (shellcheck, actionlint)
         run: |
-          shellcheck -x -S warning deploy/*.sh deploy/tests/*.sh
+          shellcheck -x -S warning deploy/*.sh deploy/tests/*.sh deploy/systemd/*.sh deploy/s3/*.sh
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/prod.yml .github/workflows/publish-images.yml .github/workflows/ci.yml
       - name: SC-PROD-201 et 304
         run: deploy/tests/test-check-config.sh
@@ -35,6 +35,12 @@ jobs:
       - name: SC-PROD-202 et 206
         if: ${{ !cancelled() }}
         run: deploy/tests/compose-check.sh
+      - name: SC-PROD-501 à 508, échecs provoqués
+        if: ${{ !cancelled() }}
+        run: deploy/tests/test-sauvegarde-surveillance.sh
+      - name: SC-PROD-508 et 509, unités systemd et règles S3
+        if: ${{ !cancelled() }}
+        run: deploy/tests/exploitation-check.sh
 
   pile:
     name: pile jetable (images, déploiement, retour, Caddy, limites, journaux)
@@ -63,6 +69,9 @@ jobs:
           docker ps --format '{{.Names}} {{.Ports}}'
       - name: SC-PROD-301 à 304 (déploiement, échecs, retour, restauration)
         run: deploy/tests/deploy-check.sh
+      # Finit par une perte totale puis une reprise : la suite contrôle la pile reprise.
+      - name: SC-PROD-501 à 509 (copies hors site, reprise, surveillance)
+        run: deploy/tests/sauvegarde-check.sh
       - name: SC-PROD-202 à 206
         run: deploy/tests/stack-check.sh
       - name: SC-PROD-602, legal.json de la pile locale
