@@ -19,7 +19,9 @@ docker compose up -d --build
 - Application : http://localhost:8080 (API : http://localhost:8080/api)
 - MariaDB : 127.0.0.1:3307
 
-Sur une base neuve, le schéma vient de `docker/mariadb/initdb.d/` ; `db-init` crée les schémas et les comptes des services, `jwt-keys` la paire de clés (volume `jwt_keys`).
+Sur une base neuve, le schéma vient de `docker/mariadb/initdb.d/` ; `db-schema` y applique ensuite les migrations (`docker/mariadb/migrations/`) ; `db-init` crée les schémas et les comptes des services, `jwt-keys` la paire de clés (volume `jwt_keys`).
+
+**Mise à jour d'une pile existante** : ne pas commencer par `up -d` ; contrôler et migrer le schéma d'abord, voir [Docker Compose, « Mise à jour d'une pile existante »](docs/ci/README.md#docker-compose).
 
 | Service | Port | Adresse d'écoute | Défaut |
 |---|---|---|---|
