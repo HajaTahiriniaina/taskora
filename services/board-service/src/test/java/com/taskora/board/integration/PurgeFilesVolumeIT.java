@@ -120,7 +120,7 @@ class PurgeFilesVolumeIT extends T5ApiTestBase {
     int releasedByCards = storageKeys().size();
     Duration board =
         timed(() -> assertStatus(t5.purgeBoard(alice(), T5Fixture.BOARD_TRASHED), 204));
-    System.out.println(
+    IO.println(
         "SC-TRASH-023 carte="
             + cards.dividedBy(EXPIRED_CARDS).toMillis()
             + " ms, tableau="
