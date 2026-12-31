@@ -3,7 +3,9 @@
     <tk-logo [light]="true" />
     <nav>
       <a routerLink="/login" class="btn btn-ghost on-dark">Se connecter</a>
-      <a routerLink="/register" class="btn btn-gradient">Commencer gratuitement</a>
+      @if (registration() === 'open') {
+        <a routerLink="/register" class="btn btn-gradient">Commencer gratuitement</a>
+      }
     </nav>
   </header>
 
@@ -18,11 +20,16 @@
         rapides. Notifications, champs personnalisés et collaboration en temps réel inclus.
       </p>
       <div class="cta">
-        <a routerLink="/register" class="btn btn-gradient btn-lg"
-          >Créer mon espace <tk-icon name="arrowRight" [size]="16"
-        /></a>
+        @if (registration() === 'open') {
+          <a routerLink="/register" class="btn btn-gradient btn-lg"
+            >Créer mon espace <tk-icon name="arrowRight" [size]="16"
+          /></a>
+        }
         <a routerLink="/login" class="btn btn-lg glass-btn">J’ai déjà un compte</a>
       </div>
+      @if (registration() === 'invitation') {
+        <p>L’inscription se fait sur invitation.</p>
+      }
     </div>
 
     <div class="mock" aria-hidden="true">
@@ -64,8 +71,13 @@
 
   <section class="final">
     <h2>Prêt à y voir plus clair ?</h2>
-    <p>Créez votre premier tableau en moins de 30 secondes.</p>
-    <a routerLink="/register" class="btn btn-gradient btn-lg">Démarrer avec Taskora</a>
+    @if (registration() === 'open') {
+      <p>Créez votre premier tableau en moins de 30 secondes.</p>
+      <a routerLink="/register" class="btn btn-gradient btn-lg">Démarrer avec Taskora</a>
+    } @else if (registration() === 'invitation') {
+      <p>Vos tableaux vous attendent.</p>
+      <a routerLink="/login" class="btn btn-gradient btn-lg">Se connecter</a>
+    }
   </section>
 
   <footer>© {{ year }} Taskora — Fait avec soin.</footer>

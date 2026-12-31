@@ -21,8 +21,10 @@ export class AuthService {
     return this.api.login(email, password).pipe(tap((r) => this.store(r.token, r.user)));
   }
 
-  register(name: string, email: string, password: string) {
-    return this.api.register(name, email, password).pipe(tap((r) => this.store(r.token, r.user)));
+  register(name: string, email: string, password: string, inviteToken?: string) {
+    return this.api
+      .register(name, email, password, inviteToken)
+      .pipe(tap((r) => this.store(r.token, r.user)));
   }
 
   refreshProfile() {

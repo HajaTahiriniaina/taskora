@@ -1,14 +1,18 @@
 import {
+  afterNextRender,
   Component,
   computed,
   effect,
+  ElementRef,
   HostListener,
   inject,
+  Injector,
   input,
   OnInit,
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -46,6 +50,8 @@ export class BoardSettingsComponent implements OnInit {
   private api = inject(ApiService);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
+  private injector = inject(Injector);
+  private linkField = viewChild<ElementRef<HTMLInputElement>>('linkField');
   private router = inject(Router);
   auth = inject(AuthService);
 
@@ -242,6 +248,9 @@ export class BoardSettingsComponent implements OnInit {
 
   // members
   invite = { email: '', role: 'member' };
+  /** Signup link of the last invitation; in memory only, never in a toast nor in storage. */
+  inviteLink = signal<null | { email: string; url: string }>(null);
+  inviteLinkCopy = signal<'copied' | 'manual' | null>(null);
   inviting = signal(false);
 
   // labels
@@ -280,6 +289,8 @@ export class BoardSettingsComponent implements OnInit {
     const email = this.invite.email.trim();
     if (!email) return;
     this.inviting.set(true);
+    this.inviteLink.set(null);
+    this.inviteLinkCopy.set(null);
     this.api.addMember(this.board().id, email, this.invite.role).subscribe({
       next: (r) => {
         this.inviting.set(false);
@@ -288,6 +299,10 @@ export class BoardSettingsComponent implements OnInit {
           this.emit({ members: [...this.board().members, r.member] });
           this.toast.success(`${r.member.name} a été ajouté au tableau`);
         } else {
+          if (r.status === 'invited' && r.signupToken) {
+            const url = `${window.location.origin}/register#invite=${r.signupToken}`;
+            this.inviteLink.set({ email, url });
+          }
           this.emit({
             invitations: [
               ...this.board().invitations,
@@ -306,12 +321,31 @@ export class BoardSettingsComponent implements OnInit {
     this.api.board(this.board().id).subscribe((b) => this.emit({ invitations: b.invitations }));
   }
 
+  private selectInviteLink() {
+    const field = this.linkField()?.nativeElement;
+    field?.focus();
+    field?.select();
+  }
+
   changeRole(m: Member, role: string) {
     this.api
       .updateMember(this.board().id, m.id, role)
       .subscribe((updated) =>
         this.emit({ members: this.board().members.map((x) => (x.id === m.id ? updated : x)) }),
       );
+  }
+
+  async copyInviteLink() {
+    const link = this.inviteLink();
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.url); // absent hors HTTPS : lève aussi
+      if (this.inviteLink() === link) this.inviteLinkCopy.set('copied');
+    } catch {
+      if (this.inviteLink() !== link) return;
+      this.inviteLinkCopy.set('manual');
+      afterNextRender(() => this.selectInviteLink(), { injector: this.injector });
+    }
   }
 
   async removeMember(m: Member) {

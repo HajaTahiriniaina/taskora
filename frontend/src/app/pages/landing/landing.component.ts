@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { RegistrationConfigService } from '../../core/registration-config.service';
 import { IconComponent } from '../../shared/icon.component';
 import { LogoComponent } from '../../shared/logo.component';
 
@@ -11,6 +12,7 @@ import { LogoComponent } from '../../shared/logo.component';
   styleUrl: './landing.component.scss',
 })
 export class LandingComponent {
+  registration = inject(RegistrationConfigService).state();
   year = new Date().getFullYear();
   mockCols = [
     {

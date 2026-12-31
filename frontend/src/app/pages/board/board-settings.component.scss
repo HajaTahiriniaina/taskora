@@ -115,6 +115,23 @@ h3 {
   );
   border: 1px solid var(--border);
 }
+.signup-link {
+  margin-top: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  p {
+    margin: 0 0 8px;
+  }
+  .field {
+    margin: 10px 0 0;
+  }
+  p:last-child {
+    margin: 8px 0 0;
+  }
+}
 .invite-row {
   display: flex;
   gap: 8px;

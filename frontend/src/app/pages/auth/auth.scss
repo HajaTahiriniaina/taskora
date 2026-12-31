@@ -109,6 +109,31 @@
     transition: background 0.2s;
   }
 }
+.hint {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.input[readonly] {
+  background: var(--surface-3);
+}
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-2);
+}
+.form-wrap .switch a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.btn .spinner {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  border-color: rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+}
 .mobile-logo {
   display: none;
   margin-bottom: 32px;
