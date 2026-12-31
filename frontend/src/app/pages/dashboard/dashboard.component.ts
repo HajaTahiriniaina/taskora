@@ -187,9 +187,11 @@ export class DashboardComponent implements OnInit {
     const copy = this.copyFiles();
     if (copy && !(await this.access()!.verify())) return;
     this.importing.set(true);
+    const session = this.auth.sessionId;
     this.api.importTrello(file).subscribe({
       next: ({ boardId, report: r }) => {
         this.importing.set(false);
+        if (session !== this.auth.sessionId) return; // logged out meanwhile
         this.showImport.set(false);
         this.toast.show(
           `Import terminé : ${r.lists} listes, ${r.cards} cartes (numéros conservés), ${r.comments} commentaires.`,
@@ -209,7 +211,7 @@ export class DashboardComponent implements OnInit {
       error: (error: HttpErrorResponse) => {
         this.importing.set(false);
         // 401: the interceptor ends the session, nothing to show in the dialog.
-        if (error.status === 401) return;
+        if (error.status === 401 || session !== this.auth.sessionId) return;
         this.importError.set(serverMessage(error));
       },
     });

@@ -31,6 +31,7 @@ Règles : **jamais l'acteur lui-même** ; un destinataire au plus une fois par a
 - Rapport : succès → `lastSuccessAt` ; **404/410 (abonnement expiré) → abonnement supprimé** ; autre refus → journalisé ; exception → journalisée, jamais propagée.
 - Service worker : affiche la bannière, prévient les onglets ouverts ; un clic ouvre ou focalise un onglet sur l'URL (navigation Angular sans rechargement).
 - Déconnexion : le front désabonne ce navigateur avant de supprimer le jeton.
+- Session expirée (jeton de 7 jours, sans rafraîchissement) : le service worker n'affiche plus le contenu des messages et désabonne le navigateur (SC-PUSH-011). Il s'appuie sur l'enregistrement « session push », dans Cache Storage : cache `taskora-push`, entrée `/push-session`, `{account, expiresAt}` (identifiant du compte, expiration du jeton en millisecondes), rien d'autre.
 - HTTPS obligatoire (sauf `localhost`) ; iPhone/iPad : uniquement depuis l'application ajoutée à l'écran d'accueil.
 - Préparé pour `kind = fcm` (mobile) plus tard.
 
@@ -160,6 +161,21 @@ Validation : e2e (service worker) [front] — Acceptation : fiche carte ouverte
 Quand notification-service remplace Symfony
 Alors les mêmes clés VAPID (lues depuis la configuration, jamais commitées) sont utilisées et les abonnements existants continuent de recevoir les bannières sans réabonnement
 Validation : intégration, compatibilité [back] ; CI (secret injecté) [Manuel] — Acceptation : envoi réussi vers un abonnement repris
+
+### SC-PUSH-011 — Session expirée : plus de contenu affiché (critique)
+Étant donné un navigateur abonné ou rattaché au compte d'Alice (démarrage ou « Activer »), donc un enregistrement « session push » avec son identifiant et l'expiration de son jeton
+Quand un message arrive après cette expiration, onglet ouvert ou non
+Alors le service worker n'affiche pas le contenu et ne le transmet pas aux onglets ; il désabonne le navigateur (le serveur supprime l'abonnement au prochain envoi, SC-PUSH-006) et affiche une seule bannière « Votre session Taskora a expiré. Reconnectez-vous pour recevoir vos notifications. », qui mène à `/login`
+Quand un onglet ouvert constate la fin de session (401, ou garde qui trouve un jeton expiré)
+Alors il désabonne aussitôt ce navigateur, sans appel d'API ni second toast, et garde l'enregistrement
+Quand Alice se reconnecte, sans abonnement mais avec la permission accordée
+Alors le navigateur est réabonné sans rien demander et l'enregistrement est remplacé ; si le navigateur exige un geste (Safari) ou si le serveur n'est pas configuré, l'état reste « désactivées », sans erreur
+Quand Bob se connecte à sa place, sans abonnement
+Alors le navigateur n'est pas réabonné et l'enregistrement est supprimé ; si un abonnement existe encore, SC-PUSH-004 s'applique
+Quand l'utilisateur clique « Déconnexion » ou « Désactiver »
+Alors le navigateur est désabonné par l'API puis localement, et l'enregistrement est supprimé, même si le jeton était déjà expiré
+Limites : enregistrement absent ou illisible (abonné d'avant la mise à jour qui n'a pas rouvert Taskora, stockage refusé par le navigateur) → affichage comme avant ; déconnexion ou expiration pendant l'activation ou le démarrage → aucun abonnement ni état « activées » remis ; session plus récente ouverte dans un autre onglet → son abonnement est laissé
+Validation : unitaire (`PushService`, gardes, `push-sw.js` exécuté avec un `self` simulé) [front] ; essai à l'écran sur un vrai navigateur — Acceptation : aucun contenu affiché après l'expiration
 
 ## 5. Cas critiques et limites
 - IDOR : notifications, appareils, endpoints d'autres utilisateurs (SC-NOTIF-004, SC-PUSH-008).

@@ -83,9 +83,14 @@
         et évitez d’y déposer des documents sensibles.
       </li>
       <li>
-        Un fichier joint à un commentaire reste dans le stockage, même si vous supprimez le fichier
-        ou le commentaire. Un fichier inséré dans un texte aussi. Leur lien continue de fonctionner.
-        Demandez leur suppression au contact ci-dessus.
+        Supprimer un commentaire supprime aussi ses fichiers du stockage, sauf s’ils servent encore
+        ailleurs dans Taskora. Si vous supprimez seulement le fichier joint, il reste dans le
+        stockage tant que le commentaire existe. Un fichier inséré dans une description n’est pas
+        supprimé. Ceux des commentaires supprimés avant la mise en place de cette règle non plus.
+        Leur lien continue de fonctionner : demandez leur suppression au contact ci-dessus. Après
+        une suppression, un navigateur qui a déjà ouvert le fichier peut en garder une copie, et le
+        lien peut encore y marcher : quelques minutes en général, jusqu’à un an selon le réglage du
+        stockage.
       </li>
       <li>
         Si une carte affiche une image venant d’un autre site, votre navigateur la demande à ce
@@ -109,10 +114,17 @@
       lire, mais il sait quand un message est envoyé et à quel navigateur. Le message contient le
       nom du tableau et le texte de la notification. L’abonnement est supprimé quand vous désactivez
       les notifications ou que vous cliquez sur «&nbsp;Déconnexion&nbsp;». Si votre session expire
-      sans cela, les messages continuent d’arriver sur cet appareil. Si une autre personne se
-      connecte ensuite avec le même navigateur, l’abonnement passe à son compte au prochain
-      chargement de l’application. D’ici là, cet appareil reçoit encore les notifications du compte
-      précédent.
+      sans cela, le contenu des messages n’est plus affiché. Si Taskora est ouvert, il désabonne ce
+      navigateur dès qu’il constate l’expiration. Sinon, un dernier message peut encore parvenir au
+      navigateur : Taskora le désabonne à ce moment-là et affiche seulement que votre session a
+      expiré. Notre serveur supprime l’abonnement à l’envoi suivant. Exception : les messages
+      continuent de s’afficher si vous n’avez pas rouvert Taskora depuis l’ajout de cette
+      protection, ou si votre navigateur refuse le stockage décrit plus bas. Si vous vous
+      reconnectez avec le même compte, les notifications sont réactivées sans nouvelle demande,
+      quand le navigateur le permet. Si une autre personne se connecte avec le même navigateur alors
+      que l’abonnement existe encore, l’abonnement passe à son compte au prochain chargement de
+      l’application. D’ici là, cet appareil reçoit encore les notifications du compte précédent,
+      sans en afficher le contenu si sa session a expiré.
     </p>
 
     <h2>Import depuis Trello</h2>
@@ -124,8 +136,10 @@
       <li>
         Pour copier les pièces jointes, Taskora vous demande une clé et un jeton Trello en lecture
         seule. Ils restent dans la mémoire de l’onglet et sont envoyés à notre serveur à chaque
-        étape de la copie. Le serveur ne les utilise que pour interroger Trello et ne les enregistre
-        pas. Le nom et l’adresse Trello des fichiers à copier sont enregistrés.
+        étape de la copie. Ils en sont effacés quand vous vous déconnectez, quand Taskora constate
+        que votre session a expiré, ou quand vous fermez ou rechargez l’onglet. Une étape déjà
+        envoyée au serveur se termine. Le serveur ne les utilise que pour interroger Trello et ne
+        les enregistre pas. Le nom et l’adresse Trello des fichiers à copier sont enregistrés.
       </li>
     </ul>
 
@@ -142,7 +156,15 @@
       </li>
       <li>
         <code>taskora.pushPrompt</code> : le masquage de la proposition de notifications, jusqu’à la
-        fermeture de l’onglet.
+        fermeture de l’onglet ;
+      </li>
+      <li>
+        <code>taskora-push</code> : seulement si les notifications sont activées, l’identifiant de
+        votre compte et la date d’expiration de votre session. Il ne contient ni votre jeton ni
+        votre adresse e-mail. Il est effacé quand vous désactivez les notifications ou que vous
+        cliquez sur «&nbsp;Déconnexion&nbsp;». Il est gardé si la session expire, pour réactiver les
+        notifications quand vous vous reconnectez. Si un autre compte se connecte, il est effacé ou
+        remplacé par celui de ce compte.
       </li>
     </ul>
     <p>Les deux premiers sont effacés à la déconnexion.</p>
@@ -185,7 +207,11 @@
       </div>
       <div>
         <dt>Traces d’inscription et de changement de profil (nom, adresse e-mail)</dt>
-        <dd>sans limite de durée aujourd’hui</dd>
+        <dd>
+          plus conservés une fois l’inscription traitée ; ceux enregistrés avant la mise en place de
+          cette règle, ou dont le traitement n’a pas abouti, restent jusqu’à leur effacement par
+          l’éditeur
+        </dd>
       </div>
       <div>
         <dt>Journaux techniques</dt>

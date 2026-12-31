@@ -563,7 +563,7 @@ Validation : unitaire (extraction), intégration (outbox) [back] — Acceptation
 ### SC-COMMENT-016 — Supprimer un commentaire : droits et fichiers (important)
 Étant donné un commentaire de Bob qui a créé deux pièces jointes, dont l'une sert de couverture
 Quand Carla (membre) tente de le supprimer, puis un admin le supprime
-Alors Carla : **403** `{"error":"Vous ne pouvez supprimer que vos propres commentaires."}` (E2 corrigé, decisions.md), rien n'est supprimé ; admin : 204, les deux pièces jointes disparaissent de la carte (cascade InnoDB `attachment.comment_id`), la couverture est retirée (`card.cover_attachment_id` mis à `NULL` par cascade), les objets restent dans le stockage (E11), aucune entrée d'historique (parité)
+Alors Carla : **403** `{"error":"Vous ne pouvez supprimer que vos propres commentaires."}` (E2 corrigé, decisions.md), rien n'est supprimé ; admin : 204, les deux pièces jointes disparaissent de la carte (cascade InnoDB `attachment.comment_id`), la couverture est retirée (`card.cover_attachment_id` mis à `NULL` par cascade), les objets restent dans le stockage (E11 ; **corrigé le 31/12/2026** : libérés s'ils ne servent plus ailleurs, [SC-COMMENT-024](comments-mentions.md)), aucune entrée d'historique (parité)
 Limites : non-membre → 404 `Ressource introuvable.` (§5.3) ; commentaire d'une carte dans la corbeille → 404 `Cet élément est dans la corbeille.` ; carte archivée → suppression permise (parité) ; auteur sur un commentaire importé de Trello (auteur = importateur) → 204 ; deux suppressions simultanées → une 204, l'autre 404, jamais 5xx
 Validation : API, sécurité [back] — Acceptation : statuts conformes, cascade constatée
 

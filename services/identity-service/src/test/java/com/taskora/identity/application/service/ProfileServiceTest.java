@@ -23,6 +23,7 @@ import com.taskora.identity.domain.model.HashedPassword;
 import com.taskora.identity.domain.model.ProfileUpdate;
 import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
+import java.lang.reflect.RecordComponent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -107,7 +108,10 @@ class ProfileServiceTest {
     verify(outbox).appendEvent(e.capture());
     UserProfileUpdated ev = (UserProfileUpdated) e.getValue();
     assertThat(ev.userId()).isEqualTo(new UserId(4));
-    assertThat(ev.name()).isEqualTo("Camille M.");
+    assertThat(UserProfileUpdated.class.getRecordComponents())
+        .as("SC-IDENT-037 : le nouveau nom n'est pas dans l'événement")
+        .extracting(RecordComponent::getName)
+        .containsExactlyInAnyOrder("eventId", "occurredAt", "userId", "avatarColor", "changed");
     assertThat(ev.avatarColor()).isEqualTo("#14b8a6");
     assertThat(ev.changed()).containsExactly("name");
     assertThat(ev.occurredAt()).isEqualTo(NOW);

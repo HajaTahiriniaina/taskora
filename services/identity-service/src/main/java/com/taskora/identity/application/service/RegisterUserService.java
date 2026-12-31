@@ -136,12 +136,7 @@ public class RegisterUserService implements RegisterUserUseCase {
               now.plus(CATCH_UP_DELAY));
           outbox.appendEvent(
               new UserRegistered(
-                  registeredEventId,
-                  now,
-                  created.id(),
-                  created.email().value(),
-                  created.name().value(),
-                  created.avatarColor().value()));
+                  registeredEventId, now, created.id(), created.avatarColor().value()));
           return created;
         });
 

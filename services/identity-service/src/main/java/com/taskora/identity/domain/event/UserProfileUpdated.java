@@ -5,12 +5,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Nom ou couleur modifiés. */
+/**
+ * Nom ou couleur modifiés ; le nouveau nom n'y figure pas, seulement dans changed (SC-IDENT-037).
+ */
 public record UserProfileUpdated(
-    UUID eventId,
-    Instant occurredAt,
-    UserId userId,
-    String name,
-    String avatarColor,
-    List<String> changed)
+    UUID eventId, Instant occurredAt, UserId userId, String avatarColor, List<String> changed)
     implements DomainEvent {}

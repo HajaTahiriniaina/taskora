@@ -12,6 +12,9 @@ info:
     - Les schémas `UserRegistered` et `UserProfileUpdated` décrivent les charges écrites dans
       `identity.outbox_message.payload` (destination `broker`, statut `HELD` en phase 1 : pas de RabbitMQ).
       Ils sont destinés à board-service et notification-service.
+    - **Version 2 des événements (31/12/2026, SC-IDENT-037)** : `email` et `name` sont retirés ; un consommateur
+      lit le profil par `userId`. Des messages `HELD` de version 1 peuvent subsister, avec ces champs ou sans
+      (après `docs/ops/effacement-traces-inscription.sql`) : un consommateur ne doit jamais s'appuyer dessus.
     Architecture : docs/architecture/backend-hexagonal.md §9 (A10, A11).
 servers:
   - url: http://web:8088
@@ -124,46 +127,41 @@ components:
       properties:
         eventId: { type: string, format: uuid }
         type: { type: string }
-        version: { type: integer, const: 1 }
+        version: { type: integer, const: 2 }
         occurredAt: { type: string, format: date-time, description: 'UTC, ISO 8601 avec fuseau (ex. 2026-11-26T10:00:00+00:00)' }
         userId: { type: integer, format: int32, minimum: 1 }
     UserRegistered:
-      x-schema-id: taskora.identity.UserRegistered/v1
+      x-schema-id: taskora.identity.UserRegistered/v2
       title: UserRegistered
-      description: Publié (outbox) dans la même transaction que la création du compte.
+      description: Publié (outbox) dans la même transaction que la création du compte. Ne porte ni nom ni e-mail.
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
         - type: object
-          required: [type, email, name, avatarColor]
+          required: [type, avatarColor]
           properties:
             type: { const: UserRegistered }
-            email: { type: string, maxLength: 180 }
-            name: { type: string, maxLength: 120 }
             avatarColor: { type: string, maxLength: 20 }
       unevaluatedProperties: false
       examples:
         - eventId: 0b7c1e9a-3f5d-4c2b-9a51-6f0e2d8c4a17
           type: UserRegistered
-          version: 1
+          version: 2
           occurredAt: '2026-11-26T10:00:00+00:00'
           userId: 4
-          email: camille@exemple.fr
-          name: Camille Martin
           avatarColor: '#14b8a6'
     UserProfileUpdated:
-      x-schema-id: taskora.identity.UserProfileUpdated/v1
+      x-schema-id: taskora.identity.UserProfileUpdated/v2
       title: UserProfileUpdated
       description: |
         Publié (outbox) quand `name` ou `avatarColor` change réellement. Un changement de mot de passe
-        seul ne publie rien (aucune donnée sensible dans les événements). Porte l'état complet après
-        modification et la liste des champs changés.
+        seul ne publie rien (aucune donnée sensible dans les événements). Porte la
+        couleur après modification et la liste des champs changés, jamais le nom lui-même.
       allOf:
         - $ref: '#/components/schemas/EventEnvelope'
         - type: object
-          required: [type, name, avatarColor, changed]
+          required: [type, avatarColor, changed]
           properties:
             type: { const: UserProfileUpdated }
-            name: { type: string, maxLength: 120 }
             avatarColor: { type: string, maxLength: 20 }
             changed:
               type: array
@@ -174,12 +172,13 @@ components:
       examples:
         - eventId: 5d1f0c3e-8b2a-4e7d-a9c6-1f4b7e2d9a30
           type: UserProfileUpdated
-          version: 1
+          version: 2
           occurredAt: '2026-11-26T11:30:00+00:00'
           userId: 4
-          name: Camille M.
           avatarColor: '#0EA5E9'
           changed: [name, avatarColor]
     InvitationClaimRequested:
-      description: Charge du message d'outbox de destination `symfony-invitations` (corps envoyé à /internal/invitations/claim).
+      description: |
+        Charge du message d'outbox de destination `symfony-invitations` (corps envoyé à /internal/invitations/claim).
+        `email` est effacé de la charge stockée au passage à `DELIVERED` ; il reste en `PENDING` et en `FAILED`.
       $ref: '#/components/schemas/InvitationClaimRequest'

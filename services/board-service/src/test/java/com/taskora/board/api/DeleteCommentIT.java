@@ -22,8 +22,9 @@ import org.junit.jupiter.params.provider.ValueSource;
  * SC-COMMENT-008, SC-COMMENT-009, SC-COMMENT-016 — {@code DELETE /api/comments/{id}} : auteur,
  * admin, owner → 204 ; autre membre → 403 (E2 corrigé, Symfony : 400), rien supprimé ; cascades
  * InnoDB (pièces jointes du commentaire supprimées, couverture et fichier Trello à {@code NULL}) ;
- * aucune activité, aucun message d'outbox, aucun appel à Symfony (objets du stockage conservés,
- * E11) ; suppressions simultanées → 204 + 404.
+ * aucune activité, aucun appel à un autre service ; aucun message d'outbox sans fichier, un seul
+ * ({@code StorageKeysReleased}, E11 corrigé, voir {@code CommentFileReleaseIT}) avec des fichiers ;
+ * suppressions simultanées → 204 + 404.
  */
 class DeleteCommentIT extends T4ApiTestBase {
   private static final String FORBIDDEN = "Vous ne pouvez supprimer que vos propres commentaires.";
@@ -35,12 +36,18 @@ class DeleteCommentIT extends T4ApiTestBase {
   }
 
   private void assertDeletedWithoutSideEffects(String token, int commentId) {
+    assertDeleted(token, commentId, 0);
+  }
+
+  private void assertDeleted(String token, int commentId, int expectedMessages) {
     long activities = activityCount();
     long messages = BoardDatabase.outboxCount();
     assertStatus(t4.deleteComment(token, commentId), 204);
     assertThat(exists(commentId)).isFalse();
     assertThat(activityCount()).as("aucune activité").isEqualTo(activities);
-    assertThat(BoardDatabase.outboxCount()).as("aucun message").isEqualTo(messages);
+    assertThat(BoardDatabase.outboxCount())
+        .as("messages d'outbox")
+        .isEqualTo(messages + expectedMessages);
     assertThat(SymfonyStub.server().getAllServeEvents()).as("aucun appel à Symfony").isEmpty();
   }
 
@@ -151,7 +158,7 @@ class DeleteCommentIT extends T4ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-COMMENT-009 — commentaire à deux pièces jointes : les deux supprimées par cascade, couverture et fichier Trello à NULL, activités héritées conservées, aucune requête au stockage")
+      "SC-COMMENT-009 — commentaire à deux pièces jointes : les deux supprimées par cascade, couverture et fichier Trello à NULL, activités héritées conservées, un message de libération, aucune requête au stockage")
   void cascades() {
     long otherAttachments =
         BoardDatabase.count(
@@ -159,7 +166,7 @@ class DeleteCommentIT extends T4ApiTestBase {
             T4Fixture.COMMENT_FILES);
     assertThat(attachmentsOfComment(T4Fixture.COMMENT_FILES)).hasSize(2);
 
-    assertDeletedWithoutSideEffects(carla(), T4Fixture.COMMENT_FILES);
+    assertDeleted(carla(), T4Fixture.COMMENT_FILES, 1);
 
     assertThat(attachmentsOfComment(T4Fixture.COMMENT_FILES)).isEmpty();
     assertThat(

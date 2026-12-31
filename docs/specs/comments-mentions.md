@@ -93,11 +93,13 @@ Alors 204
 Limites : non-membre → 404 `Ressource introuvable.` (U8-a, surchargé par SC-COMMENT-016 et SC-COMMENT-017) ; commentaire d'une carte dans la corbeille → 404
 Validation : API, sécurité [back] ; e2e (bouton visible seulement si autorisé) [front] — Acceptation : statuts exacts
 
-### SC-COMMENT-009 — Suppression d'un commentaire avec fichiers (important)
+### SC-COMMENT-009 — Suppression d'un commentaire avec fichiers (critique)
+Révisé le 31/12/2026 (écart E11 corrigé ; avant : objets conservés sur S3).
 Étant donné un commentaire qui a créé deux pièces jointes
 Quand il est supprimé
-Alors les deux pièces jointes disparaissent de la carte (cascade en base) ; les objets restent sur S3 (écart E11)
-Validation : intégration [back] — Acceptation : comportement documenté
+Alors 204 ; les deux pièces jointes disparaissent de la carte (cascade en base) ; leurs fichiers (original, miniature, aperçu) sont supprimés du stockage peu après, sauf s'ils servent encore ailleurs (SC-COMMENT-024)
+Limites : commentaire sans fichier → aucun message ; aucune activité ; réponses et droits inchangés
+Validation : unitaire, intégration [back] — Acceptation : message exact, aucun appel réseau pendant la requête
 
 ### SC-COMMENT-010 — Commentaires importés de Trello (secondaire)
 Étant donné un commentaire importé dont l'auteur Trello n'a pas été rapproché
@@ -116,6 +118,20 @@ Validation : composant, e2e [front] — Acceptation : rendu et conversion
 Quand il est posté
 Alors il est tronqué à 100 000 caractères avant nettoyage (HTML éventuellement coupé puis réparé par le nettoyeur), 201
 Validation : API [back] — Acceptation : pas de 500
+
+### SC-COMMENT-024 — Libérer les fichiers d'un commentaire supprimé (critique)
+Ajouté le 31/12/2026.
+Étant donné un commentaire de Bob, avec des pièces jointes et des liens `/uploads/…` dans son texte
+Quand il est supprimé
+Alors, dans la même transaction, après le verrou de la carte :
+1. candidats : `storage_key`, `thumb_key` et `preview_key` de ses pièces jointes, puis toutes les clés citées par son texte (même extraction qu'à la publication, sans la coupe à 50), y compris quand la pièce jointe a déjà été supprimée ;
+2. après le `DELETE`, tout fichier encore utilisé est gardé : son identifiant (32 chiffres hexadécimaux) est cherché dans les pièces jointes, commentaires, titres et descriptions de cartes, titres et descriptions de tableaux, titres de listes, checklists, champs personnalisés (nom, options, valeurs), étiquettes, historique et adresses des fichiers Trello, sur tous les tableaux, archives et corbeille comprises ;
+3. les autres clés partent dans un message `StorageKeysReleased` (5 000 au plus par message), livré après validation par le relais de l'outbox
+
+Sécurité : citer le fichier d'un autre dans un commentaire puis supprimer ce commentaire ne supprime jamais ce fichier tant qu'il sert quelque part. En cas de doute (clé hors motif), le fichier est gardé.
+Limites : stockage en panne → 204 quand même, message rejoué ; suppression annulée, 403 ou 404 → aucun message ; deux commentaires citant le même fichier → libéré avec le dernier ; deux suppressions simultanées → un seul message ; fichiers déjà orphelins → jamais touchés (ni rattrapage, ni tâche planifiée)
+Limite acceptée : un texte enregistré pendant la suppression, et qui cite le même fichier, peut ne pas être vu ; republier un lien juste après la suppression ne sauve pas le fichier
+Validation : unitaire, intégration MariaDB (un test par emplacement) [back] — Acceptation : clés exactes, aucun fichier utilisé libéré
 
 ## 4. Cas critiques et limites
 - XSS : double nettoyage (écriture et affichage) ; corpus commun back/front.
