@@ -51,6 +51,7 @@ app_pw=$(random_hex)
 root_pw=$(random_hex)
 bad_pw=$(random_hex)
 nopriv_pw=$(random_hex)
+reader_pw=$(random_hex)
 [ "${#app_pw}" = 48 ] && [ "$app_pw" != "$root_pw" ] || die "mots de passe de test non générés"
 
 # Dossiers de migrations montés sur /taskora/migrations. « aucune » rend les cas indépendants des futures V2+.
@@ -99,7 +100,8 @@ schema() {
 }
 
 show_output() {
-  sed -e "s/$app_pw/***/g" -e "s/$root_pw/***/g" -e "s/$bad_pw/***/g" -e "s/$nopriv_pw/***/g" -e 's/^/    | /' "$OUT"
+  sed -e "s/$app_pw/***/g" -e "s/$root_pw/***/g" -e "s/$bad_pw/***/g" -e "s/$nopriv_pw/***/g" -e "s/$reader_pw/***/g" \
+    -e 's/^/    | /' "$OUT"
 }
 expect_code() { # libellé, code attendu
   if [ "$CODE" = "$2" ]; then pass; else ko "$1 : code $CODE, attendu $2"; show_output; fi
@@ -507,11 +509,43 @@ snapshot technique "$work/tech.apres"
 same_file "SC-PROD-405 : erreurs techniques, base inchangée" "$work/tech.avant" "$work/tech.apres"
 expect_no_history "SC-PROD-405 : erreurs techniques" technique
 
+# ------------------------------------------------------------------ compte en SELECT seul, sans droit TRIGGER
+# Il se connecte et lit toutes les tables, mais ne voit pas les déclencheurs : sans la garde, « schéma conforme ».
+
+new_schema sans_trigger
+mutate sans_trigger 'CREATE TRIGGER `trg_invisible` BEFORE INSERT ON `label` FOR EACH ROW SET NEW.`name` = NEW.`name`;'
+sql mysql <<<"CREATE USER 'lecteur'@'%' IDENTIFIED BY '$reader_pw';
+GRANT SELECT ON \`sans_trigger\`.* TO 'lecteur'@'%';" || die "compte en lecture seule"
+triggers_sql="SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA='sans_trigger';"
+n=$(q mysql "$triggers_sql") || die "lecture des déclencheurs"
+[ "$n" = 1 ] || die "déclencheur de test absent"
+n=$(MYSQL_PWD="$reader_pw" docker exec -i -e MYSQL_PWD "$db" mariadb -ulecteur --batch --skip-column-names sans_trigger \
+  <<<"SELECT COUNT(*) FROM \`label\`; $triggers_sql") || die "le compte en lecture seule ne lit pas la base"
+[ "$n" = "$(printf '0\n0')" ] || die "le compte en lecture seule devrait lire les tables sans voir le déclencheur"
+
+reader=(-e MARIADB_USER=lecteur -e "MARIADB_PASSWORD=$reader_pw")
+snapshot sans_trigger "$work/trigger.avant"
+for mode in check migrate; do
+  label="SC-PROD-405 : compte en SELECT seul, sans droit TRIGGER ($mode)"
+  schema sans_trigger "$mode" "$mig_ok" - "${reader[@]}"
+  expect_code "$label" 2
+  expect_line "$label, message" '^db-schema : ERREUR : .*droit TRIGGER.*Rien n.a été écrit'
+  refuse_line "$label, jamais déclaré conforme" 'conforme à la référence'
+  snapshot sans_trigger "$work/trigger.apres"
+  same_file "$label, rien d'écrit" "$work/trigger.avant" "$work/trigger.apres"
+  expect_no_history "$label" sans_trigger
+done
+# Le même compte avec TRIGGER voit le déclencheur : le refus ci-dessus ne tient qu'à ce droit.
+sql mysql <<<"GRANT TRIGGER ON \`sans_trigger\`.* TO 'lecteur'@'%';" || die "droit TRIGGER"
+schema sans_trigger check "$mig_ok" - "${reader[@]}"
+expect_code "SC-PROD-405 : même compte avec TRIGGER (check)" 1
+expect_line "SC-PROD-405 : même compte avec TRIGGER, déclencheur signalé" '^BLOQUANT : label : .*trg_invisible'
+
 # ------------------------------------------------------------------ aucun mot de passe dans les sorties
 
 grep 'db-schema' "$all_log" >/dev/null || ko "SC-PROD-403 : aucune sortie de db-schema à contrôler"
 leaks=0
-for secret in "$app_pw" "$root_pw" "$bad_pw" "$nopriv_pw"; do
+for secret in "$app_pw" "$root_pw" "$bad_pw" "$nopriv_pw" "$reader_pw"; do
   if grep -F -e "$secret" "$all_log" >/dev/null; then leaks=$((leaks + 1)); fi
 done
 expect_eq "SC-PROD-403 : mots de passe absents des sorties" "$leaks" 0

@@ -241,6 +241,53 @@ expect_eq "SC-PROD-404 : db-schema en échec (pile neuve)" "$(state db-schema)" 
 not_started "SC-PROD-404 : db-init non démarré" db-init
 not_started "SC-PROD-404 : bouchon non démarré" identity
 
+# ------------------------------------------------------------------ SC-PROD-404 : mise à jour d'une pile démarrée
+# Séquence documentée (docs/ci/README.md, « Mise à jour d'une pile existante ») avec une nouvelle configuration
+# du service, comme une nouvelle image : « up -d » le recréerait, « run --no-deps db-schema » ne doit pas y toucher.
+
+printf 'services:\n  identity:\n    environment:\n      TASKORA_TEST_VERSION: "2"\n' >"$work/maj.yml"
+
+must "SC-PROD-404 : mise à jour, remise à zéro" dc down -v --remove-orphans
+must "SC-PROD-404 : mise à jour, pile saine" dc up -d
+expect_eq "SC-PROD-404 : mise à jour, ancien service en marche" "$(state identity)" "running 0"
+running_before=$(identity_of identity)
+database_before=$(identity_of database)
+hash_before=$(dc config --hash identity) || die "empreinte de configuration d'identity"
+hash_after=$(dc -f "$work/maj.yml" config --hash identity) || die "empreinte de la nouvelle configuration d'identity"
+if [ -n "$hash_before" ] && [ -n "$hash_after" ] && [ "$hash_before" != "$hash_after" ]; then pass; else
+  ko "SC-PROD-404 : mise à jour, la configuration d'identity ne change pas : preuve sans portée"
+fi
+
+must "SC-PROD-404 : mise à jour, « check » de la séquence documentée" \
+  dc_mig echec -f "$work/maj.yml" run --rm --no-deps -T db-schema check
+code=0
+logged dc_mig echec -f "$work/maj.yml" run --rm --no-deps -T db-schema || code=$?
+expect_eq "SC-PROD-404 : mise à jour, « run --no-deps db-schema » en échec" "$code" 1
+grep -F 'ÉCHEC de « flyway migrate »' "$work/derniere.log" >/dev/null \
+  || { ko "SC-PROD-404 : mise à jour, l'échec ne vient pas de la migration"; show_last; }
+expect_eq "SC-PROD-404 : mise à jour, V2 en échec dans l'historique" \
+  "$(history_summary)" "$(printf '1 BASELINE 1\n2 SQL 0')"
+expect_eq "SC-PROD-404 : mise à jour, ancien conteneur intact après l'échec (Id, StartedAt)" \
+  "$(identity_of identity)" "$running_before"
+expect_eq "SC-PROD-404 : mise à jour, ancien conteneur toujours en marche" "$(state identity)" "running 0"
+expect_eq "SC-PROD-404 : mise à jour, database intacte après l'échec" "$(identity_of database)" "$database_before"
+
+must "SC-PROD-404 : mise à jour, repair après correction" \
+  dc_mig ok -f "$work/maj.yml" run --rm --no-deps -T db-schema repair
+must "SC-PROD-404 : mise à jour, « run --no-deps db-schema » après correction" \
+  dc_mig ok -f "$work/maj.yml" run --rm --no-deps -T db-schema
+expect_eq "SC-PROD-404 : mise à jour, ancien conteneur intact avant « up -d »" \
+  "$(identity_of identity)" "$running_before"
+must "SC-PROD-404 : mise à jour, « up -d » après correction" dc_mig ok -f "$work/maj.yml" up -d
+expect_eq "SC-PROD-404 : mise à jour, V2 appliquée" "$(history_summary)" "$(printf '1 BASELINE 1\n2 SQL 1')"
+expect_eq "SC-PROD-404 : mise à jour, db-schema terminé avec succès" "$(state db-schema)" "exited 0"
+expect_eq "SC-PROD-404 : mise à jour, db-init terminé avec succès" "$(state db-init)" "exited 0"
+expect_eq "SC-PROD-404 : mise à jour, nouveau service en marche" "$(state identity)" "running 0"
+id_after=$(cid identity) || die "docker compose ps"
+if [ -n "$id_after" ] && [ "$id_after" != "${running_before%% *}" ]; then pass; else
+  ko "SC-PROD-404 : mise à jour, « up -d » n'a pas recréé le service"
+fi
+
 # ------------------------------------------------------------------ aucun mot de passe dans les sorties
 
 logged dc logs --no-color db-schema || die "journal de db-schema"
