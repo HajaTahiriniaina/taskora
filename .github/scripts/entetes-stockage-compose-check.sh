@@ -58,7 +58,7 @@ unset TASKORA_STORAGE_ORIGIN
 # Une valeur S3 douteuse n'entre jamais dans la CSP ; web démarre quand même et l'écrit dans son journal.
 for bad in 'AWS_S3_PUBLIC_URL=https://x.test;script-src' 'AWS_S3_PUBLIC_URL=https://u:p@x.test/' \
   'AWS_S3_ENDPOINT=https://x.test"' 'AWS_S3_REGION=eu west;'; do
-  (export "$bad"; render "${S3[@]}")
+  (export "${bad?}"; render "${S3[@]}")
   case "$bad" in AWS_S3_PUBLIC_URL=*) kept=" https://exemple.s3.eu-west-3.amazonaws.com" ;; *) kept="" ;; esac
   csp "valeur douteuse ${bad%%=*}" "$kept"
   check "valeur douteuse ${bad%%=*} : journal" "$(grep -c "${bad%%=*}" "$tmp/err")" 1
