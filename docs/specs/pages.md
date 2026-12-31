@@ -107,7 +107,17 @@ Images, PDF, documents bureautiques (aperçu PDF), tableurs et CSV (onglets, tab
 | Service worker `/push-sw.js` (bannières, clic → navigation) | — | SC-PUSH-005, 009 |
 | Manifeste `/manifest.webmanifest` (écran d'accueil iOS) | — | SC-PUSH-001 |
 
+### 8.1 Pages légales : `/mentions-legales`, `/confidentialite`
+| Élément | Valeur |
+|---|---|
+| Rôle | tous, connecté ou non (aucune garde) |
+| Composants | `LegalNoticeComponent`, `PrivacyComponent`, `LegalLinksComponent` (liens au bas de l'accueil, de la connexion et de l'inscription), `LegalInfoService` |
+| Données | `GET /legal.json`, fichier du serveur ([mise-en-production.md](mise-en-production.md) lot 6), lu sans jeton ni intercepteur ; aucun appel d'API |
+| États | « Chargement… » ; valeur ; « À compléter » pour un champ absent, vide ou qui n'est pas un texte, et pour tous les champs si le fichier manque, est illisible ou est remplacé par `index.html` |
+| Scénarios | SC-PROD-601 à 603 |
+
 ## 9. Exigences transverses (front)
+- Aucune requête vers un hôte tiers au chargement ; polices Inter et Plus Jakarta Sans servies par l'application, licences dans `/licenses/` (SC-PROD-604).
 - Accessibilité : WCAG 2.1 AA ; dialogues avec focus piégé et Échap ; boutons d'icône avec `aria-label` ; contrastes en thème clair et sombre ; alternatives clavier au glisser-déposer.
 - Responsive : fiche carte empilée sous 900 px (HYPOTHÈSE: point de rupture à confirmer), tableau défilable au doigt.
 - Performance : tableau de 9 000 cartes / 300 colonnes fluide (DOM ≈ 4 000 nœuds, SC-LIST-009).
