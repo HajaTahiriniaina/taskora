@@ -16,6 +16,8 @@ cp .env.example .env    # puis remplacer chaque « change_me_… » (openssl ran
 docker compose up -d --build
 ```
 
+Inscription : sur invitation par défaut (`TASKORA_REGISTRATION=invitation`, `SIGNUP_INVITE_SECRET` obligatoire). Premier compte : `docker compose run --rm identity --identity.invite=ADRESSE` affiche un lien valable 7 jours ; mot de passe perdu : `--identity.reset-link=ADRESSE`, 1 heure. `TASKORA_REGISTRATION=public` ouvre l'inscription à tous (pas sur Internet pour l'instant).
+
 - Application : http://localhost:8080 (API : http://localhost:8080/api)
 - MariaDB : 127.0.0.1:3307
 

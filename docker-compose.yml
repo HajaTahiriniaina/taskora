@@ -190,6 +190,12 @@ services:
       # Surcharges réservées au développement hors Docker ; aucune procédure ne les modifie.
       INVITATION_CLAIM_URL: ${INVITATION_CLAIM_URL:-http://web:8088}
       INVITATION_CLAIM_SECRET: ${INVITATION_CLAIM_SECRET:-${INTERNAL_SECRET_IDENTITY_TO_BOARD:-}}
+      # Inscription (lot 1 de la mise en production) : invitation (défaut) ou public. En mode invitation,
+      # SIGNUP_INVITE_SECRET (32 caractères au moins, le même pour board) est obligatoire : sinon refus de démarrer.
+      TASKORA_REGISTRATION: ${TASKORA_REGISTRATION:-invitation}
+      SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:-}
+      # Base des liens affichés par --identity.invite et --identity.reset-link.
+      TASKORA_PUBLIC_URL: ${TASKORA_PUBLIC_URL:-}
     volumes:
       - jwt_keys:/run/taskora/jwt:ro
     # Réseau interne uniquement (pas d'accès Internet, port non publié) : nginx (web) y accède.
@@ -253,6 +259,10 @@ services:
       # Import T1 (SC-IMPORT-048) : secret d'import-service pour POST /internal/imports/trello. Vide, court ou
       # égal à un autre secret = endpoint fermé (401), board démarre quand même.
       INTERNAL_SECRET_IMPORT_TO_BOARD: ${INTERNAL_SECRET_IMPORT_TO_BOARD:-}
+      # Lien d'inscription (SC-PROD-106) : rendu aux seules adresses de TASKORA_INVITERS (séparées par des
+      # virgules). Secret ou liste vide = aucun lien, board démarre quand même.
+      SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:-}
+      TASKORA_INVITERS: ${TASKORA_INVITERS:-}
       # on = en-tête X-Taskora-Backend: board (tests de routage, CI et recette ; off en exploitation).
       BOARD_ROUTING_MARKER: ${BOARD_ROUTING_MARKER:-off}
       # Purge planifiée de la corbeille (T5, D-T5-1 = b) : BOARD_PURGE_ENABLED est une AUTORISATION locale

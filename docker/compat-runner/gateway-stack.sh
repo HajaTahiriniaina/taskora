@@ -34,6 +34,7 @@ export DB_PORT="$((WEB_PORT + 2))"
 export TRASH_PURGE_OWNER=board
 export NOTIFICATION_INTERNAL_URL=http://web:8088 STORAGE_INTERNAL_URL=http://web:8088
 export API_GATEWAY_UPSTREAM=legacy GATEWAY_LOGIN_LIMIT=off
+export TASKORA_REGISTRATION=public # « seed » s'inscrit sans lien
 
 COMPOSE="docker compose --env-file /dev/null -p $PROJECT -f docker-compose.yml -f docker-compose.attachment-local.yml"
 COMPOSE="$COMPOSE ${EXTRA_COMPOSE_FILES:-} --profile identity --profile board --profile attachment --profile notification --profile gateway"
