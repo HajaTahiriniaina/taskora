@@ -16,13 +16,19 @@ export function legalValues(): Signal<Record<keyof LegalInfo, string>> {
     const text = (key: keyof LegalInfo) =>
       loaded ? (loaded[key] ?? 'À compléter') : 'Chargement…';
     return {
+      backupRetention: text('backupRetention'),
       contactEmail: text('contactEmail'),
+      dataCountry: text('dataCountry'),
       editorAddress: text('editorAddress'),
       editorName: text('editorName'),
       hostAddress: text('hostAddress'),
       hostContact: text('hostContact'),
       hostName: text('hostName'),
+      legalBasis: text('legalBasis'),
+      logRetention: text('logRetention'),
       publicationDirector: text('publicationDirector'),
+      requestDelay: text('requestDelay'),
+      supervisoryAuthority: text('supervisoryAuthority'),
     };
   });
 }

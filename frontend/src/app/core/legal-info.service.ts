@@ -3,13 +3,19 @@ import { inject, Injectable } from '@angular/core';
 import { catchError, map, Observable, of } from 'rxjs';
 
 export interface LegalInfo {
+  backupRetention: null | string;
   contactEmail: null | string;
+  dataCountry: null | string;
   editorAddress: null | string;
   editorName: null | string;
   hostAddress: null | string;
   hostContact: null | string;
   hostName: null | string;
+  legalBasis: null | string;
+  logRetention: null | string;
   publicationDirector: null | string;
+  requestDelay: null | string;
+  supervisoryAuthority: null | string;
 }
 
 /** Valeur d'un champ : texte sans espaces de bord, ou null s'il est absent, vide ou pas un texte. */
@@ -28,13 +34,19 @@ function parse(body: string): LegalInfo {
   // Seul un objet porte ces clés : sur un tableau, un nombre ou une chaîne, elles sont absentes.
   const source = (json ?? {}) as Record<string, unknown>;
   return {
+    backupRetention: field(source, 'backupRetention'),
     contactEmail: field(source, 'contactEmail'),
+    dataCountry: field(source, 'dataCountry'),
     editorAddress: field(source, 'editorAddress'),
     editorName: field(source, 'editorName'),
     hostAddress: field(source, 'hostAddress'),
     hostContact: field(source, 'hostContact'),
     hostName: field(source, 'hostName'),
+    legalBasis: field(source, 'legalBasis'),
+    logRetention: field(source, 'logRetention'),
     publicationDirector: field(source, 'publicationDirector'),
+    requestDelay: field(source, 'requestDelay'),
+    supervisoryAuthority: field(source, 'supervisoryAuthority'),
   };
 }
 

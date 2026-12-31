@@ -114,8 +114,19 @@ Règle : migrations compatibles avec la version précédente (ajouter d'abord, s
 | Id | Priorité | Attendu | Validation (pôle) |
 |---|---|---|---|
 | SC-PROD-601 | critique | `/mentions-legales` et `/confidentialite` sont accessibles sans connexion, avec un lien depuis l'accueil, la connexion et l'inscription | unitaire, e2e (frontend) |
-| SC-PROD-602 | critique | Nom, adresse, contact et hébergeur viennent d'un fichier du serveur, `legal.json`, jamais du dépôt ni de l'image ; un champ absent affiche « À compléter », jamais une valeur devinée | unitaire (frontend) |
+| SC-PROD-602 | critique | Nom, adresse, contact, hébergeur, durées de conservation des journaux et des sauvegardes, base légale, autorité de contrôle, pays des données et délai de réponse viennent d'un fichier du serveur, `legal.json`, jamais du dépôt ni de l'image ; un champ absent affiche « À compléter », jamais une valeur devinée | unitaire (frontend) |
 | SC-PROD-603 | important | La confidentialité décrit ce que le code fait vraiment : données, `localStorage`, S3, services push, import Trello, liens `/uploads` lisibles par qui les possède, corbeille de 30 jours, suppression de compte sur demande | relecture (Paul), validation (utilisateur) |
 | SC-PROD-604 | important | Aucune requête vers un hôte tiers au chargement (polices hébergées) | e2e (frontend) |
 
-`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact"}`, chaînes, servi en `/legal.json`.
+`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`.
+
+Les six derniers champs ne servent qu'à la page de confidentialité :
+
+| Champ | Ligne de la page |
+|---|---|
+| `logRetention` | Journaux techniques (durée de conservation) |
+| `backupRetention` | Sauvegardes (durée de conservation) |
+| `legalBasis` | Base légale des traitements |
+| `supervisoryAuthority` | Autorité de contrôle compétente |
+| `dataCountry` | Pays où se trouvent les données |
+| `requestDelay` | Délai de réponse aux demandes |

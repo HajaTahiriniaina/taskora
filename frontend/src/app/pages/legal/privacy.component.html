@@ -189,11 +189,11 @@
       </div>
       <div>
         <dt>Journaux techniques</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().logRetention }}</dd>
       </div>
       <div>
         <dt>Sauvegardes</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().backupRetention }}</dd>
       </div>
     </dl>
 
@@ -215,19 +215,19 @@
     <dl>
       <div>
         <dt>Base légale des traitements</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().legalBasis }}</dd>
       </div>
       <div>
         <dt>Autorité de contrôle compétente</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().supervisoryAuthority }}</dd>
       </div>
       <div>
         <dt>Pays où se trouvent les données</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().dataCountry }}</dd>
       </div>
       <div>
         <dt>Délai de réponse aux demandes</dt>
-        <dd>À compléter</dd>
+        <dd>{{ values().requestDelay }}</dd>
       </div>
     </dl>
   </main>
