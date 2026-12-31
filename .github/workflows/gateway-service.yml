@@ -287,3 +287,9 @@ jobs:
         run: |
           shellcheck -x -S warning frontend/docker/tests/nginx-requetes-anonymes.sh
           frontend/docker/tests/nginx-requetes-anonymes.sh "$PROJECT-web" taskora-ci-gateway-anonymes
+      - name: Disque de nginx pendant de gros envois (SC-PROD-212 et 213)
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          shellcheck -x -S warning frontend/docker/tests/nginx-gros-envois.sh
+          frontend/docker/tests/nginx-gros-envois.sh "$PROJECT-web" taskora-ci-gateway-envois

@@ -91,11 +91,27 @@ Limites assumées : annuler l'invitation au tableau ne révoque pas le lien ; ch
 | SC-PROD-209 | critique | Sans jeton valable, une requête à gros corps reçoit 401 avant que son corps soit lu : des envois parallèles n'écrivent rien sur le disque et rien n'atteint les services. Connexion, inscription et petits corps inchangés ; 401 lisible par l'application mobile ; contrôle impossible → 502 | sécurité (DevOps) |
 | SC-PROD-210 | critique | Débit et requêtes simultanées bornés par adresse réelle sur `/api/` : au-delà, 429 en JSON et en français ; un usage normal, à plusieurs derrière une adresse, et les fichiers de l'application ne sont pas gênés | sécurité (DevOps) |
 | SC-PROD-211 | important | `/robots.txt` interdit tout ; `X-Robots-Tag: noindex, nofollow` sur l'application et `/uploads/` | API, e2e (DevOps, frontend) |
+| SC-PROD-212 | critique | Une personne connectée ne peut pas remplir le disque : corps en cours bornés par adresse et en tout, quelle que soit la route ; un téléchargement lent n'écrit rien. Au plus 5,2 Go de fichiers temporaires, nginx et attachment-service réunis, sous les 8 Go exigés au déploiement | sécurité (DevOps) |
+| SC-PROD-213 | critique | Une adresse qui garde toutes ses places n'empêche pas les autres d'envoyer ; un envoi sans jeton valable n'en prend aucune ; un envoi muet est coupé après 60 s ; refus 429 en JSON français avec `Retry-After`, lisible par l'application mobile ; même résultat en HTTP/2 par Caddy | sécurité (DevOps) |
 
 Limites de SC-PROD-210, par adresse (`frontend/nginx.conf`) :
 - **50 requêtes par seconde, réserve de 1000** : un tableau à plusieurs centaines d'images, ou dix personnes qui rechargent ensemble, tiennent dans la réserve ; l'actualisation périodique reste très en dessous.
 - **300 requêtes simultanées** : un navigateur en ouvre une centaine au plus en HTTP/2 ; chacune occupe deux connexions sur les 1024 d'un processus nginx.
-- **100 envois à gros corps simultanés** : le front envoie d'un coup tous les fichiers déposés sur une carte. Une personne connectée peut donc encore occuper jusqu'à 10 Go pendant ses envois.
+
+Disque occupé par les corps en cours (SC-PROD-212 et 213, `frontend/nginx.conf`). Le dossier temporaire de nginx est dans la couche du conteneur, donc sur le disque du serveur :
+
+| Corps | Par adresse | En tout | Disque au plus |
+|---|---|---|---|
+| Pièces jointes, images de l'éditeur (105 Mio), import Trello (21 Mio) | 10 | 30 | 3,3 Go (1,1 Go par adresse) |
+| Autres routes, 10 000 octets à 2 Mio | 40 | 200 | 0,4 Go |
+| Dossier temporaire d'attachment-service : 4 envois, 1 copie Trello, 2 aperçus, 2 miniatures à la fois | | | 1,5 Go environ |
+
+- Le front envoie trois fichiers à la fois et reprend après un refus : trois personnes derrière une même adresse envoient ensemble sans attendre, les suivantes attendent leur tour sans message (SC-ATTACH-071).
+- La place d'un envoi est prise après le contrôle du jeton. Avant le 31/12/2026 : 100 par adresse, sans plafond commun, soit 11 Go par adresse.
+- `/api/attachments/{id}/content` et `/uploads/` ne passent plus par le disque de nginx : un client lent occupe un fil d'attachment-service pendant son téléchargement.
+- Transfert des fichiers Trello : rien dans nginx (relais sans tampon), un fichier à la fois.
+- **Reste possible** : une personne qui a un compte et dispose de trois adresses, avec des envois très lents (un octet par minute suffit), occupe les 30 places et retient les envois de tous ; lectures et autres écritures continuent. nginx ne sait pas borner la durée totale d'un envoi. Remède : bloquer ces adresses. Les 200 places des autres corps sont prises avant le contrôle du jeton : cinq adresses sans compte peuvent les occuper par vagues de 30 s ; les petites écritures (moins de 10 000 octets) passent toujours.
+- Borne physique écartée : un volume Docker n'a pas de taille limite sans mémoire vive (`tmpfs`), partition dédiée ou quotas XFS à préparer sur chaque serveur ; plein, il refuserait en 500 les envois de tous.
 
 Le jeton est contrôlé par `GET /api/me` (gateway, ou identity en `legacy`) quand le corps annoncé fait 10 000 octets ou plus, ou n'annonce pas sa taille. Les corps restent mis en tampon par nginx : un client lent n'occupe pas les services. Service d'identité arrêté : ces envois échouent (502) jusqu'à son retour.
 

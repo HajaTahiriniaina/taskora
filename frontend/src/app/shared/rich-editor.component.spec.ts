@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
 import { RichEditorComponent } from './rich-editor.component';
@@ -174,5 +174,41 @@ describe('RichEditorComponent — mise en forme légitime conservée', () => {
     expect(image?.getAttribute('src')).toBe('/uploads/ab/cd.png');
     expect(image?.getAttribute('width')).toBe('320');
     expect(image?.getAttribute('height')).toBe('200');
+  });
+});
+
+describe('RichEditorComponent — envoi des fichiers', () => {
+  function drop(editor: RichEditorComponent, n: number) {
+    const list = Array.from({ length: n }, (_, i) => new File(['x'], `f${i + 1}.txt`));
+    editor.onFile({ files: list, value: '' } as unknown as HTMLInputElement);
+  }
+
+  it('SC-ATTACH-071 — dix fichiers insérés : trois envois à la fois ; annulation par fichier', async () => {
+    const { editor } = await open('<p>texte</p>');
+    const http = TestBed.inject(HttpTestingController);
+    drop(editor, 10);
+    const running = http.match('/api/uploads');
+    expect(running).toHaveLength(3);
+    expect(editor.fileUploads()).toHaveLength(10);
+
+    editor.cancelUpload(editor.fileUploads()[0].uid);
+    expect(running[0].cancelled).toBe(true);
+    expect(editor.fileUploads()).toHaveLength(9);
+    expect(http.match('/api/uploads')).toHaveLength(1);
+  });
+
+  it('SC-ATTACH-071 — éditeur fermé : ses envois sont abandonnés, aucun autre ne part', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(RichEditorComponent);
+    await fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+    drop(fixture.componentInstance, 10);
+    const running = http.match('/api/uploads');
+    fixture.destroy();
+
+    expect(running.every((r) => r.cancelled)).toBe(true);
+    expect(http.match(() => true).filter((r) => !r.cancelled)).toEqual([]);
   });
 });

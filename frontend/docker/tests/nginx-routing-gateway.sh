@@ -306,7 +306,7 @@ limits() { # libellé
   [ "$body" = '{"error":"Corps de requête trop volumineux."}' ] || fail "$1 : corps du 413 d'identité « $body »"
   limit "$1" POST /api/import/trello $((21 * 1024 * 1024))
   limit "$1" POST /api/uploads $((105 * 1024 * 1024))
-  limit "$1" POST /api/attachments/1/content $((105 * 1024 * 1024))
+  limit "$1" POST /api/attachments/1/content $((2 * 1024 * 1024))
 }
 # SC-RETRAIT-012 : 2 Mio relayés, un octet de plus → 413 au corps exact, sans rien relayer.
 TOO_LARGE='{"error":"Corps de requête trop volumineux."}'
