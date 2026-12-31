@@ -10,7 +10,9 @@ import com.taskora.board.adapter.out.persistence.LegacyTrashClock;
 import com.taskora.board.adapter.out.persistence.MariaDbNamedLock;
 import com.taskora.board.adapter.out.purgeswitch.FileTrashPurgeSwitch;
 import com.taskora.board.adapter.out.symfony.SymfonyStorageReleaseClient;
+import com.taskora.board.application.port.out.CommentHtmlPort;
 import com.taskora.board.application.port.out.ExpiredTrashQueryPort;
+import com.taskora.board.application.port.out.FileUsagePort;
 import com.taskora.board.application.port.out.OutboxPort;
 import com.taskora.board.application.port.out.PurgeLockPort;
 import com.taskora.board.application.port.out.TrashAccessQueryPort;
@@ -89,8 +91,13 @@ public class T5Config {
 
   @Bean
   public TrashPurger trashPurger(
-      TrashPurgeCommandPort commands, OutboxPort outbox, UnitOfWorkPort unitOfWork, Clock clock) {
-    return new TrashPurger(commands, outbox, unitOfWork, clock);
+      TrashPurgeCommandPort commands,
+      FileUsagePort usages,
+      CommentHtmlPort html,
+      OutboxPort outbox,
+      UnitOfWorkPort unitOfWork,
+      Clock clock) {
+    return new TrashPurger(commands, usages, html, outbox, unitOfWork, clock);
   }
 
   @Bean

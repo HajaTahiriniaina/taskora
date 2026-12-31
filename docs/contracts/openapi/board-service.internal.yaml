@@ -402,10 +402,10 @@ components:
         (destination `symfony-storage`, statut `PENDING`, `type` = `StorageKeysReleased`, `aggregate_id` = tableau) et
         envoyé **tel quel** à `POST /internal/storage/release` : Symfony, ou l'adresse fixe `STORAGE_INTERNAL_URL` (phase 4,
         T4 : Symfony ou attachment-service selon nginx ; la destination garde son nom). Clés non nulles, ni `''` ni `'0'`,
-        dédoublonnées sur toute l'opération, ordre stable (id de pièce jointe, puis original, miniature, aperçu ; pour un
-        commentaire, puis les clés citées par son contenu), 5 000 au plus par message (plusieurs messages, chacun avec son
-        `eventId`, dans la même transaction). Aucun message sans clé. Pour un commentaire, une clé hors motif ou encore
-        utilisée ailleurs n'est jamais publiée. Jamais journalisé.
+        dédoublonnées sur toute l'opération, ordre stable (id de pièce jointe, puis original, miniature, aperçu ; puis
+        les clés citées par les textes supprimés), 5 000 au plus par message (plusieurs messages, chacun avec son
+        `eventId`, dans la même transaction). Aucun message sans clé. Une clé hors motif ou encore utilisée
+        ailleurs n'est jamais publiée (SC-COMMENT-024, SC-TRASH-020). Jamais journalisé.
       x-schema-id: taskora.board.StorageKeysReleased/v1
       type: object
       additionalProperties: false

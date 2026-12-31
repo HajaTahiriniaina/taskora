@@ -225,7 +225,7 @@ paths:
         Côté board-service (B-ADR-5, B-ADR-17) : 200 → `DELIVERED` ; 400, 401 → `FAILED` (journal `ERROR` sans clé) ;
         404, 5xx, délai (connexion 1 s, réponse 20 s) → rejouable, sans limite (D-T5-2 = a). Une réponse 200 non
         conforme (corps non JSON, `released` absent) est traitée comme rejouable.
-      x-scenarios: [SC-TRASH-005, SC-TRASH-011, SC-TRASH-017, SC-TRASH-019, SC-COMMENT-024, U12]
+      x-scenarios: [SC-TRASH-005, SC-TRASH-011, SC-TRASH-017, SC-TRASH-019, SC-TRASH-020, SC-TRASH-021, SC-COMMENT-024, U12]
       parameters:
         - $ref: '#/components/parameters/InternalSecret'
       requestBody:

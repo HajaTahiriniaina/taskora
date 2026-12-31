@@ -183,12 +183,13 @@ x-tranches:
     divergences:
       - 'E12 : identifiant non entier positif → 404 Ressource introuvable.'
       - 'D-T5-2 : erreur du stockage à la libération → objets supprimés au rejeu de l''outbox (Symfony : erreur ignorée, objets orphelins) ; invisible par l''API'
+      - 'Fichiers (31/12/2026, SC-TRASH-020, SC-TRASH-021) : ceux qui servent encore ailleurs sont gardés, ceux que citent les textes emportés sont libérés (AF28 révisé), une clé hors motif n''est plus publiée (H3-T5 révisée) ; invisible par l''API'
       - 'Découpage : au plus 5 000 clés par message StorageKeysReleased, plusieurs messages dans la transaction de la purge ; invisible par l''API'
       - 'Concurrence : deux purges simultanées du même élément → une 204 et une 404 (message « pas dans la corbeille »), jamais 5xx (Symfony : 500 possible)'
-    conserved: [E1-U8a (déjà aligné dans Symfony), E30 (un conteneur purgé emporte ses éléments plus récents), H2-T5 (carte ou liste d'un tableau dans la corbeille → 404 Ce tableau est dans la corbeille.), H3-T5 (clés hors motif libérées comme les autres), AF28 (images du texte riche jamais supprimées), corps ignoré]
+    conserved: [E1-U8a (déjà aligné dans Symfony), E30 (un conteneur purgé emporte ses éléments plus récents), H2-T5 (carte ou liste d'un tableau dans la corbeille → 404 Ce tableau est dans la corbeille.), corps ignoré]
     hypotheses: 'H1-T5 (= D-T5-4 a), H2-T5, H3-T5 de l''ordre de travail T5 §1.5, confirmées par BackAli le 09/12/2026 (B-ADR-17)'
     pending-decision: []
-    scenarios: [SC-TRASH-005, SC-TRASH-006, SC-TRASH-008, SC-TRASH-011, SC-TRASH-012, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-017, SC-TRASH-018, SC-TRASH-019, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026]
+    scenarios: [SC-TRASH-005, SC-TRASH-006, SC-TRASH-008, SC-TRASH-011, SC-TRASH-012, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-017, SC-TRASH-018, SC-TRASH-019, SC-TRASH-020, SC-TRASH-021, SC-TRASH-022, SC-TRASH-023, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026]
   symfony-only:
     description: jamais servies par board-service en phase 3
     routes:
@@ -1725,13 +1726,15 @@ paths:
   #   la corbeille entre-temps → 404 `Ce tableau est dans la corbeille.` ; reprise sur 1213, 1205, 1020 (3 fois) ;
   # - dans la même transaction : clés de stockage de toutes les pièces jointes des cartes supprimées (commentaires
   #   compris, `storage_key`, `thumb_key`, `preview_key` ; NULL, `''` et `'0'` exclus comme `array_filter` ;
-  #   dédoublonnées ; ordre : id de pièce jointe puis original, miniature, aperçu), couvertures détachées
-  #   (`cover_attachment_id = NULL`), suppression (cascades InnoDB), messages `StorageKeysReleased` (destination
+  #   dédoublonnées ; ordre : id de pièce jointe puis original, miniature, aperçu), puis fichiers cités par les textes
+  #   emportés (description du tableau, descriptions, commentaires ; SC-TRASH-021), couvertures détachées
+  #   (`cover_attachment_id = NULL`), suppression (cascades InnoDB), retrait des clés qui servent encore ailleurs (tout
+  #   tableau, archives et corbeille comprises ; SC-TRASH-020) ou hors motif, messages `StorageKeysReleased` (destination
   #   `symfony-storage`, 5 000 clés au plus par message, board-service.internal.yaml) et événement `HELD`
   #   (`CardPurged`, `ListPurged`, `BoardPurged`). Aucun appel réseau dans la transaction ; la réponse 204 n'attend
   #   jamais le stockage ; stockage indisponible → 204 quand même, objets supprimés au rejeu (D-T5-2 = a).
   # - E30 conservé : une liste ou un tableau purgé emporte toutes ses cartes, y compris celles mises à la corbeille
-  #   individuellement (et leurs fichiers). Images du texte riche (aucune ligne `attachment`) jamais supprimées (AF28).
+  #   individuellement (et leurs fichiers).
   # - aucune activité, aucune notification (comportement de Symfony).
   /trash/cards/{id}:
     parameters:
@@ -1749,12 +1752,12 @@ paths:
         corbeille est purgeable (elle est elle-même dans la corbeille).
         **Effet** (`Trash::purgeCard`) : clés des pièces jointes de la carte (commentaires compris) lues dans la
         transaction, couverture détachée, `DELETE FROM card` (cascades : commentaires, checklist, valeurs de champs,
-        étiquettes, assignés, activités, pièces jointes, notifications), messages `StorageKeysReleased` (aucun si la
-        carte n'a aucune clé), `CardPurged` (`HELD`).
+        étiquettes, assignés, activités, pièces jointes, notifications), messages `StorageKeysReleased` (aucun s'il
+        n'y a aucune clé à libérer), `CardPurged` (`HELD`).
         **Concurrence** : deux purges simultanées → une 204 et une 404 `Cet élément n’est pas dans la corbeille.` ;
         purge et restauration simultanées → l'une gagne, l'état final est cohérent (jamais une carte restaurée sans ses
         pièces jointes), jamais 5xx (SC-TRASH-013, SC-TRASH-016).
-      x-scenarios: [SC-TRASH-005, SC-TRASH-011, SC-TRASH-013, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026, E12]
+      x-scenarios: [SC-TRASH-005, SC-TRASH-011, SC-TRASH-013, SC-TRASH-016, SC-TRASH-018, SC-TRASH-020, SC-TRASH-021, SC-TRASH-022, SC-BOARD-022, SC-BOARD-023, SC-BOARD-026, E12]
       responses:
         '204': { description: Carte supprimée définitivement (sans corps) }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1778,7 +1781,7 @@ paths:
         (cascades), messages `StorageKeysReleased`, `ListPurged` (`HELD`, nombre de cartes emportées).
         **Concurrence** : comme `purgeTrashedCard` ; une restauration de la liste ou d'une de ses cartes concurrente est
         sérialisée par les verrous (`board`, puis `board_list`, puis cartes).
-      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
+      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-TRASH-020, SC-TRASH-021, SC-TRASH-022, SC-BOARD-022, SC-BOARD-023, E12]
       responses:
         '204': { description: 'Liste supprimée définitivement, avec ses cartes (sans corps)' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1803,7 +1806,7 @@ paths:
         (5 000 clés au plus chacun), `BoardPurged` (`HELD`).
         **Concurrence** : deux purges simultanées → une 204 et une 404 ; purge et restauration simultanées → l'une gagne,
         jamais un tableau restauré partiellement vidé, jamais 5xx.
-      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-BOARD-022, SC-BOARD-023, E12]
+      x-scenarios: [SC-TRASH-006, SC-TRASH-011, SC-TRASH-013, SC-TRASH-014, SC-TRASH-015, SC-TRASH-016, SC-TRASH-018, SC-TRASH-020, SC-TRASH-021, SC-TRASH-022, SC-BOARD-022, SC-BOARD-023, E12]
       responses:
         '204': { description: 'Tableau supprimé définitivement, avec tout son contenu (sans corps)' }
         '401': { $ref: '#/components/responses/Unauthorized' }

@@ -25,7 +25,7 @@ Code actuel : `CardController::archive/restore`, `ListController::archive/restor
 
 - Restaurer une carte : impossible si sa liste (ou son tableau) est dans la corbeille (400) ; une carte non archivée revient **en bas de sa liste** ; une carte archivée revient **dans les archives** ; activité `restored {list}`.
 - Restaurer une liste : revient à droite des listes ouvertes (si elle n'est pas archivée), avec ses cartes.
-- **Purge** (définitive) : suppression en cascade des lignes **puis** des fichiers (original, miniature, aperçu PDF) sur le stockage ; les erreurs de stockage sont ignorées (objet orphelin sans conséquence). La couverture est détachée avant la cascade.
+- **Purge** (définitive) : suppression en cascade des lignes **puis** des fichiers (original, miniature, aperçu PDF) sur le stockage, sauf ceux qui servent encore ailleurs, et avec ceux que citent les textes emportés (SC-TRASH-020, SC-TRASH-021) ; stockage en panne : la suppression des fichiers est rejouée. La couverture est détachée avant la cascade.
 - **Purge automatique** : `app:trash:purge` (option `--days`, défaut 30, minimum 0) toutes les 6 h (premier passage 5 min après le démarrage) : tableaux, puis listes, puis cartes dont `deletedAt` < maintenant − 30 jours.
 
 ## 2. Routes HTTP actuelles
@@ -132,7 +132,7 @@ Validation : API [back] ; e2e [front] — Acceptation : position
 Quand un simple membre appelle `DELETE /api/trash/cards/{id}`
 Alors 403 `Seuls les administrateurs du tableau peuvent supprimer définitivement.`
 Quand un admin l'appelle
-Alors 204 ; la carte, ses commentaires, checklist, valeurs, activités et pièces jointes sont supprimés ; les originaux, miniatures et aperçus PDF sont supprimés du stockage
+Alors 204 ; la carte, ses commentaires, checklist, valeurs, activités et pièces jointes sont supprimés ; les originaux, miniatures et aperçus PDF sont supprimés du stockage, sauf ceux qui servent encore ailleurs (SC-TRASH-020)
 Limites : stockage indisponible → 204 quand même (fichiers orphelins tolérés, journalisés)
 Validation : API, sécurité, intégration (LocalStack) [back] ; e2e (confirmation « irréversible ») [front] — Acceptation : aucune ligne ni objet restant (hors panne simulée)
 
@@ -170,11 +170,50 @@ Quand la corbeille est affichée
 Alors « 4 jours » restants (arrondi supérieur, jamais négatif)
 Validation : unitaire (`daysLeft`) [front] — Acceptation : arrondi
 
+Les scénarios SC-TRASH-011 à 019 sont dans [phase-3-board-service.md](phase-3-board-service.md) et [phase-3-board-workorder-t5.md](phase-3-board-workorder-t5.md).
+
+### SC-TRASH-020 — Garder les fichiers qui servent encore (critique)
+Ajouté le 31/12/2026. Même règle et même code que la suppression d'un commentaire ([SC-COMMENT-024](comments-mentions.md)).
+Étant donné une carte, une liste ou un tableau dans la corbeille, dont un fichier est aussi utilisé ailleurs
+Quand un gestionnaire (le propriétaire pour un tableau) le supprime définitivement, ou quand la purge planifiée le fait
+Alors, dans la même transaction :
+1. avant le `DELETE`, les candidats sont relevés : fichiers des pièces jointes emportées, puis fichiers cités par les textes emportés (SC-TRASH-021) ;
+2. après le `DELETE`, tout fichier encore utilisé est gardé : son identifiant (32 chiffres hexadécimaux) est cherché dans les mêmes colonnes que SC-COMMENT-024, sur tous les tableaux, archives et corbeille comprises ;
+3. les autres clés partent en messages `StorageKeysReleased` (5 000 au plus par message) ; le rapport et le journal de la purge ne comptent que ces clés
+
+Sécurité : citer le fichier d'un autre dans une carte puis la supprimer définitivement ne supprime jamais ce fichier tant qu'il sert quelque part. En cas de doute (clé hors motif), le fichier est gardé.
+Limites : l'historique et les fichiers Trello en attente de la carte purgée partent avec elle (cascade) et ne retiennent rien ; ceux d'une carte conservée comptent comme un usage ; aucun fichier → aucune recherche ; fichiers déjà orphelins → jamais touchés
+Limites acceptées : un texte enregistré pendant la purge, et qui cite le même fichier, peut ne pas être vu ; deux purges simultanées qui partagent un fichier peuvent le garder toutes les deux (fichier orphelin, jamais de perte)
+Validation : unitaire, intégration MariaDB (carte, liste, tableau, purge planifiée) [back] — Acceptation : clés exactes, aucun fichier utilisé libéré
+
+### SC-TRASH-021 — Libérer les fichiers cités par les textes (critique)
+Ajouté le 31/12/2026.
+Étant donné une image insérée dans une description, et un commentaire qui cite un fichier dont la pièce jointe a déjà été supprimée
+Quand la carte, sa liste ou son tableau est supprimé définitivement
+Alors ces fichiers sont libérés s'ils ne servent plus ailleurs ; textes lus : descriptions et commentaires de toutes les cartes emportées et, pour un tableau, sa description
+Limites : un fichier retiré du texte avant la purge n'est plus cité : il reste dans le stockage ; purger une carte ou une liste ne touche pas à la description du tableau
+Validation : unitaire, intégration MariaDB [back] — Acceptation : clés exactes, une fois chacune
+
+### SC-TRASH-022 — Le dernier usage libère le fichier (critique)
+Ajouté le 31/12/2026.
+Étant donné deux éléments de la corbeille qui partagent un fichier
+Quand ils sont supprimés définitivement l'un après l'autre (à la demande, ou dans la même passe planifiée)
+Alors la première purge garde le fichier, la seconde le libère, une seule fois
+Validation : intégration MariaDB [back] — Acceptation : un message, à la seconde purge
+
+### SC-TRASH-023 — Coût de la recherche des usages (important)
+Ajouté le 31/12/2026.
+Étant donné 12 000 cartes, 30 000 commentaires, 100 000 activités et 12 000 pièces jointes
+Quand on purge des cartes, puis un tableau de 12 000 fichiers
+Alors chaque requête reste loin du délai de la gateway et de nginx (300 s) et de l'attente de verrou (50 s) ; une seule recherche par purge, quel que soit le nombre de fichiers
+Mesure du 31/12/2026 (poste de développement) : environ 0,4 s par carte, 0,6 s pour le tableau (61 s avec une comparaison en SQL, écartée). La purge planifiée coûte donc environ 0,4 s par élément qui a des fichiers.
+Validation : intégration (volume) [back] — Acceptation : moins de 5 s par carte, moins de 40 s pour le tableau
+
 ## 5. Cas critiques et limites
 - Corbeille transitive : un élément dont le parent est dans la corbeille est lui-même invisible (`Trash::isTrashed`).
 - Limite de 300 cartes affichées dans la corbeille d'un tableau.
 - Concurrence : restauration pendant la purge automatique → l'une des deux échoue proprement (404).
-- Services externes : panne S3 pendant une purge → lignes supprimées, fichiers orphelins.
+- Services externes : panne S3 pendant une purge → lignes supprimées, fichiers supprimés au rejeu de l'outbox (SC-TRASH-011).
 - Migration : les événements de purge doivent porter la liste des clés de stockage (board-service ne lit pas la base d'attachment-service : à arbitrer par BackAli).
 
 ## 6. Exigences non fonctionnelles
