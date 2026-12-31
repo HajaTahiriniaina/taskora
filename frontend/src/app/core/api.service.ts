@@ -96,18 +96,25 @@ export class ApiService {
   private base = '/api';
 
   // Auth
+  authConfig() {
+    return this.http.get<{ registration: 'invitation' | 'public' }>(`${this.base}/auth/config`);
+  }
   login(email: string, password: string) {
     return this.http.post<{ token: string; user: User }>(`${this.base}/auth/login`, {
       email,
       password,
     });
   }
-  register(name: string, email: string, password: string) {
+  register(name: string, email: string, password: string, inviteToken?: string) {
     return this.http.post<{ token: string; user: User }>(`${this.base}/auth/register`, {
       name,
       email,
       password,
+      ...(inviteToken ? { inviteToken } : {}),
     });
+  }
+  resetPassword(token: string, password: string) {
+    return this.http.post<void>(`${this.base}/auth/password-reset`, { password, token });
   }
   me() {
     return this.http.get<User>(`${this.base}/me`);
@@ -251,10 +258,13 @@ export class ApiService {
 
   // Members
   addMember(boardId: number, email: string, role: string) {
-    return this.http.post<{ member?: Member; message?: string; status: 'added' | 'invited' }>(
-      `${this.base}/boards/${boardId}/members`,
-      { email, role },
-    );
+    return this.http.post<{
+      member?: Member;
+      message?: string;
+      /** Invited person without account, only for inviters allowed to share a signup link. */
+      signupToken?: string;
+      status: 'added' | 'invited';
+    }>(`${this.base}/boards/${boardId}/members`, { email, role });
   }
   updateMember(boardId: number, userId: number, role: string) {
     return this.http.patch<Member>(`${this.base}/boards/${boardId}/members/${userId}`, { role });

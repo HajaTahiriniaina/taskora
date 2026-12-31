@@ -218,6 +218,11 @@ if required TASKORA_LEGAL_FILE; then
   else
     for field in editorName editorAddress contactEmail publicationDirector hostName hostAddress hostContact \
       logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do
+      # Seule exception : l'adresse d'un éditeur non professionnel, qui l'affirme par le booléen true.
+      if [ "$field" = editorAddress ] && jq -e '.nonProfessionalEditor == true
+        and (.editorAddress | . == null or (type == "string" and gsub("\\s"; "") == ""))' "$legal" > /dev/null 2>&1; then
+        continue
+      fi
       jq -e --arg f "$field" '.[$f] | type == "string" and (gsub("\\s"; "") != "")
         and (test("à compléter|change_me"; "i") | not) and (contains("À compléter") | not)' "$legal" > /dev/null 2>&1 \
         || refuse "legal.json : champ $field absent, vide ou à compléter"

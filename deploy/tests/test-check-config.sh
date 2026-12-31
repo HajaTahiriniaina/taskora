@@ -208,7 +208,7 @@ fresh
 set_var COMPOSE_FILE docker-compose.yml:docker-compose.attachment-s3.yml
 run
 refuses "surcouche de production absente" COMPOSE_FILE
-for extra in docker-compose.board-dev.yml docker-compose.attachment-ci.yml docker/compat-runner/e2e-doubles.yml; do
+for extra in docker-compose.legal.yml docker-compose.board-dev.yml docker-compose.attachment-ci.yml docker/compat-runner/e2e-doubles.yml; do
   fresh
   set_var COMPOSE_FILE "docker-compose.yml:$extra:docker-compose.attachment-s3.yml:docker-compose.prod.yml"
   run
@@ -250,6 +250,42 @@ for field in editorName editorAddress contactEmail publicationDirector hostName 
     refuses "legal.json, $field $case_" "$field"
   done
 done
+
+# Éditeur non professionnel : son adresse, et elle seule, devient facultative.
+edit_legal() { # filtre jq
+  jq "$1" "$T/legal.json" > "$T/l" && mv "$T/l" "$T/legal.json"
+}
+for filter in 'del(.editorAddress)' '.editorAddress = "  "' '.editorAddress = null' '.'; do
+  fresh
+  edit_legal ".nonProfessionalEditor = true | $filter"
+  run
+  passes "éditeur non professionnel, $filter"
+done
+for filter in '.editorAddress = "À compléter"' '.editorAddress = "change_me"' '.editorAddress = 12'; do
+  fresh
+  edit_legal ".nonProfessionalEditor = true | $filter"
+  run
+  refuses "éditeur non professionnel, $filter" editorAddress
+done
+for flag in false '"true"' 1 null '{}'; do
+  fresh
+  edit_legal ".nonProfessionalEditor = $flag | del(.editorAddress)"
+  run
+  refuses "nonProfessionalEditor à $flag, sans adresse" editorAddress
+done
+for field in editorName contactEmail publicationDirector hostName hostAddress hostContact \
+  logRetention backupRetention legalBasis supervisoryAuthority dataCountry requestDelay; do
+  fresh
+  edit_legal ".nonProfessionalEditor = true | del(.editorAddress, .$field)"
+  run
+  refuses "éditeur non professionnel, $field absent" "champ $field "
+done
+
+# L'exemple de la documentation est complet.
+fresh
+set_var TASKORA_LEGAL_FILE "$ROOT/docs/legal.example.json"
+run
+passes "docs/legal.example.json"
 fresh
 echo '{' > "$T/legal.json"
 run

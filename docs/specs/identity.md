@@ -237,6 +237,7 @@ Validation : composant (intercepteur), e2e [front] — Acceptation : redirection
 Quand il ouvre `/boards`, `/boards/12` ou `/profile`
 Alors il est redirigé vers `/login` ; inversement un utilisateur connecté qui ouvre `/`, `/login` ou `/register` est redirigé vers `/boards`
 Limites : jeton illisible dans `localStorage` → considéré comme expiré ; `localStorage` indisponible → pas d'erreur bloquante
+Précision (31/12/2026, Paul) : aucun appel à l'API avant la redirection, sauf `GET /api/auth/config`, public, lu par l'écran `/login` (SC-PROD-109)
 Validation : composant (guards), e2e [front] — Acceptation : redirections constatées
 
 ### SC-IDENT-027 — Limitation des tentatives de connexion (secondaire)

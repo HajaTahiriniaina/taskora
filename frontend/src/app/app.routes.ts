@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from './core/auth.guard';
+import { authGuard, guestGuard, registerGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
@@ -17,8 +17,22 @@ export const routes: Routes = [
   },
   {
     path: 'register',
-    canActivate: [guestGuard],
+    canActivate: [registerGuard],
     loadComponent: () => import('./pages/auth/register.component').then((m) => m.RegisterComponent),
+  },
+  {
+    loadComponent: () =>
+      import('./pages/auth/reset-password.component').then((m) => m.ResetPasswordComponent),
+    path: 'reset-password',
+  },
+  {
+    loadComponent: () =>
+      import('./pages/legal/legal-notice.component').then((m) => m.LegalNoticeComponent),
+    path: 'mentions-legales',
+  },
+  {
+    loadComponent: () => import('./pages/legal/privacy.component').then((m) => m.PrivacyComponent),
+    path: 'confidentialite',
   },
   {
     path: '',

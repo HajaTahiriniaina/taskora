@@ -49,6 +49,38 @@
               <tk-icon name="userPlus" [size]="16" /> Inviter
             </button>
           </form>
+          <div role="status">
+            @if (inviteLink(); as link) {
+              <div class="signup-link">
+                <p>
+                  Lien d’inscription pour <strong>{{ link.email }}</strong>
+                </p>
+                <p class="muted">Ce lien d’inscription est valable 7 jours.</p>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-block"
+                  (click)="copyInviteLink()"
+                >
+                  <tk-icon name="link" [size]="16" /> Copier le lien
+                </button>
+                @if (inviteLinkCopy() === 'copied') {
+                  <p class="muted">Lien copié.</p>
+                } @else if (inviteLinkCopy() === 'manual') {
+                  <div class="field">
+                    <label for="signup-link-field">Lien d’inscription</label>
+                    <input
+                      #linkField
+                      id="signup-link-field"
+                      class="input"
+                      readonly
+                      [value]="link.url"
+                    />
+                    <small>Copie automatique impossible : copiez le lien ci-dessus.</small>
+                  </div>
+                }
+              </div>
+            }
+          </div>
         }
 
         <h4 class="sec">

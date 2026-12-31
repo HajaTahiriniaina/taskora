@@ -8,15 +8,11 @@ import { storeSession } from './support/session';
 // SC-PROD-205 : en-têtes de l'application et CSP posés par nginx. Toute violation de la CSP écrite par
 // Chromium dans la console (cadres compris) fait échouer le test.
 
-// Les polices passent en local au lot 6 (SC-PROD-604) ; jusque-là la CSP bloque ces deux hôtes, qu'elle
-// n'autorise volontairement pas. Ce filtre disparaît avec l'intégration du lot 6.
-const PENDING_FONTS = /https:\/\/fonts\.(?:googleapis|gstatic)\.com/;
-
 function watchCsp(page: Page): string[] {
   const violations: string[] = [];
   page.on('console', (message) => {
     const text = message.text();
-    if (/Content Security Policy/i.test(text) && !PENDING_FONTS.test(text)) violations.push(text);
+    if (/Content Security Policy/i.test(text)) violations.push(text);
   });
   return violations;
 }

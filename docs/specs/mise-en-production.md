@@ -21,12 +21,12 @@ Recommandations du plan, appliquées par défaut et modifiables par l'utilisateu
 ## Lots
 | Lot | Contenu | État |
 |---|---|---|
-| 1 | Inscription sur invitation ou publique, mot de passe perdu par lien | lancé |
-| 2 | Durcissement : surcouche de production, Caddy, secrets, en-têtes, limites, journaux | lancé |
-| 3 | Images GHCR privées, scripts de déploiement et de retour, sans serveur | lancé |
-| 4 | Flyway sur le schéma `taskora` | lancé |
+| 1 | Inscription sur invitation ou publique, mot de passe perdu par lien | fait |
+| 2 | Durcissement : surcouche de production, Caddy, secrets, en-têtes, limites, journaux | fait |
+| 3 | Images GHCR privées, scripts de déploiement et de retour, sans serveur | fait |
+| 4 | Flyway sur le schéma `taskora` | fait |
 | 5 | Sauvegardes hors site et surveillance | attend un achat ou un compte |
-| 6 | Pages légales, polices hébergées | lancé |
+| 6 | Pages légales, polices hébergées | fait |
 | 7 | Mise en ligne | attend un achat |
 | 8 | E-mails | après 7 |
 | 9 | Ouverture publique (vérification d'e-mail, anti-robots, quotas, suppression de compte) | après 8 |
@@ -114,8 +114,21 @@ Règle : migrations compatibles avec la version précédente (ajouter d'abord, s
 | Id | Priorité | Attendu | Validation (pôle) |
 |---|---|---|---|
 | SC-PROD-601 | critique | `/mentions-legales` et `/confidentialite` sont accessibles sans connexion, avec un lien depuis l'accueil, la connexion et l'inscription | unitaire, e2e (frontend) |
-| SC-PROD-602 | critique | Nom, adresse, contact et hébergeur viennent d'un fichier du serveur, `legal.json`, jamais du dépôt ni de l'image ; un champ absent affiche « À compléter », jamais une valeur devinée | unitaire (frontend) |
+| SC-PROD-602 | critique | Nom, adresse, contact, hébergeur, durées de conservation des journaux et des sauvegardes, base légale, autorité de contrôle, pays des données et délai de réponse viennent d'un fichier du serveur, `legal.json`, jamais du dépôt ni de l'image ; un champ absent affiche « À compléter », jamais une valeur devinée | unitaire (frontend) |
 | SC-PROD-603 | important | La confidentialité décrit ce que le code fait vraiment : données, `localStorage`, S3, services push, import Trello, liens `/uploads` lisibles par qui les possède, corbeille de 30 jours, suppression de compte sur demande | relecture (Paul), validation (utilisateur) |
 | SC-PROD-604 | important | Aucune requête vers un hôte tiers au chargement (polices hébergées) | e2e (frontend) |
 
-`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`. Les treize champs sont obligatoires pour déployer (SC-PROD-304).
+`legal.json` : `{"editorName","editorAddress","contactEmail","publicationDirector","hostName","hostAddress","hostContact","logRetention","backupRetention","legalBasis","supervisoryAuthority","dataCountry","requestDelay"}`, chaînes, servi en `/legal.json`. Les treize champs sont obligatoires pour déployer (SC-PROD-304), sauf dans le cas suivant.
+
+Champ facultatif `nonProfessionalEditor`, booléen. À `true` et sans `editorAddress` (absent, nul ou vide), les deux pages affichent pour l'adresse de l'éditeur « Non publiée (éditeur non professionnel) », sans rien affirmer d'autre, et le déploiement est accepté. Une adresse fournie est affichée. Toute autre valeur que le booléen `true` est ignorée : adresse obligatoire, « À compléter » si elle manque. Les autres champs, dont `hostName`, `hostAddress` et `hostContact`, restent obligatoires.
+
+Les six derniers champs ne servent qu'à la page de confidentialité :
+
+| Champ | Ligne de la page |
+|---|---|
+| `logRetention` | Journaux techniques (durée de conservation) |
+| `backupRetention` | Sauvegardes (durée de conservation) |
+| `legalBasis` | Base légale des traitements |
+| `supervisoryAuthority` | Autorité de contrôle compétente |
+| `dataCountry` | Pays où se trouvent les données |
+| `requestDelay` | Délai de réponse aux demandes |

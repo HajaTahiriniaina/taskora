@@ -7,3 +7,5 @@ reports
 # Application mobile : hors de l'image web.
 projects
 capacitor.config.ts
+# Mentions légales réelles de l’instance : hors de l’image.
+public/legal.json

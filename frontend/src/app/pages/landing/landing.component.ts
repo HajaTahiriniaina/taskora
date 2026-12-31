@@ -1,16 +1,19 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { RegistrationConfigService } from '../../core/registration-config.service';
 import { IconComponent } from '../../shared/icon.component';
+import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 
 @Component({
   selector: 'tk-landing',
-  imports: [RouterLink, IconComponent, LogoComponent],
+  imports: [RouterLink, IconComponent, LegalLinksComponent, LogoComponent],
   templateUrl: './landing.component.html',
   styleUrl: './landing.component.scss',
 })
 export class LandingComponent {
+  registration = inject(RegistrationConfigService).state();
   year = new Date().getFullYear();
   mockCols = [
     {
