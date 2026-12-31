@@ -327,21 +327,42 @@ test.describe('Pièces jointes — envoi', () => {
       test.setTimeout(120_000);
       const alice = await createBoardAccount(request, 'SC-ATTACH-071', 'Alice');
       const { boardId, card } = await seedCard(request, alice, 'Dépôt 071');
+      const path = `/api/cards/${card.id}/attachments`;
+      // Compté dans la page : Playwright peut annoncer la fin d'un envoi après le départ du suivant.
+      await page.addInitScript((path) => {
+        const uploads = { most: 0, running: 0 };
+        Object.assign(window, { uploads });
+        const paths = new WeakMap<XMLHttpRequest, string>();
+        const { open, send } = XMLHttpRequest.prototype;
+        XMLHttpRequest.prototype.open = function (method: string, url: string | URL) {
+          paths.set(this, `${method} ${new URL(url, location.href).pathname}`);
+          open.call(this, method, url, true);
+        };
+        XMLHttpRequest.prototype.send = function (body) {
+          if (paths.get(this) === `POST ${path}`) {
+            uploads.most = Math.max(uploads.most, ++uploads.running);
+            this.addEventListener('readystatechange', () => {
+              if (this.readyState === XMLHttpRequest.DONE) uploads.running--;
+            });
+          }
+          send.call(this, body);
+        };
+      }, path);
+      const counted = () =>
+        page.evaluate(
+          () => (window as unknown as { uploads: { most: number; running: number } }).uploads,
+        );
       await openCard(page, alice, boardId, card.id);
       const modal = cardModal(page);
       await expect(
         modal.getByRole('button', { name: 'Glissez des fichiers ici ou parcourez' }),
       ).toBeVisible();
 
-      let running = 0;
-      let most = 0;
       let refused = 0;
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
-      const path = `/api/cards/${card.id}/attachments`;
       await page.route(`**${path}`, async (route) => {
         if (route.request().method() !== 'POST') return route.continue();
-        most = Math.max(most, ++running);
         await gate;
         // Le premier envoi reçoit le refus de nginx ; tous les autres vont au vrai serveur.
         if (!refused++)
@@ -352,11 +373,6 @@ test.describe('Pièces jointes — envoi', () => {
           });
         return route.continue();
       });
-      const ended = (r: { method(): string; url(): string }) => {
-        if (r.method() === 'POST' && new URL(r.url()).pathname === path) running--;
-      };
-      page.on('requestfinished', ended);
-      page.on('requestfailed', ended);
 
       const files = await page.evaluateHandle(() => {
         const data = new DataTransfer();
@@ -367,7 +383,7 @@ test.describe('Pièces jointes — envoi', () => {
       for (const type of ['dragenter', 'dragover', 'drop'])
         await modal.dispatchEvent(type, { dataTransfer: files });
       await expect(modal.getByRole('progressbar')).toHaveCount(51);
-      await expect.poll(() => running).toBe(3);
+      await expect.poll(async () => (await counted()).running).toBe(3);
       await modal.getByRole('button', { name: 'Annuler l’envoi de lot-51.txt' }).click();
       await expect(modal.getByRole('progressbar')).toHaveCount(50);
       release();
@@ -375,7 +391,7 @@ test.describe('Pièces jointes — envoi', () => {
       await expect(modal.getByRole('progressbar')).toHaveCount(0, { timeout: 90_000 });
       const names = (await listAttachments(request, alice, card.id)).map((a) => a.name);
       expect(names.sort()).toEqual(Array.from({ length: 50 }, (_, i) => `lot-${i + 1}.txt`).sort());
-      expect(most).toBe(3);
+      expect(await counted()).toEqual({ most: 3, running: 0 });
     },
   );
 
