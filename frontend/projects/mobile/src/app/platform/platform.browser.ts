@@ -4,6 +4,7 @@ import { Injectable, Provider } from '@angular/core';
 import { BoardSummary, CardDetail } from '@taskora/core/models';
 
 import { cardFace, cardImages, searchKeyword, searchText } from '../core/card-copy';
+import { FileStore } from '../core/file-store';
 import {
   BoardCopy,
   BoardRow,
@@ -214,7 +215,42 @@ export class MemoryLocalStore extends LocalStore {
   }
 }
 
+/** Aucun fichier n'est gardé ici : les images viennent du serveur, à travers le proxy. */
+@Injectable()
+class NoFileStore extends FileStore {
+  readonly available = false;
+
+  append(): Promise<void> {
+    return this.unavailable();
+  }
+
+  async clear(): Promise<void> {}
+
+  async list(): Promise<never[]> {
+    return [];
+  }
+
+  open(): Promise<void> {
+    return this.unavailable();
+  }
+
+  async remove(): Promise<void> {}
+
+  rename(): Promise<void> {
+    return this.unavailable();
+  }
+
+  url(): Promise<string> {
+    return this.unavailable();
+  }
+
+  private async unavailable(): Promise<never> {
+    throw new Error(`${BROWSER_TRIAL_MARK} : pas de fichiers`);
+  }
+}
+
 export const platformProviders: Provider[] = [
+  { provide: FileStore, useClass: NoFileStore },
   { provide: SecureStore, useClass: MemorySecureStore },
   { provide: LocalStore, useClass: MemoryLocalStore },
   {
