@@ -30,6 +30,7 @@ for service in identity board attachment notification import gateway; do
   [ -n "$re" ] && ok || bad "zone $zone illisible dans ci.yml"
   lus=$(grep -rhoE '"\.\./\.\./[A-Za-z0-9_./-]+"' "$R/$dir/src/test/java" | sed 's#^"\.\./\.\./##; s#"$##' | sort -u)
   for lu in $lus; do
+    [ -e "$R/$lu" ] || continue # chemin d'attaque d'un test, pas un fichier du dépôt
     expect "$lu, lu par les tests de $service, le déclenche" "$(grep -E "$re" <<< "$lu")" "$lu"
   done
 done
