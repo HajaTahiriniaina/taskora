@@ -3,9 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { FakeExternalLinks, FakeFileStore, FakeLocalStore, SERVER } from '../../../testing/fakes';
 import { attachment, summary } from '../../../testing/fixtures';
-import { cleanDocument, providers, settle } from '../../../testing/harness';
+import { cleanDocument, providers, settle, signedIn } from '../../../testing/harness';
 import { readRepoFile } from '../../../testing/repo-files';
 import { FilesService } from '../core/files.service';
+import { SessionService } from '../core/session.service';
 import { RichTextComponent } from './rich-text.component';
 
 const CORPUS = JSON.parse(
@@ -30,7 +31,8 @@ describe('Texte riche', () => {
       source: '/uploads/mini.webp',
       usedAt: 1,
     });
-    links = providers({ files, local }).links;
+    links = providers({ files, local, secure: signedIn() }).links;
+    await TestBed.inject(SessionService).restore();
     await TestBed.inject(FilesService).load();
     fixture = TestBed.createComponent(RichTextComponent);
     document.body.appendChild(fixture.nativeElement);

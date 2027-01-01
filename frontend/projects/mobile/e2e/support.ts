@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 const env = process.env;
 export const EMAIL = env['TASKORA_EMAIL']!;
@@ -67,6 +67,35 @@ export async function expectLargeTargets(page: Page) {
       .map(({ name }) => name),
   );
   expect(small).toEqual([]);
+}
+
+/** Contraste WCAG AA entre le texte et le premier fond opaque derrière lui. */
+export async function expectReadable(target: Locator) {
+  const ratio = await target.evaluate((el) => {
+    const channels = (css: string) => {
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    };
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb
+        .slice(0, 3)
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    let behind: Element | null = el;
+    while (behind && channels(getComputedStyle(behind).backgroundColor)[3] < 255) {
+      behind = behind.parentElement;
+    }
+    if (!behind) return 0;
+    const [high, low] = [getComputedStyle(el).color, getComputedStyle(behind).backgroundColor]
+      .map((css) => luminance(channels(css)))
+      .sort((a, b) => b - a);
+    return (high + 0.05) / (low + 0.05);
+  });
+  expect(ratio, 'contraste').toBeGreaterThanOrEqual(4.5);
 }
 
 /** Origines appelées et erreurs, dont celles de la politique de sécurité du contenu. */

@@ -4,6 +4,7 @@ import {
   capture,
   expectLargeTargets,
   expectNothingStored,
+  expectReadable,
   NAME,
   NOTICE,
   openBoards,
@@ -172,10 +173,40 @@ test('SC-MOB-048 — thème sombre et gros caractères', async ({ page }) => {
   await page.getByTestId('card-101').click();
   await expect(page.getByTestId('card-title')).toBeVisible();
   await capture(page, 'carte-sombre');
+  const author = page.getByTestId('comment-1').locator('.author');
+  const [name, date] = [
+    (await author.locator('b').boundingBox())!,
+    (await author.locator('span').boundingBox())!,
+  ];
+  expect(date.x - (name.x + name.width), 'auteur et date séparés').toBeGreaterThanOrEqual(4);
+  await expectReadable(page.getByTestId('comment-2').getByRole('link'));
 
   await page.addStyleTag({ content: 'html { font-size: 200% }' });
   const overflow = await page
     .locator('tk-card ion-content')
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow, 'rien ne dépasse en largeur').toBeLessThanOrEqual(0);
+});
+
+test('SC-MOB-048 — connexion et confirmation lisibles en thème sombre', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/');
+  const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+  const email = await box('login-email');
+  expect(
+    (await box('login-password')).y - (email.y + email.height),
+    'champs séparés',
+  ).toBeGreaterThanOrEqual(8);
+  await capture(page, 'connexion-sombre');
+
+  await openBoards(page);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await page.getByTestId('account-logout').click();
+  const buttons = page.locator('ion-alert button');
+  await expect(buttons).toHaveText(['Annuler', 'Se déconnecter']);
+  await capture(page, 'deconnexion-sombre');
+  for (const button of await buttons.all()) {
+    await expectReadable(button);
+    await expect(button).toHaveCSS('text-transform', 'none');
+  }
 });
