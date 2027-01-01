@@ -6,6 +6,7 @@ Code : `frontend/projects/mobile`. Toutes les commandes partent de `frontend/`, 
 
 > **Pas encore essayée sur un vrai téléphone** (31/12/2026) : seul l'émulateur de la CI l'a fait. Aucun lot suivant avant
 > cet essai (§3 et §4), sauf décision de l'utilisateur.
+> Exception décidée par l'utilisateur le 01/01/2027, risque accepté : lots 2, 3 et 4.
 
 > **Le port 8080 est la pile locale de l'utilisateur.** L'application debug s'y connecte : n'utiliser qu'un compte
 > de test, et ne rien redémarrer ni modifier sur cette pile pour les essais. « production » désigne ci-dessous la
