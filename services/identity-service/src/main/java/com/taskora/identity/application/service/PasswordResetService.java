@@ -5,6 +5,7 @@ import com.taskora.identity.application.port.in.ResetPasswordUseCase;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
 import com.taskora.identity.application.port.out.UnitOfWorkPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.exception.LinkRejectedException;
@@ -13,6 +14,7 @@ import com.taskora.identity.domain.model.HashedPassword;
 import com.taskora.identity.domain.model.PlainPassword;
 import com.taskora.identity.domain.model.User;
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 /** Nouveau mot de passe par lien (P-ADR-2) : tous les refus de jeton sont identiques. */
@@ -25,6 +27,7 @@ public class PasswordResetService implements ResetPasswordUseCase {
   private final PasswordHasherPort hasher;
   private final LegacyUserProjectionPort projection;
   private final LinkTokenPort links;
+  private final RefreshSessionRepositoryPort sessions;
   private final UnitOfWorkPort unitOfWork;
   private final Clock clock;
 
@@ -35,6 +38,7 @@ public class PasswordResetService implements ResetPasswordUseCase {
    * @param hasher hachage compatible Symfony
    * @param projection projection taskora.user
    * @param links contrôle du jeton
+   * @param sessions sessions mobiles, révoquées avec le mot de passe
    * @param unitOfWork transaction de l'écriture
    * @param clock horloge
    */
@@ -43,12 +47,14 @@ public class PasswordResetService implements ResetPasswordUseCase {
       PasswordHasherPort hasher,
       LegacyUserProjectionPort projection,
       LinkTokenPort links,
+      RefreshSessionRepositoryPort sessions,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
     this.users = users;
     this.hasher = hasher;
     this.projection = projection;
     this.links = links;
+    this.sessions = sessions;
     this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
@@ -77,6 +83,9 @@ public class PasswordResetService implements ResetPasswordUseCase {
       if (!users.replacePassword(user.id(), current, next)) {
         throw new LinkRejectedException();
       }
+      // Avant la relecture sans verrou : après elle, InnoDB refuserait (erreur 1020) d'écrire une
+      // session renouvelée entre-temps.
+      sessions.revokeAll(user.id(), clock.instant().truncatedTo(ChronoUnit.SECONDS));
       // Relecture : nom ou couleur ont pu changer depuis la première lecture.
       User updated = users.findById(user.id()).orElse(user).withPassword(next);
       projection.upsert(updated);

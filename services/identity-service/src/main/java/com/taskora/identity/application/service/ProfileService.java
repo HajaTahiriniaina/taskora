@@ -6,6 +6,7 @@ import com.taskora.identity.application.port.in.UserView;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
 import com.taskora.identity.application.port.out.UnitOfWorkPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.event.UserProfileUpdated;
@@ -16,6 +17,7 @@ import com.taskora.identity.domain.model.ProfileUpdateResult;
 import com.taskora.identity.domain.model.User;
 import com.taskora.identity.domain.model.UserId;
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,6 +28,7 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
   private final PasswordHasherPort hasher;
   private final LegacyUserProjectionPort projection;
   private final OutboxPort outbox;
+  private final RefreshSessionRepositoryPort sessions;
   private final UnitOfWorkPort unitOfWork;
   private final Clock clock;
 
@@ -36,6 +39,7 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
    * @param hasher hachage du nouveau mot de passe
    * @param projection projection taskora.user
    * @param outbox événements UserProfileUpdated
+   * @param sessions sessions mobiles, révoquées avec le mot de passe
    * @param unitOfWork transaction unique de la modification
    * @param clock horloge des événements
    */
@@ -44,12 +48,14 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
       PasswordHasherPort hasher,
       LegacyUserProjectionPort projection,
       OutboxPort outbox,
+      RefreshSessionRepositoryPort sessions,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
     this.users = users;
     this.hasher = hasher;
     this.projection = projection;
     this.outbox = outbox;
+    this.sessions = sessions;
     this.unitOfWork = unitOfWork;
     this.clock = clock;
   }
@@ -72,6 +78,9 @@ public class ProfileService implements GetProfileUseCase, UpdateProfileUseCase {
       }
       User next = result.user();
       users.update(next);
+      if (result.passwordChanged()) {
+        sessions.revokeAll(next.id(), clock.instant().truncatedTo(ChronoUnit.SECONDS));
+      }
       projection.upsert(next);
       if (!result.changedFields().isEmpty()) {
         outbox.appendEvent(

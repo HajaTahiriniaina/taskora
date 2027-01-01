@@ -16,7 +16,10 @@ public final class JsonLoginRequestParser {
   private JsonLoginRequestParser() {}
 
   public static LoginCommand parse(byte[] body) {
-    PhpJsonBody json = PhpJsonBody.parse(body);
+    return parse(PhpJsonBody.parse(body));
+  }
+
+  static LoginCommand parse(PhpJsonBody json) {
     String email = json.requiredString(EMAIL);
     String password = json.requiredString(PASSWORD);
     if (email == null || email.isEmpty()) {

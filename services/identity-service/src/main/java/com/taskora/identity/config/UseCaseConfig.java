@@ -3,10 +3,12 @@ package com.taskora.identity.config;
 import com.taskora.identity.adapter.in.cli.AccountLinkRunner;
 import com.taskora.identity.adapter.in.cli.LegacyImportRunner;
 import com.taskora.identity.adapter.in.scheduling.OutboxRelayScheduler;
+import com.taskora.identity.adapter.in.scheduling.SessionPurgeScheduler;
 import com.taskora.identity.adapter.out.legacy.JdbcLegacyUserProjection;
 import com.taskora.identity.adapter.out.legacy.JdbcLegacyUserSource;
 import com.taskora.identity.adapter.out.legacy.LegacySchema;
 import com.taskora.identity.adapter.out.legacy.SymfonyInvitationClaimClient;
+import com.taskora.identity.adapter.out.persistence.JdbcRefreshSessionRepository;
 import com.taskora.identity.adapter.out.persistence.JpaOutboxAdapter;
 import com.taskora.identity.adapter.out.persistence.JpaUnitOfWork;
 import com.taskora.identity.adapter.out.persistence.JpaUserRepositoryAdapter;
@@ -16,16 +18,20 @@ import com.taskora.identity.adapter.out.security.HmacLinkTokens;
 import com.taskora.identity.adapter.out.security.LexikKeyLoader;
 import com.taskora.identity.adapter.out.security.NimbusTokenIssuer;
 import com.taskora.identity.adapter.out.security.NimbusTokenVerifier;
+import com.taskora.identity.adapter.out.security.SecureRandomRefreshTokens;
 import com.taskora.identity.adapter.out.security.SymfonyCompatiblePasswordHasher;
 import com.taskora.identity.application.port.in.CreateAccountLinkUseCase;
 import com.taskora.identity.application.port.in.DeliverPendingMessagesUseCase;
 import com.taskora.identity.application.port.in.ImportLegacyUsersUseCase;
+import com.taskora.identity.application.port.in.PurgeSessionsUseCase;
 import com.taskora.identity.application.port.out.InvitationClaimPort;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.LegacyUserSourcePort;
 import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
+import com.taskora.identity.application.port.out.RefreshTokenPort;
 import com.taskora.identity.application.port.out.TokenIssuerPort;
 import com.taskora.identity.application.port.out.TokenVerifierPort;
 import com.taskora.identity.application.port.out.UnitOfWorkPort;
@@ -37,10 +43,12 @@ import com.taskora.identity.application.service.LegacyImportService;
 import com.taskora.identity.application.service.OutboxDeliveryService;
 import com.taskora.identity.application.service.PasswordResetService;
 import com.taskora.identity.application.service.ProfileService;
+import com.taskora.identity.application.service.RefreshSessionService;
 import com.taskora.identity.application.service.RegisterUserService;
 import com.taskora.identity.domain.model.RegistrationMode;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.random.RandomGenerator;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -56,6 +64,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @EnableConfigurationProperties(IdentityProperties.class)
 @EnableScheduling
 public class UseCaseConfig {
+  private static final Duration MOBILE_ACCESS_TTL = Duration.ofHours(1);
 
   // ------------------------------------------------------------------ adapters de sortie
 
@@ -93,6 +102,16 @@ public class UseCaseConfig {
   @Bean
   public UserRepositoryPort userRepository(UserAccountJpaRepository repository, Clock clock) {
     return new JpaUserRepositoryAdapter(repository, clock);
+  }
+
+  @Bean
+  public RefreshSessionRepositoryPort refreshSessions(JdbcClient jdbc) {
+    return new JdbcRefreshSessionRepository(jdbc);
+  }
+
+  @Bean
+  public RefreshTokenPort refreshTokens() {
+    return new SecureRandomRefreshTokens();
   }
 
   @Bean
@@ -148,9 +167,10 @@ public class UseCaseConfig {
       PasswordHasherPort hasher,
       LegacyUserProjectionPort projection,
       LinkTokenPort links,
+      RefreshSessionRepositoryPort sessions,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
-    return new PasswordResetService(users, hasher, projection, links, unitOfWork, clock);
+    return new PasswordResetService(users, hasher, projection, links, sessions, unitOfWork, clock);
   }
 
   @Bean
@@ -200,15 +220,31 @@ public class UseCaseConfig {
     return new AuthenticateService(users, hasher, tokens);
   }
 
+  /** Sessions mobiles (lot 2) : leurs jetons d'accès durent une heure, pas JWT_TTL. */
+  @Bean
+  public RefreshSessionService refreshSessionService(
+      UserRepositoryPort users,
+      PasswordHasherPort hasher,
+      LexikKeyLoader keys,
+      RefreshTokenPort tokens,
+      RefreshSessionRepositoryPort sessions,
+      UnitOfWorkPort unitOfWork,
+      Clock clock) {
+    TokenIssuerPort accessTokens = new NimbusTokenIssuer(keys, clock, MOBILE_ACCESS_TTL);
+    return new RefreshSessionService(
+        users, hasher, accessTokens, tokens, sessions, unitOfWork, clock);
+  }
+
   @Bean
   public ProfileService profile(
       UserRepositoryPort users,
       PasswordHasherPort hasher,
       LegacyUserProjectionPort projection,
       OutboxPort outbox,
+      RefreshSessionRepositoryPort sessions,
       UnitOfWorkPort unitOfWork,
       Clock clock) {
-    return new ProfileService(users, hasher, projection, outbox, unitOfWork, clock);
+    return new ProfileService(users, hasher, projection, outbox, sessions, unitOfWork, clock);
   }
 
   @Bean
@@ -231,6 +267,15 @@ public class UseCaseConfig {
       matchIfMissing = true)
   public OutboxRelayScheduler outboxRelayScheduler(DeliverPendingMessagesUseCase relay) {
     return new OutboxRelayScheduler(relay);
+  }
+
+  @Bean
+  @ConditionalOnProperty(
+      name = "identity.session-purge.enabled",
+      havingValue = "true",
+      matchIfMissing = true)
+  public SessionPurgeScheduler sessionPurgeScheduler(PurgeSessionsUseCase sessions) {
+    return new SessionPurgeScheduler(sessions);
   }
 
   @Bean

@@ -22,6 +22,7 @@ public final class ErrorMessages {
   /** Messages 401 au format Lexik ({"code":401,"message":…}). */
   public static final String INVALID_CREDENTIALS = "Invalid credentials.";
 
+  public static final String INVALID_REFRESH_TOKEN = "Invalid refresh token";
   public static final String JWT_NOT_FOUND = "JWT Token not found";
   public static final String JWT_INVALID = "Invalid JWT Token";
   public static final String JWT_EXPIRED = "Expired JWT Token";
