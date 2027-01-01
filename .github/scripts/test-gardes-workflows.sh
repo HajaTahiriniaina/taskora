@@ -63,4 +63,5 @@ for n in DB_ROOT_PASSWORD INTERNAL_API_SECRET; do
 done
 
 echo "gardes des workflows : $N OK, $K échec(s)"
-[ "$K" = 0 ] && [ "$N" = 7 ]
+# 31 gardes le 01/01/2027. Un fichier lu en plus par un test en ajoute ; moins, c'est une garde qui n'est plus jouée.
+[ "$K" = 0 ] && [ "$N" -ge 31 ]
