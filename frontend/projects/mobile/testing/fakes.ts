@@ -1,6 +1,6 @@
 // Doublures des tests de l'application mobile. Données de test uniquement.
-import { LocalStore } from '../src/app/core/local-store';
 import { SecureStore } from '../src/app/core/secure-store';
+import { MemoryLocalStore } from '../src/app/platform/platform.browser';
 
 export const SERVER = 'https://taskora.test';
 
@@ -49,7 +49,8 @@ export class FakeSecureStore extends SecureStore {
   }
 }
 
-export class FakeLocalStore extends LocalStore {
+/** Base en mémoire, avec des pannes à la demande. */
+export class FakeLocalStore extends MemoryLocalStore {
   destroyed = 0;
   failDestroy = false;
   failWrite = false;
@@ -57,30 +58,26 @@ export class FakeLocalStore extends LocalStore {
     headerIsPlain: false,
     opensOnlyWithKey: true,
   };
-  readonly values = new Map<string, string>();
   writes: string[] = [];
 
-  async destroy(): Promise<void> {
+  override async destroy(): Promise<void> {
     this.destroyed++;
     if (this.failDestroy) {
+      this.nextGeneration();
       throw new Error('effacement impossible');
     }
-    this.values.clear();
+    await super.destroy();
   }
 
-  async encryptionProof() {
+  override async encryptionProof() {
     return { ...this.proof };
   }
 
-  async read(key: string): Promise<null | string> {
-    return this.values.get(key) ?? null;
-  }
-
-  async write(key: string, value: string): Promise<void> {
+  override async write(key: string, value: string): Promise<void> {
     if (this.failWrite) {
       throw new Error('écriture impossible');
     }
     this.writes.push(value);
-    this.values.set(key, value);
+    await super.write(key, value);
   }
 }

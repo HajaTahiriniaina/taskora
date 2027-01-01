@@ -34,6 +34,8 @@ const PLAIN_HEADER = 'SQLite format 3\u0000';
 
 /** Ce qui survit à un redémarrage de l'application : fichiers et préférences du plugin. */
 export class FakeDevice {
+  /** Rang de l'instruction qui échoue dans un lot (disque plein, application tuée) ; 0 : aucune. */
+  failAtStatement = 0;
   readonly files = new Map<string, DatabaseFile>();
   secret = '';
 
@@ -48,6 +50,19 @@ export class FakeDevice {
       ? Uint8Array.from({ length: 16 }, (_, i) => (i * 37 + 11) % 256)
       : new TextEncoder().encode(PLAIN_HEADER);
   };
+
+  /** Suppression du fichier sans l'ouvrir, comme le ferait DATABASE_REMOVER. */
+  remove = async (name: string): Promise<void> => {
+    this.files.get(name)?.engine.close();
+    this.files.delete(name);
+  };
+
+  /** Base déjà présente, chiffrée avec le secret courant. */
+  seed(name: string, statements: string[]): void {
+    const engine = new DatabaseSync(':memory:');
+    statements.forEach((statement) => engine.exec(statement));
+    this.files.set(name, { encrypted: true, engine, secret: this.secret });
+  }
 }
 
 /** Une instance par démarrage de l'application. */
@@ -186,8 +201,20 @@ export class FakeDbConnection {
 
   async execute(statements: string) {
     this.owner.record('execute', statements);
-    this.engine().exec(statements);
+    this.transaction(
+      statements
+        .split(';\n')
+        .filter((statement) => statement.trim())
+        .map((statement) => ({ statement, values: [] })),
+    );
     return { changes: { changes: 0 } };
+  }
+
+  /** Un lot, une transaction : annulée en entier à la première erreur. */
+  async executeSet(set: { statement: string; values: unknown[] }[], transaction = true) {
+    this.owner.record('executeSet', set, transaction);
+    this.transaction(set);
+    return { changes: { changes: set.length } };
   }
 
   async getUrl() {
@@ -249,5 +276,22 @@ export class FakeDbConnection {
       throw new Error('Database not opened');
     }
     return file.engine;
+  }
+
+  private transaction(set: { statement: string; values: unknown[] }[]) {
+    const engine = this.engine();
+    engine.exec('BEGIN');
+    try {
+      set.forEach(({ statement, values }, i) => {
+        if (i + 1 === this.owner.device.failAtStatement) {
+          throw new Error('database or disk is full');
+        }
+        engine.prepare(statement).run(...values);
+      });
+      engine.exec('COMMIT');
+    } catch (error) {
+      engine.exec('ROLLBACK');
+      throw error;
+    }
   }
 }
