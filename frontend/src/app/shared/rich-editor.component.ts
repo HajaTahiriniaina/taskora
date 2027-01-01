@@ -395,7 +395,7 @@ export class RichEditorComponent implements OnDestroy {
         continue;
       }
       const uid = ++this.uploadSeq;
-      this.fileUploads.update((u) => [...u, { uid, name: file.name, progress: 0, saving: false }]);
+      this.fileUploads.update((u) => [...u, { name: file.name, progress: 0, saving: false, uid }]);
       const done = () => {
         this.uploadSubscriptions.delete(uid);
         this.fileUploads.update((u) => u.filter((x) => x.uid !== uid));

@@ -440,7 +440,7 @@ export class ApiService {
 
   // Labels
   addLabel(boardId: number, name: string, color: string) {
-    return this.http.post<Label>(`${this.base}/boards/${boardId}/labels`, { name, color });
+    return this.http.post<Label>(`${this.base}/boards/${boardId}/labels`, { color, name });
   }
   updateLabel(id: number, data: Partial<Label>) {
     return this.http.patch<Label>(`${this.base}/labels/${id}`, data);
