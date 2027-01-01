@@ -95,6 +95,17 @@ describe('FilesService', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('SC-MOB-043 sans compte, la base n’est pas ouverte : elle serait recréée après l’effacement', async () => {
+    const app = await start();
+    const files = vi.spyOn(app.local, 'files');
+
+    await app.session.logout();
+    TestBed.tick();
+    await app.service.load();
+
+    expect(files).not.toHaveBeenCalled();
+  });
+
   it('SC-MOB-046 pièce jointe gardée : contenu lu avec le jeton, sans redirection ni cache', async () => {
     const token = jwt();
     const app = await start({ secure: signedIn(token) });
