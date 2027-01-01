@@ -1,8 +1,10 @@
 package com.taskora.board.adapter.in.web;
 
+import com.taskora.board.domain.exception.BoardCopyBusyException;
 import com.taskora.board.domain.exception.BoardDomainException;
 import com.taskora.board.domain.exception.BoardInTrashException;
 import com.taskora.board.domain.exception.BoardNotFoundException;
+import com.taskora.board.domain.exception.BoardTooLargeToCopyException;
 import com.taskora.board.domain.exception.ConflictException;
 import com.taskora.board.domain.exception.ForbiddenException;
 import com.taskora.board.domain.exception.NotInTrashException;
@@ -34,6 +36,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class ApiErrorHandler {
   private static final Logger LOG = LoggerFactory.getLogger(ApiErrorHandler.class);
+  private static final String COPY_RETRY_SECONDS = "5";
 
   @ExceptionHandler({
     BoardNotFoundException.class,
@@ -59,6 +62,20 @@ public class ApiErrorHandler {
   @ExceptionHandler(StorageUnavailableException.class)
   public ResponseEntity<Map<String, String>> storageUnavailable(StorageUnavailableException e) {
     return error(HttpStatus.SERVICE_UNAVAILABLE, message(e));
+  }
+
+  /** Trop de copies de tableaux à la fois (B-ADR-19). */
+  @ExceptionHandler(BoardCopyBusyException.class)
+  public ResponseEntity<Map<String, String>> copyBusy(BoardCopyBusyException e) {
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, COPY_RETRY_SECONDS)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(Map.of("error", message(e)));
+  }
+
+  @ExceptionHandler(BoardTooLargeToCopyException.class)
+  public ResponseEntity<Map<String, String>> copyTooLarge(BoardTooLargeToCopyException e) {
+    return error(HttpStatus.UNPROCESSABLE_CONTENT, message(e));
   }
 
   @ExceptionHandler(ConflictException.class)

@@ -18,6 +18,7 @@ Plan établi en lecture seule : rien n'a été modifié, installé ni exécuté 
 > la base chiffrée en release et l'accès au serveur ne sont prouvés que sur l'émulateur de la CI.
 > **Règle : aucun lot suivant (2 et plus) avant cet essai, sauf décision de l'utilisateur.** L'essai dans le navigateur
 > ne le remplace pas. Marche à suivre : `docs/mobile.md` §3 et §4.
+> **Décision du 01/01/2027** : l'utilisateur accepte ce risque pour les lots 2, 3 et 4 (voir plus bas). Le risque reste ouvert.
 
 ## 1. Réutilisation du front et organisation
 
@@ -277,3 +278,78 @@ Commandes et limites : `docs/mobile.md` §9. **Ce mode ne vérifie pas** : le ch
 - `@ionic/cli` 7.2.1 n'est **pas** une dépendance : 6 vulnérabilités dont 1 critique et 2 hautes, sans correctif publié (31/12/2026), 209 paquets, 45 Mo. `ionic.config.json` est fourni, donc `ionic serve` fonctionne pour qui a déjà cette CLI.
 - `cap copy` et `cap sync` journalisent l'échec du contrôle préalable et n'effectuent pas la copie, mais **sortent 0**. `mobile:debug` et `mobile:release` jouent donc le même contrôle eux-mêmes, avant `cap sync`.
 - Le plugin de stockage sécurisé écrit dans `localStorage`, en clair, quand il tourne dans un navigateur : l'application ne l'appelle plus hors d'un téléphone.
+
+## Décision de l'utilisateur (01/01/2027) : lots 2, 3 et 4 sans attendre l'essai sur téléphone
+
+L'utilisateur autorise les lots 2, 3 et 4 avant tout essai sur un vrai téléphone, **risque accepté** : stockage sécurisé, SQLite chiffré et WebView ne sont prouvés que sur l'émulateur de la CI ; un défaut trouvé plus tard peut faire reprendre une partie du lot 4. Une PR par lot. Les lots 5 et suivants demandent une nouvelle décision.
+
+## Lot 2 : session longue
+
+### Règles
+- **Le web ne change pas** : sans le champ ci-dessous, `POST /api/auth/login` répond octet pour octet comme avant, avec un jeton de 7 jours.
+- **Ouverture** : `POST /api/auth/login` avec `"refresh": true` (booléen strict) ajoute `refreshToken` et `refreshExpiresAt` (ISO 8601) à la réponse. Le jeton d'accès de cette session dure **1 heure** au lieu de 7 jours : il ne se révoque pas, la session oui. Même chemin que le web, donc même limite de tentatives.
+- **Renouvellement** : `POST /api/auth/refresh` `{"refreshToken"}`, sans en-tête `Authorization`, rend `token`, `refreshToken`, `refreshExpiresAt`, `user`. Le jeton présenté est remplacé (rotation). Tout refus : 401 `{"code":401,"message":"Invalid refresh token"}`, même réponse pour inconnu, expiré, révoqué ou mal formé.
+- **Durée** : 60 jours sans utilisation, et 365 jours au plus depuis la connexion. HYPOTHÈSE : le plafond de 365 jours n'a pas été demandé.
+- **Réponse perdue** (réseau mobile) : représenter le jeton précédent est admis **tant que son remplaçant n'a jamais servi** ; ce remplaçant est alors annulé et un autre est rendu. Dans tous les autres cas, un jeton déjà remplacé ou annulé trahit une copie : toute la session est révoquée.
+- **Révocation** : `POST /api/auth/logout` `{"refreshToken"}` répond toujours 204 et révoque la session ; changer ou réinitialiser le mot de passe révoque **toutes** les sessions du compte, dans la même transaction. Le jeton d'accès déjà émis vit encore 1 heure au plus.
+- **Stockage** : 256 bits aléatoires ; seule l'empreinte SHA-256 est en base, dans le schéma `identity`. Jamais dans un journal, une URL ni un message d'erreur. Lignes expirées ou révoquées purgées après 30 jours. Aucun nom d'appareil ni adresse IP gardé.
+
+### Scénarios
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-MOB-020 | critique | Étant donné une connexion sans `refresh`, ou avec une valeur autre que `true`, quand elle réussit ou échoue, alors réponse, en-têtes et durée du jeton sont ceux d'avant et rien n'est écrit en base | API (backend) |
+| SC-MOB-021 | critique | Étant donné `refresh: true`, quand la connexion réussit, alors jeton d'accès d'1 heure, jeton de rafraîchissement et échéance sont rendus ; seule l'empreinte est en base | API, intégration (backend) |
+| SC-MOB-022 | critique | Étant donné un jeton valable, quand il est renouvelé, alors un nouveau couple est rendu avec le profil à jour (e-mail changé compris) et l'échéance repart pour 60 jours, sans dépasser 365 jours depuis la connexion | unitaire, API (backend) |
+| SC-MOB-023 | critique | Étant donné une réponse de renouvellement perdue, quand l'ancien jeton est représenté et que son remplaçant n'a jamais servi, alors la session continue et ce remplaçant ne vaut plus rien | intégration (backend) |
+| SC-MOB-024 | critique | Étant donné un jeton remplacé dont le remplaçant a servi, ou un remplaçant annulé, quand il est présenté, alors 401 et toute la session est révoquée, y compris pour deux demandes simultanées ; les autres sessions du compte continuent | sécurité, concurrence (backend) |
+| SC-MOB-025 | critique | Étant donné plusieurs sessions, quand le mot de passe est changé ou réinitialisé, alors aucune ne se renouvelle, même si un renouvellement est en cours au même instant | sécurité, concurrence (backend) |
+| SC-MOB-026 | important | Étant donné une déconnexion, quand `logout` est appelé avec un jeton valable, inconnu ou illisible, alors 204 sans rien révéler ; le jeton valable et sa session ne valent plus rien | API (backend) |
+| SC-MOB-027 | critique | Étant donné un jeton de rafraîchissement, quand il est envoyé en `Authorization`, ou un jeton d'accès à `/refresh`, alors 401 ; corps absent, trop gros, non JSON, champs répétés ou de mauvais type : 401 ou 4xx, jamais 500 ni écriture | sécurité (backend) |
+| SC-MOB-028 | important | Étant donné des sessions finies depuis 30 jours, quand la purge passe, alors elles disparaissent, et aucune session vivante | intégration (backend) |
+| SC-MOB-029 | critique | Étant donné l'application, quand le jeton d'accès expire ou est refusé, alors un seul renouvellement part même pour dix requêtes simultanées, les requêtes sont rejouées, et le nouveau jeton est gardé avant d'être utilisé ; serveur injoignable ou 5xx : la session est conservée ; 401 de `/refresh` : reconnexion demandée sans rien effacer | unitaire (frontend) |
+
+## Lot 3 : copie d'un tableau
+
+### Règles
+- `GET /api/boards/{id}/snapshot` : `{"board": <réponse de GET /api/boards/{id}>, "cards": [<réponse de GET /api/cards/{id}>, …]}`. Cartes ni archivées ni à la corbeille, dans des listes non archivées, ordre des listes puis des positions. Mêmes champs et mêmes valeurs que les deux routes existantes.
+- **Droits** : ceux de `GET /api/boards/{id}`, mêmes réponses 401, 403 et 404 ; l'accès est contrôlé **avant** la comparaison d'`ETag`.
+- **`ETag`** : change dès qu'un octet de la réponse change. `If-None-Match` est comparé en mode faible, car nginx affaiblit l'`ETag` (`W/`) en compressant ; 304 sans corps. `Cache-Control: private, no-cache`.
+- **Cohérence** : une seule lecture transactionnelle, nombre de requêtes SQL indépendant du nombre de cartes. Objectif : moins de 2 s pour 2 000 cartes et 10 000 commentaires, sans dépasser la mémoire de `board` en production.
+- **Bornes** (B-ADR-19) : deux copies à la fois et vingt en attente 10 s au plus, puis 503 avec `Retry-After`, à réessayer ; plus de 32 Mio de données ou de 64 Mio de JSON, 422, à ne pas réessayer. Dans les deux cas, l'application garde sa copie locale.
+
+### Scénarios
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-MOB-030 | critique | Étant donné un tableau complet, quand un membre demande la copie, alors chaque partie est identique à `GET /api/boards/{id}` et `GET /api/cards/{id}` | API, contrat (backend) |
+| SC-MOB-031 | critique | Étant donné un non-membre, un membre retiré, un tableau absent ou à la corbeille, un jeton absent ou faux, quand la copie est demandée, même avec le bon `ETag`, alors même refus que `GET /api/boards/{id}` et jamais 304 | sécurité (backend) |
+| SC-MOB-032 | critique | Étant donné un `ETag` reçu, quand rien n'a changé, alors 304 sans corps, `ETag` fort ou faible, seul ou en liste ; quand une carte, un commentaire, une checklist, une étiquette, un champ, un membre, une pièce jointe ou un nom change ou disparaît, alors 200 et un autre `ETag` | API (backend) |
+| SC-MOB-033 | important | Étant donné des cartes archivées, à la corbeille, ou dans une liste archivée, quand la copie est demandée, alors elles n'y sont pas | API (backend) |
+| SC-MOB-034 | important | Étant donné un grand tableau, quand plusieurs copies sont demandées à la fois, alors le nombre de requêtes SQL reste constant, les délais et la mémoire tiennent | intégration, charge en CI (backend) |
+| SC-MOB-035 | critique | Étant donné nginx et la gateway, quand l'application demande la copie, alors elle arrive à board, compressée, et `ETag`, `If-None-Match` et 304 traversent, CORS compris | routage (backend, DevOps) |
+
+## Lot 4 : lecture hors ligne
+
+### Règles
+- Les écrans lisent **toujours** la base locale ; la synchronisation la met à jour. **Aucune écriture** sur les tableaux dans ce lot, en ligne ou non.
+- Écrans : connexion ; mes tableaux (favoris d'abord) ; tableau (listes à balayer, recherche locale) ; carte en lecture (description, checklist, commentaires, étiquettes, membres, champs, pièces jointes) ; réglages (compte, dernière synchronisation, espace occupé, déconnexion, preuve du chiffrement). La page de contrôle du lot 0 disparaît ; sa preuve reste exécutable en release.
+- **Synchronisation** : à l'ouverture, au retour au premier plan, au retour du réseau, par tirage, et toutes les 2 minutes au premier plan pour le tableau ouvert. Copie conditionnelle (`ETag`), remplacement en une transaction. Un 403 ou 404 efface la copie du tableau et ses fichiers ; un tableau absent de la liste aussi ; une panne n'efface jamais rien.
+- **Fichiers** : miniatures et couvertures téléchargées d'elles-mêmes ; pièces jointes à la demande (« Garder hors ligne »), 25 Mo par fichier et 500 Mo au total, miniatures comprises : les miniatures les plus anciennes partent d'abord, un fichier gardé volontairement n'est jamais effacé en silence. Stockage privé de l'application. Ouverture par une autre application du téléphone (PDF, Office), sans jeton dans l'adresse.
+- **Session** : la session longue du lot 2 ; hors ligne, tout reste lisible même jeton expiré. Session refusée : bandeau « Reconnectez-vous », données lisibles. Se reconnecter avec un **autre** compte efface d'abord les données du précédent. Déconnexion volontaire : base, clé, fichiers et jetons effacés, même hors ligne.
+- **Base illisible** (clé perdue, fichier abîmé) : proposer de l'effacer et de resynchroniser, jamais d'écran bloqué.
+- **Essai dans le navigateur** : toujours utilisable, données en mémoire ; les fichiers gardés hors ligne y sont « non disponibles ici ».
+
+### Scénarios
+| Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
+|---|---|---|---|
+| SC-MOB-040 | critique | Étant donné des tableaux synchronisés, quand le réseau est coupé et l'application relancée, alors tableaux, cartes et commentaires s'affichent, avec l'heure de la dernière synchronisation | Maestro en mode avion (frontend) |
+| SC-MOB-041 | critique | Étant donné une copie locale, quand le serveur répond 200, 304, 403, 404, 401, 5xx, ne répond pas ou coupe au milieu, alors seule une réponse 200 complète remplace, seuls 403 et 404 effacent ce tableau, le reste ne touche à rien | unitaire (frontend) |
+| SC-MOB-042 | critique | Étant donné une synchronisation interrompue (application tuée, disque plein), quand l'application redémarre, alors l'ancienne copie est entière | unitaire (frontend) |
+| SC-MOB-043 | critique | Étant donné un autre compte ou une déconnexion, quand il se connecte ou qu'elle est confirmée, alors il ne reste ni donnée, ni fichier, ni jeton du précédent, même hors ligne ou si l'application est tuée pendant l'effacement | unitaire, Maestro (frontend) |
+| SC-MOB-044 | critique | Étant donné du texte riche hostile venu du serveur ou de la base, quand il s'affiche, alors aucun script ni adresse dangereuse ; un lien externe s'ouvre hors de l'application | sécurité (frontend) |
+| SC-MOB-045 | important | Étant donné les plafonds, quand un fichier de plus de 25 Mo est demandé ou que 500 Mo sont atteints, alors message clair, aucune perte silencieuse, aucun fichier partiel gardé | unitaire (frontend) |
+| SC-MOB-046 | important | Étant donné une pièce jointe gardée, quand on l'ouvre hors ligne, alors elle s'ouvre, dans l'application pour une image, ailleurs pour les autres | unitaire, Maestro (frontend) |
+| SC-MOB-047 | critique | Étant donné une base illisible, quand l'application s'ouvre, alors elle propose d'effacer et de resynchroniser, sans perdre la session | unitaire (frontend) |
+| SC-MOB-048 | important | Étant donné chaque écran, quand il est vide, en chargement, hors ligne ou en erreur, alors un état lisible s'affiche ; lecteur d'écran et gros caractères restent utilisables | unitaire, accessibilité (frontend) |
+| SC-MOB-049 | important | Étant donné `npm run mobile:serve`, quand on se connecte, alors tableaux et cartes se lisent et rien n'est gardé par le navigateur | Playwright (frontend) |
+| SC-MOB-050 | critique | Étant donné la build release, quand elle a synchronisé, alors la base et ses journaux ne contiennent aucun texte en clair, et les fichiers sont dans le stockage privé, exclus de la sauvegarde Android | Maestro, contrôle CI (frontend, DevOps) |
+| SC-MOB-051 | important | Étant donné un tableau de 2 000 cartes, quand on l'ouvre et le fait défiler, alors l'affichage vient de la base locale, sans charger toutes les cartes à l'écran | unitaire, mesure sur émulateur (frontend) |

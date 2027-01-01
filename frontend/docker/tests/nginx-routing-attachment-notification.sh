@@ -95,7 +95,7 @@ NOTIF_T2=("GET /api/push" "POST /api/push/subscriptions" "DELETE /api/push/subsc
 # Voisins : capturés par aucune tranche, ils restent sur « location /api/ ».
 NEIGHBOURS=("GET /api/notificationsX" "GET /api/pushX" "GET /api/pusher/1" "GET /api/uploads/1" "GET /api/attachments" "GET /api/attachments/7/other" "GET /api/attachments/7/preview/x" "GET /api/cards/1/attachments/2" "GET /api/me/x" "GET /api/boards/1/trello-files/2")
 # Chemins de board et d'identity : « MÉTHODE chemin clé ».
-BOARD_PATHS=("GET /api/boards BOARD_T1" "GET /api/boards/1 BOARD_T1" "GET /api/boards/1/lists BOARD_T2" "GET /api/boards/1/cards BOARD_T2" "GET /api/cards/9 BOARD_T2" "POST /api/cards/9/move BOARD_T2" "GET /api/labels/3 BOARD_T3" "GET /api/cards/9/checklist BOARD_T3" "GET /api/cards/9/comments BOARD_T4" "DELETE /api/comments/4 BOARD_T4" "DELETE /api/trash/cards/5 BOARD_T5")
+BOARD_PATHS=("GET /api/boards BOARD_T1" "GET /api/boards/1 BOARD_T1" "GET /api/boards/1/lists BOARD_T2" "GET /api/boards/1/cards BOARD_T2" "GET /api/boards/1/snapshot BOARD_T2" "GET /api/cards/9 BOARD_T2" "POST /api/cards/9/move BOARD_T2" "GET /api/labels/3 BOARD_T3" "GET /api/cards/9/checklist BOARD_T3" "GET /api/cards/9/comments BOARD_T4" "DELETE /api/comments/4 BOARD_T4" "DELETE /api/trash/cards/5 BOARD_T5")
 IDENTITY_PATHS=("POST /api/auth/login IDENTITY" "GET /api/me IDENTITY")
 
 each() { # tableau (par nom), amont attendu

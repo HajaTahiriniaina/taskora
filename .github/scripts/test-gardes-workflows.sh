@@ -19,6 +19,25 @@ tait() { case "$2" in *"$3"*) bad "$1 : « $3 » présent" ;; *) ok ;; esac; }
 
 re=$(sed -n "s/^ *controles=\"\$(match '\(.*\)')\"\$/\1/p" "$W/ci.yml")
 expect ".env.example déclenche les contrôles" "$([ -n "$re" ] && grep -E "$re" <<< .env.example)" .env.example
+# Un fichier du dépôt lu par les tests d'un service déclenche ce service : sinon le modifier seul casse main sans que
+# la PR le voie (frontend/nginx.conf, lu par board).
+R="$(cd "$(dirname "$0")/../.." && pwd)"
+for service in identity board attachment notification import gateway; do
+  dir="services/$service-service"
+  zone="${service}_service"
+  [ "$service" != gateway ] || { dir=services/gateway; zone=gateway; }
+  re=$(sed -n "s/^ *$zone=\"\$(match '\(.*\)')\"\$/\1/p" "$W/ci.yml")
+  [ -n "$re" ] && ok || bad "zone $zone illisible dans ci.yml"
+  lus=$(grep -rhoE '"\.\./\.\./[A-Za-z0-9_./-]+"' "$R/$dir/src/test/java" | sed 's#^"\.\./\.\./##; s#"$##' | sort -u)
+  for lu in $lus; do
+    [ -e "$R/$lu" ] || continue # chemin d'attaque d'un test, pas un fichier du dépôt
+    expect "$lu, lu par les tests de $service, le déclenche" "$(grep -E "$re" <<< "$lu")" "$lu"
+  done
+done
+re=$(sed -n "s/^ *gateway=\"\$(match '\(.*\)')\"\$/\1/p" "$W/ci.yml")
+for lu in frontend/nginx.conf frontend/docker/taskora-upstream docs/contracts/openapi/board-service.yaml; do
+  expect "$lu, lu par les tests de gateway, le déclenche" "$(grep -E "$re" <<< "$lu")" "$lu"
+done
 awk '/- name: Journaux des services Java en échec/ { f = 1 }
   f && /^        run:/ { sub(/^        run: *\|?/, ""); print; g = 1; next }
   g && /^          / { print substr($0, 11); next }
@@ -44,4 +63,5 @@ for n in DB_ROOT_PASSWORD INTERNAL_API_SECRET; do
 done
 
 echo "gardes des workflows : $N OK, $K échec(s)"
-[ "$K" = 0 ] && [ "$N" = 7 ]
+# Plancher, pas un compte exact : chaque nouveau fichier lu par un test ajoute une vérification.
+[ "$K" = 0 ] && [ "$N" -ge 31 ]

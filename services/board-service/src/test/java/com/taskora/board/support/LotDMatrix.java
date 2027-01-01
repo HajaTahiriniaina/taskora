@@ -37,7 +37,9 @@ public final class LotDMatrix {
           "listTrashedBoards",
           "restoreBoard");
 
-  /** Les 22 opérations T2 attendues du contrat. */
+  /**
+   * Les 22 opérations T2 attendues du contrat, et la copie d'un tableau (SC-MOB-031), même tranche.
+   */
   public static final Set<String> T2_OPERATION_IDS =
       Set.of(
           "createList",
@@ -60,6 +62,7 @@ public final class LotDMatrix {
           "listArchivedCards",
           "listArchivedLists",
           "getBoardTrash",
+          "getBoardSnapshot",
           "restoreTrashedCard",
           "restoreTrashedList");
 
@@ -183,6 +186,7 @@ public final class LotDMatrix {
           Map.entry("listArchivedCards", spec(Kind.BOARD, B, BB, 200, null, null)),
           Map.entry("listArchivedLists", spec(Kind.BOARD, B, BB, 200, null, null)),
           Map.entry("getBoardTrash", spec(Kind.BOARD, B, BB, 200, null, null)),
+          Map.entry("getBoardSnapshot", spec(Kind.BOARD, B, BB, 200, null, null)),
           Map.entry(
               "restoreTrashedCard", spec(Kind.CARD, T2Fixture.CARD_TRASHED, C_B, 200, "{}", "[]")),
           Map.entry(

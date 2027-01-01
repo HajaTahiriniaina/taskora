@@ -78,6 +78,7 @@ final class FamilyRoutes {
                 "/api/boards/{board}/archived",
                 "/api/boards/{board}/archived-lists",
                 "/api/boards/{board}/trash",
+                "/api/boards/{board}/snapshot",
                 "/api/lists/{list}",
                 "/api/lists/{list}/cards",
                 "/api/lists/{list}/archive",

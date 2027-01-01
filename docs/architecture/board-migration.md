@@ -175,7 +175,7 @@ Une variable nginx par tranche, `$upstream_board_t1` … `$upstream_board_t5`, r
 | Tranche | Expressions (`location ~ …`) |
 |---|---|
 | T1 | `^/api/boards$` ; `^/api/boards/[^/]+$` ; `^/api/boards/[^/]+/(favorite\|members)$` ; `^/api/boards/[^/]+/members/[^/]+$` ; `^/api/boards/[^/]+/invitations/[^/]+$` ; `^/api/trash/boards$` ; `^/api/trash/boards/[^/]+/restore$` |
-| T2 | `^/api/boards/[^/]+/(lists\|lists/reorder\|cards\|archived\|archived-lists\|trash)$` ; `^/api/lists/[^/]+(/(cards\|archive\|restore))?$` ; `^/api/cards/[^/]+$` ; `^/api/cards/[^/]+/(move\|archive\|restore\|assignees\|activity)$` ; `^/api/trash/(cards\|lists)/[^/]+/restore$` |
+| T2 | `^/api/boards/[^/]+/(lists\|lists/reorder\|cards\|archived\|archived-lists\|trash\|snapshot)$` ; `^/api/lists/[^/]+(/(cards\|archive\|restore))?$` ; `^/api/cards/[^/]+$` ; `^/api/cards/[^/]+/(move\|archive\|restore\|assignees\|activity)$` ; `^/api/trash/(cards\|lists)/[^/]+/restore$` |
 | T3 | `^/api/boards/[^/]+/(labels\|custom-fields)$` ; `^/api/labels/[^/]+$` ; `^/api/custom-fields/[^/]+$` ; `^/api/cards/[^/]+/custom-fields/[^/]+$` ; `^/api/cards/[^/]+/checklist$` ; `^/api/checklist/[^/]+$` |
 | T4 | `^/api/cards/[^/]+/comments$` ; `^/api/comments/[^/]+$` |
 | T5 | `^/api/trash/(cards\|lists\|boards)/[^/]+$` |

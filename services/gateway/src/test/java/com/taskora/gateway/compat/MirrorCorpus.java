@@ -229,6 +229,7 @@ final class MirrorCorpus {
     get(Who.OWNER, "/api/boards/{board}/archived-lists", 200);
     bare(Who.OWNER, "POST", "/api/lists/{list}/restore", 200);
     get(Who.OWNER, "/api/cards/{card}/activity?limit=20", 200);
+    get(Who.OWNER, "/api/boards/{board}/snapshot", 200);
   }
 
   private void labelsFieldsComments() {

@@ -1,0 +1,6 @@
+# Surcouche de gateway-latency.sh : une adresse de client par série, pour que le débit borné par adresse de nginx
+# (SC-PROD-210), gardé tel quel, ne refuse pas la mesure.
+services:
+  web:
+    volumes:
+      - ./docker/compat-runner/gateway-latency-adresses.conf:/etc/nginx/taskora-proxy/adresses.conf:ro
