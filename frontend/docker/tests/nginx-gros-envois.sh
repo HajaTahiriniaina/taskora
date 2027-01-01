@@ -132,10 +132,12 @@ judge "(b) 15 envois et imports de 20 Mio, une adresse" 15 10 201
 
 # ---------------------------------------------------------------- (k) SC-PROD-214
 # Comme en production : dossier temporaire sur le vrai disque, et « mem_limit » de web. Le noyau compte les pages
-# pas encore écrites dans cette limite : trop basse, il arrête nginx au milieu des envois.
+# pas encore écrites dans cette limite : trop basse avec un disque lent, il arrête nginx au milieu des envois. Mesuré
+# à 15 Mo/s : 128 Mio, nginx arrêté dès 4 envois ; 256 Mio, un 502 sur 20 ; 512 Mio, aucun refus.
 LIMIT="$(awk '/^  [a-z-]+:$/ { s = $1 } s == "web:" && $1 == "mem_limit:" { print $2 }' "$ROOT/docker-compose.prod.yml")"
 [ -n "$LIMIT" ] || fail "mem_limit de web introuvable"
-docker run -d --name "$PREFIX-limite" --network "$NET" -p 127.0.0.1::80 --memory "$LIMIT" \
+DISK="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE -T "$(docker info -f '{{.DockerRootDir}}')")" | head -n 1)"
+docker run -d --name "$PREFIX-limite" --network "$NET" -p 127.0.0.1::80 --memory "$LIMIT" --device-write-bps "$DISK:15m" \
   -v "$TMP/adresse.conf":/etc/nginx/taskora-proxy/adresse.conf:ro "$IMAGE" > /dev/null
 OPEN="$BASE"
 BASE="http://127.0.0.1:$(docker inspect -f '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$PREFIX-limite")"
@@ -144,15 +146,15 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 : > "$TMP/codes"
-for _ in $(seq 1 6); do
-  for i in $(seq 1 30); do send "203.0.113.$((60 + i % 3))" 104-mio "/api/uploads?rapide=1" & done
+for together in 4 4 10; do
+  for _ in $(seq 1 "$together"); do send 203.0.113.60 104-mio "/api/uploads?rapide=1" & done
   wait || true
   sleep 1
 done
-killed="$(docker exec "$PREFIX-limite" awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events || echo arrêté)"
-echo "(k) 6 fois 30 envois de 104 Mio, mémoire de web limitée à $LIMIT : $(tally "$TMP/codes"); arrêts par le noyau : $killed"
+killed="$(docker exec "$PREFIX-limite" awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events || echo conteneur arrêté)"
+echo "(k) 4, 4 puis 10 envois de 104 Mio, disque à 15 Mo/s, mémoire de web limitée à $LIMIT : $(tally "$TMP/codes"); arrêts par le noyau : $killed"
 [ "$killed" = 0 ] || red "(k) nginx arrêté par manque de mémoire ($killed)"
-[ "$(count "$TMP/codes" 200)" = 180 ] || red "(k) $(count "$TMP/codes" 200) envois acceptés sur 180"
+[ "$(count "$TMP/codes" 200)" = 18 ] || red "(k) $(count "$TMP/codes" 200) envois acceptés sur 18"
 docker rm -f "$PREFIX-limite" > /dev/null
 BASE="$OPEN"
 
