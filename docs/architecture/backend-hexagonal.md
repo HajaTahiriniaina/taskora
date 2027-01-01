@@ -723,6 +723,17 @@ Numérotation de Paul (§6.3 de la spec) conservée pour B-ADR-1 à 10 ; B-ADR-1
 - **Gardés** : les destinations d'outbox `symfony-notifications`, `symfony-storage` et `symfony-invitations`, noms écrits en base. Les renommer demanderait une migration pour aucun gain ; un message en attente au moment du geste part donc normalement. Les noms de classes `Symfony*Client` décrivent encore le contrat d'origine.
 - **P-T3-1** : `q` de la recherche d'archives est coupé à 100 points de code, comme les filtres de cartes.
 
+### B-ADR-19 — Copie d'un tableau pour l'application mobile (BackAli, 01/01/2027)
+- **Contexte** : SC-MOB-030 à 035. `GET /api/boards/{id}/snapshot` rend en un corps ce que rendent `GET /api/boards/{id}` et `GET /api/cards/{id}`. Board dispose d'un tas de 614 Mio en production et s'arrête sur `OutOfMemoryError`.
+- **Décision** :
+  1. **Égalité par construction** : même lecture de la coquille, mêmes requêtes et lignes pour une carte ou pour toutes (`JdbcCardReadModel`, portée « identifiants » ou « cartes ouvertes du tableau »), mêmes vues JSON, même `JsonMapper`. Aucune liste d'identifiants n'est envoyée à la base : les enfants sont filtrés par sous-requête, 16 requêtes au plus dans le cas d'utilisation quel que soit le volume.
+  2. **Ordre** : accès (transaction courte) ; place ; transaction de lecture (accès relu, taille, coquille, cartes) ; rendu et envoi hors transaction. L'attente ne tient aucune connexion ; un refus d'accès ne dépend ni de la charge, ni de `If-None-Match`.
+  3. **Mémoire** : deux copies à la fois, tenues jusqu'à la fin de l'envoi ; vingt en attente, 10 s au plus ; au-delà, **503** et `Retry-After: 5`. Données lues bornées à 32 Mio (somme faite par la base avant de charger, plus 512 octets par ligne), JSON borné à 64 Mio ; au-delà, **422**, que réessayer ne lève pas. Réglages `board.copy.*`, sans variable d'environnement.
+  4. **`ETag`** : SHA-256 du corps entier, donc exact et propre au lecteur (`favorite`, `role`) ; `Cache-Control: private, no-cache`, `Vary: Authorization`. Un 304 économise le réseau, pas la lecture en base.
+- **Écarté** : écriture en flux (l'`ETag` précède le corps, et une erreur en cours d'envoi ne pourrait plus changer le statut) ; `ETag` tiré de dates de modification (le schéma n'en a pas).
+- **Mesures** (Mac de développement, MariaDB en conteneur, 01/01/2027) : 2 000 cartes et 10 000 commentaires, 6,7 Mo (1,3 Mo en gzip), médiane d'environ 0,2 s ; douze copies demandées à la fois servies en 1,3 s environ. Douze copies de 45 Mo proches de la borne : servies avec un tas de 614 Mio et de 400 Mio, mémoire épuisée à 300 Mio. Non mesuré : le VPS, et un import Trello au même instant.
+- **Conséquences** : aucune migration, les index sur `list_id` et `card_id` suffisent. Route dans la tranche T2 de nginx et de la gateway.
+
 ## 11. Décisions d'architecture d'attachment-service (phase 4)
 
 Statut : **acceptées** (BackAli, 08/12/2026, étape 0 de la tranche T0), après les décisions de l'utilisateur D-ATT-1 = a, D-ATT-2 = a, D-ATT-3 = a, D-ATT-5 = b, D-ATT-9 = a ([decisions.md](../specs/decisions.md), 08/12/2026). Faits : [attachment-migration.md](attachment-migration.md) §1, vérification de BackAli au §1.6. Ordre de travail : [phase-4-attachment-workorder-t0.md](../specs/phase-4-attachment-workorder-t0.md). L'avis d'infrastructure de Manuel (08/12/2026) est intégré dans A-ATT-7 à A-ATT-9.

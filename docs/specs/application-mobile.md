@@ -315,6 +315,7 @@ L'utilisateur autorise les lots 2, 3 et 4 avant tout essai sur un vrai télépho
 - **Droits** : ceux de `GET /api/boards/{id}`, mêmes réponses 401, 403 et 404 ; l'accès est contrôlé **avant** la comparaison d'`ETag`.
 - **`ETag`** : change dès qu'un octet de la réponse change. `If-None-Match` est comparé en mode faible, car nginx affaiblit l'`ETag` (`W/`) en compressant ; 304 sans corps. `Cache-Control: private, no-cache`.
 - **Cohérence** : une seule lecture transactionnelle, nombre de requêtes SQL indépendant du nombre de cartes. Objectif : moins de 2 s pour 2 000 cartes et 10 000 commentaires, sans dépasser la mémoire de `board` en production.
+- **Bornes** (B-ADR-19) : deux copies à la fois et vingt en attente 10 s au plus, puis 503 avec `Retry-After`, à réessayer ; plus de 32 Mio de données ou de 64 Mio de JSON, 422, à ne pas réessayer. Dans les deux cas, l'application garde sa copie locale.
 
 ### Scénarios
 | Id | Priorité | Étant donné / Quand / Alors | Validation (pôle) |
