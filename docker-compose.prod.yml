@@ -63,7 +63,9 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    mem_limit: 128m
+    # nginx lui-même tient dans 15 Mio. Le reste : pages des envois pas encore écrites sur le disque, que le noyau
+    # compte ici ; avec 128 Mio et un disque lent, il arrêtait nginx (SC-PROD-214).
+    mem_limit: 512m
     logging: *logging
 
   database:

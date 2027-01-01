@@ -780,6 +780,7 @@ Critiques testés dont un volet prévu n'a pas de test : SC-CARD-020 (composant 
 | SC-PROD-211 | Service jamais référencé | important | web | API, e2e | DevOps, frontend | `nginx-requetes-anonymes.sh`, cas (f) ; `e2e/robots.spec.ts` | CI de la PR (31/12/2026) |
 | SC-PROD-212 | Disque borné pendant les envois | critique | web | sécurité | DevOps | `nginx-gros-envois.sh`, cas (a) à (e) et (j) | CI de la PR (31/12/2026) |
 | SC-PROD-213 | Partage des envois entre adresses, refus lisible | critique | web | sécurité | DevOps | `nginx-gros-envois.sh`, cas (f) à (j) | CI de la PR (31/12/2026) |
+| SC-PROD-214 | nginx jamais arrêté pendant les gros envois | critique | web | pile jetable | DevOps | `nginx-gros-envois.sh`, cas (k) | CI de la PR (01/01/2027) |
 | SC-PROD-301 | Images privées | critique | transverse | contrôle CI | DevOps | `test-check-private.sh` ; `deploy-check.sh` ; publication réelle jamais lancée | CI de la PR (31/12/2026) |
 | SC-PROD-302, 303 | Déploiement et retour | critique | transverse | pile jetable | DevOps | `deploy-check.sh` | CI de la PR (31/12/2026) |
 | SC-PROD-304 | Informations légales complètes | important | transverse | contrôle CI | DevOps | `test-check-config.sh` | CI de la PR (31/12/2026) |
