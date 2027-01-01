@@ -24,7 +24,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** Adapter de persistance : Flyway V1/V2, collation, unicité (A7, identity-migration.md §1). */
+/** Adapter de persistance : Flyway V1 à V4, collation, unicité (A7, identity-migration.md §1). */
 class UserPersistenceIT extends ApiTestBase {
   @Autowired UserRepositoryPort users;
   @Autowired UnitOfWorkPort uow;
@@ -44,12 +44,12 @@ class UserPersistenceIT extends ApiTestBase {
   }
 
   @Test
-  @DisplayName("SC-IDENT-001 — Flyway : V1 et V2 appliquées avec succès dans le schéma identity")
+  @DisplayName("SC-IDENT-001 — Flyway : V1 à V4 appliquées avec succès dans le schéma identity")
   void flywayApplied() {
     List<Map<String, Object>> rows =
         query(
             "SELECT version, success FROM identity.flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
-    assertThat(rows).extracting(r -> r.get("version")).containsExactly("1", "2");
+    assertThat(rows).extracting(r -> r.get("version")).containsExactly("1", "2", "3", "4");
     assertThat(rows).allSatisfy(r -> assertThat(r.get("success")).isEqualTo(Boolean.TRUE));
   }
 
