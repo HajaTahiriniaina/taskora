@@ -10,6 +10,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +49,14 @@ record AttachmentWorld(
     void write(String key, byte[] bytes, Map<String, String> options);
   }
 
-  private static final Pattern HEX = Pattern.compile("(\\d{4}(\\\\?/)\\d{2}\\\\?/)[0-9a-f]{32}");
+  private static final Pattern HEX =
+      Pattern.compile("(\\d{4})(\\\\?/)(\\d{2})(\\\\?/)[0-9a-f]{32}");
+
+  /** Mois des clés à l'enregistrement ; celui du passage lui est ramené, aucun autre. */
+  private static final YearMonth RECORDED = YearMonth.of(2026, 12);
+
+  private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
+  private static final YearMonth STARTED = YearMonth.now(PARIS);
   private static final Pattern S3_AUTHORITY =
       Pattern.compile("https?://(?:s3|localhost|127\\.0\\.0\\.1)(?::\\d+)?/taskora-ci/");
   static final String HOST = "taskora.exemple.test";
@@ -72,7 +81,17 @@ record AttachmentWorld(
   }
 
   static String hexless(String s) {
-    return HEX.matcher(s).replaceAll("$1{aléa}");
+    return HEX.matcher(s)
+        .replaceAll(key -> {
+          YearMonth month =
+              YearMonth.of(Integer.parseInt(key.group(1)), Integer.parseInt(key.group(3)));
+          if (month.equals(STARTED) || month.equals(YearMonth.now(PARIS))) {
+            month = RECORDED;
+          }
+          return Matcher.quoteReplacement(
+              "%04d%s%02d%s{aléa}"
+                  .formatted(month.getYear(), key.group(2), month.getMonthValue(), key.group(4)));
+        });
   }
 
   /**
