@@ -91,14 +91,15 @@ jobs:
               echo false
             fi
           }
-          identity_service="$(match '^(services/|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
+          identity_service="$(match '^(services/|docs/contracts/openapi/identity-service\.yaml$|docs/contracts/fixtures/signup-token/|docs/ops/[^/]+\.sql$|\.github/workflows/identity-service\.yml$)|^\.github/actions/maven-mirror/')"
           identity_security="$(match '^(services/(.*/)?pom\.xml$|\.github/workflows/identity-security\.yml$)')"
+          # Fichiers lus par les tests d'un service : contrôlé par .github/scripts/test-gardes-workflows.sh.
           # docker/mariadb/ : schéma d'une base neuve et script d'init, lus par les IT.
-          board_service="$(match '^(services/board-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
+          board_service="$(match '^(services/board-service/|docs/contracts/openapi/(effects\.internal|board-service(\.internal)?)\.yaml$|docs/contracts/fixtures/(signup-token|stored-files)/|docs/ops/[^/]+\.sql$|frontend/nginx\.conf$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docker/mariadb/|\.github/workflows/board-service\.yml$)|^\.github/actions/maven-mirror/')"
           board_security="$(match '^(services/board-service/pom\.xml$|services/pom\.xml$|\.github/workflows/board-security\.yml$)')"
           # attachment-service (phase 4, demande AT1) ; attachment_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par AttachmentDbPrivilegesIT) et les contrats du service.
-          attachment_service="$(match '^(services/attachment-service/|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
+          attachment_service="$(match '^(services/attachment-service/|docs/contracts/fixtures/stored-files/|docker-compose\.yml$|docs/contracts/openapi/effects\.internal\.yaml$|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/attachment-service[^/]*\.yaml$|docker/mariadb/|\.github/scripts/attachment-verify-guard\.sh$|\.github/workflows/attachment-service\.yml$)|^\.github/actions/maven-mirror/')"
           attachment_security="$(match '^(services/attachment-service/pom\.xml$|services/pom\.xml$|\.github/workflows/attachment-security\.yml$)')"
           # notification-service (phase 5, demande NT1) ; notification_service inclut docker/mariadb/ (vrai
           # script d'init exécuté par NotificationDbPrivilegesIT) et les contrats repris.
@@ -117,7 +118,7 @@ jobs:
           # signup-token : vecteurs du jeton d'inscription, lus par les tests unitaires du front.
           frontend="$(files="$(printf '%s\n' "$files" | grep -v '^frontend/projects/mobile/' || true)"; match '^(frontend/|docs/contracts/fixtures/signup-token/|services/|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|docker/compat-runner/(gateway-e2e|e2e-doubles)|\.github/workflows/frontend\.yml$)|^\.github/actions/maven-mirror/')"
           controles="$(match '^(\.env\.example$|docker-compose[^/]*\.yml$|docker/mariadb/|docker/attachment-init/|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|services/(import|board)-service/src/main/|services/import-service/src/test/resources/db/|services/attachment-service/src/test/resources/storage-origins\.csv$|\.github/scripts/|\.github/workflows/controles\.yml$)')"
-          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/gateway\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
+          gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/[^/]+\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # mobile (frontend.md §13.3), plus les outils CI de ses parcours.
           mobile="$(match '^(frontend/projects/(core|mobile)/|frontend/(capacitor\.config\.ts|ionic\.config\.json|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
