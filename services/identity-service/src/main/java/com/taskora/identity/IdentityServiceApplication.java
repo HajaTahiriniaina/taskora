@@ -19,6 +19,7 @@ import org.springframework.context.ConfigurableApplicationContext;
         "org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration")
 public class IdentityServiceApplication {
   private static final String RELAY_PROPERTY = "identity.outbox.relay.enabled";
+  private static final String PURGE_PROPERTY = "identity.session-purge.enabled";
 
   /**
    * Démarre le service HTTP, ou exécute la commande ponctuelle demandée et sort avec son code.
@@ -37,7 +38,7 @@ public class IdentityServiceApplication {
   /**
    * Lance le service ; avec {@code --identity.legacy-import=run|verify}, {@code
    * --identity.outbox-drain}, {@code --identity.invite=ADRESSE} ou {@code
-   * --identity.reset-link=ADRESSE}, exécute la commande sans serveur web ni relais planifié.
+   * --identity.reset-link=ADRESSE}, exécute la commande sans serveur web ni tâche planifiée.
    *
    * <p>Une option apparentée aux deux commandes de lien (avec deux tirets, un seul ou aucun, quelle
    * que soit la casse) mais mal écrite, répétée ou combinée à une autre commande est refusée avant
@@ -65,7 +66,7 @@ public class IdentityServiceApplication {
       app.run(args);
       return OptionalInt.empty();
     }
-    // Commande ponctuelle : sans serveur web ni relais planifié. L'option passe en argument :
+    // Commande ponctuelle : sans serveur web ni tâche planifiée. Les options passent en argument :
     // application.yml l'emporterait sur une propriété par défaut. De même, une propriété
     // spring.main.* écraserait setWebApplicationType : l'argument ajouté ici prime sur
     // l'environnement et les propriétés système.
@@ -74,7 +75,9 @@ public class IdentityServiceApplication {
         Stream.concat(
                 Arrays.stream(args).filter(a -> !isOverriddenByCommand(a)),
                 Stream.of(
-                    "--" + RELAY_PROPERTY + "=false", "--spring.main.web-application-type=none"))
+                    "--" + RELAY_PROPERTY + "=false",
+                    "--" + PURGE_PROPERTY + "=false",
+                    "--spring.main.web-application-type=none"))
             .toArray(String[]::new);
     try {
       ConfigurableApplicationContext context = app.run(commandArgs);
@@ -90,6 +93,7 @@ public class IdentityServiceApplication {
 
   private static boolean isOverriddenByCommand(String arg) {
     return arg.startsWith("--" + RELAY_PROPERTY + "=")
+        || arg.startsWith("--" + PURGE_PROPERTY + "=")
         || arg.toLowerCase(Locale.ROOT).startsWith("--spring.main.web");
   }
 

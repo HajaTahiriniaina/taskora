@@ -3,6 +3,7 @@ package com.taskora.identity.adapter.in.web;
 import com.taskora.identity.domain.exception.ValidationException;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -13,6 +14,9 @@ import tools.jackson.databind.json.JsonMapper;
 public final class PhpJsonBody {
   private static final JsonMapper MAPPER =
       JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+
+  private static final JsonMapper NO_DUPLICATES =
+      MAPPER.rebuild().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
   private final JsonNode object;
 
@@ -25,12 +29,21 @@ public final class PhpJsonBody {
    * (E16, E20).
    */
   public static PhpJsonBody parse(byte[] body) {
+    return read(body, MAPPER);
+  }
+
+  /** Comme {@link #parse(byte[])}, et un champ répété rend aussi le corps invalide (lot 2). */
+  static PhpJsonBody parseWithoutDuplicates(byte[] body) {
+    return read(body, NO_DUPLICATES);
+  }
+
+  private static PhpJsonBody read(byte[] body, JsonMapper mapper) {
     if (body == null || isBlank(body)) {
       throw new ValidationException(ErrorMessages.INVALID_JSON);
     }
     JsonNode node;
     try {
-      node = MAPPER.readTree(body);
+      node = mapper.readTree(body);
     } catch (JacksonException e) {
       // Le message de Jackson (extrait du corps) n'est jamais propagé.
       throw new ValidationException(ErrorMessages.INVALID_JSON);
@@ -61,6 +74,12 @@ public final class PhpJsonBody {
       return null;
     }
     return asString(key, value);
+  }
+
+  /** Vrai seulement pour le booléen JSON true. */
+  boolean isTrue(String key) {
+    JsonNode value = object.get(key);
+    return value != null && value.isBoolean() && value.booleanValue();
   }
 
   /** Champ facultatif dont tout ce qui n'est pas une chaîne vaut « absent » (inviteToken). */

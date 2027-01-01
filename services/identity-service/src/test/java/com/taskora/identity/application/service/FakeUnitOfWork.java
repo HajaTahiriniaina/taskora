@@ -8,6 +8,9 @@ final class FakeUnitOfWork implements UnitOfWorkPort {
   boolean active;
   int transactions;
 
+  /** Transactions terminées sans exception, donc validées. */
+  int completed;
+
   @Override
   public <T> T inTransaction(Supplier<T> work) {
     if (active) {
@@ -16,7 +19,9 @@ final class FakeUnitOfWork implements UnitOfWorkPort {
     active = true;
     transactions++;
     try {
-      return work.get();
+      T result = work.get();
+      completed++;
+      return result;
     } finally {
       active = false;
     }

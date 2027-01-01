@@ -61,8 +61,8 @@ paths:
         → jeton. Aucun de ces contrôles de forme ne dépend du compte.
         Jeton absent, mal formé, falsifié, expiré, d'un autre usage, déjà servi, périmé par un changement de mot de
         passe, compte inconnu ou `SIGNUP_INVITE_SECRET` non posé : même 400, même corps, rien n'est modifié.
-        Deux demandes simultanées avec le même jeton : une seule réussit. Pas de connexion automatique ; les
-        sessions ouvertes ne sont pas coupées.
+        Deux demandes simultanées avec le même jeton : une seule réussit. Pas de connexion automatique.
+        Les sessions mobiles du compte sont révoquées ; un jeton d'accès déjà émis vaut jusqu'à son échéance.
       x-scenarios: [SC-PROD-107, SC-PROD-108]
       requestBody:
         required: true
@@ -209,8 +209,10 @@ paths:
           collation `utf8mb4_unicode_ci` : casse, accents et espaces **finaux** ignorés, espaces initiaux
           significatifs (→ 401) ;
         - e-mail > 4096 octets, mot de passe > 4096 octets, e-mail inconnu, mauvais mot de passe → 401 au format
-          actuel, même corps, temps comparable.
-      x-scenarios: [SC-IDENT-007, SC-IDENT-008, SC-IDENT-009, SC-IDENT-010, SC-IDENT-017, SC-IDENT-023, SC-IDENT-024, SC-IDENT-032, SC-IDENT-033, SC-IDENT-035]
+          actuel, même corps, temps comparable ;
+        - `refresh` égal au booléen `true` : ouvre une session mobile (`SessionResponse`), dont le jeton d'accès
+          dure une heure. Absent ou de toute autre valeur : ignoré, réponse du web (`AuthResponse`), jeton de 7 jours.
+      x-scenarios: [SC-IDENT-007, SC-IDENT-008, SC-IDENT-009, SC-IDENT-010, SC-IDENT-017, SC-IDENT-023, SC-IDENT-024, SC-IDENT-032, SC-IDENT-033, SC-IDENT-035, SC-MOB-020, SC-MOB-021, SC-MOB-025]
       requestBody:
         required: true
         content:
@@ -219,16 +221,29 @@ paths:
             examples:
               nominal:
                 value: { email: camille@exemple.fr, password: motdepasse }
+              mobile:
+                summary: application mobile (SC-MOB-021)
+                value: { email: camille@exemple.fr, password: motdepasse, refresh: true }
       responses:
         '200':
           description: Connexion réussie
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AuthResponse' }
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/AuthResponse' }
+                  - { $ref: '#/components/schemas/SessionResponse' }
               examples:
                 ok:
                   value:
                     token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpYXQiOjE3OTQ5MDYwMDAsImV4cCI6MTc5NTUxMDgwMCwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoiY2FtaWxsZUBleGVtcGxlLmZyIiwidWlkIjo0fQ.c2lnbmF0dXJl
+                    user: { id: 4, name: Camille Martin, email: camille@exemple.fr, avatarColor: '#14b8a6' }
+                session:
+                  summary: avec refresh à true (SC-MOB-021)
+                  value:
+                    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpYXQiOjE3OTQ5MDYwMDAsImV4cCI6MTc5NDkwOTYwMCwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoiY2FtaWxsZUBleGVtcGxlLmZyIiwidWlkIjo0fQ.c2lnbmF0dXJl
+                    refreshToken: AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZa
+                    refreshExpiresAt: '2027-01-25T10:00:00Z'
                     user: { id: 4, name: Camille Martin, email: camille@exemple.fr, avatarColor: '#14b8a6' }
         '400':
           description: Corps invalide ou incomplet — messages français (E19, SC-IDENT-009, SC-IDENT-032)
@@ -265,6 +280,73 @@ paths:
               examples:
                 invalidCredentials:
                   value: { code: 401, message: Invalid credentials. }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      summary: Renouveler une session mobile
+      description: |
+        Public, sans en-tête `Authorization` (ignoré s'il est présent). Rend un nouveau jeton d'accès d'une heure, le
+        profil à jour et un **nouveau** jeton de rafraîchissement : le jeton présenté est remplacé.
+        - Échéance : 60 jours après ce renouvellement, 365 jours au plus après la connexion.
+        - Réponse perdue : le jeton remplacé reste admis tant que son remplaçant n'a jamais servi ; ce remplaçant est
+          alors annulé et un autre est rendu. Le client garde donc son ancien jeton jusqu'à la réponse.
+        - Tout autre jeton déjà remplacé ou annulé trahit une copie : la session entière est révoquée.
+        Tout refus a la même réponse 401 : jeton inconnu, expiré, révoqué ou mal formé, compte disparu, mot de passe
+        changé, corps vide, non JSON, avec un champ répété ou d'un mauvais type.
+      x-scenarios: [SC-MOB-022, SC-MOB-023, SC-MOB-024, SC-MOB-025, SC-MOB-027]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+            examples:
+              nominal: { value: { refreshToken: AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZa } }
+      responses:
+        '200':
+          description: Jetons renouvelés
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionResponse' }
+              examples:
+                renewed:
+                  value:
+                    token: eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpYXQiOjE3OTQ5MDYwMDAsImV4cCI6MTc5NDkwOTYwMCwicm9sZXMiOlsiUk9MRV9VU0VSIl0sInVzZXJuYW1lIjoiY2FtaWxsZUBleGVtcGxlLmZyIiwidWlkIjo0fQ.c2lnbmF0dXJl
+                    refreshToken: bYcX18_-bYcX18_-bYcX18_-bYcX18_-bYcX18_-bYc
+                    refreshExpiresAt: '2027-01-25T11:00:00Z'
+                    user: { id: 4, name: Camille Martin, email: camille@exemple.fr, avatarColor: '#14b8a6' }
+        '401':
+          description: Renouvellement refusé, sans en dire la raison ; il faut se reconnecter
+          headers:
+            WWW-Authenticate:
+              schema: { type: string, const: Bearer }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthError' }
+              examples:
+                invalidRefreshToken:
+                  value: { code: 401, message: Invalid refresh token }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: closeSession
+      summary: Fermer une session mobile
+      description: |
+        Public, sans en-tête `Authorization`. Révoque la session du jeton. Répond 204 que le jeton soit valable,
+        inconnu ou illisible. Un jeton d'accès déjà émis vaut encore une heure au plus.
+      x-scenarios: [SC-MOB-026]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+            examples:
+              nominal: { value: { refreshToken: AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZaz09-_AZa } }
+      responses:
+        '204':
+          description: Session fermée, ou rien à fermer ; sans corps
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
   /me:
     get:
       tags: [profile]
@@ -360,9 +442,10 @@ components:
         En-tête `Authorization: Bearer <jeton>` (préfixe insensible à la casse, exactement un espace,
         sinon « JWT Token not found »). Jeton RS256 (RSA 2048, même paire de clés que Symfony),
         en-tête `{"typ":"JWT","alg":"RS256"}` sans `kid`. Revendications : `iat`, `exp` (secondes
-        entières, `exp = iat + 604800`), `roles` (contient `ROLE_USER`), `username` (= e-mail),
+        entières, `exp = iat + 604800`, ou `iat + 3600` pour une session mobile), `roles` (contient `ROLE_USER`), `username` (= e-mail),
         `uid` (id entier, ajouté par identity-service, ignoré par Symfony). Tolérance d'horloge : 0 s.
-        Pas de rafraîchissement ni de révocation (E10 conservé). Le compte est rechargé par `username`
+        Pas de révocation d'un jeton émis (E10 conservé) ; rafraîchissement réservé aux sessions mobiles
+        (`/auth/refresh`). Le compte est rechargé par `username`
         à chaque requête.
   responses:
     PayloadTooLarge:
@@ -415,6 +498,20 @@ components:
       properties:
         token: { type: string, description: JWT RS256 }
         user: { $ref: '#/components/schemas/User' }
+    SessionResponse:
+      type: object
+      additionalProperties: false
+      required: [token, refreshToken, refreshExpiresAt, user]
+      properties:
+        token: { type: string, description: 'JWT RS256, valable une heure' }
+        refreshToken: { type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: '256 bits aléatoires en base64url ; secret, à garder dans le coffre du téléphone' }
+        refreshExpiresAt: { type: string, format: date-time, description: 'UTC ; échéance si le jeton ne sert pas' }
+        user: { $ref: '#/components/schemas/User' }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
     RegisterRequest:
       type: object
       description: Objet JSON obligatoire, corps vide refusé (E16, E20). Champs présents de type chaîne (E17) ; leur absence produit les 400 documentés. Clés inconnues ignorées.
@@ -441,6 +538,7 @@ components:
       properties:
         email: { type: string }
         password: { type: string }
+        refresh: { description: 'booléen `true` : ouvrir une session mobile ; toute autre valeur est ignorée' }
     UpdateMeRequest:
       type: object
       description: Objet JSON obligatoire, corps vide refusé (E16, E20). Tous les champs sont facultatifs ; `null` vaut « absent » ; sinon chaîne (E17). Les clés inconnues (dont email) sont ignorées.

@@ -366,6 +366,18 @@ Paquet racine `com.taskora.identity`.
 - **Journaux SQL** : `org.hibernate.orm.jdbc.error` et `org.hibernate.engine.jdbc.spi.SqlExceptionHelper` à **`OFF`** (et non `ERROR`) : les messages du pilote citent les valeurs en conflit.
 - **À harmoniser au prochain changement d'identity** (constat du 27/11/2026, revue board boucle 1, B1) : `LexikCompatibleJwtFilter.shouldNotFilter` compare `getRequestURI()` brute au préfixe public `/api/auth/`. Le défaut joue dans le sens sûr (un chemin encodé est filtré, jamais exempté) ; le remplacer par un `PathPatternRequestMatcher` (`/api/auth/**`, chemin routé), comme dans board-service (B-ADR-5 point 5).
 
+### A19 — Sessions longues de l'application mobile (lot 2, SC-MOB-020 à 028)
+- **Contexte** : le téléphone doit rester connecté sans garder un jeton de 7 jours non révocable. Le web ne change pas.
+- **Décision** :
+  1. Jeton de rafraîchissement **opaque** de 256 bits ; seule son empreinte SHA-256 est en base, sans sel (rien à deviner), et sert de clé de recherche. Jeton d'accès de ces sessions : 1 heure, même format que celui du web.
+  2. Deux tables dans `identity` (V3, V4) : `refresh_session` (état courant) et `refresh_token` (toutes les empreintes émises, pour reconnaître un jeton remplacé ou annulé). Dates UTC, suppression en cascade avec le compte. L'image précédente les ignore.
+  3. Machine d'état pure, `RefreshSession.renew` : jeton courant, ou précédent tant que le courant n'a jamais servi → rotation ; session finie → refus sans écriture ; tout autre jeton de la session → révocation (copie).
+  4. **Ordre des verrous, partout** : `user_account`, puis `refresh_session`, puis `refresh_token`. Ouverture, renouvellement et changement de mot de passe d'un compte passent donc l'un après l'autre. L'heure est lue après les verrous. L'ouverture revérifie sous verrou que le mot de passe contrôlé est toujours le bon.
+  5. La transaction **rend** sa décision ; le 401 est levé après sa validation, sinon la révocation serait annulée.
+  6. La session garde l'empreinte du hachage du mot de passe à la connexion : un changement fait ailleurs (image précédente, reprise, SQL) la fait tomber au renouvellement suivant.
+  7. Purge horaire par lots, `FOR UPDATE SKIP LOCKED` comme l'outbox, désactivable (`IDENTITY_SESSION_PURGE_ENABLED`), jamais en mode commande. Suppressions par clé primaire et index imposés : un parcours complet verrouillerait les sessions des autres comptes.
+- **Conséquences** : un jeton d'accès déjà émis vaut encore une heure au plus après une révocation. Un visiteur sans compte coûte au plus une lecture par clé primaire, et aucune si son jeton est mal formé. **Restaurer une sauvegarde ranime les sessions révoquées depuis** : vider `identity.refresh_session` après une restauration (les téléphones se reconnectent).
+
 ## 10. Décisions d'architecture de board-service (phase 3)
 
 Statut : **acceptées** (BackAli, 27/11/2026), après les décisions de l'utilisateur U6-A, U7-a, U8-a, U9-a et E2/E8/E12/E22/E23/E25–E28/E31/E32 corrigés, E13/E24/E29/E30 conservés ([decisions.md](../specs/decisions.md)). Faits : [board-migration.md](board-migration.md) §1. Spécification : [phase-3-board-service.md](../specs/phase-3-board-service.md). Les ADR A1–A18 s'appliquent à board-service sauf mention contraire (A4 format des erreurs, A12 seuils, A13 secrets, A16/A17 exceptions de portée propres à identity : **aucune exclusion Sonar** n'est accordée à board-service sans nouvelle ADR).

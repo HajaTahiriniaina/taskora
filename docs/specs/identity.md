@@ -25,7 +25,7 @@ Représentation publique d'un utilisateur (`Presenter::user`), reprise partout :
 
 ### JWT (LexikJWTAuthenticationBundle)
 - Sans état (`stateless: true`), transmis dans `Authorization: Bearer <jeton>`.
-- Durée de vie : **604 800 s (7 jours)**, sans jeton de rafraîchissement ni révocation.
+- Durée de vie : **604 800 s (7 jours)**, sans jeton de rafraîchissement ni révocation. Depuis le lot 2 de l'application mobile, une connexion avec `"refresh": true` ouvre une session longue : jeton d'accès d'une heure et jeton de rafraîchissement ([application-mobile.md](application-mobile.md), SC-MOB-020 à 028). Le web ne l'utilise pas.
 - Signature asymétrique avec la paire de clés générée au démarrage du conteneur `api` (`lexik:jwt:generate-keypair --skip-if-exists`, volume `jwt_keys`, clé privée protégée par `JWT_PASSPHRASE`).
   HYPOTHÈSE: algorithme **RS256** (valeur par défaut du bundle, aucun `signature_algorithm` configuré).
 - Revendications (claims) : `iat`, `exp`, `roles`, `username` (= **e-mail** de l'utilisateur, `user_id_claim` par défaut). HYPOTHÈSE: aucune revendication `sub`, `iss`, `aud` ni identifiant numérique.
@@ -202,7 +202,7 @@ Validation : API, sécurité [back] — Acceptation : e-mail inchangé
 ### SC-IDENT-021 — Jetons existants après changement de mot de passe (secondaire)
 Étant donné un utilisateur connecté sur deux navigateurs
 Quand il change son mot de passe sur l'un
-Alors le jeton de l'autre navigateur reste valide jusqu'à son expiration (comportement actuel, écart E10)
+Alors le jeton de l'autre navigateur reste valide jusqu'à son expiration (comportement actuel, écart E10) ; les sessions mobiles du compte, elles, sont révoquées (SC-MOB-025)
 Validation : API [back] — Acceptation : comportement documenté et testé ; à inverser seulement sur décision
 
 ### SC-IDENT-022 — Point de santé (secondaire)

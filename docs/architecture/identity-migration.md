@@ -45,6 +45,9 @@ CREATE TABLE outbox_message (
   INDEX ix_outbox_due (destination, status, available_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 ```
+`V3__create_refresh_session.sql` et `V4__create_refresh_token.sql` : sessions de l'application mobile (ADR A19). Le contenu
+fait foi dans `services/identity-service/src/main/resources/db/migration/`. Aucun droit SQL nouveau ; l'image précédente ignore ces tables.
+
 - `password_hash` en `utf8mb4_bin` : le hash est comparé octet par octet ; la longueur 255 de Symfony est conservée.
 - Pas de clé étrangère entre `identity` et `taskora`.
 

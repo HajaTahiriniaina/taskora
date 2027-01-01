@@ -1,6 +1,8 @@
 package com.taskora.identity.adapter.in.web;
 
 import com.taskora.identity.application.port.in.AuthenticateUseCase;
+import com.taskora.identity.application.port.in.LoginCommand;
+import com.taskora.identity.application.port.in.RefreshSessionUseCase;
 import com.taskora.identity.application.port.in.RegisterUserCommand;
 import com.taskora.identity.application.port.in.RegisterUserUseCase;
 import com.taskora.identity.application.port.in.ResetPasswordCommand;
@@ -21,16 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
   private final RegisterUserUseCase register;
   private final AuthenticateUseCase authenticate;
+  private final RefreshSessionUseCase sessions;
   private final ResetPasswordUseCase resetPassword;
   private final RegistrationMode registrationMode;
 
   public AuthController(
       RegisterUserUseCase register,
       AuthenticateUseCase authenticate,
+      RefreshSessionUseCase sessions,
       ResetPasswordUseCase resetPassword,
       RegistrationMode registrationMode) {
     this.register = register;
     this.authenticate = authenticate;
+    this.sessions = sessions;
     this.resetPassword = resetPassword;
     this.registrationMode = registrationMode;
   }
@@ -66,10 +71,17 @@ public class AuthController {
         register.register(new RegisterUserCommand(name, email, password, inviteToken)));
   }
 
-  /** Règles françaises d'E19 ; Content-Type non contrôlé ; identifiants refusés → 401 Lexik. */
+  /**
+   * Règles françaises d'E19 ; Content-Type non contrôlé ; identifiants refusés → 401 Lexik. Le
+   * booléen {@code refresh: true} ouvre une session mobile (lot 2) ; toute autre valeur est
+   * ignorée.
+   */
   @PostMapping("/api/auth/login")
-  public AuthResponse login(HttpServletRequest request) {
-    return AuthResponse.of(
-        authenticate.authenticate(JsonLoginRequestParser.parse(RequestBodies.read(request))));
+  public LoginResponse login(HttpServletRequest request) {
+    PhpJsonBody body = PhpJsonBody.parse(RequestBodies.read(request));
+    LoginCommand command = JsonLoginRequestParser.parse(body);
+    return body.isTrue("refresh")
+        ? SessionResponse.of(sessions.open(command))
+        : AuthResponse.of(authenticate.authenticate(command));
   }
 }

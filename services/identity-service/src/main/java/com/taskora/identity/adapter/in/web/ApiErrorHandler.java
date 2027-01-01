@@ -3,6 +3,7 @@ package com.taskora.identity.adapter.in.web;
 import com.taskora.identity.domain.exception.EmailAlreadyUsedException;
 import com.taskora.identity.domain.exception.InvalidCredentialsException;
 import com.taskora.identity.domain.exception.InvalidCurrentPasswordException;
+import com.taskora.identity.domain.exception.InvalidRefreshTokenException;
 import com.taskora.identity.domain.exception.InvitationRequiredException;
 import com.taskora.identity.domain.exception.LegacyUserIdTakenException;
 import com.taskora.identity.domain.exception.LinkRejectedException;
@@ -79,6 +80,16 @@ public class ApiErrorHandler {
   @ExceptionHandler(InvalidCredentialsException.class)
   public ResponseEntity<Map<String, Object>> invalidCredentials() {
     return unauthorized(ErrorMessages.INVALID_CREDENTIALS);
+  }
+
+  /** Une copie probable se voit dans le journal : compte seul, jamais le jeton. */
+  @ExceptionHandler(InvalidRefreshTokenException.class)
+  public ResponseEntity<Map<String, Object>> invalidRefreshToken(InvalidRefreshTokenException e) {
+    e.reusedFor()
+        .ifPresent(id ->
+            LOG.warn(
+                "Jeton de rafraîchissement réutilisé : session révoquée, compte {}", id.value()));
+    return unauthorized(ErrorMessages.INVALID_REFRESH_TOKEN);
   }
 
   /** Compte disparu pendant la requête (même réponse que le filtre JWT). */

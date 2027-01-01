@@ -17,6 +17,7 @@ Requêtes de repérage, en lecture seule : [reperage-compte.sql](reperage-compte
 | Nom écrit dans un texte (mention, historique d'assignation), et extrait de ses commentaires dans les notifications des autres (80 caractères) | `comment.content`, `activity.data`, `notification.message` | **gardé** ; la notification n'est plus reliée au compte |
 | Nom d'auteur importé de Trello | `comment.external_author`, `activity.external_actor` | **gardé** (aucun lien avec le compte) |
 | Traces d'inscription et de profil | `identity.outbox_message` | **gardées**, sans purge. Depuis SC-IDENT-037, l'e-mail n'y figure que dans un message en attente (`PENDING`) ou en échec (`FAILED`), le nom jamais. Les lignes antérieures gardent nom et e-mail jusqu'à l'effacement décrit [plus bas](#effacer-les-anciennes-traces-dinscription) |
+| Sessions de l'application mobile (dates, empreintes des jetons) | `identity.refresh_session`, `identity.refresh_token` | supprimées en cascade avec la ligne `identity.user_account`, pas avec `taskora.user` |
 | Messages entre services | `board.outbox_message` | livrés : effacés après 30 jours ; en échec (`FAILED`, avec le texte de la notification) et `HELD` (identifiants) : gardés |
 | Fichiers Trello à copier (nom, adresse Trello) | `trello_import_file.uploader_id` | gardés, auteur vidé ; supprimés avec le tableau ou la carte |
 | Traces de pièces jointes | `attachment.outbox_message` (`HELD`, identifiants), `attachment.import_file_receipt` (clés, donc noms de fichiers) | gardées, sans purge |

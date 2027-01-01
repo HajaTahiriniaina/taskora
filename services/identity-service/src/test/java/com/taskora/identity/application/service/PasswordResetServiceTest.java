@@ -15,6 +15,7 @@ import com.taskora.identity.application.port.in.ResetPasswordCommand;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.LinkTokenPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.exception.LinkRejectedException;
 import com.taskora.identity.domain.exception.PasswordTooLongException;
@@ -56,7 +57,13 @@ class PasswordResetServiceTest {
     uow = new FakeUnitOfWork();
     service =
         new PasswordResetService(
-            users, hasher, projection, links, uow, Clock.fixed(NOW, ZoneOffset.UTC));
+            users,
+            hasher,
+            projection,
+            links,
+            mock(RefreshSessionRepositoryPort.class),
+            uow,
+            Clock.fixed(NOW, ZoneOffset.UTC));
     when(hasher.hash(any())).thenReturn(NEXT);
     when(links.claimedResetEmail("jeton")).thenReturn(Optional.of(CAMILLE.value()));
   }

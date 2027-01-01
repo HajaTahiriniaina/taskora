@@ -89,3 +89,6 @@ identity:
   outbox:
     relay:
       enabled: ${IDENTITY_OUTBOX_RELAY_ENABLED:true}
+  session-purge:
+    # Sessions mobiles finies depuis plus de 30 jours (lot 2), toutes les heures.
+    enabled: ${IDENTITY_SESSION_PURGE_ENABLED:true}

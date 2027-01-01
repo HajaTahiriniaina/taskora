@@ -50,7 +50,9 @@ import org.springframework.test.web.servlet.MvcResult;
       "INVITATION_CLAIM_SECRET=" + ApiTestBase.INTERNAL_SECRET,
       // Inscription ouverte et sans secret, comme avant ; les tests du lot 1 le remplacent.
       "TASKORA_REGISTRATION=public",
-      "SIGNUP_INVITE_SECRET="
+      "SIGNUP_INVITE_SECRET=",
+      // Purge des sessions mobiles jouée à la main (SessionPurgeIT), jamais par la planification.
+      "identity.session-purge.enabled=false"
     })
 public abstract class ApiTestBase {
   protected static final MutableClock CLOCK = TestClockConfig.CLOCK;

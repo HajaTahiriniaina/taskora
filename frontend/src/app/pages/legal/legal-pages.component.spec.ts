@@ -282,3 +282,19 @@ describe.each(PAGES)('Page « %s »', (title, component, rows) => {
     );
   });
 });
+
+describe('Sessions de l’application mobile', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('SC-MOB-028 — « Confidentialité » dit la durée des sessions mobiles et ce qui en est gardé', async () => {
+    const { respond, root } = await render(PrivacyComponent);
+    await respond(JSON.stringify(INFO));
+
+    expect(clean(section(root, 'Durée des sessions').textContent)).toContain(
+      'Sur l’application mobile, une session prend fin après 60 jours sans utilisation, un an au ' +
+        'plus après la connexion, ou quand vous changez de mot de passe (une heure plus tard au ' +
+        'plus) ; Taskora garde ses dates et les empreintes de ses jetons, supprimées environ ' +
+        '30 jours après sa fin.',
+    );
+  });
+});
