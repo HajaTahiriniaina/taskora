@@ -19,6 +19,10 @@ ion-content {
   --padding-end: calc(16px + var(--ion-safe-area-right, 0px));
 }
 
+ion-header {
+  background: var(--surface);
+}
+
 ion-toolbar {
   --min-height: 56px;
   --padding-start: 4px;

@@ -69,12 +69,13 @@ debuggable=$(attribute debuggable '=') || exit 2
   fail "usesCleartextTraffic n'est pas explicitement faux"
 [ "$(count 'networkSecurityConfig' "$manifest")" -eq 0 ] || fail "networkSecurityConfig présent"
 
-# --- Permissions : INTERNET et la permission interne, rien d'autre ---
+# --- Permissions : INTERNET, l'état du réseau (retour du réseau) et la permission interne, rien d'autre ---
 [ "$(count "^package: $APP_ID\$" "$permissions")" -eq 1 ] || stop "sortie des permissions inattendue"
 while IFS= read -r line; do
   case $line in
     "package: $APP_ID" | '') ;;
     "uses-permission: name='android.permission.INTERNET'") ;;
+    "uses-permission: name='android.permission.ACCESS_NETWORK_STATE'") ;;
     "uses-permission: name='$INTERNAL_PERMISSION'") ;;
     "permission: $INTERNAL_PERMISSION") ;;
     *) fail "permission non prévue : $line" ;;

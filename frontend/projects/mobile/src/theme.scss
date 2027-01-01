@@ -28,10 +28,6 @@
   --font: 'Inter', system-ui, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
 
-  --ion-background-color: var(--bg);
-  --ion-text-color: var(--text);
-  --ion-toolbar-background: var(--surface);
-  --ion-toolbar-color: var(--text);
   --ion-font-family: var(--font);
   --ion-color-primary: #4f46e5;
   --ion-color-primary-rgb: 79, 70, 229;
@@ -60,6 +56,15 @@
     --warning-bg: #3b2a0a;
     --primary-soft: #262a4d;
   }
+}
+
+// Les palettes d'Ionic posent ces couleurs sur html.md et html.ios.
+:root.md,
+:root.ios {
+  --ion-background-color: var(--bg);
+  --ion-text-color: var(--text);
+  --ion-toolbar-background: var(--surface);
+  --ion-toolbar-color: var(--text);
 }
 
 @font-face {
