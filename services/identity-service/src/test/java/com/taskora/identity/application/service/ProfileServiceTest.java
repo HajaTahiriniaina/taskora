@@ -14,6 +14,7 @@ import com.taskora.identity.application.port.in.UserView;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.event.DomainEvent;
 import com.taskora.identity.domain.event.UserProfileUpdated;
@@ -51,7 +52,13 @@ class ProfileServiceTest {
     uow = new FakeUnitOfWork();
     service =
         new ProfileService(
-            users, hasher, projection, outbox, uow, Clock.fixed(NOW, ZoneOffset.UTC));
+            users,
+            hasher,
+            projection,
+            outbox,
+            mock(RefreshSessionRepositoryPort.class),
+            uow,
+            Clock.fixed(NOW, ZoneOffset.UTC));
     when(users.findById(new UserId(4))).thenAnswer(inv -> Optional.of(Users.camille()));
     when(users.findByIdForUpdate(new UserId(4))).thenAnswer(inv -> Optional.of(Users.camille()));
     when(hasher.hash(any())).thenReturn(new HashedPassword("$2y$04$nouveauhash"));

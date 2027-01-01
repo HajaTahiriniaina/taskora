@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.taskora.identity.application.port.out.LegacyUserProjectionPort;
 import com.taskora.identity.application.port.out.OutboxPort;
 import com.taskora.identity.application.port.out.PasswordHasherPort;
+import com.taskora.identity.application.port.out.RefreshSessionRepositoryPort;
 import com.taskora.identity.application.port.out.UserRepositoryPort;
 import com.taskora.identity.domain.exception.TokenRejectedException;
 import com.taskora.identity.domain.model.ProfileUpdate;
@@ -42,7 +43,13 @@ class ProfileServiceLockTest {
     uow = new FakeUnitOfWork();
     service =
         new ProfileService(
-            users, mock(PasswordHasherPort.class), projection, outbox, uow, Clock.systemUTC());
+            users,
+            mock(PasswordHasherPort.class),
+            projection,
+            outbox,
+            mock(RefreshSessionRepositoryPort.class),
+            uow,
+            Clock.systemUTC());
   }
 
   @Test
