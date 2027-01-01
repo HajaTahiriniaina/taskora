@@ -2,6 +2,7 @@
 import { signal } from '@angular/core';
 
 import { DeviceEvents } from '../src/app/core/device-events';
+import { ExternalLinks } from '../src/app/core/external-links';
 import { FileOpenError, FileStore } from '../src/app/core/file-store';
 import { SecureStore } from '../src/app/core/secure-store';
 import { MemoryLocalStore } from '../src/app/platform/platform.browser';
@@ -149,5 +150,18 @@ export class FakeFileStore extends FileStore {
 
 export class FakeDeviceEvents extends DeviceEvents {
   readonly foreground = signal(true);
+  minimized = 0;
   readonly online = signal(true);
+
+  async minimize(): Promise<void> {
+    this.minimized++;
+  }
+}
+
+export class FakeExternalLinks extends ExternalLinks {
+  readonly opened: string[] = [];
+
+  protected async launch(url: string): Promise<void> {
+    this.opened.push(url);
+  }
 }

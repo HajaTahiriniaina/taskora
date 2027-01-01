@@ -6,7 +6,13 @@ import {
   SERVER,
   USER,
 } from '../../../../testing/fakes';
-import { cleanDocument, Options, startApp } from '../../../../testing/harness';
+import {
+  cleanDocument,
+  copiedStore,
+  Options,
+  signedIn,
+  startApp,
+} from '../../../../testing/harness';
 
 const LOGIN = `${SERVER}/api/auth/login`;
 
@@ -40,14 +46,14 @@ describe('Page de connexion', () => {
       expect(document.body.innerHTML).toContain(label);
     }
     expect(app.text('login-submit')).toContain('Se connecter');
-    expect(app.text('login-control')).toContain('Contrôle technique');
+    expect(app.text('login-settings')).toContain('Réglages');
     const password = app.get('login-password');
     expect(password.getAttribute('type') ?? (password as HTMLInputElement).type).toBe('password');
     expect(app.query('login-error')).toBeNull();
     expect(app.query('login-expired')).toBeNull();
   });
 
-  it('SC-MOB-005 après connexion, la page Mon compte affiche le nom', async () => {
+  it('SC-MOB-005 après connexion, les tableaux s’ouvrent et les réglages affichent le nom', async () => {
     const app = await open();
 
     await submit(app);
@@ -55,10 +61,10 @@ describe('Page de connexion', () => {
     expect(request.request.body).toEqual({ email: USER.email, password: PASSWORD, refresh: true });
     request.flush({ token: jwt(), user: USER });
 
-    await app.waitFor(() => {
-      expect(app.router.url).toBe('/compte');
-      expect(app.text('account-name')).toContain(USER.name);
-    });
+    await app.waitFor(() => expect(app.router.url).toBe('/tableaux'));
+    await app.waitFor(() => app.get('open-settings'));
+    await app.click('open-settings');
+    await app.waitFor(() => expect(app.text('account-name')).toContain(USER.name));
   });
 
   it('SC-MOB-006 connexion en cours : bouton désactivé, un seul envoi', async () => {
@@ -115,7 +121,7 @@ describe('Page de connexion', () => {
     await submit(app);
     app.http.expectOne(LOGIN).flush({ token: jwt(), user: USER });
 
-    await app.waitFor(() => expect(app.router.url).toBe('/compte'));
+    await app.waitFor(() => expect(app.router.url).toBe('/tableaux'));
   });
 
   it('SC-MOB-006 aucune adresse configurée : message dédié', async () => {
@@ -130,12 +136,35 @@ describe('Page de connexion', () => {
     );
   });
 
-  it('SC-MOB-007 la page de contrôle s’ouvre depuis la connexion, sans session', async () => {
+  it('SC-MOB-007 le contrôle du chiffrement s’ouvre depuis la connexion, sans session', async () => {
     const app = await open();
 
-    await app.click('login-control');
+    await app.click('login-settings');
 
-    await app.waitFor(() => expect(app.router.url).toBe('/controle'));
+    await app.waitFor(() => {
+      expect(app.router.url).toBe('/reglages');
+      expect(app.text('control-write')).toContain('Écrire et relire');
+    });
+  });
+
+  it('création de compte : renvoie vers le site, hors de l’application', async () => {
+    const app = await open();
+
+    await app.click('login-register');
+
+    expect(app.links.opened).toEqual([`${SERVER}/register`]);
+    expect(app.router.url).toBe('/connexion');
+  });
+
+  it('SC-MOB-040 reconnexion : e-mail rempli, retour possible aux tableaux, données gardées', async () => {
+    const app = await open({ local: await copiedStore(), secure: signedIn(jwt(-1)) });
+
+    expect(app.get('login-expired').textContent).toContain('restent lisibles');
+    expect((app.get('login-email') as HTMLInputElement).value).toBe(USER.email);
+    await app.click('login-back');
+
+    await app.waitFor(() => expect(app.text('board-1')).toContain('Tableau 1'));
+    expect(app.local.destroyed).toBe(0);
   });
 
   it('SC-MOB-009 effacement en attente impossible : message dédié, connexion refusée', async () => {

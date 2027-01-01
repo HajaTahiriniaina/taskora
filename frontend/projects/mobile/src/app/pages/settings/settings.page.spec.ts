@@ -1,13 +1,19 @@
-import { jwt, SERVER, USER } from '../../../../testing/fakes';
-import { cleanDocument, Options, signedIn, startApp } from '../../../../testing/harness';
+import { FakeFileStore, jwt, SERVER, USER } from '../../../../testing/fakes';
+import {
+  cleanDocument,
+  copiedStore,
+  Options,
+  signedIn,
+  startApp,
+} from '../../../../testing/harness';
 
-describe('Page Mon compte et routes', () => {
+describe('Réglages et routes', () => {
   const open = (url: string, options: Options = {}) => startApp(url, options);
 
   type App = Awaited<ReturnType<typeof startApp>>;
 
   async function account(options: Options = {}) {
-    const app = await open('/compte', { secure: signedIn(), ...options });
+    const app = await open('/reglages', { secure: signedIn(), ...options });
     await app.waitFor(() => expect(app.text('account-name')).toContain(USER.name));
     return app;
   }
@@ -44,29 +50,38 @@ describe('Page Mon compte et routes', () => {
 
   afterEach(cleanDocument);
 
-  it('SC-MOB-005 après redémarrage, l’application rouvre sur Mon compte', async () => {
+  it('SC-MOB-005 après redémarrage, l’application rouvre sur les tableaux, sans reconnexion', async () => {
     const app = await open('/', { secure: signedIn() });
 
-    await app.waitFor(() => {
-      expect(app.router.url).toBe('/compte');
-      expect(app.text('account-name')).toContain(USER.name);
-    });
+    await app.waitFor(() => expect(app.router.url).toBe('/tableaux'));
+    await app.waitFor(() => app.get('open-settings'));
+    await app.click('open-settings');
+    await app.waitFor(() => expect(app.text('account-name')).toContain(USER.name));
   });
 
-  it('SC-MOB-005 sans session, la route par défaut et /compte mènent à la connexion', async () => {
+  it('SC-MOB-005 sans session, la route par défaut et les tableaux mènent à la connexion', async () => {
     const app = await open('/');
     await app.waitFor(() => expect(app.router.url).toBe('/connexion'));
 
-    await app.router.navigateByUrl('/compte');
-    await app.settle();
+    for (const url of ['/tableaux', '/tableaux/1', '/tableaux/1/cartes/101']) {
+      await app.router.navigateByUrl(url);
+      await app.settle();
 
-    expect(app.router.url).toBe('/connexion');
+      expect(app.router.url).toBe('/connexion');
+    }
     expect(app.query('account-name')).toBeNull();
+    expect(app.query('boards-list')).toBeNull();
   });
 
-  it('SC-MOB-005 jeton expiré au démarrage : connexion avec avertissement, base conservée', async () => {
-    const app = await open('/', { secure: signedIn(jwt(-1)) });
+  it('SC-MOB-005 jeton expiré au démarrage : reconnexion demandée, tableaux lisibles, base conservée', async () => {
+    const app = await open('/', { local: await copiedStore(), secure: signedIn(jwt(-1)) });
 
+    await app.waitFor(() => {
+      expect(app.router.url).toBe('/tableaux');
+      expect(app.text('sync-status')).toContain('Reconnectez-vous');
+      expect(app.text('board-1')).toContain('Tableau 1');
+    });
+    await app.click('sync-reconnect');
     await app.waitFor(() => {
       expect(app.router.url).toBe('/connexion');
       expect(app.get('login-expired')).toBeTruthy();
@@ -82,7 +97,7 @@ describe('Page Mon compte et routes', () => {
       expect(app.text('account-token')).toContain('Jeton présent dans le stockage sécurisé');
       expect(app.text('account-server')).toContain(SERVER);
     });
-    expect(document.body.textContent).toContain('Mon compte');
+    expect(document.body.textContent).toContain('Compte');
     expect(app.text('account-email')).toContain(USER.email);
     expect(app.text('account-logout')).toContain('Se déconnecter');
     expect(document.body.innerHTML).not.toContain(token);
@@ -96,10 +111,10 @@ describe('Page Mon compte et routes', () => {
     await app.waitFor(() =>
       expect(app.text('account-server')).toContain('Compte vérifié auprès du serveur'),
     );
-    expect(app.router.url).toBe('/compte');
+    expect(app.router.url).toBe('/reglages');
   });
 
-  it('SC-MOB-005 à l’entrée, session refusée : retour à la connexion avec avertissement', async () => {
+  it('SC-MOB-005 à l’entrée, session refusée : reconnexion demandée, rien d’effacé', async () => {
     const app = await account();
 
     (await verification(app)).flush(
@@ -107,11 +122,14 @@ describe('Page Mon compte et routes', () => {
       { status: 401, statusText: 'Unauthorized' },
     );
 
+    await app.waitFor(() => expect(app.text('account-server')).toContain('Reconnectez-vous'));
+    expect(app.text('account-server')).not.toContain('Compte vérifié');
+    expect(app.secure.values.has('taskora.token')).toBe(false);
+    await app.click('account-reconnect');
     await app.waitFor(() => {
       expect(app.router.url).toBe('/connexion');
       expect(app.get('login-expired')).toBeTruthy();
     });
-    expect(app.secure.values.has('taskora.token')).toBe(false);
     expect(app.local.destroyed).toBe(0);
   });
 
@@ -123,16 +141,52 @@ describe('Page Mon compte et routes', () => {
     await app.waitFor(() => expect(app.text('account-server')).toContain('Serveur injoignable'));
     expect(app.text('account-server')).not.toContain('Compte vérifié');
     expect(app.text('account-name')).toContain(USER.name);
-    expect(app.router.url).toBe('/compte');
+    expect(app.router.url).toBe('/reglages');
     expect(app.secure.values.has('taskora.token')).toBe(true);
   });
 
-  it('SC-MOB-007 la page de contrôle s’ouvre depuis Mon compte', async () => {
+  it('SC-MOB-007 le contrôle du chiffrement est aussi proposé une fois connecté', async () => {
     const app = await account();
 
-    await app.click('account-control');
+    expect(app.text('control-write')).toContain('Écrire et relire');
+  });
 
-    await app.waitFor(() => expect(app.router.url).toBe('/controle'));
+  it('SC-MOB-045 place occupée, fichiers gardés, à retirer un par un', async () => {
+    const local = await copiedStore();
+    const files = new FakeFileStore();
+    const path = 'kept/5/plan.pdf';
+    await files.append(path, new Uint8Array(3));
+    await local.saveFile(local.generation, {
+      boardId: 1,
+      cardId: 101,
+      kind: 'kept',
+      mime: 'application/pdf',
+      name: 'Plan été.pdf',
+      path,
+      size: 3 * 1024 * 1024,
+      source: '/uploads/plan.pdf',
+      usedAt: 1,
+    });
+    const app = await account({ files, local });
+
+    await app.waitFor(() => {
+      expect(app.text('settings-space')).toContain('3,0 Mo sur 500 Mo');
+      expect(app.text('kept-5')).toContain('Plan été.pdf');
+    });
+    await app.click('kept-open-5');
+    expect(files.opened).toEqual([{ mime: 'application/pdf', path }]);
+    await app.click('kept-release-5');
+
+    await app.waitFor(() => expect(app.query('kept-5')).toBeNull());
+    expect(files.values.size).toBe(0);
+  });
+
+  it('SC-MOB-040 heure de la dernière synchronisation', async () => {
+    const at = new Date();
+    at.setHours(0, 5, 0, 0);
+    const app = await account({ local: await copiedStore(undefined, at.getTime()) });
+
+    await app.waitFor(() => expect(app.text('settings-sync')).toContain('aujourd’hui à 00:05'));
   });
 
   it('SC-MOB-009 annuler la confirmation n’efface rien', async () => {
@@ -140,7 +194,7 @@ describe('Page Mon compte et routes', () => {
 
     await logout(app, 'Annuler');
 
-    expect(app.router.url).toBe('/compte');
+    expect(app.router.url).toBe('/reglages');
     expect(app.local.destroyed).toBe(0);
     expect(app.secure.values.has('taskora.token')).toBe(true);
     expect(app.secure.values.has('taskora.user')).toBe(true);

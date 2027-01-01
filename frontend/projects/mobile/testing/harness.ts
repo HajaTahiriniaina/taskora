@@ -9,12 +9,14 @@ import { provideIonicAngular } from '@ionic/angular';
 import { App } from '../src/app/app';
 import { appConfig } from '../src/app/app.config';
 import { DeviceEvents } from '../src/app/core/device-events';
+import { ExternalLinks } from '../src/app/core/external-links';
 import { FileStore } from '../src/app/core/file-store';
-import { LocalStore } from '../src/app/core/local-store';
+import { LocalStore, Snapshot } from '../src/app/core/local-store';
 import { SecureStore } from '../src/app/core/secure-store';
 import { SERVER_URL } from '../src/app/core/server-url';
 import {
   FakeDeviceEvents,
+  FakeExternalLinks,
   FakeFileStore,
   FakeLocalStore,
   FakeSecureStore,
@@ -22,6 +24,7 @@ import {
   SERVER,
   USER,
 } from './fakes';
+import { snapshot, summary } from './fixtures';
 
 export interface Options {
   device?: FakeDeviceEvents;
@@ -51,10 +54,11 @@ export function providers(options: Options = {}) {
   const local = options.local ?? new FakeLocalStore();
   const files = options.files ?? new FakeFileStore();
   const device = options.device ?? new FakeDeviceEvents();
+  const links = new FakeExternalLinks();
   TestBed.configureTestingModule({
     providers: [
       ...appConfig.providers,
-      provideIonicAngular({ animated: false }),
+      provideIonicAngular({ animated: false, hardwareBackButton: true }),
       provideHttpClientTesting(),
       {
         provide: SERVER_URL,
@@ -64,9 +68,10 @@ export function providers(options: Options = {}) {
       { provide: LocalStore, useValue: local },
       { provide: FileStore, useValue: files },
       { provide: DeviceEvents, useValue: device },
+      { provide: ExternalLinks, useValue: links },
     ],
   });
-  return { device, files, local, secure };
+  return { device, files, links, local, secure };
 }
 
 export async function settle(fixture?: ComponentFixture<unknown>) {
@@ -88,9 +93,9 @@ export async function startApp(url = '/', options: Options = {}) {
   // Les pages sont chargées à la demande : la première peut tarder sur une machine occupée.
   await vi.waitFor(() => {
     fixture.detectChanges();
-    expect(document.querySelector('ion-router-outlet > .ion-page:not(ion-router-outlet)')).not.toBe(
-      null,
-    );
+    expect(
+      document.querySelector('ion-router-outlet > .ion-page:not(.ion-page-invisible)'),
+    ).not.toBeNull();
   });
 
   /** Élément de la page affichée (les pages gardées dans la pile d'Ionic sont ignorées). */
@@ -147,6 +152,22 @@ export async function startApp(url = '/', options: Options = {}) {
     text: (testId: string) => (get(testId).textContent ?? '').replace(/\s+/g, ' ').trim(),
     waitFor,
   };
+}
+
+/** Base déjà remplie : tableaux 1 et 2, le premier copié. */
+export async function copiedStore(copy: Snapshot = snapshot(1), at = Date.now()) {
+  const local = new FakeLocalStore();
+  const { board } = copy;
+  await local.saveBoards(local.generation, [
+    summary(board.id, {
+      background: board.background,
+      favorite: board.favorite,
+      title: board.title,
+    }),
+    summary(board.id + 1),
+  ]);
+  await local.replaceBoard(local.generation, copy, 'W/"a"', at);
+  return local;
 }
 
 /** Retire l'application et les surcouches Ionic ajoutées au document. */
