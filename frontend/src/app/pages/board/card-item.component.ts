@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { dueState, formatDue, formatFieldValue } from '@taskora/core/card-format';
+import { IconComponent } from '@taskora/core/icon.component';
+import { Card, CustomField, Label, PRIORITIES } from '@taskora/core/models';
 
 import { draggedFiles } from '../../core/attachment-uploads.service';
-import { Card, CustomField, Label, PRIORITIES } from '../../core/models';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
-import { dueState, formatDue, formatFieldValue } from './card-format';
 
 /**
  * Kanban card preview. OnPush + signal inputs: a card only re-renders when its own

@@ -113,6 +113,7 @@
             "lintFilePatterns": [
               "src/**/*.ts",
               "src/**/*.html",
+              "projects/core/**/*.ts",
               "e2e/**/*.ts",
               "testing/**/*.ts",
               "playwright.config.ts",
@@ -137,6 +138,36 @@
                 "junit",
                 {
                   "outputFile": "reports/unit-junit.xml"
+                }
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "core": {
+      "projectType": "library",
+      "root": "projects/core",
+      "sourceRoot": "projects/core/src",
+      "prefix": "tk",
+      "architect": {
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "frontend:build:development",
+            "tsConfig": "projects/core/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "projects/core/vitest.config.ts",
+            "include": ["**/*.spec.ts"],
+            "coverageInclude": ["projects/core/src/**/*.ts"],
+            "coverageExclude": ["projects/core/src/**/*.spec.ts"],
+            "coverageReporters": ["text-summary", "lcov", "cobertura"],
+            "reporters": [
+              "default",
+              [
+                "junit",
+                {
+                  "outputFile": "reports/core-unit-junit.xml"
                 }
               ]
             ]
@@ -205,9 +236,38 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "browser": {
+              "define": {
+                "TASKORA_SERVER_URL": "location.origin",
+                "TASKORA_ALLOW_CLEARTEXT": "true"
+              },
+              "extractLicenses": false,
+              "fileReplacements": [
+                {
+                  "replace": "projects/mobile/src/app/platform/platform.ts",
+                  "with": "projects/mobile/src/app/platform/platform.browser.ts"
+                }
+              ],
+              "optimization": false,
+              "outputPath": "dist/mobile-navigateur",
+              "sourceMap": true,
+              "styles": [
+                "projects/mobile/src/styles.scss",
+                "projects/mobile/src/styles.browser.scss"
+              ]
             }
           },
           "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "mobile:build:browser",
+            "host": "localhost",
+            "port": 8110,
+            "proxyConfig": "projects/mobile/proxy.conf.mjs"
+          }
         },
         "test-mobile": {
           "builder": "@angular/build:unit-test",
@@ -238,6 +298,8 @@
               "projects/mobile/src/**/*.ts",
               "projects/mobile/src/**/*.html",
               "projects/mobile/testing/**/*.ts",
+              "projects/mobile/e2e/**/*.ts",
+              "projects/mobile/playwright.config.ts",
               "projects/mobile/vitest.config.ts",
               "capacitor.config.ts"
             ]

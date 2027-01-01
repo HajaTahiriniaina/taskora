@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { Board, CardDetail } from '@taskora/core/models';
 
-import { Board, CardDetail } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { CardModalComponent } from './card-modal.component';
 

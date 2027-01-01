@@ -10,10 +10,13 @@
     "test:ci": "ng test --watch=false --coverage",
     "e2e": "playwright test",
     "lint": "ng lint",
-    "mobile:debug": "ng run mobile:build:development && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleDebug",
-    "mobile:release": "ng run mobile:build:production && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease",
+    "capacitor:copy:before": "node projects/mobile/scripts/verifier-webdir.mjs",
+    "mobile:debug": "ng run mobile:build:development && node projects/mobile/scripts/verifier-webdir.mjs dist/mobile/browser && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleDebug",
+    "mobile:release": "ng run mobile:build:production && node projects/mobile/scripts/verifier-webdir.mjs dist/mobile/browser && cap sync android && cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease",
     "mobile:lint": "ng run mobile:lint-mobile",
-    "mobile:test": "ng run mobile:test-mobile --watch=false"
+    "mobile:test": "ng run mobile:test-mobile --watch=false",
+    "mobile:serve": "ng run mobile:serve",
+    "mobile:e2e": "ng run mobile:build:production --output-path dist/mobile-production-essai --define \"TASKORA_SERVER_URL='https://taskora.test'\" && playwright test --config projects/mobile/playwright.config.ts"
   },
   "private": true,
   "packageManager": "npm@11.19.1",

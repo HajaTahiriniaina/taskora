@@ -3,10 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { User } from '@taskora/core/models';
 
 import { authInterceptor } from '../../core/auth.interceptor';
 import { AuthService } from '../../core/auth.service';
-import { User } from '../../core/models';
 import { PushService } from '../../core/push.service';
 import { ToastService } from '../../core/toast.service';
 import { ProfileComponent } from './profile.component';

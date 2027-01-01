@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Board, CardFilters, EMPTY_FILTERS } from '@taskora/core/models';
 
-import { Board, CardFilters, EMPTY_FILTERS } from '../../core/models';
 import { FilterPanelComponent } from './filter-panel.component';
 
 // Panneau Filtre, mot-clé (docs/specs/cards.md, SC-CARD-023 ; pages.md, panneau Filtre) : la

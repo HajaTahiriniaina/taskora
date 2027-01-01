@@ -12,6 +12,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ApiService } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
+import { User } from '@taskora/core/models';
+import { editorContent } from '@taskora/core/rich-text';
 import { Editor } from '@tiptap/core';
 import { Highlight } from '@tiptap/extension-highlight';
 import { Image } from '@tiptap/extension-image';
@@ -23,13 +28,8 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { finalize, Subscription } from 'rxjs';
 
-import { ApiService } from '../core/api.service';
 import { AttachmentUploadsService, MAX_ATTACHMENT } from '../core/attachment-uploads.service';
-import { User } from '../core/models';
 import { ToastService } from '../core/toast.service';
-import { AvatarComponent } from './avatar.component';
-import { IconComponent } from './icon.component';
-import { editorContent } from './rich-text';
 
 const TEXT_COLORS = [
   '#0f172a',
@@ -395,7 +395,7 @@ export class RichEditorComponent implements OnDestroy {
         continue;
       }
       const uid = ++this.uploadSeq;
-      this.fileUploads.update((u) => [...u, { uid, name: file.name, progress: 0, saving: false }]);
+      this.fileUploads.update((u) => [...u, { name: file.name, progress: 0, saving: false, uid }]);
       const done = () => {
         this.uploadSubscriptions.delete(uid);
         this.fileUploads.update((u) => u.filter((x) => x.uid !== uid));

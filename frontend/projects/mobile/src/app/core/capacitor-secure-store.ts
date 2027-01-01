@@ -1,12 +1,21 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+import { Capacitor } from '@capacitor/core';
 
-import { SecureStore } from './secure-store';
+import { SecureStorageUnavailableError, SecureStore } from './secure-store';
 
 interface SecureStoragePlugin {
   getItem(key: string): Promise<null | string>;
   removeItem(key: string): Promise<void>;
   setItem(key: string, value: string): Promise<void>;
+}
+
+/** Dans un navigateur, le plugin écrirait dans localStorage, en clair. */
+function nativeStorage(): typeof SecureStorage {
+  if (!Capacitor.isNativePlatform()) {
+    throw new SecureStorageUnavailableError();
+  }
+  return SecureStorage;
 }
 
 // Objet simple autour du plugin : le proxy de Capacitor répond à toute propriété, `ngOnDestroy`
@@ -15,9 +24,9 @@ export const SECURE_STORAGE_PLUGIN = new InjectionToken<SecureStoragePlugin>(
   'SECURE_STORAGE_PLUGIN',
   {
     factory: () => ({
-      getItem: (key) => SecureStorage.getItem(key),
-      removeItem: (key) => SecureStorage.removeItem(key),
-      setItem: (key, value) => SecureStorage.setItem(key, value),
+      getItem: async (key) => nativeStorage().getItem(key),
+      removeItem: async (key) => nativeStorage().removeItem(key),
+      setItem: async (key, value) => nativeStorage().setItem(key, value),
     }),
     providedIn: 'root',
   },

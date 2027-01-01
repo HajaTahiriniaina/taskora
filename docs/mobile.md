@@ -1,7 +1,11 @@
 # Application mobile (Android) : construire, installer, essayer
 
-Lot 0 : connexion, « Mon compte » et « Contrôle technique ». Spécification : `docs/specs/application-mobile.md`.
+Lots 0 et 1 : connexion, « Mon compte » et « Contrôle technique ».  
+Pour un essai rapide sans téléphone : §9, « Essayer dans le navigateur ». Spécification : `docs/specs/application-mobile.md`.
 Code : `frontend/projects/mobile`. Toutes les commandes partent de `frontend/`, sauf mention contraire.
+
+> **Pas encore essayée sur un vrai téléphone** (31/12/2026) : seul l'émulateur de la CI l'a fait. Aucun lot suivant avant
+> cet essai (§3 et §4), sauf décision de l'utilisateur.
 
 > **Le port 8080 est la pile locale de l'utilisateur.** L'application debug s'y connecte : n'utiliser qu'un compte
 > de test, et ne rien redémarrer ni modifier sur cette pile pour les essais. « production » désigne ci-dessous la
@@ -55,7 +59,7 @@ Elle est fixée à la construction, sans barre finale. `https://` est accepté p
 
 ```bash
 npx ng run mobile:build:production --define "TASKORA_SERVER_URL='https://taskora.exemple.fr'"
-npx cap sync android
+node projects/mobile/scripts/verifier-webdir.mjs dist/mobile/browser && npx cap sync android
 (cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleRelease)
 ```
 
@@ -200,4 +204,50 @@ est à faire** : installer la debug, ouvrir `chrome://inspect/#devices` dans Chr
 | `unauthorized` dans `adb devices` | accepter l'empreinte sur le téléphone |
 | « Les données locales du compte précédent n’ont pas pu être effacées. » | réessayer ; si le message persiste, effacer les données de l'application (réglages Android) |
 | « La base locale est indisponible. » | effacer les données de l'application (réglages Android), puis recommencer ; noter les étapes |
+| « Connexion impossible ici : … absent d’un navigateur. » | version pour téléphone ouverte dans un navigateur : utiliser `npm run mobile:serve` (§9) |
+| `ROUGE : mode essai navigateur, jamais dans un APK` | `dist/mobile` contient la version navigateur : relancer `npm run mobile:debug` ou `mobile:release` |
 | Aucun détail dans `logcat` sur les plugins | voulu (`loggingBehavior: 'none'`) : la journalisation exposerait le jeton et la clé |
+
+## 9. Essayer dans le navigateur
+
+Pour voir les écrans et la connexion sans téléphone. Depuis la racine d'un dépôt fraîchement cloné, la pile locale
+étant démarrée sur `http://localhost:8080` :
+
+```bash
+cd frontend
+nvm use                  # Node 24.23.0
+npm ci
+npm run mobile:serve     # http://localhost:8110, sur cette machine seulement ; Ctrl-C pour arrêter
+```
+
+Autre port : `npm run mobile:serve -- --port=8111`. Autre serveur, sur cette machine seulement :
+`TASKORA_PROXY=http://localhost:18080 npm run mobile:serve`.
+
+**Avec `ionic serve`.** `ionic.config.json` est prêt : `ionic serve --project mobile` lance la même chose
+(`ng run mobile:serve`), sur le premier port libre à partir de 8100, et ouvre le navigateur (`--no-open` pour l'éviter).
+La CLI Ionic n'est pas installée par le projet : 6 vulnérabilités dont 1 critique, sans correctif publié. Sans CLI
+déjà présente, `npx --yes @ionic/cli@7.2.1 serve --project mobile` la télécharge dans le cache de npm. Ne pas taper
+`npx ionic`, qui télécharge un ancien paquet.
+
+**Ce qu'on doit voir**
+1. Un bandeau brun en haut de chaque page : « Mode essai navigateur : données non chiffrées, non conservées ».
+2. « Connexion » ; après connexion, « Mon compte » : nom, e-mail, « Jeton en mémoire seulement, sans stockage
+   sécurisé », « Compte vérifié auprès du serveur ».
+3. « Contrôle technique » : « Fichier sans en-tête SQLite en clair : non vérifiable ici », « Ouverture refusée sans la
+   clé : non vérifiable ici », « Serveur : joignable ».
+4. Recharger la page : retour à « Connexion ». C'est voulu, rien n'est écrit sur le disque.
+
+**Le proxy de développement** transmet `/api` et `/uploads` à la pile locale : l'application appelle sa propre
+adresse, le CORS n'intervient pas.
+- `Origin: http://localhost:8110` arrive à la gateway, qui ne refuse pas une origine inconnue (SC-MOB-003).
+- `/uploads/…` répond par une redirection vers une adresse signée du stockage. Une image ou un lien la suit. Une lecture
+  par script (`fetch`) serait bloquée si le CORS du stockage n'autorise pas `http://localhost:8110`. Aucun écran actuel
+  n'affiche de fichier : ce point n'a pas été essayé.
+- La CSP du web est posée par nginx : elle ne s'applique pas ici, et son effet n'est donc pas vérifié.
+
+**Ce qui ne peut PAS être vérifié ainsi**, et reste à voir sur un téléphone : chiffrement SQLite ; Keystore ; R8 et version
+release ; HTTP en clair d'Android ; CORS réel de `https://localhost` ; cycle de vie de l'application et bouton retour ; mode
+avion et coupures réseau ; performances ; WebView, clavier et encoches du téléphone.
+
+**Tests automatiques** : `npm run mobile:e2e` (une fois `npx playwright install chromium` fait) joue ce mode contre le
+serveur factice de la CI, sur les ports 8119 et 18080, jamais contre la pile locale.

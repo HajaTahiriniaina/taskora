@@ -577,3 +577,10 @@ Les parcours Maestro (`projects/mobile/maestro/`) se jouent sur téléphone et n
 
 **Réponse de Manuel (30/12/2026)** : `.github/workflows/mobile.yml`, zone `mobile` avec les déclencheurs ci-dessus.
 Sur ordre de Paul, la CI joue aussi les deux parcours sur un émulateur (`docs/ci/README.md`, « Application mobile »).
+
+### 13.4 Lot 1 (31/12/2026)
+
+- Déclencheurs en plus pour la zone `mobile` : `frontend/projects/core/**`, `frontend/ionic.config.json`. `projects/core` déclenche aussi la zone `frontend`.
+- `frontend-quality` : `tsc` sur `projects/core/tsconfig.{lib,spec}.json`. `frontend-unit` : rapports `core-unit-junit.xml` et `core-coverage/`.
+- `frontend-image` : SC-MOB-013. `frontend/.dockerignore` laisse passer `projects/core` seulement.
+- `mobile-apk` : SC-MOB-015 et sa contre-épreuve. `mobile-browser` : `npm run mobile:e2e` (Chromium).

@@ -12,18 +12,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { map, Observable, of, switchMap } from 'rxjs';
-
-import { ApiService } from '../../core/api.service';
-import {
-  AttachmentUploadsService,
-  draggedFiles,
-  extColor,
-  fileExt,
-  formatSize,
-} from '../../core/attachment-uploads.service';
-import { AuthService } from '../../core/auth.service';
-import { DialogService } from '../../core/dialog.service';
+import { describeActivity, Seg } from '@taskora/core/activity-text';
+import { ApiService } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { dueState } from '@taskora/core/card-format';
+import { IconComponent } from '@taskora/core/icon.component';
 import {
   Activity,
   Attachment,
@@ -36,16 +29,24 @@ import {
   PALETTE,
   PRIORITIES,
   Priority,
-} from '../../core/models';
+} from '@taskora/core/models';
+import { PublicUrls } from '@taskora/core/server-address';
+import { TimeAgoPipe } from '@taskora/core/time-ago.pipe';
+import { map, Observable, of, switchMap } from 'rxjs';
+
+import {
+  AttachmentUploadsService,
+  draggedFiles,
+  extColor,
+  fileExt,
+  formatSize,
+} from '../../core/attachment-uploads.service';
+import { AuthService } from '../../core/auth.service';
+import { DialogService } from '../../core/dialog.service';
 import { ToastService } from '../../core/toast.service';
-import { AvatarComponent } from '../../shared/avatar.component';
 import { FileViewerComponent } from '../../shared/file-viewer.component';
-import { IconComponent } from '../../shared/icon.component';
 import { RichEditorComponent } from '../../shared/rich-editor.component';
 import { RichViewComponent } from '../../shared/rich-view.component';
-import { TimeAgoPipe } from '../../shared/time-ago.pipe';
-import { describeActivity, Seg } from './activity-text';
-import { dueState } from './card-format';
 
 type FeedItem =
   | { activity: Activity; at: string; id: string; kind: 'activity'; segs: Seg[] }
@@ -90,6 +91,7 @@ export class CardModalComponent {
   private destroyRef = inject(DestroyRef);
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
+  private urls = inject(PublicUrls);
   uploads = inject(AttachmentUploadsService);
   auth = inject(AuthService);
 
@@ -301,7 +303,7 @@ export class CardModalComponent {
 
   copyLink() {
     const c = this.card()!;
-    const url = `${location.origin}/boards/${this.board().id}?card=${c.id}`;
+    const url = this.urls.link(`/boards/${this.board().id}?card=${c.id}`);
     navigator.clipboard?.writeText(url).then(
       () => this.toast.success(`Lien de la carte #${c.number} copié`),
       () => this.toast.show(url, 'info', 8000),

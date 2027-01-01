@@ -1,15 +1,15 @@
 import { Component, HostListener, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
+import { AppNotification } from '@taskora/core/models';
+import { TimeAgoPipe } from '@taskora/core/time-ago.pipe';
 
 import { AuthService } from '../../core/auth.service';
 import { DialogService } from '../../core/dialog.service';
-import { AppNotification } from '../../core/models';
 import { NotificationService } from '../../core/notification.service';
 import { PushService } from '../../core/push.service';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
 import { LogoComponent } from '../../shared/logo.component';
-import { TimeAgoPipe } from '../../shared/time-ago.pipe';
 
 const NOTIF_ICONS: Record<string, string> = {
   board_invite: 'userPlus',

@@ -6,8 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { ApiService } from '@taskora/core/api.service';
 
-import { ApiService } from './api.service';
 import { AttachmentUploadsService } from './attachment-uploads.service';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';

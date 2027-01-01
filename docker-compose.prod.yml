@@ -129,9 +129,9 @@ services:
   board:
     environment:
       SIGNUP_INVITE_SECRET: ${SIGNUP_INVITE_SECRET:?}
-      # Comme import : G1 rend au système, en une minute, le tas agrandi par un import.
-      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=53 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
-    mem_limit: 1152m
+      # Tas de 614 Mio ; pic total mesuré jusqu'à 1 048 Mio pendant des imports. Comme import : G1 rend au système, en une minute, le tas agrandi par un import.
+      JDK_JAVA_OPTIONS: -XX:MaxRAMPercentage=48 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:+UseCompactObjectHeaders -XX:+UseG1GC -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30
+    mem_limit: 1280m
     logging: *logging
 
   attachment:

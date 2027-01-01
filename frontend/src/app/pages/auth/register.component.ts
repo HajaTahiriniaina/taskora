@@ -2,12 +2,12 @@ import { Component, computed, ElementRef, inject, signal, viewChild } from '@ang
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { IconComponent } from '@taskora/core/icon.component';
 import { Subscription } from 'rxjs';
 
 import { AuthService } from '../../core/auth.service';
 import { fragmentToken, readInviteEmail } from '../../core/invite-token';
 import { RegistrationConfigService } from '../../core/registration-config.service';
-import { IconComponent } from '../../shared/icon.component';
 import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 

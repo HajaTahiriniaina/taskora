@@ -1,4 +1,4 @@
-import { Card, CustomField } from '../../core/models';
+import { Card, CustomField } from './models';
 
 /** Human readable value of a custom field, or null when empty. */
 export function formatFieldValue(

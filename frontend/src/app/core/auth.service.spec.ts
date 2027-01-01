@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { User } from '@taskora/core/models';
 
 import { AuthService } from './auth.service';
-import { User } from './models';
 
 // Jeton factice construit en mémoire : seule la charge utile {exp} compte pour le front.
 // En-tête volontairement non JSON : rien qui ressemble à un JWT réel dans les rapports.

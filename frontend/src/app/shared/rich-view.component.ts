@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-
-import { renderRich } from './rich-text';
+import { renderRich } from '@taskora/core/rich-text';
 
 /** Read-only rendering of rich text (sanitized with DOMPurify, then trusted). */
 @Component({

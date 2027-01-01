@@ -1,11 +1,11 @@
 import { HttpErrorResponse, HttpEvent, HttpEventType } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { ApiService } from '@taskora/core/api.service';
+import { Attachment } from '@taskora/core/models';
+import { serverMessage } from '@taskora/core/server-message';
 import { finalize, Observable, Subject, Subscription, takeUntil } from 'rxjs';
 
-import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { Attachment } from './models';
-import { serverMessage } from './server-message';
 import { ToastService } from './toast.service';
 
 export const MAX_ATTACHMENT = 100 * 1024 * 1024;

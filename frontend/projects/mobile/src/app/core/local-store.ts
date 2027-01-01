@@ -10,7 +10,8 @@ export interface EncryptionProof {
 export abstract class LocalStore {
   /** Efface la base et sa clé. */
   abstract destroy(): Promise<void>;
-  abstract encryptionProof(): Promise<EncryptionProof>;
+  /** `null` : cette plateforme n'a pas de chiffrement à contrôler. */
+  abstract encryptionProof(): Promise<EncryptionProof | null>;
   abstract read(key: string): Promise<null | string>;
   abstract write(key: string, value: string): Promise<void>;
 }

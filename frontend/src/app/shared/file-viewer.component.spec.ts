@@ -1,10 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Attachment } from '@taskora/core/models';
+import { renderRich } from '@taskora/core/rich-text';
 
-import { Attachment } from '../core/models';
 import { FileViewerComponent } from './file-viewer.component';
-import { renderRich } from './rich-text';
 
 // Visionneuse d'e-mails : le filtre de style des contenus riches (SC-COMMENT-005) ne doit pas
 // s'appliquer aux e-mails, affichés dans une iframe sandbox sans script.

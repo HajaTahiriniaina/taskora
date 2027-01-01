@@ -1,0 +1,13 @@
+{
+  "defaultProject": "mobile",
+  "projects": {
+    "mobile": {
+      "name": "Taskora",
+      "integrations": {
+        "capacitor": {}
+      },
+      "type": "angular",
+      "root": "projects/mobile"
+    }
+  }
+}

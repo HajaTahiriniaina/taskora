@@ -11,16 +11,16 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { ApiService, TrashedBoard } from '@taskora/core/api.service';
+import { AvatarComponent } from '@taskora/core/avatar.component';
+import { IconComponent } from '@taskora/core/icon.component';
+import { BACKGROUNDS, BoardSummary } from '@taskora/core/models';
+import { serverMessage } from '@taskora/core/server-message';
 
-import { ApiService, TrashedBoard } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DialogService } from '../../core/dialog.service';
-import { BACKGROUNDS, BoardSummary } from '../../core/models';
-import { serverMessage } from '../../core/server-message';
 import { ToastService } from '../../core/toast.service';
 import { TrelloTransferService } from '../../core/trello-transfer.service';
-import { AvatarComponent } from '../../shared/avatar.component';
-import { IconComponent } from '../../shared/icon.component';
 import { TrelloAccessComponent } from '../../shared/trello-access.component';
 
 @Component({

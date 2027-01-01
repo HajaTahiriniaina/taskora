@@ -2,12 +2,12 @@ import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ApiService } from '@taskora/core/api.service';
+import { IconComponent } from '@taskora/core/icon.component';
 import { Subscription } from 'rxjs';
 
-import { ApiService } from '../../core/api.service';
 import { fragmentToken } from '../../core/invite-token';
 import { ToastService } from '../../core/toast.service';
-import { IconComponent } from '../../shared/icon.component';
 import { LegalLinksComponent } from '../../shared/legal-links.component';
 import { LogoComponent } from '../../shared/logo.component';
 

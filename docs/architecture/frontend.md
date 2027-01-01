@@ -14,6 +14,8 @@ Créé le 26/11/2026 (phase 2 : socle de tests front et e2e d'identité).
   - `core/auth.interceptor.ts` : ajoute `Bearer` hors `/auth/` ; un 401 hors `/auth/` déclenche la déconnexion et le toast de session ;
   - `core/auth.guard.ts` : `authGuard` et `guestGuard`.
 
+- **Bibliothèque partagée `frontend/projects/core`** (web et mobile, lot 1 du mobile) : modèles, client d'API, texte riche, formats, avatar, icônes. Import par module, `@taskora/core/<fichier>` ; pas de fichier qui réexporte tout (il grossit le bundle). `core` n'importe ni `src/`, ni `projects/mobile`, ni Capacitor, ni Ionic ; le web n'importe rien du mobile (règle ESLint). Ses tests tournent avec `ng test`.
+
 ## 2. Règles d'architecture (rappel, appliquées par FrontReviewer)
 
 - Aucun secret dans le frontend. La seule clé publique admise est la clé VAPID, servie par l'API.

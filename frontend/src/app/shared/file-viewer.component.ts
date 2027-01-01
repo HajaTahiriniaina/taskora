@@ -13,13 +13,13 @@ import {
   untracked,
 } from '@angular/core';
 import { DomSanitizer, SafeHtml, SafeResourceUrl } from '@angular/platform-browser';
+import { ApiService } from '@taskora/core/api.service';
+import { IconComponent } from '@taskora/core/icon.component';
+import { Attachment } from '@taskora/core/models';
 import DOMPurify from 'dompurify';
 import { firstValueFrom } from 'rxjs';
 
-import { ApiService } from '../core/api.service';
 import { extColor, fileExt, formatSize } from '../core/attachment-uploads.service';
-import { Attachment } from '../core/models';
-import { IconComponent } from './icon.component';
 import { JsonNodeComponent } from './json-node.component';
 
 export type ViewerKind =

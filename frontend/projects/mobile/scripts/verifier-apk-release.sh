@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # SC-MOB-008 : inspecte l'APK release (ni HTTP en clair, ni débogage, ni sauvegarde automatique).
+# SC-MOB-015 : ni les remplaçants du mode essai navigateur (à contrôler aussi sur l'APK debug).
 #
 # Usage : verifier-apk-release.sh <apk>
 # aapt2 : variable AAPT2, sinon $ANDROID_HOME/build-tools/37.0.0/aapt2.
@@ -9,6 +10,8 @@ set -u -o pipefail
 export LC_ALL=C
 
 APP_ID='com.taskora.app'
+# Marque des remplaçants du mode essai navigateur (src/app/platform/platform.browser.ts).
+BROWSER_TRIAL_MARK='taskora-remplacant-navigateur'
 INTERNAL_PERMISSION="$APP_ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
 
 stop() {
@@ -98,6 +101,10 @@ esac
 
 [ "$(count 'http://localhost:8080' "$assets")" -eq 0 ] ||
   fail "adresse http://localhost:8080 présente dans les assets"
+
+# SC-MOB-015 : stockages en mémoire réservés au navigateur de développement.
+[ "$(count "$BROWSER_TRIAL_MARK" "$assets")" -eq 0 ] ||
+  fail "remplaçants du mode essai navigateur présents dans les assets"
 
 if [ "$failures" -ne 0 ]; then
   echo "APK non conforme ($failures point(s)) : $apk" >&2

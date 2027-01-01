@@ -136,7 +136,12 @@ judge "(b) 15 envois et imports de 20 Mio, une adresse" 15 10 201
 # à 15 Mo/s : 128 Mio, nginx arrêté dès 4 envois ; 256 Mio, un 502 sur 20 ; 512 Mio, aucun refus.
 LIMIT="$(awk '/^  [a-z-]+:$/ { s = $1 } s == "web:" && $1 == "mem_limit:" { print $2 }' "$ROOT/docker-compose.prod.yml")"
 [ -n "$LIMIT" ] || fail "mem_limit de web introuvable"
-DISK="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE -T "$(docker info -f '{{.DockerRootDir}}')")" | head -n 1)"
+# Disque entier de la partition des conteneurs, seul accepté par le noyau pour un débit.
+part="/sys/dev/block/$(findmnt -n -o MAJ:MIN -T "$(docker info -f '{{.DockerRootDir}}')" | tr -d ' ')"
+part="$(readlink -f "$part")"
+[ ! -f "$part/partition" ] || part="$(dirname "$part")"
+DISK="/dev/$(basename "$part")"
+[ -b "$DISK" ] || fail "disque des conteneurs introuvable ($DISK)"
 docker run -d --name "$PREFIX-limite" --network "$NET" -p 127.0.0.1::80 --memory "$LIMIT" --device-write-bps "$DISK:15m" \
   -v "$TMP/adresse.conf":/etc/nginx/taskora-proxy/adresse.conf:ro "$IMAGE" > /dev/null
 OPEN="$BASE"

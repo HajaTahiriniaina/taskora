@@ -6,8 +6,8 @@ import {
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { EMPTY_FILTERS } from '@taskora/core/models';
 
-import { EMPTY_FILTERS } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { BoardComponent } from './board.component';
 

@@ -31,7 +31,7 @@ const HEALTH_LABELS: Record<ServerHealth, string> = {
 export class ControlPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<null | string>(null);
-  protected readonly proof = signal<EncryptionProof>({
+  protected readonly proof = signal<EncryptionProof | null>({
     headerIsPlain: null,
     opensOnlyWithKey: null,
   });
@@ -51,16 +51,20 @@ export class ControlPage {
     void this.navigation.navigateBack(this.session.user() ? '/compte' : '/connexion');
   }
 
-  /** « Non prouvé » n'est jamais présenté comme « oui ». */
-  protected label(isProtected: boolean | null): string {
+  /** Ni « non prouvé » ni l'absence de chiffrement (`undefined`) ne sont présentés comme « oui ». */
+  protected label(isProtected: boolean | null | undefined): string {
+    if (isProtected === undefined) {
+      return 'non vérifiable ici';
+    }
     if (isProtected === null) {
       return 'non prouvé';
     }
     return isProtected ? 'oui' : 'non';
   }
 
-  protected notPlain(headerIsPlain: boolean | null): boolean | null {
-    return headerIsPlain === null ? null : !headerIsPlain;
+  protected notPlain(): boolean | null | undefined {
+    const headerIsPlain = this.proof()?.headerIsPlain;
+    return typeof headerIsPlain === 'boolean' ? !headerIsPlain : headerIsPlain;
   }
 
   protected write(): void {

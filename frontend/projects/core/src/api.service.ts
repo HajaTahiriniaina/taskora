@@ -28,6 +28,7 @@ import {
   User,
 } from './models';
 import { effectiveKeyword, serverKeyword } from './search-keyword';
+import { API_BASE_URL } from './server-address';
 
 /** Upload sent again by the caller after a 429 or 503: the interceptor shows no message for those. */
 export const RETRIED_UPLOAD = new HttpContextToken(() => false);
@@ -107,7 +108,7 @@ export interface TrelloFilesState {
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
-  private base = '/api';
+  private base = inject(API_BASE_URL);
 
   // Auth
   authConfig() {
@@ -439,7 +440,7 @@ export class ApiService {
 
   // Labels
   addLabel(boardId: number, name: string, color: string) {
-    return this.http.post<Label>(`${this.base}/boards/${boardId}/labels`, { name, color });
+    return this.http.post<Label>(`${this.base}/boards/${boardId}/labels`, { color, name });
   }
   updateLabel(id: number, data: Partial<Label>) {
     return this.http.patch<Label>(`${this.base}/labels/${id}`, data);

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { User } from '../core/models';
+import { User } from './models';
 
 @Component({
   selector: 'tk-avatar',
