@@ -254,10 +254,16 @@ describe.each<[string, Type<LocalStore>]>([
             attachment(1, { ...image, thumbUrl: '/uploads/mini-1.webp' }),
             attachment(2, { ...image, url: '/uploads/sans-mini.png' }),
             attachment(3),
+            // Sans miniature et trop lourde pour être téléchargée d'elle-même.
+            attachment(4, { ...image, size: 6_000_000, url: '/uploads/lourde.png' }),
           ],
           coverImage: '/uploads/mini-1.webp',
         }),
-        card(102, 11),
+        card(102, 11, {
+          attachments: [attachment(5, { ...image, size: 6_000_000, url: '/uploads/lourde-2.png' })],
+          coverAttachmentId: 5,
+          coverImage: '/uploads/lourde-2.png',
+        }),
       ]),
       null,
       1,

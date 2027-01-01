@@ -8,13 +8,23 @@ import { provideIonicAngular } from '@ionic/angular';
 
 import { App } from '../src/app/app';
 import { appConfig } from '../src/app/app.config';
+import { DeviceEvents } from '../src/app/core/device-events';
 import { FileStore } from '../src/app/core/file-store';
 import { LocalStore } from '../src/app/core/local-store';
 import { SecureStore } from '../src/app/core/secure-store';
 import { SERVER_URL } from '../src/app/core/server-url';
-import { FakeFileStore, FakeLocalStore, FakeSecureStore, jwt, SERVER, USER } from './fakes';
+import {
+  FakeDeviceEvents,
+  FakeFileStore,
+  FakeLocalStore,
+  FakeSecureStore,
+  jwt,
+  SERVER,
+  USER,
+} from './fakes';
 
 export interface Options {
+  device?: FakeDeviceEvents;
   files?: FakeFileStore;
   local?: FakeLocalStore;
   secure?: FakeSecureStore;
@@ -40,6 +50,7 @@ export function providers(options: Options = {}) {
   const secure = options.secure ?? new FakeSecureStore();
   const local = options.local ?? new FakeLocalStore();
   const files = options.files ?? new FakeFileStore();
+  const device = options.device ?? new FakeDeviceEvents();
   TestBed.configureTestingModule({
     providers: [
       ...appConfig.providers,
@@ -52,9 +63,10 @@ export function providers(options: Options = {}) {
       { provide: SecureStore, useValue: secure },
       { provide: LocalStore, useValue: local },
       { provide: FileStore, useValue: files },
+      { provide: DeviceEvents, useValue: device },
     ],
   });
-  return { files, local, secure };
+  return { device, files, local, secure };
 }
 
 export async function settle(fixture?: ComponentFixture<unknown>) {
@@ -73,6 +85,13 @@ export async function startApp(url = '/', options: Options = {}) {
   const http = TestBed.inject(HttpTestingController);
   await router.navigateByUrl(url);
   await settle(fixture);
+  // Les pages sont chargées à la demande : la première peut tarder sur une machine occupée.
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(document.querySelector('ion-router-outlet > .ion-page:not(ion-router-outlet)')).not.toBe(
+      null,
+    );
+  });
 
   /** Élément de la page affichée (les pages gardées dans la pile d'Ionic sont ignorées). */
   const query = (testId: string): HTMLElement | null =>

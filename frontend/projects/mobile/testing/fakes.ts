@@ -1,4 +1,7 @@
 // Doublures des tests de l'application mobile. Données de test uniquement.
+import { signal } from '@angular/core';
+
+import { DeviceEvents } from '../src/app/core/device-events';
 import { FileOpenError, FileStore } from '../src/app/core/file-store';
 import { SecureStore } from '../src/app/core/secure-store';
 import { MemoryLocalStore } from '../src/app/platform/platform.browser';
@@ -142,4 +145,9 @@ export class FakeFileStore extends FileStore {
   async url(path: string): Promise<string> {
     return `https://localhost/_capacitor_file_/${path}`;
   }
+}
+
+export class FakeDeviceEvents extends DeviceEvents {
+  readonly foreground = signal(true);
+  readonly online = signal(true);
 }
