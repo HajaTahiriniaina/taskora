@@ -150,6 +150,10 @@ final class MirrorCorpus {
         "/api/auth/password-reset",
         "{\"token\":\"jeton-invalide\",\"password\":\"motdepasse-{run}\"}",
         400);
+    // Sessions mobiles (SC-MOB-026, 027) : les réponses réussies portent des jetons, donc
+    // diffèrent.
+    json(Who.NONE, "POST", "/api/auth/refresh", "{\"refreshToken\":\"jeton-invalide\"}", 401);
+    json(Who.NONE, "POST", "/api/auth/logout", "{\"refreshToken\":\"jeton-invalide\"}", 204);
     get(Who.OWNER, "/api/me", 200);
     bare(Who.OWNER, "HEAD", "/api/me", 200);
     json(Who.OWNER, "PATCH", "/api/me", "{\"name\":\"Olga Renommée\"}", 200);
