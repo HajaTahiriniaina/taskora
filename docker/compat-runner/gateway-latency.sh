@@ -14,6 +14,7 @@ set -euo pipefail
 REQUESTS="${REQUESTS:-1000}"
 WARMUP="${WARMUP:-500}"
 OUT="${1:-gateway-latency-results}"
+export EXTRA_COMPOSE_FILES="-f docker/compat-runner/gateway-latency-adresses.yml"
 # shellcheck source=docker/compat-runner/gateway-stack.sh
 . docker/compat-runner/gateway-stack.sh
 
@@ -27,13 +28,19 @@ declare -A path=(
   [notification]=/api/notifications/unread-count
 )
 
+# Une adresse de client par série : nginx admet 1000 requêtes d'affilée par adresse, puis 50 par seconde (429).
+for n in "$REQUESTS" "$WARMUP"; do
+  [ "$n" -le 1000 ] || fail "1000 requêtes au plus par série (débit borné par adresse)"
+done
+address=0
 load() { # étiquette, route, nombre
   local config="$work/load.cfg" i
+  address=$((address + 1))
   : > "$config"
   for ((i = 0; i < $3; i++)); do
     printf 'url = "%s%s"\noutput = "/dev/null"\n' "$BASE" "${path[$2]}" >> "$config"
   done
-  curl -sS --max-time 900 -K "$work/auth" -A "$1" -K "$config"
+  curl -sS --max-time 900 -K "$work/auth" -H "X-Forwarded-For: 198.18.0.$address" -A "$1" -K "$config"
 }
 
 for state in legacy gateway:8080; do
