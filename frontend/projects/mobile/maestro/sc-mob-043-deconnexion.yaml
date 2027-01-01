@@ -1,0 +1,35 @@
+# SC-MOB-043 : déconnexion, possible hors ligne. Le workflow contrôle ensuite qu'il ne reste rien sur le téléphone.
+appId: com.taskora.app
+name: SC-MOB-043 déconnexion hors ligne
+---
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Mes tableaux'
+    timeout: 30000
+- tapOn: 'Réglages'
+- extendedWaitUntil:
+    visible: 'devis.pdf.*'
+    timeout: 30000
+- takeScreenshot: ecran-11-reglages
+- scrollUntilVisible:
+    element: 'Se déconnecter'
+    timeout: 60000
+    centerElement: true
+- tapOn: 'Se déconnecter'
+- extendedWaitUntil:
+    visible: 'Se déconnecter .'
+    timeout: 10000
+- takeScreenshot: ecran-12-deconnexion
+- tapOn: 'Se déconnecter'
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- assertNotVisible: 'Mes tableaux'

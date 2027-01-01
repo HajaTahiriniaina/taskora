@@ -30,4 +30,18 @@ describe('Projet Android', () => {
       }
     }
   });
+
+  it('SC-MOB-050 version « essai » de la CI : la release, avec seulement le HTTP vers localhost en plus', () => {
+    const gradle = readRepoFile('projects/mobile/android/app/build.gradle');
+    const essai = /\n {8}essai \{([\s\S]*?)\n {8}\}/.exec(gradle)![1];
+
+    expect(
+      essai
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('//')),
+    ).toEqual(['initWith release', "matchingFallbacks = ['release']"]);
+    expect(gradle).toContain("essai.manifest.srcFile 'src/debug/AndroidManifest.xml'");
+    expect(gradle).not.toMatch(/debuggable/);
+  });
 });

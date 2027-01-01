@@ -1,0 +1,56 @@
+# SC-MOB-040, 046 et 050, première partie : connexion, synchronisation, lecture, deux fichiers gardés hors ligne.
+#
+# Préalables : version « essai » (ou debug) installée et serveur factice joint par `adb reverse tcp:8080 tcp:8080`.
+# Suite, dans l'ordre : sc-mob-051, sc-mob-040-hors-ligne, sc-mob-043-deconnexion. Lancement : voir docs/mobile.md.
+appId: com.taskora.app
+name: SC-MOB-040 synchronisation et lecture
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Se connecter'
+    timeout: 30000
+- takeScreenshot: ecran-1-connexion
+- tapOn: 'E-mail'
+- inputText: ${TASKORA_EMAIL}
+- tapOn: 'Mot de passe'
+- inputText:
+    text: ${TASKORA_PASSWORD}
+    label: 'Saisir le mot de passe'
+- hideKeyboard
+- tapOn: 'Se connecter'
+- extendedWaitUntil:
+    visible: 'Synchronisé aujourd’hui à .*'
+    timeout: 60000
+- assertVisible: '.*Chantier Horizon.*'
+- takeScreenshot: ecran-2-tableaux
+
+- tapOn: '.*Chantier Horizon.*'
+- extendedWaitUntil:
+    visible: '.*Poser le tableau électrique.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: ecran-3-tableau
+- tapOn: '.*Poser le tableau électrique.*'
+- extendedWaitUntil:
+    visible: 'Carte #101'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: ecran-4-carte
+- scrollUntilVisible:
+    element: 'Garder facade.png hors ligne'
+    timeout: 60000
+    centerElement: true
+- tapOn: 'Garder facade.png hors ligne'
+- extendedWaitUntil:
+    visible: 'Retirer facade.png de ce téléphone'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'Garder devis.pdf hors ligne'
+    timeout: 60000
+    centerElement: true
+- tapOn: 'Garder devis.pdf hors ligne'
+- extendedWaitUntil:
+    visible: 'Retirer devis.pdf de ce téléphone'
+    timeout: 30000
+- takeScreenshot: ecran-5-fichiers

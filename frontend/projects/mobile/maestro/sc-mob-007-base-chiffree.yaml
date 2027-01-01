@@ -1,7 +1,7 @@
 # SC-MOB-007 : base chiffrée en build release (R8 actif), valeur retrouvée après redémarrage.
 #
-# Préalable : build release installée (`npm run mobile:release`). Aucun serveur ni compte : la page de
-# contrôle est ouverte depuis la connexion. L'état de l'application est effacé au début du parcours.
+# Préalable : build release installée (`npm run mobile:release`). Aucun serveur ni compte : les
+# réglages sont ouverts depuis la connexion. L'état de l'application est effacé au début du parcours.
 #   maestro test sc-mob-007-base-chiffree.yaml
 appId: com.taskora.app
 name: SC-MOB-007 base chiffrée et persistante
@@ -11,7 +11,7 @@ name: SC-MOB-007 base chiffrée et persistante
 - extendedWaitUntil:
     visible: 'Se connecter'
     timeout: 30000
-- tapOn: 'Contrôle technique'
+- tapOn: 'Réglages'
 - extendedWaitUntil:
     visible: 'Aucune valeur enregistrée'
     timeout: 30000
@@ -32,7 +32,7 @@ name: SC-MOB-007 base chiffrée et persistante
 - extendedWaitUntil:
     visible: 'Se connecter'
     timeout: 30000
-- tapOn: 'Contrôle technique'
+- tapOn: 'Réglages'
 - extendedWaitUntil:
     visible: ${output.marqueur}
     timeout: 30000
