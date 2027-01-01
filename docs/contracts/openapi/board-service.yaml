@@ -127,6 +127,11 @@ x-tranches:
     conserved: [E7, E29]
     pending-decision: []
     scenarios: [SC-LIST-001, SC-LIST-002, SC-LIST-003, SC-LIST-005, SC-LIST-006, SC-LIST-007, SC-LIST-008, SC-LIST-011, SC-LIST-012, SC-LIST-013, SC-LIST-014, SC-CARD-001, SC-CARD-002, SC-CARD-003, SC-CARD-004, SC-CARD-005, SC-CARD-006, SC-CARD-007, SC-CARD-008, SC-CARD-009, SC-CARD-010, SC-CARD-013, SC-CARD-014, SC-CARD-015, SC-CARD-016, SC-CARD-017, SC-CARD-018, SC-CARD-023, SC-CARD-024, SC-CARD-025, SC-CARD-030, SC-CARD-031, SC-CARD-032, SC-CARD-033, SC-CARD-034, SC-CARD-035, SC-CARD-036, SC-CARD-037, SC-CARD-038, SC-CARD-039, SC-CARD-040, SC-CARD-041, SC-CARD-042, SC-CARD-043, SC-ARCHIVE-001, SC-ARCHIVE-002, SC-ARCHIVE-003, SC-ARCHIVE-004, SC-ARCHIVE-005, SC-ARCHIVE-006, SC-ARCHIVE-007, SC-TRASH-001, SC-TRASH-002, SC-TRASH-003, SC-TRASH-004, SC-TRASH-009, SC-TRASH-010, SC-ACTIVITY-001, SC-ACTIVITY-002, SC-ACTIVITY-003, SC-ACTIVITY-004, SC-ACTIVITY-005, SC-ACTIVITY-006, SC-ACTIVITY-007, SC-ACTIVITY-008]
+  MOBILE:
+    status: détaillé (01/01/2027), routée avec T2
+    routes:
+      - GET /boards/{id}/snapshot
+    scenarios: [SC-MOB-030, SC-MOB-031, SC-MOB-032, SC-MOB-033, SC-MOB-034, SC-MOB-035]
   T3:
     status: détaillé (07/12/2026)
     routes:
@@ -343,6 +348,124 @@ paths:
                 notOwner: { value: { error: Seul le propriétaire peut supprimer le tableau. } }
         '404': { $ref: '#/components/responses/BoardNotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /boards/{id}/snapshot:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      tags: [boards]
+      operationId: getBoardSnapshot
+      summary: Copie complète d'un tableau (application mobile)
+      description: |
+        `board` = réponse de `GET /boards/{id}` ; `cards` = réponses de `GET /cards/{id}`, octet pour octet, pour les cartes
+        ni archivées ni dans la corbeille des listes ouvertes, dans l'ordre des listes puis des positions (`id` à égalité).
+        Une seule transaction de lecture. Accès : celui de `GET /boards/{id}`, contrôlé **avant** `If-None-Match`, avant
+        l'attente d'une place et avant la taille.
+        **`ETag`** : empreinte SHA-256 du corps, donc propre au lecteur (`favorite`, `role`). `If-None-Match` est comparé en
+        mode faible (nginx rend `W/"…"` quand il compresse) ; liste et `*` acceptés ; valeur mal formée ignorée.
+        **Bornes** (B-ADR-19) : deux copies à la fois, vingt en attente pendant 10 s au plus, puis 503 et `Retry-After` ;
+        au-delà de 32 Mio de données à copier, 422 (réessayer ne sert à rien : lire par les routes de pages).
+        Requêtes SQL ≤ 16 (+ 1), quel que soit le nombre de cartes.
+      x-sql-queries: { useCase: 16, total: 17 }
+      x-scenarios: [SC-MOB-030, SC-MOB-031, SC-MOB-032, SC-MOB-033, SC-MOB-034, SC-MOB-035]
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: '`ETag` déjà reçu, fort ou faible, seul ou en liste, ou `*`'
+          schema: { type: string }
+          example: 'W/"q1mVZ3Yw0m3o4m0mJ8m3b0s1l2Kx5cV9aN7tR6uE4hQ"'
+      responses:
+        '200':
+          description: Copie du tableau
+          headers:
+            ETag: { $ref: '#/components/headers/SnapshotETag' }
+            Cache-Control: { $ref: '#/components/headers/SnapshotCacheControl' }
+            Vary: { $ref: '#/components/headers/SnapshotVary' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoardSnapshot' }
+              examples:
+                oneCard:
+                  summary: Un tableau d'une carte commentée
+                  value:
+                    board:
+                      id: 101
+                      title: Lancement produit
+                      description: null
+                      background: ocean
+                      showCardNumbers: true
+                      favorite: false
+                      role: owner
+                      members:
+                        - { id: 1, name: Alice Martin, email: alice@exemple.test, avatarColor: '#6366f1', role: owner, joinedAt: '2026-11-01T09:00:00+01:00' }
+                      listCount: 1
+                      cardCount: 1
+                      createdAt: '2026-11-01T09:00:00+01:00'
+                      trelloFiles: 0
+                      lists:
+                        - { id: 201, title: À faire, position: 0, color: null, archivedAt: null, cardCount: 1 }
+                      labels:
+                        - { id: 401, name: Urgent, color: '#ef4444' }
+                      customFields: []
+                      invitations: []
+                    cards:
+                      - id: 3001
+                        listId: 201
+                        number: 1
+                        title: Préparer la démo
+                        description: '<p>Avant <strong>jeudi</strong></p>'
+                        position: 0
+                        dueDate: '2026-12-03T16:00:00+00:00'
+                        completed: false
+                        archivedAt: null
+                        cover: null
+                        coverImage: null
+                        coverAttachmentId: null
+                        priority: high
+                        labelIds: [401]
+                        assignees: []
+                        commentCount: 1
+                        attachmentCount: 0
+                        checklistTotal: 1
+                        checklistDone: 1
+                        customValues: {}
+                        createdAt: '2026-11-20T10:00:00+01:00'
+                        listTitle: À faire
+                        listArchived: false
+                        createdBy: { id: 1, name: Alice Martin, email: alice@exemple.test, avatarColor: '#6366f1' }
+                        comments:
+                          - id: 6001
+                            content: '<p>Importé de Trello</p>'
+                            author: { id: 0, name: Camille, email: '', avatarColor: '#94a3b8', external: true }
+                            createdAt: '2026-11-21T15:00:00+01:00'
+                        checklist:
+                          - { id: 6101, content: Relire, done: true, position: 0 }
+                        attachments: []
+        '304':
+          description: Rien n'a changé pour ce lecteur ; aucun corps
+          headers:
+            ETag: { $ref: '#/components/headers/SnapshotETag' }
+            Cache-Control: { $ref: '#/components/headers/SnapshotCacheControl' }
+            Vary: { $ref: '#/components/headers/SnapshotVary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/BoardNotFound' }
+        '422':
+          description: Plus de 32 Mio de données à copier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                tooLarge: { value: { error: Ce tableau est trop volumineux pour être copié. } }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503':
+          description: Trop de copies à la fois ; rien n'a été lu, réessayer après `Retry-After`
+          headers:
+            Retry-After: { schema: { type: string, const: '5' }, description: secondes }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                busy: { value: { error: 'Trop de copies en cours, réessayez.' } }
   /boards/{id}/favorite:
     parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -1832,6 +1955,15 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT (RS256, émis par identity-service ou Symfony)
+  headers:
+    SnapshotETag:
+      description: Empreinte du corps, entre guillemets ; `W/` en plus quand nginx compresse
+      schema: { type: string, pattern: '^(W/)?"[A-Za-z0-9_-]{43}"$' }
+    SnapshotCacheControl:
+      schema: { type: string, const: 'private, no-cache' }
+    SnapshotVary:
+      description: La gateway ajoute `Origin`
+      schema: { type: string }
   parameters:
     BoardId:
       name: id
@@ -2236,6 +2368,13 @@ components:
             customFields: { type: array, items: { $ref: '#/components/schemas/CustomField' } }
             invitations: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
       unevaluatedProperties: false
+    BoardSnapshot:
+      type: object
+      additionalProperties: false
+      required: [board, cards]
+      properties:
+        board: { $ref: '#/components/schemas/Board' }
+        cards: { type: array, items: { $ref: '#/components/schemas/CardDetail' } }
     List:
       allOf:
         - $ref: '#/components/schemas/ListFields'
