@@ -363,7 +363,8 @@ paths:
         **`ETag`** : empreinte SHA-256 du corps, donc propre au lecteur (`favorite`, `role`). `If-None-Match` est comparé en
         mode faible (nginx rend `W/"…"` quand il compresse) ; liste et `*` acceptés ; valeur mal formée ignorée.
         **Bornes** (B-ADR-19) : deux copies à la fois, vingt en attente pendant 10 s au plus, puis 503 et `Retry-After` ;
-        au-delà de 32 Mio de données à copier, 422 (réessayer ne sert à rien : lire par les routes de pages).
+        au-delà de 32 Mio de données à copier ou de 64 Mio de JSON, 422 (réessayer ne sert à rien : lire par les routes de
+        pages).
         Requêtes SQL ≤ 16 (+ 1), quel que soit le nombre de cartes.
       x-sql-queries: { useCase: 16, total: 17 }
       x-scenarios: [SC-MOB-030, SC-MOB-031, SC-MOB-032, SC-MOB-033, SC-MOB-034, SC-MOB-035]
@@ -450,7 +451,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/BoardNotFound' }
         '422':
-          description: Plus de 32 Mio de données à copier
+          description: Plus de 32 Mio de données à copier, ou de 64 Mio de JSON
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

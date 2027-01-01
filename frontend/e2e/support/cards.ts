@@ -66,7 +66,7 @@ function path(url: string): string {
 const T1_PATH =
   /^\/api\/(?:boards|boards\/[^/]+|boards\/[^/]+\/(?:favorite|members)|boards\/[^/]+\/members\/[^/]+|boards\/[^/]+\/invitations\/[^/]+|trash\/boards|trash\/boards\/[^/]+\/restore)$/;
 const T2_PATH =
-  /^\/api\/(?:boards\/[^/]+\/(?:lists|lists\/reorder|cards|archived|archived-lists|trash)|lists\/[^/]+(?:\/(?:cards|archive|restore))?|cards\/[^/]+|cards\/[^/]+\/(?:move|archive|restore|assignees|activity)|trash\/(?:cards|lists)\/[^/]+\/restore)$/;
+  /^\/api\/(?:boards\/[^/]+\/(?:lists|lists\/reorder|cards|archived|archived-lists|trash|snapshot)|lists\/[^/]+(?:\/(?:cards|archive|restore))?|cards\/[^/]+|cards\/[^/]+\/(?:move|archive|restore|assignees|activity)|trash\/(?:cards|lists)\/[^/]+\/restore)$/;
 
 const T3_PATH =
   /^\/api\/(?:boards\/[^/]+\/(?:labels|custom-fields)|labels\/[^/]+|custom-fields\/[^/]+|cards\/[^/]+\/custom-fields\/[^/]+|cards\/[^/]+\/checklist|checklist\/[^/]+)$/;
