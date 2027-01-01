@@ -6,6 +6,7 @@
 #                (c) les autres corps (2 Mio au plus) : 40 par adresse, 200 en tout ;
 #                (d) aucune autre route n'accepte un corps de plus de 2 Mio ;
 #                (e) un téléchargement lent n'écrit rien sur le disque ;
+#   SC-PROD-214  (k) avec la limite de mémoire de la production, nginx n'est jamais arrêté par le noyau ;
 #   SC-PROD-213  (f) une adresse qui garde toutes ses places n'empêche ni une autre d'envoyer, ni elle-même de lire ;
 #                (g) des envois sans jeton valable n'occupent aucune place ;
 #                (h) un envoi muet est coupé après 60 s ;
@@ -35,7 +36,7 @@ red() {
   failures=$((failures + 1))
 }
 cleanup() {
-  for name in caddy web temoin gateway; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
+  for name in caddy web limite temoin gateway; do docker rm -f "$PREFIX-$name" > /dev/null 2>&1 || true; done
   docker network rm "$NET" > /dev/null 2>&1 || true
   if [ -n "$TMP" ]; then rm -rf "$TMP"; fi
 }
@@ -128,6 +129,34 @@ for i in $(seq 1 15); do
 done
 peak
 judge "(b) 15 envois et imports de 20 Mio, une adresse" 15 10 201
+
+# ---------------------------------------------------------------- (k) SC-PROD-214
+# Comme en production : dossier temporaire sur le vrai disque, et « mem_limit » de web. Le noyau compte les pages
+# pas encore écrites dans cette limite : trop basse avec un disque lent, il arrête nginx au milieu des envois. Mesuré
+# à 15 Mo/s : 128 Mio, nginx arrêté dès 4 envois ; 256 Mio, un 502 sur 20 ; 512 Mio, aucun refus.
+LIMIT="$(awk '/^  [a-z-]+:$/ { s = $1 } s == "web:" && $1 == "mem_limit:" { print $2 }' "$ROOT/docker-compose.prod.yml")"
+[ -n "$LIMIT" ] || fail "mem_limit de web introuvable"
+DISK="/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE -T "$(docker info -f '{{.DockerRootDir}}')")" | head -n 1)"
+docker run -d --name "$PREFIX-limite" --network "$NET" -p 127.0.0.1::80 --memory "$LIMIT" --device-write-bps "$DISK:15m" \
+  -v "$TMP/adresse.conf":/etc/nginx/taskora-proxy/adresse.conf:ro "$IMAGE" > /dev/null
+OPEN="$BASE"
+BASE="http://127.0.0.1:$(docker inspect -f '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$PREFIX-limite")"
+for _ in $(seq 1 60); do
+  [ "$(curl -s --max-time 5 "$BASE/api/boards" || true)" = gateway ] && break
+  sleep 0.5
+done
+: > "$TMP/codes"
+for together in 4 4 10; do
+  for _ in $(seq 1 "$together"); do send 203.0.113.60 104-mio "/api/uploads?rapide=1" & done
+  wait || true
+  sleep 1
+done
+killed="$(docker exec "$PREFIX-limite" awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events || echo conteneur arrêté)"
+echo "(k) 4, 4 puis 10 envois de 104 Mio, disque à 15 Mo/s, mémoire de web limitée à $LIMIT : $(tally "$TMP/codes"); arrêts par le noyau : $killed"
+[ "$killed" = 0 ] || red "(k) nginx arrêté par manque de mémoire ($killed)"
+[ "$(count "$TMP/codes" 200)" = 18 ] || red "(k) $(count "$TMP/codes" 200) envois acceptés sur 18"
+docker rm -f "$PREFIX-limite" > /dev/null
+BASE="$OPEN"
 
 # ---------------------------------------------------------------- (c) SC-PROD-212
 : > "$TMP/codes"

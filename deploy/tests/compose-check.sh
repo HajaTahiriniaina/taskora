@@ -88,9 +88,10 @@ for storage in s3 local; do
     "$(q '.services.web.environment.GATEWAY_LOGIN_LIMIT')" on
   check "[$storage] limite par IP de la gateway active" \
     "$(q '.services.gateway.environment.GATEWAY_LOGIN_LIMIT_MAX_FAILURES_PER_IP | tonumber > 0')" true
-  # Petit serveur (SC-PROD-519) : jamais plus que mesuré par memoire-check.py.
-  check "[$storage] limites des services permanents, 6 Gio au plus" \
-    "$(q '[.services | to_entries[] | select(.value.restart != "no" and .key != "sonarqube") | .value.mem_limit | tonumber] | add <= 6 * 1073741824')" true
+  # Petit serveur (SC-PROD-519) : jamais plus que mesuré par memoire-check.py. Dont 512 Mio pour web, presque tout
+  # en cache de fichiers que le noyau reprend (SC-PROD-214).
+  check "[$storage] limites des services permanents, 6,5 Gio au plus" \
+    "$(q '[.services | to_entries[] | select(.value.restart != "no" and .key != "sonarqube") | .value.mem_limit | tonumber] | add <= 6656 * 1048576')" true
   check "[$storage] montée de version de MariaDB (SC-PROD-523)" "$(q '.services.database.environment.MARIADB_AUTO_UPGRADE')" 1
   check "[$storage] inscription par défaut" "$(q '.services.identity.environment.TASKORA_REGISTRATION')" invitation
   check "[$storage] secret d'invitation d'identity et de board" \
