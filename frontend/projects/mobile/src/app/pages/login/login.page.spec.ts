@@ -52,7 +52,7 @@ describe('Page de connexion', () => {
 
     await submit(app);
     const request = app.http.expectOne(LOGIN);
-    expect(request.request.body).toEqual({ email: USER.email, password: PASSWORD });
+    expect(request.request.body).toEqual({ email: USER.email, password: PASSWORD, refresh: true });
     request.flush({ token: jwt(), user: USER });
 
     await app.waitFor(() => {

@@ -62,7 +62,11 @@ describe('SessionService', () => {
     const request = app.http.expectOne(LOGIN);
 
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ email: USER.email, password: PASSWORD });
+    expect(request.request.body).toEqual({
+      email: USER.email,
+      password: PASSWORD,
+      refresh: true,
+    });
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ token: jwt(), user: USER });
     await done;
@@ -328,8 +332,16 @@ describe('SessionService', () => {
 
   it.each<[string, (secure: FakeSecureStore, local: FakeLocalStore) => void, string[]]>([
     ['la base', (_, local) => (local.failDestroy = true), ['taskora.erase-pending']],
-    ['le jeton', (secure) => secure.failingRemovals.add('taskora.token'), ['taskora.token']],
-    ['l’utilisateur', (secure) => secure.failingRemovals.add('taskora.user'), ['taskora.user']],
+    [
+      'le jeton',
+      (secure) => secure.failingRemovals.add('taskora.token'),
+      ['taskora.token', 'taskora.erase-pending'],
+    ],
+    [
+      'l’utilisateur',
+      (secure) => secure.failingRemovals.add('taskora.user'),
+      ['taskora.user', 'taskora.erase-pending'],
+    ],
   ])(
     'SC-MOB-009 échec sur %s : le reste est effacé, puis logout échoue',
     async (_, breakIt, left) => {
@@ -433,7 +445,8 @@ describe('SessionService', () => {
 
       await expect(attempt(app, user)).resolves.not.toBeNull();
 
-      expect(app.local.destroyed).toBe(2);
+      // Déconnexion, reprise au redémarrage, puis connexion.
+      expect(app.local.destroyed).toBe(3);
       expect([...app.secure.values]).toEqual([[PENDING, '1']]);
       expect(app.session.user()).toBeNull();
       TestBed.inject(HttpClient).get(ME).subscribe();

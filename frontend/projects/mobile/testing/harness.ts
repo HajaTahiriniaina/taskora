@@ -8,21 +8,26 @@ import { provideIonicAngular } from '@ionic/angular';
 
 import { App } from '../src/app/app';
 import { appConfig } from '../src/app/app.config';
+import { FileStore } from '../src/app/core/file-store';
 import { LocalStore } from '../src/app/core/local-store';
 import { SecureStore } from '../src/app/core/secure-store';
 import { SERVER_URL } from '../src/app/core/server-url';
-import { FakeLocalStore, FakeSecureStore, jwt, SERVER, USER } from './fakes';
+import { FakeFileStore, FakeLocalStore, FakeSecureStore, jwt, SERVER, USER } from './fakes';
 
 export interface Options {
+  files?: FakeFileStore;
   local?: FakeLocalStore;
   secure?: FakeSecureStore;
   serverUrl?: null | string;
 }
 
-/** Stockage d'un utilisateur déjà connecté. */
-export function signedIn(token = jwt()): FakeSecureStore {
+/** Stockage d'un utilisateur déjà connecté ; `refresh` : jeton de la session longue. */
+export function signedIn(token = jwt(), refresh?: string): FakeSecureStore {
   const secure = new FakeSecureStore();
   secure.values.set('taskora.token', token);
+  if (refresh) {
+    secure.values.set('taskora.refresh', refresh);
+  }
   secure.values.set('taskora.user', JSON.stringify(USER));
   return secure;
 }
@@ -34,6 +39,7 @@ export function signedIn(token = jwt()): FakeSecureStore {
 export function providers(options: Options = {}) {
   const secure = options.secure ?? new FakeSecureStore();
   const local = options.local ?? new FakeLocalStore();
+  const files = options.files ?? new FakeFileStore();
   TestBed.configureTestingModule({
     providers: [
       ...appConfig.providers,
@@ -45,9 +51,10 @@ export function providers(options: Options = {}) {
       },
       { provide: SecureStore, useValue: secure },
       { provide: LocalStore, useValue: local },
+      { provide: FileStore, useValue: files },
     ],
   });
-  return { local, secure };
+  return { files, local, secure };
 }
 
 export async function settle(fixture?: ComponentFixture<unknown>) {
