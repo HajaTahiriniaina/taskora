@@ -10,7 +10,9 @@ import com.taskora.board.application.port.in.CardView;
 import com.taskora.board.application.port.in.ChecklistItemView;
 import com.taskora.board.application.port.in.CommentView;
 import com.taskora.board.application.port.in.UserView;
+import com.taskora.board.application.port.out.BoardCopyReadPort;
 import com.taskora.board.application.port.out.CardReadModelPort;
+import com.taskora.board.domain.model.BoardId;
 import com.taskora.board.domain.model.CardId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -28,14 +30,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 /**
  * Modèle de lecture des cartes (B-ADR-8, B-ADR-14 point 4) : hydratation par lots, un nombre
  * <b>constant</b> de requêtes ({@code IN (…)} groupés, aucune requête par carte), relue à chaque
- * appel (R9). {@code cards} : 5 requêtes ; {@code detail} : 7. Champs et ordres du contrat (R8) ;
- * dates de Paris par {@link LegacyClock}, échéance en UTC (E31).
+ * appel (R9). {@code cards} : 5 requêtes ; {@code detail} et {@code openCards} : 7. Champs et
+ * ordres du contrat (R8) ; dates de Paris par {@link LegacyClock}, échéance en UTC (E31).
  */
-public class JdbcCardReadModel implements CardReadModelPort {
+public class JdbcCardReadModel implements CardReadModelPort, BoardCopyReadPort {
   private static final int COMMENTS = 0;
   private static final int ATTACHMENTS = 1;
   private static final int CHECKLIST_TOTAL = 2;
   private static final int CHECKLIST_DONE = 3;
+
+  /** Forfait par ligne lue (titres, dates, auteurs, objets Java), en octets. */
+  private static final int ROW_WEIGHT = 512;
 
   private static final String CARD_COLUMNS =
       "SELECT c.id, c.list_id, c.number, c.title, c.description, c.position, c.due_date,"
@@ -70,11 +75,12 @@ public class JdbcCardReadModel implements CardReadModelPort {
       return List.of();
     }
     List<Integer> raw = ids.stream().map(CardId::value).distinct().toList();
-    List<CardRow> rows = rows(raw, false);
-    Map<Integer, List<UserView>> assignees = assignees(raw);
-    Map<Integer, List<Integer>> labels = labels(raw);
-    Map<Integer, Map<Integer, @Nullable String>> values = customValues(raw);
-    Map<Integer, int[]> counts = counts(raw);
+    Scope scope = Scope.of(raw);
+    List<CardRow> rows = rows(scope, false);
+    Map<Integer, List<UserView>> assignees = assignees(scope);
+    Map<Integer, List<Integer>> labels = labels(scope);
+    Map<Integer, Map<Integer, @Nullable String>> values = customValues(scope);
+    Map<Integer, int[]> counts = counts(scope);
     Map<Integer, CardView> byId = new HashMap<>();
     for (CardRow row : rows) {
       int[] c = counts.getOrDefault(row.id(), new int[4]);
@@ -101,36 +107,75 @@ public class JdbcCardReadModel implements CardReadModelPort {
 
   @Override
   public Optional<CardDetailView> detail(CardId card) {
-    List<Integer> one = List.of(card.value());
-    List<CardRow> rows = rows(one, true);
+    return details(Scope.of(List.of(card.value()))).stream().findFirst();
+  }
+
+  @Override
+  public List<CardDetailView> openCards(BoardId board) {
+    return details(Scope.openCardsOf(board));
+  }
+
+  @Override
+  public long weight(BoardId board) {
+    Scope scope = Scope.openCardsOf(board);
+    return jdbc.sql(
+            "SELECT COALESCE(SUM(w.bytes), 0) FROM ("
+                + weightOf("card", "id", "description", scope)
+                + " UNION ALL "
+                + weightOf("comment", "card_id", "content", scope)
+                + " UNION ALL "
+                + weightOf("checklist_item", "card_id", "content", scope)
+                + " UNION ALL "
+                + weightOf("custom_field_value", "card_id", "value", scope)
+                + " UNION ALL "
+                + weightOf("attachment", "card_id", "name", scope)
+                + ") w")
+        .param(scope.name(), scope.value())
+        .query(Long.class)
+        .single();
+  }
+
+  private static String weightOf(String table, String cardColumn, String text, Scope scope) {
+    return "SELECT SUM("
+        + ROW_WEIGHT
+        + " + COALESCE(OCTET_LENGTH("
+        + text
+        + "), 0)) AS bytes FROM "
+        + table
+        + " WHERE "
+        + scope.restrict(cardColumn);
+  }
+
+  /** Fiches d'une portée (7 requêtes), dans l'ordre des listes puis des positions. */
+  private List<CardDetailView> details(Scope scope) {
+    List<CardRow> rows = rows(scope, true);
     if (rows.isEmpty()) {
-      return Optional.empty();
+      return List.of();
     }
-    CardRow row = rows.getFirst();
-    List<UserView> assignees = assignees(one).getOrDefault(card.value(), List.of());
-    List<Integer> labels = labels(one).getOrDefault(card.value(), List.of());
-    Map<Integer, @Nullable String> values = customValues(one).getOrDefault(card.value(), Map.of());
-    List<CommentView> comments = comments(card.value());
-    List<ChecklistItemView> checklist = checklist(card.value());
-    List<AttachmentView> attachments = attachments(card.value());
-    int done = (int) checklist.stream().filter(ChecklistItemView::done).count();
-    CardView view =
-        row.card(
-            labels, assignees, comments.size(), attachments.size(), checklist.size(), done, values);
-    return Optional.of(
-        new CardDetailView(
-            view,
-            row.listTitle(),
-            row.listArchived(),
-            row.creator(),
-            comments,
-            checklist,
-            attachments));
+    Map<Integer, List<UserView>> assignees = assignees(scope);
+    Map<Integer, List<Integer>> labels = labels(scope);
+    Map<Integer, Map<Integer, @Nullable String>> values = customValues(scope);
+    Map<Integer, List<CommentView>> comments = comments(scope);
+    Map<Integer, List<ChecklistItemView>> checklists = checklists(scope);
+    Map<Integer, List<AttachmentView>> attachments = attachments(scope);
+    List<CardDetailView> out = new ArrayList<>(rows.size());
+    for (CardRow row : rows) {
+      int id = row.id();
+      out.add(
+          row.detail(
+              labels.getOrDefault(id, List.of()),
+              assignees.getOrDefault(id, List.of()),
+              values.getOrDefault(id, Map.of()),
+              comments.getOrDefault(id, List.of()),
+              checklists.getOrDefault(id, List.of()),
+              attachments.getOrDefault(id, List.of())));
+    }
+    return out;
   }
 
   // ------------------------------------------------------------------ requêtes groupées
 
-  private List<CardRow> rows(List<Integer> ids, boolean detail) {
+  private List<CardRow> rows(Scope scope, boolean detail) {
     String sql =
         CARD_COLUMNS
             + (detail
@@ -138,8 +183,13 @@ public class JdbcCardReadModel implements CardReadModelPort {
                 : ", l.title AS list_title, l.archived_at AS list_archived_at")
             + CARD_FROM
             + (detail ? DETAIL_FROM : "")
-            + " WHERE c.id IN (:ids)";
-    return jdbc.sql(sql).param("ids", ids).query((rs, n) -> cardRow(rs, detail)).list();
+            + " WHERE "
+            + scope.restrict("c.id")
+            + (detail ? " ORDER BY l.position, l.id, c.position, c.id" : "");
+    return jdbc.sql(sql)
+        .param(scope.name(), scope.value())
+        .query((rs, n) -> cardRow(rs, detail))
+        .list();
   }
 
   private CardRow cardRow(ResultSet rs, boolean detail) throws SQLException {
@@ -185,26 +235,29 @@ public class JdbcCardReadModel implements CardReadModelPort {
         creator);
   }
 
-  private Map<Integer, List<UserView>> assignees(List<Integer> ids) {
+  private Map<Integer, List<UserView>> assignees(Scope scope) {
     Map<Integer, List<UserView>> out = new HashMap<>();
     jdbc.sql(
             "SELECT ca.card_id, "
                 + USER_COLUMNS
                 + " FROM card_assignee ca JOIN `user` u ON u.id = ca.user_id"
-                + " WHERE ca.card_id IN (:ids) ORDER BY ca.card_id, u.id")
-        .param("ids", ids)
+                + " WHERE "
+                + scope.restrict("ca.card_id")
+                + " ORDER BY ca.card_id, u.id")
+        .param(scope.name(), scope.value())
         .query(rs -> {
           out.computeIfAbsent(rs.getInt("card_id"), k -> new ArrayList<>()).add(user(rs));
         });
     return out;
   }
 
-  private Map<Integer, List<Integer>> labels(List<Integer> ids) {
+  private Map<Integer, List<Integer>> labels(Scope scope) {
     Map<Integer, List<Integer>> out = new HashMap<>();
     jdbc.sql(
-            "SELECT card_id, label_id FROM card_label WHERE card_id IN (:ids)"
+            "SELECT card_id, label_id FROM card_label WHERE "
+                + scope.restrict("card_id")
                 + " ORDER BY card_id, label_id")
-        .param("ids", ids)
+        .param(scope.name(), scope.value())
         .query(rs -> {
           out.computeIfAbsent(rs.getInt("card_id"), k -> new ArrayList<>())
               .add(rs.getInt("label_id"));
@@ -212,12 +265,14 @@ public class JdbcCardReadModel implements CardReadModelPort {
     return out;
   }
 
-  private Map<Integer, Map<Integer, @Nullable String>> customValues(List<Integer> ids) {
+  private Map<Integer, Map<Integer, @Nullable String>> customValues(Scope scope) {
     Map<Integer, Map<Integer, @Nullable String>> out = new HashMap<>();
     jdbc.sql(
             "SELECT card_id, field_id, value FROM custom_field_value"
-                + " WHERE card_id IN (:ids) ORDER BY id")
-        .param("ids", ids)
+                + " WHERE "
+                + scope.restrict("card_id")
+                + " ORDER BY id")
+        .param(scope.name(), scope.value())
         .query(rs -> {
           out.computeIfAbsent(rs.getInt("card_id"), k -> new LinkedHashMap<>())
               .put(rs.getInt("field_id"), rs.getString("value"));
@@ -226,74 +281,93 @@ public class JdbcCardReadModel implements CardReadModelPort {
   }
 
   /** Compteurs groupés : une seule requête pour les quatre (commentaires, pièces, checklist). */
-  private Map<Integer, int[]> counts(List<Integer> ids) {
+  private Map<Integer, int[]> counts(Scope scope) {
     Map<Integer, int[]> out = new HashMap<>();
+    String cards = scope.restrict("card_id");
     jdbc.sql(
-            "SELECT card_id, 0 AS k, COUNT(*) AS n FROM comment WHERE card_id IN (:ids)"
+            "SELECT card_id, 0 AS k, COUNT(*) AS n FROM comment WHERE "
+                + cards
+                + " GROUP BY card_id UNION ALL SELECT card_id, 1, COUNT(*) FROM attachment WHERE "
+                + cards
                 + " GROUP BY card_id"
-                + " UNION ALL SELECT card_id, 1, COUNT(*) FROM attachment WHERE card_id IN (:ids)"
+                + " UNION ALL SELECT card_id, 2, COUNT(*) FROM checklist_item WHERE "
+                + cards
                 + " GROUP BY card_id"
-                + " UNION ALL SELECT card_id, 2, COUNT(*) FROM checklist_item"
-                + " WHERE card_id IN (:ids) GROUP BY card_id"
-                + " UNION ALL SELECT card_id, 3, COUNT(*) FROM checklist_item"
-                + " WHERE card_id IN (:ids) AND done <> 0 GROUP BY card_id")
-        .param("ids", ids)
+                + " UNION ALL SELECT card_id, 3, COUNT(*) FROM checklist_item WHERE "
+                + cards
+                + " AND done <> 0 GROUP BY card_id")
+        .param(scope.name(), scope.value())
         .query(rs -> {
-          int[] slots = out.computeIfAbsent(rs.getInt("card_id"), k -> new int[4]);
+          int[] slots = out.computeIfAbsent(rs.getInt("card_id"), key -> new int[4]);
           slots[rs.getInt("k")] = rs.getInt("n");
         });
     return out;
   }
 
-  private List<CommentView> comments(int card) {
-    return jdbc.sql(
-            "SELECT cm.id, cm.content, cm.created_at, cm.external_author, "
+  private Map<Integer, List<CommentView>> comments(Scope scope) {
+    Map<Integer, List<CommentView>> out = new HashMap<>();
+    jdbc.sql(
+            "SELECT cm.card_id, cm.id, cm.content, cm.created_at, cm.external_author, "
                 + USER_COLUMNS
-                + " FROM comment cm LEFT JOIN `user` u ON u.id = cm.author_id"
-                + " WHERE cm.card_id = ? ORDER BY cm.created_at DESC, cm.id ASC")
-        .param(card)
-        .query((rs, n) -> {
-          String external = rs.getString("external_author");
-          ActorView author;
-          if (external != null && !external.isEmpty() && !"0".equals(external)) {
-            author = ActorView.external(external);
-          } else {
-            UserView user = optionalUser(rs);
-            author = user == null ? null : ActorView.of(user);
-          }
-          return new CommentView(
-              rs.getInt("id"),
-              SqlRows.text(rs, "content"),
-              author,
-              clock.fromWall(SqlRows.wall(rs, "created_at")));
-        })
-        .list();
+                + " FROM comment cm LEFT JOIN `user` u ON u.id = cm.author_id WHERE "
+                + scope.restrict("cm.card_id")
+                + " ORDER BY cm.card_id, cm.created_at DESC, cm.id ASC")
+        .param(scope.name(), scope.value())
+        .query(rs -> {
+          out.computeIfAbsent(rs.getInt("card_id"), k -> new ArrayList<>()).add(comment(rs));
+        });
+    return out;
   }
 
-  private List<ChecklistItemView> checklist(int card) {
-    return jdbc.sql(
-            "SELECT id, content, done, position FROM checklist_item"
-                + " WHERE card_id = ? ORDER BY position, id")
-        .param(card)
-        .query((rs, n) ->
-            new ChecklistItemView(
-                rs.getInt("id"),
-                SqlRows.text(rs, "content"),
-                rs.getBoolean("done"),
-                rs.getInt("position")))
-        .list();
+  private CommentView comment(ResultSet rs) throws SQLException {
+    String external = rs.getString("external_author");
+    ActorView author;
+    if (external != null && !external.isEmpty() && !"0".equals(external)) {
+      author = ActorView.external(external);
+    } else {
+      UserView user = optionalUser(rs);
+      author = user == null ? null : ActorView.of(user);
+    }
+    return new CommentView(
+        rs.getInt("id"),
+        SqlRows.text(rs, "content"),
+        author,
+        clock.fromWall(SqlRows.wall(rs, "created_at")));
   }
 
-  private List<AttachmentView> attachments(int card) {
-    return jdbc.sql(
-            "SELECT a.id, a.name, a.storage_key, a.mime_type, a.size, a.thumb_key, a.comment_id,"
-                + " a.created_at, "
+  private Map<Integer, List<ChecklistItemView>> checklists(Scope scope) {
+    Map<Integer, List<ChecklistItemView>> out = new HashMap<>();
+    jdbc.sql(
+            "SELECT card_id, id, content, done, position FROM checklist_item WHERE "
+                + scope.restrict("card_id")
+                + " ORDER BY card_id, position, id")
+        .param(scope.name(), scope.value())
+        .query(rs -> {
+          out.computeIfAbsent(rs.getInt("card_id"), k -> new ArrayList<>())
+              .add(
+                  new ChecklistItemView(
+                      rs.getInt("id"),
+                      SqlRows.text(rs, "content"),
+                      rs.getBoolean("done"),
+                      rs.getInt("position")));
+        });
+    return out;
+  }
+
+  private Map<Integer, List<AttachmentView>> attachments(Scope scope) {
+    Map<Integer, List<AttachmentView>> out = new HashMap<>();
+    jdbc.sql(
+            "SELECT a.card_id, a.id, a.name, a.storage_key, a.mime_type, a.size, a.thumb_key,"
+                + " a.comment_id, a.created_at, "
                 + USER_COLUMNS
-                + " FROM attachment a LEFT JOIN `user` u ON u.id = a.uploader_id"
-                + " WHERE a.card_id = ? ORDER BY a.created_at DESC, a.id DESC")
-        .param(card)
-        .query((rs, n) -> attachment(rs))
-        .list();
+                + " FROM attachment a LEFT JOIN `user` u ON u.id = a.uploader_id WHERE "
+                + scope.restrict("a.card_id")
+                + " ORDER BY a.card_id, a.created_at DESC, a.id DESC")
+        .param(scope.name(), scope.value())
+        .query(rs -> {
+          out.computeIfAbsent(rs.getInt("card_id"), k -> new ArrayList<>()).add(attachment(rs));
+        });
+    return out;
   }
 
   private AttachmentView attachment(ResultSet rs) throws SQLException {
@@ -335,6 +409,30 @@ public class JdbcCardReadModel implements CardReadModelPort {
   }
 
   /**
+   * Cartes lues : des identifiants donnés, ou les cartes ouvertes des listes ouvertes d'un tableau.
+   * Les deux passent par les mêmes requêtes et les mêmes lignes, donc donnent les mêmes fiches.
+   */
+  private record Scope(String cards, String name, Object value) {
+    static Scope of(List<Integer> ids) {
+      return new Scope("(:ids)", "ids", ids);
+    }
+
+    static Scope openCardsOf(BoardId board) {
+      return new Scope(
+          "(SELECT oc.id FROM card oc JOIN board_list ol ON ol.id = oc.list_id"
+              + " WHERE ol.board_id = :board AND ol.archived_at IS NULL AND ol.deleted_at IS NULL"
+              + " AND oc.archived_at IS NULL AND oc.deleted_at IS NULL)",
+          "board",
+          board.value());
+    }
+
+    /** Condition sur une colonne qui porte l'identifiant de la carte. */
+    String restrict(String column) {
+      return column + " IN " + cards;
+    }
+  }
+
+  /**
    * Ligne de {@code card} avec sa liste, son éventuelle couverture et, pour la fiche, son créateur.
    */
   private record CardRow(
@@ -355,6 +453,27 @@ public class JdbcCardReadModel implements CardReadModelPort {
       String listTitle,
       boolean listArchived,
       @Nullable UserView creator) {
+
+    CardDetailView detail(
+        List<Integer> labelIds,
+        List<UserView> assignees,
+        Map<Integer, @Nullable String> customValues,
+        List<CommentView> comments,
+        List<ChecklistItemView> checklist,
+        List<AttachmentView> attachments) {
+      int done = (int) checklist.stream().filter(ChecklistItemView::done).count();
+      CardView view =
+          card(
+              labelIds,
+              assignees,
+              comments.size(),
+              attachments.size(),
+              checklist.size(),
+              done,
+              customValues);
+      return new CardDetailView(
+          view, listTitle, listArchived, creator, comments, checklist, attachments);
+    }
 
     CardView card(
         List<Integer> labelIds,
