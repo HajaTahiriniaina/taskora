@@ -21,9 +21,9 @@ const config: CapacitorConfig = {
       },
       iosIsEncryption: true,
     },
-    // Fond clair : icônes sombres dans les barres système, même avec le thème sombre du téléphone.
+    // L'application suit le thème du téléphone : les icônes des barres système aussi.
     SystemBars: {
-      style: 'LIGHT',
+      style: 'DEFAULT',
     },
   },
   server: {

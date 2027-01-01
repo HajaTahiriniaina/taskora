@@ -1,0 +1,77 @@
+// Couleurs du web (frontend/src/styles.scss). Les textes secondaires, liens et messages y sont foncés ou
+// éclaircis pour rester lisibles sur tous les fonds (WCAG AA, contrôlé par content-security.spec.ts).
+:root {
+  color-scheme: light dark;
+  --primary: #6366f1;
+  --button: #4f46e5;
+  --on-button: #ffffff;
+  --accent: #8b5cf6;
+  --gradient: linear-gradient(135deg, #6366f1, #8b5cf6);
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --border: #e6e8f0;
+  --border-strong: #d6d9e4;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #5b6779;
+  --link: #4f46e5;
+  --danger-text: #b91c1c;
+  --success-text: #047857;
+  --warning-text: #92400e;
+  --warning-bg: #fef3c7;
+  --success: #10b981;
+  --danger: #ef4444;
+  --primary-soft: #eef2ff;
+  --avatar-ring: var(--surface);
+  --font: 'Inter', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+
+  --ion-background-color: var(--bg);
+  --ion-text-color: var(--text);
+  --ion-toolbar-background: var(--surface);
+  --ion-toolbar-color: var(--text);
+  --ion-font-family: var(--font);
+  --ion-color-primary: #4f46e5;
+  --ion-color-primary-rgb: 79, 70, 229;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-shade: #463ecb;
+  --ion-color-primary-tint: #6159e8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0d14;
+    --surface: #141824;
+    --surface-2: #1a1f2e;
+    --surface-3: #222838;
+    --border: #262c3d;
+    --border-strong: #343b50;
+    --text: #e8ebf3;
+    --text-2: #a3abc0;
+    --text-3: #98a2b8;
+    --link: #a5b4fc;
+    --button: #4f46e5;
+    --on-button: #ffffff;
+    --danger-text: #fca5a5;
+    --success-text: #6ee7b7;
+    --warning-text: #fde68a;
+    --warning-bg: #3b2a0a;
+    --primary-soft: #262a4d;
+  }
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../../../src/fonts/inter-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-weight: 600 800;
+  font-display: swap;
+  src: url('../../../src/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}

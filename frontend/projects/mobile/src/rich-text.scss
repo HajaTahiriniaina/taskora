@@ -1,0 +1,149 @@
+// Texte riche en lecture, comme sur le web (frontend/src/styles.scss).
+.rich {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  > :first-child {
+    margin-top: 0;
+  }
+  > :last-child {
+    margin-bottom: 0;
+  }
+  p {
+    margin: 0 0 0.55em;
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0.9em 0 0.4em;
+    line-height: 1.25;
+  }
+  h1 {
+    font-size: 1.45em;
+    font-weight: 800;
+  }
+  h2 {
+    font-size: 1.25em;
+    font-weight: 700;
+  }
+  h3 {
+    font-size: 1.08em;
+    font-weight: 700;
+  }
+  ul,
+  ol {
+    margin: 0 0 0.6em;
+    padding-left: 1.4em;
+  }
+  li > p {
+    margin: 0 0 0.15em;
+  }
+  ul[data-type='taskList'] {
+    list-style: none;
+    padding-left: 0.2em;
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 2px;
+      > label {
+        flex-shrink: 0;
+        margin-top: 0.2em;
+        user-select: none;
+      }
+      > div {
+        flex: 1;
+        min-width: 0;
+      }
+      input[type='checkbox'] {
+        width: 16px;
+        height: 16px;
+        accent-color: var(--success);
+        cursor: pointer;
+        margin: 0;
+      }
+      &[data-checked='true'] > div {
+        color: var(--text-3);
+        text-decoration: line-through;
+      }
+    }
+  }
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  blockquote {
+    margin: 0 0 0.6em;
+    padding: 4px 12px;
+    border-left: 3px solid var(--primary);
+    color: var(--text-2);
+    background: var(--surface-2);
+    border-radius: 0 8px 8px 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.88em;
+    background: var(--surface-3);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    overflow-x: auto;
+    margin: 0 0 0.6em;
+    code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+  }
+  hr {
+    border: 0;
+    border-top: 2px solid var(--border);
+    margin: 1em 0;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    margin: 4px 0;
+    display: block;
+  }
+  mark {
+    border-radius: 3px;
+    padding: 0 2px;
+    color: inherit;
+  }
+  table {
+    border-collapse: collapse;
+    margin-bottom: 0.6em;
+    td,
+    th {
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .rich mark {
+    color: #0f172a;
+  }
+}
+
+.rich span[data-type='mention'] {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}

@@ -20,7 +20,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     // À chaque changement de page, le focus va au titre (lecteurs d'écran, clavier).
-    provideIonicAngular({ focusManagerPriority: ['heading', 'content'] }),
+    provideIonicAngular({ focusManagerPriority: ['heading', 'content'], hardwareBackButton: true }),
     provideRouter(routes),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideHttpClient(withInterceptors([authInterceptor])),

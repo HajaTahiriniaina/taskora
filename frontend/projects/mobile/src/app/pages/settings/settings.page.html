@@ -1,0 +1,105 @@
+<ion-header>
+  <tk-header backId="settings-back" title="Réglages" (back)="back()" />
+</ion-header>
+
+<ion-content>
+  @if (session.account(); as account) {
+    <section>
+      <h2>Compte</h2>
+      <div class="person">
+        <tk-avatar aria-hidden="true" [user]="account" [size]="48" />
+        <div>
+          <b data-testid="account-name">{{ account.name }}</b>
+          <span data-testid="account-email">{{ account.email }}</span>
+        </div>
+      </div>
+      <p data-testid="account-server" role="status">
+        Serveur : {{ server ?? 'aucun' }}<br />
+        @if (session.expired()) {
+          Session refusée. Reconnectez-vous pour mettre à jour vos tableaux.
+        } @else {
+          @switch (check()) {
+            @case ('ok') {
+              Compte vérifié auprès du serveur
+            }
+            @case ('unreachable') {
+              Serveur injoignable
+            }
+            @default {
+              Vérification du compte…
+            }
+          }
+        }
+      </p>
+      @if (session.expired()) {
+        <button
+          type="button"
+          class="tk-button strong"
+          data-testid="account-reconnect"
+          (click)="reconnect()"
+        >
+          Se reconnecter
+        </button>
+      } @else {
+        <p data-testid="account-token">
+          @if (trial) {
+            {{ trial.token }}
+          } @else if (tokenStored()) {
+            Jeton présent dans le stockage sécurisé
+          } @else if (tokenStored() === false) {
+            Jeton absent du stockage sécurisé
+          } @else {
+            Stockage sécurisé non vérifié
+          }
+        </p>
+      }
+    </section>
+
+    <section>
+      <h2>Données sur ce téléphone</h2>
+      <p data-testid="settings-sync">Dernière synchronisation : {{ syncTime() }}</p>
+      <p data-testid="settings-space">Fichiers et miniatures : {{ space() }}</p>
+      @if (fileError(); as message) {
+        <p class="tk-error" role="alert">{{ message }}</p>
+      }
+      @if (keptFiles().length) {
+        <h3>Fichiers gardés hors ligne</h3>
+        <ul>
+          @for (kept of keptFiles(); track kept.file.path) {
+            <li [attr.data-testid]="'kept-' + kept.id">
+              <button
+                type="button"
+                class="name"
+                [attr.data-testid]="'kept-open-' + kept.id"
+                (click)="open(kept.file)"
+              >
+                <b>{{ kept.file.name }}</b>
+                <span>{{ formatSize(kept.file.size) }}</span>
+              </button>
+              <button
+                type="button"
+                class="tk-icon-button"
+                [attr.aria-label]="'Retirer ' + kept.file.name + ' de ce téléphone'"
+                [attr.data-testid]="'kept-release-' + kept.id"
+                (click)="release(kept.file)"
+              >
+                <tk-icon name="trash" [size]="20" />
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <button
+      type="button"
+      class="tk-button danger logout"
+      data-testid="account-logout"
+      (click)="logout()"
+    >
+      <tk-icon name="logout" [size]="18" /> Se déconnecter
+    </button>
+  }
+
+  <tk-encryption-proof />
+</ion-content>

@@ -1,16 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import {
-  IonButton,
-  IonContent,
-  IonHeader,
-  IonTitle,
-  IonToolbar,
-  NavController,
-} from '@ionic/angular';
 
 import { EncryptionProof, LocalStore } from '../../core/local-store';
 import { ServerHealth, ServerHealthService } from '../../core/server-health.service';
-import { SessionService } from '../../core/session.service';
 
 const MARKER = 'controle.marqueur';
 const DATABASE_ERROR = 'La base locale est indisponible.';
@@ -21,14 +12,14 @@ const HEALTH_LABELS: Record<ServerHealth, string> = {
   unreachable: 'injoignable',
 };
 
-/** Preuve technique du lot 0 (base chiffrée en build release). Disparaît au lot 4. */
+/** Preuve que la base est chiffrée, jouable dans la version de production (SC-MOB-007). */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IonButton, IonContent, IonHeader, IonTitle, IonToolbar],
-  selector: 'tk-control',
-  templateUrl: './control.page.html',
+  selector: 'tk-encryption-proof',
+  styleUrl: './settings.page.scss',
+  templateUrl: './encryption-proof.component.html',
 })
-export class ControlPage {
+export class EncryptionProofComponent {
   protected readonly busy = signal(false);
   protected readonly error = signal<null | string>(null);
   protected readonly proof = signal<EncryptionProof | null>({
@@ -39,16 +30,10 @@ export class ControlPage {
   protected readonly value = signal('Lecture en cours…');
   private readonly health = inject(ServerHealthService);
   private readonly local = inject(LocalStore);
-  private readonly navigation = inject(NavController);
-  private readonly session = inject(SessionService);
 
-  ionViewWillEnter(): void {
+  constructor() {
     void this.health.check().then((state) => this.server.set(HEALTH_LABELS[state]));
     void this.withDatabase(() => this.show());
-  }
-
-  protected back(): void {
-    void this.navigation.navigateBack(this.session.user() ? '/compte' : '/connexion');
   }
 
   /** Ni « non prouvé » ni l'absence de chiffrement (`undefined`) ne sont présentés comme « oui ». */

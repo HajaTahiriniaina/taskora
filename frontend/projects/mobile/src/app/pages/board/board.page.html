@@ -1,0 +1,118 @@
+<ion-header>
+  <tk-header
+    backId="board-back"
+    titleId="board-title"
+    [refresh]="id !== null"
+    [title]="title()"
+    (back)="back()"
+    (refreshed)="refresh()"
+  />
+  @if (state() === 'ready') {
+    <div class="search">
+      <tk-icon name="search" [size]="18" />
+      <input
+        type="search"
+        aria-label="Rechercher une carte"
+        autocomplete="off"
+        data-testid="board-search"
+        enterkeyhint="search"
+        placeholder="Rechercher une carte"
+        (input)="type($event)"
+      />
+    </div>
+  }
+  <tk-status [syncedAt]="syncedAt()" />
+</ion-header>
+
+<ion-content [scrollY]="false">
+  <ion-refresher
+    slot="fixed"
+    [disabled]="!pullable() || state() !== 'ready' || sync.unreadable()"
+    (ionRefresh)="pull($event)"
+  >
+    <ion-refresher-content refreshingSpinner="crescent" />
+  </ion-refresher>
+
+  @if (sync.unreadable()) {
+    <tk-unreadable (retried)="load()" />
+  } @else if (error()) {
+    <section class="tk-state" role="alert">
+      <h2>Lecture impossible</h2>
+      <p>{{ error() }}</p>
+      <button type="button" class="tk-button" (click)="load()">Réessayer</button>
+    </section>
+  } @else {
+    @switch (state()) {
+      @case ('loading') {
+        <section class="tk-state"><p role="status">Chargement du tableau…</p></section>
+      }
+      @case ('missing') {
+        <section class="tk-state" data-testid="board-missing">
+          <h2>Tableau indisponible</h2>
+          <p>Ce tableau n’est plus disponible : il a été supprimé, ou vous n’y avez plus accès.</p>
+          <button type="button" class="tk-button" (click)="back()">Voir mes tableaux</button>
+        </section>
+      }
+      @case ('pending') {
+        <section class="tk-state" data-testid="board-pending">
+          <h2>Tableau à télécharger</h2>
+          <p>
+            Il n’est pas encore sur ce téléphone.
+            {{
+              sync.running()
+                ? 'Téléchargement en cours…'
+                : 'Il le sera dès que le serveur répondra.'
+            }}
+          </p>
+        </section>
+      }
+      @case ('ready') {
+        <div [class]="background()" (scroll)="onScroll($event)">
+          @if (noResult()) {
+            <section class="tk-state notice" role="status" data-testid="board-search-empty">
+              <p>Aucune carte ne correspond à « {{ search() }} ».</p>
+            </section>
+          } @else {
+            @for (list of lists(); track list.id; let index = $index) {
+              @let count = counts()[list.id] ?? 0;
+              <section class="list" [attr.data-testid]="'list-' + list.id">
+                <h2>
+                  @if (list.color) {
+                    <span class="dot" [style.background]="list.color"></span>
+                  }
+                  <span class="name">{{ list.title }}</span>
+                  <span class="count" [attr.data-testid]="'list-count-' + list.id"
+                    >{{ count
+                    }}<span class="sr-only">{{ count > 1 ? ' cartes' : ' carte' }}</span></span
+                  >
+                </h2>
+                @if (count) {
+                  <tk-card-column
+                    [attr.data-testid]="'list-scroll-' + list.id"
+                    [boardId]="id!"
+                    [fields]="fields()"
+                    [labels]="labels()"
+                    [listId]="list.id"
+                    [name]="list.title"
+                    [revision]="version()"
+                    [search]="search()"
+                    [showNumbers]="board()!.showCardNumbers"
+                    [total]="count"
+                    (atTop)="onTop(index, $event)"
+                    (opened)="open($event)"
+                  />
+                } @else {
+                  <p class="empty">{{ search() ? 'Aucun résultat ici' : 'Aucune carte' }}</p>
+                }
+              </section>
+            } @empty {
+              <section class="tk-state notice" data-testid="board-empty">
+                <p>Ce tableau n’a aucune liste. Ajoutez-en une sur le site de Taskora.</p>
+              </section>
+            }
+          }
+        </div>
+      }
+    }
+  }
+</ion-content>

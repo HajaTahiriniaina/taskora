@@ -5,6 +5,7 @@ import { BoardSummary, CardDetail } from '@taskora/core/models';
 
 import { cardFace, cardImages, searchKeyword, searchText } from '../core/card-copy';
 import { DeviceEvents } from '../core/device-events';
+import { ExternalLinks } from '../core/external-links';
 import { FileStore } from '../core/file-store';
 import {
   BoardCopy,
@@ -264,11 +265,23 @@ class BrowserDeviceEvents extends DeviceEvents {
       window.addEventListener(type, () => this.online.set(navigator.onLine));
     }
   }
+
+  async minimize(): Promise<void> {
+    // Un navigateur n'a pas de bouton retour à détourner.
+  }
+}
+
+@Injectable()
+class BrowserExternalLinks extends ExternalLinks {
+  protected async launch(url: string): Promise<void> {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 }
 
 export const platformProviders: Provider[] = [
   { provide: FileStore, useClass: NoFileStore },
   { provide: DeviceEvents, useClass: BrowserDeviceEvents },
+  { provide: ExternalLinks, useClass: BrowserExternalLinks },
   { provide: SecureStore, useClass: MemorySecureStore },
   { provide: LocalStore, useClass: MemoryLocalStore },
   {

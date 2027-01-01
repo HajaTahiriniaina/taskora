@@ -1,0 +1,295 @@
+<div class="page" [attr.inert]="viewed() ? '' : null">
+  <ion-header>
+    <tk-header
+      backId="card-back"
+      [refresh]="true"
+      [title]="card() ? 'Carte #' + card()!.number : 'Carte'"
+      (back)="back()"
+      (refreshed)="refresh()"
+    />
+    <tk-status [syncedAt]="syncedAt()" />
+  </ion-header>
+
+  <ion-content>
+    <ion-refresher slot="fixed" [disabled]="sync.unreadable()" (ionRefresh)="pull($event)">
+      <ion-refresher-content refreshingSpinner="crescent" />
+    </ion-refresher>
+
+    @if (sync.unreadable()) {
+      <tk-unreadable (retried)="load()" />
+    } @else if (error()) {
+      <section class="tk-state" role="alert">
+        <h2>Lecture impossible</h2>
+        <p>{{ error() }}</p>
+        <button type="button" class="tk-button" (click)="load()">Réessayer</button>
+      </section>
+    } @else if (card(); as c) {
+      <article>
+        @if (cover(); as image) {
+          <img class="cover" [src]="image" alt="" />
+        } @else if (c.cover) {
+          <div class="cover-color" [style.background]="c.cover"></div>
+        }
+        <h2 class="title" data-testid="card-title">{{ c.title }}</h2>
+        <p class="where">
+          Dans la liste <b>{{ listTitle() }}</b>
+          @if (c.completed) {
+            <span class="completed"
+              ><tk-icon name="check" [size]="14" [stroke]="3" /> Terminée</span
+            >
+          }
+        </p>
+
+        <dl>
+          @if (labels().length) {
+            <div>
+              <dt>Étiquettes</dt>
+              <dd class="wrap">
+                @for (label of labels(); track label.id) {
+                  <span class="tk-label" [style.--c]="label.color">{{ label.name }}</span>
+                }
+              </dd>
+            </div>
+          }
+          @if (c.assignees.length) {
+            <div>
+              <dt>Membres</dt>
+              <dd class="wrap">
+                @for (person of c.assignees; track person.id) {
+                  <span class="person"
+                    ><tk-avatar aria-hidden="true" [user]="person" [size]="28" />
+                    {{ person.name }}</span
+                  >
+                }
+              </dd>
+            </div>
+          }
+          @if (due(); as d) {
+            <div>
+              <dt>Date limite</dt>
+              <dd>
+                {{ d.date }}
+                @if (d.label) {
+                  <b class="due" [attr.data-state]="d.state">{{ d.label }}</b>
+                }
+              </dd>
+            </div>
+          }
+          @if (priority(); as p) {
+            <div>
+              <dt>Priorité</dt>
+              <dd>
+                <span [style.color]="p.color"
+                  ><tk-icon name="flag" [size]="15" [filled]="true"
+                /></span>
+                {{ p.label }}
+              </dd>
+            </div>
+          }
+          @for (field of fields(); track field.id) {
+            <div>
+              <dt>{{ field.name }}</dt>
+              <dd>
+                @if (field.link; as link) {
+                  <button
+                    type="button"
+                    class="link"
+                    role="link"
+                    [attr.data-testid]="'field-link-' + field.id"
+                    (click)="openLink(link)"
+                  >
+                    {{ field.text }} <tk-icon name="external" [size]="14" />
+                  </button>
+                } @else if (field.color) {
+                  <span class="tk-label" [style.--c]="field.color">{{ field.text }}</span>
+                } @else {
+                  {{ field.text }}
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+
+        <section data-testid="card-description">
+          <h3><tk-icon name="text" [size]="18" /> Description</h3>
+          @if (c.description) {
+            <tk-rich-text [attachments]="c.attachments" [content]="c.description" />
+          } @else {
+            <p class="none">Aucune description</p>
+          }
+        </section>
+
+        @if (c.checklist.length) {
+          <section data-testid="card-checklist">
+            <h3>
+              <tk-icon name="checkSquare" [size]="18" /> Checklist
+              <span class="count">{{ progress().done }}/{{ progress().total }}</span>
+            </h3>
+            <div class="bar" aria-hidden="true">
+              <span [style.width.%]="(progress().done / progress().total) * 100"></span>
+            </div>
+            <ul>
+              @for (item of c.checklist; track item.id) {
+                <li [class.done]="item.done">
+                  <span class="box" aria-hidden="true">
+                    @if (item.done) {
+                      <tk-icon name="check" [size]="12" [stroke]="3.5" />
+                    }
+                  </span>
+                  <span
+                    >{{ item.content
+                    }}<span class="sr-only">{{
+                      item.done ? ' (Terminé)' : ' (À faire)'
+                    }}</span></span
+                  >
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        @if (c.attachments.length) {
+          <section>
+            <h3>
+              <tk-icon name="paperclip" [size]="18" /> Pièces jointes
+              <span class="count">{{ c.attachments.length }}</span>
+            </h3>
+            <ul class="files">
+              @for (file of c.attachments; track file.id) {
+                @let kept = files.kept(file.id);
+                @let thumb = thumbnail(file);
+                <li [attr.data-testid]="'attachment-' + file.id">
+                  @if (thumb) {
+                    <img [src]="thumb" alt="" loading="lazy" decoding="async" />
+                  } @else {
+                    <span class="ext" aria-hidden="true">{{ file.ext || '?' }}</span>
+                  }
+                  <div class="file">
+                    <b>{{ file.name }}</b>
+                    <span class="detail">
+                      {{ formatSize(file.size) }}
+                      @if (kept) {
+                        · Gardé hors ligne
+                      } @else if (!files.available) {
+                        · Fichiers hors ligne non disponibles ici
+                      } @else if (file.size > maxFile) {
+                        · Trop gros pour être gardé hors ligne
+                      }
+                    </span>
+                    @if (failures()[file.id]; as message) {
+                      <p class="tk-error" role="alert" [attr.data-testid]="'file-error-' + file.id">
+                        {{ message }}
+                      </p>
+                    }
+                    <div class="actions">
+                      @if (keeping().has(file.id)) {
+                        <span role="status">Téléchargement…</span>
+                      } @else {
+                        @if (kept || thumb) {
+                          <button
+                            type="button"
+                            class="tk-button"
+                            [attr.aria-label]="'Ouvrir ' + file.name"
+                            [attr.data-testid]="'open-' + file.id"
+                            (click)="open(file)"
+                          >
+                            <tk-icon name="eye" [size]="16" /> Ouvrir
+                          </button>
+                        }
+                        @if (kept) {
+                          <button
+                            type="button"
+                            class="tk-button danger"
+                            [attr.aria-label]="'Retirer ' + file.name + ' de ce téléphone'"
+                            [attr.data-testid]="'release-' + file.id"
+                            (click)="release(file)"
+                          >
+                            Retirer
+                          </button>
+                        } @else if (files.available && file.size <= maxFile) {
+                          <button
+                            type="button"
+                            class="tk-button"
+                            [attr.aria-label]="'Garder ' + file.name + ' hors ligne'"
+                            [attr.data-testid]="'keep-' + file.id"
+                            (click)="keep(file)"
+                          >
+                            <tk-icon name="download" [size]="16" /> Garder hors ligne
+                          </button>
+                        }
+                      }
+                    </div>
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section data-testid="card-comments">
+          <h3>
+            <tk-icon name="message" [size]="18" /> Commentaires
+            <span class="count">{{ c.comments.length }}</span>
+          </h3>
+          @for (comment of c.comments; track comment.id) {
+            <div class="comment" [attr.data-testid]="'comment-' + comment.id">
+              <tk-avatar aria-hidden="true" [user]="comment.author" [size]="32" />
+              <div>
+                <p class="author">
+                  <b>{{ comment.author.name }}</b> <span>{{ comment.createdAt | timeAgo }}</span>
+                </p>
+                <tk-rich-text [attachments]="c.attachments" [content]="comment.content" />
+              </div>
+            </div>
+          } @empty {
+            <p class="none">Aucun commentaire</p>
+          }
+        </section>
+      </article>
+    } @else if (loaded()) {
+      <section class="tk-state" data-testid="card-missing">
+        <h2>Carte indisponible</h2>
+        <p>Cette carte n’est plus disponible : elle a été archivée, déplacée ou supprimée.</p>
+        <button type="button" class="tk-button" (click)="back()">Revenir au tableau</button>
+      </section>
+    } @else {
+      <section class="tk-state"><p role="status">Chargement de la carte…</p></section>
+    }
+  </ion-content>
+</div>
+
+@if (viewed(); as image) {
+  <div
+    class="viewer"
+    role="dialog"
+    aria-modal="true"
+    data-testid="image-viewer"
+    [attr.aria-label]="image.name"
+    (keydown.escape)="viewed.set(null)"
+  >
+    <header>
+      <span>{{ image.name }}</span>
+      <button
+        type="button"
+        class="tk-icon-button"
+        [attr.aria-label]="zoomed() ? 'Réduire' : 'Agrandir'"
+        (click)="zoomed.set(!zoomed())"
+      >
+        <tk-icon [name]="zoomed() ? 'minus' : 'plus'" [size]="24" />
+      </button>
+      <button
+        #closeViewer
+        type="button"
+        class="tk-icon-button"
+        aria-label="Fermer l’image"
+        data-testid="image-close"
+        (click)="viewed.set(null)"
+      >
+        <tk-icon name="x" [size]="24" />
+      </button>
+    </header>
+    <div class="picture" [class.zoomed]="zoomed()">
+      <img [src]="image.url" [alt]="image.name" />
+    </div>
+  </div>
+}

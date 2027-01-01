@@ -19,4 +19,8 @@ export class CapacitorDeviceEvents extends DeviceEvents {
       () => undefined,
     );
   }
+
+  minimize(): Promise<void> {
+    return App.minimizeApp();
+  }
 }

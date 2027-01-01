@@ -7,5 +7,6 @@ export const sessionGuard: CanActivateFn = async () => {
   const session = inject(SessionService);
   const router = inject(Router);
   await session.restore();
-  return session.user() ? true : router.parseUrl('/connexion');
+  // Session refusée ou hors ligne : les données du téléphone restent lisibles.
+  return session.account() ? true : router.parseUrl('/connexion');
 };
