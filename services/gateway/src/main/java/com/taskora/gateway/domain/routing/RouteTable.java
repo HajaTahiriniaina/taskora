@@ -23,7 +23,8 @@ public final class RouteTable {
                   + "|trash/boards/[^/]+/restore)$",
               Family.BOARD),
           rule(
-              "^/api/(?:boards/[^/]+/(?:lists|lists/reorder|cards|archived|archived-lists|trash|snapshot)"
+              "^/api/(?:boards/[^/]+/(?:lists|lists/reorder|cards|archived|archived-lists|trash"
+                  + "|snapshot)"
                   + "|lists/[^/]+(?:/(?:cards|archive|restore))?|cards/[^/]+"
                   + "|cards/[^/]+/(?:move|archive|restore|assignees|activity)"
                   + "|trash/(?:cards|lists)/[^/]+/restore)$",
