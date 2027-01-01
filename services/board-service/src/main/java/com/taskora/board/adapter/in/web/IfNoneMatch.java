@@ -15,7 +15,7 @@ final class IfNoneMatch {
   private IfNoneMatch() {}
 
   /**
-   * Le client a-t-il déjà cette version ?
+   * Dit si le client a déjà cette version.
    *
    * @param values lignes {@code If-None-Match} de la requête
    * @param etag {@code ETag} fort de la version actuelle, guillemets compris
