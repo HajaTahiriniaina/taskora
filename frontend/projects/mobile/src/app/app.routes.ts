@@ -9,13 +9,24 @@ export const routes: Routes = [
   },
   {
     canActivate: [sessionGuard],
-    loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage),
-    path: 'compte',
+    loadComponent: () => import('./pages/boards/boards.page').then((m) => m.BoardsPage),
+    path: 'tableaux',
   },
   {
-    loadComponent: () => import('./pages/control/control.page').then((m) => m.ControlPage),
-    path: 'controle',
+    canActivate: [sessionGuard],
+    loadComponent: () => import('./pages/board/board.page').then((m) => m.BoardPage),
+    path: 'tableaux/:board',
   },
-  { path: '', pathMatch: 'full', redirectTo: 'compte' },
-  { path: '**', redirectTo: 'compte' },
+  {
+    canActivate: [sessionGuard],
+    loadComponent: () => import('./pages/card/card.page').then((m) => m.CardPage),
+    path: 'tableaux/:board/cartes/:card',
+  },
+  // Sans session aussi : la preuve du chiffrement se joue sur une version sans serveur.
+  {
+    loadComponent: () => import('./pages/settings/settings.page').then((m) => m.SettingsPage),
+    path: 'reglages',
+  },
+  { path: '', pathMatch: 'full', redirectTo: 'tableaux' },
+  { path: '**', redirectTo: 'tableaux' },
 ];

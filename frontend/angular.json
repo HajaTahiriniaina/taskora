@@ -193,6 +193,7 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "assets": [{ "glob": "*.txt", "input": "public/licenses", "output": "licenses" }],
             "browser": "projects/mobile/src/main.ts",
             "index": "projects/mobile/src/index.html",
             "tsConfig": "projects/mobile/tsconfig.app.json",

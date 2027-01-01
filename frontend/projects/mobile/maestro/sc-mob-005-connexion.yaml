@@ -24,18 +24,26 @@ name: SC-MOB-005 connexion et session retrouvée
 - hideKeyboard
 - tapOn: 'Se connecter'
 - extendedWaitUntil:
-    visible: 'Mon compte'
+    visible: 'Mes tableaux'
+    timeout: 30000
+- assertNotVisible: 'Se connecter'
+- tapOn: 'Réglages'
+- extendedWaitUntil:
+    visible: 'Jeton présent dans le stockage sécurisé'
     timeout: 30000
 - assertVisible: ${TASKORA_NAME}
-- assertVisible: 'Jeton présent dans le stockage sécurisé'
 
 # Redémarrage sans effacer l'état.
 - stopApp
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: 'Mon compte'
+    visible: 'Mes tableaux'
+    timeout: 30000
+- assertNotVisible: 'Se connecter'
+- tapOn: 'Réglages'
+- extendedWaitUntil:
+    visible: 'Jeton présent dans le stockage sécurisé'
     timeout: 30000
 - assertVisible: ${TASKORA_NAME}
-- assertVisible: 'Jeton présent dans le stockage sécurisé'
 - assertNotVisible: 'Se connecter'

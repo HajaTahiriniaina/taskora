@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.cover {
+  height: 34px;
+}
+// Hauteur fixe : la liste ne bouge pas quand l'image arrive.
+.cover-image {
+  display: block;
+  width: 100%;
+  height: 140px;
+  background: var(--surface-3);
+  object-fit: cover;
+}
+.body {
+  padding: 12px;
+}
+.labels,
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.labels {
+  margin-bottom: 8px;
+}
+.title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.number {
+  margin-right: 4px;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.done {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--success-text);
+  color: var(--surface);
+  vertical-align: text-bottom;
+}
+.chips {
+  margin-top: 8px;
+}
+.chip {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &.colored {
+    background: color-mix(in srgb, var(--c) 22%, var(--surface));
+    color: color-mix(in srgb, var(--c) 35%, var(--text));
+  }
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  color: var(--text-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .all {
+    color: var(--success-text);
+  }
+  .people {
+    gap: 0;
+    margin-left: auto;
+  }
+  tk-avatar + tk-avatar {
+    margin-left: -6px;
+  }
+}
+.due[data-state='overdue'] {
+  color: var(--danger-text);
+}
+.due[data-state='soon'] {
+  color: var(--warning-text);
+}
+.due[data-state='done'] {
+  color: var(--success-text);
+}

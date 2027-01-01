@@ -19,8 +19,13 @@ export function resolveServerUrl(raw: string, allowCleartext: boolean): null | s
   return url.origin + url.pathname.replace(/\/+$/, '');
 }
 
+/** Adresse donnée à la construction de l'application. */
+export function configuredServerUrl(): null | string {
+  return resolveServerUrl(TASKORA_SERVER_URL, TASKORA_ALLOW_CLEARTEXT);
+}
+
 export const SERVER_URL = new InjectionToken<null | string>('SERVER_URL', {
-  factory: () => resolveServerUrl(TASKORA_SERVER_URL, TASKORA_ALLOW_CLEARTEXT),
+  factory: configuredServerUrl,
   providedIn: 'root',
 });
 

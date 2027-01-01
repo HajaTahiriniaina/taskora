@@ -8,4 +8,5 @@ if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(target.h
 
 const route = { changeOrigin: true, target: target.origin };
 
-export default { '/api': route, '/uploads': route };
+// Un fichier peut être redirigé vers le stockage : suivi ici, le navigateur ne parle qu'à sa propre origine.
+export default { '/api': route, '/uploads': { ...route, followRedirects: true } };

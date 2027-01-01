@@ -1,0 +1,64 @@
+@let c = card();
+@if (cover(); as image) {
+  <img class="cover-image" [src]="image" alt="" decoding="async" draggable="false" />
+} @else if (c.cover) {
+  <div class="cover" [style.background]="c.cover"></div>
+}
+<div class="body">
+  @if (labels().length) {
+    <div class="labels">
+      @for (label of labels(); track label.id) {
+        <span class="tk-label" [style.--c]="label.color">{{ label.name }}</span>
+      }
+    </div>
+  }
+  <p class="title">
+    @if (c.completed) {
+      <span class="done"><tk-icon name="check" [size]="11" [stroke]="3.5" /></span>
+    }
+    @if (showNumber()) {
+      <span class="number">#{{ c.number }}</span>
+    }
+    {{ c.title }}
+  </p>
+  @if (chips().length) {
+    <div class="chips">
+      @for (chip of chips(); track chip.id) {
+        <span class="chip" [class.colored]="!!chip.color" [style.--c]="chip.color ?? null">
+          <b>{{ chip.name }}</b> {{ chip.text }}
+        </span>
+      }
+    </div>
+  }
+  <div class="meta">
+    @if (priority(); as p) {
+      <span [style.color]="p.color"><tk-icon name="flag" [size]="14" [filled]="true" /></span>
+    }
+    @if (c.dueDate) {
+      <span class="due" [attr.data-state]="due()"
+        ><tk-icon name="clock" [size]="14" /> {{ dueText() }}</span
+      >
+    }
+    @if (c.hasDescription) {
+      <tk-icon name="text" [size]="14" />
+    }
+    @if (c.attachmentCount) {
+      <span><tk-icon name="paperclip" [size]="14" /> {{ c.attachmentCount }}</span>
+    }
+    @if (c.commentCount) {
+      <span><tk-icon name="message" [size]="14" /> {{ c.commentCount }}</span>
+    }
+    @if (c.checklistTotal) {
+      <span [class.all]="c.checklistDone === c.checklistTotal"
+        ><tk-icon name="checkSquare" [size]="14" /> {{ c.checklistDone }}/{{
+          c.checklistTotal
+        }}</span
+      >
+    }
+    <span class="people">
+      @for (person of c.assignees.slice(0, 3); track person.id) {
+        <tk-avatar [user]="person" [size]="24" />
+      }
+    </span>
+  </div>
+</div>

@@ -1,0 +1,94 @@
+<ion-header>
+  <tk-header title="Mes tableaux" [refresh]="true" (refreshed)="refresh()">
+    <button
+      type="button"
+      class="tk-icon-button"
+      aria-label="Réglages"
+      data-testid="open-settings"
+      (click)="openSettings()"
+    >
+      <tk-icon name="settings" [size]="22" />
+    </button>
+  </tk-header>
+  <tk-status [syncedAt]="syncedAt()" />
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" [disabled]="sync.unreadable()" (ionRefresh)="pull($event)">
+    <ion-refresher-content refreshingSpinner="crescent" />
+  </ion-refresher>
+
+  @if (sync.unreadable()) {
+    <tk-unreadable (retried)="load()" />
+  } @else if (error()) {
+    <section class="tk-state" role="alert">
+      <h2>Lecture impossible</h2>
+      <p>{{ error() }}</p>
+      <button type="button" class="tk-button" (click)="load()">Réessayer</button>
+    </section>
+  } @else if (rows()?.length) {
+    <ul data-testid="boards-list">
+      @for (row of rows(); track row.board.id) {
+        <li>
+          <button
+            type="button"
+            [attr.data-testid]="'board-' + row.board.id"
+            (click)="open(row.board.id)"
+          >
+            <span class="cover" [class]="'cover bg-' + row.board.background"></span>
+            <span class="text">
+              <h2>
+                {{ row.board.title }}
+              </h2>
+              <span class="detail">
+                @if (row.board.favorite) {
+                  <span class="star"><tk-icon name="star" [size]="14" [filled]="true" /></span>
+                  Favori ·
+                }
+                {{ row.board.cardCount }} {{ row.board.cardCount > 1 ? 'cartes' : 'carte' }}
+                @if (row.syncedAt === null) {
+                  · Pas encore sur ce téléphone
+                }
+              </span>
+              <span class="people" aria-hidden="true">
+                @for (member of row.board.members.slice(0, 4); track member.id) {
+                  <tk-avatar [user]="member" [size]="24" />
+                }
+                @if (row.board.members.length > 4) {
+                  <span class="more">+{{ row.board.members.length - 4 }}</span>
+                }
+              </span>
+            </span>
+            <tk-icon name="chevronRight" [size]="20" />
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <section class="tk-state" data-testid="boards-empty">
+      @switch (emptiness()) {
+        @case ('loading') {
+          <p role="status">Chargement de vos tableaux…</p>
+        }
+        @case ('offline') {
+          <h2>Rien sur ce téléphone pour l’instant</h2>
+          <p>Connectez-vous à Internet une première fois pour télécharger vos tableaux.</p>
+        }
+        @case ('refused') {
+          <h2>Rien sur ce téléphone pour l’instant</h2>
+          <p>Reconnectez-vous pour télécharger vos tableaux.</p>
+        }
+        @case ('problem') {
+          <h2>Tableaux non téléchargés</h2>
+          <p>Le serveur n’a pas pu les envoyer. Réessayez dans un moment.</p>
+        }
+        @default {
+          <h2>Aucun tableau</h2>
+          <p>
+            Créez un tableau sur le site de Taskora, ou demandez à rejoindre celui d’une équipe.
+          </p>
+        }
+      }
+    </section>
+  }
+</ion-content>

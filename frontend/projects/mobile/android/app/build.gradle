@@ -30,6 +30,16 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        // CI seulement (SC-MOB-050) : la release elle-même, mais qui peut joindre le serveur factice sur
+        // http://localhost. verifier-apk-release.sh la refuse : elle ne peut pas être prise pour la release.
+        essai {
+            initWith release
+            matchingFallbacks = ['release']
+        }
+    }
+    sourceSets {
+        essai.manifest.srcFile 'src/debug/AndroidManifest.xml'
+        essai.res.srcDirs = ['src/debug/res']
     }
 }
 

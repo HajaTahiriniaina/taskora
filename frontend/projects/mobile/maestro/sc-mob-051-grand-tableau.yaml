@@ -1,0 +1,30 @@
+# SC-MOB-051 : tableau de 2 000 cartes, ouvert et parcouru. À jouer après sc-mob-040-lecture.
+# Les mesures (images, mémoire) sont relevées par le workflow après ce parcours.
+appId: com.taskora.app
+name: SC-MOB-051 grand tableau
+---
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: '.*Grand tableau.*'
+    timeout: 30000
+- tapOn: '.*Grand tableau.*'
+- extendedWaitUntil:
+    visible: '.*Tâche 1 avec un titre.*'
+    timeout: 30000
+- repeat:
+    times: 8
+    commands:
+      - swipe:
+          start: 40%, 80%
+          end: 40%, 25%
+          duration: 150
+- assertNotVisible: '.*Tâche 1 avec un titre.*'
+- assertVisible: '.*Tâche \d+.*'
+- takeScreenshot: ecran-6-grand-tableau
+- tapOn: 'Rechercher une carte'
+- inputText: '1999'
+- extendedWaitUntil:
+    visible: '.*Tâche 1999.*'
+    timeout: 30000

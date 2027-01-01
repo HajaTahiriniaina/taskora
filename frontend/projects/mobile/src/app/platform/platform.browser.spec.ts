@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 
 import { cleanDocument, startApp } from '../../../testing/harness';
+import { DeviceEvents } from '../core/device-events';
+import { ExternalLinks } from '../core/external-links';
+import { FileStore } from '../core/file-store';
 import { LocalStore } from '../core/local-store';
 import { SecureStore } from '../core/secure-store';
 import { platformProviders } from './platform';
@@ -74,7 +77,15 @@ describe('Remplaçants du mode essai navigateur', () => {
     const tokens = (list: typeof platformProviders) =>
       list.map((p) => (p as { provide: unknown }).provide);
 
-    expect(tokens(platformProviders)).toEqual([SecureStore, LocalStore]);
-    expect(tokens(browserProviders)).toEqual(expect.arrayContaining([SecureStore, LocalStore]));
+    expect(tokens(platformProviders)).toEqual([
+      SecureStore,
+      LocalStore,
+      FileStore,
+      DeviceEvents,
+      ExternalLinks,
+    ]);
+    expect(tokens(browserProviders)).toEqual(
+      expect.arrayContaining([SecureStore, LocalStore, FileStore, DeviceEvents, ExternalLinks]),
+    );
   });
 });

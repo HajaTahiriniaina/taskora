@@ -1,11 +1,25 @@
-<ion-header>
-  <ion-toolbar>
-    <ion-title role="heading" aria-level="1">Connexion</ion-title>
-  </ion-toolbar>
-</ion-header>
 <ion-content>
+  <header>
+    <svg width="56" height="56" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="tk-logo" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#8b5cf6" />
+          <stop offset=".55" stop-color="#6366f1" />
+          <stop offset="1" stop-color="#06b6d4" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="9" fill="url(#tk-logo)" />
+      <rect x="7" y="8" width="5.5" height="16" rx="2.2" fill="#fff" />
+      <rect x="14.5" y="8" width="5.5" height="10" rx="2.2" fill="#fff" opacity=".85" />
+      <rect x="22" y="8" width="3.5" height="6" rx="1.6" fill="#fff" opacity=".65" />
+    </svg>
+    <p class="brand">Taskora</p>
+    <h1>Connexion</h1>
+  </header>
   @if (session.expired()) {
-    <p data-testid="login-expired" role="alert">Votre session a expiré. Reconnectez-vous.</p>
+    <p class="expired" data-testid="login-expired" role="alert">
+      Votre session a expiré. Reconnectez-vous. Vos tableaux restent lisibles sur ce téléphone.
+    </p>
   }
   <ion-input
     data-testid="login-email"
@@ -23,7 +37,6 @@
     (keyup.enter)="submit()"
   />
   <ion-input
-    class="ion-margin-top"
     data-testid="login-password"
     label="Mot de passe"
     labelPlacement="stacked"
@@ -39,16 +52,21 @@
   @if (message(); as text) {
     <p class="tk-error" data-testid="login-error" role="alert">{{ text }}</p>
   }
-  <ion-button
-    class="ion-margin-top"
-    data-testid="login-submit"
-    expand="block"
-    [disabled]="busy()"
-    (click)="submit()"
-  >
+  <ion-button data-testid="login-submit" expand="block" [disabled]="busy()" (click)="submit()">
     Se connecter
   </ion-button>
-  <ion-button data-testid="login-control" expand="block" fill="clear" (click)="openControl()">
-    Contrôle technique
-  </ion-button>
+  <div class="links">
+    @if (session.account()) {
+      <button type="button" class="tk-button" data-testid="login-back" (click)="back()">
+        Retour à mes tableaux
+      </button>
+    } @else if (server) {
+      <button type="button" class="tk-button" data-testid="login-register" (click)="register()">
+        Créer un compte sur le site
+      </button>
+    }
+    <button type="button" class="tk-button" data-testid="login-settings" (click)="openSettings()">
+      Réglages
+    </button>
+  </div>
 </ion-content>

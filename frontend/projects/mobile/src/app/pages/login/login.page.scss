@@ -1,0 +1,52 @@
+ion-content > * {
+  display: block;
+  max-width: 420px;
+  margin-right: auto;
+  margin-left: auto;
+}
+header {
+  padding: calc(24px + var(--ion-safe-area-top, 0px)) 0 16px;
+  text-align: center;
+}
+svg {
+  margin: 0 auto;
+}
+.brand {
+  margin: 8px 0 20px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.expired {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  line-height: 1.45;
+}
+ion-input,
+ion-button {
+  margin-top: 16px;
+}
+ion-button {
+  --border-radius: 12px;
+  min-height: 52px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.links {
+  margin-top: 24px;
+
+  .tk-button {
+    width: 100%;
+    margin-bottom: 8px;
+    background: transparent;
+  }
+}

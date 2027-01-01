@@ -15,4 +15,8 @@ describe('Configuration Capacitor', () => {
     expect(config.android?.webContentsDebuggingEnabled).not.toBe(true);
     expect(config.server?.url).toBeUndefined();
   });
+
+  it('SC-MOB-048 barres système accordées au thème clair ou sombre du téléphone', () => {
+    expect(config.plugins?.['SystemBars']).toEqual({ style: 'DEFAULT' });
+  });
 });

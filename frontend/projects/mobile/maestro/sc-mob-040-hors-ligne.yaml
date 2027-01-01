@@ -1,0 +1,46 @@
+# SC-MOB-040 et 046 : serveur arrêté, mode avion, application relancée. À jouer après sc-mob-040-lecture.
+appId: com.taskora.app
+name: SC-MOB-040 lecture en mode avion après relance
+---
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Hors ligne. Données synchronisées aujourd’hui à .*'
+    timeout: 30000
+- assertNotVisible: 'Se connecter'
+- assertVisible: '.*Réunions.*'
+- takeScreenshot: ecran-7-hors-ligne-tableaux
+- tapOn: '.*Chantier Horizon.*'
+- extendedWaitUntil:
+    visible: '.*Poser le tableau électrique.*'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: ecran-8-hors-ligne-tableau
+- tapOn: '.*Poser le tableau électrique.*'
+- extendedWaitUntil:
+    visible: 'Carte #101'
+    timeout: 30000
+- scrollUntilVisible:
+    element: 'Ouvrir facade.png'
+    timeout: 60000
+    centerElement: true
+- assertVisible: 'Retirer facade.png de ce téléphone'
+- tapOn: 'Ouvrir facade.png'
+- extendedWaitUntil:
+    visible: 'Fermer l’image'
+    timeout: 30000
+- takeScreenshot: ecran-9-hors-ligne-image
+# Bouton retour d'Android : ferme l'image, puis revient au tableau.
+- back
+- extendedWaitUntil:
+    notVisible: 'Fermer l’image'
+    timeout: 10000
+- scrollUntilVisible:
+    element: '.*mur porteur évité.*'
+    timeout: 60000
+- takeScreenshot: ecran-10-hors-ligne-commentaires
+- back
+- extendedWaitUntil:
+    visible: 'Rechercher une carte'
+    timeout: 10000

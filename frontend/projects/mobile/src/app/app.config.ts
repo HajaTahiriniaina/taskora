@@ -11,6 +11,7 @@ import { API_BASE_URL, PUBLIC_ORIGINS } from '@taskora/core/server-address';
 
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
+import { noStoreInterceptor } from './core/no-store.interceptor';
 import { SERVER_URL } from './core/server-url';
 import { SessionService } from './core/session.service';
 import { platformProviders } from './platform/platform';
@@ -20,10 +21,10 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     // À chaque changement de page, le focus va au titre (lecteurs d'écran, clavier).
-    provideIonicAngular({ focusManagerPriority: ['heading', 'content'] }),
+    provideIonicAngular({ focusManagerPriority: ['heading', 'content'], hardwareBackButton: true }),
     provideRouter(routes),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([noStoreInterceptor, authInterceptor])),
     { provide: API_BASE_URL, useFactory: () => `${inject(SERVER_URL) ?? ''}/api` },
     {
       provide: PUBLIC_ORIGINS,

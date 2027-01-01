@@ -2,7 +2,12 @@ import { TestBed } from '@angular/core/testing';
 
 import { FakeSecureStore } from '../../../testing/fakes';
 import { FakeDevice, FakeSqliteConnection } from '../../../testing/sqlite-fake';
-import { CapacitorLocalStore, FILE_HEAD_READER, SQLITE_CONNECTION } from './capacitor-local-store';
+import {
+  CapacitorLocalStore,
+  DATABASE_REMOVER,
+  FILE_HEAD_READER,
+  SQLITE_CONNECTION,
+} from './capacitor-local-store';
 import { SecureStore } from './secure-store';
 
 const KEY = 'taskora.db-key';
@@ -22,6 +27,7 @@ describe('CapacitorLocalStore', () => {
         CapacitorLocalStore,
         { provide: SQLITE_CONNECTION, useValue: sqlite },
         { provide: FILE_HEAD_READER, useValue: (path: string) => readHead(path) },
+        { provide: DATABASE_REMOVER, useValue: (name: string) => device.remove(name) },
         { provide: SecureStore, useValue: secure },
       ],
     });

@@ -6,9 +6,9 @@ import { LocalStore } from '../../core/local-store';
 
 const HEALTH = `${SERVER}/api/health`;
 
-describe('Page de contrôle technique', () => {
+describe('Réglages : contrôle du chiffrement', () => {
   async function open(options: Options = {}) {
-    const app = await startApp('/controle', options);
+    const app = await startApp('/reglages', options);
     await app.waitFor(() => app.get('control-write'));
     return app;
   }
@@ -30,10 +30,11 @@ describe('Page de contrôle technique', () => {
     const app = await open();
 
     await app.waitFor(() => expect(app.text('control-value')).toBe('Aucune valeur enregistrée'));
-    expect(app.router.url).toBe('/controle');
-    expect(document.body.textContent).toContain('Contrôle technique');
+    expect(app.router.url).toBe('/reglages');
+    expect(document.body.textContent).toContain('Chiffrement de la base');
     expect(app.text('control-write')).toContain('Écrire et relire');
-    expect(app.text('control-back')).toContain('Retour');
+    expect(app.get('settings-back').getAttribute('aria-label')).toBe('Retour');
+    expect(app.query('account-name')).toBeNull();
     expect(app.local.writes).toEqual([]);
   });
 
@@ -164,11 +165,11 @@ describe('Page de contrôle technique', () => {
 
   it.each<[string, boolean, string]>([
     ['sans session', false, '/connexion'],
-    ['connecté', true, '/compte'],
+    ['connecté', true, '/tableaux'],
   ])('SC-MOB-007 « Retour » %s', async (_, connected, expected) => {
     const app = await open(connected ? { secure: signedIn() } : {});
 
-    await app.click('control-back');
+    await app.click('settings-back');
 
     await app.waitFor(() => expect(app.router.url).toBe(expected));
   });
