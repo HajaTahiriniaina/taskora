@@ -121,7 +121,7 @@ jobs:
           gateway="$(match '^(services/gateway/|services/security-jwt/|services/pom\.xml$|services/config/|services/\.mvn/|services/mvnw|docs/contracts/openapi/[^/]+\.yaml$|frontend/nginx\.conf$|frontend/Dockerfile$|frontend/docker/|docker-compose[^/]*\.yml$|docker/compat-runner/gateway-|\.github/scripts/gateway-|\.github/workflows/gateway-(service|security|compat)\.yml$)|^\.github/actions/maven-mirror/')"
 
           # mobile (frontend.md §13.3), plus les outils CI de ses parcours.
-          mobile="$(match '^(frontend/projects/(core|mobile)/|frontend/(capacitor\.config\.ts|ionic\.config\.json|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
+          mobile="$(match '^(frontend/projects/(core|mobile)/|frontend/src/(styles\.scss$|fonts/)|frontend/public/licenses/|frontend/(capacitor\.config\.ts|ionic\.config\.json|angular\.json|package\.json|package-lock\.json|tsconfig\.json|eslint\.config\.js|\.prettierignore|\.nvmrc|\.npmrc)$|\.github/mobile/|\.github/workflows/mobile\.yml$)')"
 
           # retrait_schema : schéma d'une base neuve et clés JWT (PR et dispatch seulement).
           retrait_schema="$(match '^(docker/mariadb/|docker/attachment-init/|docker-compose(\.identity-dev)?\.yml$|services/[^/]+/src/test/resources/schema/taskora-schema\.sql$|\.github/scripts/db-schema-compose-check\.sh$|\.github/workflows/retrait-schema\.yml$)')"

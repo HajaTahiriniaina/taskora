@@ -34,6 +34,7 @@ jobs:
         run: |
           shellcheck -S warning .github/mobile/*.sh frontend/projects/mobile/scripts/*.sh
           node --check .github/mobile/serveur-factice.mjs
+          node --check .github/mobile/donnees-factices.mjs
           node --check frontend/projects/mobile/scripts/verifier-webdir.mjs
           node --check frontend/projects/mobile/proxy.conf.mjs
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/mobile.yml
@@ -130,6 +131,26 @@ jobs:
           if grep -F 'remplaçants du mode essai navigateur' reports/sc-mob-008-debug.txt; then
             echo "::error::mode essai navigateur dans l'APK debug"; exit 1
           fi
+      # Même code, même R8, même signature que la release : seule l'adresse du serveur factice, en HTTP vers
+      # localhost, est ajoutée. Le contrôle de la release doit la refuser pour ces seules raisons.
+      - name: APK essai (release reliée au serveur factice)
+        run: |
+          npx ng run mobile:build:production --define "TASKORA_SERVER_URL='http://localhost:8080'" \
+            --define "TASKORA_ALLOW_CLEARTEXT=true"
+          node projects/mobile/scripts/verifier-webdir.mjs dist/mobile/browser
+          npx cap sync android
+          (cd projects/mobile/android && ./gradlew -Pandroid.builder.sdkDownload=false assembleEssai)
+          status=0
+          bash projects/mobile/scripts/verifier-apk-release.sh \
+            projects/mobile/android/app/build/outputs/apk/essai/app-essai.apk >reports/sc-mob-008-essai.txt 2>&1 ||
+            status=$?
+          cat reports/sc-mob-008-essai.txt
+          [ "$status" -eq 1 ] || { echo "::error::sortie $status au lieu de 1"; exit 1; }
+          diff <(grep '^ROUGE' reports/sc-mob-008-essai.txt) <(
+            echo 'ROUGE : networkSecurityConfig présent'
+            echo 'ROUGE : adresse http://localhost:8080 présente dans les assets'
+          ) || { echo "::error::l'APK essai s'écarte autrement de la release"; exit 1; }
+        shell: bash
       # La même recherche trouve les remplaçants quand ils y sont. En dernier : vide les ressources web Android.
       - name: SC-MOB-015, contre-épreuve du mode essai navigateur
         run: |
@@ -140,6 +161,7 @@ jobs:
           name: mobile-apk
           path: |
             frontend/projects/mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            frontend/projects/mobile/android/app/build/outputs/apk/essai/app-essai.apk
             frontend/projects/mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 3
@@ -155,7 +177,7 @@ jobs:
 
   # Mode essai navigateur (npm run mobile:serve) avec le serveur factice, à travers le proxy de développement.
   mobile-browser:
-    name: mobile-browser (Playwright, SC-MOB-014, 016 et 017)
+    name: mobile-browser (Playwright, SC-MOB-014 à 017, 040, 044, 048, 049 et 051)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -208,16 +230,18 @@ jobs:
           path: |
             frontend/reports/mobile-e2e-junit.xml
             frontend/reports/mobile-e2e-artifacts/
+            frontend/reports/mobile-captures/
           if-no-files-found: warn
           retention-days: 7
 
-  # Parcours Maestro sur un émulateur. SC-MOB-007 sur l'APK RELEASE (SQLCipher et Keystore après R8), puis
-  # SC-MOB-005 sur l'APK debug avec un serveur factice sur 8080, atteint par « adb reverse ».
+  # Parcours Maestro sur un émulateur. SC-MOB-007 sur l'APK RELEASE (SQLCipher et Keystore après R8), SC-MOB-005
+  # sur l'APK debug, puis lecture, mode avion, déconnexion et contrôle du stockage sur l'APK essai (la release,
+  # reliée au serveur factice sur 8080 par « adb reverse »).
   mobile-e2e:
-    name: mobile-e2e (Maestro, SC-MOB-007 et 005)
+    name: mobile-e2e (Maestro, SC-MOB-005, 007, 040, 043, 046, 050 et 051)
     needs: mobile-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: read
     env:
@@ -315,6 +339,77 @@ jobs:
         if: failure() && steps.sc005.outcome == 'failure'
         working-directory: .
         run: bash .github/mobile/diagnostic.sh "$RUNNER_TEMP/mobile-e2e" sc-mob-005
+      - name: SC-MOB-040, 043, 046, 050 et 051, lecture hors ligne (APK essai)
+        id: lecture
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        working-directory: .
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          logs="$RUNNER_TEMP/mobile-e2e"
+          captures="$RUNNER_TEMP/captures"
+          mkdir -p "$captures"
+          TASKORA_PASSWORD="ci-$(openssl rand -hex 12)"
+          echo "::add-mask::$TASKORA_PASSWORD"
+          export TASKORA_PASSWORD
+          play() {
+            maestro test --debug-output "$logs/$1/maestro" --test-output-dir "$captures/$1" \
+              -e TASKORA_EMAIL="$TASKORA_EMAIL" -e TASKORA_NAME="$TASKORA_NAME" \
+              -e TASKORA_PASSWORD="$TASKORA_PASSWORD" "frontend/projects/mobile/maestro/$1.yaml"
+          }
+          # Jeton d'accès de 5 secondes : la session longue doit le renouveler tout au long du parcours.
+          JETON_S=5 node .github/mobile/serveur-factice.mjs >"$logs/serveur-lecture.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; echo "--- serveur factice ---"; cat "$logs/serveur-lecture.log"' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/api/health >/dev/null
+          "$adb" uninstall com.taskora.app || true
+          "$adb" install "$RUNNER_TEMP/apk/essai/app-essai.apk"
+          "$adb" reverse tcp:8080 tcp:8080
+          "$adb" logcat -c
+
+          play sc-mob-040-lecture
+          "$adb" shell dumpsys gfxinfo com.taskora.app reset >/dev/null
+          play sc-mob-051-grand-tableau
+          {
+            "$adb" shell dumpsys gfxinfo com.taskora.app | grep -E 'Total frames|Janky frames|percentile' || true
+            "$adb" shell dumpsys meminfo com.taskora.app | grep -E 'TOTAL PSS|TOTAL:' || true
+          } | tee "$logs/sc-mob-051-mesures.txt"
+          { echo '### SC-MOB-051, 2 000 cartes (émulateur, sans seuil)'; echo '```'; cat "$logs/sc-mob-051-mesures.txt"; echo '```'; } \
+            >>"$GITHUB_STEP_SUMMARY"
+
+          for attendu in 'GET /api/boards/1/snapshot 200 origine=https://localhost jeton=oui' \
+            'POST /api/auth/refresh 200 origine=https://localhost' \
+            'GET /api/attachments/2/content 200 origine=https://localhost jeton=oui' \
+            'GET /uploads/ab/facade-mini.png 206 origine=-' \
+            'GET /stockage/plan-mini.png 206 origine=-'; do
+            grep -F "$attendu" "$logs/serveur-lecture.log" >/dev/null ||
+              { echo "::error::requête absente du serveur factice : $attendu"; exit 1; }
+          done
+          if grep -E '(/uploads/|/stockage/).*jeton=oui' "$logs/serveur-lecture.log"; then
+            echo "::error::jeton envoyé avec un fichier public"; exit 1
+          fi
+          bash .github/mobile/controle-stockage.sh present "$RUNNER_TEMP/stockage/present" |
+            tee "$logs/sc-mob-050.txt"
+
+          kill "$server"
+          "$adb" shell cmd connectivity airplane-mode enable
+          "$adb" shell cmd uimode night yes
+          play sc-mob-040-hors-ligne
+          play sc-mob-043-deconnexion
+          bash .github/mobile/controle-stockage.sh efface "$RUNNER_TEMP/stockage/efface" |
+            tee "$logs/sc-mob-043.txt"
+        shell: bash
+      - name: Diagnostic lecture hors ligne
+        if: failure() && steps.lecture.outcome == 'failure'
+        working-directory: .
+        run: bash .github/mobile/diagnostic.sh "$RUNNER_TEMP/mobile-e2e" lecture
+      # Données synthétiques ; l'écran de connexion est pris avant toute saisie.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mobile-captures
+          path: ${{ runner.temp }}/captures/**/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
