@@ -34,6 +34,19 @@ ion-title {
   font-weight: 700;
 }
 
+// Fenêtre de confirmation : couleurs de l'application, lisibles dans les deux thèmes.
+ion-alert {
+  --background: var(--surface);
+
+  button.alert-button.alert-button {
+    min-height: 48px;
+    color: var(--link);
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+}
+
 h1,
 h2,
 h3 {

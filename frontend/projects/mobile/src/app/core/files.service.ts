@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  InjectionToken,
+  signal,
+  untracked,
+} from '@angular/core';
 import { CapacitorHttp } from '@capacitor/core';
 import { Attachment } from '@taskora/core/models';
 import { API_BASE_URL, PublicUrls } from '@taskora/core/server-address';
@@ -94,7 +102,8 @@ export class FilesService {
     // Déconnexion ou autre compte : les fichiers montrés sont ceux du compte présent.
     effect(() => {
       this.session.account();
-      void this.load().catch(() => undefined);
+      // Hors de l'effet : `load` lit et écrit la liste des fichiers.
+      untracked(() => void this.load().catch(() => undefined));
     });
   }
 
@@ -179,7 +188,8 @@ export class FilesService {
 
   /** Relit les fiches des fichiers. */
   async load(): Promise<void> {
-    const files = this.available ? await this.store.files() : [];
+    // Sans compte, lire la base la recréerait, vide, juste après son effacement.
+    const files = this.available && this.session.account() ? await this.store.files() : [];
     const urls = new Map(this.entriesState().map(({ file, url }) => [file.path, url]));
     this.entriesState.set(
       await Promise.all(

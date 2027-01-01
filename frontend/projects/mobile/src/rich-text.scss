@@ -71,7 +71,7 @@
     }
   }
   a {
-    color: var(--primary);
+    color: var(--link);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -142,7 +142,7 @@
   padding: 0 5px;
   border-radius: 6px;
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
   line-height: 1.45;
   white-space: nowrap;

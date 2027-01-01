@@ -30,8 +30,16 @@ h1 {
   color: var(--warning-text);
   line-height: 1.45;
 }
+ion-input,
 ion-button {
+  margin-top: 16px;
+}
+ion-button {
+  --border-radius: 12px;
   min-height: 52px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
 }
 .links {
   margin-top: 24px;

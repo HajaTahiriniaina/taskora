@@ -229,6 +229,10 @@ li {
   }
 }
 .author {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
   margin: 0 0 4px;
   font-size: 0.9375rem;
 
