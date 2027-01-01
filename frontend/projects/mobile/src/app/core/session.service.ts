@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { ApiService } from '@taskora/core/api.service';
 import { User } from '@taskora/core/models';
 import { TOKEN_KEY, USER_KEY } from '@taskora/core/session-store';
@@ -17,6 +17,11 @@ import { SERVER_TIMEOUT_MS, SERVER_URL } from './server-url';
 const REFRESH_KEY = 'taskora.refresh';
 /** Marque « effacement à terminer » : posée avant, retirée une fois tout effacé. */
 const ERASE_PENDING_KEY = 'taskora.erase-pending';
+
+export const FETCH = new InjectionToken<(url: string, init: RequestInit) => Promise<Response>>(
+  'FETCH',
+  { factory: () => (url, init) => fetch(url, init), providedIn: 'root' },
+);
 
 export type SessionCheck = 'expired' | 'ok' | 'unreachable';
 
@@ -56,6 +61,7 @@ export class SessionService {
   private epoch = 0;
   /** Double de la marque, au cas où son écriture échouerait. */
   private erasePending = false;
+  private readonly fetchImpl = inject(FETCH);
   private readonly files = inject(FileStore);
   private readonly local = inject(LocalStore);
   private readonly mobileApi = inject(MobileApi);
@@ -68,6 +74,36 @@ export class SessionService {
   private token: null | string = null;
   /** Écritures des jetons, une à une : un effacement passe toujours après celles déjà commencées. */
   private writes: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Lecture en continu d'une route de l'API, signée comme les autres requêtes. Une redirection est une
+   * erreur : le jeton ne part jamais vers un autre hôte.
+   */
+  async fetch(url: string, signal: AbortSignal): Promise<Response> {
+    const lease = this.lease(url);
+    if (!lease) {
+      throw new SessionChangedError();
+    }
+    const send = (token: string) =>
+      this.fetchImpl(url, {
+        cache: 'no-store',
+        credentials: 'omit',
+        headers: { Authorization: `Bearer ${token}` },
+        redirect: 'error',
+        signal,
+      });
+    const first = lease.token ?? (await this.renewed(lease));
+    const response = await send(first);
+    if (response.status !== 401) {
+      return response;
+    }
+    const token = await this.renewed({ epoch: lease.epoch, token: first });
+    const replayed = await send(token);
+    if (replayed.status === 401) {
+      this.refused(token);
+    }
+    return replayed;
+  }
 
   async hasStoredToken(): Promise<boolean> {
     return (await this.secure.get(TOKEN_KEY)) !== null;

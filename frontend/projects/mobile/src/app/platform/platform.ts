@@ -1,8 +1,10 @@
 import { Provider } from '@angular/core';
 
+import { CapacitorDeviceEvents } from '../core/capacitor-device-events';
 import { CapacitorFileStore } from '../core/capacitor-file-store';
 import { CapacitorLocalStore } from '../core/capacitor-local-store';
 import { CapacitorSecureStore } from '../core/capacitor-secure-store';
+import { DeviceEvents } from '../core/device-events';
 import { FileStore } from '../core/file-store';
 import { LocalStore } from '../core/local-store';
 import { SecureStore } from '../core/secure-store';
@@ -15,4 +17,5 @@ export const platformProviders: Provider[] = [
   { provide: SecureStore, useExisting: CapacitorSecureStore },
   { provide: LocalStore, useExisting: CapacitorLocalStore },
   { provide: FileStore, useExisting: CapacitorFileStore },
+  { provide: DeviceEvents, useExisting: CapacitorDeviceEvents },
 ];

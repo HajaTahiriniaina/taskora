@@ -2,6 +2,7 @@ import { formatFieldValue } from '@taskora/core/card-format';
 import { Board, CardDetail } from '@taskora/core/models';
 import { effectiveKeyword } from '@taskora/core/search-keyword';
 
+import { MAX_IMAGE } from './file-store';
 import { CardFace } from './local-store';
 
 /** Texte comparé sans casse ni accent, comme la recherche du serveur. */
@@ -55,13 +56,17 @@ export function cardFace(card: CardDetail): CardFace {
   return { ...face, hasDescription: !!description?.trim() };
 }
 
-/** Adresses `/uploads/…` des images qu'une carte affiche, sans doublon. */
+/**
+ * Adresses `/uploads/…` des images qu'une carte affiche, sans doublon. Un original sans miniature n'en
+ * fait partie que s'il est assez petit pour être téléchargé de lui-même.
+ */
 export function cardImages(card: CardDetail): string[] {
-  const sources = [
-    card.coverImage,
-    ...card.attachments.filter((a) => a.image).map((a) => a.thumbUrl ?? a.url),
-  ];
-  return [...new Set(sources)].filter((url): url is string => !!url?.startsWith('/uploads/'));
+  const images = card.attachments.filter((a) => a.image);
+  const heavy = new Set(images.filter((a) => a.size > MAX_IMAGE).map((a) => a.url));
+  const sources = [card.coverImage, ...images.map((a) => a.thumbUrl ?? a.url)];
+  return [...new Set(sources)].filter(
+    (url): url is string => !!url?.startsWith('/uploads/') && !heavy.has(url),
+  );
 }
 
 /** Texte sans balises : ne sert qu'à la recherche, jamais affiché. */

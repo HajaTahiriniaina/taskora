@@ -1,3 +1,11 @@
+const MB = 1024 * 1024;
+/** Plus gros fichier gardé hors ligne. */
+export const MAX_FILE = 25 * MB;
+/** Plus grosse image téléchargée d'elle-même. */
+export const MAX_IMAGE = 5 * MB;
+/** Place totale, miniatures comprises. */
+export const MAX_TOTAL = 500 * MB;
+
 /** Aucune application du téléphone ne sait ouvrir ce fichier. */
 export class FileOpenError extends Error {}
 

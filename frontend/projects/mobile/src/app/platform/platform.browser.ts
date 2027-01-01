@@ -1,9 +1,10 @@
 // MODE ESSAI NAVIGATEUR (`npm run mobile:serve`) : remplace platform.ts dans la seule configuration
 // `browser` d'angular.json. Ne jamais importer ce fichier ailleurs : il ne doit entrer dans aucun APK.
-import { Injectable, Provider } from '@angular/core';
+import { Injectable, Provider, signal } from '@angular/core';
 import { BoardSummary, CardDetail } from '@taskora/core/models';
 
 import { cardFace, cardImages, searchKeyword, searchText } from '../core/card-copy';
+import { DeviceEvents } from '../core/device-events';
 import { FileStore } from '../core/file-store';
 import {
   BoardCopy,
@@ -249,8 +250,25 @@ class NoFileStore extends FileStore {
   }
 }
 
+@Injectable()
+class BrowserDeviceEvents extends DeviceEvents {
+  readonly foreground = signal(document.visibilityState === 'visible');
+  readonly online = signal(navigator.onLine);
+
+  constructor() {
+    super();
+    document.addEventListener('visibilitychange', () =>
+      this.foreground.set(document.visibilityState === 'visible'),
+    );
+    for (const type of ['online', 'offline']) {
+      window.addEventListener(type, () => this.online.set(navigator.onLine));
+    }
+  }
+}
+
 export const platformProviders: Provider[] = [
   { provide: FileStore, useClass: NoFileStore },
+  { provide: DeviceEvents, useClass: BrowserDeviceEvents },
   { provide: SecureStore, useClass: MemorySecureStore },
   { provide: LocalStore, useClass: MemoryLocalStore },
   {
