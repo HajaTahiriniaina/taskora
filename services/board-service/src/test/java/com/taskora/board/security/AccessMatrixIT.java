@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * d'une ressource inexistante (statut, corps, TOUS les en-têtes), sans aucune écriture ni message
  * d'outbox ; l'accès est contrôlé avant l'analyse du corps.
  *
- * <p>Tranche T2 (lot D) : mêmes garanties pour les 22 opérations T2 (SC-LIST-008, SC-CARD-030,
+ * <p>Tranche T2 (lot D) : mêmes garanties pour les 23 opérations T2 (SC-LIST-008, SC-CARD-030,
  * SC-ACTIVITY-007, SC-TRASH-009, surchargés E1 : 404), voir les méthodes {@code t2*} et {@link
  * LotDMatrix}. Les cas et attendus de T1 sont inchangés.
  */
@@ -100,7 +100,7 @@ class AccessMatrixIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-BOARD-021 — la matrice couvre les 12 opérations T1, les 22 opérations T2, les 10"
+      "SC-BOARD-021 — la matrice couvre les 12 opérations T1, les 23 opérations T2, les 10"
           + " opérations T3, les 2 opérations T4 et les 3 opérations T5 du contrat")
   void matrixCoversContract() {
     assertThat(operations())
@@ -139,6 +139,7 @@ class AccessMatrixIT extends ApiTestBase {
             "listArchivedCards",
             "listArchivedLists",
             "getBoardTrash",
+            "getBoardSnapshot",
             "restoreTrashedCard",
             "restoreTrashedList",
             // T3 (B-ADR-15 ; cas de matrice : T3AccessMatrixIT)
@@ -419,7 +420,7 @@ class AccessMatrixIT extends ApiTestBase {
 
   @Test
   @DisplayName(
-      "SC-LIST-008 / SC-CARD-030 / SC-ACTIVITY-007 / SC-TRASH-009 — la matrice T2 couvre 22 opérations, chacune avec le 404 du contrat attendu et une spécification")
+      "SC-LIST-008 / SC-CARD-030 / SC-ACTIVITY-007 / SC-TRASH-009 — la matrice T2 couvre 23 opérations, chacune avec le 404 du contrat attendu et une spécification")
   void t2MatrixCoversContract() {
     List<LotDMatrix.Op> ops = LotDMatrix.t2Operations();
     assertThat(ops)
