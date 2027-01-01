@@ -2,7 +2,13 @@
 import { TestBed } from '@angular/core/testing';
 import { Attachment } from '@taskora/core/models';
 
-import { FakeFileStore, FakeLocalStore, jwt, SERVER } from '../../../testing/fakes';
+import {
+  FakeFileStore,
+  FakeLocalStore,
+  FakeSecureStore,
+  jwt,
+  SERVER,
+} from '../../../testing/fakes';
 import { attachment, card, snapshot, summary } from '../../../testing/fixtures';
 import { Options, providers, signedIn } from '../../../testing/harness';
 import { MAX_FILE, MAX_IMAGE, MAX_TOTAL } from './file-store';
@@ -104,6 +110,21 @@ describe('FilesService', () => {
     await app.service.load();
 
     expect(files).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sans compte', { secure: new FakeSecureStore() }],
+    ['sans stockage de fichiers (navigateur)', { files: new FakeFileStore(false) }],
+  ])('%s : les fichiers sont relus une fois, pas en boucle', async (_, options) => {
+    const app = await start(options);
+    const load = vi.spyOn(app.service, 'load');
+
+    for (let i = 0; i < 10; i++) {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    expect(load.mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('SC-MOB-046 pièce jointe gardée : contenu lu avec le jeton, sans redirection ni cache', async () => {

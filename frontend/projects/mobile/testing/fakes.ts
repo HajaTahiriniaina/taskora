@@ -94,7 +94,6 @@ export class FakeLocalStore extends MemoryLocalStore {
 
 /** Fichiers du téléphone, en mémoire. */
 export class FakeFileStore extends FileStore {
-  readonly available = true;
   cleared = 0;
   failClear = false;
   /** Écriture refusée au-delà de ce nombre d'octets en tout (disque plein). */
@@ -102,6 +101,10 @@ export class FakeFileStore extends FileStore {
   noViewer = false;
   readonly opened: { mime: string; path: string }[] = [];
   readonly values = new Map<string, number>();
+
+  constructor(readonly available = true) {
+    super();
+  }
 
   async append(path: string, bytes: Uint8Array): Promise<void> {
     if (bytes.length > this.freeBytes) {
