@@ -63,4 +63,5 @@ for n in DB_ROOT_PASSWORD INTERNAL_API_SECRET; do
 done
 
 echo "gardes des workflows : $N OK, $K échec(s)"
-[ "$K" = 0 ] && [ "$N" = 7 ]
+# Plancher, pas un compte exact : chaque nouveau fichier lu par un test ajoute une vérification.
+[ "$K" = 0 ] && [ "$N" -ge 31 ]
